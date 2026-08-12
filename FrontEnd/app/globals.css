@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+:root {
+  --color-navy: #0f2c4c;
+  --color-navy-soft: #1a3f66;
+  --color-teal: #0f766e;
+  --color-teal-dark: #0b5f59;
+  --color-teal-soft: #ccfbf1;
+  --color-ink: #142033;
+  --color-ink-muted: #5b6b7c;
+  --color-surface: #f3f7f8;
+  --color-border: #d7e2e8;
+  --color-danger: #b42318;
+  --classroom-bg: #071018;
+  --background: var(--color-surface);
+  --foreground: var(--color-ink);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-vazirmatn);
+  --font-display: var(--font-literata);
+}
+
+body {
+  background:
+    radial-gradient(1200px 500px at 100% -10%, rgba(15, 118, 110, 0.12), transparent 60%),
+    radial-gradient(900px 400px at -10% 0%, rgba(15, 44, 76, 0.1), transparent 55%),
+    var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-vazirmatn), Tahoma, sans-serif;
+}
+
+a {
+  text-decoration: none;
+}

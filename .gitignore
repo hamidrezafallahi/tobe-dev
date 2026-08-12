@@ -1,0 +1,36 @@
+# OS / IDE
+.DS_Store
+Thumbs.db
+*.user
+*.suo
+.vs/
+.idea/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+secrets.txt
+*.pem
+!nginx_configs/ssl-dhparams.pem
+
+# .NET
+**/bin/
+**/obj/
+**/out/
+*.DotSettings.user
+
+# Node
+FrontEnd/node_modules/
+FrontEnd/.next/
+FrontEnd/out/
+npm-debug.log*
+yarn-error.log*
+
+# Docker / local volumes
+uploads/
+backups/
+
+# Misc
+*.log
+coverage/

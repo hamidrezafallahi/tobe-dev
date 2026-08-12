@@ -1,0 +1,105 @@
+# =============================================================================
+# Development Environment — Language Institute
+# =============================================================================
+# Run: docker compose -f docker-compose.dev.yml up -d --build
+# =============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: institute-postgres-dev
+    env_file:
+      - .env
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - institute-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./BackEnd
+      dockerfile: Dockerfile.dev
+    container_name: institute-backend-dev
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    env_file:
+      - .env
+    volumes:
+      - uploads:/src/Api/wwwroot/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - institute-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./FrontEnd
+      dockerfile: Dockerfile.dev
+    container_name: institute-frontend-dev
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    volumes:
+      - ./FrontEnd:/app
+      - /app/node_modules
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - institute-network
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: institute-nginx-dev
+    ports:
+      - "${NGINX_PORT:-8088}:80"
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - uploads:/var/www/uploads:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    networks:
+      - institute-network
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: institute-pgadmin-dev
+    env_file:
+      - .env
+    ports:
+      - "5051:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - institute-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  institute-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  uploads:
+  pgadmin_data:

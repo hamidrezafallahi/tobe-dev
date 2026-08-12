@@ -1,0 +1,72 @@
+using LanguageInstitute.Domain.Common;
+
+namespace LanguageInstitute.Domain.Entities;
+
+public class User : BaseEntity
+{
+    private User() { }
+
+    public string Email { get; private set; } = string.Empty;
+    public string PasswordHash { get; private set; } = string.Empty;
+    public string FullName { get; private set; } = string.Empty;
+    public string? Phone { get; private set; }
+    public int RoleId { get; private set; }
+    public Role Role { get; private set; } = null!;
+
+    public ICollection<RefreshToken> RefreshTokens { get; private set; } = new List<RefreshToken>();
+
+    public static User Create(
+        string email,
+        string passwordHash,
+        string fullName,
+        int roleId,
+        string? phone = null,
+        int? currentUserId = null)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            throw new DomainException("Email is required.");
+        if (string.IsNullOrWhiteSpace(passwordHash))
+            throw new DomainException("Password hash is required.");
+        if (string.IsNullOrWhiteSpace(fullName))
+            throw new DomainException("Full name is required.");
+        if (roleId <= 0)
+            throw new DomainException("Role is required.");
+
+        var user = new User
+        {
+            Email = email.Trim().ToLowerInvariant(),
+            PasswordHash = passwordHash,
+            FullName = fullName.Trim(),
+            Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim(),
+            RoleId = roleId
+        };
+        user.MarkCreated(currentUserId);
+        return user;
+    }
+
+    public void UpdateProfile(string fullName, string? phone, int? currentUserId = null)
+    {
+        if (string.IsNullOrWhiteSpace(fullName))
+            throw new DomainException("Full name is required.");
+
+        FullName = fullName.Trim();
+        Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
+        MarkUpdated(currentUserId);
+    }
+
+    public void SetPasswordHash(string passwordHash, int? currentUserId = null)
+    {
+        if (string.IsNullOrWhiteSpace(passwordHash))
+            throw new DomainException("Password hash is required.");
+        PasswordHash = passwordHash;
+        MarkUpdated(currentUserId);
+    }
+
+    public void ChangeRole(int roleId, int? currentUserId = null)
+    {
+        if (roleId <= 0)
+            throw new DomainException("Role is required.");
+        RoleId = roleId;
+        MarkUpdated(currentUserId);
+    }
+}
