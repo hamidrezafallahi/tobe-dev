@@ -68,10 +68,23 @@ export async function POST(req: Request) {
 
     const { accessToken, refreshToken } = data.data;
     const role = resolveRole(accessToken);
+    let userId = "";
+    let fullName = "";
+    let email = "";
+    try {
+      const decoded = jwtDecode<TokenPayload>(accessToken);
+      userId = decoded.sub || "";
+      fullName = decoded.name || decoded.unique_name || "";
+      email =
+        (Array.isArray(decoded.email) ? decoded.email[0] : decoded.email) ||
+        "";
+    } catch {
+      // ignore
+    }
 
     const res = NextResponse.json({
       isSuccess: true,
-      data: { role },
+      data: { role, userId, fullName, email },
     });
 
     res.cookies.set(ACCESS_COOKIE, accessToken, accessCookieOptions);

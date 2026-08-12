@@ -7,28 +7,32 @@
         "dev:turbo": "next dev --turbopack -H 0.0.0.0 -p 3000",
         "build": "next build",
         "start": "next start",
-        "lint": "next lint"
+        "lint": "next lint",
+        "smoke:signal": "node scripts/classroom-signal-smoke.mjs",
+        "smoke:av": "node scripts/classroom-av-smoke.mjs",
+        "smoke:ui-join": "node scripts/classroom-ui-join-smoke.mjs"
     },
     "dependencies": {
         "@microsoft/signalr": "^10.0.11",
         "@reduxjs/toolkit": "^2.12.0",
         "async-mutex": "^0.5.0",
         "jwt-decode": "^4.0.0",
-        "next": "15.4.3",
-        "react": "19.1.0",
-        "react-dom": "19.1.0",
+        "next": "^16.3.0",
+        "react": "^19.2.8",
+        "react-dom": "^19.2.8",
         "react-redux": "^9.3.0",
         "redux-persist": "^6.0.0"
     },
     "devDependencies": {
-        "@eslint/eslintrc": "^3",
-        "@tailwindcss/postcss": "^4",
-        "@types/node": "^20",
-        "@types/react": "^19",
-        "@types/react-dom": "^19",
-        "eslint": "^9",
-        "eslint-config-next": "15.4.3",
-        "tailwindcss": "^4",
-        "typescript": "^5"
+        "@eslint/eslintrc": "^3.3.6",
+        "@tailwindcss/postcss": "^4.3.3",
+        "@types/node": "^22.20.1",
+        "@types/react": "^19.2.18",
+        "@types/react-dom": "^19.2.4",
+        "eslint": "^9.39.5",
+        "eslint-config-next": "^16.3.0",
+        "playwright": "^1.62.1",
+        "tailwindcss": "^4.3.3",
+        "typescript": "^5.9.3"
     }
 }

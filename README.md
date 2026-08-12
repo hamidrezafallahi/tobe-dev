@@ -32,3 +32,11 @@ docker compose -f docker-compose.dev.yml up -d --build
 
 ## Classroom core
 Live sessions via REST + SignalR hub `/hubs/classroom` (capacity 10), WebRTC mesh AV, chat, whiteboard, shared library media.
+
+## Product docs (source of truth)
+| Doc | Purpose |
+|-----|---------|
+| [PRODUCT.md](./PRODUCT.md) | What we build / what we refuse to build |
+| [DOMAIN.md](./DOMAIN.md) | Entities, relations, invariants |
+| [ROADMAP.md](./ROADMAP.md) | 100 execution phases + gates (P001–P100) |
+| [EXECUTION_REPORT.md](./EXECUTION_REPORT.md) | گزارش اجرایی: تصمیم AV، صف ریسک، حلقه بیلد، پرامپت P001–P050 |

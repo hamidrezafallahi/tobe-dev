@@ -10,7 +10,7 @@ export interface TokenPayload {
   sub?: string;
   unique_name?: string;
   name?: string;
-  email?: string;
+  email?: string | string[];
   role?: UserRole | UserRole[];
   exp?: number;
 }

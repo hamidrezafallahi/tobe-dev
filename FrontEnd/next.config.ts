@@ -4,9 +4,6 @@ const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   images: {
     remotePatterns: [
       {
@@ -17,7 +14,7 @@ const nextConfig: NextConfig = {
     ],
   },
   async rewrites() {
-    const uploadsOrigin = (
+    const apiOrigin = (
       process.env.INTERNAL_SERVER_SIDE_API_URL?.trim() ||
       "http://backend:8080"
     ).replace(/\/+$/, "");
@@ -25,7 +22,12 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/uploads/:path*",
-        destination: `${uploadsOrigin}/uploads/:path*`,
+        destination: `${apiOrigin}/uploads/:path*`,
+      },
+      // Local :3000 must reach SignalR the same way nginx :8088 does
+      {
+        source: "/hubs/:path*",
+        destination: `${apiOrigin}/hubs/:path*`,
       },
     ];
   },

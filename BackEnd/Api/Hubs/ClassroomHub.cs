@@ -26,8 +26,9 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db) : Hub
         if (session is null || session.Status != LiveSessionStatus.Open)
             throw new HubException("Session is not open.");
 
-        var activeCount = session.Participants.Count(p => p.IsPresent);
-        var alreadyIn = session.Participants.Any(p => p.UserId == userId && p.IsPresent);
+        var activeCount = Connections.Count(kv => kv.Value.SessionId == sessionId);
+        var alreadyIn = Connections.Any(kv =>
+            kv.Value.SessionId == sessionId && kv.Value.UserId == userId);
         if (!alreadyIn && activeCount >= session.MaxParticipants)
             throw new HubException("Room is full (max 10 participants).");
 
@@ -38,33 +39,59 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db) : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(sessionId));
         Connections[Context.ConnectionId] = new RoomConnection(sessionId, userId);
 
-        var user = await db.Users.FirstAsync(u => u.Id == userId);
+        var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == userId);
         var role = Context.User?.GetRole() ?? string.Empty;
 
         await Clients.OthersInGroup(GroupName(sessionId)).SendAsync(
             "UserJoined",
-            new { userId, fullName = user.FullName, connectionId = Context.ConnectionId, role });
-
-        var participants = await db.LiveSessionParticipants
-            .Include(p => p.User)
-            .Where(p => p.LiveSessionId == sessionId && p.LeftAt == null)
-            .Select(p => new
+            new
             {
-                p.UserId,
-                p.User.FullName,
-                p.HasAudio,
-                p.HasVideo,
-                p.JoinedAt
-            })
+                userId,
+                fullName = user.FullName,
+                connectionId = Context.ConnectionId,
+                role
+            });
+
+        var peerConnectionIds = Connections
+            .Where(kv => kv.Value.SessionId == sessionId && kv.Key != Context.ConnectionId)
+            .Select(kv => kv.Key)
+            .ToList();
+
+        var peerUserIds = Connections
+            .Where(kv => kv.Value.SessionId == sessionId && kv.Key != Context.ConnectionId)
+            .Select(kv => kv.Value.UserId)
+            .Distinct()
+            .ToList();
+
+        var users = await db.Users.AsNoTracking()
+            .Where(u => peerUserIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.FullName })
             .ToListAsync();
+
+        var peers = Connections
+            .Where(kv => kv.Value.SessionId == sessionId && kv.Key != Context.ConnectionId)
+            .Select(kv =>
+            {
+                var name = users.FirstOrDefault(u => u.Id == kv.Value.UserId)?.FullName ?? $"User {kv.Value.UserId}";
+                return new
+                {
+                    connectionId = kv.Key,
+                    userId = kv.Value.UserId,
+                    fullName = name
+                };
+            })
+            .ToList();
 
         await Clients.Caller.SendAsync("RoomState", new
         {
             sessionId,
             session.RoomCode,
             session.TeacherUserId,
-            participants,
-            maxParticipants = session.MaxParticipants
+            selfConnectionId = Context.ConnectionId,
+            selfUserId = userId,
+            peers,
+            maxParticipants = session.MaxParticipants,
+            participantCount = peers.Count + 1
         });
     }
 
@@ -90,9 +117,15 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db) : Hub
         await Clients.Group(GroupName(conn.SessionId)).SendAsync("ChatMessage", result.Data);
     }
 
+    /// <summary>
+    /// WebRTC signaling — route opaque payload to a specific peer connection.
+    /// </summary>
     public async Task SendSignal(string targetConnectionId, object payload)
     {
         RequireConnection();
+        if (string.IsNullOrWhiteSpace(targetConnectionId))
+            throw new HubException("targetConnectionId required.");
+
         await Clients.Client(targetConnectionId).SendAsync("Signal", new
         {
             fromConnectionId = Context.ConnectionId,
@@ -118,7 +151,7 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db) : Hub
             item.Title,
             item.FilePath,
             item.MimeType,
-            item.MediaType,
+            MediaType = item.MediaType.ToString(),
             sharedByUserId = conn.UserId
         });
     }
@@ -179,7 +212,7 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db) : Hub
         foreach (var connectionId in targets)
         {
             Connections.TryRemove(connectionId, out _);
-            await Clients.Client(connectionId).SendAsync("UserLeft", new { userId, connectionId, kicked = true });
+            await Clients.Client(connectionId).SendAsync("Kicked", new { userId, connectionId });
             await Groups.RemoveFromGroupAsync(connectionId, GroupName(conn.SessionId));
         }
 

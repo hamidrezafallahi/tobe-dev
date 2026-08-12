@@ -2,60 +2,167 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { SignalPayload } from "@hooks/useClassroomHub";
-import type { RemotePeer } from "@components/organisms/VideoGrid";
+import type { RoomPeer, SignalEnvelope } from "@hooks/useClassroomHub";
 
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
 ];
 
-const MAX_PEERS = 9;
+const MAX_PEERS = 9; // + local = 10
 
-type UseWebRtcMeshOptions = {
-  localUserId: string;
-  isTeacher: boolean;
-  sendSignal: (payload: SignalPayload) => void | Promise<void>;
-  canPublishAudio: boolean;
-  canPublishVideo: boolean;
+export type RemotePeer = {
+  connectionId: string;
+  userId: number;
+  userName: string;
+  stream?: MediaStream;
+  audioEnabled: boolean;
+  videoEnabled: boolean;
 };
 
+type UseWebRtcMeshOptions = {
+  selfConnectionId: string | null;
+  sendSignal: (
+    targetConnectionId: string,
+    payload: SignalEnvelope["payload"]
+  ) => void | Promise<void>;
+};
+
+function mediaConstraints(): MediaStreamConstraints {
+  return {
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+      channelCount: 1,
+    },
+    video: {
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      frameRate: { ideal: 24, max: 30 },
+      facingMode: "user",
+    },
+  };
+}
+
+function errorName(err: unknown): string {
+  if (err && typeof err === "object" && "name" in err) {
+    return String((err as { name: string }).name);
+  }
+  return "";
+}
+
+/** Local/dev fallback when OS has no cam/mic — still produces live A/V tracks for WebRTC. */
+function createSimulatedMediaStream(label: string): MediaStream {
+  const canvas = document.createElement("canvas");
+  canvas.width = 640;
+  canvas.height = 360;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas unsupported");
+
+  let frame = 0;
+  const paint = () => {
+    frame += 1;
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#0d9488";
+    ctx.beginPath();
+    ctx.arc(
+      320 + Math.sin(frame / 18) * 36,
+      170,
+      52,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "18px sans-serif";
+    ctx.fillText(label || "شما", 20, 36);
+    ctx.fillText("شبیه‌سازی — بدون دستگاه واقعی", 20, 62);
+  };
+  paint();
+  const timer = window.setInterval(paint, 1000 / 15);
+  const videoTrack = canvas.captureStream(15).getVideoTracks()[0];
+  videoTrack.addEventListener("ended", () => window.clearInterval(timer));
+
+  const AudioContextCtor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext })
+      .webkitAudioContext;
+  const audioCtx = new AudioContextCtor();
+  const oscillator = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  // Near-silent so peers still get an audio transceiver without noise
+  gain.gain.value = 0.00001;
+  oscillator.connect(gain);
+  const dest = audioCtx.createMediaStreamDestination();
+  gain.connect(dest);
+  oscillator.frequency.value = 220;
+  oscillator.start();
+  const audioTrack = dest.stream.getAudioTracks()[0];
+  const cleanupAudio = () => {
+    try {
+      oscillator.stop();
+    } catch {
+      // already stopped
+    }
+    void audioCtx.close();
+  };
+  audioTrack.addEventListener("ended", cleanupAudio);
+
+  return new MediaStream([videoTrack, audioTrack]);
+}
+
 export function useWebRtcMesh({
-  localUserId,
-  isTeacher,
+  selfConnectionId,
   sendSignal,
-  canPublishAudio,
-  canPublishVideo,
 }: UseWebRtcMeshOptions) {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remotes, setRemotes] = useState<RemotePeer[]>([]);
+  const [micOn, setMicOn] = useState(true);
+  const [camOn, setCamOn] = useState(true);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [usingSimulatedMedia, setUsingSimulatedMedia] = useState(false);
+
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const makingOfferRef = useRef<Map<string, boolean>>(new Map());
+  const ignoreOfferRef = useRef<Map<string, boolean>>(new Map());
+  const politeRef = useRef<Map<string, boolean>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
-  const permissionsRef = useRef<
-    Map<string, { canAudio: boolean; canVideo: boolean }>
-  >(new Map());
+  const selfIdRef = useRef<string | null>(selfConnectionId);
+  const sendSignalRef = useRef(sendSignal);
+
+  useEffect(() => {
+    selfIdRef.current = selfConnectionId;
+  }, [selfConnectionId]);
+
+  useEffect(() => {
+    sendSignalRef.current = sendSignal;
+  }, [sendSignal]);
 
   useEffect(() => {
     localStreamRef.current = localStream;
   }, [localStream]);
 
   const upsertRemote = useCallback(
-    (peerId: string, patch: Partial<RemotePeer>) => {
+    (connectionId: string, patch: Partial<RemotePeer>) => {
       setRemotes((prev) => {
-        const existing = prev.find((p) => p.peerId === peerId);
+        const existing = prev.find((p) => p.connectionId === connectionId);
         if (existing) {
           return prev.map((p) =>
-            p.peerId === peerId ? { ...p, ...patch } : p
+            p.connectionId === connectionId ? { ...p, ...patch } : p
           );
         }
         if (prev.length >= MAX_PEERS) return prev;
         return [
           ...prev,
           {
-            peerId,
-            userName: patch.userName || peerId,
+            connectionId,
+            userId: patch.userId ?? 0,
+            userName: patch.userName || connectionId.slice(0, 6),
             stream: patch.stream,
-            canAudio: patch.canAudio ?? false,
-            canVideo: patch.canVideo ?? false,
+            audioEnabled: patch.audioEnabled ?? true,
+            videoEnabled: patch.videoEnabled ?? true,
           },
         ];
       });
@@ -63,186 +170,327 @@ export function useWebRtcMesh({
     []
   );
 
-  const ensurePeer = useCallback(
-    (peerId: string) => {
-      let pc = peersRef.current.get(peerId);
-      if (pc) return pc;
+  const ensurePeer = useCallback((peerConnectionId: string) => {
+    let pc = peersRef.current.get(peerConnectionId);
+    if (pc) return pc;
 
-      pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-      peersRef.current.set(peerId, pc);
+    pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    peersRef.current.set(peerConnectionId, pc);
 
-      const local = localStreamRef.current;
-      local?.getTracks().forEach((track) => {
-        pc!.addTrack(track, local);
+    // Polite peer = lexicographically greater connection id (stable glare rule)
+    const selfId = selfIdRef.current || "";
+    politeRef.current.set(
+      peerConnectionId,
+      selfId > peerConnectionId
+    );
+
+    const local = localStreamRef.current;
+    if (local) {
+      for (const track of local.getTracks()) {
+        pc.addTrack(track, local);
+      }
+    }
+
+    pc.onicecandidate = (ev) => {
+      if (!ev.candidate) return;
+      void sendSignalRef.current(peerConnectionId, {
+        type: "ice-candidate",
+        candidate: ev.candidate.toJSON(),
       });
+    };
 
-      pc.onicecandidate = (ev) => {
-        if (!ev.candidate) return;
-        void sendSignal({
-          fromUserId: localUserId,
-          toUserId: peerId,
-          type: "ice-candidate",
-          candidate: JSON.stringify(ev.candidate),
-        });
-      };
+    pc.ontrack = (ev) => {
+      const stream = ev.streams[0] || new MediaStream([ev.track]);
+      upsertRemote(peerConnectionId, { stream });
+    };
 
-      pc.ontrack = (ev) => {
-        const stream = ev.streams[0];
-        if (!stream) return;
-        upsertRemote(peerId, { stream });
-      };
+    pc.onconnectionstatechange = () => {
+      if (
+        pc.connectionState === "failed" ||
+        pc.connectionState === "closed" ||
+        pc.connectionState === "disconnected"
+      ) {
+        // keep tile until UserLeft; ICE restart on failed
+        if (pc.connectionState === "failed") {
+          pc.restartIce();
+        }
+      }
+    };
 
-      return pc;
-    },
-    [localUserId, sendSignal, upsertRemote]
-  );
+    return pc;
+  }, [upsertRemote]);
+
+  const addLocalTracksToPeer = useCallback((pc: RTCPeerConnection) => {
+    const local = localStreamRef.current;
+    if (!local) return;
+    const senders = pc.getSenders();
+    for (const track of local.getTracks()) {
+      const has = senders.some((s) => s.track?.id === track.id);
+      if (!has) pc.addTrack(track, local);
+    }
+  }, []);
 
   const startLocalMedia = useCallback(async () => {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: true,
-      video: { width: { ideal: 640 }, height: { ideal: 360 } },
-    });
+    setMediaError(null);
+    setUsingSimulatedMedia(false);
+
+    const attempts: MediaStreamConstraints[] = [
+      mediaConstraints(),
+      { audio: true, video: true },
+      {
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        video: false,
+      },
+      { audio: true, video: false },
+    ];
+
+    let stream: MediaStream | null = null;
+    let lastError: unknown = null;
+    let simulated = false;
+
+    for (const constraints of attempts) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        break;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+
+    if (!stream) {
+      const name = errorName(lastError);
+      // Localhost still shows a permission prompt when a device exists.
+      // NotFoundError = OS has no cam/mic → simulate tracks so class still works.
+      if (
+        name === "NotFoundError" ||
+        name === "DevicesNotFoundError" ||
+        name === "NotReadableError" ||
+        !lastError
+      ) {
+        stream = createSimulatedMediaStream("شما");
+        simulated = true;
+        setUsingSimulatedMedia(true);
+        setMediaError(
+          "دستگاه واقعی پیدا نشد؛ از دوربین/میک شبیه‌سازی‌شده استفاده می‌شود. لوکال بودن مانع پرمیشن نیست — سخت‌افزار/درایور ویندوز را چک کنید."
+        );
+      } else if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setMediaError(
+          "مجوز دوربین/میکروفون رد شد. روی قفل کنار آدرس مرورگر اجازه دهید و دوباره تلاش کنید."
+        );
+        setMicOn(false);
+        setCamOn(false);
+        return null;
+      } else {
+        setMediaError(
+          "دسترسی به دوربین/میکروفون ممکن نشد. مجوز مرورگر و اتصال دستگاه را بررسی کنید."
+        );
+        setMicOn(false);
+        setCamOn(false);
+        return null;
+      }
+    }
+
+    const hasAudio = stream.getAudioTracks().length > 0;
+    const hasVideo = stream.getVideoTracks().length > 0;
     stream.getAudioTracks().forEach((t) => {
-      t.enabled = canPublishAudio;
+      t.enabled = true;
     });
     stream.getVideoTracks().forEach((t) => {
-      t.enabled = canPublishVideo;
+      t.enabled = true;
     });
+    setMicOn(hasAudio);
+    setCamOn(hasVideo);
+    if (!hasVideo && !simulated) {
+      setMediaError(
+        "میکروفون وصل شد؛ دوربین در دسترس نیست. می‌توانید فقط با صدا در کلاس بمانید."
+      );
+    }
     setLocalStream(stream);
     localStreamRef.current = stream;
-    return stream;
-  }, [canPublishAudio, canPublishVideo]);
 
-  useEffect(() => {
-    localStream?.getAudioTracks().forEach((t) => {
-      t.enabled = canPublishAudio;
-    });
-    localStream?.getVideoTracks().forEach((t) => {
-      t.enabled = canPublishVideo;
-    });
-  }, [canPublishAudio, canPublishVideo, localStream]);
+    for (const [peerId, pc] of peersRef.current) {
+      addLocalTracksToPeer(pc);
+      try {
+        makingOfferRef.current.set(peerId, true);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await sendSignalRef.current(peerId, {
+          type: "offer",
+          sdp: offer.sdp,
+        });
+      } catch (err) {
+        console.warn("renegotiate failed", err);
+      } finally {
+        makingOfferRef.current.set(peerId, false);
+      }
+    }
+
+    return stream;
+  }, [addLocalTracksToPeer]);
 
   const callPeer = useCallback(
-    async (peerId: string, userName?: string) => {
-      if (peerId === localUserId) return;
-      upsertRemote(peerId, {
-        userName: userName || peerId,
-        canAudio: false,
-        canVideo: false,
+    async (peer: RoomPeer) => {
+      if (!selfIdRef.current || peer.connectionId === selfIdRef.current) return;
+      upsertRemote(peer.connectionId, {
+        userId: peer.userId,
+        userName: peer.fullName,
       });
-      const pc = ensurePeer(peerId);
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await sendSignal({
-        fromUserId: localUserId,
-        toUserId: peerId,
-        type: "offer",
-        sdp: offer.sdp,
-      });
+      const pc = ensurePeer(peer.connectionId);
+      addLocalTracksToPeer(pc);
+      try {
+        makingOfferRef.current.set(peer.connectionId, true);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await sendSignalRef.current(peer.connectionId, {
+          type: "offer",
+          sdp: offer.sdp,
+        });
+      } finally {
+        makingOfferRef.current.set(peer.connectionId, false);
+      }
     },
-    [ensurePeer, localUserId, sendSignal, upsertRemote]
+    [addLocalTracksToPeer, ensurePeer, upsertRemote]
   );
 
   const handleSignal = useCallback(
-    async (payload: SignalPayload) => {
-      if (payload.toUserId && payload.toUserId !== localUserId) return;
-      const peerId = payload.fromUserId;
-      if (!peerId || peerId === localUserId) return;
+    async (msg: SignalEnvelope) => {
+      const peerId = msg.fromConnectionId;
+      const selfId = selfIdRef.current;
+      if (!peerId || !selfId || peerId === selfId) return;
 
-      if (payload.type === "permission") {
-        const canAudio = Boolean(payload.canAudio);
-        const canVideo = Boolean(payload.canVideo);
-        permissionsRef.current.set(peerId, { canAudio, canVideo });
-        upsertRemote(peerId, { canAudio, canVideo });
-        if (peerId === localUserId || payload.toUserId === localUserId) {
-          localStreamRef.current?.getAudioTracks().forEach((t) => {
-            t.enabled = canAudio;
-          });
-          localStreamRef.current?.getVideoTracks().forEach((t) => {
-            t.enabled = canVideo;
-          });
-        }
-        return;
-      }
+      const payload = msg.payload;
+      if (!payload?.type) return;
 
       const pc = ensurePeer(peerId);
+      addLocalTracksToPeer(pc);
 
-      if (payload.type === "offer" && payload.sdp) {
-        await pc.setRemoteDescription({ type: "offer", sdp: payload.sdp });
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        await sendSignal({
-          fromUserId: localUserId,
-          toUserId: peerId,
-          type: "answer",
-          sdp: answer.sdp,
-        });
-        return;
-      }
+      const polite = politeRef.current.get(peerId) ?? false;
 
-      if (payload.type === "answer" && payload.sdp) {
-        await pc.setRemoteDescription({ type: "answer", sdp: payload.sdp });
-        return;
-      }
+      try {
+        if (payload.type === "offer" && payload.sdp) {
+          const offerCollision =
+            makingOfferRef.current.get(peerId) ||
+            pc.signalingState !== "stable";
 
-      if (payload.type === "ice-candidate" && payload.candidate) {
-        try {
-          const candidate = JSON.parse(payload.candidate) as RTCIceCandidateInit;
-          await pc.addIceCandidate(candidate);
-        } catch (err) {
-          console.error("ICE add failed", err);
+          ignoreOfferRef.current.set(peerId, !polite && offerCollision);
+          if (ignoreOfferRef.current.get(peerId)) return;
+
+          if (offerCollision && polite) {
+            await Promise.all([
+              pc.setLocalDescription({ type: "rollback" }),
+              pc.setRemoteDescription({ type: "offer", sdp: payload.sdp }),
+            ]);
+          } else {
+            await pc.setRemoteDescription({ type: "offer", sdp: payload.sdp });
+          }
+
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          await sendSignalRef.current(peerId, {
+            type: "answer",
+            sdp: answer.sdp,
+          });
+          return;
         }
+
+        if (payload.type === "answer" && payload.sdp) {
+          if (pc.signalingState === "have-local-offer") {
+            await pc.setRemoteDescription({
+              type: "answer",
+              sdp: payload.sdp,
+            });
+          }
+          return;
+        }
+
+        if (payload.type === "ice-candidate" && payload.candidate) {
+          try {
+            await pc.addIceCandidate(payload.candidate);
+          } catch (err) {
+            if (!ignoreOfferRef.current.get(peerId)) {
+              console.error("ICE add failed", err);
+            }
+          }
+        }
+      } catch (err) {
+        console.error("handleSignal error", err);
       }
     },
-    [ensurePeer, localUserId, sendSignal, upsertRemote]
+    [addLocalTracksToPeer, ensurePeer]
   );
 
-  const setPeerPermission = useCallback(
-    async (peerId: string, kind: "audio" | "video", enabled: boolean) => {
-      if (!isTeacher) return;
-      const current = permissionsRef.current.get(peerId) || {
-        canAudio: false,
-        canVideo: false,
-      };
-      const next = {
-        canAudio: kind === "audio" ? enabled : current.canAudio,
-        canVideo: kind === "video" ? enabled : current.canVideo,
-      };
-      permissionsRef.current.set(peerId, next);
-      upsertRemote(peerId, next);
-      await sendSignal({
-        fromUserId: localUserId,
-        toUserId: peerId,
-        type: "permission",
-        canAudio: next.canAudio,
-        canVideo: next.canVideo,
-      });
-    },
-    [isTeacher, localUserId, sendSignal, upsertRemote]
-  );
-
-  const removePeer = useCallback((peerId: string) => {
-    const pc = peersRef.current.get(peerId);
+  const removePeer = useCallback((connectionId: string) => {
+    const pc = peersRef.current.get(connectionId);
     pc?.close();
-    peersRef.current.delete(peerId);
-    setRemotes((prev) => prev.filter((p) => p.peerId !== peerId));
+    peersRef.current.delete(connectionId);
+    makingOfferRef.current.delete(connectionId);
+    ignoreOfferRef.current.delete(connectionId);
+    politeRef.current.delete(connectionId);
+    setRemotes((prev) => prev.filter((p) => p.connectionId !== connectionId));
+  }, []);
+
+  const setMicEnabled = useCallback((enabled: boolean) => {
+    localStreamRef.current?.getAudioTracks().forEach((t) => {
+      t.enabled = enabled;
+    });
+    setMicOn(enabled);
+  }, []);
+
+  const setCamEnabled = useCallback((enabled: boolean) => {
+    localStreamRef.current?.getVideoTracks().forEach((t) => {
+      t.enabled = enabled;
+    });
+    setCamOn(enabled);
+  }, []);
+
+  const toggleMic = useCallback(() => {
+    setMicEnabled(!micOn);
+  }, [micOn, setMicEnabled]);
+
+  const toggleCam = useCallback(() => {
+    setCamEnabled(!camOn);
+  }, [camOn, setCamEnabled]);
+
+  const stopAll = useCallback(() => {
+    peersRef.current.forEach((pc) => pc.close());
+    peersRef.current.clear();
+    localStreamRef.current?.getTracks().forEach((t) => t.stop());
+    localStreamRef.current = null;
+    setLocalStream(null);
+    setRemotes([]);
   }, []);
 
   useEffect(() => {
     return () => {
-      peersRef.current.forEach((pc) => pc.close());
-      peersRef.current.clear();
-      localStreamRef.current?.getTracks().forEach((t) => t.stop());
+      stopAll();
     };
+  }, [stopAll]);
+
+  const setSelfId = useCallback((id: string | null) => {
+    selfIdRef.current = id;
   }, []);
 
   return {
     localStream,
     remotes,
+    micOn,
+    camOn,
+    mediaError,
+    usingSimulatedMedia,
     startLocalMedia,
     handleSignal,
     callPeer,
-    setPeerPermission,
     removePeer,
+    toggleMic,
+    toggleCam,
+    setMicEnabled,
+    setCamEnabled,
+    stopAll,
+    upsertRemote,
+    setSelfId,
   };
 }

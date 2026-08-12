@@ -16,7 +16,7 @@ public class LiveSessionsController(IMediator mediator) : ControllerBase
         => Ok(await mediator.Send(new ListActiveLiveSessionsQuery(), ct));
 
     [HttpPost("open")]
-    [Authorize(Roles = RoleNames.Teacher)]
+    [Authorize(Roles = $"{RoleNames.Teacher},{RoleNames.Director},{RoleNames.Developer}")]
     public async Task<IActionResult> Open([FromBody] OpenSessionRequest request, CancellationToken ct)
     {
         var teacherId = User.GetUserId();
@@ -25,7 +25,7 @@ public class LiveSessionsController(IMediator mediator) : ControllerBase
     }
 
     [HttpPost("{id:int}/close")]
-    [Authorize(Roles = RoleNames.Teacher)]
+    [Authorize(Roles = $"{RoleNames.Teacher},{RoleNames.Director},{RoleNames.Developer}")]
     public async Task<IActionResult> Close(int id, CancellationToken ct)
     {
         var teacherId = User.GetUserId();

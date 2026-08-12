@@ -1,36 +1,206 @@
 "use client";
 
+import Link from "next/link";
+import { useState } from "react";
+
+import Button from "@components/atoms/Button";
 import ClassForm from "@components/organisms/ClassForm";
 import DashboardLayout from "@components/templates/DashboardLayout";
 import type { ClassItem } from "@models/index";
-import { useGetData } from "@services/apiService";
+import { useCUDDataMutation, useGetData } from "@services/apiService";
+import { useAppSelector } from "@store/index";
+
+type LiveSession = {
+  id: number;
+  classId: number;
+  classTitle: string;
+  status: string;
+  roomCode?: string;
+};
 
 export default function DashboardClassesPage() {
+  const role = useAppSelector((s) => s.auth.role);
+  const canManage =
+    role === "Teacher" ||
+    role === "Director" ||
+    role === "Staff" ||
+    role === "Developer";
   const { data, refetch } = useGetData<ClassItem[]>({ url: "Classes" });
+  const { data: liveData, refetch: refetchLive } = useGetData<LiveSession[]>({
+    url: "LiveSessions/active",
+  });
+  const [cud] = useCUDDataMutation();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
   const classes = Array.isArray(data?.data) ? data.data : [];
+  const lives = Array.isArray(liveData?.data) ? liveData.data : [];
+
+  function sessionHref(session: LiveSession | Record<string, unknown>) {
+    const id =
+      (session as LiveSession).id ??
+      (session as { Id?: number }).Id;
+    return id != null && Number.isFinite(Number(id))
+      ? `/classroom/${Number(id)}`
+      : null;
+  }
+
+  async function openSession(classId: string | number) {
+    setError("");
+    setBusyId(String(classId));
+    try {
+      const existing = lives.find(
+        (s) => String(s.classId) === String(classId)
+      );
+      if (existing) {
+        const href = sessionHref(existing);
+        if (href) {
+          window.location.href = href;
+          return;
+        }
+      }
+
+      const res = await cud({
+        url: "LiveSessions/open",
+        method: "POST",
+        body: { classId: Number(classId) },
+      }).unwrap();
+
+      if (!res.isSuccess || !res.data) {
+        // Session already open → refresh list and join it
+        const refreshed = await refetchLive();
+        const list = Array.isArray(refreshed.data?.data)
+          ? (refreshed.data.data as LiveSession[])
+          : [];
+        const open = list.find((s) => String(s.classId) === String(classId));
+        const href = open ? sessionHref(open) : null;
+        if (href) {
+          window.location.href = href;
+          return;
+        }
+        setError(res.error || "باز کردن جلسه ناموفق بود");
+        return;
+      }
+
+      const href = sessionHref(res.data as LiveSession);
+      if (!href) {
+        setError("پاسخ سرور شناسه جلسه نداشت");
+        return;
+      }
+      await refetchLive();
+      window.location.href = href;
+    } catch {
+      setError("خطا در باز کردن جلسه");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function closeSession(sessionId: number) {
+    setBusyId(`close-${sessionId}`);
+    try {
+      await cud({
+        url: `LiveSessions/${sessionId}/close`,
+        method: "POST",
+        body: {},
+      }).unwrap();
+      await refetchLive();
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <DashboardLayout title="کلاس‌ها">
-      <div className="mb-6">
-        <ClassForm onSaved={() => refetch()} />
-      </div>
+      {canManage ? (
+        <div className="mb-6">
+          <ClassForm onSaved={() => refetch()} />
+        </div>
+      ) : null}
+
+      {error ? (
+        <p className="mb-3 text-sm text-[var(--color-danger)]">{error}</p>
+      ) : null}
+
+      {lives.length > 0 ? (
+        <div className="mb-6 space-y-2">
+          <h2 className="text-sm font-semibold text-[var(--color-navy)]">
+            جلسات باز
+          </h2>
+          {lives.map((s) => (
+            <div
+              key={s.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4"
+            >
+              <div>
+                <p className="font-medium">{s.classTitle}</p>
+                <p className="text-xs text-[var(--color-ink-muted)]">
+                  کد اتاق: {s.roomCode || "—"}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                {sessionHref(s) ? (
+                  <Link href={sessionHref(s)!}>
+                    <Button size="sm">ورود به کلاس</Button>
+                  </Link>
+                ) : null}
+                {canManage ? (
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={busyId === `close-${s.id}`}
+                    onClick={() => void closeSession(s.id)}
+                  >
+                    بستن
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
       <div className="space-y-2">
         {classes.length === 0 ? (
           <p className="text-sm text-[var(--color-ink-muted)]">
             هنوز کلاسی ثبت نشده یا API در دسترس نیست.
           </p>
         ) : (
-          classes.map((cls) => (
-            <div
-              key={cls.id}
-              className="rounded-xl border border-[var(--color-border)] bg-white p-4"
-            >
-              <p className="font-medium">{cls.title}</p>
-              <p className="text-sm text-[var(--color-ink-muted)]">
-                {cls.level} · {cls.teacherName}
-              </p>
-            </div>
-          ))
+          classes.map((cls) => {
+            const live = lives.find((s) => String(s.classId) === String(cls.id));
+            return (
+              <div
+                key={cls.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4"
+              >
+                <div>
+                  <p className="font-medium">{cls.title}</p>
+                  <p className="text-sm text-[var(--color-ink-muted)]">
+                    {cls.level} · {cls.teacherName}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  {live && sessionHref(live) ? (
+                    <Link href={sessionHref(live)!}>
+                      <Button size="sm">ورود زنده</Button>
+                    </Link>
+                  ) : canManage ? (
+                    <Button
+                      size="sm"
+                      disabled={busyId === String(cls.id)}
+                      onClick={() => void openSession(cls.id)}
+                    >
+                      شروع کلاس آنلاین
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-[var(--color-ink-muted)]">
+                      جلسه‌ای باز نیست
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })
         )}
       </div>
     </DashboardLayout>

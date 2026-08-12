@@ -3,17 +3,33 @@ import { createApi } from "@reduxjs/toolkit/query/react";
 import { customBaseQuery } from "@services/customBaseQuery";
 import type { ApiResponse } from "@models/index";
 
+const API_TAG_TYPES = [
+  "user",
+  "users",
+  "class",
+  "classes",
+  "schedule",
+  "schedules",
+  "grammar",
+  "library",
+  "session",
+  "livesessions",
+  "identity",
+] as const;
+
+type ApiTagType = (typeof API_TAG_TYPES)[number];
+
+function tagFromUrl(url: string): ApiTagType {
+  const raw = url.split("/").filter(Boolean)[0]?.toLowerCase() || "session";
+  return (API_TAG_TYPES as readonly string[]).includes(raw)
+    ? (raw as ApiTagType)
+    : "session";
+}
+
 export const apiService = createApi({
   reducerPath: "apiService",
   baseQuery: customBaseQuery,
-  tagTypes: [
-    "user",
-    "class",
-    "schedule",
-    "grammar",
-    "library",
-    "session",
-  ],
+  tagTypes: [...API_TAG_TYPES],
   endpoints: (builder) => ({
     get: builder.query<
       ApiResponse<unknown>,
@@ -29,10 +45,9 @@ export const apiService = createApi({
         method,
         body,
       }),
-      providesTags: (result, error, { url, id }) => {
-        const tag = url.split("/").filter(Boolean)[0]?.toLowerCase() || "unknown";
-        return [{ type: tag as "user", id: id ?? "All" }];
-      },
+      providesTags: (_result, _error, { url, id }) => [
+        { type: tagFromUrl(url), id: id ?? "All" },
+      ],
     }),
 
     CUDData: builder.mutation<
@@ -49,10 +64,9 @@ export const apiService = createApi({
         method,
         body,
       }),
-      invalidatesTags: (result, error, { url, id }) => {
+      invalidatesTags: (result, _error, { url, id }) => {
         if (!result?.isSuccess) return [];
-        const tag = url.split("/").filter(Boolean)[0]?.toLowerCase() || "unknown";
-        return [{ type: tag as "user", id: id ?? "All" }];
+        return [{ type: tagFromUrl(url), id: id ?? "All" }];
       },
     }),
   }),

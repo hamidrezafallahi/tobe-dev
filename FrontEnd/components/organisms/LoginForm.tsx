@@ -38,9 +38,9 @@ export default function LoginForm() {
         setSession({
           role,
           user: {
-            id: "me",
-            fullName: email.split("@")[0] || "کاربر",
-            email,
+            id: String(data.data?.userId || ""),
+            fullName: String(data.data?.fullName || email.split("@")[0] || "کاربر"),
+            email: String(data.data?.email || email),
             role,
           },
         })

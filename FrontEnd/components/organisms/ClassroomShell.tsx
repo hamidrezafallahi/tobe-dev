@@ -1,8 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import Badge from "@components/atoms/Badge";
 import Button from "@components/atoms/Button";
 import ChatPanel from "@components/organisms/ChatPanel";
 import LibraryDrawer from "@components/organisms/LibraryDrawer";
@@ -10,103 +10,144 @@ import MediaPlayer from "@components/organisms/MediaPlayer";
 import VideoGrid from "@components/organisms/VideoGrid";
 import Whiteboard from "@components/organisms/Whiteboard";
 import {
-  SignalPayload,
+  RoomPeer,
+  RoomState,
+  SignalEnvelope,
   useClassroomHub,
 } from "@hooks/useClassroomHub";
 import { useWebRtcMesh } from "@hooks/useWebRtcMesh";
-import type { LibraryItem } from "@models/index";
+import type { ChatMessage, LibraryItem } from "@models/index";
 import { useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
-const statusTone = {
-  connected: "teal" as const,
-  connecting: "amber" as const,
-  reconnecting: "amber" as const,
-  disconnected: "muted" as const,
-  error: "danger" as const,
-};
+function ControlButton({
+  active,
+  danger,
+  soft,
+  onClick,
+  label,
+  children,
+}: {
+  active?: boolean;
+  danger?: boolean;
+  soft?: boolean;
+  onClick: () => void;
+  label: string;
+  children: React.ReactNode;
+}) {
+  let tone = "bg-white/15 hover:bg-white/25 text-white";
+  if (danger) tone = "bg-red-600 hover:bg-red-500 text-white";
+  else if (soft) tone = active ? "bg-teal-600 hover:bg-teal-500 text-white" : "bg-white/15 hover:bg-white/25 text-white";
+  else if (!active) tone = "bg-red-600/90 hover:bg-red-500 text-white";
 
-const statusLabel = {
-  connected: "متصل",
-  connecting: "در حال اتصال…",
-  reconnecting: "اتصال مجدد…",
-  disconnected: "قطع",
-  error: "خطا",
-};
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition ${tone}`}
+    >
+      {children}
+    </button>
+  );
+}
 
 export default function ClassroomShell({ sessionId }: { sessionId: string }) {
+  const router = useRouter();
   const { user, role } = useAppSelector((s) => s.auth);
   const isTeacher =
-    role === "Teacher" || role === "Director" || role === "Staff";
-  const localUserId = user?.id || "anonymous";
-  const [libraryOpen, setLibraryOpen] = useState(false);
-  const [sessionOpen, setSessionOpen] = useState(true);
-  const [canPublishAudio, setCanPublishAudio] = useState(isTeacher);
-  const [canPublishVideo, setCanPublishVideo] = useState(isTeacher);
+    role === "Teacher" || role === "Director" || role === "Developer";
 
-  const sendSignalRef = useRef<(payload: SignalPayload) => Promise<void>>(
-    async () => undefined
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [sidePanel, setSidePanel] = useState<"chat" | "board" | null>("chat");
+  const [selfConnectionId, setSelfConnectionId] = useState<string | null>(null);
+  const [forceMuted, setForceMuted] = useState(false);
+
+  const sendSignalRef = useRef<
+    (target: string, payload: SignalEnvelope["payload"]) => Promise<void>
+  >(async () => undefined);
+
+  const stableSendSignal = useCallback(
+    async (target: string, payload: SignalEnvelope["payload"]) => {
+      await sendSignalRef.current(target, payload);
+    },
+    []
   );
 
-  const stableSendSignal = useCallback(async (payload: SignalPayload) => {
-    await sendSignalRef.current(payload);
-  }, []);
-
-  const {
-    localStream,
-    remotes,
-    startLocalMedia,
-    handleSignal,
-    callPeer,
-    setPeerPermission,
-    removePeer,
-  } = useWebRtcMesh({
-    localUserId,
-    isTeacher,
+  const webrtc = useWebRtcMesh({
+    selfConnectionId,
     sendSignal: stableSendSignal,
-    canPublishAudio,
-    canPublishVideo,
   });
 
   const onPeerJoined = useCallback(
-    (userId: string, userName: string) => {
-      void callPeer(userId, userName);
+    (peer: RoomPeer) => {
+      void webrtc.callPeer(peer);
     },
-    [callPeer]
+    [webrtc]
   );
 
   const onPeerLeft = useCallback(
-    (userId: string) => {
-      removePeer(userId);
+    (connectionId: string) => {
+      webrtc.removePeer(connectionId);
     },
-    [removePeer]
+    [webrtc]
+  );
+
+  const onRoomState = useCallback(
+    (state: RoomState) => {
+      webrtc.setSelfId(state.selfConnectionId);
+      setSelfConnectionId(state.selfConnectionId);
+      for (const peer of state.peers) {
+        void webrtc.callPeer(peer);
+      }
+    },
+    [webrtc]
+  );
+
+  const onMediaPermissionChanged = useCallback(
+    (userId: number, hasAudio: boolean) => {
+      const myId = Number(user?.id);
+      if (Number.isFinite(myId) && myId === userId) {
+        setForceMuted(!hasAudio);
+        webrtc.setMicEnabled(hasAudio);
+      }
+    },
+    [user?.id, webrtc]
   );
 
   const hub = useClassroomHub({
     sessionId,
     enabled: true,
-    onSignal: (payload) => {
-      if (payload.type === "permission" && payload.toUserId === localUserId) {
-        setCanPublishAudio(Boolean(payload.canAudio));
-        setCanPublishVideo(Boolean(payload.canVideo));
-      }
-      void handleSignal(payload);
+    onSignal: (msg) => {
+      void webrtc.handleSignal(msg);
     },
     onPeerJoined,
     onPeerLeft,
+    onRoomState,
+    onMediaPermissionChanged,
+    onKicked: () => {
+      webrtc.stopAll();
+      router.push("/dashboard");
+    },
   });
 
   useEffect(() => {
-    sendSignalRef.current = async (payload) => {
-      await hub.sendSignal(payload);
+    sendSignalRef.current = async (target, payload) => {
+      await hub.sendSignal(target, payload);
     };
   }, [hub.sendSignal]);
 
   useEffect(() => {
-    void startLocalMedia().catch((err) => {
-      console.error("getUserMedia failed", err);
-    });
-  }, [startLocalMedia]);
+    if (hub.roomState?.selfConnectionId) {
+      setSelfConnectionId(hub.roomState.selfConnectionId);
+    }
+  }, [hub.roomState?.selfConnectionId]);
+
+  useEffect(() => {
+    void webrtc.startLocalMedia().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const { data: libraryData } = useGetData<LibraryItem[]>({
     url: "Library",
@@ -117,78 +158,238 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     [libraryData]
   );
 
-  async function toggleSession() {
-    if (sessionOpen) {
-      await hub.closeSession();
-      setSessionOpen(false);
-    } else {
-      await hub.openSession();
-      setSessionOpen(true);
-    }
+  const chatMessages: ChatMessage[] = useMemo(
+    () =>
+      hub.messages.map((m) => ({
+        id: String(m.id),
+        userId: String(m.userId),
+        userName: m.userName,
+        text: m.body,
+        sentAt: m.sentAt,
+      })),
+    [hub.messages]
+  );
+
+  async function leaveClassroom() {
+    await hub.leaveRoom();
+    webrtc.stopAll();
+    router.push("/dashboard");
   }
 
+  function toggleMic() {
+    if (forceMuted && !webrtc.micOn) return;
+    if (forceMuted) {
+      // teacher muted — cannot unmute
+      return;
+    }
+    webrtc.toggleMic();
+  }
+
+  const participantCount = (hub.roomState?.participantCount ??
+    webrtc.remotes.length + 1) as number;
+
   return (
-    <div className="min-h-screen bg-[var(--classroom-bg)] text-slate-100">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-        <div>
-          <h1 className="font-[family-name:var(--font-display)] text-lg font-semibold">
-            کلاس آنلاین
+    <div className="relative flex min-h-screen flex-col bg-[#0b0f14] text-slate-100">
+      {/* Top bar */}
+      <header className="z-20 flex items-center justify-between gap-3 border-b border-white/10 bg-[#111827]/90 px-4 py-3 backdrop-blur">
+        <div className="min-w-0">
+          <h1 className="truncate font-[family-name:var(--font-display)] text-base font-semibold md:text-lg">
+            کلاس زنده
           </h1>
-          <p className="text-xs text-slate-400">جلسه {sessionId}</p>
+          <p className="text-xs text-slate-400">
+            جلسه {sessionId}
+            {hub.roomState?.roomCode ? ` · کد ${hub.roomState.roomCode}` : ""}
+            {` · ${participantCount}/10 نفر`}
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={statusTone[hub.status]}>
-            {statusLabel[hub.status]}
-          </Badge>
+        <div className="flex items-center gap-2">
+          <span
+            className={`rounded-full px-2.5 py-1 text-xs ${
+              hub.status === "connected"
+                ? "bg-emerald-500/20 text-emerald-300"
+                : hub.status === "error"
+                  ? "bg-red-500/20 text-red-300"
+                  : "bg-amber-500/20 text-amber-200"
+            }`}
+          >
+            {hub.status === "connected"
+              ? "متصل"
+              : hub.status === "connecting"
+                ? "اتصال…"
+                : hub.status === "reconnecting"
+                  ? "اتصال مجدد…"
+                  : hub.status === "error"
+                    ? "خطا"
+                    : "قطع"}
+          </span>
           <Button
             size="sm"
             variant="outline"
+            className="!border-white/20 !text-white"
             onClick={() => setLibraryOpen(true)}
           >
             کتابخانه
           </Button>
-          {isTeacher ? (
-            <Button
-              size="sm"
-              variant={sessionOpen ? "danger" : "primary"}
-              onClick={toggleSession}
-            >
-              {sessionOpen ? "بستن جلسه" : "باز کردن جلسه"}
-            </Button>
-          ) : null}
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-[1400px] gap-4 p-4 lg:grid-cols-[1.6fr_0.9fr]">
-        <section className="space-y-4">
+      {(hub.errorMessage || webrtc.mediaError) && (
+        <div
+          className={`px-4 py-2 text-sm ${
+            webrtc.usingSimulatedMedia
+              ? "bg-amber-500/20 text-amber-100"
+              : "bg-red-600/20 text-red-200"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{hub.errorMessage || webrtc.mediaError}</span>
+            {webrtc.mediaError && !hub.errorMessage ? (
+              <button
+                type="button"
+                className="rounded-md bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
+                onClick={() => void webrtc.startLocalMedia()}
+              >
+                تلاش مجدد برای دوربین/میک
+              </button>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {/* Main stage */}
+      <div className="relative flex flex-1 overflow-hidden">
+        <main className="flex flex-1 flex-col gap-3 overflow-y-auto p-3 pb-28 md:p-4 md:pb-28">
           <VideoGrid
-            localStream={localStream}
-            remotes={remotes}
-            isTeacher={isTeacher}
-            onTogglePermission={setPeerPermission}
+            localStream={webrtc.localStream}
+            remotes={webrtc.remotes}
             localLabel={user?.fullName || "شما"}
+            localMicOn={webrtc.micOn}
+            localCamOn={webrtc.camOn}
           />
           {hub.sharedLibraryItem ? (
-            <div className="rounded-xl border border-white/10 bg-[#0f1b28] p-3">
-              <p className="mb-2 text-sm text-teal-200">رسانه اشتراک‌گذاری‌شده</p>
+            <div className="rounded-2xl border border-white/10 bg-[#111827] p-3">
+              <p className="mb-2 text-sm text-teal-200">رسانه اشتراکی</p>
               <MediaPlayer item={hub.sharedLibraryItem} />
             </div>
           ) : null}
-        </section>
+        </main>
 
-        <aside className="grid gap-4">
-          <ChatPanel
-            messages={hub.messages}
-            onSend={hub.sendChat}
-            disabled={hub.status !== "connected"}
-          />
-          <Whiteboard
-            canEdit={Boolean(role)}
-            remotePayload={hub.whiteboardPayload}
-            onBroadcast={hub.broadcastWhiteboard}
-          />
-        </aside>
+        {sidePanel ? (
+          <aside className="hidden w-[340px] shrink-0 flex-col border-s border-white/10 bg-[#0f172a] lg:flex">
+            <div className="flex gap-1 border-b border-white/10 p-2">
+              <button
+                type="button"
+                className={`flex-1 rounded-lg px-2 py-1.5 text-sm ${
+                  sidePanel === "chat" ? "bg-white/10" : "hover:bg-white/5"
+                }`}
+                onClick={() => setSidePanel("chat")}
+              >
+                گفتگو
+              </button>
+              <button
+                type="button"
+                className={`flex-1 rounded-lg px-2 py-1.5 text-sm ${
+                  sidePanel === "board" ? "bg-white/10" : "hover:bg-white/5"
+                }`}
+                onClick={() => setSidePanel("board")}
+              >
+                وایت‌بورد
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 p-2">
+              {sidePanel === "chat" ? (
+                <ChatPanel
+                  messages={chatMessages}
+                  onSend={hub.sendChat}
+                  disabled={hub.status !== "connected"}
+                />
+              ) : (
+                <Whiteboard
+                  canEdit={Boolean(role)}
+                  remotePayload={hub.whiteboardPayload}
+                  onBroadcast={hub.broadcastWhiteboard}
+                />
+              )}
+            </div>
+          </aside>
+        ) : null}
       </div>
+
+      {/* Meet-style bottom controls */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center p-4">
+        <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-white/10 bg-[#111827]/95 px-4 py-3 shadow-2xl backdrop-blur-md">
+          <ControlButton
+            active={webrtc.micOn && !forceMuted}
+            onClick={toggleMic}
+            label={webrtc.micOn ? "قطع میکروفون" : "وصل میکروفون"}
+          >
+            {webrtc.micOn && !forceMuted ? (
+              <MicIcon />
+            ) : (
+              <MicOffIcon />
+            )}
+          </ControlButton>
+          <ControlButton
+            active={webrtc.camOn}
+            onClick={() => webrtc.toggleCam()}
+            label={webrtc.camOn ? "قطع دوربین" : "وصل دوربین"}
+          >
+            {webrtc.camOn ? <CamIcon /> : <CamOffIcon />}
+          </ControlButton>
+          <ControlButton
+            active={sidePanel === "chat"}
+            soft
+            onClick={() =>
+              setSidePanel((p) => (p === "chat" ? null : "chat"))
+            }
+            label="گفتگو"
+          >
+            <ChatIcon />
+          </ControlButton>
+          <ControlButton
+            active={sidePanel === "board"}
+            soft
+            onClick={() =>
+              setSidePanel((p) => (p === "board" ? null : "board"))
+            }
+            label="وایت‌بورد"
+          >
+            <BoardIcon />
+          </ControlButton>
+          {isTeacher ? (
+            <ControlButton
+              active
+              soft
+              onClick={() => void hub.muteAll()}
+              label="میوت همه"
+            >
+              <MuteAllIcon />
+            </ControlButton>
+          ) : null}
+          <ControlButton danger onClick={() => void leaveClassroom()} label="خروج">
+            <HangupIcon />
+          </ControlButton>
+        </div>
+      </div>
+
+      {/* Mobile side panels as sheets */}
+      {sidePanel && (
+        <div className="fixed inset-x-0 bottom-24 z-20 max-h-[45vh] overflow-hidden rounded-t-2xl border border-white/10 bg-[#0f172a] p-2 shadow-2xl lg:hidden">
+          {sidePanel === "chat" ? (
+            <ChatPanel
+              messages={chatMessages}
+              onSend={hub.sendChat}
+              disabled={hub.status !== "connected"}
+            />
+          ) : (
+            <Whiteboard
+              canEdit={Boolean(role)}
+              remotePayload={hub.whiteboardPayload}
+              onBroadcast={hub.broadcastWhiteboard}
+            />
+          )}
+        </div>
+      )}
 
       <LibraryDrawer
         open={libraryOpen}
@@ -200,5 +401,62 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         }}
       />
     </div>
+  );
+}
+
+function MicIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z" />
+    </svg>
+  );
+}
+function MicOffIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M19 11h-2a5 5 0 0 1-.3 1.7l1.5 1.5A6.9 6.9 0 0 0 19 11ZM4.3 3 3 4.3l5.1 5.1V11a3.99 3.99 0 0 0 5.6 3.64l1.5 1.5A6.96 6.96 0 0 1 5 11H3a8.96 8.96 0 0 0 7 8.72V23h2v-3.28c1.1-.25 2.12-.74 3-1.4l4.7 4.68L21 22 4.3 3ZM12 4a2 2 0 0 1 2 2v.17l-4 4V6a2 2 0 0 1 2-2Z" />
+    </svg>
+  );
+}
+function CamIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M17 10.5V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3.5l5 4v-11l-5 4Z" />
+    </svg>
+  );
+}
+function CamOffIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="m3.3 2.1 17.8 17.8-1.4 1.4-2.1-2.1A2 2 0 0 1 15 21H4a2 2 0 0 1-2-2V7c0-.5.2-1 .5-1.3L1.9 3.5 3.3 2.1ZM17 10.5l5-4v11l-2.2-1.76L17 12.94V10.5ZM7.2 5H15a2 2 0 0 1 2 2v.17L7.2 5Z" />
+    </svg>
+  );
+}
+function ChatIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2Z" />
+    </svg>
+  );
+}
+function BoardIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 4h18v12H3V4Zm2 2v8h14V6H5Zm5 14h4v-2h-4v2Z" />
+    </svg>
+  );
+}
+function MuteAllIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M16.5 12c0-1.77-1-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63Zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71ZM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3ZM12 4 9.91 6.09 12 8.18V4Z" />
+    </svg>
+  );
+}
+function HangupIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.9 13.7a.99.99 0 0 1 0-1.39C3.64 9.55 7.55 8 12 8s8.36 1.55 11.1 4.3c.39.38.39 1.01 0 1.39l-1.87 1.87c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.3 11.3 0 0 0-2.67-1.85.99.99 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9Z" />
+    </svg>
   );
 }

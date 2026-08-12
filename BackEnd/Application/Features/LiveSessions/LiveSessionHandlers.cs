@@ -20,8 +20,20 @@ public class OpenLiveSessionCommandHandler(IAppDbContext db) : IRequestHandler<O
         if (courseClass is null)
             return ServiceResult<LiveSessionDto>.Failed("Class not found.");
 
-        if (courseClass.TeacherUserId is not null && courseClass.TeacherUserId != request.TeacherUserId)
-            return ServiceResult<LiveSessionDto>.Failed("Only the assigned teacher can open this session.");
+        if (courseClass.TeacherUserId is not null
+            && courseClass.TeacherUserId != request.TeacherUserId)
+        {
+            // Director/Developer can open on behalf of the class teacher
+            var opener = await db.Users
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.Id == request.TeacherUserId, cancellationToken);
+            var roleName = opener?.Role?.Name ?? string.Empty;
+            var isElevated =
+                roleName.Equals(RoleNames.Director, StringComparison.OrdinalIgnoreCase)
+                || roleName.Equals(RoleNames.Developer, StringComparison.OrdinalIgnoreCase);
+            if (!isElevated)
+                return ServiceResult<LiveSessionDto>.Failed("Only the assigned teacher can open this session.");
+        }
 
         var teacher = await db.Users.FirstOrDefaultAsync(u => u.Id == request.TeacherUserId, cancellationToken);
         if (teacher is null)
@@ -57,7 +69,17 @@ public class CloseLiveSessionCommandHandler(IAppDbContext db) : IRequestHandler<
         if (session is null)
             return ServiceResult<LiveSessionDto>.Failed("Session not found.");
         if (session.TeacherUserId != request.TeacherUserId)
-            return ServiceResult<LiveSessionDto>.Failed("Only the session teacher can close it.");
+        {
+            var closer = await db.Users
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.Id == request.TeacherUserId, cancellationToken);
+            var roleName = closer?.Role?.Name ?? string.Empty;
+            var isElevated =
+                roleName.Equals(RoleNames.Director, StringComparison.OrdinalIgnoreCase)
+                || roleName.Equals(RoleNames.Developer, StringComparison.OrdinalIgnoreCase);
+            if (!isElevated)
+                return ServiceResult<LiveSessionDto>.Failed("Only the session teacher can close it.");
+        }
 
         session.Close(request.TeacherUserId);
         foreach (var p in session.Participants.Where(p => p.IsPresent))
