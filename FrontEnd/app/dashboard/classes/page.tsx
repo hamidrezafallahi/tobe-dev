@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 
 import Button from "@components/atoms/Button";
 import ClassForm from "@components/organisms/ClassForm";
@@ -25,6 +25,8 @@ export default function DashboardClassesPage() {
     role === "Director" ||
     role === "Staff" ||
     role === "Developer";
+  const canCreateClass =
+    role === "Director" || role === "Staff" || role === "Developer";
   const { data, refetch } = useGetData<ClassItem[]>({ url: "Classes" });
   const { data: liveData, refetch: refetchLive } = useGetData<LiveSession[]>({
     url: "LiveSessions/active",
@@ -112,9 +114,11 @@ export default function DashboardClassesPage() {
 
   return (
     <DashboardLayout title="کلاس‌ها">
-      {canManage ? (
+      {canCreateClass ? (
         <div className="mb-6">
-          <ClassForm onSaved={() => refetch()} />
+          <Suspense fallback={<p className="text-sm text-[var(--color-ink-muted)]">فرم کلاس…</p>}>
+            <ClassForm onSaved={() => refetch()} />
+          </Suspense>
         </div>
       ) : null}
 
@@ -177,9 +181,21 @@ export default function DashboardClassesPage() {
                   <p className="font-medium">{cls.title}</p>
                   <p className="text-sm text-[var(--color-ink-muted)]">
                     {cls.level} · {cls.teacherName}
+                    {cls.enrollmentCount != null || cls.studentCount != null
+                      ? ` · ${cls.enrollmentCount ?? cls.studentCount} نفر`
+                      : ""}
+                    {cls.termName ? ` · ${cls.termName}` : ""}
+                    {cls.courseName ? ` · ${cls.courseName}` : ""}
                   </p>
                 </div>
                 <div className="flex gap-2">
+                  {canCreateClass || role === "Teacher" ? (
+                    <Link href={`/dashboard/classes/${cls.id}/enrollments`}>
+                      <Button size="sm" variant="outline">
+                        ثبت‌نام‌ها
+                      </Button>
+                    </Link>
+                  ) : null}
                   {live && sessionHref(live) ? (
                     <Link href={sessionHref(live)!}>
                       <Button size="sm">ورود زنده</Button>

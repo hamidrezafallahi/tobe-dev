@@ -26,6 +26,7 @@ type UseWebRtcMeshOptions = {
     targetConnectionId: string,
     payload: SignalEnvelope["payload"]
   ) => void | Promise<void>;
+  iceServers?: RTCIceServer[];
 };
 
 function mediaConstraints(): MediaStreamConstraints {
@@ -116,6 +117,7 @@ function createSimulatedMediaStream(label: string): MediaStream {
 export function useWebRtcMesh({
   selfConnectionId,
   sendSignal,
+  iceServers,
 }: UseWebRtcMeshOptions) {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remotes, setRemotes] = useState<RemotePeer[]>([]);
@@ -131,6 +133,7 @@ export function useWebRtcMesh({
   const localStreamRef = useRef<MediaStream | null>(null);
   const selfIdRef = useRef<string | null>(selfConnectionId);
   const sendSignalRef = useRef(sendSignal);
+  const iceServersRef = useRef<RTCIceServer[]>(iceServers?.length ? iceServers : ICE_SERVERS);
 
   useEffect(() => {
     selfIdRef.current = selfConnectionId;
@@ -139,6 +142,10 @@ export function useWebRtcMesh({
   useEffect(() => {
     sendSignalRef.current = sendSignal;
   }, [sendSignal]);
+
+  useEffect(() => {
+    iceServersRef.current = iceServers?.length ? iceServers : ICE_SERVERS;
+  }, [iceServers]);
 
   useEffect(() => {
     localStreamRef.current = localStream;
@@ -174,7 +181,7 @@ export function useWebRtcMesh({
     let pc = peersRef.current.get(peerConnectionId);
     if (pc) return pc;
 
-    pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    pc = new RTCPeerConnection({ iceServers: iceServersRef.current });
     peersRef.current.set(peerConnectionId, pc);
 
     // Polite peer = lexicographically greater connection id (stable glare rule)

@@ -10,33 +10,38 @@ import { useGetData } from "@services/apiService";
 import { hasStaffAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
 
-const sampleClasses: ClassItem[] = [
-  {
-    id: "c1",
-    title: "Conversation Club",
-    level: "B1",
-    teacherName: "مدرس نمونه",
-    studentCount: 8,
-    isLive: true,
-    sessionId: "demo-session",
-  },
-  {
-    id: "c2",
-    title: "Grammar Intensive",
-    level: "B2",
-    teacherName: "مدرس نمونه",
-    studentCount: 12,
-    isLive: false,
-  },
-];
+type MyClassApi = {
+  id: number;
+  title: string;
+  level?: string;
+  teacherName?: string;
+  enrollmentCount?: number;
+  isLive?: boolean;
+  sessionId?: number | null;
+  termId?: number;
+  termName?: string;
+};
+
+function toClassItem(c: MyClassApi): ClassItem {
+  return {
+    id: String(c.id),
+    title: c.title,
+    level: c.level,
+    teacherName: c.teacherName,
+    studentCount: c.enrollmentCount,
+    isLive: Boolean(c.isLive),
+    sessionId: c.sessionId != null ? String(c.sessionId) : undefined,
+    termName: c.termName,
+    termId: c.termId,
+  };
+}
 
 export default function DashboardPage() {
   const role = useAppSelector((s) => s.auth.role);
-  const { data } = useGetData<ClassItem[]>({ url: "Classes/mine" });
-  const classes =
-    Array.isArray(data?.data) && data.data.length > 0
-      ? data.data
-      : sampleClasses;
+  const { data, isLoading, isError } = useGetData<MyClassApi[]>({
+    url: "Classes/mine",
+  });
+  const classes = Array.isArray(data?.data) ? data.data.map(toClassItem) : [];
 
   return (
     <DashboardLayout title="داشبورد">
@@ -64,38 +69,56 @@ export default function DashboardPage() {
 
       <div className="space-y-3">
         <h2 className="font-semibold text-[var(--color-ink)]">کلاس‌های من</h2>
-        {classes.map((cls) => (
-          <div
-            key={cls.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4"
-          >
-            <div>
-              <p className="font-medium">{cls.title}</p>
-              <p className="text-sm text-[var(--color-ink-muted)]">
-                {cls.level} · {cls.teacherName}
-                {typeof cls.studentCount === "number"
-                  ? ` · ${cls.studentCount} نفر`
-                  : ""}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {cls.isLive ? <Badge tone="teal">زنده</Badge> : null}
-              {cls.sessionId ? (
-                <Link href={`/classroom/${cls.sessionId}`}>
-                  <Button size="sm">
-                    {role === "Teacher" || hasStaffAccess(role)
-                      ? "ورود به کلاس / مدیریت جلسه"
-                      : "پیوستن به جلسه"}
+        {isLoading ? (
+          <p className="text-sm text-[var(--color-ink-muted)]">در حال بارگذاری…</p>
+        ) : isError ? (
+          <p className="text-sm text-[var(--color-danger)]">
+            دریافت کلاس‌ها ناموفق بود. دوباره وارد شوید یا اتصال API را بررسی کنید.
+          </p>
+        ) : classes.length === 0 ? (
+          <p className="text-sm text-[var(--color-ink-muted)]">
+            هنوز کلاسی به این حساب متصل نیست.
+          </p>
+        ) : (
+          classes.map((cls) => (
+            <div
+              key={cls.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4"
+            >
+              <div>
+                <p className="font-medium">{cls.title}</p>
+                  <p className="text-sm text-[var(--color-ink-muted)]">
+                    {cls.level} · {cls.teacherName}
+                    {cls.termName ? ` · ${cls.termName}` : ""}
+                    {typeof cls.studentCount === "number"
+                      ? ` · ${cls.studentCount} نفر`
+                      : ""}
+                  </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {cls.isLive ? <Badge tone="teal">زنده</Badge> : null}
+                <Link href="/dashboard/calendar">
+                  <Button size="sm" variant="outline">
+                    تقویم
                   </Button>
                 </Link>
-              ) : (
-                <Button size="sm" variant="outline" disabled>
-                  جلسه‌ای باز نیست
-                </Button>
-              )}
+                {cls.sessionId ? (
+                  <Link href={`/classroom/${cls.sessionId}`}>
+                    <Button size="sm">
+                      {role === "Teacher" || hasStaffAccess(role)
+                        ? "ورود به کلاس / مدیریت جلسه"
+                        : "پیوستن به جلسه"}
+                    </Button>
+                  </Link>
+                ) : (
+                  <Button size="sm" variant="outline" disabled>
+                    جلسه‌ای باز نیست
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </DashboardLayout>
   );

@@ -1,16 +1,20 @@
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Enums;
 using LanguageInstitute.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace LanguageInstitute.Infrastructure.Persistence;
 
 public static class DatabaseInitializer
 {
+    public const string DefaultSeedPassword = "ChangeMe!123";
+
     public static async Task InitializeAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
@@ -19,25 +23,41 @@ public static class DatabaseInitializer
         var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseInitializer");
         var configuration = sp.GetRequiredService<IConfiguration>();
         var passwordHasher = sp.GetRequiredService<IPasswordHasherService>();
+        var env = sp.GetRequiredService<IHostEnvironment>();
 
-        try
+        if (env.IsEnvironment("Testing"))
         {
-            await db.Database.MigrateAsync();
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Migrate failed; falling back to EnsureCreated.");
             await db.Database.EnsureCreatedAsync();
         }
+        else
+        {
+            try
+            {
+                await db.Database.MigrateAsync();
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Migrate failed; falling back to EnsureCreated.");
+                await db.Database.EnsureCreatedAsync();
+            }
+        }
 
-        await SeedAsync(db, configuration, passwordHasher, logger);
+        await SeedAsync(db, configuration, passwordHasher, logger, env);
+    }
+
+    public static bool ShouldRefuseUserSeed(bool isProduction, string? password, bool allowDefaultInProduction)
+    {
+        if (!isProduction) return false;
+        if (allowDefaultInProduction) return false;
+        return string.IsNullOrWhiteSpace(password) || password == DefaultSeedPassword;
     }
 
     private static async Task SeedAsync(
         AppDbContext db,
         IConfiguration configuration,
         IPasswordHasherService passwordHasher,
-        ILogger logger)
+        ILogger logger,
+        IHostEnvironment env)
     {
         foreach (var roleName in RoleNames.All)
         {
@@ -50,8 +70,17 @@ public static class DatabaseInitializer
         await db.SaveChangesAsync();
 
         var password = configuration["Seed:AdminPassword"]
-            ?? configuration["Seed__AdminPassword"]
-            ?? "ChangeMe!123";
+            ?? configuration["Seed__AdminPassword"];
+        var allowDefaultInProd = configuration.GetValue("Seed:AllowDefaultPasswordInProduction", false);
+
+        if (ShouldRefuseUserSeed(env.IsProduction(), password, allowDefaultInProd))
+        {
+            logger.LogError(
+                "Refusing to seed users in Production with missing or default Seed:AdminPassword. Set a strong Seed:AdminPassword.");
+            return;
+        }
+
+        password ??= DefaultSeedPassword;
 
         var seedUsers = new (string Email, string FullName, string Role)[]
         {
@@ -70,10 +99,113 @@ public static class DatabaseInitializer
             var role = await db.Roles.FirstAsync(r => r.Name == roleName);
             var user = User.Create(email, "temp", fullName, role.Id);
             user.SetPasswordHash(passwordHasher.HashPassword(user, password));
+            user.SetMustChangePassword(true);
             db.Users.Add(user);
-            logger.LogInformation("Seeded user {Email} with role {Role}", email, roleName);
+            logger.LogInformation("Seeded user {Email} with role {Role} (MustChangePassword=true)", email, roleName);
         }
 
         await db.SaveChangesAsync();
+
+        var teacher = await db.Users.FirstOrDefaultAsync(u => u.Email == "teacher@institute.local");
+        var student = await db.Users.FirstOrDefaultAsync(u => u.Email == "student@institute.local");
+        if (teacher is null || student is null)
+            return;
+
+        if (!await db.AcademicTerms.AnyAsync())
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var term = AcademicTerm.Create(
+                "Legacy-Term",
+                "LEGACY",
+                today.AddMonths(-1),
+                today.AddMonths(5));
+            db.AcademicTerms.Add(term);
+            await db.SaveChangesAsync();
+            logger.LogInformation("Seeded AcademicTerm {Code}", term.Code);
+        }
+
+        var legacyTerm = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Code == "LEGACY")
+            ?? await db.AcademicTerms.FirstAsync();
+
+        if (!await db.AcademicPrograms.AnyAsync())
+        {
+            var program = AcademicProgram.Create(
+                "General English", "GE", "Core general English track");
+            db.AcademicPrograms.Add(program);
+            await db.SaveChangesAsync();
+            db.Courses.Add(Course.Create(
+                program.Id, "General English B1", "B1", 10, 20, 90, "Conversation and core skills."));
+            await db.SaveChangesAsync();
+            logger.LogInformation("Seeded catalog Program {Code}", program.Code);
+        }
+
+        if (!await db.CourseClasses.AnyAsync())
+        {
+            var courseClass = CourseClass.Create("Conversation Club", "B1", legacyTerm.Id, teacher.Id, 10);
+            db.CourseClasses.Add(courseClass);
+            await db.SaveChangesAsync();
+            logger.LogInformation("Seeded demo class {Title} on term {Term}", courseClass.Title, legacyTerm.Code);
+        }
+
+        var unassigned = await db.CourseClasses.IgnoreQueryFilters()
+            .Where(c => c.TermId == 0)
+            .ToListAsync();
+        foreach (var cls in unassigned)
+        {
+            if (!CefrLevels.TryNormalize(cls.Level, out var code))
+            {
+                logger.LogWarning("Class {Id} has non-CEFR level {Level}; term backfill skipped", cls.Id, cls.Level);
+                continue;
+            }
+            cls.Update(cls.Title, code, legacyTerm.Id, cls.TeacherUserId, cls.Capacity, cls.IsActive);
+        }
+        if (unassigned.Count > 0)
+            await db.SaveChangesAsync();
+
+        var levelFixed = 0;
+        foreach (var cls in await db.CourseClasses.ToListAsync())
+        {
+            if (!CefrLevels.TryNormalize(cls.Level, out var code))
+            {
+                logger.LogWarning("Class {Id} still has non-CEFR level {Level}", cls.Id, cls.Level);
+                continue;
+            }
+            if (code == cls.Level)
+                continue;
+            cls.Update(cls.Title, code, cls.TermId, cls.TeacherUserId, cls.Capacity, cls.IsActive);
+            levelFixed++;
+        }
+        foreach (var course in await db.Courses.ToListAsync())
+        {
+            if (!CefrLevels.TryNormalize(course.LevelCode, out var code))
+            {
+                logger.LogWarning("Course {Id} still has non-CEFR level {Level}", course.Id, course.LevelCode);
+                continue;
+            }
+            if (code == course.LevelCode)
+                continue;
+            course.Update(
+                course.Name, code, course.DefaultCapacity, course.DefaultSessionCount,
+                course.DefaultDurationMinutes, course.SyllabusSummary, course.IsActive);
+            levelFixed++;
+        }
+        if (levelFixed > 0)
+        {
+            await db.SaveChangesAsync();
+            logger.LogInformation("Normalized {Count} Course/Class levels to CEFR codes", levelFixed);
+        }
+
+        var demoClass = await db.CourseClasses
+            .Include(c => c.Enrollments)
+            .FirstOrDefaultAsync(c => c.TeacherUserId == teacher.Id)
+            ?? await db.CourseClasses.Include(c => c.Enrollments).FirstOrDefaultAsync();
+
+        if (demoClass is not null
+            && !await db.ClassEnrollments.AnyAsync(e => e.StudentUserId == student.Id))
+        {
+            db.ClassEnrollments.Add(ClassEnrollment.Create(demoClass.Id, student.Id));
+            await db.SaveChangesAsync();
+            logger.LogInformation("Seeded enrollment of default student into class {ClassId}", demoClass.Id);
+        }
     }
 }

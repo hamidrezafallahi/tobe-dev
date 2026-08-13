@@ -95,6 +95,31 @@ services:
       postgres:
         condition: service_healthy
 
+  coturn:
+    image: coturn/coturn:4.6
+    container_name: institute-coturn-dev
+    restart: unless-stopped
+    command:
+      - "--log-file=stdout"
+      - "--listening-port=3478"
+      - "--fingerprint"
+      - "--lt-cred-mech"
+      - "--user=institute:instituteTurnDev"
+      - "--realm=institute.local"
+      - "--no-tls"
+      - "--no-dtls"
+      - "--no-cli"
+      - "--min-port=49160"
+      - "--max-port=49200"
+      - "--listening-ip=0.0.0.0"
+      - "--external-ip=${TURN_EXTERNAL_IP:-127.0.0.1}"
+    ports:
+      - "3478:3478"
+      - "3478:3478/udp"
+      - "49160-49200:49160-49200/udp"
+    networks:
+      - institute-network
+
 networks:
   institute-network:
     driver: bridge

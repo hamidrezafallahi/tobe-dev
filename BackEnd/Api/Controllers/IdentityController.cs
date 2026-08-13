@@ -12,26 +12,27 @@ public class IdentityController(IMediator mediator) : ControllerBase
     [HttpPost("register")]
     [AllowAnonymous]
     public async Task<IActionResult> Register([FromBody] RegisterStudentRequest request, CancellationToken ct)
-    {
-        var result = await mediator.Send(new RegisterStudentCommand(
-            request.Email, request.Password, request.FullName, request.Phone), ct);
-        return Ok(result);
-    }
+        => (await mediator.Send(new RegisterStudentCommand(
+            request.Email, request.Password, request.FullName, request.Phone), ct)).ToActionResult();
 
     [HttpPost("login")]
     [AllowAnonymous]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken ct)
-    {
-        var result = await mediator.Send(new LoginCommand(request.Email, request.Password), ct);
-        return Ok(result);
-    }
+        => (await mediator.Send(new LoginCommand(request.Email, request.Password), ct)).ToActionResult();
 
     [HttpPost("refresh")]
     [AllowAnonymous]
     public async Task<IActionResult> Refresh([FromBody] RefreshRequest request, CancellationToken ct)
+        => (await mediator.Send(new RefreshTokenCommand(request.RefreshToken), ct)).ToActionResult();
+
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
-        var result = await mediator.Send(new RefreshTokenCommand(request.RefreshToken), ct);
-        return Ok(result);
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new ChangePasswordCommand(
+            userId.Value, request.CurrentPassword, request.NewPassword), ct)).ToActionResult();
     }
 
     [HttpGet("me")]
@@ -39,14 +40,12 @@ public class IdentityController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> Me(CancellationToken ct)
     {
         var userId = User.GetUserId();
-        if (userId is null)
-            return Unauthorized();
-
-        var result = await mediator.Send(new GetMeQuery(userId.Value), ct);
-        return Ok(result);
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new GetMeQuery(userId.Value), ct)).ToActionResult();
     }
 }
 
 public record RegisterStudentRequest(string Email, string Password, string FullName, string? Phone);
 public record LoginRequest(string Email, string Password);
 public record RefreshRequest(string RefreshToken);
+public record ChangePasswordRequest(string CurrentPassword, string NewPassword);

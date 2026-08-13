@@ -40,6 +40,13 @@ public class LiveSessionParticipant : BaseEntity
         MarkUpdated(currentUserId);
     }
 
+    public void Rejoin(int? currentUserId = null)
+    {
+        LeftAt = null;
+        JoinedAt = DateTime.UtcNow;
+        MarkUpdated(currentUserId);
+    }
+
     public void SetMediaPermission(bool hasAudio, bool hasVideo, int? currentUserId = null)
     {
         HasAudio = hasAudio;

@@ -67,7 +67,7 @@ public class CloseLiveSessionCommandHandler(IAppDbContext db) : IRequestHandler<
             .Include(s => s.Participants)
             .FirstOrDefaultAsync(s => s.Id == request.SessionId, cancellationToken);
         if (session is null)
-            return ServiceResult<LiveSessionDto>.Failed("Session not found.");
+            return ServiceResult<LiveSessionDto>.NotFound("Session not found.");
         if (session.TeacherUserId != request.TeacherUserId)
         {
             var closer = await db.Users
@@ -78,10 +78,18 @@ public class CloseLiveSessionCommandHandler(IAppDbContext db) : IRequestHandler<
                 roleName.Equals(RoleNames.Director, StringComparison.OrdinalIgnoreCase)
                 || roleName.Equals(RoleNames.Developer, StringComparison.OrdinalIgnoreCase);
             if (!isElevated)
-                return ServiceResult<LiveSessionDto>.Failed("Only the session teacher can close it.");
+                return ServiceResult<LiveSessionDto>.Forbidden("Only the session teacher can close it.");
         }
 
-        session.Close(request.TeacherUserId);
+        try
+        {
+            session.Close(request.TeacherUserId);
+        }
+        catch (LanguageInstitute.Domain.Common.DomainException ex)
+        {
+            return ServiceResult<LiveSessionDto>.Conflict(ex.Message);
+        }
+
         foreach (var p in session.Participants.Where(p => p.IsPresent))
             p.Leave(request.TeacherUserId);
 
@@ -103,38 +111,77 @@ public class JoinLiveSessionCommandHandler(IAppDbContext db) : IRequestHandler<J
     public async Task<ServiceResult<LiveSessionParticipantDto>> Handle(JoinLiveSessionCommand request, CancellationToken cancellationToken)
     {
         var session = await db.LiveSessions
+            .Include(s => s.Class)
             .Include(s => s.Participants)
             .FirstOrDefaultAsync(s => s.Id == request.SessionId, cancellationToken);
         if (session is null)
-            return ServiceResult<LiveSessionParticipantDto>.Failed("Session not found.");
+            return ServiceResult<LiveSessionParticipantDto>.NotFound("Session not found.");
         if (session.Status != LiveSessionStatus.Open)
-            return ServiceResult<LiveSessionParticipantDto>.Failed("Session is closed.");
+            return ServiceResult<LiveSessionParticipantDto>.Conflict("Session is closed.");
 
-        var active = session.Participants.Count(p => p.IsPresent);
-        var existing = session.Participants.FirstOrDefault(p => p.UserId == request.UserId && p.IsPresent);
-        if (existing is not null)
+        var user = await db.Users.Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == request.UserId, cancellationToken);
+        if (user is null)
+            return ServiceResult<LiveSessionParticipantDto>.NotFound("User not found.");
+
+        var enrolled = await db.ClassEnrollments.AnyAsync(
+            e => e.ClassId == session.ClassId
+                 && e.StudentUserId == request.UserId
+                 && e.Status == EnrollmentStatus.Active,
+            cancellationToken);
+
+        if (!CanJoinAv(user, session, enrolled))
+            return ServiceResult<LiveSessionParticipantDto>.Forbidden(
+                "Only the class teacher, an enrolled student, or the director can join this session.");
+
+        var existingPresent = session.Participants.FirstOrDefault(p => p.UserId == request.UserId && p.IsPresent);
+        if (existingPresent is not null)
         {
-            var userExisting = await db.Users.FirstAsync(u => u.Id == request.UserId, cancellationToken);
-            return ServiceResult<LiveSessionParticipantDto>.Ok(new LiveSessionParticipantDto(
-                existing.Id, existing.LiveSessionId, existing.UserId, userExisting.FullName,
-                existing.HasAudio, existing.HasVideo, existing.JoinedAt, existing.LeftAt));
+            return ServiceResult<LiveSessionParticipantDto>.Ok(MapParticipant(existingPresent, user.FullName));
         }
 
-        if (active >= session.MaxParticipants)
-            return ServiceResult<LiveSessionParticipantDto>.Failed("Room is full (max 10 participants).");
+        var previous = session.Participants.FirstOrDefault(p => p.UserId == request.UserId);
+        if (previous is not null)
+        {
+            previous.Rejoin(request.UserId);
+            await db.SaveChangesAsync(cancellationToken);
+            return ServiceResult<LiveSessionParticipantDto>.Ok(MapParticipant(previous, user.FullName));
+        }
 
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == request.UserId, cancellationToken);
-        if (user is null)
-            return ServiceResult<LiveSessionParticipantDto>.Failed("User not found.");
+        var active = session.Participants.Count(p => p.IsPresent);
+        if (active >= session.MaxParticipants)
+            return ServiceResult<LiveSessionParticipantDto>.Conflict("Room is full (max 10 participants).");
 
         var participant = LiveSessionParticipant.Create(session.Id, request.UserId, request.UserId);
         db.LiveSessionParticipants.Add(participant);
         await db.SaveChangesAsync(cancellationToken);
 
-        return ServiceResult<LiveSessionParticipantDto>.Ok(new LiveSessionParticipantDto(
-            participant.Id, participant.LiveSessionId, participant.UserId, user.FullName,
-            participant.HasAudio, participant.HasVideo, participant.JoinedAt, participant.LeftAt));
+        return ServiceResult<LiveSessionParticipantDto>.Ok(MapParticipant(participant, user.FullName));
     }
+
+    /// <summary>
+    /// Staff never joins AV (R06). Teacher of this class, enrolled student, session opener, or Director may join.
+    /// </summary>
+    internal static bool CanJoinAv(User user, LiveSession session, bool enrolled)
+    {
+        var role = user.Role?.Name ?? string.Empty;
+        if (role.Equals(RoleNames.Staff, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (session.TeacherUserId == user.Id)
+            return true;
+        if (session.Class?.TeacherUserId == user.Id)
+            return true;
+        if (enrolled)
+            return true;
+        if (role.Equals(RoleNames.Director, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return false;
+    }
+
+    private static LiveSessionParticipantDto MapParticipant(LiveSessionParticipant p, string fullName) => new(
+        p.Id, p.LiveSessionId, p.UserId, fullName, p.HasAudio, p.HasVideo, p.JoinedAt, p.LeftAt);
 }
 
 public record LeaveLiveSessionCommand(int SessionId, int UserId) : IRequest<ServiceResult<object>>;
@@ -213,8 +260,10 @@ public class SaveChatMessageCommandHandler(IAppDbContext db) : IRequestHandler<S
     public async Task<ServiceResult<ChatMessageDto>> Handle(SaveChatMessageCommand request, CancellationToken cancellationToken)
     {
         var session = await db.LiveSessions.FirstOrDefaultAsync(s => s.Id == request.SessionId, cancellationToken);
-        if (session is null || session.Status != LiveSessionStatus.Open)
-            return ServiceResult<ChatMessageDto>.Failed("Session is not open.");
+        if (session is null)
+            return ServiceResult<ChatMessageDto>.NotFound("Session not found.");
+        if (session.Status != LiveSessionStatus.Open)
+            return ServiceResult<ChatMessageDto>.Conflict("Session is closed.");
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == request.UserId, cancellationToken);
         if (user is null)

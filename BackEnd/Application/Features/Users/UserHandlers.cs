@@ -19,7 +19,7 @@ public class GetUsersQueryHandler(IAppDbContext db) : IRequestHandler<GetUsersQu
             query = query.Where(u => u.Role.Name == request.Role);
 
         var users = await query.OrderBy(u => u.FullName)
-            .Select(u => new UserDto(u.Id, u.Email, u.FullName, u.Phone, u.Role.Name, u.IsActive))
+            .Select(u => new UserDto(u.Id, u.Email, u.FullName, u.Phone, u.Role.Name, u.IsActive, u.MustChangePassword))
             .ToListAsync(cancellationToken);
 
         return ServiceResult<List<UserDto>>.Ok(users);
@@ -38,7 +38,7 @@ public class GetUserByIdQueryHandler(IAppDbContext db) : IRequestHandler<GetUser
             return ServiceResult<UserDto>.Failed("User not found.");
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email, user.FullName, user.Phone, user.Role.Name, user.IsActive));
+            user.Id, user.Email, user.FullName, user.Phone, user.Role.Name, user.IsActive, user.MustChangePassword));
     }
 }
 
@@ -88,7 +88,7 @@ public class CreateUserCommandHandler(
         await db.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email, user.FullName, user.Phone, role.Name, user.IsActive));
+            user.Id, user.Email, user.FullName, user.Phone, role.Name, user.IsActive, user.MustChangePassword));
     }
 }
 
@@ -134,7 +134,7 @@ public class UpdateUserCommandHandler(
         await db.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email, user.FullName, user.Phone, roleName, user.IsActive));
+            user.Id, user.Email, user.FullName, user.Phone, roleName, user.IsActive, user.MustChangePassword));
     }
 }
 

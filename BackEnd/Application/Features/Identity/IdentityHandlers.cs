@@ -69,10 +69,10 @@ public class LoginCommandHandler(
             .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
 
         if (user is null || !passwordHasher.VerifyPassword(user, user.PasswordHash, request.Password))
-            return ServiceResult<AuthTokensDto>.Failed("Invalid email or password.");
+            return ServiceResult<AuthTokensDto>.Failed("Invalid email or password.", 401);
 
         if (!user.IsActive)
-            return ServiceResult<AuthTokensDto>.Failed("User account is inactive.");
+            return ServiceResult<AuthTokensDto>.Failed("User account is inactive.", 403);
 
         return ServiceResult<AuthTokensDto>.Ok(
             await TokenHelper.IssueTokensAsync(db, jwtService, user, user.Role.Name, cancellationToken));
@@ -114,7 +114,41 @@ public class GetMeQueryHandler(IAppDbContext db) : IRequestHandler<GetMeQuery, S
             return ServiceResult<UserDto>.Failed("User not found.");
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email, user.FullName, user.Phone, user.Role.Name, user.IsActive));
+            user.Id, user.Email, user.FullName, user.Phone, user.Role.Name, user.IsActive, user.MustChangePassword));
+    }
+}
+
+public record ChangePasswordCommand(int UserId, string CurrentPassword, string NewPassword)
+    : IRequest<ServiceResult<object>>;
+
+public class ChangePasswordCommandValidator : AbstractValidator<ChangePasswordCommand>
+{
+    public ChangePasswordCommandValidator()
+    {
+        RuleFor(x => x.CurrentPassword).NotEmpty();
+        RuleFor(x => x.NewPassword).NotEmpty().MinimumLength(8);
+    }
+}
+
+public class ChangePasswordCommandHandler(
+    IAppDbContext db,
+    IPasswordHasherService passwordHasher) : IRequestHandler<ChangePasswordCommand, ServiceResult<object>>
+{
+    public async Task<ServiceResult<object>> Handle(ChangePasswordCommand request, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == request.UserId, cancellationToken);
+        if (user is null)
+            return ServiceResult<object>.NotFound("User not found.");
+
+        if (!passwordHasher.VerifyPassword(user, user.PasswordHash, request.CurrentPassword))
+            return ServiceResult<object>.Failed("Current password is incorrect.", 401);
+
+        if (string.Equals(request.CurrentPassword, request.NewPassword, StringComparison.Ordinal))
+            return ServiceResult<object>.Failed("New password must be different.");
+
+        user.ChangePassword(passwordHasher.HashPassword(user, request.NewPassword), request.UserId);
+        await db.SaveChangesAsync(cancellationToken);
+        return ServiceResult<object>.Ok(new { changed = true });
     }
 }
 
@@ -154,7 +188,7 @@ internal static class TokenHelper
         db.RefreshTokens.Add(refresh);
         await db.SaveChangesAsync(cancellationToken);
 
-        return new AuthTokensDto(accessToken, refreshTokenValue, expiresAt);
+        return new AuthTokensDto(accessToken, refreshTokenValue, expiresAt, user.MustChangePassword);
     }
 }
 

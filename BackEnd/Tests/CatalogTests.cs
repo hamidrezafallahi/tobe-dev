@@ -1,0 +1,215 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Xunit;
+
+namespace LanguageInstitute.Tests;
+
+public class CatalogTests : IClassFixture<InstituteApiFactory>
+{
+    private readonly HttpClient _client;
+
+    public CatalogTests(InstituteApiFactory factory)
+    {
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task P015_Student_cannot_manage_catalog()
+    {
+        var student = await LoginAsync("student@institute.local", "ChangeMe!123");
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/api/Programs");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", student);
+        var res = await _client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task P015_Staff_can_create_program_and_course()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var code = $"GE{Guid.NewGuid():N}"[..8];
+        using var createProgram = AuthedJson(director, HttpMethod.Post, "/api/Programs", new
+        {
+            name = $"General {code}",
+            code,
+            description = "Core track"
+        });
+        var programRes = await _client.SendAsync(createProgram);
+        Assert.Equal(HttpStatusCode.OK, programRes.StatusCode);
+        var programId = JsonDocument.Parse(await programRes.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("data").GetProperty("id").GetInt32();
+
+        using var createCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
+        {
+            programId,
+            name = "General English A2",
+            levelCode = "A2",
+            defaultCapacity = 8,
+            defaultDurationMinutes = 90
+        });
+        var courseRes = await _client.SendAsync(createCourse);
+        Assert.Equal(HttpStatusCode.OK, courseRes.StatusCode);
+        var course = JsonDocument.Parse(await courseRes.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        Assert.Equal(8, course.GetProperty("defaultCapacity").GetInt32());
+        Assert.Equal("A2", course.GetProperty("levelCode").GetString());
+    }
+
+    [Fact]
+    public async Task P015_Duplicate_program_code_is_rejected()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var code = $"P{Guid.NewGuid():N}"[..8];
+        using var first = AuthedJson(director, HttpMethod.Post, "/api/Programs", new
+        {
+            name = $"One {code}",
+            code
+        });
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(first)).StatusCode);
+
+        using var dup = AuthedJson(director, HttpMethod.Post, "/api/Programs", new
+        {
+            name = $"Two {code}",
+            code
+        });
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.SendAsync(dup)).StatusCode);
+    }
+
+    [Fact]
+    public async Task P015_Can_create_class_from_course_defaults()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        using var createProgram = AuthedJson(director, HttpMethod.Post, "/api/Programs", new
+        {
+            name = $"Kids {suffix}",
+            code = $"K{suffix}"[..8]
+        });
+        var programId = JsonDocument.Parse(await (await _client.SendAsync(createProgram)).Content.ReadAsStringAsync())
+            .RootElement.GetProperty("data").GetProperty("id").GetInt32();
+
+        using var createCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
+        {
+            programId,
+            name = "Kids Pre-A1",
+            levelCode = "Pre-A1",
+            defaultCapacity = 6,
+            defaultDurationMinutes = 60
+        });
+        var courseRes = await _client.SendAsync(createCourse);
+        courseRes.EnsureSuccessStatusCode();
+        var courseId = JsonDocument.Parse(await courseRes.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("data").GetProperty("id").GetInt32();
+
+        var termId = await FirstOpenTermIdAsync(director);
+        using var createClass = AuthedJson(director, HttpMethod.Post, $"/api/Courses/{courseId}/classes", new
+        {
+            termId
+        });
+        var classRes = await _client.SendAsync(createClass);
+        Assert.Equal(HttpStatusCode.OK, classRes.StatusCode);
+        var cls = JsonDocument.Parse(await classRes.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        Assert.Equal("Kids Pre-A1", cls.GetProperty("title").GetString());
+        Assert.Equal("Pre-A1", cls.GetProperty("level").GetString());
+        Assert.Equal(6, cls.GetProperty("capacity").GetInt32());
+        Assert.Equal(courseId, cls.GetProperty("courseId").GetInt32());
+        Assert.Equal(termId, cls.GetProperty("termId").GetInt32());
+    }
+
+    [Fact]
+    public async Task P015_Inactive_course_cannot_spawn_class()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        using var createProgram = AuthedJson(director, HttpMethod.Post, "/api/Programs", new
+        {
+            name = $"Biz {suffix}",
+            code = $"B{suffix}"[..8]
+        });
+        var programId = JsonDocument.Parse(await (await _client.SendAsync(createProgram)).Content.ReadAsStringAsync())
+            .RootElement.GetProperty("data").GetProperty("id").GetInt32();
+
+        using var createCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
+        {
+            programId,
+            name = "Business C1",
+            levelCode = "C1",
+            defaultCapacity = 10,
+            defaultDurationMinutes = 90
+        });
+        var courseJson = JsonDocument.Parse(await (await _client.SendAsync(createCourse)).Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        var courseId = courseJson.GetProperty("id").GetInt32();
+
+        using var deactivate = AuthedJson(director, HttpMethod.Put, $"/api/Courses/{courseId}", new
+        {
+            name = "Business C1",
+            levelCode = "C1",
+            defaultCapacity = 10,
+            defaultSessionCount = (int?)null,
+            defaultDurationMinutes = 90,
+            syllabusSummary = (string?)null,
+            isActive = false
+        });
+        (await _client.SendAsync(deactivate)).EnsureSuccessStatusCode();
+
+        var termId = await FirstOpenTermIdAsync(director);
+        using var createClass = AuthedJson(director, HttpMethod.Post, $"/api/Courses/{courseId}/classes", new { termId });
+        var classRes = await _client.SendAsync(createClass);
+        Assert.Equal(HttpStatusCode.BadRequest, classRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task P015_Course_capacity_above_ten_is_rejected()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var json = await GetJsonAsync(director, "/api/Programs");
+        var programId = json.GetProperty("data")[0].GetProperty("id").GetInt32();
+        using var createCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
+        {
+            programId,
+            name = $"Overflow {Guid.NewGuid():N}"[..12],
+            levelCode = "B2",
+            defaultCapacity = 11,
+            defaultDurationMinutes = 90
+        });
+        var res = await _client.SendAsync(createCourse);
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+    }
+
+    private async Task<int> FirstOpenTermIdAsync(string token)
+    {
+        var json = await GetJsonAsync(token, "/api/Terms");
+        foreach (var term in json.GetProperty("data").EnumerateArray())
+        {
+            if (term.GetProperty("status").GetString() != "Closed")
+                return term.GetProperty("id").GetInt32();
+        }
+
+        throw new InvalidOperationException("No open term in seed.");
+    }
+
+    private async Task<string> LoginAsync(string email, string password)
+    {
+        var res = await _client.PostAsJsonAsync("/api/Identity/login", new { email, password });
+        var json = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(json.GetProperty("isSuccess").GetBoolean(), json.ToString());
+        return json.GetProperty("data").GetProperty("accessToken").GetString()!;
+    }
+
+    private async Task<JsonElement> GetJsonAsync(string token, string url)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var res = await _client.SendAsync(req);
+        res.EnsureSuccessStatusCode();
+        return JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
+    }
+
+    private static HttpRequestMessage AuthedJson(string token, HttpMethod method, string url, object body)
+    {
+        var req = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body) };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return req;
+    }
+}

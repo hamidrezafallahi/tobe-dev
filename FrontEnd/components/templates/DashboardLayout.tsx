@@ -11,6 +11,9 @@ const staffLinks = [
   { href: "/dashboard", label: "نمای کلی" },
   { href: "/dashboard/users", label: "کاربران" },
   { href: "/dashboard/classes", label: "کلاس‌ها" },
+  { href: "/dashboard/calendar", label: "تقویم" },
+  { href: "/dashboard/terms", label: "ترم‌ها" },
+  { href: "/dashboard/programs", label: "کاتالوگ" },
   { href: "/dashboard/schedules", label: "برنامه" },
   { href: "/dashboard/library", label: "کتابخانه" },
   { href: "/dashboard/grammar", label: "گرامر" },
@@ -18,10 +21,12 @@ const staffLinks = [
 
 const teacherLinks = [
   { href: "/dashboard", label: "کلاس‌های من" },
+  { href: "/dashboard/calendar", label: "تقویم" },
 ];
 
 const studentLinks = [
   { href: "/dashboard", label: "کلاس‌های من" },
+  { href: "/dashboard/calendar", label: "تقویم" },
   { href: "/grammar", label: "گرامر" },
   { href: "/library", label: "کتابخانه" },
 ];
@@ -57,7 +62,9 @@ export default function DashboardLayout({
                 href={link.href}
                 className={cn(
                   "rounded-lg px-3 py-2 text-sm transition",
-                  pathname === link.href
+                  pathname === link.href ||
+                    (link.href !== "/dashboard" &&
+                      pathname.startsWith(`${link.href}/`))
                     ? "bg-[var(--color-teal-soft)] text-[var(--color-teal-dark)]"
                     : "text-[var(--color-ink-muted)] hover:bg-black/5"
                 )}

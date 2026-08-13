@@ -2,10 +2,77 @@
 
 > **وضعیت:** سند راهبری + **ممیزی واقعیت کد** (نه ادعای اتمام کار)  
 > **تاریخ سند:** 2026-08-12  
-> **تاریخ ممیزی کد:** 2026-08-12  
+> **تاریخ ممیزی کد:** 2026-08-13  
 > **مبتنی بر:** `PRODUCT.md` · `ROADMAP.md` · `DOMAIN.md` + کد `BackEnd/` و `FrontEnd/`  
 > **فرض مقیاس:** آموزشگاه کوچک / تک‌tenant / کلاس زنده ≤۱۰ / تیم ۱–۲ نفر  
 > **قانون منابع:** همیشه کمینه‌ترین گزینه‌ای که پروژه را زنده نگه می‌دارد؛ نه SFU، نه marketplace، نه AI
+
+---
+
+## TODO — صف ادامه کار (همین را به Agent بگو)
+
+> به‌روز شده: **2026-08-13**. منبع حقیقت برای «کجا هستیم / بعدی چیست» همین بخش است، نه خلاصهٔ قدیمی بخش ۸.
+
+**الان کجا هستیم:** W0 **کد** بسته است (`P001`–`P011` + `P009b`). W1: `P013`–`P018` + `P021`–`P022` Done. Gate A میدانی (`P012`) هنوز امضا نشده — ops است، بلاک‌کنندهٔ کد بعدی نیست.
+
+**جملهٔ آماده برای چت بعدی (پیشنهاد پیش‌فرض):**
+
+```
+فاز: P023 را طبق EXECUTION_REPORT شروع کن. فقط همین فاز؛ بدون scope creep.
+```
+
+| اولویت گفتن به Agent | فاز | نوع | Dep | چرا |
+|----------------------|-----|-----|-----|-----|
+| **۱ — پیش‌فرض (مسیر Gate B)** | **P023** AttendanceRecord دستی | کد · P0 | P021 ✓ | حضور روی Occurrence |
+| ۲ | **P019** Waitlist (P1؛ cullable) | کد · P1 | P018 ✓ | صف ظرفیت |
+| ۳ | **P020** Transfer (P1) | کد · P1 | P018 ✓ | جابه‌جایی بین کلاس‌ها |
+| موازی با انسان / ops | **P012** امضای میدانی Gate A | ops | کد W0 ✓ | ۵ نفر + NAT در `GATE_A.md` |
+
+### انجام‌شده — تکرار نکن مگر رگرسیون
+
+- [x] P001 اسناد + لینک README
+- [x] P002 AuthZ نقش‌ها + تست
+- [x] P003 Unique enrollment DB
+- [x] P004 ظرفیت نفر ۱۱ رد
+- [x] P005 Join فقط Teacher / enrolled / Director
+- [x] P006 بعد Close رد join/chat
+- [x] P007 Preflight mic/cam
+- [x] P008 لاگ ساختاریافته classroom
+- [x] P009 Smoke + مستند
+- [x] P009b TURN مینیمال (کد/compose؛ NAT میدانی = P012)
+- [x] P010 داشبورد واقعی (`Classes/mine`)
+- [x] P011 MustChangePassword + seed hygiene
+- [x] P013 AcademicTerm CRUD Open/Closed
+- [x] P014 CourseClass.TermId + Legacy-Term
+- [x] P015 Program + Course کاتالوگ + ساخت کلاس از Course
+- [x] P016 نرمال‌سازی Level به CEFR (Pre-A1..C2)
+- [x] P017 Enrollment Status machine + audit
+- [x] P018 UI Staff enroll/drop/list با فیلتر وضعیت
+- [x] P021 ClassSessionOccurrence generator (۴ هفته UTC)
+- [x] P022 تقویم UI بر اساس Occurrence + Join روز
+
+### W1 باقی‌مانده تا Gate B — یکی‌یکی، از بالا
+
+- [ ] P019 Waitlist + offer (P1؛ اگر منابع کم، بعد از P023)
+- [ ] P020 Transfer بین کلاس‌ها (P1)
+- [ ] **P023** AttendanceRecord دستی (P0) ← **بگو این را اگر مسیر Gate B**
+- [ ] P024 Attendance auto-assist از LiveSession
+- [ ] P025 گزارش حضور Staff + CSV
+- [ ] P026 تداخل زمانی معلم
+- [ ] P027 PlacementTest MCQ (Dep P016)
+- [ ] P028 جریان Staff: placement → پیشنهاد کلاس
+- [ ] P029 Announcement سطح کلاس
+- [ ] P030 Notification in-app
+- [ ] P031 Email reminder SMTP (P2؛ cullable)
+- [ ] P032 Gate B — یک ترم بدون اکسل enroll/attend
+
+### Ops موازی (کد لازم نیست)
+
+- [ ] P012 Gate A میدانی: ۵ نفر + TURN پشت NAT + امضای `GATE_A.md`
+
+### بعد از Gate B (دست نزن تا P032)
+
+P033–P050 Learning (Module / Assignment / Quiz / Gradebook / inbox) — هنوز Not started.
 
 ---
 
@@ -13,76 +80,80 @@
 
 ### حکم رک (یک پاراگراف)
 
-**خیر — انجام نشده.**  
-`EXECUTION_REPORT` یک **برنامهٔ اجرا + تصمیم‌گیری** بود؛ به‌جز (۱) نوشتن/لینک اسناد و (۲) یک بار `dotnet build` / `npm run build` سبز، **هیچ‌کدام از R01–R16 و P002–P050 در کد اصلاحِ فازبه‌فاز نشده‌اند.**  
-جملهٔ قبلی «پروژه از نظر compile سالم است» فقط یعنی **بیلد بدون error**؛ یعنی **محصول نهایی / Gate A / رفع جاافتادگی‌ها** نیست.
+**خیر برای محصول نهایی / بله برای W0 کد.**  
+تا تاریخ ممیزی قبلی هیچ‌کدام از R01–R16 و P002–P050 در کد اصلاحِ فازبه‌فاز نشده بودند. در **2026-08-13** صف W0 (P002–P011 + P009b) در کد پیاده شد و تست‌های هدف‌دار AuthZ/unique/capacity/join/close اضافه گردید.  
+Gate A برای پایلوت واقعی هنوز به **امضای میدانی ۵ نفر + NAT** در `GATE_A.md` نیاز دارد — compile سبز به‌تنهایی آن امضا نیست.
 
 | درخواست شما | وضعیت واقعی |
 |-------------|-------------|
-| جاافتادگی‌ها را به‌ترتیب اصلاح کن | **عمدتاً Not started / Partial از قبل** — اصلاح سیستماتیک صف R انجام نشده |
-| هر بار بهترین گزینهٔ کمینه منابع | فقط در سند قفل شده؛ در infra/کد اعمال کامل نشده (مثلاً TURN نیست) |
-| حلقه بیلد تا سالم بودن محصول نهایی | فقط **یک baseline compile**؛ حلقهٔ فاز→بیلد→رفع→فازبعد **اجرا نشده** |
-| تا محصول نهایی | فاصله زیاد؛ هنوز Wave 0 Stabilize کامل نیست |
+| جاافتادگی‌ها را به‌ترتیب اصلاح کن | **W0 کد Done** (P002–P011 + P009b)؛ W1+ هنوز Not started |
+| هر بار بهترین گزینهٔ کمینه منابع | coturn لاغر در compose؛ بدون SFU؛ تست SQLite |
+| حلقه بیلد تا سالم بودن محصول نهایی | حلقهٔ W0 اجرا شد؛ Gate F خیر |
+| تا محصول نهایی | فاصله از W1–W5 باقی است؛ هستهٔ فعلی قابل اتکاتر است |
 
 ### جدول وضعیت فازهای نزدیک (W0) در برابر کد
 
 | فاز | ادعا در برنامه | واقعیت کد | شواهد |
 |-----|----------------|-----------|--------|
 | **P001** | قفل اسناد + لینک README | **Done** | `PRODUCT.md` / `DOMAIN.md` / `ROADMAP.md` / `EXECUTION_REPORT.md` + لینک در `README.md` |
-| **P002** | AuthZ کامل + تست نقش‌ها | **Partial** | روی Controllerها `[Authorize(Roles=…)]` هست؛ **هیچ تست خودکار نقش وجود ندارد** (`*Test*.cs` = 0) |
-| **P003** | Unique enrollment DB | **Partial** | چک اپلیکیشن در `EnrollStudentCommandHandler` هست؛ ایندکس `ClassId+StudentUserId` **بدون `.IsUnique()`** در `EntityConfigurations.cs` |
-| **P004** | ظرفیت نفر ۱۱ رد | **Partial** | enforce در Application + validator `1..10`؛ بدون وضعیت Active و بدون unique سخت DB |
-| **P005** | Join فقط Teacher/enrolled | **Not started (شکاف امنیتی)** | `JoinLiveSessionCommand` فقط Open بودن و سقف ۱۰ را چک می‌کند — **هر کاربر لاگین‌شده می‌تواند Join کند** |
-| **P006** | بعد Close رد join/chat | **Partial** | Join و `SaveChatMessage` اگر Closed رد می‌شوند؛ بدون تست integration مستند |
-| **P007** | Preflight mic/cam UI | **Not started** | فقط `getUserMedia` داخل `useWebRtcMesh.ts`؛ صفحه/جریان preflight جدا نیست |
-| **P008** | لاگ ساختاریافته classroom | **Not started** | `ClassroomHub.JoinRoom` لاگ ساختاریافته join/leave/signal error ندارد |
-| **P009** | Smoke پایدار + مستند | **Partial** | اسکریپت‌های `FrontEnd/scripts/classroom-*.mjs` موجودند؛ Gate/CI امضا نشده |
-| **P009b** | TURN مینیمال | **Not started** | فقط STUN گوگل در `useWebRtcMesh.ts`؛ **هیچ coturn/TURN در docker-compose نیست** |
-| **P010** | داشبورد واقعی | **Partial** | `dashboard/page.tsx` اگر API خالی باشد به **`sampleClasses` فیک** برمی‌گردد |
-| **P011** | MustChangePassword / seed hygiene | **Not started** | `User` فیلد `MustChangePassword` ندارد؛ seed پیش‌فرض `ChangeMe!123` |
-| **P012** | Gate A امضا | **Not started** | گزارش Gate A وجود ندارد |
-| **P013–P050** | Term تا Homework inbox | **Not started** | در `Domain/Entities` فقط هستهٔ فعلی (User/Class/Enrollment/Live/Library/Grammar/…)؛ بدون Term/Occurrence/Attendance/Assignment/Invoice |
+| **P002** | AuthZ کامل + تست نقش‌ها | **Done** | Roles روی Controllers؛ `Wave0StabilizeTests` Student→Users = 403 |
+| **P003** | Unique enrollment DB | **Done** | `.IsUnique()` روی `(ClassId, StudentUserId)` + migration + تست 409 |
+| **P004** | ظرفیت نفر ۱۱ رد | **Done** | Application + تست نفر ۱۱ = 409 |
+| **P005** | Join فقط Teacher/enrolled | **Done** | Join دامنه + 403 غریبه/Staff؛ Director طبق DOMAIN مجاز |
+| **P006** | بعد Close رد join/chat | **Done** | Join/chat بعد Close = 409 + تست |
+| **P007** | Preflight mic/cam UI | **Done** | `ClassroomPreflight` پیام FA/EN قبل از Join |
+| **P008** | لاگ ساختاریافته classroom | **Done** | `ClassroomHub` join/leave/signal error با SessionId/UserId |
+| **P009** | Smoke پایدار + مستند | **Done** | اسکریپت‌ها + README/USER_TODO/GATE_A |
+| **P009b** | TURN مینیمال | **Done (کد/compose)** | coturn در `docker-compose.dev.yml`؛ ICE از API؛ NAT میدانی = ops |
+| **P010** | داشبورد واقعی | **Done** | `GET Classes/mine`؛ بدون `sampleClasses` |
+| **P011** | MustChangePassword / seed hygiene | **Done** | فیلد + منع seed پیش‌فرض در Production + `/account/password` |
+| **P012** | Gate A امضا | **Partial** | `GATE_A.md` کد Done؛ ۵ نفر NAT staging امضای میدانی مانده |
+| **P013** | AcademicTerm CRUD | **Done** | Entity + API/UI Open/Closed؛ تست‌ها سبز؛ seed `LEGACY` |
+| **P014** | CourseClass.TermId + Legacy-Term | **Done** | TermId اجباری؛ مهاجرت کلاس‌های موجود به LEGACY؛ enroll در ترم بسته = 409 |
+| **P015** | Program + Course کاتالوگ | **Done** | Entity + API/UI؛ `POST /api/Courses/{id}/classes`؛ تست‌های P015 سبز |
+| **P016** | نرمال‌سازی Level به CEFR | **Done** | `CefrLevels` روی Course/Class؛ `GET /api/Levels`؛ رد سطح آزاد؛ تست‌های P016 سبز |
+| **P017** | Enrollment Status machine | **Done** | Status + transitions DOMAIN §7.1؛ audit `EnrollmentStatusChanges`؛ Join/capacity = Active؛ تست‌های P017 سبز |
+| **P018** | UI Staff enroll/drop/list | **Done** | `/dashboard/classes/[id]/enrollments`؛ فیلتر وضعیت؛ enroll/activate/drop/suspend/resume/complete |
+| **P021** | ClassSessionOccurrence generator | **Done** | `SessionOccurrenceGenerator` ۴ هفته UTC؛ `POST /api/Occurrences/generate` idempotent؛ تست‌های P021 سبز |
+| **P022** | تقویم UI بر اساس Occurrence | **Done** | `/dashboard/calendar`؛ `GET Occurrences/mine`؛ Join روی occurrence روز؛ FE build سبز |
+| **P019–P020, P023–P050** | Waitlist/Transfer/Attendance… | **Not started** | بعدی پیشنهادی: P023 |
 
 ### جدول وضعیت ریسک‌ها (R) در برابر کد
 
 | ID | موضوع | وضعیت کد | توضیح کوتاه |
 |----|--------|----------|-------------|
-| R01 | بدون TURN | **Open** | فقط STUN؛ mesh پشت NAT شکننده می‌ماند |
-| R02 | AV-first vs تقویم | **تصمیم سندی Done / اجرا Open** | تصمیم در همین فایل قفل است؛ TURN زودهنگام پیاده نشده |
-| R03 | AuthZ | **Partial** | Attributeها هست؛ ماتریس تست‌شده و Join-domain کامل نیست |
-| R04 | Unique+capacity | **Partial** | ظرفیت اپلیکیشنی؛ unique DB نیست |
-| R05 | Join ناامن / Close | **Open (Join) / Partial (Close)** | بزرگ‌ترین باگ دامنهٔ فعلی Join بدون enrollment |
-| R06 | سیاست دامنه | **Partial سندی** | Grammar publish در Controller فقط Staff/Director/Dev (نزدیک R06)؛ Staff AV و rejoin-row در کد قفل نشده |
-| R07 | Seed password | **Open** | بدون MustChangePassword / منع prod |
-| R08 | Term/Occurrence | **Open** | entity نیست |
-| R09 | Enrollment lifecycle | **Open** | `ClassEnrollment` فقط عضویت ساده؛ Status machine نیست |
+| R01 | بدون TURN | **Mitigated (staging compose)** | coturn + ice-servers API؛ NAT میدانی باقی است |
+| R02 | AV-first vs تقویم | **تصمیم سندی Done / TURN کد Done** | mute/kick هنوز W4 |
+| R03 | AuthZ | **Done (W0)** | تست Student→Users 403؛ Join دامنه قفل شد |
+| R04 | Unique+capacity | **Done** | unique DB + نفر ۱۱ = 409 |
+| R05 | Join ناامن / Close | **Done** | Join فقط معلم/enrolled/Director؛ Close سخت |
+| R06 | سیاست دامنه | **Partial** | Staff AV منع شد؛ Grammar publish همچنان Staff/Director/Dev |
+| R07 | Seed password | **Done** | MustChangePassword + منع prod پیش‌فرض |
+| R08 | Term/Occurrence | **Mitigated (UI تقویم Done)** | Term + generator + تقویم UI؛ Attendance = P023 |
+| R09 | Enrollment lifecycle | **Done (کد+UI پایه)** | Status machine + Staff UI؛ Waitlist/Transfer جدا |
 | R10 | Object storage | **Open (قابل تحمل تا Submission)** | فایل روی مسیر فعلی؛ هنوز درد Submission نیست |
 | R11 | مالی/اکسل | **Open** | Billing entity نیست |
-| R12 | متریک Join | **Open** | لاگ/متریک Gate نیست |
+| R12 | متریک Join | **Partial** | لاگ ساختاریافته هست؛ داشبورد Dev نیست |
 | R13 | LicenseNote | **Open** | فیلد نیست |
 | R14 | چندشعبه | **عمداً Out** | تک‌tenant — OK برای مقیاس کوچک |
 | R15 | Hybrid/Onsite | **عمداً تعویق** | Modality عملیاتی نیست — OK فعلاً |
-| R16 | ۱۰۰ فاز تئاتر | **فرایند** | هنوز مدیریت بر Gate شروع نشده |
+| R16 | ۱۰۰ فاز تئاتر | **فرایند** | W0 کد جلو رفت؛ Gate A میدانی باز است |
 
 ### حلقهٔ بیلد — واقعیت
 
 ```
-انجام‌شده:  یک بار compile سبز (BE + FE) در 2026-08-12
-انجام‌نشده: فاز → تغییر کد → build → تست هدف → فاز بعد (تا Gate F)
+انجام‌شده:  W0 کد (P002–P011 + P009b) + تست هدف‌دار + compile loop در 2026-08-13
+انجام‌نشده: امضای میدانی ۵ نفر NAT (P012) و فازهای W1+
 ```
 
-**معیار «سالم بودن پروژه» هنوز برقرار نیست.** Compile سبز ≠ Gate A ≠ محصول نهایی.
+**معیار «سالم بودن پروژه» برای W0 کد برقرار است؛ برای پایلوت واقعی تا امضای `GATE_A.md` میدانی نه.**
 
 ### صف واقعی بعدی (کمینه منابع — از روی ممیزی)
 
-1. **P005 فوری:** Join فقط Teacher کلاس یا enrolled (فعلاً بدون Status=Active چون Status نداریم → enrolled غیرحذف‌شده)  
-2. **P003:** `.IsUnique()` روی `(ClassId, StudentUserId)` + migration  
-3. **P002:** حداقل چند تست نقش منفی یا smoke نقش  
-4. **P007/P008/P009b:** preflight + لاگ + TURN لاغر  
-5. سپس P010–P012 و Gate A  
-6. بعد W1…
+→ جزئیات و جملهٔ آماده: بخش **TODO** بالای سند.
 
-> اگر Agent فقط «گزارش» را جلو ببرد بدون این صف، دوباره به همین ممیزی برمی‌گردید.
+1. کد: **P023** Attendance (مسیر Gate B)  
+2. ops موازی: امضای میدانی Gate A (`P012` — ۵ نفر + TURN پشت NAT)
 
 ---
 
@@ -101,14 +172,14 @@
 **تصمیم قفل‌شده:** ترتیب اجرا = **Stabilize AV مینیمال → Institute Ops → Learning → Billing → Classroom Hardening کامل → Trust**.  
 یعنی ROADMAP را نگه می‌داریم، ولی **P069 (TURN) را از نظر اولویت اجرایی به داخل Gate A / بلافاصله بعد از P009 می‌کشیم** به‌صورت spike ops (حتی اگر شماره فاز P069 بماند). بدون TURN، پایلوت واقعی شروع نشود.
 
-**وضعیت اجرا:** تصمیم سندی قفل است؛ **پیاده‌سازی TURN هنوز شروع نشده** (جدول AUDIT).
+**وضعیت اجرا:** تصمیم سندی قفل است؛ **TURN مینیمال در کد/compose Done است** (`P009b`)؛ امضای NAT میدانی هنوز `P012` است.
 
 ### 0.2 کلاس آنلاین — گزینهٔ معقول (قفل)
 
 **انتخاب قطعی برای این پروژه:**
 
 1. **WebRTC mesh ≤۱۰** (کد فعلی)  
-2. **TURN اجباری در staging و prod** (coturn در Docker؛ بدون ساخت SFU) — **هنوز در ریپو نیست**  
+2. **TURN اجباری در staging و prod** (coturn در Docker؛ بدون ساخت SFU) — **کد/compose Done** (`docker-compose.dev.yml` + ICE API)؛ NAT میدانی = `P012`  
 3. **SignalR فقط signaling** (SDP/ICE در Domain ذخیره نشود — DOMAIN §4.4/§12)  
 4. **SFU/LiveKit/Agora/Mediasoup:** ممنوع تا تصمیم کتبی Gate E  
 5. **Zoom به‌عنوان هسته:** ممنوع؛ فقط عقب‌گرد اضطراری موقت اگر Join Sev-1 ماند
@@ -135,46 +206,46 @@
 
 ترتیب زیر = صف اصلاح واقعی. برای هر مورد: **گزینهٔ انتخاب‌شده**، **نه‌گزیده**، **معیار Done**، و **وضعیت کد الان**.
 
-### R01 — AV شکننده بدون TURN (بحرانی) — وضعیت: OPEN
+### R01 — AV شکننده بدون TURN (بحرانی) — وضعیت: MITIGATED (کد) / OPEN (NAT میدانی)
 - **استناد:** PRODUCT §4.1/§4.5/§10 · DOMAIN §14  
 - **انتخاب:** coturn در `docker-compose` + ICE servers در فرانت؛ تست دو شبکه/NAT  
 - **نه‌گزیده:** ساخت SFU، اجاره Agora از روز اول  
 - **فاز مرتبط:** P007–P009 + جلو کشیدن عملی P069 / P009b  
 - **معیار Done:** Join پشت NAT روی staging سبز  
-- **کد الان:** فقط STUN در `FrontEnd/hooks/useWebRtcMesh.ts`؛ coturn یافت نشد
+- **کد الان:** coturn در compose + `GET /api/LiveSessions/ice-servers`؛ امضای NAT = `P012`
 
-### R02 — تناقض AV-first vs تقویم W4 (بحرانی) — وضعیت: DECISION DONE / EXEC OPEN
+### R02 — تناقض AV-first vs تقویم W4 (بحرانی) — وضعیت: DECISION DONE / TURN کد DONE
 - **استناد:** PRODUCT §11 vs ROADMAP W4 · قانون اجرا #3  
 - **انتخاب:** همین سند؛ TURN مینیمال قبل Gate A؛ mute/kick در W4 بماند  
 - **نه‌گزیده:** بازنویسی کل ۱۰۰ فاز یا شروع از Billing  
 - **معیار Done:** چک‌لیست Gate A شامل ردیف TURN + اجرای TURN  
-- **کد الان:** تصمیم در گزارش هست؛ Gate A و TURN اجرا نشده
+- **کد الان:** TURN staging در کد Done؛ mute/kick هنوز W4؛ امضای میدانی Gate A باز
 
-### R03 — Authorization ناقص / نقش‌ها (بحرانی عملیاتی) — وضعیت: PARTIAL
+### R03 — Authorization ناقص / نقش‌ها (بحرانی عملیاتی) — وضعیت: DONE (W0)
 - **استناد:** ROADMAP P002 · DOMAIN §2 · PRODUCT §4.1  
 - **انتخاب:** ماتریس نقش روی Controllerها + تست منفی Student→Admin  
 - **نه‌گزیده:** ABAC پیچیده، IdP خارجی  
 - **فاز:** P002  
 - **معیار Done:** تست نقش‌ها سبز  
-- **کد الان:** Roles روی Controllers؛ بدون suite تست؛ Join دامنه ناقص (R05)
+- **کد الان:** Roles روی Controllers؛ `Wave0StabilizeTests` Student→Users = 403
 
-### R04 — Unique enrollment + capacity enforce (بحرانی دامنه) — وضعیت: PARTIAL
+### R04 — Unique enrollment + capacity enforce (بحرانی دامنه) — وضعیت: DONE
 - **استناد:** DOMAIN INV-01/02 · P003–P004 · PRODUCT §7  
 - **انتخاب:** Unique index + reject نفر ۱۱ در Domain/Application  
 - **نه‌گزیده:** افزایش ظرفیت UI به ۵۰، waitlist قبل از enforce  
 - **فاز:** P003–P004  
 - **معیار Done:** duplicate=409/unique DB ؛ ۱۱=رد  
-- **کد الان:** reject در Application هست؛ ایندکس unique DB نیست
+- **کد الان:** unique DB + نفر ۱۱ = 409 + تست
 
-### R05 — Join ناامن / session بعد Close (بحرانی) — وضعیت: OPEN (اولویت #1 کد)
+### R05 — Join ناامن / session بعد Close (بحرانی) — وضعیت: DONE
 - **استناد:** DOMAIN §4.4 · P005–P006  
 - **انتخاب:** Join فقط Teacher کلاس یا Enrollment (غیرحذف‌شده تا Status بیاید)؛ بعد Close رد join/chat  
 - **نه‌گزیده:** Staff به‌عنوان AV participant پیش‌فرض  
 - **فاز:** P005–P006  
 - **معیار Done:** غریبه/غیرenrolled رد؛ Closed سخت + تست  
-- **کد الان:** Close+chat نسبتاً سخت؛ **Join بدون چک enrollment/teacher کلاس**
+- **کد الان:** Join فقط معلم/enrolled/Director؛ Close سخت؛ تست‌ها سبز
 
-### R06 — سیاست‌های دامنه باز (بالا) — وضعیت: PARTIAL (سند > کد)
+### R06 — سیاست‌های دامنه باز (بالا) — وضعیت: PARTIAL
 - **استناد:** DOMAIN §2.2 footnotes · rejoin · grammar publish  
 - **انتخاب (قفل موقت کمینه):**  
   - Staff وارد AV نمی‌شود (مشاهده‌گر = بعداً/flag)  
@@ -182,28 +253,28 @@
   - Rejoin: reopen همان Participant row اگر LeftAt set شده  
 - **نه‌گزیده:** سه سیاست موازی بدون سند  
 - **معیار Done:** کد مطابق قفل بالا  
-- **کد الان:** Grammar publish نزدیک سیاست؛ Staff AV منع نشده؛ rejoin ردیف جدید می‌سازد
+- **کد الان:** Staff AV منع شد؛ Grammar publish همچنان Staff/Director/Dev؛ rejoin کامل نیست
 
-### R07 — Seed password / MustChangePassword (بالا امنیتی) — وضعیت: OPEN
+### R07 — Seed password / MustChangePassword (بالا امنیتی) — وضعیت: DONE
 - **استناد:** P011 · PRODUCT §10 نقش Developer  
 - **انتخاب:** MustChangePassword + ممنوع seed ضعیف در prod  
 - **نه‌گزیده:** 2FA کامل الان  
 - **فاز:** P011  
-- **کد الان:** `DatabaseInitializer` با `ChangeMe!123`؛ بدون MustChangePassword
+- **کد الان:** MustChangePassword + منع seed پیش‌فرض در Production + `/account/password`
 
-### R08 — Absence of Term / Occurrence (بالا محصولی) — وضعیت: OPEN
+### R08 — Absence of Term / Occurrence (بالا محصولی) — وضعیت: MITIGATED (Term+Occurrence+تقویم؛ Attendance باز)
 - **استناد:** DOMAIN §0/§4.2 · ROADMAP W1 · PRODUCT Wave B  
 - **انتخاب:** AcademicTerm + Legacy-Term migration + Occurrence generator ۴ هفته  
 - **نه‌گزیده:** HolidayCalendar کامل قبل از Attendance دستی  
 - **فاز:** P013–P014 · P021–P023  
-- **کد الان:** entity وجود ندارد
+- **کد الان:** AcademicTerm + TermId + Occurrence generator + تقویم UI Done؛ Attendance هنوز نه
 
-### R09 — Enrollment بدون lifecycle (بالا) — وضعیت: OPEN
+### R09 — Enrollment بدون lifecycle (بالا) — وضعیت: DONE (P017+P018)
 - **استناد:** DOMAIN §4.3 · P017–P018  
 - **انتخاب:** Status machine ساده + UI Staff enroll/drop  
 - **نه‌گزیده:** Activate-on-pay اجباری قبل از مالی دستی  
 - **فاز:** P017–P018  
-- **کد الان:** enrollment تخت بدون Status
+- **کد الان:** Status + transitions + audit + UI Staff با فیلتر وضعیت
 
 ### R10 — فایل روی دیسک بدون سیاست storage (بالا وقتی Submission بیاید) — وضعیت: DEFERRED OK
 - **استناد:** PRODUCT §7 · موازی ROADMAP  
@@ -218,11 +289,11 @@
 - **نه‌گزیده:** درگاه آنلاین قبل از دستی پایدار  
 - **کد الان:** Billing نیست
 
-### R12 — متریک بدون اندازه‌گیری (متوسط) — وضعیت: OPEN
+### R12 — متریک بدون اندازه‌گیری (متوسط) — وضعیت: PARTIAL
 - **استناد:** PRODUCT §6.9/§9 · P008  
 - **انتخاب:** از P008 لاگ join/leave/signal + شمارش دستی Join-success در Gateها  
 - **نه‌گزیده:** OpenTelemetry کامل قبل از W4  
-- **کد الان:** لاگ classroom ساختاریافته نیست
+- **کد الان:** لاگ ساختاریافته هست؛ داشبورد Dev نیست
 
 ### R13 — محتوای حقوقی / LicenseNote (متوسط→بالا در پایلوت) — وضعیت: OPEN
 - **استناد:** PRODUCT §5.6/§10 · DOMAIN LibraryItem  
@@ -259,15 +330,22 @@
 
 ### وضعیت حلقه الان
 - [x] Baseline compile یک‌بار سبز شد (۲۰۲۶-۰۸-۱۲)  
-- [ ] حلقه برای P005/P003/… شروع نشده  
-- [ ] Gate A  
+- [x] حلقه برای P005/P003/P002/P006/P007/P008/P009/P009b/P010/P011 شروع و در کد بسته شد (۲۰۲۶-۰۸-۱۳)  
+- [x] حلقه برای P013/P014 (Term) بسته شد (۲۰۲۶-۰۸-۱۳)  
+- [x] حلقه برای P015 (Program/Course catalog) بسته شد (۲۰۲۶-۰۸-۱۳)  
+- [x] حلقه برای P016 (CEFR levels) بسته شد (۲۰۲۶-۰۸-۱۳)  
+- [x] حلقه برای P017 (Enrollment status) بسته شد (۲۰۲۶-۰۸-۱۳)  
+- [x] حلقه برای P018 (Staff enroll UI) بسته شد (۲۰۲۶-۰۸-۱۳)  
+- [x] حلقه برای P021 (Occurrence generator) بسته شد (۲۰۲۶-۰۸-۱۳)  
+- [x] حلقه برای P022 (تقویم UI) بسته شد (۲۰۲۶-۰۸-۱۳)  
+- [ ] Gate A میدانی (۵ نفر NAT)  
 - [ ] Gate F / محصول نهایی  
 
 ### معیار «سالم» در هر سطح
 | سطح | سبز یعنی | الان |
 |-----|----------|------|
-| بعد هر فاز | build BE+FE بدون error؛ DoD فاز | فقط baseline بدون فاز کدی |
-| Gate A | ۵ نفر Join + TURN staging + AuthZ/capacity/join | **نرسیده** |
+| بعد هر فاز | build BE+FE بدون error؛ DoD فاز | W0 + P013–P018 + P021–P022 سبز در کد |
+| Gate A | ۵ نفر Join + TURN staging + AuthZ/capacity/join | **کد Done؛ امضای میدانی نرسیده** |
 | Gate B | یک ترم بدون اکسل enroll/attend | **نرسیده** |
 | Gate C | یک کلاس با module+assignment+grade | **نرسیده** |
 | Gate D | وصول دستی یک ترم | **نرسیده** |
@@ -287,10 +365,10 @@
 
 | هفته | تمرکز | خروجی | پیشرفت واقعی |
 |------|--------|--------|--------------|
-| 1 | R05/R04/R03 · P005→P003→P002→P006 | Join امن + unique + AuthZ تست | **شروع نشده** |
-| 2 | P007–P012 + TURN مینیمال (P009b) | Gate A امضا | **شروع نشده** |
-| 3–4 | P013–P018 | Term + enrollment status + UI Staff | **شروع نشده** |
-| 5–6 | P019–P025 | Occurrence + Attendance | **شروع نشده** |
+| 1 | R05/R04/R03 · P005→P003→P002→P006 | Join امن + unique + AuthZ تست | **Done** |
+| 2 | P007–P012 + TURN مینیمال (P009b) | Gate A امضا | **کد Done؛ P012 میدانی باز** |
+| 3–4 | P013–P018 | Term + enrollment status + UI Staff | **Done** |
+| 5–6 | P019–P025 | Occurrence + Attendance | **P021–P022 Done؛ بعدی P023** |
 | 7 | P026–P032 | Placement سبک + اعلان + Gate B | **شروع نشده** |
 | 8–10 | P033–P042 | Module + Assignment + Quiz + Gradebook | **شروع نشده** |
 | 11–12 | P043–P050 | وزن/CSV/ACL/inbox | **شروع نشده** |
@@ -302,12 +380,12 @@
 ## 4) گزینهٔ معقول کلاس آنلاین — جزئیات اجرا
 
 ### باید داشته باشید
-- coturn (یا TURN معادل) با credential موقت/چرخش‌پذیر — **نداریم**  
-- `iceServers` در کلاینت از config نه فقط STUN گوگل — **الان فقط STUN hardcode**  
-- preflight mic/cam — **نداریم**  
-- لاگ join/leave/signal error — **نداریم**  
+- coturn (یا TURN معادل) با credential موقت/چرخش‌پذیر — **کد/compose هست**؛ NAT میدانی باز  
+- `iceServers` در کلاینت از config نه فقط STUN گوگل — **API ice-servers Done**  
+- preflight mic/cam — **Done** (`ClassroomPreflight`)  
+- لاگ join/leave/signal error — **Done** (`ClassroomHub`)  
 - سقف ۱۰ در Domain + UI شفاف — **سقف در backend هست؛ UI شفاف ظرفیت اتاق ناقص**  
-- smoke scripts موجود — **فایل‌ها هستند؛ Gate امضا نشده**
+- smoke scripts موجود — **فایل‌ها هستند؛ Gate A میدانی امضا نشده**
 
 ### نباید الان بسازید
 - SFU خودنویس  
@@ -328,7 +406,7 @@
 
 ## 5) پنجاه فاز اول — پرامپت آمادهٔ Agent Mode
 
-> **هشدار:** پرامپت‌های زیر = کار باقی‌مانده (به‌جز P001 که Done است). وضعیت واقعی را فقط از بخش **AUDIT** بخوانید؛ وجود پرامپت یعنی «باید انجام شود» نه «انجام شده».
+> **هشدار:** پرامپت‌های زیر برای فازهای **باقی‌مانده** است. `P001`–`P011` + `P009b` + `P013`–`P014` در کد Done‌اند. وضعیت را از بخش **TODO** و **AUDIT** بخوانید.
 
 برای هر فاز زیر را در Cursor Agent Mode پیست کنید. قوانین سراسری همه یکسان است.
 
@@ -366,6 +444,7 @@ Out of scope: کد فیچر، SFU، AI، marketplace.
 ---
 
 ### P002 — ماتریس Authorization واقعی روی همهٔ Controllerها
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P001  
 - **Scope:** هم‌ترازی Authorize/policy با DOMAIN §2.2؛ تست منفی Student به Users admin.  
 - **Done criteria:** تست نقش‌ها سبز؛ Student به admin users نرسد.  
@@ -384,6 +463,7 @@ Build loop: dotnet build و تست‌های AuthZ تا سبز.
 ---
 
 ### P003 — Unique enrollment (ClassId, StudentUserId)
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P002  
 - **Scope:** Unique index + enforce Domain/Application؛ migration امن.  
 - **Done criteria:** duplicate enroll → 409/DomainException.  
@@ -402,6 +482,7 @@ Build loop: migration + dotnet build + تست تا سبز.
 ---
 
 ### P004 — Enforce ظرفیت هنگام enroll
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P003  
 - **Scope:** INV-01/02؛ Active count ≤ Capacity؛ رد نفر ۱۱.  
 - **Done criteria:** نفر ۱۱ رد می‌شود.  
@@ -420,6 +501,7 @@ Build loop: dotnet build + تست capacity تا سبز.
 ---
 
 ### P005 — Join LiveSession فقط Teacher یا enrolled Active
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P004  
 - **Scope:** قفل Join در API/Hub؛ Staff به‌صورت پیش‌فرض وارد AV نشود (R06).  
 - **Done criteria:** کاربر غریبه 403.  
@@ -438,6 +520,7 @@ Build loop: dotnet build + تست join تا سبز.
 ---
 
 ### P006 — بستن session؛ جلوگیری از join/chat بعد Close
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P005  
 - **Scope:** Close یک‌باره؛ بعد Closed رد join/chat.  
 - **Done criteria:** تست integration سبز.  
@@ -456,6 +539,7 @@ Build loop: dotnet build + integration تا سبز.
 ---
 
 ### P007 — Preflight mic-cam قبل از Join
+- **Status کد:** Done  
 - **Pri:** P1 · **Dep:** P005  
 - **Scope:** UI preflight مجوزها؛ پیام خطای قابل فهم FA/EN.  
 - **Done criteria:** پیام خطای قابل فهم.  
@@ -474,6 +558,7 @@ Build loop: npm run build تا سبز؛ چک دستی preflight.
 ---
 
 ### P008 — لاگ ساختاریافته classroom
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P006  
 - **Scope:** structured logs join/leave/signal errors؛ بدون PII اضافه.  
 - **Done criteria:** در staging قابل tail.  
@@ -492,6 +577,7 @@ Build loop: dotnet build تا سبز؛ نمونه لاگ مستند شود.
 ---
 
 ### P009 — Smoke scripts AV/signal پایدار
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P008  
 - **Scope:** پایدارسازی smokeهای موجود؛ README/USER_TODO.  
 - **Done criteria:** اسکریپت‌ها پایدار و مستند.  
@@ -510,6 +596,7 @@ Build loop: npm run build؛ در صورت امکان smoke:signal.
 ---
 
 ### P009b — TURN مینیمال staging (اصلاح R01؛ اولویت اجرایی)
+- **Status کد:** Done (کد/compose؛ NAT = P012)  
 - **Pri:** P0 اجرایی · **Dep:** P009 · **هم‌تراز روحی با P069 زودهنگام**  
 - **Scope:** coturn در docker-compose؛ تنظیم iceServers فرانت؛ تست پشت NAT یا حداقل مستند دو شبکه‌ای.  
 - **Done criteria:** کلاینت از TURN استفاده می‌کند وقتی P2P شکست بخورد؛ مستند روشن.  
@@ -528,6 +615,7 @@ Build loop: compose up؛ npm/dotnet build؛ smoke در صورت امکان.
 ---
 
 ### P010 — UX داشبورد اسکلت Student/Teacher
+- **Status کد:** Done  
 - **Pri:** P1 · **Dep:** P002  
 - **Scope:** Home با داده واقعی کلاس‌ها / جلسه بعدی.  
 - **Done criteria:** هر نقش صفحه خانگی با داده واقعی.  
@@ -546,6 +634,7 @@ Build loop: npm run build تا سبز.
 ---
 
 ### P011 — سیاست رمز seed + MustChangePassword
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P002  
 - **Scope:** MustChangePassword + منع seed ضعیف prod + مسیر rotate.  
 - **Done criteria:** seed password در prod ممنوع بدون rotate.  
@@ -564,6 +653,7 @@ Build loop: dotnet build + تست تا سبز.
 ---
 
 ### P012 — Gate A
+- **Status کد:** Partial (کد آماده؛ امضای میدانی مانده)  
 - **Pri:** P0 · **Dep:** P007–P011 + P009b  
 - **Scope:** چک‌لیست Gate A شامل AuthZ، capacity، join امن، ۵ نفر AV، seed hygiene، **TURN staging**. فقط bugfix blocker.  
 - **Done criteria:** گزارش Gate A امضا می‌شود.  
@@ -582,6 +672,7 @@ Build loop: BE+FE build سبز؛ smoke؛ گزارش امضا.
 ---
 
 ### P013 — Entity AcademicTerm + CRUD
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P012  
 - **Scope:** AcademicTerm + CRUD Staff/Director؛ وضعیت Open/Closed حداقل.  
 - **Done criteria:** ترم Open/Closed کار می‌کند.  
@@ -600,6 +691,7 @@ Build loop: migration + dotnet build + npm run build تا سبز.
 ---
 
 ### P014 — CourseClass.TermId + Legacy-Term migration
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P013  
 - **Scope:** TermId روی کلاس؛ Legacy-Term برای داده موجود (DOMAIN §11).  
 - **Done criteria:** کلاس بدون ترم نماند.  
@@ -618,6 +710,7 @@ Build loop: migration + builds تا سبز.
 ---
 
 ### P015 — Program + Course کاتالوگ
+- **Status کد:** Done  
 - **Pri:** P1 · **Dep:** P014  
 - **Scope:** Program/Course؛ ساخت Class از روی Course با defaultها.  
 - **Done criteria:** ساخت کلاس از Course ممکن.  
@@ -636,6 +729,7 @@ Build loop: builds تا سبز.
 ---
 
 ### P016 — نرمال‌سازی Level به CEFR
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P015  
 - **Scope:** CEFR list DOMAIN §13؛ محدود کردن سطح آزاد.  
 - **Done criteria:** سطح آزاد بی‌قانون حذف/محدود.  
@@ -654,6 +748,7 @@ Build loop: builds + تست تا سبز.
 ---
 
 ### P017 — Enrollment Status machine
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P014  
 - **Scope:** PendingPayment/Active/Dropped/… + transitions + audit اولیه؛ Activate-on-pay هنوز اجباری نیست (R09).  
 - **Done criteria:** انتقال وضعیت با Audit اولیه.  
@@ -672,6 +767,7 @@ Build loop: builds + تست state تا سبز.
 ---
 
 ### P018 — UI Staff enroll/drop/list
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P017  
 - **Scope:** UI Staff فیلتر وضعیت؛ مسیر بدون اکسل برای یک کلاس آزمایشی.  
 - **Done criteria:** بدون اکسل برای یک کلاس آزمایشی.  
@@ -690,6 +786,7 @@ Build loop: npm run build تا سبز؛ چک دستی Staff.
 ---
 
 ### P019 — Waitlist + offer
+- **Status کد:** Not started
 - **Pri:** P1 · **Dep:** P018  
 - **Scope:** WaitlistEntry + offer وقتی ظرفیت آزاد؛ TTL ساده.  
 - **Done criteria:** صف کار می‌کند.  
@@ -727,7 +824,7 @@ Build loop: builds + تست تا سبز.
 ---
 
 ### P021 — ClassSessionOccurrence generator
-- **Pri:** P0 · **Dep:** P014  
+- **Status کد:** Done  
 - **Scope:** تولید Occurrence از Schedule برای ۴ هفته جلو؛ UTC.  
 - **Done criteria:** برای ۴ هفته جلو occurrence ساخته شود.  
 - **Out of scope:** HolidayCalendar کامل، UI fancy.
@@ -745,6 +842,7 @@ Build loop: migration + builds تا سبز.
 ---
 
 ### P022 — تقویم UI بر اساس Occurrence
+- **Status کد:** Done
 - **Pri:** P1 · **Dep:** P021  
 - **Scope:** تقویم معلم/دانش‌آموز؛ Join روی occurrence روز.  
 - **Done criteria:** دکمه Join روی occurrence روز.  
@@ -763,6 +861,7 @@ Build loop: npm run build تا سبز.
 ---
 
 ### P023 — AttendanceRecord دستی
+- **Status کد:** Not started ← **بعدی پیشنهادی (Gate B)**
 - **Pri:** P0 · **Dep:** P021  
 - **Scope:** Present/Late/Absent/Excused روی Occurrence؛ unique.  
 - **Done criteria:** چهار وضعیت کار می‌کند.  
@@ -1273,7 +1372,7 @@ Build loop: npm run build تا سبز؛ چک دستی دانش‌آموز.
 
 - **P051–P052:** due-soon + Gate C  
 - **P053+:** Billing دستی (اگر پذیرش هنوز اکسل مالی دارد، P053–P055 را به P041/P045 ترجیح بده)  
-- **P069 کامل:** mute/kick و hardening در W4؛ **P009b (TURN مینیمال) هنوز در کد Done نیست** — قبل Gate A باید بیاید  
+- **P069 کامل:** mute/kick و hardening در W4؛ **P009b (TURN مینیمال) در کد Done است** — NAT میدانی هنوز `P012`  
 - تا Gate F: SFU/AI/marketplace/native همچنان ممنوع
 
 ---
@@ -1281,19 +1380,22 @@ Build loop: npm run build تا سبز؛ چک دستی دانش‌آموز.
 ## 7) چک‌لیست واقعیت (نه آرزو)
 
 - [x] تصمیم AV-first لاغر در سند قفل شد  
-- [x] گزینه mesh+TURN در سند قفل شد (**اجرای TURN هنوز Open**)  
-- [x] سیاست‌های R06 در سند قفل شد (**کد کامل نیست**)  
-- [ ] صف R01→… به‌ترتیب در **کد** اجرا می‌شود  
-- [ ] حلقه build بعد از **هر فاز کدی** رعایت می‌شود (فعلاً فقط baseline)  
+- [x] گزینه mesh+TURN در سند قفل شد (**کد TURN Done؛ NAT میدانی باز**)  
+- [x] سیاست‌های R06 در سند قفل شد (**Staff AV منع شد؛ rejoin کامل نیست**)  
+- [x] صف W0 در **کد** اجرا شد (P002–P011 + P009b)  
+- [x] حلقه build برای فازهای W0 + P013–P018 + P021–P022  
 - [x] P001 اسناد + لینک README  
-- [ ] P005 Join امن (اولویت #1 کدی)  
-- [ ] Gate A امضا  
+- [x] P005 Join امن  
+- [x] P013–P018 Term + کاتالوگ + CEFR + Enrollment + Staff UI  
+- [x] P021 Occurrence generator  
+- [x] P022 تقویم UI + Join روز  
+- [ ] Gate A امضای میدانی  
 
 ---
 
 ## 8) خلاصه یک‌خطی
 
-گزارش قبلی برنامه بود نه اتمام کار. **الان:** compile سبز + اسناد؛ **نیست:** TURN، Join مبتنی بر enrollment، unique DB، MustChangePassword، Term/Attendance/Assignment، Gateها. بعدی واقعی: **P005 → P003 → P002 → … تا Gate A** با حلقه بیلد.
+W0 کد Done است (`P001`–`P011` + `P009b`). W1 تا `P018` + `P021`–`P022` آمده. **نیست:** Attendance، Waitlist، Assignment، Gate A میدانی و Gate B–F. بعدی کد: **P023** — جزئیات در بخش TODO.
 
 ---
 
@@ -1301,16 +1403,12 @@ Build loop: npm run build تا سبز؛ چک دستی دانش‌آموز.
 
 | هدف | فرمان | نتیجه | تاریخ |
 |-----|--------|--------|-------|
-| Backend | `dotnet build BackEnd/LanguageInstitute.sln` | **Succeeded** — 0 Error(s), 0 Warning(s) | 2026-08-12 |
-| Frontend | `npm run build` در `FrontEnd` | **Succeeded** (Next.js 16.3.0) | 2026-08-12 |
+| Backend | `dotnet build BackEnd/LanguageInstitute.sln` | **Succeeded** — 0 Error(s), 0 Warning(s) | 2026-08-13 (P022) |
+| Frontend | `npm run build` در `FrontEnd` | **Succeeded** (Next.js 16.3.0؛ `/dashboard/calendar`) | 2026-08-13 (P022) |
+| Tests | `dotnet test` | **39 Passed** | 2026-08-13 (P022) |
 
 **تفسیر درست:** compile سبز ≠ محصول سالم و ≠ ریسک‌ها اصلاح‌شده.  
 فقط یعنی می‌توانید فاز بعدی را روی شاخهٔ سالمِ کامپایل شروع کنید.
 
-**قدم بعدی Agent Mode (بر اساس ممیزی کد، نه ترتیب اسمی P001):**  
-1) `P005` (Join فقط teacher/enrolled)  
-2) `P003` (unique index)  
-3) `P002` (تست نقش)  
-4) `P006` تکمیل تست Close  
-5) `P007` → `P008` → `P009`/`P009b` → `P010` → `P011` → `P012` Gate A
+**قدم بعدی Agent Mode:** بخش **TODO** بالای سند — پیش‌فرض `P023`.
 

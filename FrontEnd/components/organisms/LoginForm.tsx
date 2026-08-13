@@ -45,7 +45,7 @@ export default function LoginForm() {
           },
         })
       );
-      router.push("/dashboard");
+      router.push(data.data?.mustChangePassword ? "/account/password" : "/dashboard");
     } catch {
       setError("خطا در ارتباط با سرور");
     } finally {

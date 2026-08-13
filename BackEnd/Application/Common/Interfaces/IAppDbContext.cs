@@ -12,13 +12,18 @@ public interface IAppDbContext
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<CourseClass> CourseClasses { get; }
     DbSet<ClassEnrollment> ClassEnrollments { get; }
+    DbSet<EnrollmentStatusChange> EnrollmentStatusChanges { get; }
     DbSet<ClassSchedule> ClassSchedules { get; }
+    DbSet<ClassSessionOccurrence> ClassSessionOccurrences { get; }
     DbSet<LiveSession> LiveSessions { get; }
     DbSet<LiveSessionParticipant> LiveSessionParticipants { get; }
     DbSet<LibraryItem> LibraryItems { get; }
     DbSet<GrammarLesson> GrammarLessons { get; }
     DbSet<ChatMessage> ChatMessages { get; }
     DbSet<ClassMaterial> ClassMaterials { get; }
+    DbSet<AcademicTerm> AcademicTerms { get; }
+    DbSet<AcademicProgram> AcademicPrograms { get; }
+    DbSet<Course> Courses { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

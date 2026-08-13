@@ -14,7 +14,7 @@ public class LibraryController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] int? classId, CancellationToken ct)
-        => Ok(await mediator.Send(new GetLibraryItemsQuery(classId), ct));
+        => (await mediator.Send(new GetLibraryItemsQuery(classId), ct)).ToActionResult();
 
     [HttpPost]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
@@ -23,14 +23,15 @@ public class LibraryController(IMediator mediator) : ControllerBase
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
 
-        return Ok(await mediator.Send(new UploadLibraryItemCommand(
-            request.Title, request.Description, request.MediaType, request.FilePath, request.MimeType, userId.Value), ct));
+        return (await mediator.Send(new UploadLibraryItemCommand(
+            request.Title, request.Description, request.MediaType, request.FilePath, request.MimeType, userId.Value), ct))
+            .ToActionResult();
     }
 
     [HttpDelete("{id:int}")]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
-        => Ok(await mediator.Send(new DeleteLibraryItemCommand(id, User.GetUserId()), ct));
+        => (await mediator.Send(new DeleteLibraryItemCommand(id, User.GetUserId()), ct)).ToActionResult();
 }
 
 public record UploadLibraryRequest(

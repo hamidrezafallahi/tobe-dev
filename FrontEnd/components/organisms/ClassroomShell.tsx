@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Button from "@components/atoms/Button";
+import ClassroomPreflight from "@components/organisms/ClassroomPreflight";
 import ChatPanel from "@components/organisms/ChatPanel";
 import LibraryDrawer from "@components/organisms/LibraryDrawer";
 import MediaPlayer from "@components/organisms/MediaPlayer";
@@ -63,6 +64,8 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const [sidePanel, setSidePanel] = useState<"chat" | "board" | null>("chat");
   const [selfConnectionId, setSelfConnectionId] = useState<string | null>(null);
   const [forceMuted, setForceMuted] = useState(false);
+  const [preflightDone, setPreflightDone] = useState(false);
+  const [iceServers, setIceServers] = useState<RTCIceServer[] | undefined>();
 
   const sendSignalRef = useRef<
     (target: string, payload: SignalEnvelope["payload"]) => Promise<void>
@@ -78,6 +81,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const webrtc = useWebRtcMesh({
     selfConnectionId,
     sendSignal: stableSendSignal,
+    iceServers,
   });
 
   const onPeerJoined = useCallback(
@@ -118,7 +122,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
 
   const hub = useClassroomHub({
     sessionId,
-    enabled: true,
+    enabled: preflightDone,
     onSignal: (msg) => {
       void webrtc.handleSignal(msg);
     },
@@ -145,9 +149,10 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   }, [hub.roomState?.selfConnectionId]);
 
   useEffect(() => {
+    if (!preflightDone) return;
     void webrtc.startLocalMedia().catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [preflightDone]);
 
   const { data: libraryData } = useGetData<LibraryItem[]>({
     url: "Library",
@@ -187,6 +192,17 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
 
   const participantCount = (hub.roomState?.participantCount ??
     webrtc.remotes.length + 1) as number;
+
+  if (!preflightDone) {
+    return (
+      <ClassroomPreflight
+        onReady={(servers) => {
+          setIceServers(servers);
+          setPreflightDone(true);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="relative flex min-h-screen flex-col bg-[#0b0f14] text-slate-100">

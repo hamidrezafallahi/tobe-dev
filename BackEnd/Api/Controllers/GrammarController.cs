@@ -13,36 +13,38 @@ public class GrammarController(IMediator mediator) : ControllerBase
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> ListPublished(CancellationToken ct)
-        => Ok(await mediator.Send(new GetPublishedGrammarLessonsQuery(), ct));
+        => (await mediator.Send(new GetPublishedGrammarLessonsQuery(), ct)).ToActionResult();
 
     [HttpGet("{slug}")]
     [AllowAnonymous]
     public async Task<IActionResult> GetBySlug(string slug, CancellationToken ct)
-        => Ok(await mediator.Send(new GetGrammarLessonBySlugQuery(slug), ct));
+        => (await mediator.Send(new GetGrammarLessonBySlugQuery(slug), ct)).ToActionResult();
 
     [HttpGet("admin/all")]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
     public async Task<IActionResult> ListAll(CancellationToken ct)
-        => Ok(await mediator.Send(new GetAllGrammarLessonsQuery(), ct));
+        => (await mediator.Send(new GetAllGrammarLessonsQuery(), ct)).ToActionResult();
 
     [HttpPost]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
     public async Task<IActionResult> Create([FromBody] CreateGrammarRequest request, CancellationToken ct)
-        => Ok(await mediator.Send(new CreateGrammarLessonCommand(
+        => (await mediator.Send(new CreateGrammarLessonCommand(
             request.Title, request.Slug, request.Summary, request.Level,
-            request.ContentHtml, request.ContentMd, request.PdfPath, request.IsPublished, User.GetUserId()), ct));
+            request.ContentHtml, request.ContentMd, request.PdfPath, request.IsPublished, User.GetUserId()), ct))
+            .ToActionResult();
 
     [HttpPut("{id:int}")]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateGrammarRequest request, CancellationToken ct)
-        => Ok(await mediator.Send(new UpdateGrammarLessonCommand(
+        => (await mediator.Send(new UpdateGrammarLessonCommand(
             id, request.Title, request.Slug, request.Summary, request.Level,
-            request.ContentHtml, request.ContentMd, request.PdfPath, request.IsPublished, User.GetUserId()), ct));
+            request.ContentHtml, request.ContentMd, request.PdfPath, request.IsPublished, User.GetUserId()), ct))
+            .ToActionResult();
 
     [HttpDelete("{id:int}")]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
-        => Ok(await mediator.Send(new DeleteGrammarLessonCommand(id, User.GetUserId()), ct));
+        => (await mediator.Send(new DeleteGrammarLessonCommand(id, User.GetUserId()), ct)).ToActionResult();
 }
 
 public record CreateGrammarRequest(

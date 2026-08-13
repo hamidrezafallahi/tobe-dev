@@ -12,6 +12,7 @@ public class User : BaseEntity
     public string? Phone { get; private set; }
     public int RoleId { get; private set; }
     public Role Role { get; private set; } = null!;
+    public bool MustChangePassword { get; private set; }
 
     public ICollection<RefreshToken> RefreshTokens { get; private set; } = new List<RefreshToken>();
 
@@ -60,6 +61,18 @@ public class User : BaseEntity
             throw new DomainException("Password hash is required.");
         PasswordHash = passwordHash;
         MarkUpdated(currentUserId);
+    }
+
+    public void SetMustChangePassword(bool value, int? currentUserId = null)
+    {
+        MustChangePassword = value;
+        MarkUpdated(currentUserId);
+    }
+
+    public void ChangePassword(string passwordHash, int? currentUserId = null)
+    {
+        SetPasswordHash(passwordHash, currentUserId);
+        MustChangePassword = false;
     }
 
     public void ChangeRole(int roleId, int? currentUserId = null)

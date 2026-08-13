@@ -1,3 +1,19 @@
+export const CEFR_LEVELS = [
+  "Pre-A1",
+  "A1",
+  "A1+",
+  "A2",
+  "A2+",
+  "B1",
+  "B1+",
+  "B2",
+  "B2+",
+  "C1",
+  "C2",
+] as const;
+
+export type CefrLevel = (typeof CEFR_LEVELS)[number];
+
 export type UserRole =
   | "Director"
   | "Staff"
@@ -35,9 +51,54 @@ export interface ClassItem {
   level?: string;
   teacherName?: string;
   studentCount?: number;
+  enrollmentCount?: number;
+  capacity?: number;
   isLive?: boolean;
   sessionId?: string;
+  termName?: string;
+  termId?: number;
+  courseId?: number;
+  courseName?: string;
 }
+
+export type EnrollmentStatus =
+  | "PendingPayment"
+  | "Active"
+  | "Suspended"
+  | "Dropped"
+  | "Completed"
+  | "TransferredOut";
+
+export interface EnrollmentItem {
+  id: number;
+  classId: number;
+  studentUserId: number;
+  studentName: string;
+  studentEmail: string;
+  status: EnrollmentStatus | string;
+  enrolledAt: string;
+  activatedAt?: string | null;
+  droppedAt?: string | null;
+  notes?: string | null;
+}
+
+export const ENROLLMENT_STATUSES: EnrollmentStatus[] = [
+  "PendingPayment",
+  "Active",
+  "Suspended",
+  "Dropped",
+  "Completed",
+  "TransferredOut",
+];
+
+export const ENROLLMENT_STATUS_LABELS: Record<EnrollmentStatus, string> = {
+  PendingPayment: "در انتظار پرداخت",
+  Active: "فعال",
+  Suspended: "معلق",
+  Dropped: "انصراف",
+  Completed: "تکمیل‌شده",
+  TransferredOut: "انتقال‌یافته",
+};
 
 export interface ScheduleItem {
   id: string;
@@ -47,6 +108,26 @@ export interface ScheduleItem {
   startAt: string;
   endAt: string;
   room?: string;
+}
+
+export type OccurrenceStatus =
+  | "Scheduled"
+  | "Live"
+  | "Completed"
+  | "Cancelled";
+
+export interface OccurrenceItem {
+  id: number;
+  classId: number;
+  classTitle?: string | null;
+  startsAtUtc: string;
+  endsAtUtc: string;
+  sequenceNo: number;
+  sourceScheduleId?: number | null;
+  status: OccurrenceStatus | string;
+  liveSessionId?: number | null;
+  titleOverride?: string | null;
+  isMakeup: boolean;
 }
 
 export interface GrammarItem {

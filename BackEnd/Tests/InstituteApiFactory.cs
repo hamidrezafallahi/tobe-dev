@@ -1,0 +1,51 @@
+using Api;
+using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace LanguageInstitute.Tests;
+
+public sealed class InstituteApiFactory : WebApplicationFactory<Program>
+{
+    private readonly string _dbPath = Path.Combine(
+        Path.GetTempPath(),
+        $"li-w0-{Guid.NewGuid():N}.sqlite");
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.ConfigureServices(services =>
+        {
+            var remove = services.Where(d =>
+                    d.ServiceType == typeof(AppDbContext)
+                    || d.ServiceType == typeof(IAppDbContext)
+                    || d.ServiceType == typeof(DbContextOptions<AppDbContext>)
+                    || d.ServiceType == typeof(IDbContextOptionsConfiguration<AppDbContext>))
+                .ToList();
+            foreach (var d in remove)
+                services.Remove(d);
+
+            services.AddDbContext<AppDbContext>(options =>
+                options.UseSqlite($"Data Source={_dbPath}"));
+            services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+        });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        try
+        {
+            if (File.Exists(_dbPath))
+                File.Delete(_dbPath);
+        }
+        catch
+        {
+            // temp cleanup is best-effort
+        }
+    }
+}

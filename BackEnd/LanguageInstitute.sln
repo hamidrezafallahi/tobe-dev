@@ -13,6 +13,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Common", "Common\Common.csp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Infrastructure", "Infrastructure\Infrastructure.csproj", "{0B5B5C88-0641-42F8-94E3-7683EF3A4E21}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LanguageInstitute.Tests", "Tests\LanguageInstitute.Tests.csproj", "{A0229C57-6517-45C4-8372-4213FC0B1F73}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -83,8 +87,23 @@ Global
 		{0B5B5C88-0641-42F8-94E3-7683EF3A4E21}.Release|x64.Build.0 = Release|Any CPU
 		{0B5B5C88-0641-42F8-94E3-7683EF3A4E21}.Release|x86.ActiveCfg = Release|Any CPU
 		{0B5B5C88-0641-42F8-94E3-7683EF3A4E21}.Release|x86.Build.0 = Release|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Debug|x64.Build.0 = Debug|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Debug|x86.Build.0 = Debug|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Release|x64.ActiveCfg = Release|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Release|x64.Build.0 = Release|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Release|x86.ActiveCfg = Release|Any CPU
+		{A0229C57-6517-45C4-8372-4213FC0B1F73}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A0229C57-6517-45C4-8372-4213FC0B1F73} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

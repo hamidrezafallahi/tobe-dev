@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Api.Hubs;
 
 [Authorize]
-public class ClassroomHub(IMediator mediator, IAppDbContext db) : Hub
+public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<ClassroomHub> logger) : Hub
 {
     private static readonly ConcurrentDictionary<string, RoomConnection> Connections = new();
 
@@ -34,10 +34,20 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db) : Hub
 
         var joinResult = await mediator.Send(new JoinLiveSessionCommand(sessionId, userId));
         if (!joinResult.IsSuccess)
+        {
+            logger.LogWarning(
+                "Classroom join denied SessionId={SessionId} UserId={UserId} ConnectionId={ConnectionId} Error={Error}",
+                sessionId, userId, Context.ConnectionId, joinResult.Error);
             throw new HubException(joinResult.Error ?? "Unable to join room.");
+        }
 
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(sessionId));
         Connections[Context.ConnectionId] = new RoomConnection(sessionId, userId);
+
+        logger.LogInformation(
+            "Classroom join SessionId={SessionId} UserId={UserId} ConnectionId={ConnectionId} ParticipantCount={ParticipantCount}",
+            sessionId, userId, Context.ConnectionId,
+            Connections.Count(kv => kv.Value.SessionId == sessionId));
 
         var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == userId);
         var role = Context.User?.GetRole() ?? string.Empty;
@@ -102,6 +112,9 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db) : Hub
 
         await mediator.Send(new LeaveLiveSessionCommand(conn.SessionId, conn.UserId));
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupName(conn.SessionId));
+        logger.LogInformation(
+            "Classroom leave SessionId={SessionId} UserId={UserId} ConnectionId={ConnectionId}",
+            conn.SessionId, conn.UserId, Context.ConnectionId);
         await Clients.OthersInGroup(GroupName(conn.SessionId)).SendAsync(
             "UserLeft",
             new { userId = conn.UserId, connectionId = Context.ConnectionId });
@@ -122,15 +135,26 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db) : Hub
     /// </summary>
     public async Task SendSignal(string targetConnectionId, object payload)
     {
-        RequireConnection();
+        var conn = RequireConnection();
         if (string.IsNullOrWhiteSpace(targetConnectionId))
             throw new HubException("targetConnectionId required.");
 
-        await Clients.Client(targetConnectionId).SendAsync("Signal", new
+        try
         {
-            fromConnectionId = Context.ConnectionId,
-            payload
-        });
+            await Clients.Client(targetConnectionId).SendAsync("Signal", new
+            {
+                fromConnectionId = Context.ConnectionId,
+                payload
+            });
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Classroom signal error SessionId={SessionId} UserId={UserId} ConnectionId={ConnectionId} TargetConnectionId={TargetConnectionId}",
+                conn.SessionId, conn.UserId, Context.ConnectionId, targetConnectionId);
+            throw new HubException("Signal failed.");
+        }
     }
 
     public async Task BroadcastWhiteboard(object ops)
@@ -224,6 +248,9 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db) : Hub
         if (Connections.TryRemove(Context.ConnectionId, out var conn))
         {
             await mediator.Send(new LeaveLiveSessionCommand(conn.SessionId, conn.UserId));
+            logger.LogInformation(
+                "Classroom disconnect SessionId={SessionId} UserId={UserId} ConnectionId={ConnectionId}",
+                conn.SessionId, conn.UserId, Context.ConnectionId);
             await Clients.OthersInGroup(GroupName(conn.SessionId)).SendAsync(
                 "UserLeft",
                 new { userId = conn.UserId, connectionId = Context.ConnectionId });

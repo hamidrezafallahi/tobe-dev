@@ -15,6 +15,11 @@ const API_TAG_TYPES = [
   "session",
   "livesessions",
   "identity",
+  "terms",
+  "programs",
+  "courses",
+  "levels",
+  "occurrences",
 ] as const;
 
 type ApiTagType = (typeof API_TAG_TYPES)[number];

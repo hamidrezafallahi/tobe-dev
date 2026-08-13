@@ -33,6 +33,27 @@ docker compose -f docker-compose.dev.yml up -d --build
 ## Classroom core
 Live sessions via REST + SignalR hub `/hubs/classroom` (capacity 10), WebRTC mesh AV, chat, whiteboard, shared library media.
 
+TURN (coturn) is in `docker-compose.dev.yml` on UDP/TCP `3478`. Browsers get ICE servers from `GET /api/LiveSessions/ice-servers`. For staging set `TURN_EXTERNAL_IP` to the public host IP.
+
+### Classroom smoke (P009)
+From `FrontEnd/` with API already running:
+
+```bash
+npm run smoke:signal
+# optional (needs Playwright browsers):
+npx playwright install chromium
+npm run smoke:av
+npm run smoke:ui-join
+```
+
+Env: `API_URL` (default `http://localhost:8080`), `SITE_URL` (default `http://localhost:8088`).
+
+Backend tests (AuthZ, unique enroll, capacity, join, close):
+
+```bash
+dotnet test BackEnd/LanguageInstitute.sln
+```
+
 ## Product docs (source of truth)
 | Doc | Purpose |
 |-----|---------|
@@ -40,3 +61,4 @@ Live sessions via REST + SignalR hub `/hubs/classroom` (capacity 10), WebRTC mes
 | [DOMAIN.md](./DOMAIN.md) | Entities, relations, invariants |
 | [ROADMAP.md](./ROADMAP.md) | 100 execution phases + gates (P001–P100) |
 | [EXECUTION_REPORT.md](./EXECUTION_REPORT.md) | گزارش اجرایی: تصمیم AV، صف ریسک، حلقه بیلد، پرامپت P001–P050 |
+| [GATE_A.md](./GATE_A.md) | چک‌لیست Gate A (W0) |

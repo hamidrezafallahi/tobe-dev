@@ -39,7 +39,11 @@ export async function POST(req: Request) {
     let data: {
       isSuccess?: boolean;
       error?: string;
-      data?: { accessToken?: string; refreshToken?: string };
+      data?: {
+        accessToken?: string;
+        refreshToken?: string;
+        mustChangePassword?: boolean;
+      };
     };
 
     try {
@@ -84,7 +88,13 @@ export async function POST(req: Request) {
 
     const res = NextResponse.json({
       isSuccess: true,
-      data: { role, userId, fullName, email },
+      data: {
+        role,
+        userId,
+        fullName,
+        email,
+        mustChangePassword: Boolean(data.data.mustChangePassword),
+      },
     });
 
     res.cookies.set(ACCESS_COOKIE, accessToken, accessCookieOptions);
