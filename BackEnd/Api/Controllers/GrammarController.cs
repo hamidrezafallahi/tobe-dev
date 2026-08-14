@@ -21,12 +21,16 @@ public class GrammarController(IMediator mediator) : ControllerBase
         => (await mediator.Send(new GetGrammarLessonBySlugQuery(slug), ct)).ToActionResult();
 
     [HttpGet("admin/all")]
-    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
     public async Task<IActionResult> ListAll(CancellationToken ct)
-        => (await mediator.Send(new GetAllGrammarLessonsQuery(), ct)).ToActionResult();
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new GetAllGrammarLessonsQuery(userId.Value), ct)).ToActionResult();
+    }
 
     [HttpPost]
-    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
     public async Task<IActionResult> Create([FromBody] CreateGrammarRequest request, CancellationToken ct)
         => (await mediator.Send(new CreateGrammarLessonCommand(
             request.Title, request.Slug, request.Summary, request.Level,
@@ -34,12 +38,21 @@ public class GrammarController(IMediator mediator) : ControllerBase
             .ToActionResult();
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateGrammarRequest request, CancellationToken ct)
         => (await mediator.Send(new UpdateGrammarLessonCommand(
             id, request.Title, request.Slug, request.Summary, request.Level,
             request.ContentHtml, request.ContentMd, request.PdfPath, request.IsPublished, User.GetUserId()), ct))
             .ToActionResult();
+
+    [HttpPost("{id:int}/publish")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
+    public async Task<IActionResult> Publish(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new PublishGrammarLessonCommand(id, userId.Value), ct)).ToActionResult();
+    }
 
     [HttpDelete("{id:int}")]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]

@@ -1,12 +1,15 @@
 using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Common.Settings;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Common;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
+using LanguageInstitute.Application.Features.Waitlist;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace LanguageInstitute.Application.Features.Classes;
 
@@ -254,7 +257,8 @@ public record EnrollStudentCommand(
     bool AsPendingPayment = false)
     : IRequest<ServiceResult<ClassEnrollmentDto>>;
 
-public class EnrollStudentCommandHandler(IAppDbContext db) : IRequestHandler<EnrollStudentCommand, ServiceResult<ClassEnrollmentDto>>
+public class EnrollStudentCommandHandler(IAppDbContext db, IOptions<BillingOptions> billing)
+    : IRequestHandler<EnrollStudentCommand, ServiceResult<ClassEnrollmentDto>>
 {
     public async Task<ServiceResult<ClassEnrollmentDto>> Handle(EnrollStudentCommand request, CancellationToken cancellationToken)
     {
@@ -276,7 +280,7 @@ public class EnrollStudentCommandHandler(IAppDbContext db) : IRequestHandler<Enr
         if (courseClass.Enrollments.Any(e => !e.IsDeleted && e.StudentUserId == request.StudentUserId))
             return ServiceResult<ClassEnrollmentDto>.Conflict("Student is already enrolled.");
 
-        var initial = request.AsPendingPayment
+        var initial = billing.Value.ActivateOnPay || request.AsPendingPayment
             ? EnrollmentStatus.PendingPayment
             : EnrollmentStatus.Active;
 
@@ -441,8 +445,112 @@ public class ChangeEnrollmentStatusCommandHandler(IAppDbContext db)
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        if (WaitlistService.FreesCapacity(request.Action))
+            await WaitlistService.TryOfferNextAsync(db, enrollment.ClassId, cancellationToken);
+
         return ServiceResult<ClassEnrollmentDto>.Ok(
             EnrollmentMap.ToDto(enrollment, enrollment.Student.FullName, enrollment.Student.Email));
+    }
+}
+
+public record TransferEnrollmentCommand(
+    int SourceEnrollmentId,
+    int TargetClassId,
+    int? CurrentUserId,
+    string? Note)
+    : IRequest<ServiceResult<EnrollmentTransferResultDto>>;
+
+public class TransferEnrollmentCommandHandler(IAppDbContext db)
+    : IRequestHandler<TransferEnrollmentCommand, ServiceResult<EnrollmentTransferResultDto>>
+{
+    public async Task<ServiceResult<EnrollmentTransferResultDto>> Handle(
+        TransferEnrollmentCommand request,
+        CancellationToken cancellationToken)
+    {
+        if (request.TargetClassId <= 0)
+            return ServiceResult<EnrollmentTransferResultDto>.Failed("Target class is required.");
+
+        var source = await db.ClassEnrollments
+            .Include(e => e.Student)
+            .Include(e => e.Class)
+            .ThenInclude(c => c.Term)
+            .FirstOrDefaultAsync(e => e.Id == request.SourceEnrollmentId, cancellationToken);
+        if (source is null)
+            return ServiceResult<EnrollmentTransferResultDto>.NotFound("Enrollment not found.");
+
+        if (source.Status != EnrollmentStatus.Active)
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(
+                "Only Active enrollments can be transferred.");
+
+        if (source.ClassId == request.TargetClassId)
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(
+                "Target class must differ from the source class.");
+
+        var targetClass = await db.CourseClasses
+            .Include(c => c.Term)
+            .Include(c => c.Enrollments)
+            .FirstOrDefaultAsync(c => c.Id == request.TargetClassId, cancellationToken);
+        if (targetClass is null)
+            return ServiceResult<EnrollmentTransferResultDto>.NotFound("Target class not found.");
+
+        if (targetClass.Term.Status == AcademicTermStatus.Closed)
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(
+                "Cannot transfer into a class whose term is closed.");
+
+        if (targetClass.Enrollments.Any(e => !e.IsDeleted && e.StudentUserId == source.StudentUserId))
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(
+                "Student is already enrolled in the target class.");
+
+        var activeCount = targetClass.Enrollments.Count(e => e.CountsTowardCapacity);
+        if (activeCount >= targetClass.Capacity)
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict("Target class is at capacity.");
+
+        var transferNote = string.IsNullOrWhiteSpace(request.Note)
+            ? $"Transferred to class {targetClass.Title} (#{targetClass.Id})"
+            : request.Note.Trim();
+        var arrivalNote = $"Transferred from class {source.Class.Title} (#{source.ClassId})";
+
+        try
+        {
+            source.MarkTransferredOut(request.CurrentUserId, transferNote);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(ex.Message);
+        }
+
+        ClassEnrollment targetEnrollment;
+        try
+        {
+            targetEnrollment = ClassEnrollment.Create(
+                targetClass.Id,
+                source.StudentUserId,
+                request.CurrentUserId,
+                EnrollmentStatus.Active,
+                arrivalNote);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<EnrollmentTransferResultDto>.Failed(ex.Message);
+        }
+
+        db.ClassEnrollments.Add(targetEnrollment);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(
+                "Student is already enrolled in the target class.");
+        }
+
+        await WaitlistService.TryOfferNextAsync(db, source.ClassId, cancellationToken);
+
+        return ServiceResult<EnrollmentTransferResultDto>.Ok(new EnrollmentTransferResultDto(
+            EnrollmentMap.ToDto(source, source.Student.FullName, source.Student.Email),
+            EnrollmentMap.ToDto(targetEnrollment, source.Student.FullName, source.Student.Email)));
     }
 }
 

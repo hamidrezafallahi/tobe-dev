@@ -62,3 +62,5 @@ dotnet test BackEnd/LanguageInstitute.sln
 | [ROADMAP.md](./ROADMAP.md) | 100 execution phases + gates (P001–P100) |
 | [EXECUTION_REPORT.md](./EXECUTION_REPORT.md) | گزارش اجرایی: تصمیم AV، صف ریسک، حلقه بیلد، پرامپت P001–P050 |
 | [GATE_A.md](./GATE_A.md) | چک‌لیست Gate A (W0) |
+| [GATE_B.md](./GATE_B.md) | چک‌لیست Gate B (W1 — enroll/attend بدون اکسل) |
+| [GATE_C.md](./GATE_C.md) | چک‌لیست Gate C (W2 — ماژول+تکلیف+آزمون+کارنامه) |

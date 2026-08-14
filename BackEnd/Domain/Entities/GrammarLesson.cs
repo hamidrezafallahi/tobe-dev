@@ -78,6 +78,12 @@ public class GrammarLesson : BaseEntity
         MarkUpdated(currentUserId);
     }
 
+    public void Publish(int? currentUserId = null)
+    {
+        IsPublished = true;
+        MarkUpdated(currentUserId);
+    }
+
     private static string NormalizeSlug(string value)
     {
         var slug = value.Trim().ToLowerInvariant();

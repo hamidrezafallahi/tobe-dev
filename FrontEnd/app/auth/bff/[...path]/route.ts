@@ -85,6 +85,9 @@ async function proxyToBackend(req: NextRequest, pathParts: string[]) {
       const responseHeaders = new Headers();
       const upstreamType = upstream.headers.get("content-type");
       if (upstreamType) responseHeaders.set("content-type", upstreamType);
+      const contentDisposition = upstream.headers.get("content-disposition");
+      if (contentDisposition)
+        responseHeaders.set("content-disposition", contentDisposition);
 
       const res = new NextResponse(upstream.body, {
         status: upstream.status,
@@ -106,6 +109,9 @@ async function proxyToBackend(req: NextRequest, pathParts: string[]) {
   const responseHeaders = new Headers();
   const upstreamType = upstream.headers.get("content-type");
   if (upstreamType) responseHeaders.set("content-type", upstreamType);
+  const contentDisposition = upstream.headers.get("content-disposition");
+  if (contentDisposition)
+    responseHeaders.set("content-disposition", contentDisposition);
 
   return new NextResponse(upstream.body, {
     status: upstream.status,

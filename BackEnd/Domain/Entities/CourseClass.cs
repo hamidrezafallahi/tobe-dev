@@ -21,7 +21,12 @@ public class CourseClass : BaseEntity
     public ICollection<ClassSchedule> Schedules { get; private set; } = new List<ClassSchedule>();
     public ICollection<ClassSessionOccurrence> Occurrences { get; private set; } = new List<ClassSessionOccurrence>();
     public ICollection<ClassMaterial> Materials { get; private set; } = new List<ClassMaterial>();
+    public ICollection<ClassModule> Modules { get; private set; } = new List<ClassModule>();
+    public ICollection<ClassAssignment> Assignments { get; private set; } = new List<ClassAssignment>();
+    public ICollection<ClassQuiz> Quizzes { get; private set; } = new List<ClassQuiz>();
     public ICollection<LiveSession> LiveSessions { get; private set; } = new List<LiveSession>();
+    public ICollection<ClassAnnouncement> Announcements { get; private set; } = new List<ClassAnnouncement>();
+    public ICollection<WaitlistEntry> WaitlistEntries { get; private set; } = new List<WaitlistEntry>();
 
     public static CourseClass Create(
         string title,

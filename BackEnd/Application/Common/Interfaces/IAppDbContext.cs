@@ -15,15 +15,41 @@ public interface IAppDbContext
     DbSet<EnrollmentStatusChange> EnrollmentStatusChanges { get; }
     DbSet<ClassSchedule> ClassSchedules { get; }
     DbSet<ClassSessionOccurrence> ClassSessionOccurrences { get; }
+    DbSet<AttendanceRecord> AttendanceRecords { get; }
     DbSet<LiveSession> LiveSessions { get; }
     DbSet<LiveSessionParticipant> LiveSessionParticipants { get; }
     DbSet<LibraryItem> LibraryItems { get; }
     DbSet<GrammarLesson> GrammarLessons { get; }
     DbSet<ChatMessage> ChatMessages { get; }
     DbSet<ClassMaterial> ClassMaterials { get; }
+    DbSet<ClassModule> ClassModules { get; }
+    DbSet<ClassModuleItem> ClassModuleItems { get; }
+    DbSet<ClassAssignment> ClassAssignments { get; }
+    DbSet<AssignmentSubmission> AssignmentSubmissions { get; }
+    DbSet<ClassQuiz> ClassQuizzes { get; }
+    DbSet<QuizQuestion> QuizQuestions { get; }
+    DbSet<QuizChoice> QuizChoices { get; }
+    DbSet<QuizAttempt> QuizAttempts { get; }
+    DbSet<QuizAttemptAnswer> QuizAttemptAnswers { get; }
+    DbSet<QuestionBankItem> QuestionBankItems { get; }
+    DbSet<QuestionBankChoice> QuestionBankChoices { get; }
     DbSet<AcademicTerm> AcademicTerms { get; }
     DbSet<AcademicProgram> AcademicPrograms { get; }
     DbSet<Course> Courses { get; }
+    DbSet<PlacementTest> PlacementTests { get; }
+    DbSet<PlacementQuestion> PlacementQuestions { get; }
+    DbSet<PlacementChoice> PlacementChoices { get; }
+    DbSet<PlacementAttempt> PlacementAttempts { get; }
+    DbSet<PlacementAttemptAnswer> PlacementAttemptAnswers { get; }
+    DbSet<ClassAnnouncement> ClassAnnouncements { get; }
+    DbSet<InAppNotification> InAppNotifications { get; }
+    DbSet<EmailNotificationLog> EmailNotificationLogs { get; }
+    DbSet<WaitlistEntry> WaitlistEntries { get; }
+    DbSet<GradebookWeightPolicy> GradebookWeightPolicies { get; }
+    DbSet<FeePlan> FeePlans { get; }
+    DbSet<Invoice> Invoices { get; }
+    DbSet<InvoiceLineItem> InvoiceLineItems { get; }
+    DbSet<PaymentRecord> PaymentRecords { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

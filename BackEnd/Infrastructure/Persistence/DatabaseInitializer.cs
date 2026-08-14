@@ -207,5 +207,29 @@ public static class DatabaseInitializer
             await db.SaveChangesAsync();
             logger.LogInformation("Seeded enrollment of default student into class {ClassId}", demoClass.Id);
         }
+
+        if (!await db.PlacementTests.AnyAsync())
+        {
+            var test = PlacementTest.Create("CEFR Placement v1", isPublished: true);
+            var q1 = test.AddQuestion("Choose the correct form: She ___ to school every day.", 1);
+            q1.AddChoice("go", false, 1);
+            q1.AddChoice("goes", true, 2);
+            q1.AddChoice("going", false, 3);
+            var q2 = test.AddQuestion("Choose the best word: I have lived here ___ 2019.", 2);
+            q2.AddChoice("since", true, 1);
+            q2.AddChoice("for", false, 2);
+            q2.AddChoice("at", false, 3);
+            var q3 = test.AddQuestion("Choose the closest meaning of 'nevertheless'.", 3);
+            q3.AddChoice("however", true, 1);
+            q3.AddChoice("because", false, 2);
+            q3.AddChoice("instead of", false, 3);
+            var q4 = test.AddQuestion("Identify the tense: By next year she will have finished the course.", 4);
+            q4.AddChoice("Future perfect", true, 1);
+            q4.AddChoice("Present perfect", false, 2);
+            q4.AddChoice("Past continuous", false, 3);
+            db.PlacementTests.Add(test);
+            await db.SaveChangesAsync();
+            logger.LogInformation("Seeded PlacementTest {Title}", test.Title);
+        }
     }
 }

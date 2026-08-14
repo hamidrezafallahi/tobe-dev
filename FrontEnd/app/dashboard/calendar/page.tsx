@@ -65,6 +65,8 @@ export default function DashboardCalendarPage() {
   const role = useAppSelector((s) => s.auth.role);
   const canGenerate =
     role === "Teacher" || hasStaffAccess(role);
+  const canMarkAttendance =
+    role === "Teacher" || hasStaffAccess(role);
   const canOpenSession =
     role === "Teacher" ||
     role === "Director" ||
@@ -282,6 +284,13 @@ export default function DashboardCalendarPage() {
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
+                        {canMarkAttendance ? (
+                          <Link href={`/dashboard/attendance/${occ.id}`}>
+                            <Button size="sm" variant="outline">
+                              حضور
+                            </Button>
+                          </Link>
+                        ) : null}
                         {liveId != null ? (
                           <Badge tone="teal">زنده</Badge>
                         ) : null}

@@ -5,6 +5,7 @@ import { use } from "react";
 import Button from "@components/atoms/Button";
 import PublicLayout from "@components/templates/PublicLayout";
 import type { GrammarItem } from "@models/index";
+import { renderGrammarMarkdown } from "@lib/markdown";
 import { useGetData } from "@services/apiService";
 
 export default function GrammarDetailPage({
@@ -45,7 +46,10 @@ export default function GrammarDetailPage({
         <div
           className="prose prose-slate mb-6 max-w-none text-[var(--color-ink)]"
           dangerouslySetInnerHTML={{
-            __html: item.contentHtml || `<p>${item.summary || ""}</p>`,
+            __html:
+              item.contentHtml ||
+              renderGrammarMarkdown(item.contentMd || "") ||
+              `<p>${item.summary || ""}</p>`,
           }}
         />
         {item.pdfUrl ? (

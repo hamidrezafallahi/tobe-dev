@@ -14,7 +14,11 @@ public class LibraryController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] int? classId, CancellationToken ct)
-        => (await mediator.Send(new GetLibraryItemsQuery(classId), ct)).ToActionResult();
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new GetLibraryItemsQuery(userId.Value, classId), ct)).ToActionResult();
+    }
 
     [HttpPost]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]

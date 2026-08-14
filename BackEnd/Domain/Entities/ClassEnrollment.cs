@@ -23,7 +23,7 @@ public class ClassEnrollment : BaseEntity
     public bool CanJoinLiveSession => Status == EnrollmentStatus.Active;
 
     /// <summary>
-    /// Default Active (Activate-on-pay not required yet). Pass PendingPayment for Staff-activated flow.
+    /// Default Active. Pass PendingPayment when Activate-on-Pay is on or Staff requests it (P057).
     /// </summary>
     public static ClassEnrollment Create(
         int classId,

@@ -48,6 +48,24 @@ public class OpenLiveSessionCommandHandler(IAppDbContext db) : IRequestHandler<O
         db.LiveSessions.Add(session);
         await db.SaveChangesAsync(cancellationToken);
 
+        // P024: link today's occurrence (UTC day) so attendance suggestions resolve the live room.
+        var day = DateOnly.FromDateTime(DateTime.UtcNow);
+        var dayStart = DateTime.SpecifyKind(day.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+        var dayEnd = dayStart.AddDays(1);
+        var occurrence = await db.ClassSessionOccurrences
+            .Where(o => o.ClassId == request.ClassId
+                        && o.Status != OccurrenceStatus.Cancelled
+                        && o.LiveSessionId == null
+                        && o.StartsAtUtc >= dayStart
+                        && o.StartsAtUtc < dayEnd)
+            .OrderBy(o => o.StartsAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (occurrence is not null)
+        {
+            occurrence.AttachLiveSession(session.Id, request.TeacherUserId);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         return ServiceResult<LiveSessionDto>.Ok(new LiveSessionDto(
             session.Id, session.ClassId, courseClass.Title, session.TeacherUserId, teacher.FullName,
             session.Status.ToString(), session.StartedAt, session.EndedAt, session.MaxParticipants,

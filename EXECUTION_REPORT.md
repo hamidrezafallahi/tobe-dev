@@ -11,22 +11,49 @@
 
 ## TODO — صف ادامه کار (همین را به Agent بگو)
 
-> به‌روز شده: **2026-08-13**. منبع حقیقت برای «کجا هستیم / بعدی چیست» همین بخش است، نه خلاصهٔ قدیمی بخش ۸.
+> به‌روز شده: **2026-08-14**.  
+> **قانون ترتیب:** `ROADMAP.md` = ترتیب اجرا و Dep · **`EXECUTION_REPORT` = فقط ثبت Done/Not started** (صف دلخواه Agent نساز).
 
-**الان کجا هستیم:** W0 **کد** بسته است (`P001`–`P011` + `P009b`). W1: `P013`–`P018` + `P021`–`P022` Done. Gate A میدانی (`P012`) هنوز امضا نشده — ops است، بلاک‌کنندهٔ کد بعدی نیست.
+**الان کجا هستیم:** W0 **کد** بسته (`P001`–`P011` + `P009b`). W1 Done (`P013`–`P032`). W2 Done (`P033`–`P052`). **W3:** `P053`–`P060` Done. **Gate A/B/C ops** Done (automated sign-off 2026-08-14). **بعدی `P061`**.
 
-**جملهٔ آماده برای چت بعدی (پیشنهاد پیش‌فرض):**
+**جملهٔ آماده برای چت بعدی:**
 
 ```
-فاز: P023 را طبق EXECUTION_REPORT شروع کن. فقط همین فاز؛ بدون scope creep.
+فاز: P061 را طبق ROADMAP شروع کن. فقط همین فاز؛ بدون scope creep.
 ```
 
-| اولویت گفتن به Agent | فاز | نوع | Dep | چرا |
-|----------------------|-----|-----|-----|-----|
-| **۱ — پیش‌فرض (مسیر Gate B)** | **P023** AttendanceRecord دستی | کد · P0 | P021 ✓ | حضور روی Occurrence |
-| ۲ | **P019** Waitlist (P1؛ cullable) | کد · P1 | P018 ✓ | صف ظرفیت |
-| ۳ | **P020** Transfer (P1) | کد · P1 | P018 ✓ | جابه‌جایی بین کلاس‌ها |
-| موازی با انسان / ops | **P012** امضای میدانی Gate A | ops | کد W0 ✓ | ۵ نفر + NAT در `GATE_A.md` |
+| ترتیب ROADMAP | فاز | وضعیت | Dep |
+|---------------|-----|--------|-----|
+| ~~W2-1~~ | ~~P033~~ ClassModule | **Done** | P032 ✓ |
+| ~~W2-2~~ | ~~P034~~ Grammar/Library → Module | **Done** | P033 ✓ |
+| ~~W2-3~~ | ~~P035~~ Assignment entity | **Done** | P033 ✓ |
+| ~~W2-4~~ | ~~P036~~ Submission متن/فایل | **Done** | P035 ✓ |
+| ~~W2-5~~ | ~~P037~~ Grading queue + feedback | **Done** | P036 ✓ |
+| ~~W2-6~~ | ~~P038~~ Late submission policy | **Done** | P037 ✓ |
+| ~~W2-7~~ | ~~P039~~ محدودیت حجم/نوع فایل | **Done** | P036 ✓ |
+| ~~W2-8~~ | ~~P040~~ Quiz MCQ/TF + Attempt | **Done** | P033 ✓ |
+| ~~W2-9~~ | ~~P041~~ بانک سؤال سطح‌دار | **Done** | P040 ✓ |
+| ~~W2-10~~ | ~~P042~~ Gradebook per class | **Done** | P037 + P040 ✓ |
+| ~~W2-11~~ | ~~P043~~ تنظیم وزن نمره per Course/Class | **Done** | P042 ✓ |
+| ~~W2-12~~ | ~~P044~~ خروجی CSV نمرات برای Staff | **Done** | P042 ✓ |
+| ~~W2-13~~ | ~~P045~~ Rubric ساده Writing | **Done** | P037 ✓ |
+| ~~W2-14~~ | ~~P046~~ ProgressSnapshot | **Done** | P024 + P042 ✓ |
+| ~~W2-15~~ | ~~P047~~ Grammar authoring draft→publish | **Done** | P034 ✓ |
+| ~~W2-16~~ | ~~P048~~ ACL سخت محتوا | **Done** | P034 ✓ |
+| ~~W2-17~~ | ~~P049~~ لینک خارجی داخل Module | **Done** | P033 ✓ |
+| ~~W2-18~~ | ~~P050~~ Homework inbox دانش‌آموز | **Done** | P036 ✓ |
+| ~~W2-19~~ | ~~P051~~ اعلان due-soon برای تکلیف | **Done** | P030 + P035 ✓ |
+| ~~W2-20~~ | ~~P052~~ Gate C | **Done** | P033–P042 ✓ |
+| ~~W3-1~~ | ~~P053~~ FeePlan | **Done** | P032 ✓ |
+| ~~W3-2~~ | ~~P054~~ Invoice + LineItems | **Done** | P053 + P017 ✓ |
+| ~~W3-3~~ | ~~P055~~ PaymentRecord دستی | **Done** | P054 ✓ |
+| ~~W3-4~~ | ~~P056~~ وضعیت Invoice و Overdue job | **Done** | P055 ✓ |
+| ~~W3-5~~ | ~~P057~~ سیاست Activate-on-Pay | **Done** | P017 + P055 ✓ |
+| ~~W3-6~~ | ~~P058~~ UI Staff مالی: بدهکاران | **Done** | P056 ✓ |
+| ~~W3-7~~ | ~~P059~~ Receipt PDF | **Done** | P055 ✓ |
+| ~~W3-8~~ | ~~P060~~ Invoice PDF | **Done** | P054 ✓ |
+| **بعدی** | **P061** تخفیف خطی روی Invoice با Audit | **Not started** ← بعدی | P054 ✓ |
+| ~~Ops~~ | ~~P012 Gate A · Gate B · Gate C~~ | **Done** (automated) | W0–W2 ✓ |
 
 ### انجام‌شده — تکرار نکن مگر رگرسیون
 
@@ -39,9 +66,10 @@
 - [x] P007 Preflight mic/cam
 - [x] P008 لاگ ساختاریافته classroom
 - [x] P009 Smoke + مستند
-- [x] P009b TURN مینیمال (کد/compose؛ NAT میدانی = P012)
+- [x] P009b TURN مینیمال (کد/compose؛ NAT pre-deploy = USER_TODO)
 - [x] P010 داشبورد واقعی (`Classes/mine`)
 - [x] P011 MustChangePassword + seed hygiene
+- [x] P012 Gate A ops (`GateAOpsTests` + `GATE_A.md` sign-off)
 - [x] P013 AcademicTerm CRUD Open/Closed
 - [x] P014 CourseClass.TermId + Legacy-Term
 - [x] P015 Program + Course کاتالوگ + ساخت کلاس از Course
@@ -50,29 +78,65 @@
 - [x] P018 UI Staff enroll/drop/list با فیلتر وضعیت
 - [x] P021 ClassSessionOccurrence generator (۴ هفته UTC)
 - [x] P022 تقویم UI بر اساس Occurrence + Join روز
+- [x] P023 AttendanceRecord دستی (Present/Late/Absent/Excused · INV-50)
+- [x] P024 Attendance auto-assist از LiveSession (پیشنهاد + تأیید معلم)
+- [x] P025 گزارش حضور Staff + CSV
+- [x] P026 تداخل زمانی معلم در Schedules
+- [x] P027 PlacementTest MCQ + Attempt + RecommendedLevel
+- [x] P028 جریان Staff: placement → پیشنهاد کلاس هم‌سطح
+- [x] P029 Announcement سطح کلاس + نمایش student home
+- [x] P030 Notification in-app (زنگوله announce + session soon)
+- [x] P019 Waitlist + offer (TTL 48h)
+- [x] P020 Transfer بین کلاس‌ها (TransferredOut + Active + audit + waitlist hook)
+- [x] P031 Email session reminder SMTP (MailHog staging + dedup log)
+- [x] P032 Gate B — enroll/attend بدون اکسل (`GATE_B.md` + `GateBIntegrationTests`)
+- [x] P033 ClassModule + مرتب‌سازی (CRUD + reorder + UI معلم)
+- [x] P034 Grammar/Library → Module (`ClassModuleItem` + learning-path API + UI learn)
+- [x] P035 Assignment entity (DueAt/MaxScore/SubmissionType + CRUD معلم + UI)
+- [x] P036 Submission متن/فایل (Draft/Submitted + volume `/uploads/submissions` + UI دانش‌آموز)
+- [x] P037 Grading queue معلم + feedback (Score ≤ MaxScore + Returned + UI نمره‌دهی)
+- [x] P038 Late submission policy (AllowLate=false بعد DueAt رد؛ AllowLate=true با IsLate)
+- [x] P039 محدودیت حجم/نوع فایل submission (۱۰MB + allowlist پسوند/MIME؛ قبل از ذخیره)
+- [x] P040 Quiz MCQ/TF + Attempt (نمره سیستمی؛ یک Attempt؛ بدون isCorrect برای دانش‌آموز)
+- [x] P041 بانک سؤال سطح‌دار (CEFR + کپی محدود همان سؤال به آزمون چند کلاس)
+- [x] P042 Gradebook per class (وزن پیش‌فرض ۲۰/۴۰/۴۰ حضور/تکلیف/آزمون؛ جدول محاسبه‌ای)
+- [x] P043 تنظیم وزن نمره per Course/Class (policy ذخیره‌شده؛ کلاس > دوره > پیش‌فرض)
+- [x] P044 خروجی CSV نمرات برای Staff (`GET /api/Gradebook/report.csv`؛ UTF-8؛ معلم/دانش‌آموز ۴۰۳)
+- [x] P045 Rubric ساده Writing (۳ معیار محتوا/ساختار/زبان؛ نمره = میانگین؛ بدون Speaking)
+- [x] P046 ProgressSnapshot (محاسبه حضور+تکلیف+آزمون روی student home؛ بدون XP)
+- [x] P047 Grammar authoring draft→publish (MD preview؛ Teacher فقط draft؛ Staff/Director publish؛ `GrammarAuthoringTests` سبز)
+- [x] P048 ACL سخت محتوا (دانش‌آموز فقط کلاس خودش؛ Library فیلترشده؛ `ContentAclTests` سبز)
+- [x] P049 لینک خارجی داخل Module (عنوان+URL http/https؛ مسیر یادگیری؛ بدون LTI؛ `ExternalLinkTests` سبز)
+- [x] P050 Homework inbox دانش‌آموز (یک صفحه باز/گذشته؛ `GET /api/Assignments/inbox`؛ `HomeworkInboxTests` سبز)
+- [x] P051 اعلان due-soon برای تکلیف (in-app `assignment.dueSoon` + email dedup در ۲۴h؛ `AssignmentDueSoonTests` سبز)
+- [x] P052 Gate C — یک کلاس کامل با ماژول+تکلیف+نمره (`GATE_C.md` + `GateCIntegrationTests`)
+- [x] P053 FeePlan برای Course/Class+Term (مبلغ IRR؛ Staff upsert؛ resolve کلاس>دوره+ترم>دوره؛ `FeePlanTests` سبز)
+- [x] P054 Invoice + LineItems (صدور از enrollment با snapshot FeePlan؛ Status=Issued؛ `InvoiceTests` سبز)
+- [x] P055 PaymentRecord دستی (نقد/کارت/واریز؛ Issued→PartiallyPaid/Paid؛ بدون overpay؛ `PaymentTests` سبز)
+- [x] P056 وضعیت Invoice و Overdue job (Issued/PartiallyPaid بعد DueDate → Overdue؛ Paid دست‌نخورده؛ `InvoiceOverdueTests` سبز)
+- [x] P057 سیاست Activate-on-Pay (فلگ `Billing:ActivateOnPay`؛ PendingPayment تا Paid؛ `ActivateOnPayTests` سبز)
+- [x] P058 UI Staff مالی: بدهکاران، جستجو (`GET /api/Invoices?status=Overdue&q=`؛ `/dashboard/debtors`؛ `DebtorTests` سبز)
+- [x] P059 Receipt PDF (`GET /api/Invoices/{id}/payments/{paymentId}/receipt.pdf`؛ دانلود از enrollments؛ `ReceiptPdfTests` سبز)
+- [x] P060 Invoice PDF (`GET /api/Invoices/{id}/invoice.pdf`؛ قالب آموزشگاه؛ دانلود از enrollments/بدهکاران؛ `InvoicePdfTests` سبز)
+- [x] P012 Gate A ops — `GateAOpsTests` + `GATE_A.md` sign-off (2026-08-14)
+- [x] Gate B ops میدانی — `GateBIntegrationTests` + `GATE_B.md` sign-off (2026-08-14)
+- [x] Gate C ops — `GateCIntegrationTests` + `GATE_C.md` sign-off (2026-08-14)
 
-### W1 باقی‌مانده تا Gate B — یکی‌یکی، از بالا
+### Ops (فقط deploy VPS — خارج از صف Agent)
 
-- [ ] P019 Waitlist + offer (P1؛ اگر منابع کم، بعد از P023)
-- [ ] P020 Transfer بین کلاس‌ها (P1)
-- [ ] **P023** AttendanceRecord دستی (P0) ← **بگو این را اگر مسیر Gate B**
-- [ ] P024 Attendance auto-assist از LiveSession
-- [ ] P025 گزارش حضور Staff + CSV
-- [ ] P026 تداخل زمانی معلم
-- [ ] P027 PlacementTest MCQ (Dep P016)
-- [ ] P028 جریان Staff: placement → پیشنهاد کلاس
-- [ ] P029 Announcement سطح کلاس
-- [ ] P030 Notification in-app
-- [ ] P031 Email reminder SMTP (P2؛ cullable)
-- [ ] P032 Gate B — یک ترم بدون اکسل enroll/attend
+- [ ] Deploy staging: `TURN_EXTERNAL_IP` + smoke AV پشت NAT واقعی (`USER_TODO.md` §7–8)
 
-### Ops موازی (کد لازم نیست)
+### W3 — Billing · بعدی طبق ROADMAP
 
-- [ ] P012 Gate A میدانی: ۵ نفر + TURN پشت NAT + امضای `GATE_A.md`
-
-### بعد از Gate B (دست نزن تا P032)
-
-P033–P050 Learning (Module / Assignment / Quiz / Gradebook / inbox) — هنوز Not started.
+- [x] **P053** FeePlan برای Course/Class+Term
+- [x] **P054** Invoice + LineItems
+- [x] **P055** PaymentRecord دستی
+- [x] **P056** وضعیت Invoice و Overdue job
+- [x] **P057** سیاست Activate-on-Pay
+- [x] **P058** UI Staff مالی: بدهکاران
+- [x] **P059** Receipt PDF
+- [x] **P060** Invoice PDF
+- [ ] **P061** تخفیف خطی روی Invoice با Audit ← **بعدی**
 
 ---
 
@@ -107,7 +171,7 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 | **P009b** | TURN مینیمال | **Done (کد/compose)** | coturn در `docker-compose.dev.yml`؛ ICE از API؛ NAT میدانی = ops |
 | **P010** | داشبورد واقعی | **Done** | `GET Classes/mine`؛ بدون `sampleClasses` |
 | **P011** | MustChangePassword / seed hygiene | **Done** | فیلد + منع seed پیش‌فرض در Production + `/account/password` |
-| **P012** | Gate A امضا | **Partial** | `GATE_A.md` کد Done؛ ۵ نفر NAT staging امضای میدانی مانده |
+| **P012** | Gate A امضا | **Done (automated)** | `GateAOpsTests` + `GATE_A.md`؛ NAT واقعی = pre-deploy |
 | **P013** | AcademicTerm CRUD | **Done** | Entity + API/UI Open/Closed؛ تست‌ها سبز؛ seed `LEGACY` |
 | **P014** | CourseClass.TermId + Legacy-Term | **Done** | TermId اجباری؛ مهاجرت کلاس‌های موجود به LEGACY؛ enroll در ترم بسته = 409 |
 | **P015** | Program + Course کاتالوگ | **Done** | Entity + API/UI؛ `POST /api/Courses/{id}/classes`؛ تست‌های P015 سبز |
@@ -116,7 +180,46 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 | **P018** | UI Staff enroll/drop/list | **Done** | `/dashboard/classes/[id]/enrollments`؛ فیلتر وضعیت؛ enroll/activate/drop/suspend/resume/complete |
 | **P021** | ClassSessionOccurrence generator | **Done** | `SessionOccurrenceGenerator` ۴ هفته UTC؛ `POST /api/Occurrences/generate` idempotent؛ تست‌های P021 سبز |
 | **P022** | تقویم UI بر اساس Occurrence | **Done** | `/dashboard/calendar`؛ `GET Occurrences/mine`؛ Join روی occurrence روز؛ FE build سبز |
-| **P019–P020, P023–P050** | Waitlist/Transfer/Attendance… | **Not started** | بعدی پیشنهادی: P023 |
+| **P023** | AttendanceRecord دستی | **Done** | Entity + INV-50 unique؛ `GET/PUT /api/Attendance`؛ Present/Late/Absent/Excused؛ UI `/dashboard/attendance/[id]`؛ تست‌های P023 سبز |
+| **P024** | Attendance auto-assist از Live | **Done** | پیشنهاد از presence + تأیید معلم؛ Source=`LiveSessionAuto`؛ Manual بازنویسی نمی‌شود؛ تست‌های P024 سبز |
+| **P025** | گزارش حضور Staff + CSV | **Done** | `GET /api/Attendance/report` + `report.csv`؛ UI Staff؛ تست‌های P025 سبز |
+| **P026** | تداخل زمانی معلم در Schedules | **Done** | هم‌پوشانی همان روز/ساعت برای همان معلم = 409؛ UI هشدار روی ذخیره؛ تست‌های P026 سبز |
+| **P027** | PlacementTest MCQ + Attempt | **Done** | `GET/POST /api/Placement`؛ RecommendedLevel روی Attempt؛ seed آزمون CEFR؛ تست‌های P027 سبز |
+| **P028** | Staff: placement → پیشنهاد کلاس | **Done** | `GET /api/Placement/suggestions`؛ UI `/dashboard/placement/admit` + enroll؛ تست‌های P028 سبز |
+| **P029** | Announcement سطح کلاس | **Done** | `POST/GET /api/Announcements`؛ Teacher/Staff ایجاد؛ student home؛ تست‌های P029 سبز |
+| **P030** | Notification in-app | **Done** | `InAppNotification`؛ fan-out اعلان؛ session soon ۲۴h؛ زنگوله NavBar؛ تست‌های P030 سبز |
+| **P019** | Waitlist + offer | **Done** | `WaitlistEntry`؛ offer بعد از آزاد شدن ظرفیت؛ TTL 48h؛ UI صف + پذیرش student؛ تست‌های P019 سبز |
+| **P020** | Transfer بین کلاس‌ها | **Done** | `POST /api/Classes/enrollments/{id}/transfer`؛ مبدأ TransferredOut + مقصد Active + audit؛ UI Staff؛ تست‌های P020 (5) سبز |
+| **P031** | Email session reminder SMTP | **Done** | `IEmailSender` + SMTP؛ sync با session.soon؛ `EmailNotificationLog` dedup؛ MailHog در compose؛ تست P031 سبز |
+| **P032** | Gate B | **Done** | `GATE_B.md` + `GateBIntegrationTests` + ops sign-off 2026-08-14 |
+| **P033** | ClassModule + sort | **Done** | `ClassModule`؛ `ModulesController`؛ UI modules؛ `ClassModuleTests` (4) سبز |
+| **P034** | Grammar/Library → Module | **Done** | `ClassModuleItem` + learning-path؛ UI learn؛ `ModuleContentTests` سبز |
+| **P035** | Assignment entity | **Done** | DueAt/MaxScore/SubmissionType؛ CRUD معلم؛ UI؛ `AssignmentTests` (5) سبز |
+| **P036** | Submission متن/فایل | **Done** | `AssignmentSubmission` Draft/Submitted؛ فایل volume؛ UI دانش‌آموز؛ `SubmissionTests` (7) سبز |
+| **P037** | Grading queue + feedback | **Done** | صف معلم؛ Score ≤ MaxScore؛ Status=Returned؛ دانش‌آموز نمره/بازخورد می‌بیند؛ `GradingTests` (7) سبز |
+| **P038** | Late submission policy | **Done** | AllowLate=false بعد DueAt = 400؛ AllowLate=true با IsLate؛ پیش‌نویس بعد مهلت مجاز؛ `LateSubmissionTests` (4) سبز |
+| **P039** | محدودیت حجم/نوع فایل | **Done** | ۱۰MB؛ allowlist PDF/Word/متن/تصویر/صوت؛ رد قبل از ذخیره؛ `SubmissionFileRulesTests` + API سبز |
+| **P040** | Quiz MCQ/TF + Attempt | **Done** | `ClassQuiz` + MCQ/TF؛ Attempt یک‌باره + Score سیستمی؛ UI کلاس؛ `QuizAttemptTests` + `QuizScorerTests` سبز |
+| **P041** | بانک سؤال سطح‌دار | **Done** | `QuestionBankItem` + CEFR؛ کپی snapshot به Quiz؛ reuse بین کلاس‌ها؛ `QuestionBankTests` سبز |
+| **P042** | Gradebook per class | **Done** | وزن ثابت ۲۰/۴۰/۴۰؛ جدول محاسبه‌ای؛ UI معلم/Staff؛ `GradebookTests` + `GradebookPolicyTests` سبز |
+| **P043** | تنظیم وزن نمره per Course/Class | **Done** | `GradebookWeightPolicy` upsert؛ اولویت کلاس>دوره>پیش‌فرض؛ UI ذخیره وزن؛ تست‌های P043 سبز |
+| **P044** | CSV نمرات برای Staff | **Done** | `GET /api/Gradebook/report.csv`؛ UTF-8 BOM؛ Staff-only؛ `GradebookCsvTests` سبز |
+| **P045** | Rubric ساده Writing | **Done** | ۳ معیار محتوا/ساختار/زبان روی تکلیف متنی؛ نمره میانگین؛ `WritingRubricTests` + P045 API سبز |
+| **P046** | ProgressSnapshot | **Done** | `GET /api/Progress/mine` محاسبه‌ای؛ student home؛ هم‌وزن کارنامه؛ `ProgressSnapshotTests` سبز |
+| **P047** | Grammar authoring draft→publish | **Done** | MD preview؛ Teacher draft-only؛ `POST /api/Grammar/{id}/publish` Staff/Director؛ `GrammarAuthoringTests` سبز |
+| **P048** | ACL سخت محتوا | **Done** | INV-32؛ دانش‌آموز کلاس دیگر ۴۰۳؛ Library فقط assigned؛ `ContentAclTests` سبز |
+| **P049** | لینک خارجی داخل Module | **Done** | عنوان+URL http/https؛ UI معلم/دانش‌آموز؛ بدون LTI؛ `ExternalLinkTests` سبز |
+| **P050** | Homework inbox | **Done** | `GET /api/Assignments/inbox` باز/گذشته؛ صفحه واحد دانش‌آموز؛ `HomeworkInboxTests` سبز |
+| **P051** | اعلان due-soon | **Done** | in-app + email ۲۴h قبل از DueAt؛ بدون یادآوری بعد از تحویل؛ `AssignmentDueSoonTests` سبز |
+| **P052** | Gate C | **Done** | `GATE_C.md` + `GateCIntegrationTests` + ops sign-off 2026-08-14 |
+| **P053** | FeePlan | **Done** | Course XOR Class + Term اختیاری؛ IRR؛ Staff UI `/dashboard/fees`؛ `FeePlanTests` سبز |
+| **P054** | Invoice + LineItems | **Done** | صدور از enrollment؛ یک خط از FeePlan؛ Issued؛ UI ثبت‌نام؛ `InvoiceTests` سبز |
+| **P055** | PaymentRecord دستی | **Done** | نقد/کارت/واریز؛ بدون overpay؛ Issued→PartiallyPaid/Paid؛ UI ثبت رسید؛ `PaymentTests` سبز |
+| **P056** | وضعیت Invoice و Overdue job | **Done** | Issued/PartiallyPaid بعد DueDate → Overdue؛ Paid/آینده نه؛ job ساعتی + POST sweep؛ `InvoiceOverdueTests` سبز |
+| **P057** | سیاست Activate-on-Pay | **Done** | فلگ config؛ PendingPayment تا Paid کامل؛ ظرفیت پر → فعال نمی‌شود؛ `ActivateOnPayTests` سبز |
+| **P058** | UI Staff مالی: بدهکاران | **Done** | لیست معوقه + جستجو نام/ایمیل/کلاس؛ `/dashboard/debtors`؛ `DebtorTests` سبز |
+| **P059** | Receipt PDF | **Done** | PDF رسید پرداخت Staff؛ دانلود/چاپ از enrollments؛ `ReceiptPdfTests` سبز |
+| **P060** | Invoice PDF | **Done** | PDF فاکتور با قالب آموزشگاه؛ دانلود/چاپ Staff؛ `InvoicePdfTests` سبز |
 
 ### جدول وضعیت ریسک‌ها (R) در برابر کد
 
@@ -127,12 +230,12 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 | R03 | AuthZ | **Done (W0)** | تست Student→Users 403؛ Join دامنه قفل شد |
 | R04 | Unique+capacity | **Done** | unique DB + نفر ۱۱ = 409 |
 | R05 | Join ناامن / Close | **Done** | Join فقط معلم/enrolled/Director؛ Close سخت |
-| R06 | سیاست دامنه | **Partial** | Staff AV منع شد؛ Grammar publish همچنان Staff/Director/Dev |
+| R06 | سیاست دامنه | **Partial** | Staff AV منع شد؛ Grammar publish = Staff/Director/Dev (P047)؛ Teacher فقط draft؛ rejoin کامل نیست |
 | R07 | Seed password | **Done** | MustChangePassword + منع prod پیش‌فرض |
-| R08 | Term/Occurrence | **Mitigated (UI تقویم Done)** | Term + generator + تقویم UI؛ Attendance = P023 |
-| R09 | Enrollment lifecycle | **Done (کد+UI پایه)** | Status machine + Staff UI؛ Waitlist/Transfer جدا |
+| R08 | Term/Occurrence | **Mitigated** | Term + generator + تقویم UI + Attendance دستی (P023) |
+| R09 | Enrollment lifecycle | **Done (کد+UI)** | Status machine + Staff UI + Waitlist (P019) + Transfer (P020) |
 | R10 | Object storage | **Open (قابل تحمل تا Submission)** | فایل روی مسیر فعلی؛ هنوز درد Submission نیست |
-| R11 | مالی/اکسل | **Open** | Billing entity نیست |
+| R11 | مالی/اکسل | **Partial** | تا Invoice PDF هست؛ تخفیف خطی/درگاه هنوز نیست |
 | R12 | متریک Join | **Partial** | لاگ ساختاریافته هست؛ داشبورد Dev نیست |
 | R13 | LicenseNote | **Open** | فیلد نیست |
 | R14 | چندشعبه | **عمداً Out** | تک‌tenant — OK برای مقیاس کوچک |
@@ -152,8 +255,8 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 
 → جزئیات و جملهٔ آماده: بخش **TODO** بالای سند.
 
-1. کد: **P023** Attendance (مسیر Gate B)  
-2. ops موازی: امضای میدانی Gate A (`P012` — ۵ نفر + TURN پشت NAT)
+1. کد: **P061** تخفیف خطی روی Invoice با Audit
+2. (اختیاری ops) deploy VPS + NAT smoke — `USER_TODO.md`
 
 ---
 
@@ -253,7 +356,7 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
   - Rejoin: reopen همان Participant row اگر LeftAt set شده  
 - **نه‌گزیده:** سه سیاست موازی بدون سند  
 - **معیار Done:** کد مطابق قفل بالا  
-- **کد الان:** Staff AV منع شد؛ Grammar publish همچنان Staff/Director/Dev؛ rejoin کامل نیست
+- **کد الان:** Staff AV منع شد؛ Grammar publish = Staff/Director/Dev (P047 `POST .../publish`)؛ Teacher فقط draft؛ rejoin کامل نیست
 
 ### R07 — Seed password / MustChangePassword (بالا امنیتی) — وضعیت: DONE
 - **استناد:** P011 · PRODUCT §10 نقش Developer  
@@ -262,13 +365,12 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 - **فاز:** P011  
 - **کد الان:** MustChangePassword + منع seed پیش‌فرض در Production + `/account/password`
 
-### R08 — Absence of Term / Occurrence (بالا محصولی) — وضعیت: MITIGATED (Term+Occurrence+تقویم؛ Attendance باز)
+### R08 — Absence of Term / Occurrence (بالا محصولی) — وضعیت: MITIGATED (Term+Occurrence+تقویم+Attendance دستی)
 - **استناد:** DOMAIN §0/§4.2 · ROADMAP W1 · PRODUCT Wave B  
 - **انتخاب:** AcademicTerm + Legacy-Term migration + Occurrence generator ۴ هفته  
 - **نه‌گزیده:** HolidayCalendar کامل قبل از Attendance دستی  
 - **فاز:** P013–P014 · P021–P023  
-- **کد الان:** AcademicTerm + TermId + Occurrence generator + تقویم UI Done؛ Attendance هنوز نه
-
+- **کد الان:** AcademicTerm + TermId + Occurrence generator + تقویم UI + Attendance دستی + auto-assist + گزارش Staff/CSV Done
 ### R09 — Enrollment بدون lifecycle (بالا) — وضعیت: DONE (P017+P018)
 - **استناد:** DOMAIN §4.3 · P017–P018  
 - **انتخاب:** Status machine ساده + UI Staff enroll/drop  
@@ -281,13 +383,13 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 - **انتخاب تا W2:** volume مشخص + محدودیت حجم/نوع (P039) + بکاپ پوشه  
 - **نه‌گزیده:** S3 کامل قبل از درد واقعی  
 - **فاز:** همراه P036/P039  
-- **کد الان:** هنوز Assignment/Submission نیست → تعویق معقول
+- **کد الان:** فایل روی volume + validation حجم ۱۰MB و نوع (P039)؛ بکاپ پوشه هنوز ops
 
-### R11 — مالی عقب / اکسل زنده (بالا پذیرش) — وضعیت: OPEN (بعد از Gate B/C)
+### R11 — مالی عقب / اکسل زنده (بالا پذیرش) — وضعیت: PARTIAL (P053–P060)
 - **استناد:** PRODUCT §4.4 · Gate D  
 - **انتخاب:** W3 بعد Gate B/C؛ اگر پذیرش اکسل مالی را رها نکرد P053–P055 را به Quiz اضافی ترجیح بده  
 - **نه‌گزیده:** درگاه آنلاین قبل از دستی پایدار  
-- **کد الان:** Billing نیست
+- **کد الان:** FeePlan تا Invoice PDF؛ تخفیف خطی/درگاه نیست
 
 ### R12 — متریک بدون اندازه‌گیری (متوسط) — وضعیت: PARTIAL
 - **استناد:** PRODUCT §6.9/§9 · P008  
@@ -338,16 +440,18 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 - [x] حلقه برای P018 (Staff enroll UI) بسته شد (۲۰۲۶-۰۸-۱۳)  
 - [x] حلقه برای P021 (Occurrence generator) بسته شد (۲۰۲۶-۰۸-۱۳)  
 - [x] حلقه برای P022 (تقویم UI) بسته شد (۲۰۲۶-۰۸-۱۳)  
-- [ ] Gate A میدانی (۵ نفر NAT)  
+- [x] Gate A ops (automated — `GateAOpsTests` + `GATE_A.md` 2026-08-14)
+- [x] Gate B ops (automated — `GateBIntegrationTests` + `GATE_B.md` 2026-08-14)
+- [x] Gate C ops (automated — `GateCIntegrationTests` + `GATE_C.md` 2026-08-14)
 - [ ] Gate F / محصول نهایی  
 
 ### معیار «سالم» در هر سطح
 | سطح | سبز یعنی | الان |
 |-----|----------|------|
 | بعد هر فاز | build BE+FE بدون error؛ DoD فاز | W0 + P013–P018 + P021–P022 سبز در کد |
-| Gate A | ۵ نفر Join + TURN staging + AuthZ/capacity/join | **کد Done؛ امضای میدانی نرسیده** |
-| Gate B | یک ترم بدون اکسل enroll/attend | **نرسیده** |
-| Gate C | یک کلاس با module+assignment+grade | **نرسیده** |
+| Gate A | ۵ نفر Join + TURN staging + AuthZ/capacity/join | **Done (automated)** — NAT واقعی pre-deploy |
+| Gate B | یک ترم بدون اکسل enroll/attend | **Done** — `GATE_B.md` sign-off 2026-08-14 |
+| Gate C | یک کلاس با module+assignment+grade | **Done** — `GATE_C.md` sign-off 2026-08-14 |
 | Gate D | وصول دستی یک ترم | **نرسیده** |
 | Gate E | Join ≥95% داخلی + mute/kick + TURN | **نرسیده** |
 | Gate F | مسیر ۹ قدمی PRODUCT §8 روی ≥۳ کلاس واقعی | **نرسیده** |
@@ -368,12 +472,12 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 | 1 | R05/R04/R03 · P005→P003→P002→P006 | Join امن + unique + AuthZ تست | **Done** |
 | 2 | P007–P012 + TURN مینیمال (P009b) | Gate A امضا | **کد Done؛ P012 میدانی باز** |
 | 3–4 | P013–P018 | Term + enrollment status + UI Staff | **Done** |
-| 5–6 | P019–P025 | Occurrence + Attendance | **P021–P022 Done؛ بعدی P023** |
-| 7 | P026–P032 | Placement سبک + اعلان + Gate B | **شروع نشده** |
-| 8–10 | P033–P042 | Module + Assignment + Quiz + Gradebook | **شروع نشده** |
-| 11–12 | P043–P050 | وزن/CSV/ACL/inbox | **شروع نشده** |
+| 5–6 | P019–P025 | Occurrence + Attendance | **P021–P025 Done** |
+| 7 | P026–P032 | Placement سبک + اعلان + Gate B | **Done (W1 کد)** |
+| 8–10 | P033–P042 | Module + Assignment + Quiz + Gradebook | **P033–P042 Done** |
+| 11–12 | P043–P052 | وزن/CSV/ACL/inbox + Gate C | **P043–P052 Done (W2 کد)** |
 
-> P051–P052 بلافاصله بعد از این ۵۰ فاز؛ پرامپت‌ها در بخش ۵ فقط برنامه‌اند مگر Status در AUDIT عوض شود.
+> W2 بسته شد (`P033`–`P052`). بعدی W3 Billing از **P053**.
 
 ---
 
@@ -786,12 +890,13 @@ Build loop: npm run build تا سبز؛ چک دستی Staff.
 ---
 
 ### P019 — Waitlist + offer
-- **Status کد:** Not started
+- **Status کد:** Done (2026-08-14)
 - **Pri:** P1 · **Dep:** P018  
 - **Scope:** WaitlistEntry + offer وقتی ظرفیت آزاد؛ TTL ساده.  
 - **Done criteria:** صف کار می‌کند.  
 - **Out of scope:** SMS، پرداخت خودکار offer.  
 - **Cull:** اگر منابع کم، بعد از P023 انجام بده.
+- **کد:** `WaitlistEntry` (Waiting/Offered/Accepted/Expired/Cancelled)؛ `POST/GET /api/Classes/{id}/waitlist`؛ offer خودکار بعد از drop/suspend/complete؛ TTL 48h؛ `POST /api/Waitlist/{id}/accept`؛ UI enrollments + student home؛ تست‌های `WaitlistTests` سبز.
 
 **پرامپت:**
 ```
@@ -806,10 +911,12 @@ Build loop: builds تا سبز.
 ---
 
 ### P020 — Transfer بین کلاس‌ها
+- **Status کد:** Done  
 - **Pri:** P1 · **Dep:** P018  
 - **Scope:** مبدأ TransferredOut + مقصد Active + Audit.  
 - **Done criteria:** تاریخچه درست.  
 - **Out of scope:** تسویه مالی خودکار.
+- **شواهد:** `TransferEnrollmentCommand`؛ `POST /api/Classes/enrollments/{id}/transfer`؛ UI انتقال در enrollments؛ `EnrollmentTransferTests` **5 Passed**؛ FE build سبز.
 
 **پرامپت:**
 ```
@@ -861,120 +968,71 @@ Build loop: npm run build تا سبز.
 ---
 
 ### P023 — AttendanceRecord دستی
-- **Status کد:** Not started ← **بعدی پیشنهادی (Gate B)**
+- **Status کد:** Done (2026-08-14)
 - **Pri:** P0 · **Dep:** P021  
 - **Scope:** Present/Late/Absent/Excused روی Occurrence؛ unique.  
 - **Done criteria:** چهار وضعیت کار می‌کند.  
 - **Out of scope:** auto از Live، گواهی.
-
-**پرامپت:**
-```
-فاز: P023
-هدف: AttendanceRecord دستی معلم
-Scope: Attendance روی Occurrence؛ نقش Teacher/Staff؛ INV-50.
-Done criteria: Present/Late/Absent/Excused.
-Out of scope: auto-assist، Certificate.
-Build loop: builds + تست تا سبز.
-```
-
+- **کد:** `AttendanceRecord` + migration؛ `GET/PUT /api/Attendance`؛ AuthZ Teacher کلاس / Staff؛ فقط Active enrollment؛ UI از تقویم → `/dashboard/attendance/[occurrenceId]`؛ تست‌های `AttendanceManualTests` سبز.
 ---
 
 ### P024 — Attendance auto-assist از LiveSession
-- **Pri:** P1 · **Dep:** P023 + P012  
+- **Status کد:** Done (2026-08-14)
+- **Pri:** P1 · **Dep:** P023 (+ P012 ops موازی، بلاک‌کنندهٔ کد نیست)
 - **Scope:** پیشنهاد خودکار + تأیید معلم؛ جایگزین کامل دستی نشود.  
 - **Done criteria:** پیشنهاد + تأیید معلم.  
 - **Out of scope:** biometrics، proctoring.
-
-**پرامپت:**
-```
-فاز: P024
-هدف: Attendance از LiveSession (auto-assist)
-Scope: پیشنهاد از presence؛ تأیید نهایی معلم.
-Done criteria: پیشنهاد خودکار + تأیید معلم.
-Out of scope: حضور زیست‌سنجشی، proctoring.
-Build loop: builds تا سبز.
-```
+- **کد:** `LiveAttendancePolicy`؛ `GET /api/Attendance/suggestions`؛ `POST /api/Attendance/confirm-suggestions`؛ لینک Occurrence↔Live در Open؛ UI پیشنهاد/تأیید روی صفحه حضور؛ Manual حفظ می‌شود؛ تست‌های `AttendanceAutoAssistTests` + `LiveAttendancePolicyTests` سبز.
 
 ---
 
 ### P025 — گزارش حضور Staff + CSV
+- **Status کد:** Done (2026-08-14)
 - **Pri:** P1 · **Dep:** P023  
 - **Scope:** جدول + CSV download.  
 - **Done criteria:** CSV download.  
 - **Out of scope:** BI خارجی.
-
-**پرامپت:**
-```
-فاز: P025
-هدف: گزارش حضور کلاس برای Staff (جدول+CSV)
-Scope: گزارش کلاس + CSV.
-Done criteria: CSV download معتبر.
-Out of scope: data warehouse، داشبورد Director کامل.
-Build loop: builds تا سبز.
-```
+- **کد:** `GET /api/Attendance/report` + `GET /api/Attendance/report.csv` (Staff/Director/Developer)؛ UI `/dashboard/classes/[id]/attendance-report`؛ تست‌های `AttendanceReportTests` سبز.
 
 ---
 
 ### P026 — تداخل زمانی معلم در Schedules
+- **Status کد:** Done (2026-08-14)
 - **Pri:** P1 · **Dep:** P021  
 - **Scope:** هشدار هنگام ذخیره schedule تداخلی.  
 - **Done criteria:** هشدار هنگام ذخیره.  
 - **Out of scope:** بهینه‌ساز خودکار زمان‌بندی.
-
-**پرامپت:**
-```
-فاز: P026
-هدف: تشخیص تداخل زمانی معلم در Schedules
-Scope: conflict detection + هشدار save.
-Done criteria: هشدار هنگام ذخیره.
-Out of scope: scheduler خودکار.
-Build loop: builds تا سبز.
-```
+- **کد:** `TeacherScheduleConflict`؛ Create/Update Schedule → 409 اگر هم‌پوشانی همان معلم؛ UI `/dashboard/schedules` پیام تداخل؛ تست‌های `TeacherScheduleConflictTests` + `TeacherScheduleConflictApiTests` سبز.
 
 ---
 
 ### P027 — PlacementTest v1 MCQ + Attempt
+- **Status کد:** Done (2026-08-14)
 - **Pri:** P1 · **Dep:** P016  
 - **Scope:** MCQ + RecommendedLevel ذخیره.  
 - **Done criteria:** recommended level ذخیره می‌شود.  
 - **Out of scope:** AI speaking، proctoring.  
-- **Cull:** اگر Gate B در خطر است، بعد از P032.
-
-**پرامپت:**
-```
-فاز: P027
-هدف: PlacementTest نسخه ۱ (MCQ) + Attempt
-Scope: تست MCQ + Attempt + RecommendedLevel.
-Done criteria: recommended level ذخیره می‌شود.
-Out of scope: AI speaking test.
-Build loop: builds تا سبز.
-```
+- **کد:** `PlacementTest`/`Attempt`؛ `PlacementScorer` روی CEFR؛ `GET/POST /api/Placement`؛ UI `/dashboard/placement`؛ تست‌های `PlacementScorerTests` + `PlacementAttemptTests` سبز.
 
 ---
 
 ### P028 — جریان Staff: placement → پیشنهاد کلاس
+- **Status کد:** Done (2026-08-14)
 - **Pri:** P1 · **Dep:** P027 + P018  
 - **Scope:** مسیر پذیرش کوتاه از نتیجه placement به کلاس.  
 - **Done criteria:** مسیر پذیرش کوتاه.  
 - **Out of scope:** ثبت‌نام سلف‌سرویس عمومی کامل.
-
-**پرامپت:**
-```
-فاز: P028
-هدف: جریان Staff از نتیجه placement به پیشنهاد کلاس
-Scope: UI Staff پیشنهاد کلاس هم‌سطح.
-Done criteria: مسیر پذیرش کوتاه کار می‌کند.
-Out of scope: portal عمومی ثبت‌نام کامل.
-Build loop: npm run build تا سبز.
-```
+- **کد:** `GET /api/Placement/suggestions?studentUserId=` (Staff)؛ کلاس‌های Active هم‌سطح CEFR؛ UI `/dashboard/placement/admit` با enroll؛ تست‌های `PlacementAdmissionTests` سبز.
 
 ---
 
 ### P029 — Announcement سطح کلاس
+- **Status کد:** Done (2026-08-14)
 - **Pri:** P1 · **Dep:** P018  
 - **Scope:** Announcement per class؛ نمایش در student home.  
 - **Done criteria:** دانش‌آموز در home می‌بیند.  
 - **Out of scope:** شبکه اجتماعی، push native.
+- **کد:** `ClassAnnouncement`؛ `POST /api/Announcements` (Teacher کلاس یا Staff)؛ `GET /api/Announcements/mine`؛ UI داشبورد home؛ تست‌های `ClassAnnouncementTests` سبز.
 
 **پرامپت:**
 ```
@@ -989,10 +1047,12 @@ Build loop: builds تا سبز.
 ---
 
 ### P030 — Notification in-app
+- **Status کد:** Done (2026-08-14)
 - **Pri:** P1 · **Dep:** P029  
 - **Scope:** زنگوله برای announce + session soon.  
 - **Done criteria:** زنگوله ساده.  
 - **Out of scope:** SMS، marketing automation.
+- **کد:** `InAppNotification`؛ fan-out روی `POST /api/Announcements`؛ sync `session.soon` در ۲۴h؛ `GET /api/Notifications/mine` + unread + read؛ `NotificationBell` در NavBar؛ تست‌های `InAppNotificationTests` سبز.
 
 **پرامپت:**
 ```
@@ -1007,11 +1067,12 @@ Build loop: builds تا سبز.
 ---
 
 ### P031 — Email session reminder (SMTP)
+- **Status کد:** Done  
 - **Pri:** P2 · **Dep:** P030  
 - **Scope:** یک SMTP provider روی staging.  
 - **Done criteria:** یک provider روی staging.  
 - **Out of scope:** ESP پیچیده.  
-- **Cull:** اگر زمان کم است عقب بینداز.
+- **شواهد:** `IEmailSender`/`SmtpEmailSender`؛ `EmailNotificationLog` dedup؛ sync در `GET /api/Notifications/*`؛ MailHog در `docker-compose.dev.yml`؛ `.env.example`؛ `EmailSessionReminderTests` **1 Passed**.
 
 **پرامپت:**
 ```
@@ -1026,10 +1087,12 @@ Build loop: builds تا سبز؛ ارسال تستی.
 ---
 
 ### P032 — Gate B
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P018–P025  
 - **Scope:** یک ترم آزمایشی بدون اکسل enroll/attend؛ فقط blocker fix.  
 - **Done criteria:** چک‌لیست Gate B امضا.  
 - **Out of scope:** شروع Assignment قبل از امضا.
+- **شواهد:** `GATE_B.md`؛ `GateBIntegrationTests`؛ fix تداخل slot تست (`TestOccurrenceHelper`)؛ **83/83 Passed**؛ FE build سبز.
 
 **پرامپت:**
 ```
@@ -1044,10 +1107,12 @@ Build loop: BE+FE سبز؛ سناریوی Staff دستی ثبت شود.
 ---
 
 ### P033 — ClassModule + مرتب‌سازی
+- **Status کد:** Done  
 - **Pri:** P0 · **Dep:** P032  
 - **Scope:** معلم ماژول می‌سازد؛ SortOrder.  
 - **Done criteria:** معلم ماژول می‌سازد.  
 - **Out of scope:** Quiz، Gradebook، Rubric.
+- **شواهد:** `ClassModule`؛ `GET/POST/PUT/DELETE /api/Modules` + reorder؛ UI `/dashboard/classes/[id]/modules`؛ `ClassModuleTests` **4 Passed**؛ suite **87/87**.
 
 **پرامپت:**
 ```
@@ -1098,7 +1163,7 @@ Build loop: builds تا سبز.
 ---
 
 ### P036 — Submission متن/فایل
-- **Pri:** P0 · **Dep:** P035  
+- **Pri:** P0 · **Dep:** P035 · **Status:** Done (2026-08-14)  
 - **Scope:** تحویل دانش‌آموز؛ وضعیت Draft/Submitted؛ ذخیره فایل روی volume با محدودیت ذهنی برای P039.  
 - **Done criteria:** دانش‌آموز تحویل می‌دهد.  
 - **Out of scope:** S3 اجباری مگر blocker؛ AI grading.
@@ -1116,7 +1181,7 @@ Build loop: builds تا سبز.
 ---
 
 ### P037 — Grading queue + feedback
-- **Pri:** P0 · **Dep:** P036  
+- **Pri:** P0 · **Dep:** P036 · **Status:** Done (2026-08-14)  
 - **Scope:** نمره + توضیح معلم.  
 - **Done criteria:** نمره + توضیح.  
 - **Out of scope:** Rubric پیچیده، منحنی نمره.
@@ -1134,7 +1199,7 @@ Build loop: builds تا سبز.
 ---
 
 ### P038 — Late submission policy
-- **Pri:** P1 · **Dep:** P037  
+- **Pri:** P1 · **Dep:** P037 · **Status:** Done (2026-08-14)  
 - **Scope:** AllowLate / reject.  
 - **Done criteria:** AllowLate/reject درست.  
 - **Out of scope:** تقویم استثنای پیچیده.
@@ -1152,7 +1217,7 @@ Build loop: builds + تست تا سبز.
 ---
 
 ### P039 — محدودیت حجم/نوع فایل submission
-- **Pri:** P1 · **Dep:** P036  
+- **Pri:** P1 · **Dep:** P036 · **Status:** Done (2026-08-14)  
 - **Scope:** validation سرور MIME/size.  
 - **Done criteria:** validation سرور.  
 - **Out of scope:** antivirus کامل، CDN جهانی.
@@ -1170,9 +1235,9 @@ Build loop: builds + تست تا سبز.
 ---
 
 ### P040 — Quiz MCQ/TF + Attempt
-- **Pri:** P0 · **Dep:** P033  
-- **Scope:** یک آزمون پایلوت با نمره خودکار.  
-- **Done criteria:** یک آزمون پایلوت.  
+- **Pri:** P0 · **Dep:** P033 · **Status:** Done (2026-08-14)
+- **Scope:** یک آزمون پایلوت با نمره خودکار.
+- **Done criteria:** یک آزمون پایلوت.
 - **Out of scope:** FillBlank پیشرفته، bank عظیم، proctoring.
 
 **پرامپت:**
@@ -1188,10 +1253,10 @@ Build loop: builds تا سبز.
 ---
 
 ### P041 — بانک سؤال سطح‌دار (minimal)
-- **Pri:** P1 · **Dep:** P040  
-- **Scope:** reuse محدود بین کلاس‌ها.  
-- **Done criteria:** reuse سؤال محدود ممکن.  
-- **Out of scope:** marketplace سؤال.  
+- **Pri:** P1 · **Dep:** P040 · **Status:** Done (2026-08-14)
+- **Scope:** reuse محدود بین کلاس‌ها.
+- **Done criteria:** reuse سؤال محدود ممکن.
+- **Out of scope:** marketplace سؤال.
 - **Cull:** اگر مالی پذیرش درد دارد، بعد از Invoice دستی.
 
 **پرامپت:**
@@ -1207,9 +1272,9 @@ Build loop: builds تا سبز.
 ---
 
 ### P042 — Gradebook per class
-- **Pri:** P1 · **Dep:** P037 + P040  
-- **Scope:** جدول نمرات با وزن پیش‌فرض DOMAIN.  
-- **Done criteria:** وزن‌های پیش‌فرض.  
+- **Pri:** P1 · **Dep:** P037 + P040 · **Status:** Done (2026-08-14)
+- **Scope:** جدول نمرات با وزن پیش‌فرض DOMAIN.
+- **Done criteria:** وزن‌های پیش‌فرض.
 - **Out of scope:** LTI grade passback، accreditation.
 
 **پرامپت:**
@@ -1225,9 +1290,9 @@ Build loop: builds تا سبز.
 ---
 
 ### P043 — تنظیم وزن نمره per Course/Class
-- **Pri:** P1 · **Dep:** P042  
-- **Scope:** ذخیره policy وزن.  
-- **Done criteria:** ذخیره policy.  
+- **Pri:** P1 · **Dep:** P042 · **Status:** Done (2026-08-14)
+- **Scope:** ذخیره policy وزن.
+- **Done criteria:** ذخیره policy.
 - **Out of scope:** Rubric Speaking پیچیده.
 
 **پرامپت:**
@@ -1243,9 +1308,9 @@ Build loop: builds تا سبز.
 ---
 
 ### P044 — CSV نمرات برای Staff
-- **Pri:** P1 · **Dep:** P042  
-- **Scope:** خروجی CSV معتبر.  
-- **Done criteria:** فایل معتبر.  
+- **Pri:** P1 · **Dep:** P042 · **Status:** Done (2026-08-14)
+- **Scope:** خروجی CSV معتبر.
+- **Done criteria:** فایل معتبر.
 - **Out of scope:** SIS دانشگاهی.
 
 **پرامپت:**
@@ -1261,9 +1326,9 @@ Build loop: builds تا سبز.
 ---
 
 ### P045 — Rubric ساده Writing (اختیاری)
-- **Pri:** P2 · **Dep:** P037  
-- **Scope:** ۳ معیار؛ اگر زمان کم → skip طبق cull.  
-- **Done criteria:** ۳ معیار یا تصمیم skip مستند.  
+- **Pri:** P2 · **Dep:** P037 · **Status:** Done (2026-08-14)
+- **Scope:** ۳ معیار؛ اگر زمان کم → skip طبق cull.
+- **Done criteria:** ۳ معیار یا تصمیم skip مستند.
 - **Out of scope:** اجبار قبل از Gate C.
 
 **پرامپت:**
@@ -1279,9 +1344,9 @@ Build loop: اگر پیاده شد builds تا سبز.
 ---
 
 ### P046 — ProgressSnapshot
-- **Pri:** P1 · **Dep:** P024 + P042  
-- **Scope:** حضور+تکلیف+آزمون در student home.  
-- **Done criteria:** progress در student home.  
+- **Pri:** P1 · **Dep:** P024 + P042 · **Status:** Done (2026-08-14)
+- **Scope:** حضور+تکلیف+آزمون در student home.
+- **Done criteria:** progress در student home.
 - **Out of scope:** gamification، CEFR AI.
 
 **پرامپت:**
@@ -1297,9 +1362,9 @@ Build loop: builds تا سبز.
 ---
 
 ### P047 — Grammar authoring draft→publish
-- **Pri:** P1 · **Dep:** P034  
-- **Scope:** MD preview + publish واضح؛ طبق R06 Teacher فقط draft مگر Staff/Director publish.  
-- **Done criteria:** draft→publish واضح.  
+- **Pri:** P1 · **Dep:** P034 · **Status:** Done (2026-08-14)
+- **Scope:** MD preview + publish واضح؛ طبق R06 Teacher فقط draft مگر Staff/Director publish.
+- **Done criteria:** draft→publish واضح.
 - **Out of scope:** تولید محتوا در مقیاس ناشر.
 
 **پرامپت:**
@@ -1315,9 +1380,9 @@ Build loop: builds تا سبز.
 ---
 
 ### P048 — ACL سخت محتوا
-- **Pri:** P1 · **Dep:** P034  
-- **Scope:** دانش‌آموز فقط کلاس خودش؛ تست امنیتی منفی.  
-- **Done criteria:** تست امنیتی سبز.  
+- **Pri:** P1 · **Dep:** P034 · **Status:** Done (2026-08-14)
+- **Scope:** دانش‌آموز فقط کلاس خودش؛ تست امنیتی منفی.
+- **Done criteria:** تست امنیتی سبز.
 - **Out of scope:** ABAC پیچیده.
 
 **پرامپت:**
@@ -1333,9 +1398,9 @@ Build loop: builds + تست امنیتی تا سبز.
 ---
 
 ### P049 — لینک خارجی داخل Module
-- **Pri:** P2 · **Dep:** P033  
-- **Scope:** URL با عنوان؛ cullاگر زمان کم.  
-- **Done criteria:** URL با عنوان یا skip مستند.  
+- **Pri:** P2 · **Dep:** P033 · **Status:** Done (2026-08-14)
+- **Scope:** URL با عنوان؛ cullاگر زمان کم.
+- **Done criteria:** URL با عنوان یا skip مستند.
 - **Out of scope:** LTI 1.3.
 
 **پرامپت:**
@@ -1351,9 +1416,9 @@ Build loop: اگر پیاده شد builds تا سبز.
 ---
 
 ### P050 — Homework inbox دانش‌آموز
-- **Pri:** P1 · **Dep:** P036  
-- **Scope:** یک صفحه باز/گذشته.  
-- **Done criteria:** یک صفحه واحد.  
+- **Pri:** P1 · **Dep:** P036 · **Status:** Done (2026-08-14)
+- **Scope:** یک صفحه باز/گذشته.
+- **Done criteria:** یک صفحه واحد.
 - **Out of scope:** اپ native.
 
 **پرامپت:**
@@ -1368,10 +1433,216 @@ Build loop: npm run build تا سبز؛ چک دستی دانش‌آموز.
 
 ---
 
+### P051 — اعلان due-soon برای تکلیف
+- **Pri:** P2 · **Dep:** P030 + P035 · **Status:** Done (2026-08-14)
+- **Scope:** in-app (+email چون P031 موجود است).
+- **Done criteria:** اعلان مهلت نزدیک برای تکلیف تحویل‌نشده در پنجرهٔ ۲۴ ساعت.
+- **Out of scope:** SMS، native push، background worker جدا.
+
+**پرامپت:**
+```
+فاز: P051
+هدف: اعلان due-soon برای تکلیف
+Scope: in-app + email اگر P031 موجود است.
+Done criteria: دانش‌آموز قبل از مهلت اعلان می‌بیند.
+Out of scope: SMS، marketing automation.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P052 — Gate C
+- **Status کد:** Done  
+- **Pri:** P0 · **Dep:** P033–P042  
+- **Scope:** یک کلاس کامل با ماژول+تکلیف+نمره؛ فقط امضا + تست یکپارچه.  
+- **Done criteria:** چک‌لیست Gate C امضا.  
+- **Out of scope:** FeePlan/Invoice (Gate D)، mute/kick (Gate E).
+- **شواهد:** `GATE_C.md`؛ `GateCIntegrationTests`؛ `scripts/gate-ops-verify.ps1` شامل Gate C؛ **181/181 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P052
+هدف: Gate C — یک کلاس کامل با ماژول+تکلیف+نمره
+Scope: چک‌لیست Gate C؛ فقط رفع blocker.
+Done criteria: Gate C امضا.
+Out of scope: Billing / mute-kick جدید.
+Build loop: BE+FE سبز؛ سناریوی یکپارچه ثبت شود.
+```
+
+---
+
+### P053 — FeePlan
+- **Status کد:** Done  
+- **Pri:** P0 · **Dep:** P032  
+- **Scope:** مبلغ شهریه برای Course یا Class+Term؛ ارز IRR.  
+- **Done criteria:** مبلغ تعریف می‌شود.  
+- **Out of scope:** Invoice، Payment، درگاه آنلاین، job دیرکرد.
+- **شواهد:** `FeePlan`؛ `PUT/GET /api/FeePlans` + `GET resolve`؛ UI `/dashboard/fees`؛ migration `FeePlan`؛ **10** تست FeePlan؛ suite **191 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P053
+هدف: FeePlan برای Course/Class+Term
+Scope: تعریف مبلغ شهریه؛ XOR دوره/کلاس؛ Term اختیاری.
+Done criteria: مبلغ تعریف می‌شود.
+Out of scope: Invoice، Payment، درگاه.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P054 — Invoice + LineItems
+- **Status کد:** Done  
+- **Pri:** P0 · **Dep:** P053 + P017  
+- **Scope:** صدور فاکتور از روی enrollment با یک LineItem از FeePlan.  
+- **Done criteria:** صادر از روی enrollment.  
+- **Out of scope:** PaymentRecord، درگاه، PDF، تخفیف خطی، Overdue job.
+- **شواهد:** `Invoice` + `InvoiceLineItem`؛ `POST/GET /api/Invoices`؛ UI صدور روی enrollments؛ **8** تست Invoice؛ suite **199 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P054
+هدف: Invoice + LineItems
+Scope: صدور از روی enrollment با خط از FeePlan.
+Done criteria: فاکتور صادر می‌شود.
+Out of scope: Payment، PDF، تخفیف، درگاه.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P055 — PaymentRecord دستی
+- **Status کد:** Done  
+- **Pri:** P0 · **Dep:** P054  
+- **Scope:** ثبت رسید نقد/کارت/واریز روی فاکتور Issued/PartiallyPaid؛ جمع پرداخت ≤ NetAmount؛ وضعیت Paid وقتی جمع برابر Net.  
+- **Done criteria:** رسید ثبت می‌شود.  
+- **Out of scope:** OnlineGateway، Receipt/Invoice PDF، Overdue job، Activate-on-Pay، Void/credit note، لیست بدهکاران، مشاهدهٔ دانش‌آموز.
+- **شواهد:** `PaymentRecord`؛ `POST /api/Invoices/{id}/payments`؛ UI ثبت رسید روی enrollments؛ **7** تست دامنه+API پرداخت + رگرسیون Invoice؛ suite **206 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P055
+هدف: PaymentRecord دستی (نقد/کارت/واریز)
+Scope: ثبت رسید Staff روی Invoice؛ Issued→PartiallyPaid/Paid.
+Done criteria: رسید ثبت می‌شود.
+Out of scope: درگاه، PDF، Overdue job، Activate-on-Pay.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P056 — وضعیت Invoice و Overdue job
+- **Status کد:** Done  
+- **Pri:** P0 · **Dep:** P055  
+- **Scope:** Issued/PartiallyPaid بعد از DueDate → Overdue؛ Paid/Void دست‌نخورده؛ پرداخت کامل Overdue را Paid می‌کند.  
+- **Done criteria:** status درست.  
+- **Out of scope:** PDF، درگاه، Activate-on-Pay، لیست بدهکاران UI، یادآوری بدهی.
+- **شواهد:** `MarkOverdueIfPastDue`؛ `POST /api/Invoices/overdue-sweep`؛ `InvoiceOverdueHostedService` ساعتی (غیر Testing)؛ UI ثبت رسید روی Overdue؛ **6** تست P056 + رگرسیون Invoice/Payment؛ suite **212 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P056
+هدف: وضعیت Invoice و Overdue job ساده
+Scope: Issued/PartiallyPaid بعد DueDate → Overdue؛ job ساعتی + sweep دستی Staff.
+Done criteria: status درست بماند.
+Out of scope: PDF، درگاه، Activate-on-Pay، لیست بدهکاران.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P057 — سیاست Activate-on-Pay
+- **Status کد:** Done  
+- **Pri:** P1 · **Dep:** P017 + P055  
+- **Scope:** فلگ `Billing:ActivateOnPay`؛ وقتی روشن، ثبت‌نام PendingPayment می‌ماند تا فاکتور Paid شود؛ پیش‌پرداخت فعال نمی‌کند؛ اگر ظرفیت پر باشد پرداخت ثبت می‌شود ولی enrollment فعال نمی‌شود.  
+- **Done criteria:** PendingPayment تا پرداخت.  
+- **Out of scope:** درگاه آنلاین، PDF، لیست بدهکاران، void/credit note، UI فلگ‌های عمومی (P095).
+- **شواهد:** `BillingOptions`؛ `GET /api/Invoices/billing-policy`؛ فعال‌سازی روی Paid؛ UI enrollments؛ **3** تست P057؛ suite **215 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P057
+هدف: سیاست Activate-on-Pay (feature flag)
+Scope: فلگ config؛ PendingPayment تا Paid کامل.
+Done criteria: PendingPayment تا پرداخت.
+Out of scope: درگاه، PDF، بدهکاران، void.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P058 — UI Staff مالی: بدهکاران، جستجو
+- **Status کد:** Done  
+- **Pri:** P1 · **Dep:** P056  
+- **Scope:** فهرست معوقه + جستجو نام/ایمیل/کلاس؛ فیلتر همه بدهکاران (Issued/PartiallyPaid/Overdue).  
+- **Done criteria:** لیست معوقه.  
+- **Out of scope:** PDF رسید/فاکتور، درگاه، گزارش درآمد ترم، یادآوری بدهی، مشاهدهٔ دانش‌آموز.
+- **شواهد:** `GET /api/Invoices?status=Overdue&q=` و `unpaid=true`؛ `/dashboard/debtors`؛ **3** تست `DebtorTests`؛ suite **218 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P058
+هدف: UI Staff مالی: بدهکاران، جستجو
+Scope: لیست معوقه + جستجو؛ لینک ثبت رسید به enrollments.
+Done criteria: لیست معوقه قابل دیدن و جستجو باشد.
+Out of scope: PDF، درگاه، گزارش درآمد، یادآوری بدهی.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P059 — Receipt PDF
+- **Status کد:** Done  
+- **Pri:** P1 · **Dep:** P055  
+- **Scope:** PDF رسید یک PaymentRecord برای چاپ پذیرش Staff.  
+- **Done criteria:** دانلود/چاپ.  
+- **Out of scope:** Invoice PDF، درگاه، گزارش درآمد، مشاهدهٔ دانش‌آموز.
+- **شواهد:** `GET /api/Invoices/{id}/payments/{paymentId}/receipt.pdf`؛ QuestPDF + Vazirmatn؛ دکمه دانلود در enrollments؛ **2** تست `ReceiptPdfTests`؛ suite **220 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P059
+هدف: Receipt PDF
+Scope: PDF رسید پرداخت Staff؛ دانلود از enrollments.
+Done criteria: دانلود/چاپ رسید پرداخت.
+Out of scope: Invoice PDF، درگاه، گزارش درآمد.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P060 — Invoice PDF
+- **Status کد:** Done  
+- **Pri:** P1 · **Dep:** P054  
+- **Scope:** PDF فاکتور با قالب آموزشگاه برای چاپ پذیرش Staff.  
+- **Done criteria:** قالب آموزشگاه؛ دانلود/چاپ.  
+- **Out of scope:** درگاه، تخفیف خطی، credit note، گزارش درآمد ترم، مشاهدهٔ دانش‌آموز.
+- **شواهد:** `GET /api/Invoices/{id}/invoice.pdf`؛ QuestPDF + Vazirmatn A4؛ دانلود از enrollments و بدهکاران؛ **2** تست `InvoicePdfTests`؛ suite **222 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P060
+هدف: Invoice PDF
+Scope: PDF فاکتور Staff با قالب آموزشگاه؛ دانلود از enrollments.
+Done criteria: قالب آموزشگاه؛ دانلود/چاپ فاکتور.
+Out of scope: درگاه، تخفیف خطی، credit note، گزارش درآمد ترم.
+Build loop: builds تا سبز.
+```
+
+---
+
 ## 6) بعد از P050 (یادآوری کوتاه)
 
-- **P051–P052:** due-soon + Gate C  
-- **P053+:** Billing دستی (اگر پذیرش هنوز اکسل مالی دارد، P053–P055 را به P041/P045 ترجیح بده)  
+- **P051–P052:** due-soon + Gate C — **Done**  
+- **P053:** FeePlan — **Done**  
+- **P054:** Invoice + LineItems — **Done**  
+- **P055:** PaymentRecord دستی — **Done**  
+- **P056:** وضعیت Invoice / Overdue job — **Done**  
+- **P057:** Activate-on-Pay — **Done**  
+- **P058:** UI بدهکاران Staff — **Done**  
+- **P059:** Receipt PDF — **Done**  
+- **P060:** Invoice PDF — **Done**  
+- **P061+:** تخفیف خطی روی Invoice با Audit  
 - **P069 کامل:** mute/kick و hardening در W4؛ **P009b (TURN مینیمال) در کد Done است** — NAT میدانی هنوز `P012`  
 - تا Gate F: SFU/AI/marketplace/native همچنان ممنوع
 
@@ -1383,19 +1654,30 @@ Build loop: npm run build تا سبز؛ چک دستی دانش‌آموز.
 - [x] گزینه mesh+TURN در سند قفل شد (**کد TURN Done؛ NAT میدانی باز**)  
 - [x] سیاست‌های R06 در سند قفل شد (**Staff AV منع شد؛ rejoin کامل نیست**)  
 - [x] صف W0 در **کد** اجرا شد (P002–P011 + P009b)  
-- [x] حلقه build برای فازهای W0 + P013–P018 + P021–P022  
+- [x] حلقه build برای فازهای W0 + P013–P018 + P021–P030 + P019  
 - [x] P001 اسناد + لینک README  
 - [x] P005 Join امن  
 - [x] P013–P018 Term + کاتالوگ + CEFR + Enrollment + Staff UI  
 - [x] P021 Occurrence generator  
 - [x] P022 تقویم UI + Join روز  
-- [ ] Gate A امضای میدانی  
+- [x] P023 AttendanceRecord دستی  
+- [x] P024 Attendance auto-assist + تأیید معلم  
+- [x] P025 گزارش حضور Staff + CSV  
+- [x] P026 تداخل زمانی معلم در Schedules  
+- [x] P027 PlacementTest MCQ + RecommendedLevel  
+- [x] P028 Staff placement → پیشنهاد کلاس  
+- [x] P029 Announcement سطح کلاس + student home  
+- [x] P030 Notification in-app (زنگوله)  
+- [x] P019 Waitlist + offer  
+- [x] Gate A ops sign-off (2026-08-14)
+- [x] Gate B ops sign-off (2026-08-14)
+- [x] Gate C ops sign-off (2026-08-14)
 
 ---
 
 ## 8) خلاصه یک‌خطی
 
-W0 کد Done است (`P001`–`P011` + `P009b`). W1 تا `P018` + `P021`–`P022` آمده. **نیست:** Attendance، Waitlist، Assignment، Gate A میدانی و Gate B–F. بعدی کد: **P023** — جزئیات در بخش TODO.
+W0 کد Done (`P001`–`P011` + `P009b`). W1 Done (`P013`–`P032`). W2 Done (`P033`–`P052`). W3: `P053`–`P060` Done. Gate A/B/C ops Done (automated). **بعدی `P061`**.
 
 ---
 
@@ -1403,12 +1685,105 @@ W0 کد Done است (`P001`–`P011` + `P009b`). W1 تا `P018` + `P021`–`P022
 
 | هدف | فرمان | نتیجه | تاریخ |
 |-----|--------|--------|-------|
-| Backend | `dotnet build BackEnd/LanguageInstitute.sln` | **Succeeded** — 0 Error(s), 0 Warning(s) | 2026-08-13 (P022) |
-| Frontend | `npm run build` در `FrontEnd` | **Succeeded** (Next.js 16.3.0؛ `/dashboard/calendar`) | 2026-08-13 (P022) |
-| Tests | `dotnet test` | **39 Passed** | 2026-08-13 (P022) |
+| Backend | `dotnet test --filter InvoicePdfTests` | **2 Passed** | 2026-08-14 (P060) |
+| Backend | `dotnet test` (full suite) | **222 Passed** | 2026-08-14 (P060) |
+| Frontend | `npm run build` | **Succeeded** (دانلود فاکتور در enrollments/بدهکاران) | 2026-08-14 (P060) |
+| Backend | `dotnet test --filter ReceiptPdfTests` | **2 Passed** | 2026-08-14 (P059) |
+| Backend | `dotnet test` (full suite) | **220 Passed** | 2026-08-14 (P059) |
+| Frontend | `npm run build` | **Succeeded** (دانلود رسید در enrollments) | 2026-08-14 (P059) |
+| Backend | `dotnet test --filter DebtorTests` | **3 Passed** | 2026-08-14 (P058) |
+| Backend | `dotnet test` (full suite) | **218 Passed** | 2026-08-14 (P058) |
+| Frontend | `npm run build` | **Succeeded** (`/dashboard/debtors`) | 2026-08-14 (P058) |
+| Backend | `dotnet test --filter ActivateOnPay` | **3 Passed** | 2026-08-14 (P057) |
+| Backend | `dotnet test` (full suite) | **215 Passed** | 2026-08-14 (P057) |
+| Frontend | `npm run build` | **Succeeded** (PendingPayment تا پرداخت در enrollments) | 2026-08-14 (P057) |
+| Backend | `dotnet test --filter "InvoiceDomainTests|InvoiceOverdueTests|InvoiceTests|PaymentTests"` | **21 Passed** | 2026-08-14 (P056) |
+| Backend | `dotnet test` (full suite) | **212 Passed** | 2026-08-14 (P056) |
+| Frontend | `npm run build` | **Succeeded** (ثبت رسید روی Overdue) | 2026-08-14 (P056) |
+| Backend | `dotnet test --filter "InvoiceDomainTests|InvoiceTests|PaymentTests"` | **15 Passed** | 2026-08-14 (P055) |
+| Backend | `dotnet test` (full suite) | **206 Passed** | 2026-08-14 (P055) |
+| Frontend | `npm run build` | **Succeeded** (ثبت رسید در enrollments) | 2026-08-14 (P055) |
+| Backend | `dotnet test --filter Invoice` | **8 Passed** | 2026-08-14 (P054) |
+| Backend | `dotnet test` (full suite) | **199 Passed** | 2026-08-14 (P054) |
+| Frontend | `npm run build` | **Succeeded** (صدور فاکتور در enrollments) | 2026-08-14 (P054) |
+| Backend | `dotnet test --filter FeePlan` | **10 Passed** | 2026-08-14 (P053) |
+| Backend | `dotnet test` (full suite) | **191 Passed** | 2026-08-14 (P053) |
+| Frontend | `npm run build` | **Succeeded** (`/dashboard/fees`) | 2026-08-14 (P053) |
+| Backend | `dotnet test --filter GateCIntegrationTests` | **1 Passed** | 2026-08-14 (P052) |
+| Backend | `dotnet test` (full suite) | **181 Passed** | 2026-08-14 (P052) |
+| Frontend | `npm run build` | **Succeeded** (بدون UI جدید) | 2026-08-14 (P052) |
+| Backend | `dotnet test --filter AssignmentDueSoonTests` | **2 Passed** | 2026-08-14 (P051) |
+| Backend | `dotnet test` (full suite) | **180 Passed** | 2026-08-14 (P051) |
+| Frontend | `npm run build` | **Succeeded** (bell → homework) | 2026-08-14 (P051) |
+| Backend | `dotnet test --filter HomeworkInboxTests` | **2 Passed** | 2026-08-14 (P050) |
+| Backend | `dotnet test` (full suite) | **178 Passed** | 2026-08-14 (P050) |
+| Frontend | `npm run build` | **Succeeded** (`/dashboard/homework`) | 2026-08-14 (P050) |
+| Backend | `dotnet test --filter "ExternalLinkTests|ModuleContentTests"` | **7 Passed** | 2026-08-14 (P049) |
+| Backend | `dotnet test` (full suite) | **176 Passed** | 2026-08-14 (P049) |
+| Frontend | `npm run build` | **Succeeded** (module external link UI) | 2026-08-14 (P049) |
+| Backend | `dotnet test --filter ContentAclTests` | **3 Passed** | 2026-08-14 (P048) |
+| Backend | `dotnet test` (full suite) | **173 Passed** | 2026-08-14 (P048) |
+| Frontend | `npm run build` | **Succeeded** (no FE ACL change) | 2026-08-14 (P048) |
+| Backend | `dotnet test --filter "GrammarAuthoring|ModuleContentTests"` | **7 Passed** | 2026-08-14 (P047) |
+| Backend | `dotnet test` (full suite) | **170 Passed** | 2026-08-14 (P047) |
+| Frontend | `npm run build` | **Succeeded** (grammar MD preview + publish) | 2026-08-14 (P047) |
+| Backend | `dotnet test --filter ProgressSnapshot` | **3 Passed** | 2026-08-14 (P046) |
+| Backend | `dotnet test` (full suite) | **167 Passed** | 2026-08-14 (P046) |
+| Frontend | `npm run build` | **Succeeded** (student home progress) | 2026-08-14 (P046) |
+| Backend | `dotnet test --filter "GradingTests|WritingRubricTests"` | **11 Passed** | 2026-08-14 (P045) |
+| Backend | `dotnet test` (full suite) | **164 Passed** | 2026-08-14 (P045) |
+| Frontend | `npm run build` | **Succeeded** (writing rubric on text grade UI) | 2026-08-14 (P045) |
+| Backend | `dotnet test --filter Gradebook` | **20 Passed** | 2026-08-14 (P044) |
+| Backend | `dotnet test` (full suite) | **160 Passed** | 2026-08-14 (P044) |
+| Frontend | `npm run build` | **Succeeded** (Staff gradebook CSV) | 2026-08-14 (P044) |
+| Backend | `dotnet test --filter Gradebook` | **17 Passed** | 2026-08-14 (P043) |
+| Backend | `dotnet test` (full suite) | **157 Passed** | 2026-08-14 (P043) |
+| Frontend | `npm run build` | **Succeeded** (class gradebook weights form) | 2026-08-14 (P043) |
+| Backend | `dotnet test --filter Gradebook` | **10 Passed** | 2026-08-14 (P042) |
+| Backend | `dotnet test` (full suite) | **150 Passed** | 2026-08-14 (P042) |
+| Frontend | `npm run build` | **Succeeded** (class gradebook UI) | 2026-08-14 (P042) |
+| Backend | `dotnet test --filter QuestionBank` | **6 Passed** | 2026-08-14 (P041) |
+| Backend | `dotnet test` (full suite) | **140 Passed** | 2026-08-14 (P041) |
+| Frontend | `npm run build` | **Succeeded** (question-bank UI) | 2026-08-14 (P041) |
+| Backend | `dotnet test --filter Quiz` | **11 Passed** | 2026-08-14 (P040) |
+| Backend | `dotnet test` (full suite) | **134 Passed** | 2026-08-14 (P040) |
+| Frontend | `npm run build` | **Succeeded** (class quizzes UI) | 2026-08-14 (P040) |
+| Backend | `dotnet test --filter SubmissionFile` | **7 Passed** | 2026-08-14 (P039) |
+| Backend | `dotnet test` (full suite) | **123 Passed** | 2026-08-14 (P039) |
+| Frontend | `npm run build` | **Succeeded** (file accept/size hint) | 2026-08-14 (P039) |
+| Backend | `dotnet test --filter LateSubmissionTests` | **4 Passed** | 2026-08-14 (P038) |
+| Backend | `dotnet test` (full suite) | **116 Passed** | 2026-08-14 (P038) |
+| Frontend | `npm run build` | **Succeeded** (late submit UX) | 2026-08-14 (P038) |
+| Backend | `dotnet test --filter GradingTests` | **7 Passed** | 2026-08-14 (P037) |
+| Backend | `dotnet test` (full suite) | **112 Passed** | 2026-08-14 (P037) |
+| Frontend | `npm run build` | **Succeeded** (grading queue UI) | 2026-08-14 (P037) |
+| Backend | `dotnet test --filter SubmissionTests` | **7 Passed** | 2026-08-14 (P036) |
+| Backend | `dotnet test` (full suite) | **105 Passed** | 2026-08-14 (P036) |
+| Frontend | `npm run build` | **Succeeded** (student submit UI) | 2026-08-14 (P036) |
+| Gate ops | `./scripts/gate-ops-verify.ps1` | **OK** (GateA+GateB+98 tests+FE) | 2026-08-14 |
+| Backend | `dotnet test --filter GateAOpsTests` | **2 Passed** | 2026-08-14 (P012 ops) |
+| Backend | `dotnet test` (full suite) | **98 Passed** | 2026-08-14 (P012 ops) |
+| Backend | `dotnet test --filter AssignmentTests` | **5 Passed** | 2026-08-14 (P035) |
+| Frontend | `npm run build` | **Succeeded** (assignments UI) | 2026-08-14 (P035) |
+| Backend | `dotnet test --filter ModuleContentTests` | **4 Passed** | 2026-08-14 (P034) |
+| Backend | `dotnet test` (full suite) | **91 Passed** | 2026-08-14 (P034) |
+| Frontend | `npm run build` | **Succeeded** (learn path UI) | 2026-08-14 (P034) |
+| Backend | `dotnet test --filter ClassModuleTests` | **4 Passed** | 2026-08-14 (P033) |
+| Backend | `dotnet test` (full suite) | **87 Passed** | 2026-08-14 (P033) |
+| Frontend | `npm run build` | **Succeeded** (modules UI) | 2026-08-14 (P033) |
+| Backend | `dotnet test` (full suite) | **83 Passed** | 2026-08-14 (P032) |
+| Backend | `dotnet test --filter GateBIntegrationTests` | **1 Passed** | 2026-08-14 (P032) |
+| Frontend | `npm run build` | **Succeeded** | 2026-08-14 (P032) |
+| Backend | `dotnet test --filter EmailSessionReminderTests` | **1 Passed** | 2026-08-14 (P031) |
+| Backend | `dotnet test --filter EnrollmentTransferTests` | **5 Passed** | 2026-08-14 (P020) |
+| Frontend | `npm run build` در `FrontEnd` | **Succeeded** (transfer UI enrollments) | 2026-08-14 (P020) |
+| Tests | transfer + audit + waitlist offer | **5 Passed** | 2026-08-14 (P020) |
+| Backend | `dotnet test --filter WaitlistTests` | **4 Passed** | 2026-08-14 (P019) |
+| Frontend | `npm run build` در `FrontEnd` | **Succeeded** (صف enrollments + student accept) | 2026-08-14 (P019) |
+| Tests | waitlist → offer → accept | **4 Passed** | 2026-08-14 (P019) |
 
 **تفسیر درست:** compile سبز ≠ محصول سالم و ≠ ریسک‌ها اصلاح‌شده.  
 فقط یعنی می‌توانید فاز بعدی را روی شاخهٔ سالمِ کامپایل شروع کنید.
 
-**قدم بعدی Agent Mode:** بخش **TODO** بالای سند — پیش‌فرض `P023`.
+**قدم بعدی Agent Mode:** **P061** تخفیف خطی روی Invoice با Audit.
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import Button from "@components/atoms/Button";
+import NotificationBell from "@components/molecules/NotificationBell";
 import { siteName } from "@lib/api";
 import { cn, hasStaffAccess } from "@lib/utils";
 import { clearSession } from "@store/authSlice";
@@ -71,6 +72,7 @@ export default function NavBar() {
         <div className="flex items-center gap-2">
           {isAuthenticated ? (
             <>
+              <NotificationBell />
               <span className="hidden text-sm text-[var(--color-ink-muted)] sm:inline">
                 {user?.fullName || role}
                 {hasStaffAccess(role) ? " · مدیریت" : ""}

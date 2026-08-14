@@ -50,8 +50,15 @@ public class CreateScheduleCommandHandler(IAppDbContext db) : IRequestHandler<Cr
 {
     public async Task<ServiceResult<ClassScheduleDto>> Handle(CreateScheduleCommand request, CancellationToken cancellationToken)
     {
-        if (!await db.CourseClasses.AnyAsync(c => c.Id == request.ClassId, cancellationToken))
+        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
+        if (courseClass is null)
             return ServiceResult<ClassScheduleDto>.Failed("Class not found.");
+
+        var conflict = await TeacherScheduleConflictLookup.FindAsync(
+            db, courseClass.TeacherUserId, request.DayOfWeek, request.StartTime, request.EndTime,
+            excludeScheduleId: null, cancellationToken);
+        if (conflict is not null)
+            return ServiceResult<ClassScheduleDto>.Conflict(conflict);
 
         var schedule = ClassSchedule.Create(
             request.ClassId, request.DayOfWeek, request.StartTime, request.EndTime,
@@ -82,6 +89,13 @@ public class UpdateScheduleCommandHandler(IAppDbContext db) : IRequestHandler<Up
         if (schedule is null)
             return ServiceResult<ClassScheduleDto>.Failed("Schedule not found.");
 
+        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == schedule.ClassId, cancellationToken);
+        var conflict = await TeacherScheduleConflictLookup.FindAsync(
+            db, courseClass?.TeacherUserId, request.DayOfWeek, request.StartTime, request.EndTime,
+            excludeScheduleId: schedule.Id, cancellationToken);
+        if (conflict is not null)
+            return ServiceResult<ClassScheduleDto>.Conflict(conflict);
+
         schedule.Update(request.DayOfWeek, request.StartTime, request.EndTime,
             request.RoomOrOnlineNote, request.RecurringDescription, request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
@@ -105,5 +119,46 @@ public class DeleteScheduleCommandHandler(IAppDbContext db) : IRequestHandler<De
         schedule.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
         return ServiceResult<object>.Ok(new { deleted = true });
+    }
+}
+
+internal static class TeacherScheduleConflictLookup
+{
+    public static async Task<string?> FindAsync(
+        IAppDbContext db,
+        int? teacherUserId,
+        DayOfWeek dayOfWeek,
+        TimeOnly startTime,
+        TimeOnly endTime,
+        int? excludeScheduleId,
+        CancellationToken cancellationToken)
+    {
+        if (teacherUserId is null or <= 0)
+            return null;
+
+        var others = await db.ClassSchedules
+            .Where(s => s.DayOfWeek == dayOfWeek
+                        && (excludeScheduleId == null || s.Id != excludeScheduleId)
+                        && db.CourseClasses.Any(c => c.Id == s.ClassId && c.TeacherUserId == teacherUserId))
+            .Select(s => new
+            {
+                s.Id,
+                s.ClassId,
+                s.StartTime,
+                s.EndTime,
+                ClassTitle = db.CourseClasses
+                    .Where(c => c.Id == s.ClassId)
+                    .Select(c => c.Title)
+                    .FirstOrDefault()
+            })
+            .ToListAsync(cancellationToken);
+
+        var hit = others.FirstOrDefault(s =>
+            TeacherScheduleConflict.Overlaps(dayOfWeek, startTime, endTime, dayOfWeek, s.StartTime, s.EndTime));
+        if (hit is null)
+            return null;
+
+        return
+            $"Teacher already has an overlapping schedule: {hit.ClassTitle} ({dayOfWeek} {hit.StartTime.ToString("HH:mm")}–{hit.EndTime.ToString("HH:mm")}).";
     }
 }

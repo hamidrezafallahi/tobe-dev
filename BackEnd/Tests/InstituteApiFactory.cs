@@ -5,26 +5,45 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LanguageInstitute.Tests;
 
-public sealed class InstituteApiFactory : WebApplicationFactory<Program>
+public class InstituteApiFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbPath = Path.Combine(
         Path.GetTempPath(),
         $"li-w0-{Guid.NewGuid():N}.sqlite");
 
+    public FakeEmailSender EmailSender { get; } = new();
+
+    protected virtual IReadOnlyDictionary<string, string?> ExtraConfig =>
+        new Dictionary<string, string?>();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.ConfigureAppConfiguration((_, config) =>
+        {
+            var values = new Dictionary<string, string?>
+            {
+                ["Smtp:Enabled"] = "true",
+                ["Smtp:SiteUrl"] = "http://localhost:8088",
+                ["Billing:ActivateOnPay"] = "false"
+            };
+            foreach (var kv in ExtraConfig)
+                values[kv.Key] = kv.Value;
+            config.AddInMemoryCollection(values);
+        });
         builder.ConfigureServices(services =>
         {
             var remove = services.Where(d =>
                     d.ServiceType == typeof(AppDbContext)
                     || d.ServiceType == typeof(IAppDbContext)
                     || d.ServiceType == typeof(DbContextOptions<AppDbContext>)
-                    || d.ServiceType == typeof(IDbContextOptionsConfiguration<AppDbContext>))
+                    || d.ServiceType == typeof(IDbContextOptionsConfiguration<AppDbContext>)
+                    || d.ServiceType == typeof(IEmailSender))
                 .ToList();
             foreach (var d in remove)
                 services.Remove(d);
@@ -32,6 +51,8 @@ public sealed class InstituteApiFactory : WebApplicationFactory<Program>
             services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlite($"Data Source={_dbPath}"));
             services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+            services.AddSingleton(EmailSender);
+            services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<FakeEmailSender>());
         });
     }
 

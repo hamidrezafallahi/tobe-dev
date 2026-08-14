@@ -40,3 +40,90 @@ public enum OccurrenceStatus
     Completed = 2,
     Cancelled = 3
 }
+
+/// <summary>DOMAIN §4.7 AttendanceStatus · INV-51</summary>
+public enum AttendanceStatus
+{
+    Present = 0,
+    Late = 1,
+    Absent = 2,
+    Excused = 3
+}
+
+/// <summary>DOMAIN §4.7 AttendanceSource</summary>
+public enum AttendanceSource
+{
+    Manual = 0,
+    LiveSessionAuto = 1
+}
+
+/// <summary>DOMAIN §4.9 Notification channel (P030 in-app only).</summary>
+public enum NotificationChannel
+{
+    InApp = 0,
+    Email = 1,
+    Sms = 2
+}
+
+/// <summary>DOMAIN §4.3 WaitlistEntry status (P019).</summary>
+public enum WaitlistStatus
+{
+    Waiting = 0,
+    Offered = 1,
+    Accepted = 2,
+    Expired = 3,
+    Cancelled = 4
+}
+
+/// <summary>DOMAIN §4.5 module content link (P034/P049).</summary>
+public enum ModuleContentType
+{
+    Library = 0,
+    Grammar = 1,
+    ExternalLink = 2
+}
+
+/// <summary>DOMAIN §4.6 Assignment submission type (P035).</summary>
+public enum SubmissionType
+{
+    File = 0,
+    Text = 1,
+    Link = 2,
+    Mixed = 3
+}
+
+/// <summary>DOMAIN §7.5 SubmissionStatus (P037 grades Submitted → Returned).</summary>
+public enum SubmissionStatus
+{
+    Draft = 0,
+    Submitted = 1,
+    Returned = 2,
+    Resubmitted = 3
+}
+
+/// <summary>DOMAIN §4.6 Quiz question kinds (P040). FillBlank is later.</summary>
+public enum QuizQuestionType
+{
+    MultipleChoice = 0,
+    TrueFalse = 1
+}
+
+/// <summary>DOMAIN §7.3 InvoiceStatus (P054 Issued; P055 Paid; P056 Overdue job).</summary>
+public enum InvoiceStatus
+{
+    Draft = 0,
+    Issued = 1,
+    PartiallyPaid = 2,
+    Paid = 3,
+    Void = 4,
+    Overdue = 5
+}
+
+/// <summary>DOMAIN §4.8 PaymentRecord.Method (P055 manual Cash/Card/Transfer; gateway later).</summary>
+public enum PaymentMethod
+{
+    Cash = 0,
+    Card = 1,
+    Transfer = 2,
+    OnlineGateway = 3
+}

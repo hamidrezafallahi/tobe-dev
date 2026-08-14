@@ -61,6 +61,248 @@ export interface ClassItem {
   courseName?: string;
 }
 
+export interface ClassModuleItem {
+  id: number;
+  classId: number;
+  title: string;
+  sortOrder: number;
+  isPublished: boolean;
+}
+
+export type ModuleContentType = "Library" | "Grammar" | "ExternalLink" | 0 | 1 | 2;
+
+export interface ClassModuleContentItem {
+  id: number;
+  moduleId: number;
+  classId: number;
+  contentType: ModuleContentType;
+  sortOrder: number;
+  title: string;
+  slug?: string | null;
+  filePath?: string | null;
+  mediaType?: string | null;
+  isPublished?: boolean | null;
+  externalUrl?: string | null;
+}
+
+export function isModuleGrammar(contentType: ModuleContentType): boolean {
+  return contentType === "Grammar" || contentType === 1;
+}
+
+export function isModuleLibrary(contentType: ModuleContentType): boolean {
+  return contentType === "Library" || contentType === 0;
+}
+
+export function isModuleExternal(contentType: ModuleContentType): boolean {
+  return contentType === "ExternalLink" || contentType === 2;
+}
+
+export interface ClassLearningPathModule {
+  id: number;
+  classId: number;
+  title: string;
+  sortOrder: number;
+  isPublished: boolean;
+  items: ClassModuleContentItem[];
+}
+
+export interface GrammarLessonApi {
+  id: number;
+  title: string;
+  slug: string;
+  summary?: string;
+  level?: string;
+  isPublished?: boolean;
+}
+
+export interface LibraryItemApi {
+  id: number;
+  title: string;
+  description?: string | null;
+  mediaType: string;
+  filePath: string;
+  mimeType?: string;
+}
+
+export type SubmissionType = "File" | "Text" | "Link" | "Mixed" | 0 | 1 | 2 | 3;
+
+export interface ClassAssignmentItem {
+  id: number;
+  classId: number;
+  moduleId?: number | null;
+  title: string;
+  instructions?: string | null;
+  dueAtUtc: string;
+  maxScore: number;
+  allowLate: boolean;
+  submissionType: SubmissionType;
+  createdByTeacherUserId: number;
+  createdByTeacherName: string;
+}
+
+export function submissionTypeLabel(type: SubmissionType): string {
+  if (type === "Text" || type === 1) return "متن";
+  if (type === "Link" || type === 2) return "لینک";
+  if (type === "Mixed" || type === 3) return "ترکیبی";
+  return "فایل";
+}
+
+export function isTextSubmissionType(type?: SubmissionType | null): boolean {
+  return type === "Text" || type === 1;
+}
+
+export type QuizQuestionType = "MultipleChoice" | "TrueFalse" | 0 | 1;
+
+export interface QuizChoiceItem {
+  id: number;
+  text: string;
+  sortOrder: number;
+}
+
+export interface QuizQuestionItem {
+  id: number;
+  prompt: string;
+  type: QuizQuestionType;
+  sortOrder: number;
+  bankItemId?: number | null;
+  choices: QuizChoiceItem[];
+}
+
+export interface QuestionBankChoiceItem {
+  id: number;
+  text: string;
+  sortOrder: number;
+  isCorrect: boolean;
+}
+
+export interface QuestionBankItem {
+  id: number;
+  prompt: string;
+  type: QuizQuestionType;
+  levelCode: string;
+  createdByUserId: number;
+  choices: QuestionBankChoiceItem[];
+}
+
+export interface ClassQuizSummary {
+  id: number;
+  classId: number;
+  title: string;
+  maxScore: number;
+  isPublished: boolean;
+  questionCount: number;
+}
+
+export interface ClassQuizDetail {
+  id: number;
+  classId: number;
+  title: string;
+  maxScore: number;
+  isPublished: boolean;
+  questions: QuizQuestionItem[];
+}
+
+export interface QuizAttemptItem {
+  id: number;
+  quizId: number;
+  quizTitle: string;
+  startedAt: string;
+  completedAt?: string | null;
+  score?: number | null;
+  correctCount?: number | null;
+  totalQuestions?: number | null;
+  maxScore?: number | null;
+}
+
+export interface MyQuizAttempt {
+  exists: boolean;
+  attempt?: QuizAttemptItem | null;
+}
+
+export function isTrueFalseType(type: QuizQuestionType): boolean {
+  return type === "TrueFalse" || type === 1;
+}
+
+export type SubmissionStatus = "Draft" | "Submitted" | "Returned" | "Resubmitted" | 0 | 1 | 2 | 3;
+
+export interface AssignmentSubmissionItem {
+  id: number;
+  assignmentId: number;
+  studentUserId: number;
+  studentName?: string;
+  status: SubmissionStatus;
+  submittedAt?: string | null;
+  isLate: boolean;
+  bodyText?: string | null;
+  filePath?: string | null;
+  originalFileName?: string | null;
+  linkUrl?: string | null;
+  score?: number | null;
+  feedback?: string | null;
+  gradedByUserId?: number | null;
+  gradedByName?: string | null;
+  gradedAt?: string | null;
+  rubricContent?: number | null;
+  rubricOrganization?: number | null;
+  rubricLanguage?: number | null;
+}
+
+export interface MyAssignmentSubmission {
+  exists: boolean;
+  submission?: AssignmentSubmissionItem | null;
+}
+
+export function submissionStatusLabel(status: SubmissionStatus): string {
+  if (status === "Submitted" || status === 1) return "تحویل‌شده";
+  if (status === "Returned" || status === 2) return "برگشت‌خورده";
+  if (status === "Resubmitted" || status === 3) return "تحویل مجدد";
+  return "پیش‌نویس";
+}
+
+export function isDraftStatus(status: SubmissionStatus): boolean {
+  return status === "Draft" || status === 0;
+}
+
+export interface HomeworkInboxItem {
+  id: number;
+  classId: number;
+  classTitle: string;
+  title: string;
+  dueAtUtc: string;
+  maxScore: number;
+  allowLate: boolean;
+  submissionType: SubmissionType;
+  submissionStatus?: SubmissionStatus | null;
+  score?: number | null;
+}
+
+export interface HomeworkInbox {
+  open: HomeworkInboxItem[];
+  past: HomeworkInboxItem[];
+}
+
+export function isSubmittedStatus(status: SubmissionStatus): boolean {
+  return status === "Submitted" || status === 1;
+}
+
+export function isReturnedStatus(status: SubmissionStatus): boolean {
+  return status === "Returned" || status === 2;
+}
+
+function wantsText(type: SubmissionType): boolean {
+  return type === "Text" || type === 1 || type === "Mixed" || type === 3;
+}
+
+function wantsFile(type: SubmissionType): boolean {
+  return type === "File" || type === 0 || type === "Mixed" || type === 3;
+}
+
+function wantsLink(type: SubmissionType): boolean {
+  return type === "Link" || type === 2 || type === "Mixed" || type === 3;
+}
+
+export const assignmentSubmissionFields = { wantsText, wantsFile, wantsLink };
+
 export type EnrollmentStatus =
   | "PendingPayment"
   | "Active"
@@ -80,6 +322,11 @@ export interface EnrollmentItem {
   activatedAt?: string | null;
   droppedAt?: string | null;
   notes?: string | null;
+}
+
+export interface EnrollmentTransferResult {
+  fromEnrollment: EnrollmentItem;
+  toEnrollment: EnrollmentItem;
 }
 
 export const ENROLLMENT_STATUSES: EnrollmentStatus[] = [
@@ -116,6 +363,138 @@ export type OccurrenceStatus =
   | "Completed"
   | "Cancelled";
 
+export type AttendanceStatus = "Present" | "Late" | "Absent" | "Excused";
+
+export const ATTENDANCE_STATUSES: AttendanceStatus[] = [
+  "Present",
+  "Late",
+  "Absent",
+  "Excused",
+];
+
+export const ATTENDANCE_STATUS_LABELS: Record<AttendanceStatus, string> = {
+  Present: "حاضر",
+  Late: "تأخیر",
+  Absent: "غایب",
+  Excused: "موجه",
+};
+
+export interface AttendanceRosterRow {
+  studentUserId: number;
+  studentName: string;
+  studentEmail: string;
+  attendanceId?: number | null;
+  status?: AttendanceStatus | string | null;
+  source?: string | null;
+  markedByUserId?: number | null;
+  markedAt?: string | null;
+  note?: string | null;
+}
+
+export interface OccurrenceAttendanceRoster {
+  occurrenceId: number;
+  classId: number;
+  classTitle?: string | null;
+  startsAtUtc: string;
+  endsAtUtc: string;
+  rows: AttendanceRosterRow[];
+}
+
+export interface AttendanceSuggestionRow {
+  studentUserId: number;
+  studentName: string;
+  studentEmail: string;
+  suggestedStatus: AttendanceStatus | string;
+  presentSeconds: number;
+  thresholdSeconds: number;
+  everJoined: boolean;
+  willApply: boolean;
+  skipReason?: string | null;
+  existingStatus?: string | null;
+  existingSource?: string | null;
+}
+
+export interface AttendanceSuggestions {
+  occurrenceId: number;
+  classId: number;
+  liveSessionId?: number | null;
+  liveStartedAt?: string | null;
+  liveEndedAt?: string | null;
+  sessionDurationSeconds: number;
+  rows: AttendanceSuggestionRow[];
+}
+
+export interface ClassAttendanceReportRow {
+  occurrenceId: number;
+  startsAtUtc: string;
+  endsAtUtc: string;
+  sequenceNo: number;
+  studentUserId: number;
+  studentName: string;
+  studentEmail: string;
+  status?: AttendanceStatus | string | null;
+  source?: string | null;
+  markedAt?: string | null;
+  note?: string | null;
+}
+
+export interface ClassAttendanceReport {
+  classId: number;
+  classTitle: string;
+  fromUtc?: string | null;
+  toUtc?: string | null;
+  occurrenceCount: number;
+  studentCount: number;
+  rows: ClassAttendanceReportRow[];
+}
+
+export interface GradebookWeights {
+  attendancePercent: number;
+  homeworkPercent: number;
+  quizzesPercent: number;
+  source?: string;
+}
+
+export interface GradebookRow {
+  studentUserId: number;
+  studentName: string;
+  studentEmail: string;
+  attendancePercent?: number | null;
+  homeworkPercent?: number | null;
+  quizPercent?: number | null;
+  finalPercent: number;
+  presentOrExcusedCount: number;
+  occurrenceCount: number;
+  gradedAssignmentCount: number;
+  assignmentCount: number;
+  completedQuizCount: number;
+  quizCount: number;
+}
+
+export interface ClassGradebook {
+  classId: number;
+  classTitle: string;
+  weights: GradebookWeights;
+  rows: GradebookRow[];
+}
+
+export interface StudentProgress {
+  classId: number;
+  classTitle: string;
+  level: string;
+  attendancePercent?: number | null;
+  presentOrExcusedCount: number;
+  occurrenceCount: number;
+  assignmentsCompleted: number;
+  assignmentCount: number;
+  homeworkPercent?: number | null;
+  quizzesCompleted: number;
+  quizCount: number;
+  quizPercent?: number | null;
+  finalPercent: number;
+  weights: GradebookWeights;
+}
+
 export interface OccurrenceItem {
   id: number;
   classId: number;
@@ -131,13 +510,16 @@ export interface OccurrenceItem {
 }
 
 export interface GrammarItem {
-  id: string;
+  id: string | number;
   slug: string;
   title: string;
   summary?: string;
   level?: string;
   pdfUrl?: string;
-  contentHtml?: string;
+  pdfPath?: string | null;
+  contentHtml?: string | null;
+  contentMd?: string | null;
+  isPublished?: boolean;
 }
 
 export interface LibraryItem {
@@ -161,4 +543,215 @@ export interface ParticipantMediaPermission {
   userId: string;
   canAudio: boolean;
   canVideo: boolean;
+}
+
+export interface PlacementChoiceItem {
+  id: number;
+  text: string;
+  sortOrder: number;
+}
+
+export interface PlacementQuestionItem {
+  id: number;
+  prompt: string;
+  sortOrder: number;
+  choices: PlacementChoiceItem[];
+}
+
+export interface PlacementTestSummary {
+  id: number;
+  title: string;
+  levelScale: string;
+  isPublished: boolean;
+  questionCount: number;
+}
+
+export interface PlacementTestDetail {
+  id: number;
+  title: string;
+  levelScale: string;
+  isPublished: boolean;
+  questions: PlacementQuestionItem[];
+}
+
+export interface PlacementAttemptItem {
+  id: number;
+  testId: number;
+  testTitle: string;
+  startedAt: string;
+  completedAt?: string | null;
+  rawScore?: number | null;
+  totalQuestions?: number | null;
+  recommendedLevel?: string | null;
+}
+
+export interface PlacementClassSuggestion {
+  classId: number;
+  title: string;
+  level: string;
+  capacity: number;
+  enrollmentCount: number;
+  seatsRemaining: number;
+  alreadyEnrolled: boolean;
+  termClosed: boolean;
+  termName?: string | null;
+}
+
+export interface PlacementAdmission {
+  studentUserId: number;
+  studentName: string;
+  studentEmail: string;
+  latestAttempt?: PlacementAttemptItem | null;
+  suggestedClasses: PlacementClassSuggestion[];
+}
+
+export interface ClassAnnouncementItem {
+  id: number;
+  classId: number;
+  classTitle: string;
+  authorUserId: number;
+  authorName: string;
+  body: string;
+  publishedAt: string;
+}
+
+export interface InAppNotificationItem {
+  id: number;
+  templateKey: string;
+  title: string;
+  body: string;
+  payloadJson?: string | null;
+  relatedEntityType: string;
+  relatedEntityId: number;
+  sentAt: string;
+  readAt?: string | null;
+  isRead: boolean;
+}
+
+export interface InAppNotificationSummary {
+  items: InAppNotificationItem[];
+  unreadCount: number;
+}
+
+export type WaitlistStatus =
+  | "Waiting"
+  | "Offered"
+  | "Accepted"
+  | "Expired"
+  | "Cancelled";
+
+export const WAITLIST_STATUS_LABELS: Record<WaitlistStatus, string> = {
+  Waiting: "در صف",
+  Offered: "پیشنهاد شده",
+  Accepted: "پذیرفته‌شده",
+  Expired: "منقضی",
+  Cancelled: "لغو شده",
+};
+
+export interface WaitlistEntryItem {
+  id: number;
+  classId: number;
+  classTitle?: string | null;
+  studentUserId: number;
+  studentName?: string | null;
+  studentEmail?: string | null;
+  position: number;
+  status: WaitlistStatus | string;
+  queuedAt: string;
+  offeredAt?: string | null;
+  expiresAt?: string | null;
+}
+
+export type FeePlanScope = "Course" | "Class";
+export type FeePlanSource = "None" | "Class" | "CourseTerm" | "Course";
+
+export interface FeePlanItem {
+  id: number;
+  courseId?: number | null;
+  courseName?: string | null;
+  classId?: number | null;
+  classTitle?: string | null;
+  termId?: number | null;
+  termName?: string | null;
+  title: string;
+  amount: number;
+  currency: string;
+  scope: FeePlanScope | string;
+}
+
+export interface ResolvedFeePlan {
+  classId: number;
+  exists: boolean;
+  feePlanId?: number | null;
+  amount?: number | null;
+  currency?: string | null;
+  title?: string | null;
+  source: FeePlanSource | string;
+}
+
+export type InvoiceStatus =
+  | "Draft"
+  | "Issued"
+  | "PartiallyPaid"
+  | "Paid"
+  | "Void"
+  | "Overdue";
+
+export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
+  Draft: "پیش‌نویس",
+  Issued: "صادرشده",
+  PartiallyPaid: "نیمه‌پرداخت",
+  Paid: "پرداخت‌شده",
+  Void: "باطل",
+  Overdue: "سررسیدگذشته",
+};
+
+export interface InvoiceLineItem {
+  id: number;
+  description: string;
+  quantity: number;
+  unitAmount: number;
+  lineTotal: number;
+  sortOrder: number;
+  feePlanId?: number | null;
+}
+
+export interface InvoiceItem {
+  id: number;
+  studentUserId: number;
+  studentName: string;
+  studentEmail: string;
+  enrollmentId?: number | null;
+  classId?: number | null;
+  classTitle?: string | null;
+  issueDate: string;
+  dueDate: string;
+  status: InvoiceStatus | string;
+  totalAmount: number;
+  discountAmount: number;
+  netAmount: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  currency: string;
+  lineItems: InvoiceLineItem[];
+  payments?: PaymentRecordItem[];
+}
+
+export type PaymentMethod = "Cash" | "Card" | "Transfer" | "OnlineGateway";
+
+export const PAYMENT_METHOD_LABELS: Record<Exclude<PaymentMethod, "OnlineGateway">, string> = {
+  Cash: "نقد",
+  Card: "کارت",
+  Transfer: "واریز",
+};
+
+export interface PaymentRecordItem {
+  id: number;
+  invoiceId: number;
+  amount: number;
+  paidAt: string;
+  method: PaymentMethod | string;
+  referenceCode?: string | null;
+  receivedByUserId: number;
+  receivedByName: string;
 }

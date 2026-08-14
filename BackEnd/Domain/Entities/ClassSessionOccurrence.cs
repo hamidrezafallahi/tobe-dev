@@ -20,6 +20,8 @@ public class ClassSessionOccurrence : BaseEntity
     public string? TitleOverride { get; private set; }
     public bool IsMakeup { get; private set; }
 
+    public ICollection<AttendanceRecord> AttendanceRecords { get; private set; } = new List<AttendanceRecord>();
+
     public static ClassSessionOccurrence Create(
         int classId,
         DateTime startsAtUtc,
@@ -51,6 +53,18 @@ public class ClassSessionOccurrence : BaseEntity
         if (Status is OccurrenceStatus.Completed or OccurrenceStatus.Cancelled)
             throw new DomainException($"Cannot cancel occurrence in status {Status}.");
         Status = OccurrenceStatus.Cancelled;
+        MarkUpdated(currentUserId);
+    }
+
+    public void AttachLiveSession(int liveSessionId, int? currentUserId = null)
+    {
+        if (liveSessionId <= 0)
+            throw new DomainException("Live session is required.");
+        if (Status == OccurrenceStatus.Cancelled)
+            throw new DomainException("Cannot attach live session to a cancelled occurrence.");
+        LiveSessionId = liveSessionId;
+        if (Status == OccurrenceStatus.Scheduled)
+            Status = OccurrenceStatus.Live;
         MarkUpdated(currentUserId);
     }
 

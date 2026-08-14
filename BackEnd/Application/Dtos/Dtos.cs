@@ -64,6 +64,10 @@ public record ClassEnrollmentDto(
     DateTime? DroppedAt,
     string? Notes);
 
+public record EnrollmentTransferResultDto(
+    ClassEnrollmentDto FromEnrollment,
+    ClassEnrollmentDto ToEnrollment);
+
 public record EnrollmentStatusChangeDto(
     int Id,
     int EnrollmentId,
@@ -103,6 +107,89 @@ public record GenerateOccurrencesResultDto(
     int CreatedCount,
     int ExistingSkippedCount,
     List<ClassSessionOccurrenceDto> Occurrences);
+
+public record AttendanceRecordDto(
+    int Id,
+    int OccurrenceId,
+    int ClassId,
+    int StudentUserId,
+    string StudentName,
+    string StudentEmail,
+    string Status,
+    string Source,
+    int? MarkedByUserId,
+    DateTime MarkedAt,
+    string? Note);
+
+public record OccurrenceAttendanceRosterDto(
+    int OccurrenceId,
+    int ClassId,
+    string? ClassTitle,
+    DateTime StartsAtUtc,
+    DateTime EndsAtUtc,
+    List<AttendanceRosterRowDto> Rows);
+
+public record AttendanceRosterRowDto(
+    int StudentUserId,
+    string StudentName,
+    string StudentEmail,
+    int? AttendanceId,
+    string? Status,
+    string? Source,
+    int? MarkedByUserId,
+    DateTime? MarkedAt,
+    string? Note);
+
+public record AttendanceSuggestionRowDto(
+    int StudentUserId,
+    string StudentName,
+    string StudentEmail,
+    string SuggestedStatus,
+    int PresentSeconds,
+    int ThresholdSeconds,
+    bool EverJoined,
+    bool WillApply,
+    string? SkipReason,
+    string? ExistingStatus,
+    string? ExistingSource);
+
+public record AttendanceSuggestionsDto(
+    int OccurrenceId,
+    int ClassId,
+    int? LiveSessionId,
+    DateTime? LiveStartedAt,
+    DateTime? LiveEndedAt,
+    int SessionDurationSeconds,
+    List<AttendanceSuggestionRowDto> Rows);
+
+public record ConfirmAttendanceSuggestionsResultDto(
+    int OccurrenceId,
+    int AppliedCount,
+    int SkippedManualCount,
+    int SkippedOtherCount,
+    List<AttendanceRecordDto> Applied);
+
+public record ClassAttendanceReportRowDto(
+    int OccurrenceId,
+    DateTime StartsAtUtc,
+    DateTime EndsAtUtc,
+    int SequenceNo,
+    int StudentUserId,
+    string StudentName,
+    string StudentEmail,
+    string? Status,
+    string? Source,
+    DateTime? MarkedAt,
+    string? Note);
+
+public record ClassAttendanceReportDto(
+    int ClassId,
+    string ClassTitle,
+    DateTime? FromUtc,
+    DateTime? ToUtc,
+    int OccurrenceCount,
+    int StudentCount,
+    List<ClassAttendanceReportRowDto> Rows);
 
 public record LiveSessionDto(
     int Id,
@@ -144,7 +231,8 @@ public record GrammarLessonListDto(
     string Slug,
     string Summary,
     string Level,
-    bool IsPublished);
+    bool IsPublished,
+    string? ContentMd);
 
 public record GrammarLessonDto(
     int Id,
@@ -166,6 +254,88 @@ public record ChatMessageDto(
     DateTime SentAt);
 
 public record ClassMaterialDto(int Id, int ClassId, int LibraryItemId, string LibraryItemTitle);
+
+public record ClassModuleDto(
+    int Id,
+    int ClassId,
+    string Title,
+    int SortOrder,
+    bool IsPublished);
+
+public record ClassModuleContentItemDto(
+    int Id,
+    int ModuleId,
+    int ClassId,
+    ModuleContentType ContentType,
+    int SortOrder,
+    string Title,
+    string? Slug,
+    string? FilePath,
+    MediaType? MediaType,
+    bool? IsPublished,
+    string? ExternalUrl = null);
+
+public record ClassLearningPathModuleDto(
+    int Id,
+    int ClassId,
+    string Title,
+    int SortOrder,
+    bool IsPublished,
+    IReadOnlyList<ClassModuleContentItemDto> Items);
+
+public record AssignmentSubmissionDto(
+    int Id,
+    int AssignmentId,
+    int StudentUserId,
+    string StudentName,
+    SubmissionStatus Status,
+    DateTime? SubmittedAt,
+    bool IsLate,
+    string? BodyText,
+    string? FilePath,
+    string? OriginalFileName,
+    string? LinkUrl,
+    int? Score,
+    string? Feedback,
+    int? GradedByUserId,
+    string? GradedByName,
+    DateTime? GradedAt,
+    int? RubricContent,
+    int? RubricOrganization,
+    int? RubricLanguage);
+
+public record MyAssignmentSubmissionDto(
+    bool Exists,
+    AssignmentSubmissionDto? Submission);
+
+public record ClassAssignmentDto(
+    int Id,
+    int ClassId,
+    int? ModuleId,
+    string Title,
+    string? Instructions,
+    DateTime DueAtUtc,
+    int MaxScore,
+    bool AllowLate,
+    SubmissionType SubmissionType,
+    int CreatedByTeacherUserId,
+    string CreatedByTeacherName);
+
+public record HomeworkInboxItemDto(
+    int Id,
+    int ClassId,
+    string ClassTitle,
+    string Title,
+    DateTime DueAtUtc,
+    int MaxScore,
+    bool AllowLate,
+    SubmissionType SubmissionType,
+    SubmissionStatus? SubmissionStatus,
+    int? Score);
+
+public record HomeworkInboxDto(
+    IReadOnlyList<HomeworkInboxItemDto> Open,
+    IReadOnlyList<HomeworkInboxItemDto> Past);
 
 public record AcademicTermDto(
     int Id,
@@ -195,3 +365,289 @@ public record CourseDto(
     int DefaultDurationMinutes,
     string? SyllabusSummary,
     bool IsActive);
+
+public record PlacementTestSummaryDto(
+    int Id,
+    string Title,
+    string LevelScale,
+    bool IsPublished,
+    int QuestionCount);
+
+public record PlacementChoiceDto(
+    int Id,
+    string Text,
+    int SortOrder);
+
+public record PlacementQuestionDto(
+    int Id,
+    string Prompt,
+    int SortOrder,
+    List<PlacementChoiceDto> Choices);
+
+public record PlacementTestDetailDto(
+    int Id,
+    string Title,
+    string LevelScale,
+    bool IsPublished,
+    List<PlacementQuestionDto> Questions);
+
+public record PlacementAttemptDto(
+    int Id,
+    int TestId,
+    string TestTitle,
+    DateTime StartedAt,
+    DateTime? CompletedAt,
+    int? RawScore,
+    int? TotalQuestions,
+    string? RecommendedLevel);
+
+public record PlacementClassSuggestionDto(
+    int ClassId,
+    string Title,
+    string Level,
+    int Capacity,
+    int EnrollmentCount,
+    int SeatsRemaining,
+    bool AlreadyEnrolled,
+    bool TermClosed,
+    string? TermName);
+
+public record PlacementAdmissionDto(
+    int StudentUserId,
+    string StudentName,
+    string StudentEmail,
+    PlacementAttemptDto? LatestAttempt,
+    List<PlacementClassSuggestionDto> SuggestedClasses);
+
+public record ClassAnnouncementDto(
+    int Id,
+    int ClassId,
+    string ClassTitle,
+    int AuthorUserId,
+    string AuthorName,
+    string Body,
+    DateTime PublishedAt);
+
+public record InAppNotificationDto(
+    int Id,
+    string TemplateKey,
+    string Title,
+    string Body,
+    string? PayloadJson,
+    string RelatedEntityType,
+    int RelatedEntityId,
+    DateTime SentAt,
+    DateTime? ReadAt,
+    bool IsRead);
+
+public record InAppNotificationSummaryDto(
+    List<InAppNotificationDto> Items,
+    int UnreadCount);
+
+public record NotificationUnreadCountDto(int UnreadCount);
+
+public record WaitlistEntryDto(
+    int Id,
+    int ClassId,
+    string? ClassTitle,
+    int StudentUserId,
+    string? StudentName,
+    string? StudentEmail,
+    int Position,
+    string Status,
+    DateTime QueuedAt,
+    DateTime? OfferedAt,
+    DateTime? ExpiresAt);
+
+public record ClassQuizSummaryDto(
+    int Id,
+    int ClassId,
+    string Title,
+    int MaxScore,
+    bool IsPublished,
+    int QuestionCount);
+
+public record QuizChoiceDto(
+    int Id,
+    string Text,
+    int SortOrder);
+
+public record QuizQuestionDto(
+    int Id,
+    string Prompt,
+    QuizQuestionType Type,
+    int SortOrder,
+    int? BankItemId,
+    List<QuizChoiceDto> Choices);
+
+public record ClassQuizDetailDto(
+    int Id,
+    int ClassId,
+    string Title,
+    int MaxScore,
+    bool IsPublished,
+    List<QuizQuestionDto> Questions);
+
+public record QuizAttemptDto(
+    int Id,
+    int QuizId,
+    string QuizTitle,
+    DateTime StartedAt,
+    DateTime? CompletedAt,
+    int? Score,
+    int? CorrectCount,
+    int? TotalQuestions,
+    int? MaxScore);
+
+public record MyQuizAttemptDto(
+    bool Exists,
+    QuizAttemptDto? Attempt);
+
+public record QuestionBankChoiceDto(
+    int Id,
+    string Text,
+    int SortOrder,
+    bool IsCorrect);
+
+public record QuestionBankItemDto(
+    int Id,
+    string Prompt,
+    QuizQuestionType Type,
+    string LevelCode,
+    int CreatedByUserId,
+    List<QuestionBankChoiceDto> Choices);
+
+public record GradebookWeightsDto(
+    int AttendancePercent,
+    int HomeworkPercent,
+    int QuizzesPercent,
+    string Source);
+
+public record UpsertGradebookWeightsRequest(
+    int? ClassId,
+    int? CourseId,
+    int AttendancePercent,
+    int HomeworkPercent,
+    int QuizzesPercent);
+
+public record GradebookRowDto(
+    int StudentUserId,
+    string StudentName,
+    string StudentEmail,
+    int? AttendancePercent,
+    int? HomeworkPercent,
+    int? QuizPercent,
+    int FinalPercent,
+    int PresentOrExcusedCount,
+    int OccurrenceCount,
+    int GradedAssignmentCount,
+    int AssignmentCount,
+    int CompletedQuizCount,
+    int QuizCount);
+
+public record ClassGradebookDto(
+    int ClassId,
+    string ClassTitle,
+    GradebookWeightsDto Weights,
+    List<GradebookRowDto> Rows);
+
+public record StudentProgressDto(
+    int ClassId,
+    string ClassTitle,
+    string Level,
+    int? AttendancePercent,
+    int PresentOrExcusedCount,
+    int OccurrenceCount,
+    int AssignmentsCompleted,
+    int AssignmentCount,
+    int? HomeworkPercent,
+    int QuizzesCompleted,
+    int QuizCount,
+    int? QuizPercent,
+    int FinalPercent,
+    GradebookWeightsDto Weights);
+
+public record FeePlanDto(
+    int Id,
+    int? CourseId,
+    string? CourseName,
+    int? ClassId,
+    string? ClassTitle,
+    int? TermId,
+    string? TermName,
+    string Title,
+    decimal Amount,
+    string Currency,
+    string Scope);
+
+public record ResolvedFeePlanDto(
+    int ClassId,
+    bool Exists,
+    int? FeePlanId,
+    decimal? Amount,
+    string? Currency,
+    string? Title,
+    string Source);
+
+public record UpsertFeePlanRequest(
+    int? CourseId,
+    int? ClassId,
+    int? TermId,
+    string Title,
+    decimal Amount,
+    string? Currency);
+
+public record InvoiceLineItemDto(
+    int Id,
+    string Description,
+    int Quantity,
+    decimal UnitAmount,
+    decimal LineTotal,
+    int SortOrder,
+    int? FeePlanId);
+
+public record InvoiceDto(
+    int Id,
+    int StudentUserId,
+    string StudentName,
+    string StudentEmail,
+    int? EnrollmentId,
+    int? ClassId,
+    string? ClassTitle,
+    DateOnly IssueDate,
+    DateOnly DueDate,
+    string Status,
+    decimal TotalAmount,
+    decimal DiscountAmount,
+    decimal NetAmount,
+    decimal PaidAmount,
+    decimal RemainingAmount,
+    string Currency,
+    List<InvoiceLineItemDto> LineItems,
+    List<PaymentRecordDto> Payments);
+
+public record PaymentRecordDto(
+    int Id,
+    int InvoiceId,
+    decimal Amount,
+    DateTime PaidAt,
+    string Method,
+    string? ReferenceCode,
+    int ReceivedByUserId,
+    string ReceivedByName);
+
+public record IssueInvoiceRequest(int EnrollmentId, DateOnly? DueDate);
+
+public record RecordPaymentRequest(
+    decimal Amount,
+    string Method,
+    string? ReferenceCode,
+    DateTime? PaidAt);
+
+public record OverdueSweepResultDto(int MarkedCount);
+
+public record BillingPolicyDto(bool ActivateOnPay);
+
+public record ReceiptPdfFileDto(byte[] Content, string FileName);
+
+public record InvoicePdfFileDto(byte[] Content, string FileName);

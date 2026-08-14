@@ -1,5 +1,6 @@
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Features.Classes;
+using LanguageInstitute.Application.Features.Waitlist;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -45,6 +46,17 @@ public class ClassesController(IMediator mediator) : ControllerBase
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
         => (await mediator.Send(new DeleteClassCommand(id, User.GetUserId()), ct)).ToActionResult();
+
+    [HttpPost("{id:int}/waitlist")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
+    public async Task<IActionResult> JoinWaitlist(int id, [FromBody] EnrollRequest request, CancellationToken ct)
+        => (await mediator.Send(new JoinClassWaitlistCommand(
+            id, request.StudentUserId, User.GetUserId()), ct)).ToActionResult();
+
+    [HttpGet("{id:int}/waitlist")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
+    public async Task<IActionResult> ListWaitlist(int id, CancellationToken ct)
+        => (await mediator.Send(new GetClassWaitlistQuery(id), ct)).ToActionResult();
 
     [HttpPost("{id:int}/enroll")]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
@@ -98,6 +110,16 @@ public class ClassesController(IMediator mediator) : ControllerBase
             enrollmentId, EnrollmentTransitionAction.Complete, User.GetUserId(), request?.Note), ct))
             .ToActionResult();
 
+    [HttpPost("enrollments/{enrollmentId:int}/transfer")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
+    public async Task<IActionResult> TransferEnrollment(
+        int enrollmentId,
+        [FromBody] TransferEnrollmentRequest request,
+        CancellationToken ct)
+        => (await mediator.Send(new TransferEnrollmentCommand(
+            enrollmentId, request.TargetClassId, User.GetUserId(), request?.Note), ct))
+            .ToActionResult();
+
     [HttpGet("{id:int}/schedules")]
     public async Task<IActionResult> Schedules(int id, CancellationToken ct)
         => (await mediator.Send(new GetClassSchedulesQuery(id), ct)).ToActionResult();
@@ -113,4 +135,5 @@ public record CreateClassRequest(string Title, string Level, int TermId, int? Te
 public record UpdateClassRequest(string Title, string Level, int TermId, int? TeacherUserId, int Capacity, bool IsActive);
 public record EnrollRequest(int StudentUserId, bool AsPendingPayment = false);
 public record EnrollmentNoteRequest(string? Note);
+public record TransferEnrollmentRequest(int TargetClassId, string? Note);
 public record LinkMaterialRequest(int LibraryItemId);

@@ -239,11 +239,18 @@ export default function DashboardProgramsPage() {
                           {course.defaultCapacity}
                         </span>
                         {course.isActive ? (
-                          <Link href={`/dashboard/classes?courseId=${course.id}`}>
-                            <Button size="sm" variant="outline">
-                              ساخت کلاس از این دوره
-                            </Button>
-                          </Link>
+                          <div className="flex flex-wrap gap-2">
+                            <Link href={`/dashboard/fees?courseId=${course.id}`}>
+                              <Button size="sm" variant="outline">
+                                شهریه
+                              </Button>
+                            </Link>
+                            <Link href={`/dashboard/classes?courseId=${course.id}`}>
+                              <Button size="sm" variant="outline">
+                                ساخت کلاس از این دوره
+                              </Button>
+                            </Link>
+                          </div>
                         ) : (
                           <span className="text-xs text-[var(--color-ink-muted)]">
                             غیرفعال

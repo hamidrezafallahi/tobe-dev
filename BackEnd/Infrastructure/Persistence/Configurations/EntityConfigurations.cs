@@ -135,6 +135,26 @@ public class ClassSessionOccurrenceConfiguration : IEntityTypeConfiguration<Clas
     }
 }
 
+public class AttendanceRecordConfiguration : IEntityTypeConfiguration<AttendanceRecord>
+{
+    public void Configure(EntityTypeBuilder<AttendanceRecord> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("AttendanceRecords");
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(x => x.Source).HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(x => x.Note).HasMaxLength(500);
+        builder.Property(x => x.MarkedAt).IsRequired();
+        // INV-50: one AttendanceRecord per (Occurrence, Student)
+        builder.HasIndex(x => new { x.OccurrenceId, x.StudentUserId }).IsUnique();
+        builder.HasIndex(x => x.OccurrenceId);
+        builder.HasOne(x => x.Occurrence).WithMany(o => o.AttendanceRecords).HasForeignKey(x => x.OccurrenceId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public class LiveSessionConfiguration : IEntityTypeConfiguration<LiveSession>
 {
     public void Configure(EntityTypeBuilder<LiveSession> builder)
@@ -215,6 +235,88 @@ public class ClassMaterialConfiguration : IEntityTypeConfiguration<ClassMaterial
     }
 }
 
+public class ClassModuleConfiguration : IEntityTypeConfiguration<ClassModule>
+{
+    public void Configure(EntityTypeBuilder<ClassModule> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("ClassModules");
+        builder.Property(x => x.Title).HasMaxLength(ClassModule.TitleMaxLength).IsRequired();
+        builder.HasOne(x => x.Class).WithMany(c => c.Modules).HasForeignKey(x => x.ClassId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.ClassId, x.SortOrder }).IsUnique();
+    }
+}
+
+public class ClassModuleItemConfiguration : IEntityTypeConfiguration<ClassModuleItem>
+{
+    public void Configure(EntityTypeBuilder<ClassModuleItem> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("ClassModuleItems");
+        builder.Property(x => x.ContentType).HasConversion<string>().HasMaxLength(20);
+        builder.HasOne(x => x.Module).WithMany(m => m.Items).HasForeignKey(x => x.ModuleId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.Class).WithMany().HasForeignKey(x => x.ClassId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.LibraryItem).WithMany().HasForeignKey(x => x.LibraryItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.GrammarLesson).WithMany().HasForeignKey(x => x.GrammarLessonId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Property(x => x.Title).HasMaxLength(ClassModuleItem.TitleMaxLength);
+        builder.Property(x => x.Url).HasMaxLength(ClassModuleItem.UrlMaxLength);
+        builder.HasIndex(x => new { x.ModuleId, x.SortOrder }).IsUnique();
+        builder.HasIndex(x => new { x.ModuleId, x.LibraryItemId })
+            .IsUnique()
+            .HasFilter("\"LibraryItemId\" IS NOT NULL");
+        builder.HasIndex(x => new { x.ModuleId, x.GrammarLessonId })
+            .IsUnique()
+            .HasFilter("\"GrammarLessonId\" IS NOT NULL");
+    }
+}
+
+public class ClassAssignmentConfiguration : IEntityTypeConfiguration<ClassAssignment>
+{
+    public void Configure(EntityTypeBuilder<ClassAssignment> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("ClassAssignments");
+        builder.Property(x => x.Title).HasMaxLength(ClassAssignment.TitleMaxLength).IsRequired();
+        builder.Property(x => x.Instructions).HasMaxLength(ClassAssignment.InstructionsMaxLength);
+        builder.Property(x => x.SubmissionType).HasConversion<string>().HasMaxLength(20);
+        builder.HasOne(x => x.Class).WithMany(c => c.Assignments).HasForeignKey(x => x.ClassId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.Module).WithMany().HasForeignKey(x => x.ModuleId)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne(x => x.CreatedByTeacher).WithMany().HasForeignKey(x => x.CreatedByTeacherUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.ClassId, x.DueAtUtc });
+    }
+}
+
+public class AssignmentSubmissionConfiguration : IEntityTypeConfiguration<AssignmentSubmission>
+{
+    public void Configure(EntityTypeBuilder<AssignmentSubmission> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("AssignmentSubmissions");
+        builder.Property(x => x.BodyText).HasMaxLength(AssignmentSubmission.BodyTextMaxLength);
+        builder.Property(x => x.FilePath).HasMaxLength(AssignmentSubmission.FilePathMaxLength);
+        builder.Property(x => x.OriginalFileName).HasMaxLength(AssignmentSubmission.OriginalFileNameMaxLength);
+        builder.Property(x => x.LinkUrl).HasMaxLength(AssignmentSubmission.LinkUrlMaxLength);
+        builder.Property(x => x.Feedback).HasMaxLength(AssignmentSubmission.FeedbackMaxLength);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        builder.HasOne(x => x.Assignment).WithMany(a => a.Submissions).HasForeignKey(x => x.AssignmentId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.GradedBy).WithMany().HasForeignKey(x => x.GradedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.AssignmentId, x.StudentUserId }).IsUnique();
+        builder.HasIndex(x => new { x.AssignmentId, x.Status });
+    }
+}
+
 public class AcademicTermConfiguration : IEntityTypeConfiguration<AcademicTerm>
 {
     public void Configure(EntityTypeBuilder<AcademicTerm> builder)
@@ -255,5 +357,328 @@ public class CourseConfiguration : IEntityTypeConfiguration<Course>
         builder.HasIndex(x => new { x.ProgramId, x.Name }).IsUnique();
         builder.HasOne(x => x.Program).WithMany(p => p.Courses).HasForeignKey(x => x.ProgramId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class PlacementTestConfiguration : IEntityTypeConfiguration<PlacementTest>
+{
+    public void Configure(EntityTypeBuilder<PlacementTest> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("PlacementTests");
+        builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.LevelScale).HasMaxLength(20).IsRequired();
+    }
+}
+
+public class PlacementQuestionConfiguration : IEntityTypeConfiguration<PlacementQuestion>
+{
+    public void Configure(EntityTypeBuilder<PlacementQuestion> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("PlacementQuestions");
+        builder.Property(x => x.Prompt).HasMaxLength(1000).IsRequired();
+        builder.HasOne(x => x.Test).WithMany(t => t.Questions).HasForeignKey(x => x.TestId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.TestId, x.SortOrder });
+    }
+}
+
+public class PlacementChoiceConfiguration : IEntityTypeConfiguration<PlacementChoice>
+{
+    public void Configure(EntityTypeBuilder<PlacementChoice> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("PlacementChoices");
+        builder.Property(x => x.Text).HasMaxLength(500).IsRequired();
+        builder.HasOne(x => x.Question).WithMany(q => q.Choices).HasForeignKey(x => x.QuestionId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class PlacementAttemptConfiguration : IEntityTypeConfiguration<PlacementAttempt>
+{
+    public void Configure(EntityTypeBuilder<PlacementAttempt> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("PlacementAttempts");
+        builder.Property(x => x.RecommendedLevel).HasMaxLength(20);
+        builder.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.Test).WithMany().HasForeignKey(x => x.TestId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.UserId);
+        builder.HasIndex(x => x.TestId);
+    }
+}
+
+public class PlacementAttemptAnswerConfiguration : IEntityTypeConfiguration<PlacementAttemptAnswer>
+{
+    public void Configure(EntityTypeBuilder<PlacementAttemptAnswer> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("PlacementAttemptAnswers");
+        builder.HasIndex(x => new { x.AttemptId, x.QuestionId }).IsUnique();
+        builder.HasOne(x => x.Attempt).WithMany(a => a.Answers).HasForeignKey(x => x.AttemptId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class ClassAnnouncementConfiguration : IEntityTypeConfiguration<ClassAnnouncement>
+{
+    public void Configure(EntityTypeBuilder<ClassAnnouncement> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("ClassAnnouncements");
+        builder.Property(x => x.Body).HasMaxLength(ClassAnnouncement.BodyMaxLength).IsRequired();
+        builder.HasOne(x => x.Class).WithMany(c => c.Announcements).HasForeignKey(x => x.ClassId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.ClassId, x.PublishedAt });
+    }
+}
+
+public class InAppNotificationConfiguration : IEntityTypeConfiguration<InAppNotification>
+{
+    public void Configure(EntityTypeBuilder<InAppNotification> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("InAppNotifications");
+        builder.Property(x => x.TemplateKey).HasMaxLength(InAppNotification.TemplateKeyMaxLength).IsRequired();
+        builder.Property(x => x.Title).HasMaxLength(InAppNotification.TitleMaxLength).IsRequired();
+        builder.Property(x => x.Body).HasMaxLength(InAppNotification.BodyMaxLength).IsRequired();
+        builder.Property(x => x.PayloadJson).HasMaxLength(InAppNotification.PayloadMaxLength);
+        builder.Property(x => x.RelatedEntityType).HasMaxLength(InAppNotification.RelatedEntityTypeMaxLength).IsRequired();
+        builder.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.UserId, x.TemplateKey, x.RelatedEntityType, x.RelatedEntityId }).IsUnique();
+        builder.HasIndex(x => new { x.UserId, x.ReadAt, x.SentAt });
+    }
+}
+
+public class EmailNotificationLogConfiguration : IEntityTypeConfiguration<EmailNotificationLog>
+{
+    public void Configure(EntityTypeBuilder<EmailNotificationLog> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("EmailNotificationLogs");
+        builder.Property(x => x.TemplateKey).HasMaxLength(EmailNotificationLog.TemplateKeyMaxLength).IsRequired();
+        builder.Property(x => x.RelatedEntityType).HasMaxLength(EmailNotificationLog.RelatedEntityTypeMaxLength).IsRequired();
+        builder.Property(x => x.ToEmail).HasMaxLength(EmailNotificationLog.ToEmailMaxLength).IsRequired();
+        builder.Property(x => x.Subject).HasMaxLength(EmailNotificationLog.SubjectMaxLength).IsRequired();
+        builder.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.UserId, x.TemplateKey, x.RelatedEntityType, x.RelatedEntityId }).IsUnique();
+        builder.HasIndex(x => new { x.UserId, x.SentAt });
+    }
+}
+
+public class WaitlistEntryConfiguration : IEntityTypeConfiguration<WaitlistEntry>
+{
+    public void Configure(EntityTypeBuilder<WaitlistEntry> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("WaitlistEntries");
+        builder.HasOne(x => x.Class).WithMany(c => c.WaitlistEntries).HasForeignKey(x => x.ClassId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.ClassId, x.StudentUserId }).IsUnique();
+        builder.HasIndex(x => new { x.ClassId, x.Status, x.Position });
+    }
+}
+
+public class ClassQuizConfiguration : IEntityTypeConfiguration<ClassQuiz>
+{
+    public void Configure(EntityTypeBuilder<ClassQuiz> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("ClassQuizzes");
+        builder.Property(x => x.Title).HasMaxLength(ClassQuiz.TitleMaxLength).IsRequired();
+        builder.HasOne(x => x.Class).WithMany(c => c.Quizzes).HasForeignKey(x => x.ClassId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.CreatedByTeacher).WithMany().HasForeignKey(x => x.CreatedByTeacherUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.ClassId, x.IsPublished });
+    }
+}
+
+public class QuizQuestionConfiguration : IEntityTypeConfiguration<QuizQuestion>
+{
+    public void Configure(EntityTypeBuilder<QuizQuestion> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("QuizQuestions");
+        builder.Property(x => x.Prompt).HasMaxLength(QuizQuestion.PromptMaxLength).IsRequired();
+        builder.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+        builder.HasOne(x => x.Quiz).WithMany(q => q.Questions).HasForeignKey(x => x.QuizId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.BankItem).WithMany().HasForeignKey(x => x.BankItemId)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(x => new { x.QuizId, x.SortOrder });
+        builder.HasIndex(x => new { x.QuizId, x.BankItemId }).IsUnique();
+    }
+}
+
+public class QuizChoiceConfiguration : IEntityTypeConfiguration<QuizChoice>
+{
+    public void Configure(EntityTypeBuilder<QuizChoice> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("QuizChoices");
+        builder.Property(x => x.Text).HasMaxLength(QuizChoice.TextMaxLength).IsRequired();
+        builder.HasOne(x => x.Question).WithMany(q => q.Choices).HasForeignKey(x => x.QuestionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.QuestionId, x.SortOrder });
+    }
+}
+
+public class QuizAttemptConfiguration : IEntityTypeConfiguration<QuizAttempt>
+{
+    public void Configure(EntityTypeBuilder<QuizAttempt> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("QuizAttempts");
+        builder.HasOne(x => x.Quiz).WithMany(q => q.Attempts).HasForeignKey(x => x.QuizId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.QuizId, x.StudentUserId }).IsUnique();
+    }
+}
+
+public class QuizAttemptAnswerConfiguration : IEntityTypeConfiguration<QuizAttemptAnswer>
+{
+    public void Configure(EntityTypeBuilder<QuizAttemptAnswer> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("QuizAttemptAnswers");
+        builder.HasIndex(x => new { x.AttemptId, x.QuestionId }).IsUnique();
+        builder.HasOne(x => x.Attempt).WithMany(a => a.Answers).HasForeignKey(x => x.AttemptId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class QuestionBankItemConfiguration : IEntityTypeConfiguration<QuestionBankItem>
+{
+    public void Configure(EntityTypeBuilder<QuestionBankItem> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("QuestionBankItems");
+        builder.Property(x => x.Prompt).HasMaxLength(QuestionBankItem.PromptMaxLength).IsRequired();
+        builder.Property(x => x.LevelCode).HasMaxLength(QuestionBankItem.LevelCodeMaxLength).IsRequired();
+        builder.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+        builder.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.LevelCode);
+    }
+}
+
+public class QuestionBankChoiceConfiguration : IEntityTypeConfiguration<QuestionBankChoice>
+{
+    public void Configure(EntityTypeBuilder<QuestionBankChoice> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("QuestionBankChoices");
+        builder.Property(x => x.Text).HasMaxLength(QuestionBankChoice.TextMaxLength).IsRequired();
+        builder.HasOne(x => x.BankItem).WithMany(i => i.Choices).HasForeignKey(x => x.BankItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.BankItemId, x.SortOrder });
+    }
+}
+
+public class GradebookWeightPolicyConfiguration : IEntityTypeConfiguration<GradebookWeightPolicy>
+{
+    public void Configure(EntityTypeBuilder<GradebookWeightPolicy> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("GradebookWeightPolicies");
+        builder.HasOne(x => x.Class).WithMany().HasForeignKey(x => x.ClassId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.Course).WithMany().HasForeignKey(x => x.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ClassId).IsUnique();
+        builder.HasIndex(x => x.CourseId).IsUnique();
+    }
+}
+
+public class FeePlanConfiguration : IEntityTypeConfiguration<FeePlan>
+{
+    public void Configure(EntityTypeBuilder<FeePlan> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("FeePlans");
+        builder.Property(x => x.Title).HasMaxLength(FeePlan.TitleMaxLength).IsRequired();
+        builder.Property(x => x.Amount).HasPrecision(18, 2).IsRequired();
+        builder.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+        builder.HasOne(x => x.Course).WithMany().HasForeignKey(x => x.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.Class).WithMany().HasForeignKey(x => x.ClassId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.Term).WithMany().HasForeignKey(x => x.TermId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ClassId);
+        builder.HasIndex(x => new { x.CourseId, x.TermId });
+    }
+}
+
+public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
+{
+    public void Configure(EntityTypeBuilder<Invoice> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("Invoices");
+        builder.Ignore(x => x.NetAmount);
+        builder.Ignore(x => x.PaidAmount);
+        builder.Ignore(x => x.RemainingAmount);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+        builder.Property(x => x.TotalAmount).HasPrecision(18, 2).IsRequired();
+        builder.Property(x => x.DiscountAmount).HasPrecision(18, 2).IsRequired();
+        builder.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.Enrollment).WithMany().HasForeignKey(x => x.EnrollmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(x => x.LineItems).WithOne(x => x.Invoice).HasForeignKey(x => x.InvoiceId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(x => x.LineItems).HasField("_lineItems").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(x => x.Payments).WithOne(x => x.Invoice).HasForeignKey(x => x.InvoiceId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(x => x.Payments).HasField("_payments").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasIndex(x => x.EnrollmentId);
+        builder.HasIndex(x => x.StudentUserId);
+        builder.HasIndex(x => x.Status);
+    }
+}
+
+public class InvoiceLineItemConfiguration : IEntityTypeConfiguration<InvoiceLineItem>
+{
+    public void Configure(EntityTypeBuilder<InvoiceLineItem> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("InvoiceLineItems");
+        builder.Property(x => x.Description).HasMaxLength(InvoiceLineItem.DescriptionMaxLength).IsRequired();
+        builder.Property(x => x.UnitAmount).HasPrecision(18, 2).IsRequired();
+        builder.Property(x => x.LineTotal).HasPrecision(18, 2).IsRequired();
+        builder.HasIndex(x => new { x.InvoiceId, x.SortOrder });
+    }
+}
+
+public class PaymentRecordConfiguration : IEntityTypeConfiguration<PaymentRecord>
+{
+    public void Configure(EntityTypeBuilder<PaymentRecord> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("PaymentRecords");
+        builder.Property(x => x.Amount).HasPrecision(18, 2).IsRequired();
+        builder.Property(x => x.Method).HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(x => x.ReferenceCode).HasMaxLength(PaymentRecord.ReferenceMaxLength);
+        builder.Property(x => x.GatewayAuthority).HasMaxLength(100);
+        builder.Property(x => x.PaidAt).IsRequired();
+        builder.HasOne(x => x.ReceivedBy).WithMany().HasForeignKey(x => x.ReceivedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.InvoiceId);
+        builder.HasIndex(x => x.PaidAt);
     }
 }

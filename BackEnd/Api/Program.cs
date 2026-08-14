@@ -41,6 +41,8 @@ public class Program
 
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(builder.Configuration);
+        if (!builder.Environment.IsEnvironment("Testing"))
+            builder.Services.AddHostedService<LanguageInstitute.Infrastructure.Services.InvoiceOverdueHostedService>();
         builder.Services.AddSignalR();
         builder.Services.AddHealthChecks();
 

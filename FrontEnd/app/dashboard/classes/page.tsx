@@ -190,9 +190,47 @@ export default function DashboardClassesPage() {
                 </div>
                 <div className="flex gap-2">
                   {canCreateClass || role === "Teacher" ? (
-                    <Link href={`/dashboard/classes/${cls.id}/enrollments`}>
+                    <>
+                      <Link href={`/dashboard/classes/${cls.id}/enrollments`}>
+                        <Button size="sm" variant="outline">
+                          ثبت‌نام‌ها
+                        </Button>
+                      </Link>
+                      <Link href={`/dashboard/classes/${cls.id}/modules`}>
+                        <Button size="sm" variant="outline">
+                          ماژول‌ها
+                        </Button>
+                      </Link>
+                      <Link href={`/dashboard/classes/${cls.id}/assignments`}>
+                        <Button size="sm" variant="outline">
+                          تکالیف
+                        </Button>
+                      </Link>
+                      <Link href={`/dashboard/classes/${cls.id}/quizzes`}>
+                        <Button size="sm" variant="outline">
+                          آزمون‌ها
+                        </Button>
+                      </Link>
+                      <Link href={`/dashboard/classes/${cls.id}/gradebook`}>
+                        <Button size="sm" variant="outline">
+                          کارنامه
+                        </Button>
+                      </Link>
+                      {canCreateClass ? (
+                        <Link href={`/dashboard/fees?classId=${cls.id}`}>
+                          <Button size="sm" variant="outline">
+                            شهریه
+                          </Button>
+                        </Link>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {canCreateClass ? (
+                    <Link
+                      href={`/dashboard/classes/${cls.id}/attendance-report`}
+                    >
                       <Button size="sm" variant="outline">
-                        ثبت‌نام‌ها
+                        گزارش حضور
                       </Button>
                     </Link>
                   ) : null}
