@@ -16,6 +16,7 @@ import {
   SignalEnvelope,
   useClassroomHub,
 } from "@hooks/useClassroomHub";
+import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
 import { useWebRtcMesh } from "@hooks/useWebRtcMesh";
 import type { ChatMessage, LibraryItem } from "@models/index";
 import { useGetData } from "@services/apiService";
@@ -57,8 +58,6 @@ function ControlButton({
 export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const router = useRouter();
   const { user, role } = useAppSelector((s) => s.auth);
-  const isTeacher =
-    role === "Teacher" || role === "Director" || role === "Developer";
 
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [sidePanel, setSidePanel] = useState<"chat" | "board" | null>("chat");
@@ -102,20 +101,20 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     (state: RoomState) => {
       webrtc.setSelfId(state.selfConnectionId);
       setSelfConnectionId(state.selfConnectionId);
-      for (const peer of state.peers) {
-        void webrtc.callPeer(peer);
-      }
+      if (state.awaitingAdmission) return;
+      webrtc.syncPeers(state.peers);
     },
     [webrtc]
   );
 
   const onMediaPermissionChanged = useCallback(
-    (userId: number, hasAudio: boolean) => {
+    (userId: number, hasAudio: boolean, hasVideo: boolean) => {
       const myId = Number(user?.id);
       if (Number.isFinite(myId) && myId === userId) {
         setForceMuted(!hasAudio);
         webrtc.setMicEnabled(hasAudio);
       }
+      webrtc.setPeerMediaByUserId(userId, hasAudio, hasVideo);
     },
     [user?.id, webrtc]
   );
@@ -134,7 +133,15 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
       webrtc.stopAll();
       router.push("/dashboard");
     },
+    onJoinDenied: () => {
+      webrtc.stopAll();
+      router.push("/dashboard");
+    },
   });
+
+  const canModerate =
+    Boolean(hub.roomState) &&
+    Number(user?.id) === hub.roomState?.teacherUserId;
 
   useEffect(() => {
     sendSignalRef.current = async (target, payload) => {
@@ -154,6 +161,31 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preflightDone]);
 
+  useEffect(() => {
+    if (hub.status !== "connected" || hub.roomState?.awaitingAdmission) return;
+    const timer = window.setInterval(() => {
+      void (async () => {
+        const samples = await webrtc.collectQualitySamples();
+        for (const s of samples) {
+          void hub.reportSessionQuality(
+            s.peerConnectionId,
+            s.peerUserId,
+            s.packetLossPercent,
+            s.packetsLost,
+            s.packetsReceived,
+            s.rttMs
+          );
+        }
+      })();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [
+    hub.status,
+    hub.roomState?.awaitingAdmission,
+    hub.reportSessionQuality,
+    webrtc.collectQualitySamples,
+  ]);
+
   const { data: libraryData } = useGetData<LibraryItem[]>({
     url: "Library",
   });
@@ -171,6 +203,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         userName: m.userName,
         text: m.body,
         sentAt: m.sentAt,
+        isHidden: Boolean(m.isHidden),
       })),
     [hub.messages]
   );
@@ -192,6 +225,9 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
 
   const participantCount = (hub.roomState?.participantCount ??
     webrtc.remotes.length + 1) as number;
+  const maxParticipants = hub.roomState?.maxParticipants ?? 10;
+  const roomFull = isRoomFull(participantCount, maxParticipants);
+  const occupancyLabel = formatRoomOccupancyFa(participantCount, maxParticipants);
 
   if (!preflightDone) {
     return (
@@ -215,21 +251,44 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
           <p className="text-xs text-slate-400">
             جلسه {sessionId}
             {hub.roomState?.roomCode ? ` · کد ${hub.roomState.roomCode}` : ""}
-            {` · ${participantCount}/10 نفر`}
+            {" · "}
+            <span
+              className={
+                roomFull ? "font-medium text-amber-300" : undefined
+              }
+              title={
+                roomFull
+                  ? "ظرفیت اتاق تکمیل است"
+                  : `ظرفیت اتاق: حداکثر ${maxParticipants} نفر`
+              }
+            >
+              {occupancyLabel}
+              {roomFull ? "" : " نفر"}
+            </span>
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span
             className={`rounded-full px-2.5 py-1 text-xs ${
               hub.status === "connected"
-                ? "bg-emerald-500/20 text-emerald-300"
+                ? roomFull
+                  ? "bg-amber-500/20 text-amber-200"
+                  : "bg-emerald-500/20 text-emerald-300"
                 : hub.status === "error"
                   ? "bg-red-500/20 text-red-300"
                   : "bg-amber-500/20 text-amber-200"
             }`}
           >
             {hub.status === "connected"
-              ? "متصل"
+              ? hub.roomState?.awaitingAdmission
+                ? "در انتظار تأیید"
+                : roomFull
+                  ? "اتاق پر"
+                : hub.roomState?.lockJoin
+                  ? "متصل · Join قفل"
+                  : hub.roomState?.waitingRoomEnabled
+                    ? "متصل · اتاق انتظار"
+                    : "متصل"
               : hub.status === "connecting"
                 ? "اتصال…"
                 : hub.status === "reconnecting"
@@ -249,16 +308,72 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         </div>
       </header>
 
-      {(hub.errorMessage || webrtc.mediaError) && (
+      {(hub.errorMessage ||
+        webrtc.mediaError ||
+        webrtc.isRecoveringAv ||
+        forceMuted ||
+        hub.roomState?.awaitingAdmission ||
+        hub.roomState?.breakoutActive ||
+        hub.roomState?.recordingStatus === "Pending" ||
+        hub.roomState?.recordingStatus === "Failed" ||
+        roomFull) && (
         <div
           className={`px-4 py-2 text-sm ${
-            webrtc.usingSimulatedMedia
+            hub.roomState?.awaitingAdmission &&
+            !hub.errorMessage &&
+            !webrtc.mediaError
+              ? "bg-sky-500/20 text-sky-100"
+              : roomFull &&
+                  !hub.errorMessage &&
+                  !webrtc.mediaError &&
+                  hub.roomState?.recordingStatus !== "Pending"
+                ? "bg-amber-500/25 text-amber-100"
+              : hub.roomState?.recordingStatus === "Pending" &&
+                  !hub.errorMessage &&
+                  !webrtc.mediaError
+                ? "bg-rose-500/20 text-rose-100"
+              : hub.roomState?.recordingStatus === "Failed" &&
+                  !hub.errorMessage &&
+                  !webrtc.mediaError
+                ? "bg-amber-500/20 text-amber-100"
+              : hub.roomState?.breakoutActive &&
+                  !hub.errorMessage &&
+                  !webrtc.mediaError &&
+                  !forceMuted
+                ? "bg-violet-500/20 text-violet-100"
+              : forceMuted && !hub.errorMessage && !webrtc.mediaError
               ? "bg-amber-500/20 text-amber-100"
-              : "bg-red-600/20 text-red-200"
+              : webrtc.hasIceFailure && !hub.errorMessage
+              ? "bg-red-600/20 text-red-200"
+              : webrtc.isRecoveringAv && !hub.errorMessage && !webrtc.mediaError
+                ? "bg-amber-500/20 text-amber-100"
+                : webrtc.usingSimulatedMedia
+                  ? "bg-amber-500/20 text-amber-100"
+                  : "bg-red-600/20 text-red-200"
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>{hub.errorMessage || webrtc.mediaError}</span>
+            <span>
+              {hub.errorMessage ||
+                webrtc.mediaError ||
+                (hub.roomState?.awaitingAdmission
+                  ? "در اتاق انتظار هستید — منتظر تأیید معلم بمانید."
+                  : roomFull
+                    ? `ظرفیت اتاق تکمیل است — ${occupancyLabel}. نفر جدید نمی‌تواند Join کند.`
+                  : hub.roomState?.recordingStatus === "Pending"
+                    ? "ضبط جلسه در حال ثبت metadata است (Pending)."
+                    : hub.roomState?.recordingStatus === "Failed"
+                      ? `ضبط ناموفق: ${hub.roomState.recordingFailureReason || "Failed"}`
+                  : hub.roomState?.breakoutActive
+                    ? canModerate
+                      ? "Breakout فعال است — شما همهٔ گروه‌ها را می‌بینید."
+                      : `شما در گروه ${hub.roomState.selfBreakoutGroup ?? "—"} هستید.`
+                  : forceMuted
+                  ? "معلم میکروفون شما را قطع کرده است؛ تا اجازهٔ مجدد نمی‌توانید آن‌میوت کنید."
+                  : webrtc.hasIceFailure
+                    ? "اتصال صوتی/تصویری با یک یا چند نفر قطع ماند. اتصال شبکه/TURN را بررسی کنید."
+                    : "قطع کوتاه شبکه — در حال بازیابی اتصال صوتی/تصویری…")}
+            </span>
             {webrtc.mediaError && !hub.errorMessage ? (
               <button
                 type="button"
@@ -279,12 +394,78 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             localStream={webrtc.localStream}
             remotes={webrtc.remotes}
             localLabel={user?.fullName || "شما"}
-            localMicOn={webrtc.micOn}
+            localMicOn={webrtc.micOn && !forceMuted}
             localCamOn={webrtc.camOn}
+            canModerate={canModerate}
+            onMutePeer={(userId) => {
+              void hub.setMediaPermission(userId, false, true);
+            }}
+            onAllowPeerMic={(userId) => {
+              void hub.setMediaPermission(userId, true, true);
+            }}
+            onKickPeer={(userId) => {
+              if (window.confirm("این نفر از کلاس اخراج شود؟ تا باز کردن قفل Join نمی‌تواند برگردد.")) {
+                void hub.kick(userId);
+              }
+            }}
+            onAcknowledgeHand={(userId) => {
+              void hub.acknowledgeHand(userId);
+            }}
+            handRaisedByUserId={hub.handRaisedByUserId}
+            localHandRaised={Boolean(
+              hub.roomState?.selfHandRaised ||
+                (user?.id != null &&
+                  hub.handRaisedByUserId[Number(user.id)])
+            )}
           />
+          {canModerate &&
+          (hub.roomState?.waitingParticipants?.length ?? 0) > 0 ? (
+            <div className="rounded-2xl border border-sky-500/30 bg-sky-950/40 p-3">
+              <p className="mb-2 text-sm font-medium text-sky-100">
+                اتاق انتظار ({hub.roomState?.waitingParticipants?.length})
+              </p>
+              <ul className="space-y-2">
+                {hub.roomState?.waitingParticipants?.map((w) => (
+                  <li
+                    key={`${w.userId}-${w.connectionId}`}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-black/20 px-3 py-2 text-sm"
+                  >
+                    <span className="truncate">{w.fullName}</span>
+                    <span className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        className="rounded-md bg-emerald-600 px-2 py-1 text-xs hover:bg-emerald-500"
+                        onClick={() => void hub.admitWaiting(w.userId)}
+                      >
+                        تأیید
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-md bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
+                        onClick={() => void hub.denyWaiting(w.userId)}
+                      >
+                        رد
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {hub.sharedLibraryItem ? (
             <div className="rounded-2xl border border-white/10 bg-[#111827] p-3">
-              <p className="mb-2 text-sm text-teal-200">رسانه اشتراکی</p>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-sm text-teal-200">رسانه اشتراکی</p>
+                {canModerate ? (
+                  <button
+                    type="button"
+                    className="rounded-md bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
+                    onClick={() => void hub.clearSharedLibrary()}
+                  >
+                    توقف اشتراک
+                  </button>
+                ) : null}
+              </div>
               <MediaPlayer item={hub.sharedLibraryItem} />
             </div>
           ) : null}
@@ -317,13 +498,21 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
                 <ChatPanel
                   messages={chatMessages}
                   onSend={hub.sendChat}
-                  disabled={hub.status !== "connected"}
+                  disabled={
+                    hub.status !== "connected" ||
+                    Boolean(hub.roomState?.awaitingAdmission)
+                  }
+                  canModerate={canModerate}
+                  onHide={(id) => void hub.hideChatMessage(Number(id))}
+                  onDelete={(id) => void hub.deleteChatMessage(Number(id))}
                 />
               ) : (
                 <Whiteboard
-                  canEdit={Boolean(role)}
-                  remotePayload={hub.whiteboardPayload}
+                  canEdit={Boolean(role) && !hub.roomState?.awaitingAdmission}
+                  canClear={canModerate}
+                  remoteOps={hub.whiteboardOps}
                   onBroadcast={hub.broadcastWhiteboard}
+                  onClear={() => void hub.clearWhiteboard()}
                 />
               )}
             </div>
@@ -372,15 +561,111 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
           >
             <BoardIcon />
           </ControlButton>
-          {isTeacher ? (
+          {!canModerate && !hub.roomState?.awaitingAdmission ? (
             <ControlButton
-              active
+              active={Boolean(
+                hub.roomState?.selfHandRaised ||
+                  (user?.id != null &&
+                    hub.handRaisedByUserId[Number(user.id)])
+              )}
               soft
-              onClick={() => void hub.muteAll()}
-              label="میوت همه"
+              onClick={() => {
+                const raised = Boolean(
+                  hub.roomState?.selfHandRaised ||
+                    (user?.id != null &&
+                      hub.handRaisedByUserId[Number(user.id)])
+                );
+                void (raised ? hub.lowerHand() : hub.raiseHand());
+              }}
+              label="دست بلند کردن"
             >
-              <MuteAllIcon />
+              <HandIcon />
             </ControlButton>
+          ) : null}
+          {canModerate ? (
+            <>
+              <ControlButton
+                active={Boolean(hub.roomState?.waitingRoomEnabled)}
+                soft
+                onClick={() =>
+                  void hub.setWaitingRoom(!hub.roomState?.waitingRoomEnabled)
+                }
+                label={
+                  hub.roomState?.waitingRoomEnabled
+                    ? "خاموش کردن اتاق انتظار"
+                    : "روشن کردن اتاق انتظار"
+                }
+              >
+                <WaitingRoomIcon
+                  on={Boolean(hub.roomState?.waitingRoomEnabled)}
+                />
+              </ControlButton>
+              <ControlButton
+                active={!hub.roomState?.lockJoin}
+                soft
+                onClick={() =>
+                  void (hub.roomState?.lockJoin
+                    ? hub.unlockJoin()
+                    : hub.setLockJoin(true))
+                }
+                label={
+                  hub.roomState?.lockJoin
+                    ? "باز کردن Join (رفع اخراج)"
+                    : "قفل Join"
+                }
+              >
+                <LockIcon locked={Boolean(hub.roomState?.lockJoin)} />
+              </ControlButton>
+              <ControlButton
+                active
+                soft
+                onClick={() => void hub.muteAll()}
+                label="میوت همه"
+              >
+                <MuteAllIcon />
+              </ControlButton>
+              <ControlButton
+                active={Boolean(hub.roomState?.breakoutActive)}
+                soft
+                onClick={() =>
+                  void (hub.roomState?.breakoutActive
+                    ? hub.endBreakout()
+                    : hub.startBreakout())
+                }
+                label={
+                  hub.roomState?.breakoutActive
+                    ? "پایان Breakout"
+                    : "شروع Breakout (۲ گروه)"
+                }
+              >
+                <BreakoutIcon on={Boolean(hub.roomState?.breakoutActive)} />
+              </ControlButton>
+              <ControlButton
+                active={hub.roomState?.recordingStatus === "Pending"}
+                soft
+                onClick={() => {
+                  const status = hub.roomState?.recordingStatus ?? "None";
+                  if (status === "Pending") {
+                    void hub.stopRecording(false);
+                    return;
+                  }
+                  if (status === "None" || status === "Failed") {
+                    void hub.startRecording();
+                  }
+                }}
+                label={
+                  hub.roomState?.recordingStatus === "Pending"
+                    ? "توقف ضبط (Available)"
+                    : hub.roomState?.recordingStatus === "Available"
+                      ? "ضبط آماده است"
+                      : "شروع ضبط (metadata)"
+                }
+              >
+                <RecordIcon
+                  on={hub.roomState?.recordingStatus === "Pending"}
+                />
+              </ControlButton>
+            </>
           ) : null}
           <ControlButton danger onClick={() => void leaveClassroom()} label="خروج">
             <HangupIcon />
@@ -395,13 +680,21 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             <ChatPanel
               messages={chatMessages}
               onSend={hub.sendChat}
-              disabled={hub.status !== "connected"}
+              disabled={
+                hub.status !== "connected" ||
+                Boolean(hub.roomState?.awaitingAdmission)
+              }
+              canModerate={canModerate}
+              onHide={(id) => void hub.hideChatMessage(Number(id))}
+              onDelete={(id) => void hub.deleteChatMessage(Number(id))}
             />
           ) : (
             <Whiteboard
-              canEdit={Boolean(role)}
-              remotePayload={hub.whiteboardPayload}
+              canEdit={Boolean(role) && !hub.roomState?.awaitingAdmission}
+              canClear={canModerate}
+              remoteOps={hub.whiteboardOps}
               onBroadcast={hub.broadcastWhiteboard}
+              onClear={() => void hub.clearWhiteboard()}
             />
           )}
         </div>
@@ -411,6 +704,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         open={libraryOpen}
         onClose={() => setLibraryOpen(false)}
         items={libraryItems}
+        canShare={canModerate}
         onShare={(item) => {
           void hub.shareLibrary(item);
           setLibraryOpen(false);
@@ -462,10 +756,67 @@ function BoardIcon() {
     </svg>
   );
 }
+function HandIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M13 2a1.5 1.5 0 0 0-1.5 1.5V11h-1V5.5a1.5 1.5 0 1 0-3 0V12H6V8.5a1.5 1.5 0 1 0-3 0V14c0 4.4 3.6 8 8 8s8-3.6 8-8V7.5a1.5 1.5 0 1 0-3 0V11h-1V3.5A1.5 1.5 0 0 0 13 2Z" />
+    </svg>
+  );
+}
 function MuteAllIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
       <path d="M16.5 12c0-1.77-1-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63Zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71ZM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3ZM12 4 9.91 6.09 12 8.18V4Z" />
+    </svg>
+  );
+}
+function LockIcon({ locked }: { locked: boolean }) {
+  if (locked) {
+    return (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V11a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5Zm3 8H9V6a3 3 0 1 1 6 0v3Z" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 1a5 5 0 0 0-5 5v1h2V6a3 3 0 0 1 6 0v3H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V11a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5Z" />
+    </svg>
+  );
+}
+function WaitingRoomIcon({ on }: { on: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      {on ? (
+        <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 5v4.59l3.3 3.3-1.42 1.42L11 12.41V7h2Z" />
+      ) : (
+        <path d="M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm1 3h-2v5.2l3.4 2.04.98-1.64L13 11.55V7Z" />
+      )}
+    </svg>
+  );
+}
+function BreakoutIcon({ on }: { on: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path
+        d="M3 4h8v16H3V4Zm10 0h8v16h-8V4Z"
+        opacity={on ? 1 : 0.85}
+      />
+    </svg>
+  );
+}
+function RecordIcon({ on }: { on: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <circle cx="12" cy="12" r={on ? 7 : 6} opacity={on ? 1 : 0.9} />
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
     </svg>
   );
 }

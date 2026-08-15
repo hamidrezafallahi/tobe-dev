@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 
 import Button from "@components/atoms/Button";
 import DashboardLayout from "@components/templates/DashboardLayout";
-import type { ClassGradebook } from "@models/index";
+import type { ClassGradebook, CompletionEligibilityItem } from "@models/index";
 import { browserApiBaseUrl } from "@lib/api";
 import { hasStaffAccess } from "@lib/utils";
 import { useCUDDataMutation, useGetData } from "@services/apiService";
@@ -33,23 +33,38 @@ export default function ClassGradebookPage() {
   const role = useAppSelector((s) => s.auth.role);
   const canView = hasStaffAccess(role) || role === "Teacher";
   const canExportCsv = hasStaffAccess(role);
+  const canIssueCompletion = hasStaffAccess(role);
 
   const [attendance, setAttendance] = useState("20");
   const [homework, setHomework] = useState("40");
   const [quizzes, setQuizzes] = useState("40");
   const [message, setMessage] = useState("");
   const [csvBusy, setCsvBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const { data, isLoading, isError, refetch } = useGetData<ClassGradebook>({
     url: `Gradebook?classId=${encodeURIComponent(classId)}`,
     id: `gradebook-${classId}`,
     skip: !classId || !canView,
   });
+  const {
+    data: completionData,
+    isLoading: completionLoading,
+    refetch: refetchCompletion,
+  } = useGetData<CompletionEligibilityItem[]>({
+    url: `Certificates/completion-eligibility?classId=${encodeURIComponent(classId)}`,
+    id: `completion-elig-${classId}`,
+    skip: !classId || !canIssueCompletion,
+  });
   const [cud, { isLoading: saving }] = useCUDDataMutation();
 
   const book = data?.data;
   const rows = useMemo(() => book?.rows ?? [], [book]);
   const weights = book?.weights;
+  const completionRows = useMemo(
+    () => (Array.isArray(completionData?.data) ? completionData.data : []),
+    [completionData]
+  );
 
   useEffect(() => {
     if (!weights) return;
@@ -126,6 +141,60 @@ export default function ClassGradebookPage() {
       setMessage("خطا در دانلود CSV.");
     } finally {
       setCsvBusy(false);
+    }
+  }
+
+  async function issueCompletion(enrollmentId: number) {
+    if (!canIssueCompletion) return;
+    setMessage("");
+    setBusyId(`issue-${enrollmentId}`);
+    try {
+      const result = await cud({
+        url: "Certificates/completion",
+        method: "POST",
+        body: { enrollmentId },
+      });
+      if ("data" in result && result.data?.isSuccess) {
+        const serial = (result.data.data as { serialNumber?: string } | null)?.serialNumber;
+        setMessage(serial ? `گواهی اتمام صادر شد: ${serial}` : "گواهی اتمام صادر شد.");
+        await refetchCompletion?.();
+      } else {
+        const err = "data" in result ? result.data?.error : null;
+        setMessage(err || "صدور گواهی اتمام ناموفق بود.");
+      }
+    } catch {
+      setMessage("خطا در صدور گواهی اتمام.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function downloadCertificate(certificateId: number, serial: string) {
+    setMessage("");
+    setBusyId(`pdf-${certificateId}`);
+    try {
+      const res = await fetch(
+        `${browserApiBaseUrl}/Certificates/${certificateId}/certificate.pdf`,
+        { credentials: "include" }
+      );
+      if (!res.ok) {
+        setMessage("دانلود PDF ناموفق بود.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `certificate-${serial}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setMessage("PDF گواهی دانلود شد.");
+    } catch {
+      setMessage("خطا در دانلود PDF.");
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -277,6 +346,109 @@ export default function ClassGradebookPage() {
           </table>
         </div>
       )}
+
+      {canIssueCompletion ? (
+        <section className="mt-8 space-y-3">
+          <h2 className="text-base font-semibold text-[var(--color-ink)]">
+            گواهی اتمام دوره (P087)
+          </h2>
+          <p className="text-sm text-[var(--color-ink-muted)]">
+            صدور مشروط: وضعیت Completed + حضور حداقل + نمره نهایی حداقل. ابتدا در
+            ثبت‌نام‌ها enrollment را Complete کنید.
+          </p>
+          {completionLoading ? (
+            <p className="text-sm text-[var(--color-ink-muted)]">در حال محاسبه واجدین…</p>
+          ) : completionRows.length === 0 ? (
+            <p className="text-sm text-[var(--color-ink-muted)]">
+              دانش‌آموز Active/Completed برای گواهی نیست.
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-2xl border border-[var(--color-border)] bg-white">
+              <table className="min-w-full text-right text-sm">
+                <thead className="border-b border-[var(--color-border)] bg-black/5">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">دانش‌آموز</th>
+                    <th className="px-3 py-2 font-medium">وضعیت</th>
+                    <th className="px-3 py-2 font-medium">حضور</th>
+                    <th className="px-3 py-2 font-medium">نمره نهایی</th>
+                    <th className="px-3 py-2 font-medium">سریال</th>
+                    <th className="px-3 py-2 font-medium">عملیات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {completionRows.map((row) => (
+                    <tr
+                      key={row.enrollmentId}
+                      className="border-b border-[var(--color-border)] last:border-0"
+                    >
+                      <td className="px-3 py-2">
+                        <p className="font-medium">{row.studentName}</p>
+                        <p className="text-xs text-[var(--color-ink-muted)]">
+                          {row.studentEmail}
+                        </p>
+                      </td>
+                      <td className="px-3 py-2">{row.enrollmentStatus}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {row.attendancePercent}% ({row.presentOrExcusedCount}/
+                        {row.occurrenceCount})
+                        {!row.attendanceMet ? (
+                          <span className="ms-1 text-xs text-[var(--color-danger)]">
+                            &lt;{row.requiredAttendancePercent}%
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {row.finalPercent}%
+                        {!row.finalGradeMet ? (
+                          <span className="ms-1 text-xs text-[var(--color-danger)]">
+                            &lt;{row.requiredFinalPercent}%
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs">
+                        {row.serialNumber ?? "—"}
+                      </td>
+                      <td className="px-3 py-2">
+                        {row.certificateId ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busyId === `pdf-${row.certificateId}`}
+                            onClick={() =>
+                              void downloadCertificate(
+                                row.certificateId!,
+                                row.serialNumber ?? String(row.certificateId)
+                              )
+                            }
+                          >
+                            PDF
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            disabled={
+                              !row.eligible || busyId === `issue-${row.enrollmentId}`
+                            }
+                            onClick={() => void issueCompletion(row.enrollmentId)}
+                          >
+                            {busyId === `issue-${row.enrollmentId}`
+                              ? "…"
+                              : row.eligible
+                                ? "صدور گواهی"
+                                : !row.enrollmentCompleted
+                                  ? "نیاز به Completed"
+                                  : "غیرواجد"}
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
     </DashboardLayout>
   );
 }

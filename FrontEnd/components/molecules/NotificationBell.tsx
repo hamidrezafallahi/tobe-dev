@@ -10,6 +10,7 @@ import { useCUDDataMutation, useGetData } from "@services/apiService";
 function notificationHref(item: InAppNotificationItem): string {
   if (item.templateKey === "session.soon") return "/dashboard/calendar";
   if (item.templateKey === "assignment.dueSoon") return "/dashboard/homework";
+  if (item.templateKey === "invoice.debtReminder") return "/dashboard/invoices";
   if (item.templateKey === "waitlist.offered") return "/dashboard";
   return "/dashboard";
 }

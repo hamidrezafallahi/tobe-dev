@@ -254,18 +254,8 @@ public class Wave0StabilizeTests : IClassFixture<InstituteApiFactory>
         return _client.SendAsync(req);
     }
 
-    private async Task<int> OpenSessionAsync(string token, int classId)
-    {
-        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/LiveSessions/open")
-        {
-            Content = JsonContent.Create(new { classId })
-        };
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var res = await _client.SendAsync(req);
-        res.EnsureSuccessStatusCode();
-        var json = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
-        return json.GetProperty("data").GetProperty("id").GetInt32();
-    }
+    private Task<int> OpenSessionAsync(string token, int classId)
+        => TestOccurrenceHelper.OpenLiveSessionAsync(_client, token, classId);
 
     private async Task<JsonElement> GetJsonAsync(string token, string url)
     {

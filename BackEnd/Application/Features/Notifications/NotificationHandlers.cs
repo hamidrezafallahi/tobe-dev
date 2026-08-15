@@ -2,6 +2,7 @@ using System.Text.Json;
 using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Application.Features.Billing;
 using LanguageInstitute.Domain.Common;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
@@ -31,9 +32,12 @@ public class GetMyNotificationsQueryHandler(
 
         await NotificationSync.EnsureSessionSoonAsync(db, user, cancellationToken);
         await NotificationSync.EnsureAssignmentDueSoonAsync(db, user, cancellationToken);
+        await NotificationSync.EnsureInvoiceDebtReminderAsync(db, user, cancellationToken);
         await NotificationEmailSync.EnsureSessionSoonEmailsAsync(
             db, user, emailSender, smtpOptions.Value, cancellationToken);
         await NotificationEmailSync.EnsureAssignmentDueSoonEmailsAsync(
+            db, user, emailSender, smtpOptions.Value, cancellationToken);
+        await NotificationEmailSync.EnsureInvoiceDebtReminderEmailsAsync(
             db, user, emailSender, smtpOptions.Value, cancellationToken);
 
         var items = await db.InAppNotifications
@@ -79,9 +83,12 @@ public class GetUnreadNotificationCountQueryHandler(
 
         await NotificationSync.EnsureSessionSoonAsync(db, user, cancellationToken);
         await NotificationSync.EnsureAssignmentDueSoonAsync(db, user, cancellationToken);
+        await NotificationSync.EnsureInvoiceDebtReminderAsync(db, user, cancellationToken);
         await NotificationEmailSync.EnsureSessionSoonEmailsAsync(
             db, user, emailSender, smtpOptions.Value, cancellationToken);
         await NotificationEmailSync.EnsureAssignmentDueSoonEmailsAsync(
+            db, user, emailSender, smtpOptions.Value, cancellationToken);
+        await NotificationEmailSync.EnsureInvoiceDebtReminderEmailsAsync(
             db, user, emailSender, smtpOptions.Value, cancellationToken);
 
         var count = await db.InAppNotifications
@@ -199,6 +206,7 @@ internal static class NotificationFanOut
 internal static class NotificationSync
 {
     public const int SessionSoonHours = 24;
+    public const int DebtReminderLeadDays = 7;
 
     public static async Task EnsureSessionSoonAsync(
         IAppDbContext db,
@@ -337,6 +345,84 @@ internal static class NotificationSync
                     $"{classTitle} · {assignment.Title} · {dueLocal}",
                     InAppNotification.EntityClassAssignment,
                     assignment.Id,
+                    payload));
+                createdAny = true;
+            }
+            catch (DomainException)
+            {
+                // skip invalid row
+            }
+        }
+
+        if (createdAny)
+            await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>P066 — remind students about unpaid invoices due within lead days (includes overdue).</summary>
+    public static async Task EnsureInvoiceDebtReminderAsync(
+        IAppDbContext db,
+        User user,
+        CancellationToken cancellationToken)
+    {
+        if (!user.Role.Name.Equals(RoleNames.Student, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        await InvoiceOverdueSweep.ApplyAsync(db, today, cancellationToken);
+
+        var leadEnd = today.AddDays(DebtReminderLeadDays);
+        var candidates = await db.Invoices
+            .Include(i => i.Enrollment)
+                .ThenInclude(e => e!.Class)
+            .Include(i => i.Payments)
+            .Where(i => i.StudentUserId == user.Id
+                && (i.Status == InvoiceStatus.Issued
+                    || i.Status == InvoiceStatus.PartiallyPaid
+                    || i.Status == InvoiceStatus.Overdue)
+                && i.DueDate <= leadEnd)
+            .ToListAsync(cancellationToken);
+
+        var due = candidates.Where(i => i.RemainingAmount > 0).ToList();
+        if (due.Count == 0)
+            return;
+
+        var invoiceIds = due.Select(i => i.Id).ToList();
+        var existingIds = await db.InAppNotifications
+            .Where(n => n.UserId == user.Id
+                && n.TemplateKey == InAppNotification.TemplateInvoiceDebtReminder
+                && n.RelatedEntityType == InAppNotification.EntityInvoice
+                && invoiceIds.Contains(n.RelatedEntityId))
+            .Select(n => n.RelatedEntityId)
+            .ToListAsync(cancellationToken);
+        var existingSet = existingIds.ToHashSet();
+
+        var createdAny = false;
+        foreach (var invoice in due)
+        {
+            if (existingSet.Contains(invoice.Id))
+                continue;
+
+            var classTitle = invoice.Enrollment?.Class?.Title ?? "شهریه";
+            var remaining = invoice.RemainingAmount.ToString("0");
+            var dueText = invoice.DueDate.ToString("yyyy-MM-dd");
+            var payload = JsonSerializer.Serialize(new
+            {
+                invoiceId = invoice.Id,
+                classId = invoice.Enrollment?.ClassId,
+                dueDate = dueText,
+                remainingAmount = invoice.RemainingAmount,
+                status = invoice.Status.ToString()
+            });
+
+            try
+            {
+                db.InAppNotifications.Add(InAppNotification.CreateInApp(
+                    user.Id,
+                    InAppNotification.TemplateInvoiceDebtReminder,
+                    "یادآوری بدهی",
+                    $"{classTitle} · مانده {remaining} ریال · سررسید {dueText}",
+                    InAppNotification.EntityInvoice,
+                    invoice.Id,
                     payload));
                 createdAny = true;
             }
@@ -527,6 +613,90 @@ internal static class NotificationEmailSync
                     InAppNotification.TemplateAssignmentDueSoon,
                     InAppNotification.EntityClassAssignment,
                     assignment.Id,
+                    user.Email,
+                    subject));
+                createdAny = true;
+            }
+            catch
+            {
+                // SMTP failure must not block in-app notifications or API responses.
+            }
+        }
+
+        if (createdAny)
+            await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public static async Task EnsureInvoiceDebtReminderEmailsAsync(
+        IAppDbContext db,
+        User user,
+        IEmailSender emailSender,
+        SmtpOptions smtpOptions,
+        CancellationToken cancellationToken)
+    {
+        if (!smtpOptions.Enabled || string.IsNullOrWhiteSpace(user.Email))
+            return;
+        if (!user.Role.Name.Equals(RoleNames.Student, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        await InvoiceOverdueSweep.ApplyAsync(db, today, cancellationToken);
+
+        var leadEnd = today.AddDays(NotificationSync.DebtReminderLeadDays);
+        var candidates = await db.Invoices
+            .Include(i => i.Enrollment)
+                .ThenInclude(e => e!.Class)
+            .Include(i => i.Payments)
+            .Where(i => i.StudentUserId == user.Id
+                && (i.Status == InvoiceStatus.Issued
+                    || i.Status == InvoiceStatus.PartiallyPaid
+                    || i.Status == InvoiceStatus.Overdue)
+                && i.DueDate <= leadEnd)
+            .ToListAsync(cancellationToken);
+
+        var due = candidates.Where(i => i.RemainingAmount > 0).ToList();
+        if (due.Count == 0)
+            return;
+
+        var invoiceIds = due.Select(i => i.Id).ToList();
+        var alreadySent = await db.EmailNotificationLogs
+            .Where(n => n.UserId == user.Id
+                && n.TemplateKey == InAppNotification.TemplateInvoiceDebtReminder
+                && n.RelatedEntityType == InAppNotification.EntityInvoice
+                && invoiceIds.Contains(n.RelatedEntityId))
+            .Select(n => n.RelatedEntityId)
+            .ToListAsync(cancellationToken);
+        var sentSet = alreadySent.ToHashSet();
+
+        var createdAny = false;
+        foreach (var invoice in due)
+        {
+            if (sentSet.Contains(invoice.Id))
+                continue;
+
+            var classTitle = invoice.Enrollment?.Class?.Title ?? "شهریه";
+            var remaining = invoice.RemainingAmount.ToString("0");
+            var dueText = invoice.DueDate.ToString("yyyy-MM-dd");
+            var subject = $"یادآوری بدهی — {classTitle}";
+            var inboxHint = string.IsNullOrWhiteSpace(smtpOptions.SiteUrl)
+                ? "وارد داشبورد شوید و صفحه فاکتورها را ببینید."
+                : $"{smtpOptions.SiteUrl.TrimEnd('/')}/dashboard/invoices";
+            var plain =
+                $"فاکتور کلاس {classTitle} مانده {remaining} ریال دارد. سررسید: {dueText}.\n{inboxHint}";
+            var html = $"""
+                <p>فاکتور کلاس <strong>{classTitle}</strong> مانده <strong>{remaining} ریال</strong> دارد.</p>
+                <p>سررسید: <strong>{dueText}</strong></p>
+                <p>{inboxHint}</p>
+                """;
+
+            try
+            {
+                await emailSender.SendAsync(new EmailMessage(user.Email, subject, html, plain), cancellationToken);
+                db.EmailNotificationLogs.Add(EmailNotificationLog.Create(
+                    user.Id,
+                    InAppNotification.TemplateInvoiceDebtReminder,
+                    InAppNotification.EntityInvoice,
+                    invoice.Id,
                     user.Email,
                     subject));
                 createdAny = true;

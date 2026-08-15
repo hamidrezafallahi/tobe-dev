@@ -11,8 +11,9 @@ import {
   type InvoiceItem,
   type InvoiceStatus,
 } from "@models/index";
-import { hasStaffAccess } from "@lib/utils";
 import { browserApiBaseUrl } from "@lib/api";
+import { formatJalaliDate } from "@lib/jalali";
+import { hasStaffAccess } from "@lib/utils";
 import { useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
@@ -24,12 +25,6 @@ function invoiceStatusLabel(status: string) {
 
 function formatIrr(amount: number) {
   return `${new Intl.NumberFormat("fa-IR").format(amount)} ریال`;
-}
-
-function formatDate(value: string) {
-  const date = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("fa-IR").format(date);
 }
 
 export default function DashboardDebtorsPage() {
@@ -163,7 +158,8 @@ export default function DashboardDebtorsPage() {
                   <p className="text-sm text-[var(--color-ink-muted)]">
                     {invoice.studentEmail}
                     {invoice.classTitle ? ` · ${invoice.classTitle}` : ""}
-                    {` · سررسید ${formatDate(invoice.dueDate)}`}
+                    {` · صدور ${formatJalaliDate(invoice.issueDate)}`}
+                    {` · سررسید ${formatJalaliDate(invoice.dueDate)}`}
                     {` · ${invoiceStatusLabel(String(invoice.status))}`}
                     {` · مانده ${formatIrr(remaining)}`}
                   </p>

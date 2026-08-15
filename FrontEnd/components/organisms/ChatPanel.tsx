@@ -9,10 +9,16 @@ export default function ChatPanel({
   messages,
   onSend,
   disabled,
+  canModerate = false,
+  onHide,
+  onDelete,
 }: {
   messages: ChatMessage[];
   onSend: (text: string) => void;
   disabled?: boolean;
+  canModerate?: boolean;
+  onHide?: (messageId: string) => void;
+  onDelete?: (messageId: string) => void;
 }) {
   const [text, setText] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
@@ -37,8 +43,36 @@ export default function ChatPanel({
       <div className="flex-1 space-y-2 overflow-y-auto p-3">
         {messages.map((m) => (
           <div key={m.id} className="rounded-lg bg-white/5 px-2 py-1.5">
-            <p className="text-[11px] text-teal-200">{m.userName}</p>
-            <p className="text-sm text-slate-100">{m.text}</p>
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] text-teal-200">{m.userName}</p>
+              {canModerate && !m.isHidden ? (
+                <span className="flex shrink-0 gap-1">
+                  <button
+                    type="button"
+                    className="text-[10px] text-amber-200/90 hover:underline"
+                    onClick={() => onHide?.(m.id)}
+                    title="پنهان کردن"
+                  >
+                    پنهان
+                  </button>
+                  <button
+                    type="button"
+                    className="text-[10px] text-red-300/90 hover:underline"
+                    onClick={() => onDelete?.(m.id)}
+                    title="حذف"
+                  >
+                    حذف
+                  </button>
+                </span>
+              ) : null}
+            </div>
+            <p
+              className={`text-sm ${
+                m.isHidden ? "italic text-slate-400" : "text-slate-100"
+              }`}
+            >
+              {m.isHidden ? "پیام توسط معلم پنهان شد." : m.text}
+            </p>
           </div>
         ))}
         <div ref={endRef} />

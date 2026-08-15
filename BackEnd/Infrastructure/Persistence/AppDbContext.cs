@@ -49,6 +49,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLineItem> InvoiceLineItems => Set<InvoiceLineItem>();
     public DbSet<PaymentRecord> PaymentRecords => Set<PaymentRecord>();
+    public DbSet<InvoiceDiscountChange> InvoiceDiscountChanges => Set<InvoiceDiscountChange>();
+    public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+    public DbSet<InvoiceVoidChange> InvoiceVoidChanges => Set<InvoiceVoidChange>();
+    public DbSet<OnlinePaymentIntent> OnlinePaymentIntents => Set<OnlinePaymentIntent>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Certificate> Certificates => Set<Certificate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -97,6 +103,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<Invoice>(modelBuilder);
         ApplySoftDeleteFilter<InvoiceLineItem>(modelBuilder);
         ApplySoftDeleteFilter<PaymentRecord>(modelBuilder);
+        ApplySoftDeleteFilter<InvoiceDiscountChange>(modelBuilder);
+        ApplySoftDeleteFilter<CreditNote>(modelBuilder);
+        ApplySoftDeleteFilter<InvoiceVoidChange>(modelBuilder);
+        ApplySoftDeleteFilter<OnlinePaymentIntent>(modelBuilder);
+        ApplySoftDeleteFilter<AuditLog>(modelBuilder);
+        ApplySoftDeleteFilter<Certificate>(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
     }

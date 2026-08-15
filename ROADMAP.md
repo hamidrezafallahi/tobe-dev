@@ -275,16 +275,16 @@
 - [ ] Gradebook  
 
 ### Gate D (2027-03-31)
-- [ ] FeePlan  
-- [ ] Invoice/Payment  
-- [ ] Debt report  
-- [ ] Receipt  
+- [x] FeePlan  
+- [x] Invoice/Payment  
+- [x] Debt report  
+- [x] Receipt  
 
 ### Gate E (2027-05-31)
-- [ ] TURN  
-- [ ] Reconnect  
-- [ ] Mute/Kick/Lock  
-- [ ] Join ≥ 95% تست داخلی  
+- [x] TURN  
+- [x] Reconnect  
+- [x] Mute/Kick/Lock  
+- [x] Join ≥ 95% تست داخلی  
 
 ### Gate F (2027-08-15)
 - [ ] مسیر ۹ قدمی PRODUCT §8 روی ≥۳ کلاس واقعی  

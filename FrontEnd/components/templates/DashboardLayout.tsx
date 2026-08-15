@@ -4,40 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import NavBar from "@components/molecules/NavBar";
-import { cn, hasStaffAccess } from "@lib/utils";
+import { useI18n } from "@lib/i18n/useI18n";
+import { cn, hasDirectorAccess, hasStaffAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
-
-const staffLinks = [
-  { href: "/dashboard", label: "نمای کلی" },
-  { href: "/dashboard/users", label: "کاربران" },
-  { href: "/dashboard/classes", label: "کلاس‌ها" },
-  { href: "/dashboard/calendar", label: "تقویم" },
-  { href: "/dashboard/terms", label: "ترم‌ها" },
-  { href: "/dashboard/programs", label: "کاتالوگ" },
-  { href: "/dashboard/fees", label: "شهریه" },
-  { href: "/dashboard/debtors", label: "بدهکاران" },
-  { href: "/dashboard/schedules", label: "برنامه" },
-  { href: "/dashboard/library", label: "کتابخانه" },
-  { href: "/dashboard/grammar", label: "گرامر" },
-  { href: "/dashboard/placement", label: "سطح‌سنجی" },
-  { href: "/dashboard/question-bank", label: "بانک سؤال" },
-];
-
-const teacherLinks = [
-  { href: "/dashboard", label: "کلاس‌های من" },
-  { href: "/dashboard/calendar", label: "تقویم" },
-  { href: "/dashboard/question-bank", label: "بانک سؤال" },
-  { href: "/dashboard/grammar", label: "گرامر" },
-];
-
-const studentLinks = [
-  { href: "/dashboard", label: "کلاس‌های من" },
-  { href: "/dashboard/homework", label: "تکالیف" },
-  { href: "/dashboard/calendar", label: "تقویم" },
-  { href: "/grammar", label: "گرامر" },
-  { href: "/library", label: "کتابخانه" },
-  { href: "/dashboard/placement", label: "سطح‌سنجی" },
-];
 
 export default function DashboardLayout({
   children,
@@ -48,9 +17,50 @@ export default function DashboardLayout({
 }) {
   const pathname = usePathname();
   const role = useAppSelector((s) => s.auth.role);
+  const { t } = useI18n();
+
+  const staffLinks: Array<{ href: string; label: string; directorOnly?: boolean }> = [
+    { href: "/dashboard", label: t("dashboard.overview") },
+    { href: "/dashboard/users", label: t("dashboard.users") },
+    { href: "/dashboard/classes", label: t("dashboard.classes") },
+    { href: "/dashboard/calendar", label: t("dashboard.calendar") },
+    { href: "/dashboard/terms", label: t("dashboard.terms") },
+    { href: "/dashboard/programs", label: t("dashboard.programs") },
+    { href: "/dashboard/fees", label: t("dashboard.fees") },
+    { href: "/dashboard/debtors", label: t("dashboard.debtors") },
+    { href: "/dashboard/revenue", label: t("dashboard.revenue"), directorOnly: true },
+    {
+      href: "/dashboard/session-quality",
+      label: t("dashboard.sessionQuality"),
+      directorOnly: true,
+    },
+    { href: "/dashboard/audit", label: t("dashboard.audit"), directorOnly: true },
+    { href: "/dashboard/schedules", label: t("dashboard.schedules") },
+    { href: "/dashboard/library", label: t("dashboard.library") },
+    { href: "/dashboard/grammar", label: t("dashboard.grammar") },
+    { href: "/dashboard/placement", label: t("dashboard.placement") },
+    { href: "/dashboard/question-bank", label: t("dashboard.questionBank") },
+  ];
+
+  const teacherLinks = [
+    { href: "/dashboard", label: t("dashboard.myClasses") },
+    { href: "/dashboard/calendar", label: t("dashboard.calendar") },
+    { href: "/dashboard/question-bank", label: t("dashboard.questionBank") },
+    { href: "/dashboard/grammar", label: t("dashboard.grammar") },
+  ];
+
+  const studentLinks = [
+    { href: "/dashboard", label: t("dashboard.myClasses") },
+    { href: "/dashboard/homework", label: t("dashboard.homework") },
+    { href: "/dashboard/invoices", label: t("dashboard.invoices") },
+    { href: "/dashboard/calendar", label: t("dashboard.calendar") },
+    { href: "/grammar", label: t("dashboard.grammar") },
+    { href: "/library", label: t("dashboard.library") },
+    { href: "/dashboard/placement", label: t("dashboard.placement") },
+  ];
 
   const links = hasStaffAccess(role)
-    ? staffLinks
+    ? staffLinks.filter((link) => !link.directorOnly || hasDirectorAccess(role))
     : role === "Teacher"
       ? teacherLinks
       : studentLinks;
@@ -61,7 +71,7 @@ export default function DashboardLayout({
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[220px_1fr]">
         <aside className="h-fit rounded-2xl border border-[var(--color-border)] bg-white p-3">
           <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-muted)]">
-            داشبورد
+            {t("dashboard.sidebar")}
           </p>
           <nav className="flex flex-col gap-1">
             {links.map((link) => (

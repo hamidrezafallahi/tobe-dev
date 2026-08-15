@@ -20,7 +20,47 @@ public class GetBillingPolicyQueryHandler(IOptions<BillingOptions> billing)
         GetBillingPolicyQuery request,
         CancellationToken cancellationToken)
         => Task.FromResult(ServiceResult<BillingPolicyDto>.Ok(
-            new BillingPolicyDto(billing.Value.ActivateOnPay)));
+            new BillingPolicyDto(
+                billing.Value.ActivateOnPay,
+                billing.Value.OnlineGatewayEnabled)));
+}
+
+public record GetMyInvoicesQuery(int CurrentUserId) : IRequest<ServiceResult<List<InvoiceDto>>>;
+
+public class GetMyInvoicesQueryHandler(IAppDbContext db)
+    : IRequestHandler<GetMyInvoicesQuery, ServiceResult<List<InvoiceDto>>>
+{
+    public async Task<ServiceResult<List<InvoiceDto>>> Handle(
+        GetMyInvoicesQuery request,
+        CancellationToken cancellationToken)
+    {
+        var user = await db.Users.Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == request.CurrentUserId, cancellationToken);
+        if (user is null)
+            return ServiceResult<List<InvoiceDto>>.NotFound("User not found.");
+        if (!user.Role.Name.Equals(RoleNames.Student, StringComparison.OrdinalIgnoreCase))
+            return ServiceResult<List<InvoiceDto>>.Forbidden("Only students can view their invoices.");
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        await InvoiceOverdueSweep.ApplyAsync(db, today, cancellationToken);
+
+        var rows = await db.Invoices
+            .Include(i => i.Student)
+            .Include(i => i.Enrollment)
+                .ThenInclude(e => e!.Class)
+            .Include(i => i.LineItems)
+            .Include(i => i.Payments)
+                .ThenInclude(p => p.ReceivedBy)
+            .Include(i => i.DiscountChanges)
+            .Include(i => i.CreditNotes)
+            .Include(i => i.VoidChanges)
+            .Where(i => i.StudentUserId == request.CurrentUserId)
+            .OrderByDescending(i => i.IssueDate)
+            .ThenByDescending(i => i.Id)
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<List<InvoiceDto>>.Ok(rows.Select(InvoiceMapper.ToDto).ToList());
+    }
 }
 
 public record GetInvoicesQuery(
@@ -49,6 +89,9 @@ public class GetInvoicesQueryHandler(IAppDbContext db)
             .Include(i => i.LineItems)
             .Include(i => i.Payments)
                 .ThenInclude(p => p.ReceivedBy)
+            .Include(i => i.DiscountChanges)
+            .Include(i => i.CreditNotes)
+            .Include(i => i.VoidChanges)
             .AsQueryable();
         if (request.EnrollmentId is > 0)
             query = query.Where(i => i.EnrollmentId == request.EnrollmentId);
@@ -170,7 +213,10 @@ public record RecordInvoicePaymentCommand(
     int CurrentUserId)
     : IRequest<ServiceResult<InvoiceDto>>;
 
-public class RecordInvoicePaymentCommandHandler(IAppDbContext db, IOptions<BillingOptions> billing)
+public class RecordInvoicePaymentCommandHandler(
+    IAppDbContext db,
+    IOptions<BillingOptions> billing,
+    IAuditLogWriter auditLog)
     : IRequestHandler<RecordInvoicePaymentCommand, ServiceResult<InvoiceDto>>
 {
     public async Task<ServiceResult<InvoiceDto>> Handle(
@@ -183,6 +229,9 @@ public class RecordInvoicePaymentCommandHandler(IAppDbContext db, IOptions<Billi
 
         if (!Enum.TryParse<PaymentMethod>(request.Method, ignoreCase: true, out var method))
             return ServiceResult<InvoiceDto>.Failed("Payment method must be Cash, Card, or Transfer.");
+
+        var beforeStatus = invoice.Status.ToString();
+        var beforeRemaining = invoice.RemainingAmount;
 
         try
         {
@@ -203,7 +252,124 @@ public class RecordInvoicePaymentCommandHandler(IAppDbContext db, IOptions<Billi
             await ActivateOnPayEnrollment.TryActivateAsync(db, invoice, request.CurrentUserId, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
+
+        await auditLog.WriteAsync(
+            AuditActions.PaymentRecorded,
+            AuditEntityTypes.Invoice,
+            invoice.Id,
+            request.CurrentUserId,
+            before: new { Status = beforeStatus, RemainingAmount = beforeRemaining },
+            after: new
+            {
+                Status = invoice.Status.ToString(),
+                RemainingAmount = invoice.RemainingAmount,
+                Amount = request.Amount,
+                Method = method.ToString(),
+                request.ReferenceCode
+            },
+            cancellationToken);
+
         var loaded = await InvoiceMapper.FindAsync(db, invoice.Id, cancellationToken);
+        return ServiceResult<InvoiceDto>.Ok(InvoiceMapper.ToDto(loaded!));
+    }
+}
+
+public record StartOnlinePaymentCommand(int InvoiceId, decimal? Amount, int CurrentUserId)
+    : IRequest<ServiceResult<StartOnlinePaymentResultDto>>;
+
+public class StartOnlinePaymentCommandHandler(IAppDbContext db, IOptions<BillingOptions> billing)
+    : IRequestHandler<StartOnlinePaymentCommand, ServiceResult<StartOnlinePaymentResultDto>>
+{
+    public async Task<ServiceResult<StartOnlinePaymentResultDto>> Handle(
+        StartOnlinePaymentCommand request,
+        CancellationToken cancellationToken)
+    {
+        if (!billing.Value.OnlineGatewayEnabled)
+            return ServiceResult<StartOnlinePaymentResultDto>.Failed("Online gateway is disabled.");
+
+        var invoice = await InvoiceMapper.FindAsync(db, request.InvoiceId, cancellationToken);
+        if (invoice is null)
+            return ServiceResult<StartOnlinePaymentResultDto>.NotFound("Invoice not found.");
+
+        var amount = request.Amount ?? invoice.RemainingAmount;
+        OnlinePaymentIntent intent;
+        try
+        {
+            intent = OnlinePaymentIntent.Start(invoice, amount, request.CurrentUserId);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<StartOnlinePaymentResultDto>.Failed(ex.Message);
+        }
+
+        db.OnlinePaymentIntents.Add(intent);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<StartOnlinePaymentResultDto>.Ok(new StartOnlinePaymentResultDto(
+            intent.Authority,
+            intent.Amount,
+            invoice.Currency,
+            intent.ExpiresAt,
+            $"/dashboard/payments/sandbox?authority={Uri.EscapeDataString(intent.Authority)}"));
+    }
+}
+
+public record VerifyOnlinePaymentCommand(string Authority, bool Success, int CurrentUserId)
+    : IRequest<ServiceResult<InvoiceDto>>;
+
+public class VerifyOnlinePaymentCommandHandler(IAppDbContext db, IOptions<BillingOptions> billing)
+    : IRequestHandler<VerifyOnlinePaymentCommand, ServiceResult<InvoiceDto>>
+{
+    public async Task<ServiceResult<InvoiceDto>> Handle(
+        VerifyOnlinePaymentCommand request,
+        CancellationToken cancellationToken)
+    {
+        if (!billing.Value.OnlineGatewayEnabled)
+            return ServiceResult<InvoiceDto>.Failed("Online gateway is disabled.");
+
+        if (string.IsNullOrWhiteSpace(request.Authority))
+            return ServiceResult<InvoiceDto>.Failed("Authority is required.");
+
+        var authority = request.Authority.Trim();
+        var intent = await db.OnlinePaymentIntents
+            .Include(i => i.Invoice)
+                .ThenInclude(inv => inv.Payments)
+            .Include(i => i.Invoice)
+                .ThenInclude(inv => inv.Enrollment)
+            .FirstOrDefaultAsync(i => i.Authority == authority, cancellationToken);
+        if (intent is null)
+            return ServiceResult<InvoiceDto>.NotFound("Online payment intent not found.");
+
+        try
+        {
+            if (!request.Success)
+            {
+                intent.MarkFailed(request.CurrentUserId);
+                await db.SaveChangesAsync(cancellationToken);
+                var failedInvoice = await InvoiceMapper.FindAsync(db, intent.InvoiceId, cancellationToken);
+                return ServiceResult<InvoiceDto>.Ok(InvoiceMapper.ToDto(failedInvoice!));
+            }
+
+            intent.EnsurePayable();
+            var invoice = intent.Invoice;
+            invoice.RecordOnlineGatewayPayment(
+                intent.Amount,
+                intent.Authority,
+                request.CurrentUserId,
+                DateTime.UtcNow,
+                request.CurrentUserId);
+            intent.MarkPaid(request.CurrentUserId);
+
+            if (billing.Value.ActivateOnPay)
+                await ActivateOnPayEnrollment.TryActivateAsync(db, invoice, request.CurrentUserId, cancellationToken);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<InvoiceDto>.Failed(ex.Message);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var loaded = await InvoiceMapper.FindAsync(db, intent.InvoiceId, cancellationToken);
         return ServiceResult<InvoiceDto>.Ok(InvoiceMapper.ToDto(loaded!));
     }
 }
@@ -262,6 +428,146 @@ public class GetPaymentReceiptPdfQueryHandler(IAppDbContext db, IReceiptPdfGener
     }
 }
 
+public record GetTermRevenueQuery(int TermId, DateOnly? From, DateOnly? To)
+    : IRequest<ServiceResult<TermRevenueReportDto>>;
+
+public class GetTermRevenueQueryHandler(IAppDbContext db)
+    : IRequestHandler<GetTermRevenueQuery, ServiceResult<TermRevenueReportDto>>
+{
+    public async Task<ServiceResult<TermRevenueReportDto>> Handle(
+        GetTermRevenueQuery request,
+        CancellationToken cancellationToken)
+    {
+        if (request.TermId <= 0)
+            return ServiceResult<TermRevenueReportDto>.Failed("Term is required.");
+
+        var term = await db.AcademicTerms
+            .FirstOrDefaultAsync(t => t.Id == request.TermId, cancellationToken);
+        if (term is null)
+            return ServiceResult<TermRevenueReportDto>.NotFound("Term not found.");
+
+        var from = request.From ?? term.StartDate;
+        var to = request.To ?? term.EndDate;
+        if (to < from)
+            return ServiceResult<TermRevenueReportDto>.Failed("To date cannot be before from date.");
+
+        // Inclusive calendar-day range in UTC (PaidAt / IssuedAt stored as UTC).
+        var fromUtc = DateTime.SpecifyKind(from.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+        var toExclusiveUtc = DateTime.SpecifyKind(to.AddDays(1).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+
+        var payments = await db.PaymentRecords
+            .Include(p => p.Invoice)
+                .ThenInclude(i => i.Enrollment)
+                    .ThenInclude(e => e!.Class)
+            .Where(p =>
+                p.Invoice.Enrollment != null
+                && p.Invoice.Enrollment.Class.TermId == term.Id
+                && p.PaidAt >= fromUtc
+                && p.PaidAt < toExclusiveUtc)
+            .ToListAsync(cancellationToken);
+
+        var creditNotes = await db.CreditNotes
+            .Include(c => c.Invoice)
+                .ThenInclude(i => i.Enrollment)
+                    .ThenInclude(e => e!.Class)
+            .Where(c =>
+                c.Invoice.Enrollment != null
+                && c.Invoice.Enrollment.Class.TermId == term.Id
+                && c.IssuedAt >= fromUtc
+                && c.IssuedAt < toExclusiveUtc)
+            .ToListAsync(cancellationToken);
+
+        var paidTotal = payments.Sum(p => p.Amount);
+        var creditTotal = creditNotes.Sum(c => c.Amount);
+        var byMethod = payments
+            .GroupBy(p => p.Method.ToString())
+            .OrderBy(g => g.Key)
+            .Select(g => new TermRevenueMethodBreakdownDto(g.Key, g.Sum(p => p.Amount), g.Count()))
+            .ToList();
+
+        var currency = payments
+            .Select(p => p.Invoice.Currency)
+            .FirstOrDefault(c => !string.IsNullOrWhiteSpace(c))
+            ?? FeePlan.DefaultCurrency;
+
+        return ServiceResult<TermRevenueReportDto>.Ok(new TermRevenueReportDto(
+            term.Id,
+            term.Name,
+            term.Code,
+            from,
+            to,
+            currency,
+            paidTotal,
+            payments.Count,
+            creditTotal,
+            creditNotes.Count,
+            paidTotal - creditTotal,
+            byMethod));
+    }
+}
+
+public record ApplyInvoiceDiscountCommand(
+    int InvoiceId,
+    decimal DiscountAmount,
+    string? Reason,
+    int CurrentUserId)
+    : IRequest<ServiceResult<InvoiceDto>>;
+
+public class ApplyInvoiceDiscountCommandHandler(IAppDbContext db)
+    : IRequestHandler<ApplyInvoiceDiscountCommand, ServiceResult<InvoiceDto>>
+{
+    public async Task<ServiceResult<InvoiceDto>> Handle(
+        ApplyInvoiceDiscountCommand request,
+        CancellationToken cancellationToken)
+    {
+        var invoice = await InvoiceMapper.FindAsync(db, request.InvoiceId, cancellationToken);
+        if (invoice is null)
+            return ServiceResult<InvoiceDto>.NotFound("Invoice not found.");
+
+        try
+        {
+            invoice.ApplyDiscount(request.DiscountAmount, request.Reason, request.CurrentUserId);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<InvoiceDto>.Failed(ex.Message);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var loaded = await InvoiceMapper.FindAsync(db, invoice.Id, cancellationToken);
+        return ServiceResult<InvoiceDto>.Ok(InvoiceMapper.ToDto(loaded!));
+    }
+}
+
+public record VoidInvoiceCommand(int InvoiceId, string Reason, int CurrentUserId)
+    : IRequest<ServiceResult<InvoiceDto>>;
+
+public class VoidInvoiceCommandHandler(IAppDbContext db)
+    : IRequestHandler<VoidInvoiceCommand, ServiceResult<InvoiceDto>>
+{
+    public async Task<ServiceResult<InvoiceDto>> Handle(
+        VoidInvoiceCommand request,
+        CancellationToken cancellationToken)
+    {
+        var invoice = await InvoiceMapper.FindAsync(db, request.InvoiceId, cancellationToken);
+        if (invoice is null)
+            return ServiceResult<InvoiceDto>.NotFound("Invoice not found.");
+
+        try
+        {
+            invoice.Void(request.Reason, request.CurrentUserId);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<InvoiceDto>.Failed(ex.Message);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var loaded = await InvoiceMapper.FindAsync(db, invoice.Id, cancellationToken);
+        return ServiceResult<InvoiceDto>.Ok(InvoiceMapper.ToDto(loaded!));
+    }
+}
+
 public record GetInvoicePdfQuery(int InvoiceId) : IRequest<ServiceResult<InvoicePdfFileDto>>;
 
 public class GetInvoicePdfQueryHandler(IAppDbContext db, IInvoicePdfGenerator pdf)
@@ -313,6 +619,9 @@ internal static class InvoiceMapper
             .Include(i => i.LineItems)
             .Include(i => i.Payments)
                 .ThenInclude(p => p.ReceivedBy)
+            .Include(i => i.DiscountChanges)
+            .Include(i => i.CreditNotes)
+            .Include(i => i.VoidChanges)
             .FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
 
     public static InvoiceDto ToDto(Invoice invoice)
@@ -342,6 +651,38 @@ internal static class InvoiceMapper
                 p.ReceivedByUserId,
                 p.ReceivedBy?.FullName ?? ""))
             .ToList();
+        var discounts = invoice.DiscountChanges
+            .OrderBy(c => c.ChangedAt)
+            .ThenBy(c => c.Id)
+            .Select(c => new InvoiceDiscountChangeDto(
+                c.Id,
+                c.FromAmount,
+                c.ToAmount,
+                c.Reason,
+                c.ChangedAt,
+                c.CreatedBy))
+            .ToList();
+        var creditNotes = invoice.CreditNotes
+            .OrderBy(c => c.IssuedAt)
+            .ThenBy(c => c.Id)
+            .Select(c => new CreditNoteDto(
+                c.Id,
+                c.Amount,
+                c.Reason,
+                c.IssuedAt,
+                c.CreatedBy))
+            .ToList();
+        var voids = invoice.VoidChanges
+            .OrderBy(c => c.ChangedAt)
+            .ThenBy(c => c.Id)
+            .Select(c => new InvoiceVoidChangeDto(
+                c.Id,
+                c.FromStatus.ToString(),
+                c.Reason,
+                c.CreditNoteId,
+                c.ChangedAt,
+                c.CreatedBy))
+            .ToList();
         return new InvoiceDto(
             invoice.Id,
             invoice.StudentUserId,
@@ -360,6 +701,9 @@ internal static class InvoiceMapper
             invoice.RemainingAmount,
             invoice.Currency,
             lines,
-            payments);
+            payments,
+            discounts,
+            creditNotes,
+            voids);
     }
 }

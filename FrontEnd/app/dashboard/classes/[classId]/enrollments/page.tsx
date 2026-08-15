@@ -20,9 +20,10 @@ import {
   type WaitlistEntryItem,
   type WaitlistStatus,
 } from "@models/index";
-import { useCUDDataMutation, useGetData } from "@services/apiService";
-import { hasStaffAccess } from "@lib/utils";
 import { browserApiBaseUrl } from "@lib/api";
+import { formatJalaliDate } from "@lib/jalali";
+import { hasStaffAccess } from "@lib/utils";
+import { useCUDDataMutation, useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
 type StudentOption = {
@@ -128,7 +129,10 @@ export default function ClassEnrollmentsPage() {
     id: `${classId}-invoices`,
     skip: !classId || !canMutate,
   });
-  const { data: billingPolicyData } = useGetData<{ activateOnPay: boolean }>({
+  const { data: billingPolicyData } = useGetData<{
+    activateOnPay: boolean;
+    onlineGatewayEnabled: boolean;
+  }>({
     url: "Invoices/billing-policy",
     id: "billing-policy",
     skip: !canMutate,
@@ -156,6 +160,15 @@ export default function ClassEnrollmentsPage() {
   const [payRefByInvoice, setPayRefByInvoice] = useState<Record<number, string>>(
     {}
   );
+  const [discountAmountByInvoice, setDiscountAmountByInvoice] = useState<
+    Record<number, string>
+  >({});
+  const [discountReasonByInvoice, setDiscountReasonByInvoice] = useState<
+    Record<number, string>
+  >({});
+  const [voidReasonByInvoice, setVoidReasonByInvoice] = useState<
+    Record<number, string>
+  >({});
 
   const cls = classData?.data;
   const enrollments = Array.isArray(enrollmentsData?.data)
@@ -164,10 +177,19 @@ export default function ClassEnrollmentsPage() {
   const waitlist = Array.isArray(waitlistData?.data) ? waitlistData.data : [];
   const invoices = Array.isArray(invoicesData?.data) ? invoicesData.data : [];
   const activateOnPay = !!billingPolicyData?.data?.activateOnPay;
+  const onlineGatewayEnabled = !!billingPolicyData?.data?.onlineGatewayEnabled;
   const invoiceByEnrollment = useMemo(() => {
     const map = new Map<number, InvoiceItem>();
-    for (const invoice of invoices) {
-      if (invoice.enrollmentId != null)
+    const sorted = [...invoices].sort((a, b) => b.id - a.id);
+    for (const invoice of sorted) {
+      if (invoice.enrollmentId == null) continue;
+      const existing = map.get(invoice.enrollmentId);
+      if (!existing) {
+        map.set(invoice.enrollmentId, invoice);
+        continue;
+      }
+      // Prefer non-void open invoice over a voided one.
+      if (existing.status === "Void" && invoice.status !== "Void")
         map.set(invoice.enrollmentId, invoice);
     }
     return map;
@@ -403,6 +425,105 @@ export default function ClassEnrollmentsPage() {
     }
   }
 
+  async function onApplyDiscount(invoice: InvoiceItem) {
+    const amount = Number(
+      discountAmountByInvoice[invoice.id] ?? String(invoice.discountAmount ?? 0)
+    );
+    if (!Number.isFinite(amount) || amount < 0) {
+      setMessage("مبلغ تخفیف نمی‌تواند منفی باشد.");
+      return;
+    }
+    setMessage("");
+    setBusyId(`${invoice.id}-discount`);
+    try {
+      const result = await cud({
+        url: `Invoices/${invoice.id}/discount`,
+        method: "PUT",
+        body: {
+          discountAmount: amount,
+          reason: discountReasonByInvoice[invoice.id] || null,
+        },
+        id: classId,
+      });
+      if ("data" in result && result.data?.isSuccess) {
+        setMessage("تخفیف ثبت شد");
+        setDiscountReasonByInvoice((prev) => {
+          const next = { ...prev };
+          delete next[invoice.id];
+          return next;
+        });
+        await refetchInvoices();
+      } else {
+        const err = "data" in result ? result.data?.error : null;
+        setMessage(err || "ثبت تخفیف ناموفق بود");
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function onVoidInvoice(invoice: InvoiceItem) {
+    const reason = (voidReasonByInvoice[invoice.id] ?? "").trim();
+    if (!reason) {
+      setMessage("دلیل ابطال الزامی است.");
+      return;
+    }
+    setMessage("");
+    setBusyId(`${invoice.id}-void`);
+    try {
+      const result = await cud({
+        url: `Invoices/${invoice.id}/void`,
+        method: "POST",
+        body: { reason },
+        id: classId,
+      });
+      if ("data" in result && result.data?.isSuccess) {
+        setMessage(
+          (invoice.paidAmount ?? 0) > 0
+            ? "فاکتور باطل شد و credit note ثبت شد"
+            : "فاکتور باطل شد"
+        );
+        setVoidReasonByInvoice((prev) => {
+          const next = { ...prev };
+          delete next[invoice.id];
+          return next;
+        });
+        await refetchInvoices();
+      } else {
+        const err = "data" in result ? result.data?.error : null;
+        setMessage(err || "ابطال فاکتور ناموفق بود");
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function onStartGateway(invoice: InvoiceItem) {
+    setMessage("");
+    setBusyId(`${invoice.id}-gateway`);
+    try {
+      const result = await cud({
+        url: `Invoices/${invoice.id}/gateway/start`,
+        method: "POST",
+        body: {},
+        id: classId,
+      });
+      if ("data" in result && result.data?.isSuccess && result.data.data) {
+        const path = (result.data.data as { sandboxPath?: string }).sandboxPath;
+        if (path) {
+          window.location.href = path;
+          return;
+        }
+        setMessage("مسیر sandbox برنگشت.");
+      } else {
+        const err = "data" in result ? result.data?.error : null;
+        setMessage(err || "شروع درگاه ناموفق بود");
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function downloadReceipt(invoiceId: number, paymentId: number) {
     setMessage("");
     setBusyId(`${paymentId}-receipt`);
@@ -591,15 +712,24 @@ export default function ClassEnrollmentsPage() {
       ) : (
         <div className="space-y-2">
           {enrollments.map((row) => {
-            const invoice = invoiceByEnrollment.get(row.id);
+            const mapped = invoiceByEnrollment.get(row.id);
+            const invoice =
+              mapped && mapped.status !== "Void" ? mapped : undefined;
+            const voidedOnly =
+              !!mapped && mapped.status === "Void" && !invoice;
             const canIssue =
-              !invoice &&
+              (!mapped || mapped.status === "Void") &&
               (row.status === "Active" || row.status === "PendingPayment");
             const canPay =
               !!invoice &&
               (invoice.status === "Issued" ||
                 invoice.status === "PartiallyPaid" ||
                 invoice.status === "Overdue");
+            const canDiscount = canPay;
+            const canVoid =
+              !!invoice &&
+              invoice.status !== "Void" &&
+              invoice.status !== "Draft";
             const remaining =
               invoice?.remainingAmount ??
               (invoice ? invoice.netAmount - (invoice.paidAmount ?? 0) : 0);
@@ -615,11 +745,17 @@ export default function ClassEnrollmentsPage() {
                   {row.notes ? ` · ${row.notes}` : ""}
                   {invoice
                     ? ` · فاکتور ${invoiceStatusLabel(String(invoice.status))} ${formatIrr(invoice.netAmount)}${
+                        invoice.discountAmount > 0
+                          ? ` (تخفیف ${formatIrr(invoice.discountAmount)})`
+                          : ""
+                      } · صدور ${formatJalaliDate(invoice.issueDate)} · سررسید ${formatJalaliDate(invoice.dueDate)}${
                         invoice.status === "Paid"
                           ? ""
                           : ` · مانده ${formatIrr(remaining)}`
                       }`
-                    : ""}
+                    : voidedOnly
+                      ? " · فاکتور باطل‌شده"
+                      : ""}
                 </p>
                 {canMutate && invoice?.payments && invoice.payments.length > 0 ? (
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -661,6 +797,69 @@ export default function ClassEnrollmentsPage() {
                     >
                       صدور فاکتور
                     </Button>
+                  ) : null}
+                  {canDiscount && invoice ? (
+                    <>
+                      <input
+                        className="w-28 rounded-lg border border-[var(--color-border)] bg-white px-2 py-1.5 text-sm"
+                        type="number"
+                        min={0}
+                        step="1"
+                        placeholder="تخفیف"
+                        value={
+                          discountAmountByInvoice[invoice.id] ??
+                          String(invoice.discountAmount ?? 0)
+                        }
+                        onChange={(e) =>
+                          setDiscountAmountByInvoice((prev) => ({
+                            ...prev,
+                            [invoice.id]: e.target.value,
+                          }))
+                        }
+                      />
+                      <input
+                        className="w-32 rounded-lg border border-[var(--color-border)] bg-white px-2 py-1.5 text-sm"
+                        placeholder="دلیل تخفیف"
+                        value={discountReasonByInvoice[invoice.id] ?? ""}
+                        onChange={(e) =>
+                          setDiscountReasonByInvoice((prev) => ({
+                            ...prev,
+                            [invoice.id]: e.target.value,
+                          }))
+                        }
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busyId === `${invoice.id}-discount`}
+                        onClick={() => void onApplyDiscount(invoice)}
+                      >
+                        ثبت تخفیف
+                      </Button>
+                    </>
+                  ) : null}
+                  {canVoid && invoice ? (
+                    <>
+                      <input
+                        className="w-36 rounded-lg border border-[var(--color-border)] bg-white px-2 py-1.5 text-sm"
+                        placeholder="دلیل ابطال"
+                        value={voidReasonByInvoice[invoice.id] ?? ""}
+                        onChange={(e) =>
+                          setVoidReasonByInvoice((prev) => ({
+                            ...prev,
+                            [invoice.id]: e.target.value,
+                          }))
+                        }
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busyId === `${invoice.id}-void`}
+                        onClick={() => void onVoidInvoice(invoice)}
+                      >
+                        ابطال فاکتور
+                      </Button>
+                    </>
                   ) : null}
                   {canPay && invoice ? (
                     <>
@@ -715,6 +914,16 @@ export default function ClassEnrollmentsPage() {
                       >
                         ثبت رسید
                       </Button>
+                      {onlineGatewayEnabled ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busyId === `${invoice.id}-gateway`}
+                          onClick={() => void onStartGateway(invoice)}
+                        >
+                          پرداخت آنلاین (sandbox)
+                        </Button>
+                      ) : null}
                     </>
                   ) : null}
                   {actionsFor(row.status).map((action) => (

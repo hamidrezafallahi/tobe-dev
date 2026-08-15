@@ -12,6 +12,13 @@ function VideoTile({
   isLocal,
   micOff,
   camOff,
+  linkState,
+  canModerate,
+  onMute,
+  onAllowMic,
+  onKick,
+  handRaised,
+  onAcknowledgeHand,
 }: {
   stream?: MediaStream;
   label: string;
@@ -20,6 +27,13 @@ function VideoTile({
   isLocal?: boolean;
   micOff?: boolean;
   camOff?: boolean;
+  linkState?: RemotePeer["linkState"];
+  canModerate?: boolean;
+  onMute?: () => void;
+  onAllowMic?: () => void;
+  onKick?: () => void;
+  handRaised?: boolean;
+  onAcknowledgeHand?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -35,14 +49,21 @@ function VideoTile({
     }
   }, [stream]);
 
-  const showAvatar = camOff || !stream || stream.getVideoTracks().every((t) => !t.enabled);
+  const showAvatar =
+    camOff || !stream || stream.getVideoTracks().every((t) => !t.enabled);
+  const recovering = linkState === "reconnecting";
+  const linkFailed = linkState === "failed";
 
   return (
     <div className="group relative aspect-video overflow-hidden rounded-2xl bg-[#1a1a1a] shadow-lg ring-1 ring-white/10">
       <video
         ref={videoRef}
         className={`h-full w-full object-cover ${mirrored ? "scale-x-[-1]" : ""} ${
-          showAvatar ? "opacity-0" : "opacity-100"
+          showAvatar
+            ? "opacity-0"
+            : recovering || linkFailed
+              ? "opacity-60"
+              : "opacity-100"
         }`}
         autoPlay
         playsInline
@@ -53,6 +74,61 @@ function VideoTile({
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-teal-600/90 text-xl font-semibold text-white shadow-xl">
             {(label || "?").trim().charAt(0).toUpperCase()}
           </div>
+        </div>
+      ) : null}
+      {recovering || linkFailed ? (
+        <div className="absolute inset-x-0 top-0 bg-amber-600/85 px-2 py-1 text-center text-[11px] font-medium text-white">
+          {linkFailed ? "اتصال AV قطع شد" : "در حال بازیابی AV…"}
+        </div>
+      ) : null}
+      {handRaised ? (
+        <div className="absolute start-2 top-2 z-10 rounded-full bg-amber-500 px-2 py-1 text-[11px] font-semibold text-slate-950 shadow">
+          دست
+        </div>
+      ) : null}
+      {canModerate && !isLocal ? (
+        <div className="absolute end-2 top-2 z-10 flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100">
+          {handRaised ? (
+            <button
+              type="button"
+              title="تأیید دست"
+              aria-label="تأیید دست"
+              onClick={onAcknowledgeHand}
+              className="rounded-full bg-amber-500/95 px-2 py-1 text-[10px] font-medium text-slate-950 shadow"
+            >
+              تأیید
+            </button>
+          ) : null}
+          {micOff ? (
+            <button
+              type="button"
+              title="اجازه میکروفون"
+              aria-label="اجازه میکروفون"
+              onClick={onAllowMic}
+              className="rounded-full bg-emerald-600/95 px-2 py-1 text-[10px] font-medium text-white shadow"
+            >
+              آن‌میوت
+            </button>
+          ) : (
+            <button
+              type="button"
+              title="میوت این نفر"
+              aria-label="میوت این نفر"
+              onClick={onMute}
+              className="rounded-full bg-red-600/95 px-2 py-1 text-[10px] font-medium text-white shadow"
+            >
+              میوت
+            </button>
+          )}
+          <button
+            type="button"
+            title="اخراج از کلاس"
+            aria-label="اخراج از کلاس"
+            onClick={onKick}
+            className="rounded-full bg-slate-800/95 px-2 py-1 text-[10px] font-medium text-white shadow ring-1 ring-white/20"
+          >
+            اخراج
+          </button>
         </div>
       ) : null}
       <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 py-2">
@@ -78,12 +154,26 @@ export default function VideoGrid({
   localLabel,
   localMicOn,
   localCamOn,
+  canModerate,
+  onMutePeer,
+  onAllowPeerMic,
+  onKickPeer,
+  onAcknowledgeHand,
+  handRaisedByUserId,
+  localHandRaised,
 }: {
   localStream: MediaStream | null;
   remotes: RemotePeer[];
   localLabel: string;
   localMicOn: boolean;
   localCamOn: boolean;
+  canModerate?: boolean;
+  onMutePeer?: (userId: number) => void;
+  onAllowPeerMic?: (userId: number) => void;
+  onKickPeer?: (userId: number) => void;
+  onAcknowledgeHand?: (userId: number) => void;
+  handRaisedByUserId?: Record<number, boolean>;
+  localHandRaised?: boolean;
 }) {
   const count = remotes.length + 1;
   const gridClass = useMemo(() => {
@@ -104,6 +194,7 @@ export default function VideoGrid({
         isLocal
         micOff={!localMicOn}
         camOff={!localCamOn}
+        handRaised={localHandRaised}
       />
       {remotes.map((r) => (
         <VideoTile
@@ -113,6 +204,13 @@ export default function VideoGrid({
           muted={false}
           micOff={!r.audioEnabled}
           camOff={!r.videoEnabled}
+          linkState={r.linkState}
+          canModerate={canModerate}
+          onMute={() => onMutePeer?.(r.userId)}
+          onAllowMic={() => onAllowPeerMic?.(r.userId)}
+          onKick={() => onKickPeer?.(r.userId)}
+          handRaised={Boolean(handRaisedByUserId?.[r.userId])}
+          onAcknowledgeHand={() => onAcknowledgeHand?.(r.userId)}
         />
       ))}
     </div>

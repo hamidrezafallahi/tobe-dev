@@ -33,7 +33,11 @@ docker compose -f docker-compose.dev.yml up -d --build
 ## Classroom core
 Live sessions via REST + SignalR hub `/hubs/classroom` (capacity 10), WebRTC mesh AV, chat, whiteboard, shared library media.
 
-TURN (coturn) is in `docker-compose.dev.yml` on UDP/TCP `3478`. Browsers get ICE servers from `GET /api/LiveSessions/ice-servers`. For staging set `TURN_EXTERNAL_IP` to the public host IP.
+TURN (coturn):
+- **Dev:** `docker-compose.dev.yml` on UDP/TCP `3478` (`TURN_EXTERNAL_IP=127.0.0.1`)
+- **Prod/staging:** `deploy/coturn/docker-compose.yml` + **[TURN.md](./TURN.md)** (P069 — firewall, env, two-network NAT checklist)
+
+Browsers get ICE servers from `GET /api/LiveSessions/ice-servers`.
 
 ### Classroom smoke (P009)
 From `FrontEnd/` with API already running:
@@ -64,3 +68,7 @@ dotnet test BackEnd/LanguageInstitute.sln
 | [GATE_A.md](./GATE_A.md) | چک‌لیست Gate A (W0) |
 | [GATE_B.md](./GATE_B.md) | چک‌لیست Gate B (W1 — enroll/attend بدون اکسل) |
 | [GATE_C.md](./GATE_C.md) | چک‌لیست Gate C (W2 — ماژول+تکلیف+آزمون+کارنامه) |
+| [GATE_D.md](./GATE_D.md) | چک‌لیست Gate D (W3 — وصول دستی ترم پایلوت) |
+| [FIELD_P083.md](./FIELD_P083.md) | P083 — ۲۰ جلسهٔ داخلی + چک‌لیست شبکه / گزارش Join |
+| [GATE_E.md](./GATE_E.md) | چک‌لیست Gate E (W4 — Join ≥95% + mute/kick) |
+| [TURN.md](./TURN.md) | TURN prod/staging + تست NAT دو شبکه (P069) |

@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import Badge from "@components/atoms/Badge";
 import PublicLayout from "@components/templates/PublicLayout";
+import { useI18n } from "@lib/i18n/useI18n";
 import type { GrammarItem } from "@models/index";
 import { useGetData } from "@services/apiService";
 
@@ -25,6 +26,7 @@ const fallback: GrammarItem[] = [
 ];
 
 export default function GrammarListPage() {
+  const { t } = useI18n();
   const { data, isError } = useGetData<GrammarItem[]>({ url: "Grammar" });
   const items =
     Array.isArray(data?.data) && data.data.length > 0 ? data.data : fallback;
@@ -33,11 +35,11 @@ export default function GrammarListPage() {
     <PublicLayout>
       <div className="mx-auto max-w-6xl px-4 py-10">
         <h1 className="mb-2 font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--color-navy)]">
-          گرامر
+          {t("public.grammarTitle")}
         </h1>
         <p className="mb-6 text-sm text-[var(--color-ink-muted)]">
-          درس‌های گرامر قابل مطالعه و دانلود
-          {isError ? " · نمونه محلی" : ""}
+          {t("public.grammarSub")}
+          {isError ? ` · ${t("public.grammarSample")}` : ""}
         </p>
         <div className="grid gap-4 md:grid-cols-2">
           {items.map((item) => (

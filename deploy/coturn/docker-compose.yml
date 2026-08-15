@@ -1,0 +1,50 @@
+# =============================================================================
+# Production TURN (coturn) — P069
+# =============================================================================
+# Standalone overlay for VPS / languageInstitute-prod.
+#
+#   cp ../../.env.example .env   # or set env in shell
+#   # REQUIRED: TURN_EXTERNAL_IP = public IPv4 of this host
+#   # REQUIRED: strong TURN_USERNAME / TURN_CREDENTIAL (not instituteTurnDev)
+#   docker compose -f docker-compose.yml up -d
+#
+# Firewall: allow TCP+UDP 3478 and UDP 49160-49200 from the internet.
+# Backend: WebRtc__Turn__Urls=turn:<public-ip>:3478 (+ matching user/credential).
+# Full checklist: ../../TURN.md
+# =============================================================================
+
+services:
+  coturn:
+    image: coturn/coturn:4.6
+    container_name: institute-coturn
+    restart: unless-stopped
+    environment:
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:?Set TURN_EXTERNAL_IP to the VPS public IPv4}
+      TURN_USERNAME: ${TURN_USERNAME:?Set TURN_USERNAME}
+      TURN_CREDENTIAL: ${TURN_CREDENTIAL:?Set TURN_CREDENTIAL}
+      TURN_REALM: ${TURN_REALM:-institute.local}
+    command:
+      - "--log-file=stdout"
+      - "--listening-port=3478"
+      - "--fingerprint"
+      - "--lt-cred-mech"
+      - "--user=${TURN_USERNAME}:${TURN_CREDENTIAL}"
+      - "--realm=${TURN_REALM:-institute.local}"
+      - "--no-tls"
+      - "--no-dtls"
+      - "--no-cli"
+      - "--min-port=49160"
+      - "--max-port=49200"
+      - "--listening-ip=0.0.0.0"
+      - "--external-ip=${TURN_EXTERNAL_IP}"
+      - "--verbose"
+    ports:
+      - "3478:3478"
+      - "3478:3478/udp"
+      - "49160-49200:49160-49200/udp"
+    networks:
+      - turn-net
+
+networks:
+  turn-net:
+    driver: bridge

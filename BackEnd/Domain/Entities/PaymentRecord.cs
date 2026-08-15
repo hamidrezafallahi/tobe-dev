@@ -54,4 +54,37 @@ public class PaymentRecord : BaseEntity
         row.MarkCreated(currentUserId);
         return row;
     }
+
+    internal static PaymentRecord CreateOnlineGateway(
+        decimal amount,
+        string authority,
+        int receivedByUserId,
+        DateTime paidAt,
+        int? currentUserId)
+    {
+        if (amount <= 0)
+            throw new DomainException("Payment amount must be greater than zero.");
+        if (receivedByUserId <= 0)
+            throw new DomainException("Received-by user is required.");
+        if (string.IsNullOrWhiteSpace(authority))
+            throw new DomainException("Gateway authority is required.");
+
+        var auth = authority.Trim();
+        if (auth.Length > 100)
+            throw new DomainException("Gateway authority is too long.");
+
+        var row = new PaymentRecord
+        {
+            Amount = decimal.Round(amount, 2, MidpointRounding.AwayFromZero),
+            Method = PaymentMethod.OnlineGateway,
+            ReceivedByUserId = receivedByUserId,
+            GatewayAuthority = auth,
+            ReferenceCode = auth.Length <= ReferenceMaxLength ? auth : auth[..ReferenceMaxLength],
+            PaidAt = paidAt.Kind == DateTimeKind.Unspecified
+                ? DateTime.SpecifyKind(paidAt, DateTimeKind.Utc)
+                : paidAt.ToUniversalTime()
+        };
+        row.MarkCreated(currentUserId);
+        return row;
+    }
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import Button from "@components/atoms/Button";
 import Input from "@components/atoms/Input";
+import { useI18n } from "@lib/i18n/useI18n";
 import type { UserRole } from "@models/index";
 import { setSession } from "@store/authSlice";
 import { useAppDispatch } from "@store/index";
@@ -12,6 +13,7 @@ import { useAppDispatch } from "@store/index";
 export default function LoginForm() {
   const router = useRouter();
   const dispatch = useAppDispatch();
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -30,7 +32,7 @@ export default function LoginForm() {
       });
       const data = await res.json();
       if (!res.ok || !data.isSuccess) {
-        setError(data.error || data.message || "ورود ناموفق بود");
+        setError(data.error || data.message || t("auth.failed"));
         return;
       }
       const role = (data.data?.role as UserRole) || "Student";
@@ -39,7 +41,9 @@ export default function LoginForm() {
           role,
           user: {
             id: String(data.data?.userId || ""),
-            fullName: String(data.data?.fullName || email.split("@")[0] || "کاربر"),
+            fullName: String(
+              data.data?.fullName || email.split("@")[0] || t("auth.userFallback")
+            ),
             email: String(data.data?.email || email),
             role,
           },
@@ -47,7 +51,7 @@ export default function LoginForm() {
       );
       router.push(data.data?.mustChangePassword ? "/account/password" : "/dashboard");
     } catch {
-      setError("خطا در ارتباط با سرور");
+      setError(t("auth.networkError"));
     } finally {
       setLoading(false);
     }
@@ -60,14 +64,14 @@ export default function LoginForm() {
     >
       <div>
         <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--color-navy)]">
-          ورود به سامانه
+          {t("auth.title")}
         </h1>
         <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
-          با حساب مؤسسه وارد شوید
+          {t("auth.subtitle")}
         </p>
       </div>
       <Input
-        label="ایمیل"
+        label={t("auth.email")}
         type="email"
         name="email"
         autoComplete="username"
@@ -76,7 +80,7 @@ export default function LoginForm() {
         required
       />
       <Input
-        label="رمز عبور"
+        label={t("auth.password")}
         type="password"
         name="password"
         autoComplete="current-password"
@@ -88,7 +92,7 @@ export default function LoginForm() {
         <p className="text-sm text-[var(--color-danger)]">{error}</p>
       ) : null}
       <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? "در حال ورود…" : "ورود"}
+        {loading ? t("auth.submitting") : t("auth.submit")}
       </Button>
     </form>
   );

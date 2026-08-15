@@ -2,24 +2,45 @@
 
 > **وضعیت:** سند راهبری + **ممیزی واقعیت کد** (نه ادعای اتمام کار)  
 > **تاریخ سند:** 2026-08-12  
-> **تاریخ ممیزی کد:** 2026-08-13  
+> **تاریخ ممیزی کد:** 2026-08-15  
 > **مبتنی بر:** `PRODUCT.md` · `ROADMAP.md` · `DOMAIN.md` + کد `BackEnd/` و `FrontEnd/`  
 > **فرض مقیاس:** آموزشگاه کوچک / تک‌tenant / کلاس زنده ≤۱۰ / تیم ۱–۲ نفر  
 > **قانون منابع:** همیشه کمینه‌ترین گزینه‌ای که پروژه را زنده نگه می‌دارد؛ نه SFU، نه marketplace، نه AI
 
 ---
 
+## کارت وضعیت پایان‌روز — 2026-08-15 (برای فردا)
+
+| فیلد | مقدار |
+|------|--------|
+| **آخرین Done** | **P090** تاریخ شمسی Staff (ترم/فاکتور) |
+| **موج** | W0–W4 کامل + Gate A/B/C/D/E · W5 تا P090 |
+| **تست** | Backend **313 Passed** · FE build سبز · `smoke:i18n` / `smoke:jalali` OK |
+| **بدهی باز** | **P079** LiveSession↔Occurrence (عمداً عقب افتاده) |
+| **پیشنهاد فردا** | **P092** Backup/restore + runbook (P1) |
+| **جایگزین** | P091 Parent (P2) یا P079 — فقط با اولویت صریح |
+
+**امروز بسته‌شده (W5):** P085 AuditLog → P086 Attendance cert → P087 Completion cert → P088 verify → P089 i18n FA/EN → P090 شمسی Staff.
+
+**پرامپت فردا:**
+
+```
+فاز: P092 را طبق ROADMAP شروع کن. فقط همین فاز؛ بدون scope creep.
+```
+
+---
+
 ## TODO — صف ادامه کار (همین را به Agent بگو)
 
-> به‌روز شده: **2026-08-14**.  
+> به‌روز شده: **2026-08-15**.  
 > **قانون ترتیب:** `ROADMAP.md` = ترتیب اجرا و Dep · **`EXECUTION_REPORT` = فقط ثبت Done/Not started** (صف دلخواه Agent نساز).
 
-**الان کجا هستیم:** W0 **کد** بسته (`P001`–`P011` + `P009b`). W1 Done (`P013`–`P032`). W2 Done (`P033`–`P052`). **W3:** `P053`–`P060` Done. **Gate A/B/C ops** Done (automated sign-off 2026-08-14). **بعدی `P061`**.
+**الان کجا هستیم:** W0–W4 Done + Gate A/B/C/D/E + P085–**P090**. **بعدی پیشنهادی `P092`** (Backup، P1). جایگزین: `P091` (Parent، P2) یا `P079` (باز).
 
 **جملهٔ آماده برای چت بعدی:**
 
 ```
-فاز: P061 را طبق ROADMAP شروع کن. فقط همین فاز؛ بدون scope creep.
+فاز: P092 را طبق ROADMAP شروع کن. فقط همین فاز؛ بدون scope creep.
 ```
 
 | ترتیب ROADMAP | فاز | وضعیت | Dep |
@@ -52,8 +73,38 @@
 | ~~W3-6~~ | ~~P058~~ UI Staff مالی: بدهکاران | **Done** | P056 ✓ |
 | ~~W3-7~~ | ~~P059~~ Receipt PDF | **Done** | P055 ✓ |
 | ~~W3-8~~ | ~~P060~~ Invoice PDF | **Done** | P054 ✓ |
-| **بعدی** | **P061** تخفیف خطی روی Invoice با Audit | **Not started** ← بعدی | P054 ✓ |
-| ~~Ops~~ | ~~P012 Gate A · Gate B · Gate C~~ | **Done** (automated) | W0–W2 ✓ |
+| ~~W3-9~~ | ~~P061~~ تخفیف خطی روی Invoice با Audit | **Done** | P054 ✓ |
+| ~~W3-10~~ | ~~P062~~ Credit note / void امن | **Done** | P055 ✓ |
+| ~~W3-11~~ | ~~P063~~ گزارش درآمد ترم (Director) | **Done** | P056 ✓ |
+| ~~W3-12~~ | ~~P064~~ اتصال اولیهٔ درگاه آنلاین محلی (اختیاری) | **Done** | P055 ✓ |
+| ~~W3-13~~ | ~~P065~~ دانش‌آموز: مشاهدهٔ فاکتورها/وضعیت پرداخت | **Done** | P056 ✓ |
+| ~~W3-14~~ | ~~P066~~ یادآوری بدهی (in-app/email) | **Done** | P031 + P056 ✓ |
+| ~~W3-15~~ | ~~P067~~ تست‌های دامنهٔ مالی (INV-40..42) | **Done** | P055–P062 ✓ |
+| ~~W3-16~~ | ~~P068~~ Gate D: ترم پایلوت وصول دستی | **Done** | P058–P063 ✓ |
+| ~~W4-1~~ | ~~P069~~ TURN docker/prod + مستند | **Done** | P012 ✓ |
+| ~~W4-2~~ | ~~P070~~ ICE restart / reconnect UX | **Done** | P069 ✓ |
+| ~~W4-3~~ | ~~P071~~ Teacher: mute-all / mute one | **Done** | P012 ✓ |
+| ~~W4-4~~ | ~~P072~~ Teacher: kick + LockJoin | **Done** | P071 ✓ |
+| ~~W4-5~~ | ~~P073~~ Raise hand + Teacher acknowledge | **Done** | P071 ✓ |
+| ~~W4-6~~ | ~~P074~~ Waiting room ساده (اختیاری flag) | **Done** | P072 ✓ |
+| ~~W4-7~~ | ~~P075~~ Whiteboard sync پایدار + clear teacher | **Done** | P012 ✓ |
+| ~~W4-8~~ | ~~P076~~ Media share معلم از Library با state | **Done** | P075 ✓ |
+| ~~W4-9~~ | ~~P077~~ Chat moderation (delete/hide) + rate limit | **Done** | P006 ✓ |
+| ~~W4-10~~ | ~~P078~~ Session quality telemetry (packet loss proxy/logs) | **Done** | P069 ✓ |
+| ~~W4-12~~ | ~~P080~~ Breakout rooms v1 (۲ گروه) | **Done** | P071 ✓ |
+| ~~W4-13~~ | ~~P081~~ Recording metadata (شروع/پایان/مسیر) | **Done** | P079* |
+| ~~W4-14~~ | ~~P082~~ ظرفیت و وضعیت اتاق در UI شفاف | **Done** | P072 ✓ |
+| ~~W4-15~~ | ~~P083~~ تست میدانی ۲۰ جلسه / چک‌لیست شبکه | **Done** | P069–P077 ✓ |
+| ~~W4-16~~ | ~~P084~~ **Gate E** Join ≥95% + mute/kick | **Done** | P083 ✓ |
+| ~~W5-1~~ | ~~P085~~ AuditLog enroll/pay/role/grade/kick | **Done** | P068+P084 ✓ |
+| ~~W5-2~~ | ~~P086~~ Certificate Attendance | **Done** | P025+P046 ✓ |
+| ~~W5-3~~ | ~~P087~~ Certificate Completion | **Done** | P086+P042 ✓ |
+| ~~W5-4~~ | ~~P088~~ صفحهٔ تایید عمومی certificate | **Done** | P087 ✓ |
+| ~~W5-5~~ | ~~P089~~ i18n کامل FA/EN | **Done** | P010 ✓ |
+| ~~W5-6~~ | ~~P090~~ تاریخ شمسی UI عملیاتی Staff | **Done** | P089 ✓ |
+| **بعدی** | **P092** Backup/restore (P1) / **P091** Parent (P2) | **Not started** ← بعدی | P068 / P085 |
+| | **P079** اتصال LiveSession اجباری به Occurrence | **Not started** (باز) | P021 ✓ |
+| ~~Ops~~ | ~~P012 Gate A · Gate B · Gate C · Gate D · Gate E~~ | **Done** (automated) | W0–W4 ✓ |
 
 ### انجام‌شده — تکرار نکن مگر رگرسیون
 
@@ -118,15 +169,40 @@
 - [x] P058 UI Staff مالی: بدهکاران، جستجو (`GET /api/Invoices?status=Overdue&q=`؛ `/dashboard/debtors`؛ `DebtorTests` سبز)
 - [x] P059 Receipt PDF (`GET /api/Invoices/{id}/payments/{paymentId}/receipt.pdf`؛ دانلود از enrollments؛ `ReceiptPdfTests` سبز)
 - [x] P060 Invoice PDF (`GET /api/Invoices/{id}/invoice.pdf`؛ قالب آموزشگاه؛ دانلود از enrollments/بدهکاران؛ `InvoicePdfTests` سبز)
+- [x] P061 تخفیف خطی روی Invoice با Audit (`PUT /api/Invoices/{id}/discount`؛ `InvoiceDiscountChange`؛ net ≥ paid؛ `InvoiceDiscountTests` سبز)
+- [x] P062 Credit note / void امن (`POST /api/Invoices/{id}/void`؛ unpaid→Void؛ با پرداخت→CreditNote؛ بدون حذف Payment؛ `InvoiceVoidTests` سبز)
+- [x] P063 گزارش درآمد ترم Director (`GET /api/Invoices/revenue`؛ جمع Paid در بازه؛ net پس از credit note؛ `TermRevenueTests` سبز)
+- [x] P064 درگاه آنلاین محلی sandbox (`Billing:OnlineGatewayEnabled`؛ `POST .../gateway/start|verify`؛ `OnlinePaymentIntent`؛ `OnlineGatewayTests` سبز)
+- [x] P065 دانش‌آموز مشاهده فاکتور (`GET /api/Invoices/mine`؛ read-only؛ ACL مال خودش؛ `StudentInvoiceTests` سبز)
+- [x] P066 یادآوری بدهی (`invoice.debtReminder`؛ in-app + email؛ lead 7 روز؛ `InvoiceDebtReminderTests` سبز)
+- [x] P067 تست دامنه مالی INV-40..42 (`MoneyInvariantTests`؛ amount>0؛ Σ≤net؛ void+credit note؛ suite سبز)
+- [x] P068 Gate D — ترم پایلوت وصول دستی (`GATE_D.md` + `GateDIntegrationTests`؛ FeePlan→Invoice→Debt→Pay→Receipt)
+- [x] P069 TURN docker/prod + مستند (`deploy/coturn`؛ `TURN.md`؛ `TurnConfigTests`؛ NAT دو شبکه = چک‌لیست ops)
+- [x] P070 ICE restart / reconnect UX (`createOffer({ iceRestart })`؛ grace ۱.۵s؛ بنر/tile بازیابی؛ `iceRestartPolicy`)
+- [x] P071 Teacher mute-all / mute one (`MuteAll`/`SetMediaPermission`؛ UI tile؛ `MuteControlTests` سبز)
+- [x] P072 Teacher kick + LockJoin (`IsKicked` تا UnlockJoin؛ `LockJoin`؛ `KickLockTests` سبز)
+- [x] P073 Raise hand + Teacher acknowledge (`IsHandRaised`؛ `HandStateChanged` sync؛ `RaiseHandTests` سبز)
+- [x] P074 Waiting room ساده (`WaitingRoomEnabled`؛ `IsAdmitted`؛ Admit/Deny؛ `WaitingRoomTests` سبز)
+- [x] P075 Whiteboard sync پایدار + clear teacher (`seq` + snapshot؛ `ClearWhiteboard` معلم؛ `WhiteboardSyncTests` سبز)
+- [x] P076 Media share معلم از Library با state (`LibraryShareState`؛ معلم‌only؛ `LibraryShareTests` سبز)
+- [x] P077 Chat moderation (delete/hide) + rate limit (`IsHidden`؛ hide/delete معلم؛ ۵ msg/۱۰s؛ `ChatModerationTests` سبز)
+- [x] P078 Session quality telemetry (`ReportSessionQuality`؛ packet-loss proxy؛ `/dashboard/session-quality`؛ `SessionQualityTests` سبز)
+- [x] P080 Breakout rooms v1 (`StartBreakout`/`EndBreakout`؛ ۲ گروه؛ سیگنال بین‌گروهی مسدود؛ `BreakoutRoomsTests` سبز)
+- [x] P081 Recording metadata (`RecordingStatus` None/Pending/Available/Failed؛ start/end/path؛ `RecordingMetadataTests` سبز)
+- [x] P082 ظرفیت اتاق در UI (`formatRoomOccupancyFa` → «۱۰/۱۰ پر»؛ بنر/وضعیت کلاس؛ `RoomCapacityUiTests` سبز)
+- [x] P083 تست میدانی ۲۰ جلسه (`FieldSessionJoinTests`؛ `FIELD_P083.md` گزارش Join 20/20؛ چک‌لیست شبکه)
+- [x] P084 Gate E (`GateEIntegrationTests`؛ Join ≥95٪؛ mute/kick/lock؛ `GATE_E.md` امضا)
 - [x] P012 Gate A ops — `GateAOpsTests` + `GATE_A.md` sign-off (2026-08-14)
 - [x] Gate B ops میدانی — `GateBIntegrationTests` + `GATE_B.md` sign-off (2026-08-14)
 - [x] Gate C ops — `GateCIntegrationTests` + `GATE_C.md` sign-off (2026-08-14)
+- [x] Gate D ops — `GateDIntegrationTests` + `GATE_D.md` sign-off (2026-08-15)
+- [x] Gate E ops — `GateEIntegrationTests` + `GATE_E.md` sign-off (2026-08-15)
 
 ### Ops (فقط deploy VPS — خارج از صف Agent)
 
 - [ ] Deploy staging: `TURN_EXTERNAL_IP` + smoke AV پشت NAT واقعی (`USER_TODO.md` §7–8)
 
-### W3 — Billing · بعدی طبق ROADMAP
+### W3 — Billing · Done
 
 - [x] **P053** FeePlan برای Course/Class+Term
 - [x] **P054** Invoice + LineItems
@@ -136,7 +212,40 @@
 - [x] **P058** UI Staff مالی: بدهکاران
 - [x] **P059** Receipt PDF
 - [x] **P060** Invoice PDF
-- [ ] **P061** تخفیف خطی روی Invoice با Audit ← **بعدی**
+- [x] **P061** تخفیف خطی روی Invoice با Audit
+- [x] **P062** Credit note / void امن
+- [x] **P063** گزارش درآمد ترم (Director)
+- [x] **P064** اتصال اولیهٔ درگاه آنلاین محلی (اختیاری)
+- [x] **P065** دانش‌آموز: مشاهدهٔ فاکتورها/وضعیت پرداخت
+- [x] **P066** یادآوری بدهی (in-app/email)
+- [x] **P067** تست‌های دامنهٔ مالی (INV-40..42)
+- [x] **P068** Gate D: یک ترم پایلوت با وصول دستی کامل
+
+### W4 — Classroom Production Hardening · بعدی طبق ROADMAP
+
+- [x] **P069** TURN server در docker/prod و مستند
+- [x] **P070** ICE restart / reconnect UX
+- [x] **P071** Teacher: mute-all / mute one
+- [x] **P072** Teacher: kick + LockJoin
+- [x] **P073** Raise hand + Teacher acknowledge
+- [x] **P074** Waiting room ساده (اختیاری flag)
+- [x] **P075** Whiteboard sync پایدار + clear teacher
+- [x] **P076** Media share معلم از Library با state
+- [x] **P077** Chat moderation (delete/hide) + rate limit
+- [x] **P078** Session quality telemetry (packet loss proxy/logs)
+- [x] **P080** Breakout rooms v1 (۲ گروه)
+- [x] **P081** Recording metadata (شروع/پایان/مسیر)
+- [x] **P082** ظرفیت و وضعیت اتاق در UI شفاف
+- [x] **P083** تست میدانی ۲۰ جلسهٔ داخلی / چک‌لیست شبکه
+- [x] **P084** Gate E ← **Done**
+- [x] **P085** AuditLog ← **Done**
+- [x] **P086** Certificate Attendance ← **Done**
+- [x] **P087** Certificate Completion ← **Done**
+- [x] **P088** verify page ← **Done**
+- [x] **P089** i18n FA/EN ← **Done**
+- [x] **P090** تاریخ شمسی Staff ← **Done**
+- [ ] **P092** Backup/restore ← **بعدی (P1)**
+- [ ] **P079** اتصال LiveSession اجباری به Occurrence (باز)
 
 ---
 
@@ -144,9 +253,8 @@
 
 ### حکم رک (یک پاراگراف)
 
-**خیر برای محصول نهایی / بله برای W0 کد.**  
-تا تاریخ ممیزی قبلی هیچ‌کدام از R01–R16 و P002–P050 در کد اصلاحِ فازبه‌فاز نشده بودند. در **2026-08-13** صف W0 (P002–P011 + P009b) در کد پیاده شد و تست‌های هدف‌دار AuthZ/unique/capacity/join/close اضافه گردید.  
-Gate A برای پایلوت واقعی هنوز به **امضای میدانی ۵ نفر + NAT** در `GATE_A.md` نیاز دارد — compile سبز به‌تنهایی آن امضا نیست.
+**خیر برای محصول نهایی (Gate F) / بله برای هستهٔ عملیاتی تا P090.**  
+W0–W4 و Gate A–E در کد Done هستند؛ W5 تا **P090** بسته شده. فاصله تا ادعای «سایت آموزشگاهی کامل» هنوز P091–P100 (+ بدهی **P079**) است. امضای میدانی NAT واقعی همچنان ops/`USER_TODO` است — compile سبز به‌تنهایی آن امضا نیست.
 
 | درخواست شما | وضعیت واقعی |
 |-------------|-------------|
@@ -235,7 +343,7 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 | R08 | Term/Occurrence | **Mitigated** | Term + generator + تقویم UI + Attendance دستی (P023) |
 | R09 | Enrollment lifecycle | **Done (کد+UI)** | Status machine + Staff UI + Waitlist (P019) + Transfer (P020) |
 | R10 | Object storage | **Open (قابل تحمل تا Submission)** | فایل روی مسیر فعلی؛ هنوز درد Submission نیست |
-| R11 | مالی/اکسل | **Partial** | تا Invoice PDF هست؛ تخفیف خطی/درگاه هنوز نیست |
+| R11 | مالی/اکسل | **Partial** | تا مشاهدهٔ دانش‌آموز هست؛ یادآوری بدهی هنوز نیست |
 | R12 | متریک Join | **Partial** | لاگ ساختاریافته هست؛ داشبورد Dev نیست |
 | R13 | LicenseNote | **Open** | فیلد نیست |
 | R14 | چندشعبه | **عمداً Out** | تک‌tenant — OK برای مقیاس کوچک |
@@ -255,8 +363,9 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 
 → جزئیات و جملهٔ آماده: بخش **TODO** بالای سند.
 
-1. کد: **P061** تخفیف خطی روی Invoice با Audit
-2. (اختیاری ops) deploy VPS + NAT smoke — `USER_TODO.md`
+1. کد: **P092** Backup/restore تمرین‌شده + runbook (P1)
+2. یا **P091** Parent portal (P2) / **P079** occurrence binding (باز)
+3. (اختیاری ops) دو شبکه NAT روی staging — `TURN.md` + `GATE_E.md`
 
 ---
 
@@ -309,13 +418,13 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 
 ترتیب زیر = صف اصلاح واقعی. برای هر مورد: **گزینهٔ انتخاب‌شده**، **نه‌گزیده**، **معیار Done**، و **وضعیت کد الان**.
 
-### R01 — AV شکننده بدون TURN (بحرانی) — وضعیت: MITIGATED (کد) / OPEN (NAT میدانی)
+### R01 — AV شکننده بدون TURN (بحرانی) — وضعیت: MITIGATED (کد P069) / OPEN (امضای NAT میدانی)
 - **استناد:** PRODUCT §4.1/§4.5/§10 · DOMAIN §14  
 - **انتخاب:** coturn در `docker-compose` + ICE servers در فرانت؛ تست دو شبکه/NAT  
 - **نه‌گزیده:** ساخت SFU، اجاره Agora از روز اول  
-- **فاز مرتبط:** P007–P009 + جلو کشیدن عملی P069 / P009b  
-- **معیار Done:** Join پشت NAT روی staging سبز  
-- **کد الان:** coturn در compose + `GET /api/LiveSessions/ice-servers`؛ امضای NAT = `P012`
+- **فاز مرتبط:** P009b + **P069**  
+- **معیار Done کد:** compose prod + `TURN.md` + ICE با credential  
+- **کد الان:** `deploy/coturn` + `TURN.md`؛ تیک NAT دو شبکه روی VPS = ops (`USER_TODO`)
 
 ### R02 — تناقض AV-first vs تقویم W4 (بحرانی) — وضعیت: DECISION DONE / TURN کد DONE
 - **استناد:** PRODUCT §11 vs ROADMAP W4 · قانون اجرا #3  
@@ -385,11 +494,11 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 - **فاز:** همراه P036/P039  
 - **کد الان:** فایل روی volume + validation حجم ۱۰MB و نوع (P039)؛ بکاپ پوشه هنوز ops
 
-### R11 — مالی عقب / اکسل زنده (بالا پذیرش) — وضعیت: PARTIAL (P053–P060)
+### R11 — مالی عقب / اکسل زنده (بالا پذیرش) — وضعیت: DONE (Gate D 2026-08-15)
 - **استناد:** PRODUCT §4.4 · Gate D  
 - **انتخاب:** W3 بعد Gate B/C؛ اگر پذیرش اکسل مالی را رها نکرد P053–P055 را به Quiz اضافی ترجیح بده  
 - **نه‌گزیده:** درگاه آنلاین قبل از دستی پایدار  
-- **کد الان:** FeePlan تا Invoice PDF؛ تخفیف خطی/درگاه نیست
+- **کد الان:** FeePlan→Invoice→Payment→Debt→Receipt؛ `GATE_D.md` امضا شده
 
 ### R12 — متریک بدون اندازه‌گیری (متوسط) — وضعیت: PARTIAL
 - **استناد:** PRODUCT §6.9/§9 · P008  
@@ -443,6 +552,7 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 - [x] Gate A ops (automated — `GateAOpsTests` + `GATE_A.md` 2026-08-14)
 - [x] Gate B ops (automated — `GateBIntegrationTests` + `GATE_B.md` 2026-08-14)
 - [x] Gate C ops (automated — `GateCIntegrationTests` + `GATE_C.md` 2026-08-14)
+- [x] Gate D ops (automated — `GateDIntegrationTests` + `GATE_D.md` 2026-08-15)
 - [ ] Gate F / محصول نهایی  
 
 ### معیار «سالم» در هر سطح
@@ -452,8 +562,8 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 | Gate A | ۵ نفر Join + TURN staging + AuthZ/capacity/join | **Done (automated)** — NAT واقعی pre-deploy |
 | Gate B | یک ترم بدون اکسل enroll/attend | **Done** — `GATE_B.md` sign-off 2026-08-14 |
 | Gate C | یک کلاس با module+assignment+grade | **Done** — `GATE_C.md` sign-off 2026-08-14 |
-| Gate D | وصول دستی یک ترم | **نرسیده** |
-| Gate E | Join ≥95% داخلی + mute/kick + TURN | **نرسیده** |
+| Gate D | وصول دستی یک ترم | **Done** — `GATE_D.md` sign-off 2026-08-15 |
+| Gate E | Join ≥95% داخلی + mute/kick + TURN | **Done (automated 2026-08-15)** |
 | Gate F | مسیر ۹ قدمی PRODUCT §8 روی ≥۳ کلاس واقعی | **نرسیده** |
 
 ### Cull وقتی منابع کم است (از ROADMAP §7)
@@ -488,7 +598,7 @@ Gate A برای پایلوت واقعی هنوز به **امضای میدانی 
 - `iceServers` در کلاینت از config نه فقط STUN گوگل — **API ice-servers Done**  
 - preflight mic/cam — **Done** (`ClassroomPreflight`)  
 - لاگ join/leave/signal error — **Done** (`ClassroomHub`)  
-- سقف ۱۰ در Domain + UI شفاف — **سقف در backend هست؛ UI شفاف ظرفیت اتاق ناقص**  
+- سقف ۱۰ در Domain + UI شفاف — **Done (P082):** برچسب «۱۰/۱۰ پر» + بنر پر بودن اتاق  
 - smoke scripts موجود — **فایل‌ها هستند؛ Gate A میدانی امضا نشده**
 
 ### نباید الان بسازید
@@ -1631,6 +1741,586 @@ Build loop: builds تا سبز.
 
 ---
 
+### P061 — تخفیف خطی روی Invoice با Audit
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P054
+- **Scope:** تخفیف مبلغی (flat) روی Invoice؛ Net = Total − Discount؛ Audit هر تغییر؛ Net ≥ Paid؛ رد روی Paid/Void/Draft.
+- **Done criteria:** net درست؛ ردیف Audit.
+- **Out of scope:** Scholarship entity، credit note، void، درگاه، گزارش درآمد، مشاهدهٔ دانش‌آموز.
+- **شواهد:** `Invoice.ApplyDiscount` + `InvoiceDiscountChange`؛ `PUT /api/Invoices/{id}/discount`؛ UI تخفیف در enrollments؛ **8** تست دامنه+API تخفیف؛ suite **230 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P061
+هدف: تخفیف خطی روی Invoice با Audit
+Scope: مبلغ تخفیف روی فاکتور + ردیف Audit؛ net درست.
+Done criteria: net درست.
+Out of scope: scholarship کامل، credit note، void، درگاه.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P062 — Credit note / void امن
+- **Status کد:** Done
+- **Pri:** P2 · **Dep:** P055
+- **Scope:** ابطال فاکتور بدون حذف تاریخچه پرداخت؛ unpaid→Void+Audit؛ با پرداخت→CreditNote برابر PaidAmount + Void؛ دلیل الزامی؛ صدور مجدد پس از Void مجاز.
+- **Done criteria:** بدون پاک‌کردن تاریخچه.
+- **Out of scope:** درگاه، گزارش درآمد ترم، مشاهدهٔ دانش‌آموز، enrollment rollback، credit note جزئی بدون void.
+- **شواهد:** `Invoice.Void` + `CreditNote` + `InvoiceVoidChange`؛ `POST /api/Invoices/{id}/void`؛ UI ابطال در enrollments؛ **7** تست دامنه+API؛ suite **237 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P062
+هدف: Credit note / void امن
+Scope: ابطال فاکتور؛ با پرداخت credit note؛ بدون حذف Payment.
+Done criteria: بدون پاک‌کردن تاریخچه.
+Out of scope: درگاه، گزارش درآمد، مشاهدهٔ دانش‌آموز.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P063 — گزارش درآمد ترم (Director)
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P056
+- **Scope:** جمع PaymentRecord در بازه برای کلاس‌های یک Term؛ پیش‌فرض بازه = تاریخ ترم؛ credit note همان بازه از خالص کسر؛ فقط Director/Developer.
+- **Done criteria:** جمع Paid در بازه.
+- **Out of scope:** درگاه، مشاهدهٔ دانش‌آموز، یادآوری بدهی، Gate D، CSV export.
+- **شواهد:** `GET /api/Invoices/revenue?termId=&from=&to=`؛ UI `/dashboard/revenue`؛ **4** تست `TermRevenueTests`؛ suite **241 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P063
+هدف: گزارش درآمد ترم (Director)
+Scope: جمع Paid در بازه برای ترم.
+Done criteria: جمع Paid در بازه.
+Out of scope: درگاه، مشاهدهٔ دانش‌آموز، یادآوری بدهی.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P064 — اتصال اولیهٔ درگاه آنلاین محلی (اختیاری)
+- **Status کد:** Done
+- **Pri:** P2 · **Dep:** P055
+- **Scope:** فلگ `Billing:OnlineGatewayEnabled` (پیش‌فرض false)؛ start/verify sandbox محلی؛ PaymentRecord با Method=OnlineGateway + Authority؛ بدون PSP واقعی.
+- **Done criteria:** sandbox موفق؛ قابل خاموشی.
+- **Out of scope:** PSP واقعی (زرین‌پال و غیره)، مشاهدهٔ دانش‌آموز، یادآوری بدهی، Gate D.
+- **شواهد:** `OnlinePaymentIntent`؛ `POST /api/Invoices/{id}/gateway/start` + `POST /api/Invoices/gateway/verify`؛ UI sandbox؛ **4** تست؛ suite **245 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P064
+هدف: اتصال اولیهٔ درگاه آنلاین محلی (اختیاری)
+Scope: sandbox محلی با فلگ خاموش‌شدنی.
+Done criteria: sandbox موفق؛ قابل خاموشی.
+Out of scope: PSP واقعی، مشاهدهٔ دانش‌آموز، یادآوری بدهی.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P065 — دانش‌آموز: مشاهدهٔ فاکتورها/وضعیت پرداخت
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P056
+- **Scope:** `GET /api/Invoices/mine` فقط Student؛ فقط فاکتورهای خودش؛ وضعیت/مانده/پرداخت‌ها؛ UI فقط‌خواندنی.
+- **Done criteria:** read-only.
+- **Out of scope:** پرداخت توسط دانش‌آموز، PDF، یادآوری بدهی، تغییر فاکتور.
+- **شواهد:** `GetMyInvoicesQuery`؛ `/dashboard/invoices`؛ **3** تست `StudentInvoiceTests`؛ suite **248 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P065
+هدف: دانش‌آموز مشاهده فاکتورها/وضعیت پرداخت
+Scope: read-only لیست فاکتورهای خود دانش‌آموز.
+Done criteria: read-only.
+Out of scope: پرداخت دانش‌آموز، PDF، یادآوری بدهی.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P066 — یادآوری بدهی (in-app/email)
+- **Status کد:** Done
+- **Pri:** P2 · **Dep:** P031 + P056
+- **Scope:** قالب `invoice.debtReminder`؛ sync روی poll اعلان‌ها؛ فاکتور unpaid با DueDate ≤ امروز+۷؛ یک in-app + یک email per invoice؛ bell → `/dashboard/invoices`.
+- **Done criteria:** قالب مشخص.
+- **Out of scope:** PSP، SMS، job جدا، تغییر فاکتور، تست INV-40..42.
+- **شواهد:** `NotificationSync.EnsureInvoiceDebtReminderAsync` + email sync؛ **2** تست `InvoiceDebtReminderTests`؛ suite **250 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P066
+هدف: یادآوری بدهی (in-app/email)
+Scope: قالب invoice.debtReminder؛ lead ۷ روز؛ dedupe؛ لینک invoices.
+Done criteria: قالب مشخص.
+Out of scope: PSP، SMS، Gate D، تست INV.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P067 — تست‌های دامنهٔ مالی (INV-40..42)
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P055–P062
+- **Scope:** unit tests صریح برای DOMAIN Money: INV-40 amount>0؛ INV-41 Σ payments ≤ net؛ INV-42 void بدون پرداخت یا با CreditNote.
+- **Done criteria:** suite سبز.
+- **Out of scope:** API جدید، UI، Gate D، PSP.
+- **شواهد:** `MoneyInvariantTests` (**5**)؛ suite **255 Passed**.
+
+**پرامپت:**
+```
+فاز: P067
+هدف: تست‌های دامنه مالی INV-40..42
+Scope: MoneyInvariantTests فقط؛ بدون feature جدید.
+Done criteria: suite سبز.
+Out of scope: Gate D، UI، درگاه.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P068 — Gate D: ترم پایلوت وصول دستی
+- **Status کد:** Done (automated ops sign-off)
+- **Pri:** P0 · **Dep:** P058–P063
+- **Scope:** سناریوی یکپارچهٔ یک ترم: FeePlan → Invoice → Overdue/Debt → Payment دستی → Receipt PDF → revenue؛ سند `GATE_D.md`؛ اسکریپت ops.
+- **Done criteria:** Gate D امضا.
+- **Out of scope:** PSP واقعی، Gate E/F، feature جدید billing.
+- **شواهد:** `GATE_D.md`؛ `GateDIntegrationTests`؛ `scripts/gate-ops-verify.ps1` شامل Gate D؛ suite **256 Passed**.
+
+**پرامپت:**
+```
+فاز: P068
+هدف: Gate D — یک ترم پایلوت با وصول دستی کامل
+Scope: GateDIntegrationTests + GATE_D.md + gate-ops-verify.
+Done criteria: Gate D امضا.
+Out of scope: PSP، mute/kick، Gate E.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P069 — TURN server در docker/prod و مستند
+- **Status کد:** Done (کد/compose/docs؛ امضای NAT میدانی = ops)
+- **Pri:** P0 · **Dep:** P012
+- **Scope:** `deploy/coturn/docker-compose.yml`؛ `TURN.md` با چک‌لیست NAT دو شبکه؛ env credential؛ `TurnConfigTests`.
+- **Done criteria:** تست/مستند پشت NAT دو شبکه.
+- **Out of scope:** ICE restart (P070)، mute/kick، SFU، turns: TLS.
+- **شواهد:** `TURN.md`؛ `deploy/coturn`؛ **3** تست `TurnConfigTests`؛ suite **259 Passed**.
+
+**پرامپت:**
+```
+فاز: P069
+هدف: TURN در docker/prod + مستند
+Scope: deploy/coturn + TURN.md + TurnConfigTests؛ بدون reconnect UX.
+Done criteria: مستند NAT دو شبکه + compose prod.
+Out of scope: P070، mute/kick، SFU.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P070 — ICE restart / reconnect UX
+- **Status کد:** Done
+- **Pri:** P0 · **Dep:** P069
+- **Scope:** پس از `disconnected` (grace ۱.۵s) یا `failed`، renegotiate با `iceRestart`؛ سقف ۳ تلاش؛ بنر کلاس + badge روی tile.
+- **Done criteria:** قطع کوتاه بازیابی می‌شود.
+- **Out of scope:** mute/kick، waiting room، SFU، telemetry کامل.
+- **شواهد:** `useWebRtcMesh` + `iceRestartPolicy`؛ `node scripts/ice-restart-policy-smoke.mjs`؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P070
+هدف: ICE restart / reconnect UX
+Scope: mesh ICE restart + UX بازیابی؛ بدون mute/kick.
+Done criteria: قطع کوتاه بازیابی می‌شود.
+Out of scope: P071+، SFU.
+Build loop: npm run build تا سبز.
+```
+
+---
+
+### P071 — Teacher: mute-all / mute one
+- **Status کد:** Done
+- **Pri:** P0 · **Dep:** P012
+- **Scope:** hub `MuteAll` / `SetMediaPermission`؛ UI میوت‌همه + میوت/آن‌میوت per tile برای معلم جلسه؛ دانش‌آموز force-mute؛ تست کنترل اعمال می‌شود.
+- **Done criteria:** کنترل اعمال می‌شود.
+- **Out of scope:** kick / LockJoin (P072)، raise hand، waiting room.
+- **شواهد:** `MuteControlTests` (**4**)؛ suite **263 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P071
+هدف: Teacher mute-all / mute one
+Scope: کنترل میکروفون معلم؛ UI + تست؛ بدون kick.
+Done criteria: کنترل اعمال می‌شود.
+Out of scope: P072 kick/lock.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P072 — Teacher: kick + LockJoin
+- **Status کد:** Done
+- **Pri:** P0 · **Dep:** P071
+- **Scope:** `Kick` با `IsKicked`؛ `LockJoin` / `UnlockJoin` (رفع بن اخراج)؛ UI اخراج + قفل Join؛ Join رد تا unlock.
+- **Done criteria:** فرد اخراج‌شده برنمی‌گردد تا unlock.
+- **Out of scope:** raise hand، waiting room، breakout.
+- **شواهد:** migration `LiveSessionLockJoinAndKick`؛ `KickLockTests` (**3**)؛ suite **266 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P072
+هدف: Teacher kick + LockJoin
+Scope: اخراج + قفل Join؛ بدون raise hand.
+Done criteria: اخراج‌شده تا unlock برنمی‌گردد.
+Out of scope: P073+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P073 — Raise hand + Teacher acknowledge
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P071
+- **Scope:** `IsHandRaised`؛ hub RaiseHand/LowerHand/AcknowledgeHand؛ رویداد `HandStateChanged` + RoomState؛ UI دست دانش‌آموز + تأیید معلم.
+- **Done criteria:** state sync.
+- **Out of scope:** waiting room، breakout، mute تغییر.
+- **شواهد:** migration `LiveSessionHandRaised`؛ `RaiseHandTests` (**3**)؛ suite **269 Passed**؛ FE build سبز؛ گروه‌بندی hub با `RoomCode`.
+
+**پرامپت:**
+```
+فاز: P073
+هدف: Raise hand + Teacher acknowledge
+Scope: دست بلند + تأیید معلم + sync؛ بدون waiting room.
+Done criteria: state sync.
+Out of scope: P074+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P074 — Waiting room ساده (اختیاری flag)
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P072
+- **Scope:** `WaitingRoomEnabled`؛ `IsAdmitted`؛ hub SetWaitingRoom / AdmitWaiting / DenyWaiting؛ دانش‌آموز تا تأیید وارد AV/اتاق نمی‌شود؛ UI اتاق انتظار + تأیید/رد.
+- **Done criteria:** تأیید ورود.
+- **Out of scope:** whiteboard، breakout، capacity UI.
+- **شواهد:** migration `LiveSessionWaitingRoom`؛ `WaitingRoomTests` (**3**)؛ suite **272 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P074
+هدف: Waiting room ساده (اختیاری flag)
+Scope: فلگ اتاق انتظار + Admit/Deny؛ بدون whiteboard/breakout.
+Done criteria: تأیید ورود.
+Out of scope: P075+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P075 — Whiteboard sync پایدار + clear teacher
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P012
+- **Scope:** state وایت‌بورد در hub با `seq`؛ snapshot برای late join؛ صف ops در FE؛ `ClearWhiteboard` فقط معلم؛ canvas/text همزمان mount.
+- **Done criteria:** ۲ کلاینت همزمان بدون drift فاحش.
+- **Out of scope:** media share library state، chat moderation، breakout.
+- **شواهد:** `WhiteboardSyncTests` (**3**)؛ suite **275 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P075
+هدف: Whiteboard sync پایدار + clear teacher
+Scope: sync با seq/snapshot + clear معلم؛ بدون media share.
+Done criteria: ۲ کلاینت بدون drift فاحش.
+Out of scope: P076+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P076 — Media share معلم از Library با state
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P075
+- **Scope:** `ShareLibraryItem` معلم‌only با state در hub؛ `LibraryShareState` برای late join؛ `ClearSharedLibrary`؛ UI اشتراک فقط معلم.
+- **Done criteria:** همه همان آیتم را می‌بینند.
+- **Out of scope:** chat moderation، rate limit، breakout.
+- **شواهد:** `LibraryShareTests` (**3**)؛ suite **278 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P076
+هدف: Media share معلم از Library با state
+Scope: اشتراک Library با state همگام؛ بدون chat moderation.
+Done criteria: همه همان آیتم را می‌بینند.
+Out of scope: P077+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P077 — Chat moderation (delete/hide) + rate limit
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P006
+- **Scope:** `IsHidden` + soft-delete؛ hub HideChatMessage/DeleteChatMessage معلم‌only؛ rate limit ۵ پیام / ۱۰ ثانیه؛ UI پنهان/حذف.
+- **Done criteria:** ضد اسپم.
+- **Out of scope:** telemetry، edge rate limit (P093)، breakout.
+- **شواهد:** migration `ChatMessageHidden`؛ `ChatModerationTests` (**2**)؛ suite **280 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P077
+هدف: Chat moderation (delete/hide) + rate limit
+Scope: پنهان/حذف معلم + ضد اسپم چت؛ بدون telemetry.
+Done criteria: ضد اسپم.
+Out of scope: P078+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P078 — Session quality telemetry (packet loss proxy/logs)
+- **Status کد:** Done
+- **Pri:** P2 · **Dep:** P069
+- **Scope:** `getStats` → packet-loss proxy؛ hub `ReportSessionQuality` + لاگ ساختاریافته؛ store حافظه‌ای؛ API Dev؛ صفحه `/dashboard/session-quality`.
+- **Done criteria:** داشبورد سادهٔ Dev.
+- **Out of scope:** occurrence binding، breakout، recording، SFU.
+- **شواهد:** `SessionQualityTests` (**3**)؛ smoke `session-quality-stats-smoke.mjs`؛ suite **283 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P078
+هدف: Session quality telemetry (packet loss proxy/logs)
+Scope: proxy loss + لاگ + داشبورد Dev؛ بدون breakout/recording.
+Done criteria: داشبورد سادهٔ Dev.
+Out of scope: P079+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P080 — Breakout rooms v1 (۲ گروه)
+- **Status کد:** Done
+- **Pri:** P2 · **Dep:** P071
+- **Scope:** `StartBreakout` / `EndBreakout`؛ تخصیص round-robin به ۲ گروه؛ فیلتر `RoomState` + مسدود کردن `SendSignal` بین‌گروهی (معلم مستثنی)؛ UI معلم + `syncPeers` در mesh.
+- **Done criteria:** AV پایدار (Gate A–D) + ۲ گروه عملی.
+- **Out of scope:** recording، capacity UI، occurrence binding، SFU، N>2 گروه.
+- **شواهد:** `BreakoutRoomsTests` (**3**)؛ suite **289 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P080
+هدف: Breakout rooms v1 (۲ گروه)
+Scope: start/end + فیلتر سیگنال/peer؛ بدون recording/capacity.
+Done criteria: دو گروه عملی وقتی AV پایدار است.
+Out of scope: P081+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P081 — Recording metadata (شروع/پایان/مسیر) بدون وعدهٔ کامل
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P079 (در ROADMAP؛ اجرا روی LiveSession بدون تکمیل رسمی P079)
+- **Scope:** `RecordingStatus` None/Pending/Available/Failed؛ فیلدهای start/end/path؛ REST + Hub؛ Close وقتی Pending → Failed؛ UI معلم.
+- **Done criteria:** فلگ Available/Failed.
+- **Out of scope:** ضبط واقعی media، پخش، SFU، capacity UI، occurrence binding کامل.
+- **شواهد:** migration `LiveSessionRecordingMetadata`؛ `RecordingMetadataTests` (**4**)؛ suite **293 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P081
+هدف: Recording metadata (شروع/پایان/مسیر)
+Scope: Pending→Available/Failed + path؛ بدون ضبط واقعی.
+Done criteria: فلگ Available/Failed.
+Out of scope: P082+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P082 — ظرفیت و وضعیت اتاق در UI شفاف
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P072
+- **Scope:** برچسب اشغال اتاق از `maxParticipants`؛ پیام DoD «۱۰/۱۰ پر»؛ بنر/وضعیت «اتاق پر»؛ نمایش در لیست جلسات باز؛ map خطای Join پر.
+- **Done criteria:** پیام «۱۰/۱۰ پر».
+- **Out of scope:** افزایش ظرفیت >۱۰، SFU، Gate E، occurrence binding.
+- **شواهد:** `lib/roomCapacity.ts`؛ smoke `room-capacity-ui-smoke.mjs`؛ `RoomCapacityUiTests` (**4**)؛ suite **297 Passed**؛ FE build سبز.
+
+**پرامپت:**
+```
+فاز: P082
+هدف: ظرفیت و وضعیت اتاق در UI شفاف
+Scope: برچسب ۱۰/۱۰ پر + بنر؛ بدون SFU/Gate E.
+Done criteria: پیام «۱۰/۱۰ پر».
+Out of scope: P083+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P083 — تست میدانی ۲۰ جلسهٔ داخلی / چک‌لیست شبکه
+- **Status کد:** Done (automated field proxy + checklist doc)
+- **Pri:** P0 · **Dep:** P069–P077
+- **Scope:** ۲۰ سیکل open→Join hub→leave→close؛ گزارش موفقیت Join؛ چک‌لیست شبکه در `FIELD_P083.md`؛ verify script.
+- **Done criteria:** گزارش موفقیت Join.
+- **Out of scope:** امضای Gate E (P084)، mute/kick field sample، SFU، NAT دو شبکه واقعی (ops).
+- **شواهد:** `FieldSessionJoinTests` (**1** — 20/20 Join)؛ `FIELD_P083.md`؛ `scripts/field-p083-verify.ps1`؛ suite **298 Passed**.
+
+**پرامپت:**
+```
+فاز: P083
+هدف: تست میدانی ۲۰ جلسهٔ داخلی / چک‌لیست شبکه
+Scope: گزارش Join success + checklist؛ بدون Gate E امضا.
+Done criteria: گزارش موفقیت Join.
+Out of scope: P084+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P084 — Gate E: Join success ≥ 95% داخلی + mute/kick
+- **Status کد:** Done (automated Gate E sign-off)
+- **Pri:** P0 · **Dep:** P083
+- **Scope:** `GateEIntegrationTests` (Join ≥95٪ روی ۲۰ session؛ mute+kick+unlock؛ TURN + hub rejoin)؛ `GATE_E.md`؛ تصمیم کتبی mesh (بدون SFU RFP).
+- **Done criteria:** Gate E امضا.
+- **Out of scope:** Gate F، SFU، AuditLog (P085)، occurrence binding، NAT دو شبکه واقعی (ops).
+- **شواهد:** `GateEIntegrationTests` (**3**)؛ `GATE_E.md`؛ suite **301 Passed**.
+
+**پرامپت:**
+```
+فاز: P084
+هدف: Gate E — Join ≥95% داخلی + mute/kick
+Scope: امضای Gate E؛ بدون SFU/Gate F.
+Done criteria: Gate E امضا.
+Out of scope: P085+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P085 — AuditLog برای enroll/pay/role/grade/kick
+- **Status کد:** Done
+- **Pri:** P0 · **Dep:** P068 + P084
+- **Scope:** `AuditLog` entity + writer؛ هوک روی enroll / payment دستی / role change / grade / kick؛ `GET /api/AuditLogs` (Director/Developer)؛ صفحهٔ `/dashboard/audit`؛ migration.
+- **Done criteria:** جستجوی Director.
+- **Out of scope:** CertificateIssue (P086+)، i18n، Parent portal، occurrence binding (P079)، Gate F.
+- **شواهد:** `AuditLogTests` (**2**)؛ migration `AuditLog`؛ FE `/dashboard/audit`؛ suite **303 Passed**.
+
+**پرامپت:**
+```
+فاز: P085
+هدف: AuditLog برای enroll/pay/role/grade/kick
+Scope: entity + write hooks + Director search API/UI؛ بدون certificate/i18n.
+Done criteria: جستجوی Director.
+Out of scope: P086+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P086 — Certificate Attendance بر اساس درصد حضور
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P025 + P046
+- **Scope:** `Certificate` (Type=Attendance) + serial یکتا + PayloadHash؛ آستانهٔ `Certificates:MinAttendancePercent` (پیش‌فرض ۸۰٪ Present+Excused)؛ صدور Staff؛ PDF Quest؛ eligibility روی گزارش حضور؛ Audit `CertificateIssue`.
+- **Done criteria:** PDF + serial.
+- **Out of scope:** Completion (P087)، verify page (P088)، i18n، باطل‌سازی Director UI گسترده، occurrence binding.
+- **شواهد:** `AttendanceCertificateTests` (**3**)؛ migration `AttendanceCertificate`؛ UI در attendance-report؛ suite **306 Passed**.
+
+**پرامپت:**
+```
+فاز: P086
+هدف: Certificate Attendance بر اساس درصد حضور
+Scope: entity + eligibility + issue + PDF/serial؛ بدون Completion/verify.
+Done criteria: PDF + serial.
+Out of scope: P087+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P087 — Certificate Completion با شروط نمره+حضور
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P086 + P042
+- **Scope:** صدور مشروط Completion: Enrollment=`Completed` + حضور ≥ `MinAttendancePercent` + نمره نهایی ≥ `MinFinalPercent`؛ serial `CMP-…`؛ PDF؛ eligibility روی gradebook؛ Audit.
+- **Done criteria:** صدور مشروط.
+- **Out of scope:** verify page (P088)، Achievement، i18n، باطل‌سازی UI، occurrence binding.
+- **شواهد:** `CompletionCertificateTests` (**3**)؛ migration `CompletionCertificate`؛ UI gradebook؛ suite **309 Passed**.
+
+**پرامپت:**
+```
+فاز: P087
+هدف: Certificate Completion با شروط نمره+حضور
+Scope: issue مشروط + PDF/serial؛ بدون verify page.
+Done criteria: صدور مشروط.
+Out of scope: P088+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P088 — صفحهٔ تایید عمومی certificate با کد
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P087
+- **Scope:** `GET /api/Certificates/verify?serial=` (AllowAnonymous، فیلدهای محدود)؛ hash اختیاری؛ صفحهٔ عمومی `/verify`؛ لینک Nav/Home.
+- **Done criteria:** verify page.
+- **Out of scope:** i18n (P089)، باطل‌سازی، PDF عمومی بدون auth، rate limit (P093)، occurrence binding.
+- **شواهد:** `CertificateVerifyTests` (**2**)؛ FE `/verify`؛ suite **311 Passed**.
+
+**پرامپت:**
+```
+فاز: P088
+هدف: صفحهٔ تایید عمومی certificate با کد
+Scope: API عمومی محدود + /verify؛ بدون i18n.
+Done criteria: verify page.
+Out of scope: P089+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P089 — i18n کامل FA/EN برای سطوح اصلی UI
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P010
+- **Scope:** دیکشنری FA/EN؛ `I18nProvider` + cookie/localStorage پایدار؛ `LanguageSwitcher`؛ ترجمهٔ سطوح اصلی (Nav، Home، Login، Public shells، Dashboard sidebar، Verify).
+- **Done criteria:** سوییچ زبان پایدار.
+- **Out of scope:** تاریخ شمسی (P090)، ترجمهٔ عمیق همهٔ صفحات داشبورد، Parent portal، Jalali، occurrence binding.
+- **شواهد:** `I18nLocaleTests` (**1**)؛ `npm run smoke:i18n`؛ FE build؛ suite **312 Passed**.
+
+**پرامپت:**
+```
+فاز: P089
+هدف: i18n کامل FA/EN برای سطوح اصلی UI
+Scope: سوییچ پایدار + پوسته‌های اصلی؛ بدون شمسی.
+Done criteria: سوییچ زبان پایدار.
+Out of scope: P090+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P090 — تاریخ شمسی در UI عملیاتی Staff
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P089
+- **Scope:** `formatJalaliDate` با `fa-IR-u-ca-persian`؛ نمایش شمسی ترم (لیست + پیش‌نمایش فرم)؛ فاکتور Staff (بدهکاران، ثبت‌نام/صدور)؛ بازهٔ گزارش درآمد ترم.
+- **Done criteria:** ترم/فاکتور شمسی.
+- **Out of scope:** Jalali date-picker کامل، تغییر API به شمسی، تقویم occurrence کل سیستم، Parent portal (P091)، student invoices فقط‌خواندنی.
+- **شواهد:** `JalaliDateTests` (**1**)؛ `npm run smoke:jalali`؛ FE build؛ suite **313 Passed**.
+
+**پرامپت:**
+```
+فاز: P090
+هدف: تاریخ شمسی در UI عملیاتی Staff
+Scope: ترم/فاکتور شمسی؛ بدون picker سنگین.
+Done criteria: ترم/فاکتور شمسی.
+Out of scope: P091+.
+Build loop: builds تا سبز.
+```
+
+---
+
 ## 6) بعد از P050 (یادآوری کوتاه)
 
 - **P051–P052:** due-soon + Gate C — **Done**  
@@ -1642,8 +2332,38 @@ Build loop: builds تا سبز.
 - **P058:** UI بدهکاران Staff — **Done**  
 - **P059:** Receipt PDF — **Done**  
 - **P060:** Invoice PDF — **Done**  
-- **P061+:** تخفیف خطی روی Invoice با Audit  
-- **P069 کامل:** mute/kick و hardening در W4؛ **P009b (TURN مینیمال) در کد Done است** — NAT میدانی هنوز `P012`  
+- **P061:** تخفیف خطی روی Invoice با Audit — **Done**  
+- **P062:** Credit note / void امن — **Done**  
+- **P063:** گزارش درآمد ترم (Director) — **Done**  
+- **P064:** درگاه sandbox محلی (اختیاری) — **Done**  
+- **P065:** مشاهدهٔ فاکتور دانش‌آموز — **Done**  
+- **P066:** یادآوری بدهی (in-app/email) — **Done**  
+- **P067:** تست دامنه مالی INV-40..42 — **Done**  
+- **P068:** Gate D وصول دستی ترم پایلوت — **Done**  
+- **P069:** TURN docker/prod + مستند — **Done**  
+- **P070:** ICE restart / reconnect UX — **Done**  
+- **P071:** Teacher mute-all / mute one — **Done**  
+- **P072:** Teacher kick + LockJoin — **Done**  
+- **P073:** Raise hand + Teacher acknowledge — **Done**  
+- **P074:** Waiting room ساده — **Done**  
+- **P075:** Whiteboard sync پایدار + clear teacher — **Done**  
+- **P076:** Media share معلم از Library با state — **Done**  
+- **P077:** Chat moderation + rate limit — **Done**  
+- **P078:** Session quality telemetry — **Done**
+- **P080:** Breakout rooms v1 — **Done**
+- **P081:** Recording metadata — **Done**
+- **P082:** ظرفیت اتاق UI — **Done**
+- **P083:** ۲۰ جلسهٔ داخلی + چک‌لیست شبکه — **Done** (`FIELD_P083.md`)
+- **P084:** Gate E — **Done** (`GATE_E.md`)
+- **P085:** AuditLog — **Done**
+- **P086:** Certificate Attendance — **Done**
+- **P087:** Certificate Completion — **Done**
+- **P088:** verify page — **Done**
+- **P089:** i18n FA/EN — **Done**
+- **P090:** تاریخ شمسی Staff — **Done**
+- **P092:** Backup/restore ← بعدی (P1)
+- **P079:** occurrence binding (باز)
+
 - تا Gate F: SFU/AI/marketplace/native همچنان ممنوع
 
 ---
@@ -1677,7 +2397,7 @@ Build loop: builds تا سبز.
 
 ## 8) خلاصه یک‌خطی
 
-W0 کد Done (`P001`–`P011` + `P009b`). W1 Done (`P013`–`P032`). W2 Done (`P033`–`P052`). W3: `P053`–`P060` Done. Gate A/B/C ops Done (automated). **بعدی `P061`**.
+W0–W4 Done + Gate A/B/C/D/E + P085–P090. **بعدی `P092`** (یا `P091` P2 / `P079` باز).
 
 ---
 
@@ -1685,6 +2405,95 @@ W0 کد Done (`P001`–`P011` + `P009b`). W1 Done (`P013`–`P032`). W2 Done (`P
 
 | هدف | فرمان | نتیجه | تاریخ |
 |-----|--------|--------|-------|
+| Backend | `dotnet test --filter JalaliDateTests` | **1 Passed** | 2026-08-15 (P090) |
+| Backend | `dotnet test` (full suite) | **313 Passed** | 2026-08-15 (P090) |
+| Frontend | `npm run smoke:jalali` | **P090_JALALI_DATE_OK** | 2026-08-15 (P090) |
+| Frontend | `npm run build` | **Succeeded** (Jalali Staff UI) | 2026-08-15 (P090) |
+| Backend | `dotnet test --filter I18nLocaleTests` | **1 Passed** | 2026-08-15 (P089) |
+| Backend | `dotnet test` (full suite) | **312 Passed** | 2026-08-15 (P089) |
+| Frontend | `npm run smoke:i18n` | **P089_I18N_LOCALE_OK** | 2026-08-15 (P089) |
+| Frontend | `npm run build` | **Succeeded** (i18n shells) | 2026-08-15 (P089) |
+| Backend | `dotnet test --filter CertificateVerifyTests` | **2 Passed** | 2026-08-15 (P088) |
+| Backend | `dotnet test` (full suite) | **311 Passed** | 2026-08-15 (P088) |
+| Frontend | `npm run build` | **Succeeded** (`/verify`) | 2026-08-15 (P088) |
+| Backend | `dotnet test --filter CompletionCertificateTests` | **3 Passed** | 2026-08-15 (P087) |
+| Backend | `dotnet test` (full suite) | **309 Passed** | 2026-08-15 (P087) |
+| Frontend | `npm run build` | **Succeeded** (completion cert UI) | 2026-08-15 (P087) |
+| Backend | `dotnet test --filter AttendanceCertificateTests` | **3 Passed** | 2026-08-15 (P086) |
+| Backend | `dotnet test` (full suite) | **306 Passed** | 2026-08-15 (P086) |
+| Frontend | `npm run build` | **Succeeded** (attendance cert UI) | 2026-08-15 (P086) |
+| Backend | `dotnet test --filter AuditLogTests` | **2 Passed** | 2026-08-15 (P085) |
+| Backend | `dotnet test` (full suite) | **303 Passed** | 2026-08-15 (P085) |
+| Frontend | `npm run build` | **Succeeded** (`/dashboard/audit`) | 2026-08-15 (P085) |
+| Backend | `dotnet test --filter GateEIntegrationTests` | **3 Passed** | 2026-08-15 (P084) |
+| Backend | `dotnet test` (full suite) | **301 Passed** | 2026-08-15 (P084) |
+| Docs | `GATE_E.md` | Gate E امضا + تصمیم mesh | 2026-08-15 (P084) |
+| Backend | `dotnet test --filter FieldSessionJoinTests` | **1 Passed** (20/20 Join) | 2026-08-15 (P083) |
+| Backend | `dotnet test` (full suite) | **298 Passed** | 2026-08-15 (P083) |
+| Docs | `FIELD_P083.md` | گزارش Join + چک‌لیست شبکه | 2026-08-15 (P083) |
+| Frontend | `node scripts/room-capacity-ui-smoke.mjs` | **P082_ROOM_CAPACITY_UI_OK** | 2026-08-15 (P082) |
+| Backend | `dotnet test --filter RoomCapacityUiTests` | **4 Passed** | 2026-08-15 (P082) |
+| Backend | `dotnet test` (full suite) | **297 Passed** | 2026-08-15 (P082) |
+| Frontend | `npm run build` | **Succeeded** (occupancy UI) | 2026-08-15 (P082) |
+| Backend | `dotnet test --filter RecordingMetadataTests` | **4 Passed** | 2026-08-15 (P081) |
+| Backend | `dotnet test` (full suite) | **293 Passed** | 2026-08-15 (P081) |
+| Frontend | `npm run build` | **Succeeded** (recording controls) | 2026-08-15 (P081) |
+| Backend | `dotnet test --filter BreakoutRoomsTests` | **3 Passed** | 2026-08-15 (P080) |
+| Backend | `dotnet test` (full suite) | **289 Passed** | 2026-08-15 (P080) |
+| Frontend | `npm run build` | **Succeeded** (breakout controls + syncPeers) | 2026-08-15 (P080) |
+| Backend | `dotnet test --filter SessionQualityTests` | **3 Passed** | 2026-08-15 (P078) |
+| Backend | `dotnet test` (full suite) | **283 Passed** | 2026-08-15 (P078) |
+| Frontend | `node scripts/session-quality-stats-smoke.mjs` | **P078_SESSION_QUALITY_STATS_OK** | 2026-08-15 (P078) |
+| Frontend | `npm run build` | **Succeeded** (`/dashboard/session-quality`) | 2026-08-15 (P078) |
+| Backend | `dotnet test --filter ChatModerationTests` | **2 Passed** | 2026-08-15 (P077) |
+| Backend | `dotnet test` (full suite) | **280 Passed** | 2026-08-15 (P077) |
+| Frontend | `npm run build` | **Succeeded** (chat hide/delete + rate limit UX) | 2026-08-15 (P077) |
+| Backend | `dotnet test --filter LibraryShareTests` | **3 Passed** | 2026-08-15 (P076) |
+| Backend | `dotnet test` (full suite) | **278 Passed** | 2026-08-15 (P076) |
+| Frontend | `npm run build` | **Succeeded** (library share state) | 2026-08-15 (P076) |
+| Backend | `dotnet test --filter WhiteboardSyncTests` | **3 Passed** | 2026-08-15 (P075) |
+| Backend | `dotnet test` (full suite) | **275 Passed** | 2026-08-15 (P075) |
+| Frontend | `npm run build` | **Succeeded** (whiteboard queue + clear) | 2026-08-15 (P075) |
+| Backend | `dotnet test --filter WaitingRoomTests` | **3 Passed** | 2026-08-15 (P074) |
+| Backend | `dotnet test` (full suite) | **272 Passed** | 2026-08-15 (P074) |
+| Frontend | `npm run build` | **Succeeded** (waiting room UI) | 2026-08-15 (P074) |
+| Backend | `dotnet test --filter RaiseHandTests` | **3 Passed** | 2026-08-15 (P073) |
+| Backend | `dotnet test` (full suite) | **269 Passed** | 2026-08-15 (P073) |
+| Frontend | `npm run build` | **Succeeded** (raise hand UI) | 2026-08-15 (P073) |
+| Backend | `dotnet test --filter KickLockTests` | **3 Passed** | 2026-08-15 (P072) |
+| Backend | `dotnet test` (full suite) | **266 Passed** | 2026-08-15 (P072) |
+| Frontend | `npm run build` | **Succeeded** (kick + LockJoin UI) | 2026-08-15 (P072) |
+| Backend | `dotnet test --filter MuteControlTests` | **4 Passed** | 2026-08-15 (P071) |
+| Backend | `dotnet test` (full suite) | **263 Passed** | 2026-08-15 (P071) |
+| Frontend | `npm run build` | **Succeeded** (mute-one tiles) | 2026-08-15 (P071) |
+| Frontend | `node scripts/ice-restart-policy-smoke.mjs` | **P070_ICE_RESTART_POLICY_OK** | 2026-08-15 (P070) |
+| Frontend | `npm run build` | **Succeeded** (ICE reconnect UX) | 2026-08-15 (P070) |
+| Backend | `dotnet test --filter TurnConfigTests` | **3 Passed** | 2026-08-15 (P069) |
+| Backend | `dotnet test` (full suite) | **259 Passed** | 2026-08-15 (P069) |
+| Docs | `TURN.md` + `deploy/coturn` | **Added** | 2026-08-15 (P069) |
+| Backend | `dotnet test --filter GateDIntegrationTests` | **1 Passed** | 2026-08-15 (P068) |
+| Backend | `dotnet test` (full suite) | **256 Passed** | 2026-08-15 (P068) |
+| Docs | `GATE_D.md` + `gate-ops-verify.ps1` | **Signed** (automated) | 2026-08-15 (P068) |
+| Backend | `dotnet test --filter MoneyInvariantTests` | **5 Passed** | 2026-08-15 (P067) |
+| Backend | `dotnet test` (full suite) | **255 Passed** | 2026-08-15 (P067) |
+| Backend | `dotnet test --filter InvoiceDebtReminderTests` | **2 Passed** | 2026-08-15 (P066) |
+| Backend | `dotnet test` (full suite) | **250 Passed** | 2026-08-15 (P066) |
+| Frontend | `npm run build` | **Succeeded** (bell → invoices) | 2026-08-15 (P066) |
+| Backend | `dotnet test --filter StudentInvoiceTests` | **3 Passed** | 2026-08-15 (P065) |
+| Backend | `dotnet test` (full suite) | **248 Passed** | 2026-08-15 (P065) |
+| Frontend | `npm run build` | **Succeeded** (`/dashboard/invoices`) | 2026-08-15 (P065) |
+| Backend | `dotnet test --filter OnlineGateway` | **4 Passed** | 2026-08-15 (P064) |
+| Backend | `dotnet test` (full suite) | **245 Passed** | 2026-08-15 (P064) |
+| Frontend | `npm run build` | **Succeeded** (`/dashboard/payments/sandbox`) | 2026-08-15 (P064) |
+| Backend | `dotnet test --filter TermRevenueTests` | **4 Passed** | 2026-08-15 (P063) |
+| Backend | `dotnet test` (full suite) | **241 Passed** | 2026-08-15 (P063) |
+| Frontend | `npm run build` | **Succeeded** (`/dashboard/revenue`) | 2026-08-15 (P063) |
+| Backend | `dotnet test --filter "InvoiceVoidTests|InvoiceDomainTests"` | **21 Passed** | 2026-08-15 (P062) |
+| Backend | `dotnet test` (full suite) | **237 Passed** | 2026-08-15 (P062) |
+| Frontend | `npm run build` | **Succeeded** (ابطال فاکتور در enrollments) | 2026-08-15 (P062) |
+| Backend | `dotnet test --filter "InvoiceDiscountTests|InvoiceDomainTests"` | **18 Passed** | 2026-08-15 (P061) |
+| Backend | `dotnet test` (full suite) | **230 Passed** | 2026-08-15 (P061) |
+| Frontend | `npm run build` | **Succeeded** (ثبت تخفیف در enrollments) | 2026-08-15 (P061) |
 | Backend | `dotnet test --filter InvoicePdfTests` | **2 Passed** | 2026-08-14 (P060) |
 | Backend | `dotnet test` (full suite) | **222 Passed** | 2026-08-14 (P060) |
 | Frontend | `npm run build` | **Succeeded** (دانلود فاکتور در enrollments/بدهکاران) | 2026-08-14 (P060) |
@@ -1785,5 +2594,5 @@ W0 کد Done (`P001`–`P011` + `P009b`). W1 Done (`P013`–`P032`). W2 Done (`P
 **تفسیر درست:** compile سبز ≠ محصول سالم و ≠ ریسک‌ها اصلاح‌شده.  
 فقط یعنی می‌توانید فاز بعدی را روی شاخهٔ سالمِ کامپایل شروع کنید.
 
-**قدم بعدی Agent Mode:** **P061** تخفیف خطی روی Invoice با Audit.
+**قدم بعدی Agent Mode:** **P092** Backup/restore — یا **P091** Parent (P2) / **P079** occurrence binding.
 

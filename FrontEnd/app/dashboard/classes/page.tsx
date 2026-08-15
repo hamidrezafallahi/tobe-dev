@@ -7,6 +7,7 @@ import Button from "@components/atoms/Button";
 import ClassForm from "@components/organisms/ClassForm";
 import DashboardLayout from "@components/templates/DashboardLayout";
 import type { ClassItem } from "@models/index";
+import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
 import { useCUDDataMutation, useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
@@ -16,7 +17,24 @@ type LiveSession = {
   classTitle: string;
   status: string;
   roomCode?: string;
+  activeParticipantCount?: number;
+  maxParticipants?: number;
+  ActiveParticipantCount?: number;
+  MaxParticipants?: number;
 };
+
+function liveOccupancy(s: LiveSession): { count: number; max: number; label: string; full: boolean } {
+  const count = Number(
+    s.activeParticipantCount ?? s.ActiveParticipantCount ?? 0
+  );
+  const max = Number(s.maxParticipants ?? s.MaxParticipants ?? 10) || 10;
+  return {
+    count,
+    max,
+    label: formatRoomOccupancyFa(count, max),
+    full: isRoomFull(count, max),
+  };
+}
 
 export default function DashboardClassesPage() {
   const role = useAppSelector((s) => s.auth.role);
@@ -62,10 +80,26 @@ export default function DashboardClassesPage() {
         }
       }
 
+      // P079 — open only with Occurrence; prefer today's slot, else send to calendar.
+      const from = new Date();
+      from.setUTCHours(0, 0, 0, 0);
+      const to = new Date(from);
+      to.setUTCDate(to.getUTCDate() + 1);
+      const occRes = await cud({
+        url: `Occurrences?classId=${Number(classId)}&fromUtc=${encodeURIComponent(from.toISOString())}&toUtc=${encodeURIComponent(to.toISOString())}`,
+        method: "GET",
+      }).unwrap();
+      const occList = Array.isArray(occRes.data) ? (occRes.data as { id?: number; Id?: number }[]) : [];
+      const occurrenceId = Number(occList[0]?.id ?? occList[0]?.Id);
+      if (!Number.isFinite(occurrenceId) || occurrenceId <= 0) {
+        setError("برای باز کردن جلسه ابتدا از تقویم یک Occurrence امروز انتخاب کنید.");
+        return;
+      }
+
       const res = await cud({
         url: "LiveSessions/open",
         method: "POST",
-        body: { classId: Number(classId) },
+        body: { classId: Number(classId), occurrenceId },
       }).unwrap();
 
       if (!res.isSuccess || !res.data) {
@@ -131,7 +165,9 @@ export default function DashboardClassesPage() {
           <h2 className="text-sm font-semibold text-[var(--color-navy)]">
             جلسات باز
           </h2>
-          {lives.map((s) => (
+          {lives.map((s) => {
+            const occ = liveOccupancy(s);
+            return (
             <div
               key={s.id}
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4"
@@ -140,12 +176,25 @@ export default function DashboardClassesPage() {
                 <p className="font-medium">{s.classTitle}</p>
                 <p className="text-xs text-[var(--color-ink-muted)]">
                   کد اتاق: {s.roomCode || "—"}
+                  {" · "}
+                  <span
+                    className={
+                      occ.full
+                        ? "font-medium text-amber-800"
+                        : undefined
+                    }
+                  >
+                    {occ.label}
+                    {occ.full ? "" : " نفر"}
+                  </span>
                 </p>
               </div>
               <div className="flex gap-2">
                 {sessionHref(s) ? (
                   <Link href={sessionHref(s)!}>
-                    <Button size="sm">ورود به کلاس</Button>
+                    <Button size="sm">
+                      {occ.full ? "مشاهده (پر)" : "ورود به کلاس"}
+                    </Button>
                   </Link>
                 ) : null}
                 {canManage ? (
@@ -160,7 +209,8 @@ export default function DashboardClassesPage() {
                 ) : null}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       ) : null}
 

@@ -4,24 +4,28 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import Button from "@components/atoms/Button";
+import LanguageSwitcher from "@components/molecules/LanguageSwitcher";
 import NotificationBell from "@components/molecules/NotificationBell";
 import { siteName } from "@lib/api";
+import { useI18n } from "@lib/i18n/useI18n";
 import { cn, hasStaffAccess } from "@lib/utils";
 import { clearSession } from "@store/authSlice";
 import { useAppDispatch, useAppSelector } from "@store/index";
-
-const publicLinks = [
-  { href: "/", label: "خانه" },
-  { href: "/schedule", label: "برنامه" },
-  { href: "/grammar", label: "گرامر" },
-  { href: "/library", label: "کتابخانه" },
-];
 
 export default function NavBar() {
   const pathname = usePathname();
   const router = useRouter();
   const dispatch = useAppDispatch();
+  const { t } = useI18n();
   const { isAuthenticated, role, user } = useAppSelector((s) => s.auth);
+
+  const publicLinks = [
+    { href: "/", label: t("nav.home") },
+    { href: "/schedule", label: t("nav.schedule") },
+    { href: "/grammar", label: t("nav.grammar") },
+    { href: "/library", label: t("nav.library") },
+    { href: "/verify", label: t("nav.verify") },
+  ];
 
   async function logout() {
     await fetch("/auth/logout", { method: "POST", credentials: "include" });
@@ -64,26 +68,27 @@ export default function NavBar() {
                   : "text-[var(--color-ink-muted)] hover:bg-black/5"
               )}
             >
-              داشبورد
+              {t("nav.dashboard")}
             </Link>
           ) : null}
         </nav>
 
         <div className="flex items-center gap-2">
+          <LanguageSwitcher />
           {isAuthenticated ? (
             <>
               <NotificationBell />
               <span className="hidden text-sm text-[var(--color-ink-muted)] sm:inline">
                 {user?.fullName || role}
-                {hasStaffAccess(role) ? " · مدیریت" : ""}
+                {hasStaffAccess(role) ? ` · ${t("nav.management")}` : ""}
               </span>
               <Button variant="outline" size="sm" onClick={logout}>
-                خروج
+                {t("nav.logout")}
               </Button>
             </>
           ) : (
             <Button size="sm" onClick={() => router.push("/login")}>
-              ورود
+              {t("nav.login")}
             </Button>
           )}
         </div>

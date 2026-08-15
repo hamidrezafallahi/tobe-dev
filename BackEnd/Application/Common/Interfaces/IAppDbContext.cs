@@ -50,6 +50,12 @@ public interface IAppDbContext
     DbSet<Invoice> Invoices { get; }
     DbSet<InvoiceLineItem> InvoiceLineItems { get; }
     DbSet<PaymentRecord> PaymentRecords { get; }
+    DbSet<InvoiceDiscountChange> InvoiceDiscountChanges { get; }
+    DbSet<CreditNote> CreditNotes { get; }
+    DbSet<InvoiceVoidChange> InvoiceVoidChanges { get; }
+    DbSet<OnlinePaymentIntent> OnlinePaymentIntents { get; }
+    DbSet<AuditLog> AuditLogs { get; }
+    DbSet<Certificate> Certificates { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

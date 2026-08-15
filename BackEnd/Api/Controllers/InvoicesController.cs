@@ -9,14 +9,27 @@ namespace Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
+[Authorize]
 public class InvoicesController(IMediator mediator) : ControllerBase
 {
+    private const string StaffRoles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}";
+
     [HttpGet("billing-policy")]
+    [Authorize(Roles = StaffRoles)]
     public async Task<IActionResult> BillingPolicy(CancellationToken ct)
         => (await mediator.Send(new GetBillingPolicyQuery(), ct)).ToActionResult();
 
+    [HttpGet("mine")]
+    [Authorize(Roles = RoleNames.Student)]
+    public async Task<IActionResult> Mine(CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new GetMyInvoicesQuery(userId.Value), ct)).ToActionResult();
+    }
+
     [HttpGet]
+    [Authorize(Roles = StaffRoles)]
     public async Task<IActionResult> List(
         [FromQuery] int? classId,
         [FromQuery] int? enrollmentId,
@@ -28,11 +41,51 @@ public class InvoicesController(IMediator mediator) : ControllerBase
         => (await mediator.Send(new GetInvoicesQuery(classId, enrollmentId, studentUserId, status, q, unpaid), ct))
             .ToActionResult();
 
+    [HttpGet("revenue")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Developer}")]
+    public async Task<IActionResult> TermRevenue(
+        [FromQuery] int termId,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        CancellationToken ct = default)
+        => (await mediator.Send(new GetTermRevenueQuery(termId, from, to), ct)).ToActionResult();
+
+    [HttpPost("{id:int}/gateway/start")]
+    [Authorize(Roles = StaffRoles)]
+    public async Task<IActionResult> StartGateway(
+        int id,
+        [FromBody] StartOnlinePaymentRequest? body,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new StartOnlinePaymentCommand(
+            id,
+            body?.Amount,
+            userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpPost("gateway/verify")]
+    [Authorize(Roles = StaffRoles)]
+    public async Task<IActionResult> VerifyGateway(
+        [FromBody] VerifyOnlinePaymentRequest body,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new VerifyOnlinePaymentCommand(
+            body.Authority ?? "",
+            body.Success,
+            userId.Value), ct)).ToActionResult();
+    }
+
     [HttpGet("{id:int}")]
+    [Authorize(Roles = StaffRoles)]
     public async Task<IActionResult> GetById(int id, CancellationToken ct)
         => (await mediator.Send(new GetInvoiceByIdQuery(id), ct)).ToActionResult();
 
     [HttpPost]
+    [Authorize(Roles = StaffRoles)]
     public async Task<IActionResult> Issue([FromBody] IssueInvoiceRequest body, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -42,6 +95,7 @@ public class InvoicesController(IMediator mediator) : ControllerBase
     }
 
     [HttpPost("{id:int}/payments")]
+    [Authorize(Roles = StaffRoles)]
     public async Task<IActionResult> RecordPayment(
         int id,
         [FromBody] RecordPaymentRequest body,
@@ -58,11 +112,44 @@ public class InvoicesController(IMediator mediator) : ControllerBase
             userId.Value), ct)).ToActionResult();
     }
 
+    [HttpPut("{id:int}/discount")]
+    [Authorize(Roles = StaffRoles)]
+    public async Task<IActionResult> ApplyDiscount(
+        int id,
+        [FromBody] ApplyInvoiceDiscountRequest body,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new ApplyInvoiceDiscountCommand(
+            id,
+            body.DiscountAmount,
+            body.Reason,
+            userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpPost("{id:int}/void")]
+    [Authorize(Roles = StaffRoles)]
+    public async Task<IActionResult> Void(
+        int id,
+        [FromBody] VoidInvoiceRequest body,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new VoidInvoiceCommand(
+            id,
+            body.Reason ?? "",
+            userId.Value), ct)).ToActionResult();
+    }
+
     [HttpPost("overdue-sweep")]
+    [Authorize(Roles = StaffRoles)]
     public async Task<IActionResult> SweepOverdue(CancellationToken ct)
         => (await mediator.Send(new SweepOverdueInvoicesCommand(), ct)).ToActionResult();
 
     [HttpGet("{id:int}/payments/{paymentId:int}/receipt.pdf")]
+    [Authorize(Roles = StaffRoles)]
     public async Task<IActionResult> ReceiptPdf(int id, int paymentId, CancellationToken ct)
     {
         var result = await mediator.Send(new GetPaymentReceiptPdfQuery(id, paymentId), ct);
@@ -72,6 +159,7 @@ public class InvoicesController(IMediator mediator) : ControllerBase
     }
 
     [HttpGet("{id:int}/invoice.pdf")]
+    [Authorize(Roles = StaffRoles)]
     public async Task<IActionResult> InvoicePdf(int id, CancellationToken ct)
     {
         var result = await mediator.Send(new GetInvoicePdfQuery(id), ct);

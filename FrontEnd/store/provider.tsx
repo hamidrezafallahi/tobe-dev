@@ -3,6 +3,7 @@
 import { Provider } from "react-redux";
 import { PersistGate } from "redux-persist/integration/react";
 
+import { I18nProvider } from "@lib/i18n/useI18n";
 import { persistor, store } from "@store/index";
 
 export default function ReduxProvider({
@@ -20,7 +21,7 @@ export default function ReduxProvider({
         }
         persistor={persistor}
       >
-        {children}
+        <I18nProvider>{children}</I18nProvider>
       </PersistGate>
     </Provider>
   );

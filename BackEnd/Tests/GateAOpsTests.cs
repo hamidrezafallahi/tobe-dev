@@ -104,14 +104,8 @@ public class GateAOpsTests : IClassFixture<InstituteApiFactory>
             .Build();
     }
 
-    private async Task<int> OpenSessionAsync(string teacherToken, int classId)
-    {
-        using var req = AuthedJson(teacherToken, HttpMethod.Post, "/api/LiveSessions/open", new { classId });
-        var res = await _client.SendAsync(req);
-        res.EnsureSuccessStatusCode();
-        return JsonDocument.Parse(await res.Content.ReadAsStringAsync())
-            .RootElement.GetProperty("data").GetProperty("id").GetInt32();
-    }
+    private Task<int> OpenSessionAsync(string teacherToken, int classId)
+        => TestOccurrenceHelper.OpenLiveSessionAsync(_client, teacherToken, classId);
 
     private async Task EnrollAsync(string token, int classId, int studentUserId)
     {

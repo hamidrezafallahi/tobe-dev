@@ -3,6 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { RoomPeer, SignalEnvelope } from "@hooks/useClassroomHub";
+import {
+  ICE_DISCONNECT_GRACE_MS,
+  canAttemptIceRestart,
+  shouldRunIceRestartAfterGrace,
+} from "@lib/iceRestartPolicy";
+import {
+  buildPeerQualitySample,
+  extractInboundCounters,
+  type RtpCounters,
+  type SessionQualityPeerSample,
+} from "@lib/sessionQualityStats";
 
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
@@ -11,6 +22,8 @@ const ICE_SERVERS: RTCIceServer[] = [
 
 const MAX_PEERS = 9; // + local = 10
 
+export type PeerLinkState = "connecting" | "connected" | "reconnecting" | "failed";
+
 export type RemotePeer = {
   connectionId: string;
   userId: number;
@@ -18,6 +31,8 @@ export type RemotePeer = {
   stream?: MediaStream;
   audioEnabled: boolean;
   videoEnabled: boolean;
+  /** P070 — AV link health for reconnect UX */
+  linkState: PeerLinkState;
 };
 
 type UseWebRtcMeshOptions = {
@@ -130,6 +145,14 @@ export function useWebRtcMesh({
   const makingOfferRef = useRef<Map<string, boolean>>(new Map());
   const ignoreOfferRef = useRef<Map<string, boolean>>(new Map());
   const politeRef = useRef<Map<string, boolean>>(new Map());
+  const iceRestartAttemptsRef = useRef<Map<string, number>>(new Map());
+  const iceRestartTimersRef = useRef<Map<string, number>>(new Map());
+  const iceRestartInFlightRef = useRef<Set<string>>(new Set());
+  const qualityPrevRef = useRef<Map<string, RtpCounters>>(new Map());
+  const remotesRef = useRef<RemotePeer[]>([]);
+  const attemptIceRestartRef = useRef<(peerId: string) => Promise<void>>(
+    async () => undefined
+  );
   const localStreamRef = useRef<MediaStream | null>(null);
   const selfIdRef = useRef<string | null>(selfConnectionId);
   const sendSignalRef = useRef(sendSignal);
@@ -146,6 +169,10 @@ export function useWebRtcMesh({
   useEffect(() => {
     iceServersRef.current = iceServers?.length ? iceServers : ICE_SERVERS;
   }, [iceServers]);
+
+  useEffect(() => {
+    remotesRef.current = remotes;
+  }, [remotes]);
 
   useEffect(() => {
     localStreamRef.current = localStream;
@@ -170,12 +197,61 @@ export function useWebRtcMesh({
             stream: patch.stream,
             audioEnabled: patch.audioEnabled ?? true,
             videoEnabled: patch.videoEnabled ?? true,
+            linkState: patch.linkState ?? "connecting",
           },
         ];
       });
     },
     []
   );
+
+  const clearIceRestartTimer = useCallback((peerConnectionId: string) => {
+    const timer = iceRestartTimersRef.current.get(peerConnectionId);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      iceRestartTimersRef.current.delete(peerConnectionId);
+    }
+  }, []);
+
+  const attemptIceRestart = useCallback(
+    async (peerConnectionId: string) => {
+      const pc = peersRef.current.get(peerConnectionId);
+      if (!pc || pc.connectionState === "closed") return;
+      if (iceRestartInFlightRef.current.has(peerConnectionId)) return;
+
+      const attempts = iceRestartAttemptsRef.current.get(peerConnectionId) ?? 0;
+      if (!canAttemptIceRestart(attempts)) {
+        upsertRemote(peerConnectionId, { linkState: "failed" });
+        return;
+      }
+
+      iceRestartInFlightRef.current.add(peerConnectionId);
+      iceRestartAttemptsRef.current.set(peerConnectionId, attempts + 1);
+      upsertRemote(peerConnectionId, { linkState: "reconnecting" });
+
+      try {
+        // Mark + renegotiate so both sides gather fresh ICE (TURN/STUN) candidates.
+        pc.restartIce();
+        makingOfferRef.current.set(peerConnectionId, true);
+        const offer = await pc.createOffer({ iceRestart: true });
+        await pc.setLocalDescription(offer);
+        await sendSignalRef.current(peerConnectionId, {
+          type: "offer",
+          sdp: offer.sdp,
+        });
+      } catch (err) {
+        console.warn("ICE restart failed", peerConnectionId, err);
+      } finally {
+        makingOfferRef.current.set(peerConnectionId, false);
+        iceRestartInFlightRef.current.delete(peerConnectionId);
+      }
+    },
+    [upsertRemote]
+  );
+
+  useEffect(() => {
+    attemptIceRestartRef.current = attemptIceRestart;
+  }, [attemptIceRestart]);
 
   const ensurePeer = useCallback((peerConnectionId: string) => {
     let pc = peersRef.current.get(peerConnectionId);
@@ -212,20 +288,45 @@ export function useWebRtcMesh({
     };
 
     pc.onconnectionstatechange = () => {
-      if (
-        pc.connectionState === "failed" ||
-        pc.connectionState === "closed" ||
-        pc.connectionState === "disconnected"
-      ) {
-        // keep tile until UserLeft; ICE restart on failed
-        if (pc.connectionState === "failed") {
-          pc.restartIce();
-        }
+      const state = pc.connectionState;
+      if (state === "connected") {
+        clearIceRestartTimer(peerConnectionId);
+        iceRestartAttemptsRef.current.set(peerConnectionId, 0);
+        upsertRemote(peerConnectionId, { linkState: "connected" });
+        return;
+      }
+
+      if (state === "connecting") {
+        upsertRemote(peerConnectionId, { linkState: "connecting" });
+        return;
+      }
+
+      // keep tile until UserLeft; recover short drops via ICE restart (P070)
+      if (state === "disconnected") {
+        upsertRemote(peerConnectionId, { linkState: "reconnecting" });
+        clearIceRestartTimer(peerConnectionId);
+        const timer = window.setTimeout(() => {
+          iceRestartTimersRef.current.delete(peerConnectionId);
+          const current = peersRef.current.get(peerConnectionId);
+          if (
+            current &&
+            shouldRunIceRestartAfterGrace(current.connectionState)
+          ) {
+            void attemptIceRestartRef.current(peerConnectionId);
+          }
+        }, ICE_DISCONNECT_GRACE_MS);
+        iceRestartTimersRef.current.set(peerConnectionId, timer);
+        return;
+      }
+
+      if (state === "failed") {
+        clearIceRestartTimer(peerConnectionId);
+        void attemptIceRestartRef.current(peerConnectionId);
       }
     };
 
     return pc;
-  }, [upsertRemote]);
+  }, [clearIceRestartTimer, upsertRemote]);
 
   const addLocalTracksToPeer = useCallback((pc: RTCPeerConnection) => {
     const local = localStreamRef.current;
@@ -431,14 +532,40 @@ export function useWebRtcMesh({
   );
 
   const removePeer = useCallback((connectionId: string) => {
+    clearIceRestartTimer(connectionId);
     const pc = peersRef.current.get(connectionId);
     pc?.close();
     peersRef.current.delete(connectionId);
     makingOfferRef.current.delete(connectionId);
     ignoreOfferRef.current.delete(connectionId);
     politeRef.current.delete(connectionId);
+    iceRestartAttemptsRef.current.delete(connectionId);
+    iceRestartInFlightRef.current.delete(connectionId);
+    qualityPrevRef.current.delete(connectionId);
     setRemotes((prev) => prev.filter((p) => p.connectionId !== connectionId));
-  }, []);
+  }, [clearIceRestartTimer]);
+
+  /** P080 — keep mesh peers aligned with visibility (e.g. breakout groups). */
+  const syncPeers = useCallback(
+    (
+      peers: Array<{
+        connectionId: string;
+        userId: number;
+        fullName: string;
+      }>
+    ) => {
+      const allowed = new Set(peers.map((p) => p.connectionId));
+      for (const id of [...peersRef.current.keys()]) {
+        if (!allowed.has(id)) removePeer(id);
+      }
+      for (const peer of peers) {
+        if (!peersRef.current.has(peer.connectionId)) {
+          void callPeer(peer);
+        }
+      }
+    },
+    [callPeer, removePeer]
+  );
 
   const setMicEnabled = useCallback((enabled: boolean) => {
     localStreamRef.current?.getAudioTracks().forEach((t) => {
@@ -463,13 +590,19 @@ export function useWebRtcMesh({
   }, [camOn, setCamEnabled]);
 
   const stopAll = useCallback(() => {
+    for (const peerId of iceRestartTimersRef.current.keys()) {
+      clearIceRestartTimer(peerId);
+    }
     peersRef.current.forEach((pc) => pc.close());
     peersRef.current.clear();
+    iceRestartAttemptsRef.current.clear();
+    iceRestartInFlightRef.current.clear();
+    qualityPrevRef.current.clear();
     localStreamRef.current?.getTracks().forEach((t) => t.stop());
     localStreamRef.current = null;
     setLocalStream(null);
     setRemotes([]);
-  }, []);
+  }, [clearIceRestartTimer]);
 
   useEffect(() => {
     return () => {
@@ -477,9 +610,53 @@ export function useWebRtcMesh({
     };
   }, [stopAll]);
 
+  const setPeerMediaByUserId = useCallback(
+    (userId: number, audioEnabled: boolean, videoEnabled?: boolean) => {
+      setRemotes((prev) =>
+        prev.map((p) =>
+          p.userId === userId
+            ? {
+                ...p,
+                audioEnabled,
+                videoEnabled: videoEnabled ?? p.videoEnabled,
+              }
+            : p
+        )
+      );
+    },
+    []
+  );
+
   const setSelfId = useCallback((id: string | null) => {
     selfIdRef.current = id;
   }, []);
+
+  const collectQualitySamples = useCallback(async () => {
+    const samples: SessionQualityPeerSample[] = [];
+    for (const [peerConnectionId, pc] of peersRef.current.entries()) {
+      try {
+        const report = await pc.getStats();
+        const curr = extractInboundCounters(report);
+        const prev = qualityPrevRef.current.get(peerConnectionId);
+        const remote = remotesRef.current.find(
+          (r) => r.connectionId === peerConnectionId
+        );
+        const peerUserId = remote?.userId ?? 0;
+        samples.push(
+          buildPeerQualitySample(peerConnectionId, peerUserId, prev, curr)
+        );
+        qualityPrevRef.current.set(peerConnectionId, curr);
+      } catch {
+        // ignore per-peer stats failures
+      }
+    }
+    return samples;
+  }, []);
+
+  const isRecoveringAv = remotes.some(
+    (r) => r.linkState === "reconnecting" || r.linkState === "failed"
+  );
+  const hasIceFailure = remotes.some((r) => r.linkState === "failed");
 
   return {
     localStream,
@@ -488,16 +665,21 @@ export function useWebRtcMesh({
     camOn,
     mediaError,
     usingSimulatedMedia,
+    isRecoveringAv,
+    hasIceFailure,
     startLocalMedia,
     handleSignal,
     callPeer,
     removePeer,
+    syncPeers,
     toggleMic,
     toggleCam,
     setMicEnabled,
     setCamEnabled,
+    setPeerMediaByUserId,
     stopAll,
     upsertRemote,
     setSelfId,
+    collectQualitySamples,
   };
 }

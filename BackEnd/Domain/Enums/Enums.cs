@@ -6,6 +6,15 @@ public enum LiveSessionStatus
     Closed = 1
 }
 
+/// <summary>P081 / DOMAIN §4.4 — recording metadata only (not a full media pipeline).</summary>
+public enum RecordingStatus
+{
+    None = 0,
+    Pending = 1,
+    Available = 2,
+    Failed = 3
+}
+
 public enum MediaType
 {
     Pdf = 0,
@@ -119,11 +128,28 @@ public enum InvoiceStatus
     Overdue = 5
 }
 
-/// <summary>DOMAIN §4.8 PaymentRecord.Method (P055 manual Cash/Card/Transfer; gateway later).</summary>
+/// <summary>DOMAIN §4.8 PaymentRecord.Method (P055 manual Cash/Card/Transfer; P064 OnlineGateway sandbox).</summary>
 public enum PaymentMethod
 {
     Cash = 0,
     Card = 1,
     Transfer = 2,
     OnlineGateway = 3
+}
+
+/// <summary>P064 — sandbox online payment intent lifecycle.</summary>
+public enum OnlinePaymentIntentStatus
+{
+    Pending = 0,
+    Paid = 1,
+    Failed = 2,
+    Expired = 3
+}
+
+/// <summary>DOMAIN §4.7 Certificate.Type (P086 Attendance; Completion/Achievement later).</summary>
+public enum CertificateType
+{
+    Attendance = 0,
+    Completion = 1,
+    Achievement = 2
 }

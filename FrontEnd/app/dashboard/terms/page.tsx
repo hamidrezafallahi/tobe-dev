@@ -5,6 +5,7 @@ import { FormEvent, useState } from "react";
 import Button from "@components/atoms/Button";
 import Input from "@components/atoms/Input";
 import DashboardLayout from "@components/templates/DashboardLayout";
+import { formatJalaliDate } from "@lib/jalali";
 import { useCUDDataMutation, useGetData } from "@services/apiService";
 
 type TermItem = {
@@ -92,20 +93,30 @@ export default function DashboardTermsPage() {
           placeholder="مثلاً 1405-SUM"
           required
         />
-        <Input
-          label="شروع"
-          type="date"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-          required
-        />
-        <Input
-          label="پایان"
-          type="date"
-          value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
-          required
-        />
+        <div>
+          <Input
+            label="شروع"
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            required
+          />
+          <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+            شمسی: {formatJalaliDate(startDate)}
+          </p>
+        </div>
+        <div>
+          <Input
+            label="پایان"
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            required
+          />
+          <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+            شمسی: {formatJalaliDate(endDate)}
+          </p>
+        </div>
         <div className="flex items-end">
           <Button type="submit" className="w-full" disabled={saving}>
             ایجاد ترم باز
@@ -129,7 +140,8 @@ export default function DashboardTermsPage() {
               <div>
                 <p className="font-medium">{term.name}</p>
                 <p className="text-sm text-[var(--color-ink-muted)]">
-                  {term.code} · {term.startDate} → {term.endDate} ·{" "}
+                  {term.code} · {formatJalaliDate(term.startDate)} →{" "}
+                  {formatJalaliDate(term.endDate)} ·{" "}
                   {term.status === "Closed" ? "بسته" : "باز"}
                 </p>
               </div>

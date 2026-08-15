@@ -6,6 +6,10 @@ export function hasStaffAccess(role?: string | null) {
   return role === "Director" || role === "Staff" || role === "Developer";
 }
 
+export function hasDirectorAccess(role?: string | null) {
+  return role === "Director" || role === "Developer";
+}
+
 export function formatDateFa(iso: string) {
   try {
     return new Intl.DateTimeFormat("fa-IR", {

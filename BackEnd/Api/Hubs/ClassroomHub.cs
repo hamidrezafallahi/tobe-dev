@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Common.SessionQuality;
+using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Application.Features.LiveSessions;
 using LanguageInstitute.Domain.Enums;
 using MediatR;
@@ -10,9 +13,17 @@ using Microsoft.EntityFrameworkCore;
 namespace Api.Hubs;
 
 [Authorize]
-public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<ClassroomHub> logger) : Hub
+public class ClassroomHub(
+    IMediator mediator,
+    IAppDbContext db,
+    ISessionQualityStore qualityStore,
+    ILogger<ClassroomHub> logger) : Hub
 {
     private static readonly ConcurrentDictionary<string, RoomConnection> Connections = new();
+    private static readonly ConcurrentDictionary<string, WhiteboardRoomState> Whiteboards = new();
+    private static readonly ConcurrentDictionary<string, SharedLibraryState> SharedLibraries = new();
+    /// <summary>P080 — in-memory breakout (2 groups) per RoomCode.</summary>
+    private static readonly ConcurrentDictionary<string, BreakoutRoomState> Breakouts = new();
 
     public async Task JoinRoom(int sessionId)
     {
@@ -26,14 +37,16 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
         if (session is null || session.Status != LiveSessionStatus.Open)
             throw new HubException("Session is not open.");
 
-        var activeCount = Connections.Count(kv => kv.Value.SessionId == sessionId);
+        // RoomCode is globally unique — avoids cross-test collision on SessionId with static Connections.
+        var roomCode = session.RoomCode;
+        var activeCount = Connections.Count(kv => kv.Value.RoomCode == roomCode);
         var alreadyIn = Connections.Any(kv =>
-            kv.Value.SessionId == sessionId && kv.Value.UserId == userId);
+            kv.Value.RoomCode == roomCode && kv.Value.UserId == userId);
         if (!alreadyIn && activeCount >= session.MaxParticipants)
-            throw new HubException("Room is full (max 10 participants).");
+            throw new HubException("Room is full (10/10).");
 
         var joinResult = await mediator.Send(new JoinLiveSessionCommand(sessionId, userId));
-        if (!joinResult.IsSuccess)
+        if (!joinResult.IsSuccess || joinResult.Data is null)
         {
             logger.LogWarning(
                 "Classroom join denied SessionId={SessionId} UserId={UserId} ConnectionId={ConnectionId} Error={Error}",
@@ -41,68 +54,74 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
             throw new HubException(joinResult.Error ?? "Unable to join room.");
         }
 
-        await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(sessionId));
-        Connections[Context.ConnectionId] = new RoomConnection(sessionId, userId);
+        var admitted = joinResult.Data.IsAdmitted;
+        int? breakoutGroup = null;
+        if (admitted
+            && userId != session.TeacherUserId
+            && Breakouts.TryGetValue(roomCode, out var joinBo)
+            && joinBo.Active)
+        {
+            breakoutGroup = AssignBreakoutGroup(joinBo, userId);
+        }
+
+        Connections[Context.ConnectionId] = new RoomConnection(
+            sessionId, userId, roomCode, admitted, breakoutGroup);
 
         logger.LogInformation(
-            "Classroom join SessionId={SessionId} UserId={UserId} ConnectionId={ConnectionId} ParticipantCount={ParticipantCount}",
-            sessionId, userId, Context.ConnectionId,
-            Connections.Count(kv => kv.Value.SessionId == sessionId));
+            "Classroom join SessionId={SessionId} UserId={UserId} ConnectionId={ConnectionId} Admitted={Admitted} ParticipantCount={ParticipantCount}",
+            sessionId, userId, Context.ConnectionId, admitted,
+            Connections.Count(kv => kv.Value.RoomCode == roomCode));
 
         var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == userId);
         var role = Context.User?.GetRole() ?? string.Empty;
 
-        await Clients.OthersInGroup(GroupName(sessionId)).SendAsync(
-            "UserJoined",
-            new
+        if (!admitted)
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, WaitingGroupName(roomCode));
+            await Clients.Group(GroupName(roomCode)).SendAsync("WaitingParticipant", new
             {
                 userId,
                 fullName = user.FullName,
-                connectionId = Context.ConnectionId,
-                role
+                connectionId = Context.ConnectionId
             });
+            await Clients.Caller.SendAsync("RoomState", await BuildRoomStateAsync(
+                session, userId, admitted: false));
+            return;
+        }
 
-        var peerConnectionIds = Connections
-            .Where(kv => kv.Value.SessionId == sessionId && kv.Key != Context.ConnectionId)
+        await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(roomCode));
+
+        var selfConn = Connections[Context.ConnectionId];
+        Breakouts.TryGetValue(roomCode, out var activeBo);
+        var joinRecipients = Connections
+            .Where(kv => kv.Value.RoomCode == roomCode
+                         && kv.Value.IsAdmitted
+                         && kv.Key != Context.ConnectionId
+                         && CanInteractInBreakout(activeBo, session.TeacherUserId, selfConn, kv.Value))
             .Select(kv => kv.Key)
             .ToList();
-
-        var peerUserIds = Connections
-            .Where(kv => kv.Value.SessionId == sessionId && kv.Key != Context.ConnectionId)
-            .Select(kv => kv.Value.UserId)
-            .Distinct()
-            .ToList();
-
-        var users = await db.Users.AsNoTracking()
-            .Where(u => peerUserIds.Contains(u.Id))
-            .Select(u => new { u.Id, u.FullName })
-            .ToListAsync();
-
-        var peers = Connections
-            .Where(kv => kv.Value.SessionId == sessionId && kv.Key != Context.ConnectionId)
-            .Select(kv =>
-            {
-                var name = users.FirstOrDefault(u => u.Id == kv.Value.UserId)?.FullName ?? $"User {kv.Value.UserId}";
-                return new
-                {
-                    connectionId = kv.Key,
-                    userId = kv.Value.UserId,
-                    fullName = name
-                };
-            })
-            .ToList();
-
-        await Clients.Caller.SendAsync("RoomState", new
+        if (joinRecipients.Count > 0)
         {
-            sessionId,
-            session.RoomCode,
-            session.TeacherUserId,
-            selfConnectionId = Context.ConnectionId,
-            selfUserId = userId,
-            peers,
-            maxParticipants = session.MaxParticipants,
-            participantCount = peers.Count + 1
-        });
+            await Clients.Clients(joinRecipients).SendAsync(
+                "UserJoined",
+                new
+                {
+                    userId,
+                    fullName = user.FullName,
+                    connectionId = Context.ConnectionId,
+                    role,
+                    breakoutGroup
+                });
+        }
+
+        await Clients.Caller.SendAsync("RoomState", await BuildRoomStateAsync(
+            session, userId, admitted: true));
+
+        var board = Whiteboards.GetOrAdd(roomCode, _ => new WhiteboardRoomState());
+        await Clients.Caller.SendAsync("WhiteboardState", board.ToSnapshot());
+
+        if (SharedLibraries.TryGetValue(roomCode, out var shared) && shared.Payload is not null)
+            await Clients.Caller.SendAsync("LibraryShareState", shared.Payload);
     }
 
     public async Task LeaveRoom()
@@ -111,23 +130,106 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
             return;
 
         await mediator.Send(new LeaveLiveSessionCommand(conn.SessionId, conn.UserId));
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupName(conn.SessionId));
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupName(conn.RoomCode));
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, WaitingGroupName(conn.RoomCode));
         logger.LogInformation(
             "Classroom leave SessionId={SessionId} UserId={UserId} ConnectionId={ConnectionId}",
             conn.SessionId, conn.UserId, Context.ConnectionId);
-        await Clients.OthersInGroup(GroupName(conn.SessionId)).SendAsync(
-            "UserLeft",
-            new { userId = conn.UserId, connectionId = Context.ConnectionId });
+
+        if (conn.IsAdmitted)
+        {
+            await Clients.OthersInGroup(GroupName(conn.RoomCode)).SendAsync(
+                "UserLeft",
+                new { userId = conn.UserId, connectionId = Context.ConnectionId });
+            MaybeDropRoomState(conn.RoomCode);
+        }
+        else
+        {
+            await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
+                "WaitingParticipantLeft",
+                new { userId = conn.UserId, connectionId = Context.ConnectionId });
+        }
     }
 
     public async Task SendChat(string message)
     {
-        var conn = RequireConnection();
+        var conn = RequireAdmitted();
         var result = await mediator.Send(new SaveChatMessageCommand(conn.SessionId, conn.UserId, message));
         if (!result.IsSuccess || result.Data is null)
             throw new HubException(result.Error ?? "Failed to send chat.");
 
-        await Clients.Group(GroupName(conn.SessionId)).SendAsync("ChatMessage", result.Data);
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ChatMessage", result.Data);
+    }
+
+    /// <summary>P078 — client-reported WebRTC packet-loss proxy sample (Dev telemetry).</summary>
+    public Task ReportSessionQuality(
+        string peerConnectionId,
+        int peerUserId,
+        double packetLossPercent,
+        long packetsLost,
+        long packetsReceived,
+        double? rttMs)
+    {
+        var conn = RequireAdmitted();
+        if (string.IsNullOrWhiteSpace(peerConnectionId))
+            throw new HubException("peerConnectionId required.");
+
+        var loss = Math.Clamp(packetLossPercent, 0, 100);
+        var sample = new SessionQualitySampleDto(
+            DateTime.UtcNow,
+            conn.SessionId,
+            conn.UserId,
+            peerConnectionId.Trim(),
+            peerUserId,
+            Math.Round(loss, 2),
+            Math.Max(0, packetsLost),
+            Math.Max(0, packetsReceived),
+            rttMs is null ? null : Math.Round(rttMs.Value, 1));
+
+        qualityStore.Add(sample);
+        logger.LogInformation(
+            "SessionQuality SessionId={SessionId} ReporterUserId={ReporterUserId} PeerUserId={PeerUserId} PeerConnectionId={PeerConnectionId} PacketLossPercent={PacketLossPercent} PacketsLost={PacketsLost} PacketsReceived={PacketsReceived} RttMs={RttMs}",
+            sample.SessionId,
+            sample.ReporterUserId,
+            sample.PeerUserId,
+            sample.PeerConnectionId,
+            sample.PacketLossPercent,
+            sample.PacketsLost,
+            sample.PacketsReceived,
+            sample.RttMs);
+
+        return Task.CompletedTask;
+    }
+
+    public async Task HideChatMessage(int messageId)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        var result = await mediator.Send(new HideChatMessageCommand(conn.SessionId, conn.UserId, messageId));
+        if (!result.IsSuccess || result.Data is null)
+            throw new HubException(result.Error ?? "Hide failed.");
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ChatMessageHidden", new
+        {
+            id = result.Data.Id,
+            isHidden = true
+        });
+    }
+
+    public async Task DeleteChatMessage(int messageId)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        var result = await mediator.Send(new DeleteChatMessageCommand(conn.SessionId, conn.UserId, messageId));
+        if (!result.IsSuccess)
+            throw new HubException(result.Error ?? "Delete failed.");
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ChatMessageDeleted", new
+        {
+            id = messageId
+        });
     }
 
     /// <summary>
@@ -135,9 +237,21 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
     /// </summary>
     public async Task SendSignal(string targetConnectionId, object payload)
     {
-        var conn = RequireConnection();
+        var conn = RequireAdmitted();
         if (string.IsNullOrWhiteSpace(targetConnectionId))
             throw new HubException("targetConnectionId required.");
+
+        if (!Connections.TryGetValue(targetConnectionId, out var target)
+            || target.RoomCode != conn.RoomCode
+            || !target.IsAdmitted)
+            throw new HubException("Target peer not in this room.");
+
+        Breakouts.TryGetValue(conn.RoomCode, out var bo);
+        var session = await db.LiveSessions.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == conn.SessionId)
+            ?? throw new HubException("Session not found.");
+        if (!CanInteractInBreakout(bo, session.TeacherUserId, conn, target))
+            throw new HubException("Breakout: peers are in different groups.");
 
         try
         {
@@ -146,6 +260,10 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
                 fromConnectionId = Context.ConnectionId,
                 payload
             });
+        }
+        catch (HubException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -157,19 +275,126 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
         }
     }
 
+    /// <summary>P080 — teacher starts 2-group breakout (round-robin students).</summary>
+    public async Task StartBreakout()
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        var session = await db.LiveSessions
+            .Include(s => s.Participants)
+            .FirstOrDefaultAsync(s => s.Id == conn.SessionId)
+            ?? throw new HubException("Session not found.");
+
+        var state = Breakouts.GetOrAdd(conn.RoomCode, _ => new BreakoutRoomState());
+        lock (state.Gate)
+        {
+            if (state.Active)
+                throw new HubException("Breakout already active.");
+
+            var studentUserIds = Connections
+                .Where(kv => kv.Value.RoomCode == conn.RoomCode
+                             && kv.Value.IsAdmitted
+                             && kv.Value.UserId != session.TeacherUserId)
+                .Select(kv => kv.Value.UserId)
+                .Distinct()
+                .OrderBy(id => id)
+                .ToList();
+
+            if (studentUserIds.Count < 2)
+                throw new HubException("Need at least 2 students for breakout.");
+
+            state.Assignments.Clear();
+            for (var i = 0; i < studentUserIds.Count; i++)
+                state.Assignments[studentUserIds[i]] = (i % 2) + 1;
+            state.Active = true;
+        }
+
+        foreach (var kv in Connections.Where(kv => kv.Value.RoomCode == conn.RoomCode).ToList())
+        {
+            int? group = null;
+            lock (state.Gate)
+            {
+                if (state.Assignments.TryGetValue(kv.Value.UserId, out var g))
+                    group = g;
+            }
+
+            Connections[kv.Key] = kv.Value with { BreakoutGroup = group };
+        }
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
+            "BreakoutChanged",
+            BuildBreakoutPayload(state));
+        await PushPersonalizedRoomStateAsync(session);
+    }
+
+    /// <summary>P080 — end breakout; everyone returns to main room mesh.</summary>
+    public async Task EndBreakout()
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        if (!Breakouts.TryGetValue(conn.RoomCode, out var state) || !state.Active)
+            throw new HubException("Breakout is not active.");
+
+        lock (state.Gate)
+        {
+            state.Active = false;
+            state.Assignments.Clear();
+        }
+
+        foreach (var kv in Connections.Where(kv => kv.Value.RoomCode == conn.RoomCode).ToList())
+            Connections[kv.Key] = kv.Value with { BreakoutGroup = null };
+
+        var session = await db.LiveSessions
+            .Include(s => s.Participants)
+            .FirstOrDefaultAsync(s => s.Id == conn.SessionId)
+            ?? throw new HubException("Session not found.");
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
+            "BreakoutChanged",
+            BuildBreakoutPayload(state));
+        await PushPersonalizedRoomStateAsync(session);
+    }
+
     public async Task BroadcastWhiteboard(object ops)
     {
-        var conn = RequireConnection();
-        await Clients.OthersInGroup(GroupName(conn.SessionId)).SendAsync("WhiteboardOps", ops);
+        var conn = RequireAdmitted();
+        var board = Whiteboards.GetOrAdd(conn.RoomCode, _ => new WhiteboardRoomState());
+        var type = ReadOpType(ops);
+
+        if (string.Equals(type, "clear", StringComparison.OrdinalIgnoreCase))
+        {
+            await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+            var clearOp = board.Clear();
+            await Clients.Group(GroupName(conn.RoomCode)).SendAsync("WhiteboardOps", clearOp);
+            return;
+        }
+
+        var stamped = board.Append(ops, type);
+        await Clients.OthersInGroup(GroupName(conn.RoomCode)).SendAsync("WhiteboardOps", stamped);
+    }
+
+    /// <summary>P075 — teacher-only clear; resets room whiteboard state for all peers.</summary>
+    public async Task ClearWhiteboard()
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        var board = Whiteboards.GetOrAdd(conn.RoomCode, _ => new WhiteboardRoomState());
+        var clearOp = board.Clear();
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("WhiteboardOps", clearOp);
     }
 
     public async Task ShareLibraryItem(int libraryItemId)
     {
-        var conn = RequireConnection();
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
         var item = await db.LibraryItems.FirstOrDefaultAsync(i => i.Id == libraryItemId)
             ?? throw new HubException("Library item not found.");
 
-        await Clients.Group(GroupName(conn.SessionId)).SendAsync("LibraryShared", new
+        var payload = new
         {
             item.Id,
             item.Title,
@@ -177,12 +402,38 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
             item.MimeType,
             MediaType = item.MediaType.ToString(),
             sharedByUserId = conn.UserId
+        };
+
+        SharedLibraries.AddOrUpdate(
+            conn.RoomCode,
+            _ => new SharedLibraryState(payload),
+            (_, existing) =>
+            {
+                existing.Set(payload);
+                return existing;
+            });
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("LibraryShared", payload);
+    }
+
+    /// <summary>P076 — teacher stops sharing; all peers clear the shared media panel.</summary>
+    public async Task ClearSharedLibrary()
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        if (SharedLibraries.TryGetValue(conn.RoomCode, out var shared))
+            shared.Clear();
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("LibraryShareCleared", new
+        {
+            sessionId = conn.SessionId
         });
     }
 
     public async Task SetMediaPermission(int userId, bool audio, bool video)
     {
-        var conn = RequireConnection();
+        var conn = RequireAdmitted();
         await EnsureTeacherAsync(conn.SessionId, conn.UserId);
 
         var result = await mediator.Send(new SetParticipantMediaCommand(
@@ -190,7 +441,7 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
         if (!result.IsSuccess)
             throw new HubException(result.Error ?? "Failed to set media permission.");
 
-        await Clients.Group(GroupName(conn.SessionId)).SendAsync("MediaPermissionChanged", new
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("MediaPermissionChanged", new
         {
             userId,
             hasAudio = audio,
@@ -200,17 +451,20 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
 
     public async Task MuteAll()
     {
-        var conn = RequireConnection();
+        var conn = RequireAdmitted();
         await EnsureTeacherAsync(conn.SessionId, conn.UserId);
 
         var participants = await db.LiveSessionParticipants
-            .Where(p => p.LiveSessionId == conn.SessionId && p.LeftAt == null && p.UserId != conn.UserId)
+            .Where(p => p.LiveSessionId == conn.SessionId
+                        && p.LeftAt == null
+                        && p.IsAdmitted
+                        && p.UserId != conn.UserId)
             .ToListAsync();
 
         foreach (var p in participants)
         {
             p.SetMediaPermission(false, p.HasVideo, conn.UserId);
-            await Clients.Group(GroupName(conn.SessionId)).SendAsync("MediaPermissionChanged", new
+            await Clients.Group(GroupName(conn.RoomCode)).SendAsync("MediaPermissionChanged", new
             {
                 userId = p.UserId,
                 hasAudio = false,
@@ -223,24 +477,211 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
 
     public async Task Kick(int userId)
     {
-        var conn = RequireConnection();
+        var conn = RequireAdmitted();
         await EnsureTeacherAsync(conn.SessionId, conn.UserId);
 
-        await mediator.Send(new LeaveLiveSessionCommand(conn.SessionId, userId));
+        var result = await mediator.Send(new KickParticipantCommand(conn.SessionId, conn.UserId, userId));
+        if (!result.IsSuccess)
+            throw new HubException(result.Error ?? "Kick failed.");
 
         var targets = Connections
-            .Where(kv => kv.Value.SessionId == conn.SessionId && kv.Value.UserId == userId)
+            .Where(kv => kv.Value.RoomCode == conn.RoomCode && kv.Value.UserId == userId)
             .Select(kv => kv.Key)
             .ToList();
 
         foreach (var connectionId in targets)
         {
-            Connections.TryRemove(connectionId, out _);
+            Connections.TryRemove(connectionId, out var removed);
             await Clients.Client(connectionId).SendAsync("Kicked", new { userId, connectionId });
-            await Groups.RemoveFromGroupAsync(connectionId, GroupName(conn.SessionId));
+            if (removed is not null)
+            {
+                await Groups.RemoveFromGroupAsync(connectionId, GroupName(removed.RoomCode));
+                await Groups.RemoveFromGroupAsync(connectionId, WaitingGroupName(removed.RoomCode));
+            }
         }
 
-        await Clients.Group(GroupName(conn.SessionId)).SendAsync("UserLeft", new { userId, kicked = true });
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("UserLeft", new { userId, kicked = true });
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
+            "WaitingParticipantLeft",
+            new { userId, connectionId = (string?)null });
+    }
+
+    public async Task SetLockJoin(bool locked)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        var result = await mediator.Send(new SetSessionLockJoinCommand(conn.SessionId, conn.UserId, locked));
+        if (!result.IsSuccess || result.Data is null)
+            throw new HubException(result.Error ?? "Failed to update lock.");
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("LockJoinChanged", new
+        {
+            lockJoin = result.Data.LockJoin,
+            sessionId = conn.SessionId
+        });
+    }
+
+    public Task UnlockJoin() => SetLockJoin(false);
+
+    /// <summary>P081 — start recording metadata.</summary>
+    public async Task StartRecording()
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        var result = await mediator.Send(new StartSessionRecordingCommand(conn.SessionId, conn.UserId));
+        if (!result.IsSuccess || result.Data is null)
+            throw new HubException(result.Error ?? "Start recording failed.");
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("RecordingChanged", new
+        {
+            recordingStatus = result.Data.RecordingStatus,
+            recordingStartedAt = result.Data.RecordingStartedAt,
+            recordingEndedAt = result.Data.RecordingEndedAt,
+            recordingPath = result.Data.RecordingPath,
+            recordingFailureReason = result.Data.RecordingFailureReason
+        });
+    }
+
+    /// <summary>P081 — stop → Available (path) or Failed.</summary>
+    public async Task StopRecording(bool failed = false, string? path = null, string? failureReason = null)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        var result = await mediator.Send(new StopSessionRecordingCommand(
+            conn.SessionId, conn.UserId, failed, path, failureReason));
+        if (!result.IsSuccess || result.Data is null)
+            throw new HubException(result.Error ?? "Stop recording failed.");
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("RecordingChanged", new
+        {
+            recordingStatus = result.Data.RecordingStatus,
+            recordingStartedAt = result.Data.RecordingStartedAt,
+            recordingEndedAt = result.Data.RecordingEndedAt,
+            recordingPath = result.Data.RecordingPath,
+            recordingFailureReason = result.Data.RecordingFailureReason
+        });
+    }
+
+    public async Task SetWaitingRoom(bool enabled)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        var result = await mediator.Send(new SetSessionWaitingRoomCommand(conn.SessionId, conn.UserId, enabled));
+        if (!result.IsSuccess || result.Data is null)
+            throw new HubException(result.Error ?? "Failed to update waiting room.");
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("WaitingRoomChanged", new
+        {
+            waitingRoomEnabled = result.Data.WaitingRoomEnabled,
+            sessionId = conn.SessionId
+        });
+
+        // Disabling waiting room auto-admits everyone still waiting.
+        if (!enabled)
+        {
+            var waiting = Connections
+                .Where(kv => kv.Value.RoomCode == conn.RoomCode && !kv.Value.IsAdmitted)
+                .ToList();
+            foreach (var kv in waiting)
+                await PromoteFromWaitingAsync(kv.Key, kv.Value);
+        }
+    }
+
+    public async Task AdmitWaiting(int userId)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        var result = await mediator.Send(new AdmitWaitingParticipantCommand(conn.SessionId, conn.UserId, userId));
+        if (!result.IsSuccess)
+            throw new HubException(result.Error ?? "Admit failed.");
+
+        var waiting = Connections
+            .Where(kv => kv.Value.RoomCode == conn.RoomCode && kv.Value.UserId == userId && !kv.Value.IsAdmitted)
+            .ToList();
+        foreach (var kv in waiting)
+            await PromoteFromWaitingAsync(kv.Key, kv.Value);
+    }
+
+    public async Task DenyWaiting(int userId)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        var result = await mediator.Send(new DenyWaitingParticipantCommand(conn.SessionId, conn.UserId, userId));
+        if (!result.IsSuccess)
+            throw new HubException(result.Error ?? "Deny failed.");
+
+        var targets = Connections
+            .Where(kv => kv.Value.RoomCode == conn.RoomCode && kv.Value.UserId == userId && !kv.Value.IsAdmitted)
+            .Select(kv => kv.Key)
+            .ToList();
+
+        foreach (var connectionId in targets)
+        {
+            Connections.TryRemove(connectionId, out var removed);
+            await Clients.Client(connectionId).SendAsync("JoinDenied", new { userId, reason = "Teacher denied entry." });
+            if (removed is not null)
+                await Groups.RemoveFromGroupAsync(connectionId, WaitingGroupName(removed.RoomCode));
+        }
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
+            "WaitingParticipantLeft",
+            new { userId, connectionId = (string?)null });
+    }
+
+    public async Task RaiseHand()
+    {
+        var conn = RequireAdmitted();
+        var result = await mediator.Send(new SetHandRaisedCommand(
+            conn.SessionId, conn.UserId, conn.UserId, Raised: true, ActorIsTeacher: false));
+        if (!result.IsSuccess)
+            throw new HubException(result.Error ?? "Raise hand failed.");
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("HandStateChanged", new
+        {
+            userId = conn.UserId,
+            handRaised = true,
+            acknowledgedByTeacher = false
+        });
+    }
+
+    public async Task LowerHand()
+    {
+        var conn = RequireAdmitted();
+        var result = await mediator.Send(new SetHandRaisedCommand(
+            conn.SessionId, conn.UserId, conn.UserId, Raised: false, ActorIsTeacher: false));
+        if (!result.IsSuccess)
+            throw new HubException(result.Error ?? "Lower hand failed.");
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("HandStateChanged", new
+        {
+            userId = conn.UserId,
+            handRaised = false,
+            acknowledgedByTeacher = false
+        });
+    }
+
+    public async Task AcknowledgeHand(int userId)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        var result = await mediator.Send(new SetHandRaisedCommand(
+            conn.SessionId, conn.UserId, userId, Raised: false, ActorIsTeacher: true));
+        if (!result.IsSuccess)
+            throw new HubException(result.Error ?? "Acknowledge failed.");
+
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("HandStateChanged", new
+        {
+            userId,
+            handRaised = false,
+            acknowledgedByTeacher = true
+        });
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
@@ -251,18 +692,194 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
             logger.LogInformation(
                 "Classroom disconnect SessionId={SessionId} UserId={UserId} ConnectionId={ConnectionId}",
                 conn.SessionId, conn.UserId, Context.ConnectionId);
-            await Clients.OthersInGroup(GroupName(conn.SessionId)).SendAsync(
-                "UserLeft",
-                new { userId = conn.UserId, connectionId = Context.ConnectionId });
+            if (conn.IsAdmitted)
+            {
+                await Clients.OthersInGroup(GroupName(conn.RoomCode)).SendAsync(
+                    "UserLeft",
+                    new { userId = conn.UserId, connectionId = Context.ConnectionId });
+                MaybeDropRoomState(conn.RoomCode);
+            }
+            else
+            {
+                await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
+                    "WaitingParticipantLeft",
+                    new { userId = conn.UserId, connectionId = Context.ConnectionId });
+            }
         }
 
         await base.OnDisconnectedAsync(exception);
+    }
+
+    private async Task PromoteFromWaitingAsync(string connectionId, RoomConnection waiting)
+    {
+        int? breakoutGroup = null;
+        if (Breakouts.TryGetValue(waiting.RoomCode, out var bo) && bo.Active)
+        {
+            var sessionPeek = await db.LiveSessions.AsNoTracking()
+                .FirstAsync(s => s.Id == waiting.SessionId);
+            if (waiting.UserId != sessionPeek.TeacherUserId)
+                breakoutGroup = AssignBreakoutGroup(bo, waiting.UserId);
+        }
+
+        Connections[connectionId] = waiting with { IsAdmitted = true, BreakoutGroup = breakoutGroup };
+        await Groups.RemoveFromGroupAsync(connectionId, WaitingGroupName(waiting.RoomCode));
+        await Groups.AddToGroupAsync(connectionId, GroupName(waiting.RoomCode));
+
+        var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == waiting.UserId);
+        var session = await db.LiveSessions
+            .Include(s => s.Participants)
+            .FirstAsync(s => s.Id == waiting.SessionId);
+
+        var promoted = Connections[connectionId];
+        Breakouts.TryGetValue(waiting.RoomCode, out var activeBo);
+        var recipients = Connections
+            .Where(kv => kv.Value.RoomCode == waiting.RoomCode
+                         && kv.Value.IsAdmitted
+                         && kv.Key != connectionId
+                         && CanInteractInBreakout(activeBo, session.TeacherUserId, promoted, kv.Value))
+            .Select(kv => kv.Key)
+            .ToList();
+        if (recipients.Count > 0)
+        {
+            await Clients.Clients(recipients).SendAsync(
+                "UserJoined",
+                new
+                {
+                    userId = waiting.UserId,
+                    fullName = user.FullName,
+                    connectionId,
+                    role = "Student",
+                    breakoutGroup
+                });
+        }
+        await Clients.Group(GroupName(waiting.RoomCode)).SendAsync(
+            "WaitingParticipantLeft",
+            new { userId = waiting.UserId, connectionId });
+
+        await Clients.Client(connectionId).SendAsync(
+            "RoomState",
+            await BuildRoomStateAsync(session, waiting.UserId, admitted: true, selfConnectionId: connectionId));
+
+        var board = Whiteboards.GetOrAdd(waiting.RoomCode, _ => new WhiteboardRoomState());
+        await Clients.Client(connectionId).SendAsync("WhiteboardState", board.ToSnapshot());
+
+        if (SharedLibraries.TryGetValue(waiting.RoomCode, out var shared) && shared.Payload is not null)
+            await Clients.Client(connectionId).SendAsync("LibraryShareState", shared.Payload);
+    }
+
+    private async Task<object> BuildRoomStateAsync(
+        LanguageInstitute.Domain.Entities.LiveSession session,
+        int userId,
+        bool admitted,
+        string? selfConnectionId = null)
+    {
+        selfConnectionId ??= Context.ConnectionId;
+        var roomCode = session.RoomCode;
+        Breakouts.TryGetValue(roomCode, out var breakout);
+        var selfGroup = Connections.TryGetValue(selfConnectionId, out var selfConn)
+            ? selfConn.BreakoutGroup
+            : null;
+
+        var handByUser = session.Participants
+            .Where(p => p.LeftAt == null)
+            .ToDictionary(p => p.UserId, p => p.IsHandRaised);
+
+        var admittedPeers = Connections
+            .Where(kv => kv.Value.RoomCode == roomCode
+                         && kv.Value.IsAdmitted
+                         && kv.Key != selfConnectionId)
+            .Where(kv =>
+            {
+                if (!admitted) return false;
+                if (selfConn is null) return true;
+                return CanInteractInBreakout(breakout, session.TeacherUserId, selfConn, kv.Value);
+            })
+            .ToList();
+
+        var peerUserIds = admittedPeers.Select(kv => kv.Value.UserId).Distinct().ToList();
+        var users = await db.Users.AsNoTracking()
+            .Where(u => peerUserIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.FullName })
+            .ToListAsync();
+
+        var peers = admitted
+            ? admittedPeers
+                .Select(kv =>
+                {
+                    var name = users.FirstOrDefault(u => u.Id == kv.Value.UserId)?.FullName
+                               ?? $"User {kv.Value.UserId}";
+                    return (object)new
+                    {
+                        connectionId = kv.Key,
+                        userId = kv.Value.UserId,
+                        fullName = name,
+                        handRaised = handByUser.GetValueOrDefault(kv.Value.UserId),
+                        breakoutGroup = kv.Value.BreakoutGroup
+                    };
+                })
+                .ToList()
+            : [];
+
+        var waiting = Connections
+            .Where(kv => kv.Value.RoomCode == roomCode && !kv.Value.IsAdmitted)
+            .ToList();
+        var waitingUserIds = waiting.Select(kv => kv.Value.UserId).Distinct().ToList();
+        var waitingUsers = await db.Users.AsNoTracking()
+            .Where(u => waitingUserIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.FullName })
+            .ToListAsync();
+        var waitingParticipants = admitted && userId == session.TeacherUserId
+            ? waiting
+                .Select(kv => (object)new
+                {
+                    connectionId = kv.Key,
+                    userId = kv.Value.UserId,
+                    fullName = waitingUsers.FirstOrDefault(u => u.Id == kv.Value.UserId)?.FullName
+                               ?? $"User {kv.Value.UserId}"
+                })
+                .ToList()
+            : [];
+
+        var allAdmittedCount = Connections.Count(kv =>
+            kv.Value.RoomCode == roomCode && kv.Value.IsAdmitted);
+
+        return new
+        {
+            sessionId = session.Id,
+            session.RoomCode,
+            session.TeacherUserId,
+            selfConnectionId,
+            selfUserId = userId,
+            peers,
+            maxParticipants = session.MaxParticipants,
+            participantCount = allAdmittedCount,
+            lockJoin = session.LockJoin,
+            waitingRoomEnabled = session.WaitingRoomEnabled,
+            awaitingAdmission = !admitted,
+            selfHandRaised = admitted && handByUser.GetValueOrDefault(userId),
+            waitingParticipants,
+            breakoutActive = breakout?.Active == true,
+            selfBreakoutGroup = selfGroup,
+            recordingStatus = session.RecordingStatus.ToString(),
+            recordingStartedAt = session.RecordingStartedAt,
+            recordingEndedAt = session.RecordingEndedAt,
+            recordingPath = session.RecordingPath,
+            recordingFailureReason = session.RecordingFailureReason
+        };
     }
 
     private RoomConnection RequireConnection()
     {
         if (!Connections.TryGetValue(Context.ConnectionId, out var conn))
             throw new HubException("Join a room first.");
+        return conn;
+    }
+
+    private RoomConnection RequireAdmitted()
+    {
+        var conn = RequireConnection();
+        if (!conn.IsAdmitted)
+            throw new HubException("Waiting for teacher admission.");
         return conn;
     }
 
@@ -274,7 +891,245 @@ public class ClassroomHub(IMediator mediator, IAppDbContext db, ILogger<Classroo
             throw new HubException("Teacher only.");
     }
 
-    private static string GroupName(int sessionId) => $"session-{sessionId}";
+    private static void MaybeDropRoomState(string roomCode)
+    {
+        var anyoneLeft = Connections.Any(kv =>
+            kv.Value.RoomCode == roomCode && kv.Value.IsAdmitted);
+        if (!anyoneLeft)
+        {
+            Whiteboards.TryRemove(roomCode, out _);
+            SharedLibraries.TryRemove(roomCode, out _);
+            Breakouts.TryRemove(roomCode, out _);
+        }
+    }
 
-    private sealed record RoomConnection(int SessionId, int UserId);
+    private async Task PushPersonalizedRoomStateAsync(
+        LanguageInstitute.Domain.Entities.LiveSession session)
+    {
+        var roomCode = session.RoomCode;
+        var targets = Connections
+            .Where(kv => kv.Value.RoomCode == roomCode && kv.Value.IsAdmitted)
+            .ToList();
+        foreach (var kv in targets)
+        {
+            await Clients.Client(kv.Key).SendAsync(
+                "RoomState",
+                await BuildRoomStateAsync(
+                    session, kv.Value.UserId, admitted: true, selfConnectionId: kv.Key));
+        }
+    }
+
+    private static object BuildBreakoutPayload(BreakoutRoomState state)
+    {
+        lock (state.Gate)
+        {
+            return new
+            {
+                active = state.Active,
+                groups = state.Assignments
+                    .GroupBy(kv => kv.Value)
+                    .OrderBy(g => g.Key)
+                    .Select(g => new
+                    {
+                        group = g.Key,
+                        userIds = g.Select(x => x.Key).OrderBy(id => id).ToArray()
+                    })
+                    .ToList()
+            };
+        }
+    }
+
+    private static int AssignBreakoutGroup(BreakoutRoomState state, int userId)
+    {
+        lock (state.Gate)
+        {
+            if (state.Assignments.TryGetValue(userId, out var existing))
+                return existing;
+
+            var count1 = state.Assignments.Count(kv => kv.Value == 1);
+            var count2 = state.Assignments.Count(kv => kv.Value == 2);
+            var group = count1 <= count2 ? 1 : 2;
+            state.Assignments[userId] = group;
+            return group;
+        }
+    }
+
+    private static bool CanInteractInBreakout(
+        BreakoutRoomState? breakout,
+        int teacherUserId,
+        RoomConnection from,
+        RoomConnection to)
+    {
+        if (breakout is null || !breakout.Active)
+            return true;
+        if (from.UserId == teacherUserId || to.UserId == teacherUserId)
+            return true;
+        return from.BreakoutGroup is int fg
+               && to.BreakoutGroup is int tg
+               && fg == tg;
+    }
+
+    private static string? ReadOpType(object ops)
+    {
+        if (ops is JsonElement el && el.ValueKind == JsonValueKind.Object
+            && el.TryGetProperty("type", out var typeProp))
+            return typeProp.GetString();
+
+        if (ops is IDictionary<string, object> dict
+            && dict.TryGetValue("type", out var typeObj))
+            return typeObj?.ToString();
+
+        try
+        {
+            var json = JsonSerializer.SerializeToElement(ops);
+            if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty("type", out var t))
+                return t.GetString();
+        }
+        catch
+        {
+            // ignore
+        }
+
+        return null;
+    }
+
+    private static string GroupName(string roomCode) => $"room-{roomCode}";
+    private static string WaitingGroupName(string roomCode) => $"room-{roomCode}-waiting";
+
+    private sealed record RoomConnection(
+        int SessionId,
+        int UserId,
+        string RoomCode,
+        bool IsAdmitted,
+        int? BreakoutGroup = null);
+
+    /// <summary>P080 — two student groups; teacher stays ungrouped (sees all).</summary>
+    private sealed class BreakoutRoomState
+    {
+        public object Gate { get; } = new();
+        public bool Active { get; set; }
+        public Dictionary<int, int> Assignments { get; } = new();
+    }
+
+    /// <summary>P076 — in-memory shared library item for the live room.</summary>
+    private sealed class SharedLibraryState(object? payload = null)
+    {
+        private readonly object _gate = new();
+        private object? _payload = payload;
+
+        public object? Payload
+        {
+            get
+            {
+                lock (_gate) return _payload;
+            }
+        }
+
+        public void Set(object payload)
+        {
+            lock (_gate) _payload = payload;
+        }
+
+        public void Clear()
+        {
+            lock (_gate) _payload = null;
+        }
+    }
+
+    /// <summary>P075 — in-memory room whiteboard with seq for stable multi-client sync.</summary>
+    private sealed class WhiteboardRoomState
+    {
+        private const int MaxStrokes = 3000;
+        private readonly object _gate = new();
+        private long _seq;
+        private string _text = "";
+        private readonly List<object> _strokes = new();
+
+        public object Append(object ops, string? type)
+        {
+            lock (_gate)
+            {
+                _seq++;
+                var stamped = Stamp(ops, _seq);
+                if (string.Equals(type, "text", StringComparison.OrdinalIgnoreCase))
+                {
+                    _text = ReadStringProp(ops, "data") ?? _text;
+                }
+                else if (string.Equals(type, "stroke", StringComparison.OrdinalIgnoreCase))
+                {
+                    _strokes.Add(stamped);
+                    if (_strokes.Count > MaxStrokes)
+                        _strokes.RemoveRange(0, _strokes.Count - MaxStrokes);
+                }
+
+                return stamped;
+            }
+        }
+
+        public object Clear()
+        {
+            lock (_gate)
+            {
+                _seq++;
+                _text = "";
+                _strokes.Clear();
+                return new { type = "clear", seq = _seq };
+            }
+        }
+
+        public object ToSnapshot()
+        {
+            lock (_gate)
+            {
+                return new
+                {
+                    seq = _seq,
+                    text = _text,
+                    strokes = _strokes.ToList()
+                };
+            }
+        }
+
+        private static object Stamp(object ops, long seq)
+        {
+            using var doc = JsonDocument.Parse(JsonSerializer.Serialize(ops));
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return new { type = "unknown", seq };
+
+            var map = new Dictionary<string, object?> { ["seq"] = seq };
+            foreach (var prop in root.EnumerateObject())
+            {
+                map[prop.Name] = prop.Value.ValueKind switch
+                {
+                    JsonValueKind.String => prop.Value.GetString(),
+                    JsonValueKind.Number => prop.Value.TryGetInt64(out var l) ? l : prop.Value.GetDouble(),
+                    JsonValueKind.True => true,
+                    JsonValueKind.False => false,
+                    JsonValueKind.Null => null,
+                    _ => JsonSerializer.Deserialize<object>(prop.Value.GetRawText())
+                };
+            }
+
+            return map;
+        }
+
+        private static string? ReadStringProp(object ops, string name)
+        {
+            try
+            {
+                var json = JsonSerializer.SerializeToElement(ops);
+                if (json.ValueKind == JsonValueKind.Object
+                    && json.TryGetProperty(name, out var p)
+                    && p.ValueKind == JsonValueKind.String)
+                    return p.GetString();
+            }
+            catch
+            {
+                // ignore
+            }
+
+            return null;
+        }
+    }
 }

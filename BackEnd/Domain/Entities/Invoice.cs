@@ -10,6 +10,9 @@ public class Invoice : BaseEntity
 
     private readonly List<InvoiceLineItem> _lineItems = [];
     private readonly List<PaymentRecord> _payments = [];
+    private readonly List<InvoiceDiscountChange> _discountChanges = [];
+    private readonly List<CreditNote> _creditNotes = [];
+    private readonly List<InvoiceVoidChange> _voidChanges = [];
 
     private Invoice() { }
 
@@ -25,6 +28,9 @@ public class Invoice : BaseEntity
     public string Currency { get; private set; } = FeePlan.DefaultCurrency;
     public IReadOnlyCollection<InvoiceLineItem> LineItems => _lineItems.AsReadOnly();
     public IReadOnlyCollection<PaymentRecord> Payments => _payments.AsReadOnly();
+    public IReadOnlyCollection<InvoiceDiscountChange> DiscountChanges => _discountChanges.AsReadOnly();
+    public IReadOnlyCollection<CreditNote> CreditNotes => _creditNotes.AsReadOnly();
+    public IReadOnlyCollection<InvoiceVoidChange> VoidChanges => _voidChanges.AsReadOnly();
     public decimal NetAmount => TotalAmount - DiscountAmount;
     public decimal PaidAmount => _payments.Where(p => !p.IsDeleted).Sum(p => p.Amount);
     public decimal RemainingAmount => NetAmount - PaidAmount;
@@ -94,6 +100,69 @@ public class Invoice : BaseEntity
             throw new DomainException("Discount cannot exceed total.");
     }
 
+    /// <summary>P061 — flat (linear) discount on invoice total; audited. Net must stay ≥ paid.</summary>
+    public InvoiceDiscountChange ApplyDiscount(
+        decimal discountAmount,
+        string? reason = null,
+        int? currentUserId = null)
+    {
+        if (Status is InvoiceStatus.Draft or InvoiceStatus.Void)
+            throw new DomainException("Cannot apply discount on this invoice.");
+        if (Status == InvoiceStatus.Paid)
+            throw new DomainException("Cannot change discount on a paid invoice.");
+
+        var rounded = decimal.Round(discountAmount, 2, MidpointRounding.AwayFromZero);
+        if (rounded < 0)
+            throw new DomainException("Discount cannot be negative.");
+        if (rounded > TotalAmount)
+            throw new DomainException("Discount cannot exceed total.");
+
+        var newNet = TotalAmount - rounded;
+        if (PaidAmount > newNet)
+            throw new DomainException("Discount would make net less than already paid amount.");
+
+        var from = DiscountAmount;
+        DiscountAmount = rounded;
+        EnsureDiscount();
+        RefreshPaymentStatus();
+
+        var change = InvoiceDiscountChange.Create(this, from, rounded, reason, currentUserId);
+        _discountChanges.Add(change);
+        MarkUpdated(currentUserId);
+        return change;
+    }
+
+    /// <summary>
+    /// P062 / INV-42 — void without deleting payment history.
+    /// Unpaid → Void + audit. With payments → CreditNote for PaidAmount + Void + audit.
+    /// </summary>
+    public InvoiceVoidChange Void(string reason, int? currentUserId = null)
+    {
+        if (Status == InvoiceStatus.Void)
+            throw new DomainException("Invoice is already void.");
+        if (Status == InvoiceStatus.Draft)
+            throw new DomainException("Cannot void a draft invoice.");
+
+        var trimmed = string.IsNullOrWhiteSpace(reason) ? "" : reason.Trim();
+        if (trimmed.Length == 0)
+            throw new DomainException("Void reason is required.");
+
+        var from = Status;
+        CreditNote? creditNote = null;
+        var paid = PaidAmount;
+        if (paid > 0)
+        {
+            creditNote = CreditNote.Create(this, paid, trimmed, currentUserId);
+            _creditNotes.Add(creditNote);
+        }
+
+        Status = InvoiceStatus.Void;
+        var audit = InvoiceVoidChange.Create(this, from, trimmed, creditNote, currentUserId);
+        _voidChanges.Add(audit);
+        MarkUpdated(currentUserId);
+        return audit;
+    }
+
     public static void EnsureDates(DateOnly issueDate, DateOnly dueDate)
     {
         if (dueDate < issueDate)
@@ -120,6 +189,34 @@ public class Invoice : BaseEntity
             method,
             receivedByUserId,
             referenceCode,
+            paidAt ?? DateTime.UtcNow,
+            currentUserId);
+        if (PaidAmount + payment.Amount > NetAmount)
+            throw new DomainException("Payment would exceed invoice net amount.");
+
+        _payments.Add(payment);
+        RefreshPaymentStatus();
+        MarkUpdated(currentUserId);
+        return payment;
+    }
+
+    /// <summary>P064 — online gateway sandbox payment (Method=OnlineGateway + authority). Payments never deleted.</summary>
+    public PaymentRecord RecordOnlineGatewayPayment(
+        decimal amount,
+        string authority,
+        int receivedByUserId,
+        DateTime? paidAt = null,
+        int? currentUserId = null)
+    {
+        if (Status is InvoiceStatus.Draft or InvoiceStatus.Void)
+            throw new DomainException("Cannot record payment on this invoice.");
+        if (Status == InvoiceStatus.Paid)
+            throw new DomainException("Invoice is already paid.");
+
+        var payment = PaymentRecord.CreateOnlineGateway(
+            amount,
+            authority,
+            receivedByUserId,
             paidAt ?? DateTime.UtcNow,
             currentUserId);
         if (PaidAmount + payment.Amount > NetAmount)

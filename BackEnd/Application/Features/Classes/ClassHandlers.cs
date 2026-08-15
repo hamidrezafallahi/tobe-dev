@@ -257,7 +257,10 @@ public record EnrollStudentCommand(
     bool AsPendingPayment = false)
     : IRequest<ServiceResult<ClassEnrollmentDto>>;
 
-public class EnrollStudentCommandHandler(IAppDbContext db, IOptions<BillingOptions> billing)
+public class EnrollStudentCommandHandler(
+    IAppDbContext db,
+    IOptions<BillingOptions> billing,
+    IAuditLogWriter auditLog)
     : IRequestHandler<EnrollStudentCommand, ServiceResult<ClassEnrollmentDto>>
 {
     public async Task<ServiceResult<ClassEnrollmentDto>> Handle(EnrollStudentCommand request, CancellationToken cancellationToken)
@@ -311,6 +314,20 @@ public class EnrollStudentCommandHandler(IAppDbContext db, IOptions<BillingOptio
         {
             return ServiceResult<ClassEnrollmentDto>.Conflict("Student is already enrolled.");
         }
+
+        await auditLog.WriteAsync(
+            AuditActions.EnrollmentCreated,
+            AuditEntityTypes.ClassEnrollment,
+            enrollment.Id,
+            request.CurrentUserId,
+            before: null,
+            after: new
+            {
+                enrollment.ClassId,
+                enrollment.StudentUserId,
+                Status = enrollment.Status.ToString()
+            },
+            cancellationToken);
 
         return ServiceResult<ClassEnrollmentDto>.Ok(EnrollmentMap.ToDto(enrollment, student.FullName, student.Email));
     }

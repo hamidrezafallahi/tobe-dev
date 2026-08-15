@@ -131,11 +131,7 @@ public class EnrollmentStatusTests : IClassFixture<InstituteApiFactory>
         var enrollmentId = JsonDocument.Parse(await enrollRes.Content.ReadAsStringAsync())
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
 
-        using var open = AuthedJson(teacher, HttpMethod.Post, "/api/LiveSessions/open", new { classId });
-        var openRes = await _client.SendAsync(open);
-        openRes.EnsureSuccessStatusCode();
-        var sessionId = JsonDocument.Parse(await openRes.Content.ReadAsStringAsync())
-            .RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var sessionId = await TestOccurrenceHelper.OpenLiveSessionAsync(_client, teacher, classId);
 
         using var drop = AuthedJson(director, HttpMethod.Post, $"/api/Classes/enrollments/{enrollmentId}/drop", new { note = "out" });
         (await _client.SendAsync(drop)).EnsureSuccessStatusCode();

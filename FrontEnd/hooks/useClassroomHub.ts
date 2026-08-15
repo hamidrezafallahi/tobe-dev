@@ -9,6 +9,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { LibraryItem } from "@models/index";
+import type { WhiteboardOp } from "@components/organisms/Whiteboard";
+import { mapClassroomJoinError } from "@lib/roomCapacity";
 
 export type ConnectionStatus =
   | "disconnected"
@@ -18,6 +20,14 @@ export type ConnectionStatus =
   | "error";
 
 export type RoomPeer = {
+  connectionId: string;
+  userId: number;
+  fullName: string;
+  handRaised?: boolean;
+  breakoutGroup?: number | null;
+};
+
+export type WaitingParticipant = {
   connectionId: string;
   userId: number;
   fullName: string;
@@ -32,6 +42,18 @@ export type RoomState = {
   peers: RoomPeer[];
   maxParticipants: number;
   participantCount: number;
+  lockJoin?: boolean;
+  selfHandRaised?: boolean;
+  waitingRoomEnabled?: boolean;
+  awaitingAdmission?: boolean;
+  waitingParticipants?: WaitingParticipant[];
+  breakoutActive?: boolean;
+  selfBreakoutGroup?: number | null;
+  recordingStatus?: string;
+  recordingStartedAt?: string | null;
+  recordingEndedAt?: string | null;
+  recordingPath?: string | null;
+  recordingFailureReason?: string | null;
 };
 
 export type SignalEnvelope = {
@@ -50,6 +72,7 @@ export type ChatMessageDto = {
   userName: string;
   body: string;
   sentAt: string;
+  isHidden?: boolean;
 };
 
 type UseClassroomHubOptions = {
@@ -61,6 +84,7 @@ type UseClassroomHubOptions = {
   onRoomState?: (state: RoomState) => void;
   onMediaPermissionChanged?: (userId: number, hasAudio: boolean, hasVideo: boolean) => void;
   onKicked?: () => void;
+  onJoinDenied?: () => void;
 };
 
 function resolveHubUrl() {
@@ -79,12 +103,14 @@ export function useClassroomHub({
   onRoomState,
   onMediaPermissionChanged,
   onKicked,
+  onJoinDenied,
 }: UseClassroomHubOptions) {
   const [status, setStatus] = useState<ConnectionStatus>("disconnected");
   const [messages, setMessages] = useState<ChatMessageDto[]>([]);
-  const [whiteboardPayload, setWhiteboardPayload] = useState<string | null>(null);
+  const [whiteboardOps, setWhiteboardOps] = useState<WhiteboardOp[]>([]);
   const [sharedLibraryItem, setSharedLibraryItem] = useState<LibraryItem | null>(null);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
+  const [handRaisedByUserId, setHandRaisedByUserId] = useState<Record<number, boolean>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const connectionRef = useRef<HubConnection | null>(null);
 
@@ -94,6 +120,7 @@ export function useClassroomHub({
   const onRoomStateRef = useRef(onRoomState);
   const onMediaPermissionChangedRef = useRef(onMediaPermissionChanged);
   const onKickedRef = useRef(onKicked);
+  const onJoinDeniedRef = useRef(onJoinDenied);
 
   useEffect(() => {
     onSignalRef.current = onSignal;
@@ -113,6 +140,9 @@ export function useClassroomHub({
   useEffect(() => {
     onKickedRef.current = onKicked;
   }, [onKicked]);
+  useEffect(() => {
+    onJoinDeniedRef.current = onJoinDenied;
+  }, [onJoinDenied]);
 
   useEffect(() => {
     if (!enabled || !sessionId) return;
@@ -165,21 +195,58 @@ export function useClassroomHub({
         setMessages((prev) => [...prev, msg]);
       });
 
+      connection.on(
+        "ChatMessageHidden",
+        (payload: { id: number; isHidden?: boolean }) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === payload.id ? { ...m, isHidden: true, body: "" } : m
+            )
+          );
+        }
+      );
+
+      connection.on("ChatMessageDeleted", (payload: { id: number }) => {
+        setMessages((prev) => prev.filter((m) => m.id !== payload.id));
+      });
+
       connection.on("WhiteboardOps", (ops: unknown) => {
-        setWhiteboardPayload(
-          typeof ops === "string" ? ops : JSON.stringify(ops)
-        );
+        try {
+          const parsed =
+            typeof ops === "string"
+              ? (JSON.parse(ops) as WhiteboardOp)
+              : (ops as WhiteboardOp);
+          setWhiteboardOps((prev) => [...prev, parsed]);
+        } catch {
+          // ignore malformed
+        }
+      });
+
+      connection.on("WhiteboardState", (state: WhiteboardOp) => {
+        setWhiteboardOps((prev) => [
+          ...prev,
+          {
+            ...state,
+            __snapshot: true,
+            text: state.text ?? state.data ?? "",
+          },
+        ]);
       });
 
       connection.on("LibraryShared", (item: Record<string, unknown>) => {
-        setSharedLibraryItem({
-          id: String(item.Id ?? item.id ?? ""),
-          title: String(item.Title ?? item.title ?? "Shared"),
-          mediaType: String(
-            item.MediaType ?? item.mediaType ?? "other"
-          ).toLowerCase() as LibraryItem["mediaType"],
-          fileUrl: String(item.FilePath ?? item.filePath ?? item.fileUrl ?? ""),
-        });
+        setSharedLibraryItem(mapSharedLibraryItem(item));
+      });
+
+      connection.on("LibraryShareState", (item: Record<string, unknown> | null) => {
+        if (!item) {
+          setSharedLibraryItem(null);
+          return;
+        }
+        setSharedLibraryItem(mapSharedLibraryItem(item));
+      });
+
+      connection.on("LibraryShareCleared", () => {
+        setSharedLibraryItem(null);
       });
 
       connection.on(
@@ -204,8 +271,59 @@ export function useClassroomHub({
 
       connection.on("RoomState", (state: RoomState) => {
         setRoomState(state);
+        const map: Record<number, boolean> = {};
+        if (state.selfHandRaised) map[state.selfUserId] = true;
+        for (const peer of state.peers ?? []) {
+          if (peer.handRaised) map[peer.userId] = true;
+        }
+        setHandRaisedByUserId(map);
         onRoomStateRef.current?.(state);
       });
+
+      connection.on(
+        "BreakoutChanged",
+        (payload: { active?: boolean }) => {
+          setRoomState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  breakoutActive: Boolean(payload.active),
+                  selfBreakoutGroup: payload.active
+                    ? prev.selfBreakoutGroup
+                    : null,
+                }
+              : prev
+          );
+        }
+      );
+
+      connection.on(
+        "RecordingChanged",
+        (payload: {
+          recordingStatus?: string;
+          recordingStartedAt?: string | null;
+          recordingEndedAt?: string | null;
+          recordingPath?: string | null;
+          recordingFailureReason?: string | null;
+        }) => {
+          setRoomState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  recordingStatus: payload.recordingStatus ?? prev.recordingStatus,
+                  recordingStartedAt:
+                    payload.recordingStartedAt ?? prev.recordingStartedAt,
+                  recordingEndedAt:
+                    payload.recordingEndedAt ?? prev.recordingEndedAt,
+                  recordingPath: payload.recordingPath ?? prev.recordingPath,
+                  recordingFailureReason:
+                    payload.recordingFailureReason ??
+                    prev.recordingFailureReason,
+                }
+              : prev
+          );
+        }
+      );
 
       connection.on(
         "MediaPermissionChanged",
@@ -221,6 +339,91 @@ export function useClassroomHub({
       connection.on("Kicked", () => {
         onKickedRef.current?.();
       });
+
+      connection.on("JoinDenied", () => {
+        onJoinDeniedRef.current?.();
+      });
+
+      connection.on(
+        "LockJoinChanged",
+        (payload: { lockJoin: boolean; sessionId: number }) => {
+          setRoomState((prev) =>
+            prev ? { ...prev, lockJoin: payload.lockJoin } : prev
+          );
+        }
+      );
+
+      connection.on(
+        "WaitingRoomChanged",
+        (payload: { waitingRoomEnabled: boolean; sessionId: number }) => {
+          setRoomState((prev) =>
+            prev
+              ? { ...prev, waitingRoomEnabled: payload.waitingRoomEnabled }
+              : prev
+          );
+        }
+      );
+
+      connection.on(
+        "WaitingParticipant",
+        (payload: WaitingParticipant) => {
+          setRoomState((prev) => {
+            if (!prev) return prev;
+            const list = prev.waitingParticipants ?? [];
+            if (list.some((w) => w.userId === payload.userId)) return prev;
+            return {
+              ...prev,
+              waitingParticipants: [...list, payload],
+            };
+          });
+        }
+      );
+
+      connection.on(
+        "WaitingParticipantLeft",
+        (payload: { userId: number; connectionId?: string | null }) => {
+          setRoomState((prev) => {
+            if (!prev?.waitingParticipants) return prev;
+            return {
+              ...prev,
+              waitingParticipants: prev.waitingParticipants.filter(
+                (w) => w.userId !== payload.userId
+              ),
+            };
+          });
+        }
+      );
+
+      connection.on(
+        "HandStateChanged",
+        (payload: {
+          userId: number;
+          handRaised: boolean;
+          acknowledgedByTeacher?: boolean;
+        }) => {
+          setHandRaisedByUserId((prev) => {
+            const next = { ...prev };
+            if (payload.handRaised) next[payload.userId] = true;
+            else delete next[payload.userId];
+            return next;
+          });
+          setRoomState((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              selfHandRaised:
+                prev.selfUserId === payload.userId
+                  ? payload.handRaised
+                  : prev.selfHandRaised,
+              peers: prev.peers.map((p) =>
+                p.userId === payload.userId
+                  ? { ...p, handRaised: payload.handRaised }
+                  : p
+              ),
+            };
+          });
+        }
+      );
 
       connection.onreconnecting(() => setStatus("reconnecting"));
       connection.onreconnected(async () => {
@@ -258,7 +461,9 @@ export function useClassroomHub({
           }
           console.warn("SignalR connect error", err);
           setStatus("error");
-          setErrorMessage(msg || "خطا در اتصال به کلاس");
+          setErrorMessage(
+            mapClassroomJoinError(msg || "خطا در اتصال به کلاس")
+          );
         }
       })();
     }, 50);
@@ -291,8 +496,28 @@ export function useClassroomHub({
     [invokeSafe]
   );
 
-  const sendChat = useCallback(
-    (text: string) => invokeSafe("SendChat", text),
+  const sendChat = useCallback(async (text: string) => {
+    const conn = connectionRef.current;
+    if (!conn || conn.state !== HubConnectionState.Connected) return;
+    try {
+      await conn.invoke("SendChat", text);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/too many|slow down|rate/i.test(msg)) {
+        setErrorMessage("ارسال خیلی سریع است؛ کمی صبر کنید.");
+      } else {
+        setErrorMessage(msg || "ارسال پیام ناموفق بود");
+      }
+    }
+  }, []);
+
+  const hideChatMessage = useCallback(
+    (messageId: number) => invokeSafe("HideChatMessage", messageId),
+    [invokeSafe]
+  );
+
+  const deleteChatMessage = useCallback(
+    (messageId: number) => invokeSafe("DeleteChatMessage", messageId),
     [invokeSafe]
   );
 
@@ -308,9 +533,40 @@ export function useClassroomHub({
     [invokeSafe]
   );
 
+  const clearWhiteboard = useCallback(
+    () => invokeSafe("ClearWhiteboard"),
+    [invokeSafe]
+  );
+
   const shareLibrary = useCallback(
     (item: LibraryItem) =>
       invokeSafe("ShareLibraryItem", Number(item.id)),
+    [invokeSafe]
+  );
+
+  const clearSharedLibrary = useCallback(
+    () => invokeSafe("ClearSharedLibrary"),
+    [invokeSafe]
+  );
+
+  const reportSessionQuality = useCallback(
+    (
+      peerConnectionId: string,
+      peerUserId: number,
+      packetLossPercent: number,
+      packetsLost: number,
+      packetsReceived: number,
+      rttMs: number | null
+    ) =>
+      invokeSafe(
+        "ReportSessionQuality",
+        peerConnectionId,
+        peerUserId,
+        packetLossPercent,
+        packetsLost,
+        packetsReceived,
+        rttMs
+      ),
     [invokeSafe]
   );
 
@@ -319,6 +575,57 @@ export function useClassroomHub({
   const setMediaPermission = useCallback(
     (userId: number, audio: boolean, video: boolean) =>
       invokeSafe("SetMediaPermission", userId, audio, video),
+    [invokeSafe]
+  );
+
+  const kick = useCallback(
+    (userId: number) => invokeSafe("Kick", userId),
+    [invokeSafe]
+  );
+
+  const setLockJoin = useCallback(
+    (locked: boolean) => invokeSafe("SetLockJoin", locked),
+    [invokeSafe]
+  );
+
+  const unlockJoin = useCallback(() => invokeSafe("UnlockJoin"), [invokeSafe]);
+
+  const setWaitingRoom = useCallback(
+    (enabled: boolean) => invokeSafe("SetWaitingRoom", enabled),
+    [invokeSafe]
+  );
+  const admitWaiting = useCallback(
+    (userId: number) => invokeSafe("AdmitWaiting", userId),
+    [invokeSafe]
+  );
+  const denyWaiting = useCallback(
+    (userId: number) => invokeSafe("DenyWaiting", userId),
+    [invokeSafe]
+  );
+
+  const raiseHand = useCallback(() => invokeSafe("RaiseHand"), [invokeSafe]);
+  const lowerHand = useCallback(() => invokeSafe("LowerHand"), [invokeSafe]);
+  const acknowledgeHand = useCallback(
+    (userId: number) => invokeSafe("AcknowledgeHand", userId),
+    [invokeSafe]
+  );
+
+  const startBreakout = useCallback(
+    () => invokeSafe("StartBreakout"),
+    [invokeSafe]
+  );
+  const endBreakout = useCallback(
+    () => invokeSafe("EndBreakout"),
+    [invokeSafe]
+  );
+
+  const startRecording = useCallback(
+    () => invokeSafe("StartRecording"),
+    [invokeSafe]
+  );
+  const stopRecording = useCallback(
+    (failed = false, path?: string | null, failureReason?: string | null) =>
+      invokeSafe("StopRecording", failed, path ?? null, failureReason ?? null),
     [invokeSafe]
   );
 
@@ -338,15 +645,45 @@ export function useClassroomHub({
     status,
     errorMessage,
     messages,
-    whiteboardPayload,
+    whiteboardOps,
     sharedLibraryItem,
     roomState,
+    handRaisedByUserId,
     sendSignal,
     sendChat,
+    hideChatMessage,
+    deleteChatMessage,
     broadcastWhiteboard,
+    clearWhiteboard,
     shareLibrary,
+    clearSharedLibrary,
+    reportSessionQuality,
     muteAll,
     setMediaPermission,
+    kick,
+    setLockJoin,
+    unlockJoin,
+    setWaitingRoom,
+    admitWaiting,
+    denyWaiting,
+    raiseHand,
+    lowerHand,
+    acknowledgeHand,
+    startBreakout,
+    endBreakout,
+    startRecording,
+    stopRecording,
     leaveRoom,
+  };
+}
+
+function mapSharedLibraryItem(item: Record<string, unknown>): LibraryItem {
+  return {
+    id: String(item.Id ?? item.id ?? ""),
+    title: String(item.Title ?? item.title ?? "Shared"),
+    mediaType: String(
+      item.MediaType ?? item.mediaType ?? "other"
+    ).toLowerCase() as LibraryItem["mediaType"],
+    fileUrl: String(item.FilePath ?? item.filePath ?? item.fileUrl ?? ""),
   };
 }

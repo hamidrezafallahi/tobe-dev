@@ -162,6 +162,8 @@ public class LiveSessionConfiguration : IEntityTypeConfiguration<LiveSession>
         BaseEntityConfig.ConfigureBase(builder);
         builder.Property(x => x.RoomCode).HasMaxLength(20).IsRequired();
         builder.Property(x => x.MaxParticipants).HasDefaultValue(10);
+        builder.Property(x => x.RecordingPath).HasMaxLength(500);
+        builder.Property(x => x.RecordingFailureReason).HasMaxLength(500);
         builder.HasOne(x => x.Class).WithMany(c => c.LiveSessions).HasForeignKey(x => x.ClassId)
             .OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(x => x.Teacher).WithMany().HasForeignKey(x => x.TeacherUserId)
@@ -646,6 +648,18 @@ public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.HasMany(x => x.Payments).WithOne(x => x.Invoice).HasForeignKey(x => x.InvoiceId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(x => x.Payments).HasField("_payments").UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(x => x.DiscountChanges).WithOne(x => x.Invoice).HasForeignKey(x => x.InvoiceId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(x => x.DiscountChanges).HasField("_discountChanges")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(x => x.CreditNotes).WithOne(x => x.Invoice).HasForeignKey(x => x.InvoiceId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(x => x.CreditNotes).HasField("_creditNotes")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(x => x.VoidChanges).WithOne(x => x.Invoice).HasForeignKey(x => x.InvoiceId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(x => x.VoidChanges).HasField("_voidChanges")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasIndex(x => x.EnrollmentId);
         builder.HasIndex(x => x.StudentUserId);
         builder.HasIndex(x => x.Status);
@@ -680,5 +694,113 @@ public class PaymentRecordConfiguration : IEntityTypeConfiguration<PaymentRecord
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.InvoiceId);
         builder.HasIndex(x => x.PaidAt);
+    }
+}
+
+public class InvoiceDiscountChangeConfiguration : IEntityTypeConfiguration<InvoiceDiscountChange>
+{
+    public void Configure(EntityTypeBuilder<InvoiceDiscountChange> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("InvoiceDiscountChanges");
+        builder.Property(x => x.FromAmount).HasPrecision(18, 2).IsRequired();
+        builder.Property(x => x.ToAmount).HasPrecision(18, 2).IsRequired();
+        builder.Property(x => x.Reason).HasMaxLength(InvoiceDiscountChange.ReasonMaxLength);
+        builder.Property(x => x.ChangedAt).IsRequired();
+        builder.HasIndex(x => x.InvoiceId);
+        builder.HasIndex(x => x.ChangedAt);
+    }
+}
+
+public class CreditNoteConfiguration : IEntityTypeConfiguration<CreditNote>
+{
+    public void Configure(EntityTypeBuilder<CreditNote> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("CreditNotes");
+        builder.Property(x => x.Amount).HasPrecision(18, 2).IsRequired();
+        builder.Property(x => x.Reason).HasMaxLength(CreditNote.ReasonMaxLength).IsRequired();
+        builder.Property(x => x.IssuedAt).IsRequired();
+        builder.HasIndex(x => x.InvoiceId);
+        builder.HasIndex(x => x.IssuedAt);
+    }
+}
+
+public class InvoiceVoidChangeConfiguration : IEntityTypeConfiguration<InvoiceVoidChange>
+{
+    public void Configure(EntityTypeBuilder<InvoiceVoidChange> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("InvoiceVoidChanges");
+        builder.Property(x => x.FromStatus).HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(x => x.Reason).HasMaxLength(InvoiceVoidChange.ReasonMaxLength).IsRequired();
+        builder.Property(x => x.ChangedAt).IsRequired();
+        builder.HasOne(x => x.CreditNote).WithMany().HasForeignKey(x => x.CreditNoteId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.InvoiceId);
+        builder.HasIndex(x => x.ChangedAt);
+        builder.HasIndex(x => x.CreditNoteId);
+    }
+}
+
+public class OnlinePaymentIntentConfiguration : IEntityTypeConfiguration<OnlinePaymentIntent>
+{
+    public void Configure(EntityTypeBuilder<OnlinePaymentIntent> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("OnlinePaymentIntents");
+        builder.Property(x => x.Authority).HasMaxLength(OnlinePaymentIntent.AuthorityMaxLength).IsRequired();
+        builder.Property(x => x.Amount).HasPrecision(18, 2).IsRequired();
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(x => x.ExpiresAt).IsRequired();
+        builder.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.Authority).IsUnique();
+        builder.HasIndex(x => x.InvoiceId);
+        builder.HasIndex(x => x.Status);
+    }
+}
+
+public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
+{
+    public void Configure(EntityTypeBuilder<AuditLog> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("AuditLogs");
+        builder.Property(x => x.Action).HasMaxLength(AuditLog.ActionMaxLength).IsRequired();
+        builder.Property(x => x.EntityType).HasMaxLength(AuditLog.EntityTypeMaxLength).IsRequired();
+        builder.Property(x => x.EntityId).IsRequired();
+        builder.Property(x => x.BeforeJson).HasColumnType("text");
+        builder.Property(x => x.AfterJson).HasColumnType("text");
+        builder.Property(x => x.At).IsRequired();
+        builder.HasOne(x => x.Actor).WithMany().HasForeignKey(x => x.ActorUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.At);
+        builder.HasIndex(x => x.Action);
+        builder.HasIndex(x => new { x.EntityType, x.EntityId });
+        builder.HasIndex(x => x.ActorUserId);
+    }
+}
+
+public class CertificateConfiguration : IEntityTypeConfiguration<Certificate>
+{
+    public void Configure(EntityTypeBuilder<Certificate> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("Certificates");
+        builder.Property(x => x.Type).HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(x => x.SerialNumber).HasMaxLength(Certificate.SerialMaxLength).IsRequired();
+        builder.Property(x => x.PayloadHash).HasMaxLength(Certificate.PayloadHashMaxLength).IsRequired();
+        builder.Property(x => x.PdfPath).HasMaxLength(Certificate.PdfPathMaxLength).IsRequired();
+        builder.Property(x => x.StudentName).HasMaxLength(Certificate.StudentNameMaxLength).IsRequired();
+        builder.Property(x => x.ClassTitle).HasMaxLength(Certificate.ClassTitleMaxLength).IsRequired();
+        builder.Property(x => x.IssuedAt).IsRequired();
+        builder.HasOne(x => x.Enrollment).WithMany().HasForeignKey(x => x.EnrollmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.IssuedBy).WithMany().HasForeignKey(x => x.IssuedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.SerialNumber).IsUnique();
+        builder.HasIndex(x => new { x.EnrollmentId, x.Type }).IsUnique();
+        builder.HasIndex(x => x.IssuedAt);
     }
 }

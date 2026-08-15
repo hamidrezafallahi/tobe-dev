@@ -1,10 +1,21 @@
+"use client";
+
 import Link from "next/link";
 
 import Button from "@components/atoms/Button";
 import PublicLayout from "@components/templates/PublicLayout";
 import { siteName } from "@lib/api";
+import { useI18n } from "@lib/i18n/useI18n";
 
 export default function HomePage() {
+  const { t } = useI18n();
+
+  const cards = [
+    { title: t("home.liveTitle"), body: t("home.liveBody") },
+    { title: t("home.grammarTitle"), body: t("home.grammarBody") },
+    { title: t("home.libraryTitle"), body: t("home.libraryBody") },
+  ];
+
   return (
     <PublicLayout>
       <section className="relative overflow-hidden">
@@ -18,20 +29,25 @@ export default function HomePage() {
             {siteName}
           </p>
           <h1 className="max-w-2xl text-xl font-medium text-teal-50 md:text-2xl">
-            آموزش زبان با کلاس زنده، منابع گرامر و کتابخانه چندرسانه‌ای
+            {t("home.headline")}
           </h1>
           <p className="max-w-xl text-sm text-teal-100/90 md:text-base">
-            از برنامه هفتگی تا ورود به کلاس آنلاین — همه در یک سامانه یکپارچه.
+            {t("home.sub")}
           </p>
           <div className="flex flex-wrap gap-3">
             <Link href="/login">
               <Button size="lg" className="bg-white text-[var(--color-navy)] hover:bg-teal-50">
-                ورود به حساب
+                {t("home.ctaLogin")}
               </Button>
             </Link>
             <Link href="/schedule">
               <Button size="lg" variant="outline" className="border-white/40 text-white hover:bg-white/10">
-                مشاهده برنامه
+                {t("home.ctaSchedule")}
+              </Button>
+            </Link>
+            <Link href="/verify">
+              <Button size="lg" variant="outline" className="border-white/40 text-white hover:bg-white/10">
+                {t("home.ctaVerify")}
               </Button>
             </Link>
           </div>
@@ -39,20 +55,7 @@ export default function HomePage() {
       </section>
 
       <section className="mx-auto grid max-w-6xl gap-6 px-4 py-14 md:grid-cols-3">
-        {[
-          {
-            title: "کلاس زنده",
-            body: "ویدیو، گفتگو و وایت‌بورد هم‌زمان برای مدرس و زبان‌آموز.",
-          },
-          {
-            title: "گرامر ساخت‌یافته",
-            body: "درس‌های موضوعی با دانلود PDF و سطح‌بندی واضح.",
-          },
-          {
-            title: "کتابخانه رسانه",
-            body: "PDF، صوت و ویدیو برای تمرین داخل و خارج از کلاس.",
-          },
-        ].map((card) => (
+        {cards.map((card) => (
           <article key={card.title} className="rounded-2xl border border-[var(--color-border)] bg-white/80 p-5">
             <h2 className="mb-2 font-[family-name:var(--font-display)] text-lg font-semibold text-[var(--color-navy)]">
               {card.title}

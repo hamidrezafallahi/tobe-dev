@@ -29,7 +29,7 @@ public class AttendanceAutoAssistTests : IClassFixture<InstituteApiFactory>
         await EnrollAsync(director, classId, absentStudent.Id);
         var occurrenceId = await GenerateOneOccurrenceAsync(director, classId);
 
-        using var open = AuthedJson(teacher, HttpMethod.Post, "/api/LiveSessions/open", new { classId });
+        using var open = AuthedJson(teacher, HttpMethod.Post, "/api/LiveSessions/open", new { classId, occurrenceId });
         var openRes = await _client.SendAsync(open);
         openRes.EnsureSuccessStatusCode();
         var sessionId = JsonDocument.Parse(await openRes.Content.ReadAsStringAsync())
@@ -97,7 +97,7 @@ public class AttendanceAutoAssistTests : IClassFixture<InstituteApiFactory>
         });
         (await _client.SendAsync(manual)).EnsureSuccessStatusCode();
 
-        using var open = AuthedJson(teacher, HttpMethod.Post, "/api/LiveSessions/open", new { classId });
+        using var open = AuthedJson(teacher, HttpMethod.Post, "/api/LiveSessions/open", new { classId, occurrenceId });
         var openRes = await _client.SendAsync(open);
         openRes.EnsureSuccessStatusCode();
         var sessionId = JsonDocument.Parse(await openRes.Content.ReadAsStringAsync())

@@ -12,7 +12,7 @@ import type {
   StudentProgress,
   WaitlistEntryItem,
 } from "@models/index";
-import { formatDateFa, hasStaffAccess } from "@lib/utils";
+import { formatDateFa, hasDirectorAccess, hasStaffAccess } from "@lib/utils";
 import { useCUDDataMutation, useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
@@ -157,6 +157,9 @@ export default function DashboardPage() {
             { href: "/dashboard/library", label: "آپلود کتابخانه" },
             { href: "/dashboard/fees", label: "شهریه دوره/کلاس" },
             { href: "/dashboard/debtors", label: "بدهکاران و معوقه" },
+            ...(hasDirectorAccess(role)
+              ? [{ href: "/dashboard/revenue", label: "گزارش درآمد ترم" }]
+              : []),
           ].map((item) => (
             <Link
               key={item.href}
@@ -166,6 +169,17 @@ export default function DashboardPage() {
               {item.label}
             </Link>
           ))}
+        </div>
+      ) : null}
+
+      {role === "Student" ? (
+        <div className="mb-6">
+          <Link
+            href="/dashboard/invoices"
+            className="inline-flex rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-[var(--color-navy)] hover:border-[var(--color-teal)]"
+          >
+            فاکتورها و وضعیت پرداخت
+          </Link>
         </div>
       ) : null}
 

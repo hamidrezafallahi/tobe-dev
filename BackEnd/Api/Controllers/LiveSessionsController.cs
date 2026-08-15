@@ -1,5 +1,6 @@
 using Common;
 using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Common.SessionQuality;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Application.Features.LiveSessions;
 using MediatR;
@@ -11,7 +12,10 @@ namespace Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class LiveSessionsController(IMediator mediator, IConfiguration configuration) : ControllerBase
+public class LiveSessionsController(
+    IMediator mediator,
+    IConfiguration configuration,
+    ISessionQualityStore qualityStore) : ControllerBase
 {
     [HttpGet("active")]
     public async Task<IActionResult> ListActive(CancellationToken ct)
@@ -38,13 +42,23 @@ public class LiveSessionsController(IMediator mediator, IConfiguration configura
         return Ok(ServiceResult<IceServersDto>.Ok(new IceServersDto(servers)));
     }
 
+    /// <summary>P078 — Dev dashboard: recent packet-loss proxy samples.</summary>
+    [HttpGet("quality-samples")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Developer}")]
+    public IActionResult QualitySamples([FromQuery] int? sessionId, [FromQuery] int take = 100)
+    {
+        var samples = qualityStore.Recent(take, sessionId);
+        return Ok(ServiceResult<SessionQualitySamplesDto>.Ok(new SessionQualitySamplesDto(samples)));
+    }
+
     [HttpPost("open")]
     [Authorize(Roles = $"{RoleNames.Teacher},{RoleNames.Director},{RoleNames.Developer}")]
     public async Task<IActionResult> Open([FromBody] OpenSessionRequest request, CancellationToken ct)
     {
         var teacherId = User.GetUserId();
         if (teacherId is null) return Unauthorized();
-        return (await mediator.Send(new OpenLiveSessionCommand(request.ClassId, teacherId.Value), ct)).ToActionResult();
+        return (await mediator.Send(new OpenLiveSessionCommand(
+            request.ClassId, teacherId.Value, request.OccurrenceId), ct)).ToActionResult();
     }
 
     [HttpPost("{id:int}/close")]
@@ -81,7 +95,33 @@ public class LiveSessionsController(IMediator mediator, IConfiguration configura
         return (await mediator.Send(new SetParticipantMediaCommand(
             id, teacherId.Value, userId, request.HasAudio, request.HasVideo), ct)).ToActionResult();
     }
+
+    /// <summary>P081 — start recording metadata (Pending).</summary>
+    [HttpPost("{id:int}/recording/start")]
+    [Authorize(Roles = $"{RoleNames.Teacher},{RoleNames.Director},{RoleNames.Developer}")]
+    public async Task<IActionResult> StartRecording(int id, CancellationToken ct)
+    {
+        var teacherId = User.GetUserId();
+        if (teacherId is null) return Unauthorized();
+        return (await mediator.Send(new StartSessionRecordingCommand(id, teacherId.Value), ct)).ToActionResult();
+    }
+
+    /// <summary>P081 — stop recording metadata → Available or Failed.</summary>
+    [HttpPost("{id:int}/recording/stop")]
+    [Authorize(Roles = $"{RoleNames.Teacher},{RoleNames.Director},{RoleNames.Developer}")]
+    public async Task<IActionResult> StopRecording(
+        int id,
+        [FromBody] StopRecordingRequest? request,
+        CancellationToken ct)
+    {
+        var teacherId = User.GetUserId();
+        if (teacherId is null) return Unauthorized();
+        request ??= new StopRecordingRequest(false, null, null);
+        return (await mediator.Send(new StopSessionRecordingCommand(
+            id, teacherId.Value, request.Failed, request.Path, request.FailureReason), ct)).ToActionResult();
+    }
 }
 
-public record OpenSessionRequest(int ClassId);
+public record OpenSessionRequest(int ClassId, int OccurrenceId);
 public record MediaPermissionRequest(bool HasAudio, bool HasVideo);
+public record StopRecordingRequest(bool Failed, string? Path, string? FailureReason);

@@ -70,7 +70,7 @@ public class GradeAssignmentSubmissionCommandValidator : AbstractValidator<Grade
     }
 }
 
-public class GradeAssignmentSubmissionCommandHandler(IAppDbContext db)
+public class GradeAssignmentSubmissionCommandHandler(IAppDbContext db, IAuditLogWriter auditLog)
     : IRequestHandler<GradeAssignmentSubmissionCommand, ServiceResult<AssignmentSubmissionDto>>
 {
     public async Task<ServiceResult<AssignmentSubmissionDto>> Handle(
@@ -97,6 +97,13 @@ public class GradeAssignmentSubmissionCommandHandler(IAppDbContext db)
         if (entity is null)
             return ServiceResult<AssignmentSubmissionDto>.NotFound("Submission not found.");
 
+        var before = new
+        {
+            entity.Score,
+            entity.Feedback,
+            Status = entity.Status.ToString()
+        };
+
         try
         {
             entity.Grade(
@@ -115,6 +122,22 @@ public class GradeAssignmentSubmissionCommandHandler(IAppDbContext db)
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        await auditLog.WriteAsync(
+            AuditActions.GradeChanged,
+            AuditEntityTypes.AssignmentSubmission,
+            entity.Id,
+            request.CurrentUserId,
+            before,
+            after: new
+            {
+                entity.Score,
+                entity.Feedback,
+                Status = entity.Status.ToString(),
+                entity.AssignmentId,
+                entity.StudentUserId
+            },
+            cancellationToken);
 
         var grader = await db.Users.FirstOrDefaultAsync(u => u.Id == request.CurrentUserId, cancellationToken);
         return ServiceResult<AssignmentSubmissionDto>.Ok(new AssignmentSubmissionDto(

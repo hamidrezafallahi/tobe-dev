@@ -5,6 +5,7 @@ import { useState } from "react";
 import LibraryCard from "@components/molecules/LibraryCard";
 import MediaPlayer from "@components/organisms/MediaPlayer";
 import PublicLayout from "@components/templates/PublicLayout";
+import { useI18n } from "@lib/i18n/useI18n";
 import type { LibraryItem } from "@models/index";
 import { useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
@@ -29,6 +30,7 @@ const fallback: LibraryItem[] = [
 ];
 
 export default function LibraryPage() {
+  const { t } = useI18n();
   const isAuthenticated = useAppSelector((s) => s.auth.isAuthenticated);
   const { data, isError } = useGetData<LibraryItem[]>({ url: "Library" });
   const items =
@@ -47,11 +49,11 @@ export default function LibraryPage() {
     <PublicLayout>
       <div className="mx-auto max-w-6xl px-4 py-10">
         <h1 className="mb-2 font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--color-navy)]">
-          کتابخانه
+          {t("public.libraryTitle")}
         </h1>
         <p className="mb-6 text-sm text-[var(--color-ink-muted)]">
-          منابع چندرسانه‌ای برای مطالعه و تمرین
-          {isError ? " · نمونه محلی" : ""}
+          {t("public.librarySub")}
+          {isError ? ` · ${t("public.grammarSample")}` : ""}
         </p>
         <div className="mb-6">
           <MediaPlayer item={active} />

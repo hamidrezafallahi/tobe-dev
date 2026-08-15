@@ -9,11 +9,12 @@ import DashboardLayout from "@components/templates/DashboardLayout";
 import {
   ATTENDANCE_STATUS_LABELS,
   type AttendanceStatus,
+  type CertificateEligibilityItem,
   type ClassAttendanceReport,
 } from "@models/index";
 import { browserApiBaseUrl } from "@lib/api";
 import { hasStaffAccess } from "@lib/utils";
-import { useGetData } from "@services/apiService";
+import { useCUDDataMutation, useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
 function statusLabel(status: string | null | undefined) {
@@ -28,6 +29,7 @@ export default function ClassAttendanceReportPage() {
   const canView = hasStaffAccess(role);
 
   const [csvBusy, setCsvBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
 
   const { data, isLoading, isError } = useGetData<ClassAttendanceReport>({
@@ -36,8 +38,24 @@ export default function ClassAttendanceReportPage() {
     skip: !classId || !canView,
   });
 
+  const {
+    data: eligibilityData,
+    isLoading: eligibilityLoading,
+    refetch: refetchEligibility,
+  } = useGetData<CertificateEligibilityItem[]>({
+    url: `Certificates/eligibility?classId=${encodeURIComponent(classId)}`,
+    id: `cert-elig-${classId}`,
+    skip: !classId || !canView,
+  });
+
+  const [issueCert] = useCUDDataMutation();
+
   const report = data?.data;
   const rows = useMemo(() => report?.rows ?? [], [report]);
+  const eligibility = useMemo(
+    () => (Array.isArray(eligibilityData?.data) ? eligibilityData.data : []),
+    [eligibilityData]
+  );
 
   async function downloadCsv() {
     if (!canView || !classId) return;
@@ -66,6 +84,60 @@ export default function ClassAttendanceReportPage() {
       setMessage("خطا در دانلود CSV.");
     } finally {
       setCsvBusy(false);
+    }
+  }
+
+  async function issueAttendance(enrollmentId: number) {
+    if (!canView) return;
+    setMessage("");
+    setBusyId(`issue-${enrollmentId}`);
+    try {
+      const result = await issueCert({
+        url: "Certificates/attendance",
+        method: "POST",
+        body: { enrollmentId },
+      });
+      if ("data" in result && result.data?.isSuccess) {
+        const serial = (result.data.data as { serialNumber?: string } | null)?.serialNumber;
+        setMessage(serial ? `گواهی صادر شد: ${serial}` : "گواهی صادر شد.");
+        await refetchEligibility?.();
+      } else {
+        const err = "data" in result ? result.data?.error : null;
+        setMessage(err || "صدور گواهی ناموفق بود.");
+      }
+    } catch {
+      setMessage("خطا در صدور گواهی حضور.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function downloadCertificate(certificateId: number, serial: string) {
+    setMessage("");
+    setBusyId(`pdf-${certificateId}`);
+    try {
+      const res = await fetch(
+        `${browserApiBaseUrl}/Certificates/${certificateId}/certificate.pdf`,
+        { credentials: "include" }
+      );
+      if (!res.ok) {
+        setMessage("دانلود PDF ناموفق بود.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `certificate-${serial}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setMessage("PDF گواهی دانلود شد.");
+    } catch {
+      setMessage("خطا در دانلود PDF.");
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -171,6 +243,91 @@ export default function ClassAttendanceReportPage() {
           </table>
         </div>
       )}
+
+      <section className="mt-8 space-y-3">
+        <h2 className="text-base font-semibold text-[var(--color-ink)]">
+          گواهی حضور (P086)
+        </h2>
+        <p className="text-sm text-[var(--color-ink-muted)]">
+          صدور بر اساس درصد Present+Excused روی جلسات غیرلغو. حداقل لازم از
+          تنظیمات Certificates خوانده می‌شود.
+        </p>
+        {eligibilityLoading ? (
+          <p className="text-sm text-[var(--color-ink-muted)]">در حال محاسبه واجدین…</p>
+        ) : eligibility.length === 0 ? (
+          <p className="text-sm text-[var(--color-ink-muted)]">
+            دانش‌آموز Active/Completed برای گواهی نیست.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-[var(--color-border)] bg-white">
+            <table className="min-w-full text-sm">
+              <thead>
+                <tr className="border-b border-[var(--color-border)] text-right text-[var(--color-ink-muted)]">
+                  <th className="px-3 py-2 font-medium">دانش‌آموز</th>
+                  <th className="px-3 py-2 font-medium">حضور</th>
+                  <th className="px-3 py-2 font-medium">حداقل</th>
+                  <th className="px-3 py-2 font-medium">سریال</th>
+                  <th className="px-3 py-2 font-medium">عملیات</th>
+                </tr>
+              </thead>
+              <tbody>
+                {eligibility.map((row) => (
+                  <tr
+                    key={row.enrollmentId}
+                    className="border-b border-[var(--color-border)] last:border-b-0"
+                  >
+                    <td className="px-3 py-2">
+                      <div>{row.studentName}</div>
+                      <div className="text-xs text-[var(--color-ink-muted)]">
+                        {row.studentEmail}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {row.attendancePercent}٪ ({row.presentOrExcusedCount}/
+                      {row.occurrenceCount})
+                    </td>
+                    <td className="px-3 py-2">{row.requiredAttendancePercent}٪</td>
+                    <td className="px-3 py-2 font-mono text-xs">
+                      {row.serialNumber ?? "—"}
+                    </td>
+                    <td className="px-3 py-2">
+                      {row.certificateId ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busyId === `pdf-${row.certificateId}`}
+                          onClick={() =>
+                            void downloadCertificate(
+                              row.certificateId!,
+                              row.serialNumber ?? String(row.certificateId)
+                            )
+                          }
+                        >
+                          PDF
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          disabled={
+                            !row.eligible || busyId === `issue-${row.enrollmentId}`
+                          }
+                          onClick={() => void issueAttendance(row.enrollmentId)}
+                        >
+                          {busyId === `issue-${row.enrollmentId}`
+                            ? "…"
+                            : row.eligible
+                              ? "صدور گواهی"
+                              : "غیرواجد"}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </DashboardLayout>
   );
 }

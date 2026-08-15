@@ -14,8 +14,18 @@ public class LiveSessionParticipant : BaseEntity
     public bool HasVideo { get; private set; }
     public DateTime JoinedAt { get; private set; }
     public DateTime? LeftAt { get; private set; }
+    /// <summary>P072 — kicked users cannot rejoin until UnlockJoin.</summary>
+    public bool IsKicked { get; private set; }
+    /// <summary>P073 — student raised hand; cleared on leave/ack.</summary>
+    public bool IsHandRaised { get; private set; }
+    /// <summary>P074 — false while in waiting room; true after teacher admit (or when waiting room off).</summary>
+    public bool IsAdmitted { get; private set; }
 
-    public static LiveSessionParticipant Create(int liveSessionId, int userId, int? currentUserId = null)
+    public static LiveSessionParticipant Create(
+        int liveSessionId,
+        int userId,
+        bool admitted = true,
+        int? currentUserId = null)
     {
         if (liveSessionId <= 0)
             throw new DomainException("Live session is required.");
@@ -28,6 +38,9 @@ public class LiveSessionParticipant : BaseEntity
             UserId = userId,
             HasAudio = false,
             HasVideo = false,
+            IsKicked = false,
+            IsHandRaised = false,
+            IsAdmitted = admitted,
             JoinedAt = DateTime.UtcNow
         };
         participant.MarkCreated(currentUserId ?? userId);
@@ -37,13 +50,57 @@ public class LiveSessionParticipant : BaseEntity
     public void Leave(int? currentUserId = null)
     {
         LeftAt = DateTime.UtcNow;
+        IsHandRaised = false;
+        IsAdmitted = false;
         MarkUpdated(currentUserId);
     }
 
-    public void Rejoin(int? currentUserId = null)
+    public void MarkKicked(int? currentUserId = null)
     {
+        IsKicked = true;
+        IsHandRaised = false;
+        IsAdmitted = false;
+        MarkUpdated(currentUserId);
+    }
+
+    public void ClearKick(int? currentUserId = null)
+    {
+        IsKicked = false;
+        MarkUpdated(currentUserId);
+    }
+
+    public void Rejoin(bool admitted = true, int? currentUserId = null)
+    {
+        if (IsKicked)
+            throw new DomainException("You were removed from this session. Wait until the teacher unlocks join.");
         LeftAt = null;
         JoinedAt = DateTime.UtcNow;
+        IsHandRaised = false;
+        IsAdmitted = admitted;
+        MarkUpdated(currentUserId);
+    }
+
+    public void Admit(int? currentUserId = null)
+    {
+        if (!IsPresent)
+            throw new DomainException("Not present in session.");
+        IsAdmitted = true;
+        MarkUpdated(currentUserId);
+    }
+
+    public void RaiseHand(int? currentUserId = null)
+    {
+        if (!IsPresent)
+            throw new DomainException("Not present in session.");
+        if (!IsAdmitted)
+            throw new DomainException("Waiting for teacher admission.");
+        IsHandRaised = true;
+        MarkUpdated(currentUserId);
+    }
+
+    public void LowerHand(int? currentUserId = null)
+    {
+        IsHandRaised = false;
         MarkUpdated(currentUserId);
     }
 

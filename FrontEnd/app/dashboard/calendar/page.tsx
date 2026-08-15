@@ -172,7 +172,7 @@ export default function DashboardCalendarPage() {
       const res = await cud({
         url: "LiveSessions/open",
         method: "POST",
-        body: { classId: Number(occ.classId) },
+        body: { classId: Number(occ.classId), occurrenceId: Number(occ.id) },
       }).unwrap();
 
       if (res.isSuccess && res.data) {

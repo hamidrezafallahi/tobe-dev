@@ -12,6 +12,8 @@ public class ChatMessage : BaseEntity
     public User User { get; private set; } = null!;
     public string Body { get; private set; } = string.Empty;
     public DateTime SentAt { get; private set; }
+    /// <summary>P077 — teacher moderation hide (message remains but body is suppressed in UI).</summary>
+    public bool IsHidden { get; private set; }
 
     public static ChatMessage Create(int liveSessionId, int userId, string body, int? currentUserId = null)
     {
@@ -29,9 +31,18 @@ public class ChatMessage : BaseEntity
             LiveSessionId = liveSessionId,
             UserId = userId,
             Body = body.Trim(),
-            SentAt = DateTime.UtcNow
+            SentAt = DateTime.UtcNow,
+            IsHidden = false
         };
         message.MarkCreated(currentUserId ?? userId);
         return message;
+    }
+
+    public void Hide(int? moderatorUserId = null)
+    {
+        if (IsHidden)
+            return;
+        IsHidden = true;
+        MarkUpdated(moderatorUserId);
     }
 }

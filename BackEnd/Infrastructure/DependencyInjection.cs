@@ -23,13 +23,16 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddScoped<IAuditLogWriter, AuditLogWriter>();
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<IPasswordHasherService, PasswordHasherService>();
         services.AddScoped<ISubmissionFileStore, LocalSubmissionFileStore>();
         services.AddSingleton<IReceiptPdfGenerator, QuestReceiptPdfGenerator>();
         services.AddSingleton<IInvoicePdfGenerator, QuestInvoicePdfGenerator>();
+        services.AddSingleton<ICertificatePdfGenerator, QuestCertificatePdfGenerator>();
 
         services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.SectionName));
+        services.Configure<CertificateOptions>(configuration.GetSection(CertificateOptions.SectionName));
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
         var smtpEnabled = configuration.GetValue<bool>($"{SmtpOptions.SectionName}:Enabled");
         if (smtpEnabled)

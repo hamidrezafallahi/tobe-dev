@@ -21,6 +21,33 @@ public record IceServerDto(string Urls, string? Username, string? Credential);
 
 public record IceServersDto(IReadOnlyList<IceServerDto> IceServers);
 
+/// <summary>P078 — packet-loss proxy sample from a classroom peer link.</summary>
+public record SessionQualitySampleDto(
+    DateTime AtUtc,
+    int SessionId,
+    int ReporterUserId,
+    string PeerConnectionId,
+    int PeerUserId,
+    double PacketLossPercent,
+    long PacketsLost,
+    long PacketsReceived,
+    double? RttMs);
+
+public record SessionQualitySamplesDto(IReadOnlyList<SessionQualitySampleDto> Samples);
+
+public record AuditLogDto(
+    int Id,
+    int? ActorUserId,
+    string? ActorName,
+    string Action,
+    string EntityType,
+    int EntityId,
+    string? BeforeJson,
+    string? AfterJson,
+    DateTime At);
+
+public record AuditLogSearchResultDto(IReadOnlyList<AuditLogDto> Items);
+
 public record RoleDto(int Id, string Name);
 
 public record CourseClassDto(
@@ -202,7 +229,15 @@ public record LiveSessionDto(
     DateTime? EndedAt,
     int MaxParticipants,
     string RoomCode,
-    int ActiveParticipantCount);
+    int ActiveParticipantCount,
+    bool LockJoin = false,
+    bool WaitingRoomEnabled = false,
+    int? OccurrenceId = null,
+    string RecordingStatus = "None",
+    DateTime? RecordingStartedAt = null,
+    DateTime? RecordingEndedAt = null,
+    string? RecordingPath = null,
+    string? RecordingFailureReason = null);
 
 public record LiveSessionParticipantDto(
     int Id,
@@ -212,7 +247,8 @@ public record LiveSessionParticipantDto(
     bool HasAudio,
     bool HasVideo,
     DateTime JoinedAt,
-    DateTime? LeftAt);
+    DateTime? LeftAt,
+    bool IsAdmitted = true);
 
 public record LibraryItemDto(
     int Id,
@@ -251,7 +287,8 @@ public record ChatMessageDto(
     int UserId,
     string UserName,
     string Body,
-    DateTime SentAt);
+    DateTime SentAt,
+    bool IsHidden = false);
 
 public record ClassMaterialDto(int Id, int ClassId, int LibraryItemId, string LibraryItemTitle);
 
@@ -624,7 +661,10 @@ public record InvoiceDto(
     decimal RemainingAmount,
     string Currency,
     List<InvoiceLineItemDto> LineItems,
-    List<PaymentRecordDto> Payments);
+    List<PaymentRecordDto> Payments,
+    List<InvoiceDiscountChangeDto> DiscountChanges,
+    List<CreditNoteDto> CreditNotes,
+    List<InvoiceVoidChangeDto> VoidChanges);
 
 public record PaymentRecordDto(
     int Id,
@@ -636,6 +676,29 @@ public record PaymentRecordDto(
     int ReceivedByUserId,
     string ReceivedByName);
 
+public record InvoiceDiscountChangeDto(
+    int Id,
+    decimal FromAmount,
+    decimal ToAmount,
+    string? Reason,
+    DateTime ChangedAt,
+    int? ChangedByUserId);
+
+public record CreditNoteDto(
+    int Id,
+    decimal Amount,
+    string Reason,
+    DateTime IssuedAt,
+    int? CreatedByUserId);
+
+public record InvoiceVoidChangeDto(
+    int Id,
+    string FromStatus,
+    string Reason,
+    int? CreditNoteId,
+    DateTime ChangedAt,
+    int? ChangedByUserId);
+
 public record IssueInvoiceRequest(int EnrollmentId, DateOnly? DueDate);
 
 public record RecordPaymentRequest(
@@ -644,10 +707,109 @@ public record RecordPaymentRequest(
     string? ReferenceCode,
     DateTime? PaidAt);
 
+public record ApplyInvoiceDiscountRequest(decimal DiscountAmount, string? Reason);
+
+public record VoidInvoiceRequest(string Reason);
+
+public record TermRevenueReportDto(
+    int TermId,
+    string TermName,
+    string TermCode,
+    DateOnly FromDate,
+    DateOnly ToDate,
+    string Currency,
+    decimal PaidTotal,
+    int PaymentCount,
+    decimal CreditNoteTotal,
+    int CreditNoteCount,
+    decimal NetTotal,
+    List<TermRevenueMethodBreakdownDto> ByMethod);
+
+public record TermRevenueMethodBreakdownDto(string Method, decimal Amount, int Count);
+
 public record OverdueSweepResultDto(int MarkedCount);
 
-public record BillingPolicyDto(bool ActivateOnPay);
+public record BillingPolicyDto(bool ActivateOnPay, bool OnlineGatewayEnabled);
 
 public record ReceiptPdfFileDto(byte[] Content, string FileName);
 
 public record InvoicePdfFileDto(byte[] Content, string FileName);
+
+public record CertificateDto(
+    int Id,
+    int EnrollmentId,
+    string Type,
+    DateTime IssuedAt,
+    string SerialNumber,
+    string PayloadHash,
+    string PdfPath,
+    int AttendancePercent,
+    int RequiredAttendancePercent,
+    int PresentOrExcusedCount,
+    int OccurrenceCount,
+    int? FinalPercent,
+    int? RequiredFinalPercent,
+    string StudentName,
+    string ClassTitle,
+    int IssuedByUserId);
+
+public record CertificateEligibilityDto(
+    int EnrollmentId,
+    int StudentUserId,
+    string StudentName,
+    string StudentEmail,
+    string EnrollmentStatus,
+    int AttendancePercent,
+    int PresentOrExcusedCount,
+    int OccurrenceCount,
+    int RequiredAttendancePercent,
+    bool Eligible,
+    int? CertificateId,
+    string? SerialNumber);
+
+public record CompletionEligibilityDto(
+    int EnrollmentId,
+    int StudentUserId,
+    string StudentName,
+    string StudentEmail,
+    string EnrollmentStatus,
+    int AttendancePercent,
+    int PresentOrExcusedCount,
+    int OccurrenceCount,
+    int RequiredAttendancePercent,
+    int FinalPercent,
+    int RequiredFinalPercent,
+    int? HomeworkPercent,
+    int? QuizPercent,
+    bool Eligible,
+    bool EnrollmentCompleted,
+    bool AttendanceMet,
+    bool FinalGradeMet,
+    int? CertificateId,
+    string? SerialNumber);
+
+public record CertificatePdfFileDto(byte[] Content, string FileName);
+
+/// <summary>P088 — limited public verification payload (no enrollment ids / issuer ids).</summary>
+public record CertificatePublicVerifyDto(
+    bool Valid,
+    string SerialNumber,
+    string Type,
+    string StudentName,
+    string ClassTitle,
+    DateTime IssuedAt,
+    int AttendancePercent,
+    int? FinalPercent,
+    string PayloadFingerprint,
+    bool? HashMatches);
+
+public record StartOnlinePaymentRequest(decimal? Amount);
+
+public record StartOnlinePaymentResultDto(
+    string Authority,
+    decimal Amount,
+    string Currency,
+    DateTime ExpiresAt,
+    string SandboxPath);
+
+public record VerifyOnlinePaymentRequest(string Authority, bool Success);

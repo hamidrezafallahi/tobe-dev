@@ -16,10 +16,12 @@ public class InAppNotification : BaseEntity
     public const string TemplateSessionSoon = "session.soon";
     public const string TemplateWaitlistOffered = "waitlist.offered";
     public const string TemplateAssignmentDueSoon = "assignment.dueSoon";
+    public const string TemplateInvoiceDebtReminder = "invoice.debtReminder";
     public const string EntityClassAnnouncement = "ClassAnnouncement";
     public const string EntityClassSessionOccurrence = "ClassSessionOccurrence";
     public const string EntityWaitlistEntry = "WaitlistEntry";
     public const string EntityClassAssignment = "ClassAssignment";
+    public const string EntityInvoice = "Invoice";
 
     private InAppNotification() { }
 

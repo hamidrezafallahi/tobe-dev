@@ -103,7 +103,8 @@ public record UpdateUserCommand(
 
 public class UpdateUserCommandHandler(
     IAppDbContext db,
-    IPasswordHasherService passwordHasher) : IRequestHandler<UpdateUserCommand, ServiceResult<UserDto>>
+    IPasswordHasherService passwordHasher,
+    IAuditLogWriter auditLog) : IRequestHandler<UpdateUserCommand, ServiceResult<UserDto>>
 {
     public async Task<ServiceResult<UserDto>> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
     {
@@ -115,7 +116,9 @@ public class UpdateUserCommandHandler(
         user.UpdateProfile(request.FullName, request.Phone, request.CurrentUserId);
         user.SetActive(request.IsActive, request.CurrentUserId);
 
-        string roleName = user.Role.Name;
+        var beforeRole = user.Role.Name;
+        string roleName = beforeRole;
+        var roleChanged = false;
         if (!string.IsNullOrWhiteSpace(request.Role))
         {
             var matched = RoleNames.All.FirstOrDefault(r =>
@@ -124,7 +127,12 @@ public class UpdateUserCommandHandler(
                 return ServiceResult<UserDto>.Failed("Invalid role.");
 
             var role = await db.Roles.FirstAsync(r => r.Name == matched, cancellationToken);
-            user.ChangeRole(role.Id, request.CurrentUserId);
+            if (role.Id != user.RoleId)
+            {
+                user.ChangeRole(role.Id, request.CurrentUserId);
+                roleChanged = true;
+            }
+
             roleName = role.Name;
         }
 
@@ -132,6 +140,18 @@ public class UpdateUserCommandHandler(
             user.SetPasswordHash(passwordHasher.HashPassword(user, request.NewPassword), request.CurrentUserId);
 
         await db.SaveChangesAsync(cancellationToken);
+
+        if (roleChanged)
+        {
+            await auditLog.WriteAsync(
+                AuditActions.RoleChanged,
+                AuditEntityTypes.User,
+                user.Id,
+                request.CurrentUserId,
+                before: new { Role = beforeRole },
+                after: new { Role = roleName },
+                cancellationToken);
+        }
 
         return ServiceResult<UserDto>.Ok(new UserDto(
             user.Id, user.Email, user.FullName, user.Phone, roleName, user.IsActive, user.MustChangePassword));

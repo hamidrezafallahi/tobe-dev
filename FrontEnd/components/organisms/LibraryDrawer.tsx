@@ -11,11 +11,13 @@ export default function LibraryDrawer({
   onShare,
   open,
   onClose,
+  canShare = false,
 }: {
   items: LibraryItem[];
   onShare: (item: LibraryItem) => void;
   open: boolean;
   onClose: () => void;
+  canShare?: boolean;
 }) {
   const [active, setActive] = useState<LibraryItem | null>(null);
 
@@ -35,13 +37,18 @@ export default function LibraryDrawer({
       </div>
       <div className="space-y-3 overflow-y-auto p-3">
         <MediaPlayer item={active} />
+        {!canShare ? (
+          <p className="text-xs text-slate-400">
+            فقط معلم می‌تواند رسانه را برای همه اشتراک بگذارد.
+          </p>
+        ) : null}
         <div className="grid gap-3">
           {items.map((item) => (
             <LibraryCard
               key={item.id}
               item={item}
               onOpen={() => setActive(item)}
-              onShare={() => onShare(item)}
+              onShare={canShare ? () => onShare(item) : undefined}
             />
           ))}
         </div>

@@ -448,6 +448,75 @@ export interface ClassAttendanceReport {
   rows: ClassAttendanceReportRow[];
 }
 
+export interface CertificateEligibilityItem {
+  enrollmentId: number;
+  studentUserId: number;
+  studentName: string;
+  studentEmail: string;
+  enrollmentStatus: string;
+  attendancePercent: number;
+  presentOrExcusedCount: number;
+  occurrenceCount: number;
+  requiredAttendancePercent: number;
+  eligible: boolean;
+  certificateId?: number | null;
+  serialNumber?: string | null;
+}
+
+export interface CertificateItem {
+  id: number;
+  enrollmentId: number;
+  type: string;
+  issuedAt: string;
+  serialNumber: string;
+  payloadHash: string;
+  pdfPath: string;
+  attendancePercent: number;
+  requiredAttendancePercent: number;
+  presentOrExcusedCount: number;
+  occurrenceCount: number;
+  finalPercent?: number | null;
+  requiredFinalPercent?: number | null;
+  studentName: string;
+  classTitle: string;
+  issuedByUserId: number;
+}
+
+export interface CompletionEligibilityItem {
+  enrollmentId: number;
+  studentUserId: number;
+  studentName: string;
+  studentEmail: string;
+  enrollmentStatus: string;
+  attendancePercent: number;
+  presentOrExcusedCount: number;
+  occurrenceCount: number;
+  requiredAttendancePercent: number;
+  finalPercent: number;
+  requiredFinalPercent: number;
+  homeworkPercent?: number | null;
+  quizPercent?: number | null;
+  eligible: boolean;
+  enrollmentCompleted: boolean;
+  attendanceMet: boolean;
+  finalGradeMet: boolean;
+  certificateId?: number | null;
+  serialNumber?: string | null;
+}
+
+export interface CertificatePublicVerify {
+  valid: boolean;
+  serialNumber: string;
+  type: string;
+  studentName: string;
+  classTitle: string;
+  issuedAt: string;
+  attendancePercent: number;
+  finalPercent?: number | null;
+  payloadFingerprint: string;
+  hashMatches?: boolean | null;
+}
+
 export interface GradebookWeights {
   attendancePercent: number;
   homeworkPercent: number;
@@ -537,6 +606,7 @@ export interface ChatMessage {
   userName: string;
   text: string;
   sentAt: string;
+  isHidden?: boolean;
 }
 
 export interface ParticipantMediaPermission {
@@ -735,6 +805,9 @@ export interface InvoiceItem {
   currency: string;
   lineItems: InvoiceLineItem[];
   payments?: PaymentRecordItem[];
+  discountChanges?: InvoiceDiscountChangeItem[];
+  creditNotes?: CreditNoteItem[];
+  voidChanges?: InvoiceVoidChangeItem[];
 }
 
 export type PaymentMethod = "Cash" | "Card" | "Transfer" | "OnlineGateway";
@@ -754,4 +827,51 @@ export interface PaymentRecordItem {
   referenceCode?: string | null;
   receivedByUserId: number;
   receivedByName: string;
+}
+
+export interface InvoiceDiscountChangeItem {
+  id: number;
+  fromAmount: number;
+  toAmount: number;
+  reason?: string | null;
+  changedAt: string;
+  changedByUserId?: number | null;
+}
+
+export interface CreditNoteItem {
+  id: number;
+  amount: number;
+  reason: string;
+  issuedAt: string;
+  createdByUserId?: number | null;
+}
+
+export interface InvoiceVoidChangeItem {
+  id: number;
+  fromStatus: string;
+  reason: string;
+  creditNoteId?: number | null;
+  changedAt: string;
+  changedByUserId?: number | null;
+}
+
+export interface TermRevenueMethodBreakdown {
+  method: string;
+  amount: number;
+  count: number;
+}
+
+export interface TermRevenueReport {
+  termId: number;
+  termName: string;
+  termCode: string;
+  fromDate: string;
+  toDate: string;
+  currency: string;
+  paidTotal: number;
+  paymentCount: number;
+  creditNoteTotal: number;
+  creditNoteCount: number;
+  netTotal: number;
+  byMethod: TermRevenueMethodBreakdown[];
 }

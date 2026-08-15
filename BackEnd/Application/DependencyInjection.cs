@@ -1,4 +1,5 @@
 using FluentValidation;
+using LanguageInstitute.Application.Common.SessionQuality;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 
@@ -11,6 +12,7 @@ public static class DependencyInjection
         var assembly = Assembly.GetExecutingAssembly();
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(assembly));
         services.AddValidatorsFromAssembly(assembly);
+        services.AddSingleton<ISessionQualityStore, SessionQualityStore>();
         return services;
     }
 }
