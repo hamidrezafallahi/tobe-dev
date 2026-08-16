@@ -89,4 +89,33 @@ public static class RoleNames
     [
         Developer, Director, Staff
     ];
+
+    /// <summary>
+    /// Extra JWT role claims for Developer so [Authorize(Roles=…)] educational endpoints succeed.
+    /// Primary role claim remains Developer (first).
+    /// </summary>
+    public static readonly string[] DeveloperElevatedRoles =
+    [
+        Director, Staff, Teacher
+    ];
+
+    public static bool IsDeveloper(string? role) =>
+        role is not null && role.Equals(Developer, StringComparison.OrdinalIgnoreCase);
+
+    public static bool HasStaffAccess(string? role) =>
+        role is not null && (
+            role.Equals(Director, StringComparison.OrdinalIgnoreCase)
+            || role.Equals(Staff, StringComparison.OrdinalIgnoreCase)
+            || role.Equals(Developer, StringComparison.OrdinalIgnoreCase));
+
+    public static bool HasDirectorAccess(string? role) =>
+        role is not null && (
+            role.Equals(Director, StringComparison.OrdinalIgnoreCase)
+            || role.Equals(Developer, StringComparison.OrdinalIgnoreCase));
+
+    public static bool CanOpenLiveSession(string? role) =>
+        role is not null && (
+            role.Equals(Teacher, StringComparison.OrdinalIgnoreCase)
+            || role.Equals(Director, StringComparison.OrdinalIgnoreCase)
+            || role.Equals(Developer, StringComparison.OrdinalIgnoreCase));
 }

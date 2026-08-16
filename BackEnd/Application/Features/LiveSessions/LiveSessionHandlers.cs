@@ -34,9 +34,7 @@ public class OpenLiveSessionCommandHandler(IAppDbContext db) : IRequestHandler<O
                 .Include(u => u.Role)
                 .FirstOrDefaultAsync(u => u.Id == request.TeacherUserId, cancellationToken);
             var roleName = opener?.Role?.Name ?? string.Empty;
-            var isElevated =
-                roleName.Equals(RoleNames.Director, StringComparison.OrdinalIgnoreCase)
-                || roleName.Equals(RoleNames.Developer, StringComparison.OrdinalIgnoreCase);
+            var isElevated = RoleNames.HasDirectorAccess(roleName);
             if (!isElevated)
                 return ServiceResult<LiveSessionDto>.Failed("Only the assigned teacher can open this session.");
         }
@@ -105,9 +103,7 @@ public class CloseLiveSessionCommandHandler(IAppDbContext db) : IRequestHandler<
                 .Include(u => u.Role)
                 .FirstOrDefaultAsync(u => u.Id == request.TeacherUserId, cancellationToken);
             var roleName = closer?.Role?.Name ?? string.Empty;
-            var isElevated =
-                roleName.Equals(RoleNames.Director, StringComparison.OrdinalIgnoreCase)
-                || roleName.Equals(RoleNames.Developer, StringComparison.OrdinalIgnoreCase);
+            var isElevated = RoleNames.HasDirectorAccess(roleName);
             if (!isElevated)
                 return ServiceResult<LiveSessionDto>.Forbidden("Only the session teacher can close it.");
         }
@@ -162,12 +158,12 @@ public class JoinLiveSessionCommandHandler(IAppDbContext db) : IRequestHandler<J
 
         var isSessionTeacher = session.TeacherUserId == request.UserId
             || session.Class?.TeacherUserId == request.UserId;
-        var isDirector = (user.Role?.Name ?? "").Equals(RoleNames.Director, StringComparison.OrdinalIgnoreCase);
-        if (session.LockJoin && !isSessionTeacher && !isDirector)
+        var isElevated = RoleNames.HasDirectorAccess(user.Role?.Name);
+        if (session.LockJoin && !isSessionTeacher && !isElevated)
             return ServiceResult<LiveSessionParticipantDto>.Forbidden(
                 "Join is locked. Only the teacher can admit participants until unlock.");
 
-        var autoAdmit = !session.WaitingRoomEnabled || isSessionTeacher || isDirector;
+        var autoAdmit = !session.WaitingRoomEnabled || isSessionTeacher || isElevated;
 
         var existingPresent = session.Participants.FirstOrDefault(p => p.UserId == request.UserId && p.IsPresent);
         if (existingPresent is not null)
@@ -206,7 +202,8 @@ public class JoinLiveSessionCommandHandler(IAppDbContext db) : IRequestHandler<J
     }
 
     /// <summary>
-    /// Staff never joins AV (R06). Teacher of this class, enrolled student, session opener, or Director may join.
+    /// Staff never joins AV (R06). While a session is Open, any other authenticated role may join
+    /// (open house / demo). Otherwise: class teacher, enrolled student, or Director/Developer.
     /// </summary>
     internal static bool CanJoinAv(User user, LiveSession session, bool enrolled)
     {
@@ -214,13 +211,16 @@ public class JoinLiveSessionCommandHandler(IAppDbContext db) : IRequestHandler<J
         if (role.Equals(RoleNames.Staff, StringComparison.OrdinalIgnoreCase))
             return false;
 
+        if (session.Status == LiveSessionStatus.Open)
+            return true;
+
         if (session.TeacherUserId == user.Id)
             return true;
         if (session.Class?.TeacherUserId == user.Id)
             return true;
         if (enrolled)
             return true;
-        if (role.Equals(RoleNames.Director, StringComparison.OrdinalIgnoreCase))
+        if (RoleNames.HasDirectorAccess(role))
             return true;
 
         return false;

@@ -12,7 +12,7 @@ import {
   formatOccurrenceTimeFa,
   isOccurrenceJoinDay,
 } from "@lib/occurrenceJoin";
-import { hasStaffAccess } from "@lib/utils";
+import { canOpenLiveSession, hasStaffAccess } from "@lib/utils";
 import type { OccurrenceItem } from "@models/index";
 import { useCUDDataMutation, useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
@@ -67,10 +67,7 @@ export default function DashboardCalendarPage() {
     role === "Teacher" || hasStaffAccess(role);
   const canMarkAttendance =
     role === "Teacher" || hasStaffAccess(role);
-  const canOpenSession =
-    role === "Teacher" ||
-    role === "Director";
-
+  const canOpenSession = canOpenLiveSession(role);
   const { fromUtc, toUtc } = useMemo(() => windowParams(), []);
   const occUrl = `Occurrences/mine?fromUtc=${encodeURIComponent(fromUtc)}&toUtc=${encodeURIComponent(toUtc)}`;
 

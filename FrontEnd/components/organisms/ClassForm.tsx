@@ -99,16 +99,16 @@ export default function ClassForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="space-y-3 rounded-xl border border-[var(--color-border)] bg-white p-4"
+      className="w-full max-w-full min-w-0 space-y-3 overflow-hidden rounded-xl border border-[var(--color-border)] bg-white p-3 sm:p-4"
     >
       <h3 className="font-medium text-[var(--color-ink)]">کلاس جدید</h3>
       {courses.length > 0 ? (
-        <label className="flex w-full flex-col gap-1.5 text-sm">
+        <label className="flex w-full min-w-0 flex-col gap-1.5 text-sm">
           <span className="font-medium text-[var(--color-ink)]">
             از کاتالوگ (اختیاری)
           </span>
           <select
-            className="w-full rounded-lg border border-[var(--color-border)] bg-white px-3 py-2"
+            className="box-border w-full max-w-full min-w-0 rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
             value={courseId}
             onChange={(e) => setCourseId(e.target.value)}
           >
@@ -122,20 +122,25 @@ export default function ClassForm({
           </select>
         </label>
       ) : null}
-      <Input
-        label="عنوان"
-        value={selectedCourse && !title ? selectedCourse.name : title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder={selectedCourse ? selectedCourse.name : undefined}
-        required={!selectedCourse}
-      />
+      <div className="min-w-0">
+        <Input
+          label="عنوان"
+          value={selectedCourse && !title ? selectedCourse.name : title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={selectedCourse ? selectedCourse.name : undefined}
+          required={!selectedCourse}
+          className="min-w-0 max-w-full"
+        />
+      </div>
       {selectedCourse ? null : (
-        <CefrLevelSelect value={level} onChange={setLevel} required />
+        <div className="min-w-0">
+          <CefrLevelSelect value={level} onChange={setLevel} required />
+        </div>
       )}
-      <label className="flex w-full flex-col gap-1.5 text-sm">
+      <label className="flex w-full min-w-0 flex-col gap-1.5 text-sm">
         <span className="font-medium text-[var(--color-ink)]">ترم</span>
         <select
-          className="w-full rounded-lg border border-[var(--color-border)] bg-white px-3 py-2"
+          className="box-border w-full max-w-full min-w-0 rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
           value={selectedTermId}
           onChange={(e) => setTermId(e.target.value)}
           required
@@ -152,15 +157,19 @@ export default function ClassForm({
         </select>
       </label>
       {selectedCourse ? (
-        <p className="text-xs text-[var(--color-ink-muted)]">
+        <p className="break-words text-xs text-[var(--color-ink-muted)]">
           سطح {selectedCourse.levelCode} و ظرفیت {selectedCourse.defaultCapacity}{" "}
           از دوره کپی می‌شود.
         </p>
       ) : null}
       {message ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">{message}</p>
+        <p className="break-words text-sm text-[var(--color-ink-muted)]">{message}</p>
       ) : null}
-      <Button type="submit" disabled={isLoading || !selectedTermId}>
+      <Button
+        type="submit"
+        disabled={isLoading || !selectedTermId}
+        className="w-full sm:w-auto"
+      >
         ذخیره
       </Button>
     </form>

@@ -6,7 +6,9 @@ using Xunit;
 
 namespace LanguageInstitute.Tests;
 
-/// <summary>P097 — Developer is not a shadow Director; tools APIs stay on Developer.</summary>
+/// <summary>
+/// Developer is ops superuser for educational APIs; Features / quality-samples stay Developer-only tools.
+/// </summary>
 public class DeveloperAccessTests : IClassFixture<InstituteApiFactory>
 {
     private readonly HttpClient _client;
@@ -17,16 +19,18 @@ public class DeveloperAccessTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task P097_Developer_forbidden_on_educational_director_apis()
+    public async Task Developer_can_use_educational_apis_and_keeps_dev_tools()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var developer = await LoginAsync("developer@institute.local", "ChangeMe!123");
         var terms = await GetJsonAsync(director, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
 
-        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(developer, $"/api/DirectorDashboard?termId={termId}"));
-        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(developer, "/api/AuditLogs"));
-        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(developer, $"/api/Invoices/revenue?termId={termId}"));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(developer, $"/api/DirectorDashboard?termId={termId}"));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(developer, "/api/AuditLogs"));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(developer, $"/api/Invoices/revenue?termId={termId}"));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(developer, "/api/Classes"));
+        Assert.Equal(HttpStatusCode.OK, await StatusAsync(developer, "/api/LiveSessions/active"));
 
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(developer, "/api/Features"));
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(developer, "/api/LiveSessions/quality-samples?take=5"));

@@ -9,7 +9,7 @@ namespace Api.Controllers;
 /// <summary>P096 — Director educational snapshot. P097: not a Developer tool.</summary>
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = RoleNames.Director)]
+[Authorize(Roles = $"{RoleNames.Director},{RoleNames.Developer}")]
 public class DirectorDashboardController(IMediator mediator) : ControllerBase
 {
     [HttpGet]

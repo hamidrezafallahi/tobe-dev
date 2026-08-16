@@ -8,7 +8,7 @@ namespace Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = RoleNames.Director)]
+[Authorize(Roles = $"{RoleNames.Director},{RoleNames.Developer}")]
 public class AuditLogsController(IMediator mediator) : ControllerBase
 {
     /// <summary>P085 — Director search across enroll/pay/role/grade/kick audit rows.</summary>

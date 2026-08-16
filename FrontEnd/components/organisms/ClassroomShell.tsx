@@ -48,7 +48,7 @@ function ControlButton({
       title={label}
       aria-label={label}
       onClick={onClick}
-      className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition ${tone}`}
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-lg transition sm:h-12 sm:w-12 ${tone}`}
     >
       {children}
     </button>
@@ -521,14 +521,14 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         ) : null}
       </div>
 
-      {/* Meet-style bottom controls */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 p-4">
+      {/* Meet-style bottom controls — wrap + fit viewport on small screens */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4">
         {webrtc.speakerHint ? (
-          <p className="pointer-events-none max-w-md rounded-full bg-black/70 px-3 py-1.5 text-center text-[11px] text-amber-100">
+          <p className="pointer-events-none max-w-[min(24rem,calc(100vw-1rem))] rounded-full bg-black/70 px-3 py-1.5 text-center text-[11px] text-amber-100">
             {webrtc.speakerHint}
           </p>
         ) : null}
-        <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-white/10 bg-[#111827]/95 px-4 py-3 shadow-2xl backdrop-blur-md">
+        <div className="pointer-events-auto flex max-w-[calc(100vw-0.75rem)] flex-wrap items-center justify-center gap-1.5 rounded-3xl border border-white/10 bg-[#111827]/95 px-2.5 py-2 shadow-2xl backdrop-blur-md sm:max-w-[min(56rem,calc(100vw-2rem))] sm:gap-3 sm:px-4 sm:py-3">
           <ControlButton
             active={webrtc.micOn && !forceMuted}
             onClick={toggleMic}

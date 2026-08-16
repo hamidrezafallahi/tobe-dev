@@ -169,11 +169,19 @@ internal static class TokenHelper
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Email, user.Email),
             new("email", user.Email),
+            // Primary role first — GetRole() / FE login payload stay "Developer".
             new(ClaimTypes.Role, roleName),
             new("role", roleName),
             new(ClaimTypes.Name, user.FullName),
             new("name", user.FullName)
         };
+
+        // Developer is ops superuser: satisfy Teacher/Staff/Director [Authorize(Roles=…)] checks.
+        if (roleName.Equals(RoleNames.Developer, StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var elevated in RoleNames.DeveloperElevatedRoles)
+                claims.Add(new Claim(ClaimTypes.Role, elevated));
+        }
 
         var accessToken = jwtService.GenerateAccessToken(claims);
         var refreshTokenValue = jwtService.GenerateRefreshToken();

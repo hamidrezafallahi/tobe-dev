@@ -145,7 +145,7 @@ export default function DashboardClassesPage() {
   return (
     <DashboardLayout title="کلاس‌ها">
       {canCreateClass ? (
-        <div className="mb-6">
+        <div className="mb-6 w-full min-w-0 max-w-full overflow-x-hidden">
           <Suspense fallback={<p className="text-sm text-[var(--color-ink-muted)]">فرم کلاس…</p>}>
             <ClassForm onSaved={() => refetch()} />
           </Suspense>
@@ -166,10 +166,10 @@ export default function DashboardClassesPage() {
             return (
             <div
               key={s.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4"
+              className="flex flex-col gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div>
-                <p className="font-medium">{s.classTitle}</p>
+              <div className="min-w-0">
+                <p className="font-medium break-words">{s.classTitle}</p>
                 <p className="text-xs text-[var(--color-ink-muted)]">
                   کد اتاق: {s.roomCode || "—"}
                   {" · "}
@@ -185,7 +185,7 @@ export default function DashboardClassesPage() {
                   </span>
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {sessionHref(s) ? (
                   <Link href={sessionHref(s)!}>
                     <Button size="sm">
@@ -221,11 +221,11 @@ export default function DashboardClassesPage() {
             return (
               <div
                 key={cls.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4"
+                className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:flex-row sm:items-start sm:justify-between"
               >
-                <div>
-                  <p className="font-medium">{cls.title}</p>
-                  <p className="text-sm text-[var(--color-ink-muted)]">
+                <div className="min-w-0">
+                  <p className="font-medium break-words">{cls.title}</p>
+                  <p className="text-sm text-[var(--color-ink-muted)] break-words">
                     {cls.level} · {cls.teacherName}
                     {cls.enrollmentCount != null || cls.studentCount != null
                       ? ` · ${cls.enrollmentCount ?? cls.studentCount} نفر`
@@ -234,7 +234,7 @@ export default function DashboardClassesPage() {
                     {cls.courseName ? ` · ${cls.courseName}` : ""}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:max-w-[min(100%,28rem)] sm:justify-end">
                   {canCreateClass || role === "Teacher" ? (
                     <>
                       <Link href={`/dashboard/classes/${cls.id}/enrollments`}>
