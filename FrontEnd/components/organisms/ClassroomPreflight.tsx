@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+
+import Button from "@components/atoms/Button";
 
 export type IceServerConfig = {
   urls: string | string[];
@@ -8,15 +10,37 @@ export type IceServerConfig = {
   credential?: string;
 };
 
-export type ClassroomPreflightReady = {
-  iceServers: RTCIceServer[];
-  /** Live tracks held for the classroom — do not stop until leave. */
-  mediaStream: MediaStream | null;
+type ClassroomPreflightProps = {
+  onReady: (iceServers: RTCIceServer[]) => void;
 };
 
-type ClassroomPreflightProps = {
-  onReady: (result: ClassroomPreflightReady) => void;
-};
+function errorCopy(err: unknown): { fa: string; en: string } {
+  const name =
+    err && typeof err === "object" && "name" in err
+      ? String((err as { name: string }).name)
+      : "";
+
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return {
+      fa: "مجوز دوربین یا میکروفون رد شد. روی قفل کنار آدرس مرورگر اجازه دهید و دوباره تلاش کنید.",
+      en: "Camera/microphone permission was denied. Allow access from the address-bar lock and retry.",
+    };
+  }
+  if (
+    name === "NotFoundError" ||
+    name === "DevicesNotFoundError" ||
+    name === "NotReadableError"
+  ) {
+    return {
+      fa: "دوربین یا میکروفون پیدا نشد یا درگیر برنامهٔ دیگر است. می‌توانید با شبیه‌سازی ادامه دهید.",
+      en: "No camera/microphone was found, or another app is using it. You can continue with simulated media.",
+    };
+  }
+  return {
+    fa: "بررسی دستگاه انجام نشد. مجوز مرورگر و اتصال سخت‌افزار را چک کنید.",
+    en: "Device check failed. Verify browser permission and hardware connection.",
+  };
+}
 
 function mapIceServers(raw: IceServerConfig[] | undefined): RTCIceServer[] {
   if (!Array.isArray(raw) || raw.length === 0) {
@@ -32,83 +56,98 @@ function mapIceServers(raw: IceServerConfig[] | undefined): RTCIceServer[] {
   }));
 }
 
-/**
- * Acquires cam/mic when possible and enters class.
- * Never blocks on device errors — soft-fails with mediaStream: null
- * so WebRTC can use simulated tracks without showing a device-error screen.
- */
 export default function ClassroomPreflight({ onReady }: ClassroomPreflightProps) {
-  const [status, setStatus] = useState("در حال آماده‌سازی دستگاه…");
-  const onReadyRef = useRef(onReady);
-  onReadyRef.current = onReady;
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<{ fa: string; en: string } | null>(null);
+  const [previewOk, setPreviewOk] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadIceServers(): Promise<RTCIceServer[]> {
+  async function runCheck() {
+    setChecking(true);
+    setError(null);
+    try {
       try {
-        const res = await fetch("/auth/bff/LiveSessions/ice-servers", {
-          credentials: "include",
-        });
-        if (res.ok) {
-          const json = (await res.json()) as {
-            data?: { iceServers?: IceServerConfig[] };
-          };
-          return mapIceServers(json.data?.iceServers);
-        }
-      } catch {
-        // STUN fallback
-      }
-      return mapIceServers(undefined);
-    }
-
-    async function enter() {
-      setStatus("در حال دریافت مجوز دوربین و میکروفون…");
-      let mediaStream: MediaStream | null = null;
-
-      try {
-        // Keep tracks alive so this tab holds devices until classroom takes over.
-        mediaStream = await navigator.mediaDevices.getUserMedia({
+        const preview = await navigator.mediaDevices.getUserMedia({
           audio: true,
           video: true,
         });
-        // Enter muted / cam-off; user enables from controls.
-        mediaStream.getTracks().forEach((t) => {
-          t.enabled = false;
-        });
-        if (!cancelled) setStatus("دستگاه آماده است — ورود به کلاس…");
-      } catch {
-        // Soft-fail: never show device-error UI; classroom will simulate if needed.
-        mediaStream = null;
-        if (!cancelled) setStatus("ورود به کلاس…");
-      }
-
-      const iceServers = await loadIceServers();
-      if (cancelled) {
-        mediaStream?.getTracks().forEach((t) => t.stop());
+        preview.getTracks().forEach((t) => t.stop());
+        setPreviewOk(true);
+      } catch (err) {
+        setError(errorCopy(err));
+        setPreviewOk(false);
         return;
       }
 
-      onReadyRef.current({ iceServers, mediaStream });
+      onReady(await loadIceServers());
+    } finally {
+      setChecking(false);
     }
+  }
 
-    void enter();
+  async function loadIceServers(): Promise<RTCIceServer[]> {
+    try {
+      const res = await fetch("/auth/bff/LiveSessions/ice-servers", {
+        credentials: "include",
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          data?: { iceServers?: IceServerConfig[] };
+        };
+        return mapIceServers(json.data?.iceServers);
+      }
+    } catch {
+      // STUN fallback
+    }
+    return mapIceServers(undefined);
+  }
 
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  async function continueAnyway() {
+    setChecking(true);
+    try {
+      onReady(await loadIceServers());
+    } finally {
+      setChecking(false);
+    }
+  }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0b0f14] px-3 py-6 text-slate-100 sm:px-4">
-      <div className="w-full max-w-md space-y-4 rounded-2xl border border-white/10 bg-[#111827] p-4 sm:p-6">
-        <h1 className="text-xl font-semibold">ورود به کلاس</h1>
-        <p className="text-sm text-slate-400">{status}</p>
-        <div
-          className="h-1.5 w-full overflow-hidden rounded-full bg-white/10"
-          aria-hidden
-        >
-          <div className="h-full w-1/2 animate-pulse rounded-full bg-teal-500/80" />
+    <div className="flex min-h-screen items-center justify-center bg-[#0b0f14] px-4 text-slate-100">
+      <div className="w-full max-w-md space-y-4 rounded-2xl border border-white/10 bg-[#111827] p-6">
+        <h1 className="text-xl font-semibold">بررسی دستگاه قبل از ورود</h1>
+        <p className="text-sm text-slate-400">
+          Device check before join — mic and camera permission.
+        </p>
+        <ul className="list-disc space-y-1 ps-5 text-sm text-slate-300">
+          <li>مجوز میکروفون و دوربین را تأیید کنید</li>
+          <li>Allow microphone and camera in the browser</li>
+        </ul>
+        {previewOk ? (
+          <p className="text-sm text-emerald-300">دستگاه آماده است / Devices ready.</p>
+        ) : null}
+        {error ? (
+          <div className="space-y-1 rounded-lg bg-red-600/20 p-3 text-sm text-red-100">
+            <p>{error.fa}</p>
+            <p className="text-red-200/80">{error.en}</p>
+          </div>
+        ) : null}
+        <div className="flex flex-col gap-2">
+          <Button
+            className="w-full"
+            disabled={checking}
+            onClick={() => void runCheck()}
+          >
+            {checking ? "در حال بررسی…" : "بررسی و ورود به کلاس"}
+          </Button>
+          {error ? (
+            <Button
+              variant="outline"
+              className="w-full !border-white/20 !text-white"
+              disabled={checking}
+              onClick={() => void continueAnyway()}
+            >
+              ادامه بدون دستگاه واقعی / Continue anyway
+            </Button>
+          ) : null}
         </div>
       </div>
     </div>

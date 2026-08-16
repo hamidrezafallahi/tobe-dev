@@ -48,7 +48,7 @@ function ControlButton({
       title={label}
       aria-label={label}
       onClick={onClick}
-      className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition ${tone}`}
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-lg transition sm:h-12 sm:w-12 ${tone}`}
     >
       {children}
     </button>
@@ -60,13 +60,11 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const { user, role } = useAppSelector((s) => s.auth);
 
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [sidePanel, setSidePanel] = useState<"chat" | "board" | null>(null);
+  const [sidePanel, setSidePanel] = useState<"chat" | "board" | null>("chat");
   const [selfConnectionId, setSelfConnectionId] = useState<string | null>(null);
   const [forceMuted, setForceMuted] = useState(false);
   const [preflightDone, setPreflightDone] = useState(false);
   const [iceServers, setIceServers] = useState<RTCIceServer[] | undefined>();
-  /** Stream acquired in preflight — kept alive so this tab holds cam/mic. */
-  const seededMediaRef = useRef<MediaStream | null>(null);
 
   const sendSignalRef = useRef<
     (target: string, payload: SignalEnvelope["payload"]) => Promise<void>
@@ -159,7 +157,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
 
   useEffect(() => {
     if (!preflightDone) return;
-    void webrtc.startLocalMedia(seededMediaRef.current).catch(() => undefined);
+    void webrtc.startLocalMedia().catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preflightDone]);
 
@@ -234,8 +232,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   if (!preflightDone) {
     return (
       <ClassroomPreflight
-        onReady={({ iceServers: servers, mediaStream }) => {
-          seededMediaRef.current = mediaStream;
+        onReady={(servers) => {
           setIceServers(servers);
           setPreflightDone(true);
         }}
@@ -246,8 +243,8 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   return (
     <div className="relative flex min-h-screen flex-col bg-[#0b0f14] text-slate-100">
       {/* Top bar */}
-      <header className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#111827]/90 px-3 py-2.5 backdrop-blur sm:gap-3 sm:px-4 sm:py-3">
-        <div className="min-w-0 flex-1">
+      <header className="z-20 flex items-center justify-between gap-3 border-b border-white/10 bg-[#111827]/90 px-4 py-3 backdrop-blur">
+        <div className="min-w-0">
           <h1 className="truncate font-[family-name:var(--font-display)] text-base font-semibold md:text-lg">
             کلاس زنده
           </h1>
@@ -270,7 +267,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             </span>
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="flex items-center gap-2">
           <span
             className={`rounded-full px-2.5 py-1 text-xs ${
               hub.status === "connected"
@@ -392,7 +389,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
 
       {/* Main stage */}
       <div className="relative flex flex-1 overflow-hidden">
-        <main className="flex flex-1 flex-col gap-3 overflow-y-auto p-2 pb-32 sm:p-3 sm:pb-28 md:p-4">
+        <main className="flex flex-1 flex-col gap-3 overflow-y-auto p-3 pb-28 md:p-4 md:pb-28">
           <VideoGrid
             localStream={webrtc.localStream}
             remotes={webrtc.remotes}
@@ -524,15 +521,14 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         ) : null}
       </div>
 
-      {/* Meet-style bottom controls — scroll horizontally on narrow viewports */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
+      {/* Meet-style bottom controls — wrap + fit viewport on small screens */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4">
         {webrtc.speakerHint ? (
-          <p className="pointer-events-none max-w-md rounded-full bg-black/70 px-3 py-1.5 text-center text-[11px] text-amber-100">
+          <p className="pointer-events-none max-w-[min(24rem,calc(100vw-1rem))] rounded-full bg-black/70 px-3 py-1.5 text-center text-[11px] text-amber-100">
             {webrtc.speakerHint}
           </p>
         ) : null}
-        <div className="pointer-events-auto max-w-[calc(100vw-1rem)] overflow-x-auto overscroll-x-contain rounded-full border border-white/10 bg-[#111827]/95 px-4 py-3 shadow-2xl backdrop-blur-md [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="flex w-max items-center gap-3">
+        <div className="pointer-events-auto flex max-w-[calc(100vw-0.75rem)] flex-wrap items-center justify-center gap-1.5 rounded-3xl border border-white/10 bg-[#111827]/95 px-2.5 py-2 shadow-2xl backdrop-blur-md sm:max-w-[min(56rem,calc(100vw-2rem))] sm:gap-3 sm:px-4 sm:py-3">
           <ControlButton
             active={webrtc.micOn && !forceMuted}
             onClick={toggleMic}
@@ -692,13 +688,12 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
           <ControlButton danger onClick={() => void leaveClassroom()} label="خروج">
             <HangupIcon />
           </ControlButton>
-          </div>
         </div>
       </div>
 
       {/* Mobile side panels as sheets */}
       {sidePanel && (
-        <div className="fixed inset-x-0 bottom-24 z-20 max-h-[min(50vh,22rem)] overflow-hidden rounded-t-2xl border border-white/10 bg-[#0f172a] p-2 shadow-2xl lg:hidden">
+        <div className="fixed inset-x-0 bottom-24 z-20 max-h-[45vh] overflow-hidden rounded-t-2xl border border-white/10 bg-[#0f172a] p-2 shadow-2xl lg:hidden">
           {sidePanel === "chat" ? (
             <ChatPanel
               messages={chatMessages}
