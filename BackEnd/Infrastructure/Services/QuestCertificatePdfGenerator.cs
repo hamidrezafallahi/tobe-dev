@@ -1,4 +1,6 @@
 using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Common.Settings;
+using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -7,15 +9,18 @@ using System.Globalization;
 namespace LanguageInstitute.Infrastructure.Services;
 
 /// <summary>P086–P087 — institute-template certificate PDFs. Font: Vazirmatn (SIL OFL).</summary>
-public class QuestCertificatePdfGenerator : ICertificatePdfGenerator
+public class QuestCertificatePdfGenerator(IOptions<InstituteOptions> instituteOptions) : ICertificatePdfGenerator
 {
     private static readonly CultureInfo Fa = CultureInfo.GetCultureInfo("fa-IR");
-
-    public QuestCertificatePdfGenerator() => InstitutePdfSetup.Ensure();
+    private string DisplayName =>
+        string.IsNullOrWhiteSpace(instituteOptions.Value.DisplayName)
+            ? "کالج زبان tobe"
+            : instituteOptions.Value.DisplayName.Trim();
 
     public byte[] GenerateAttendance(AttendanceCertificatePdfModel model)
     {
         InstitutePdfSetup.Ensure();
+        var instituteName = DisplayName;
         var issued = model.IssuedAtUtc.ToUniversalTime().ToString("yyyy/MM/dd", Fa);
 
         return Document.Create(container =>
@@ -33,7 +38,7 @@ public class QuestCertificatePdfGenerator : ICertificatePdfGenerator
 
                 page.Header().Column(h =>
                 {
-                    h.Item().AlignCenter().Text("آموزشگاه زبان").FontSize(14).FontColor(Colors.Blue.Darken2);
+                    h.Item().AlignCenter().Text(instituteName).FontSize(14).FontColor(Colors.Blue.Darken2);
                     h.Item().AlignCenter().Text("گواهی حضور").FontSize(26).SemiBold().FontColor(Colors.Blue.Darken3);
                     h.Item().PaddingTop(10).LineHorizontal(1f).LineColor(Colors.Blue.Darken3);
                 });
@@ -83,6 +88,7 @@ public class QuestCertificatePdfGenerator : ICertificatePdfGenerator
     public byte[] GenerateCompletion(CompletionCertificatePdfModel model)
     {
         InstitutePdfSetup.Ensure();
+        var instituteName = DisplayName;
         var issued = model.IssuedAtUtc.ToUniversalTime().ToString("yyyy/MM/dd", Fa);
 
         return Document.Create(container =>
@@ -100,7 +106,7 @@ public class QuestCertificatePdfGenerator : ICertificatePdfGenerator
 
                 page.Header().Column(h =>
                 {
-                    h.Item().AlignCenter().Text("آموزشگاه زبان").FontSize(14).FontColor(Colors.Teal.Darken2);
+                    h.Item().AlignCenter().Text(instituteName).FontSize(14).FontColor(Colors.Teal.Darken2);
                     h.Item().AlignCenter().Text("گواهی اتمام دوره").FontSize(26).SemiBold().FontColor(Colors.Teal.Darken3);
                     h.Item().PaddingTop(10).LineHorizontal(1f).LineColor(Colors.Teal.Darken3);
                 });

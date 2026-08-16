@@ -28,4 +28,4 @@ export const siteBaseUrl = trimTrailingSlash(
 );
 
 export const siteName =
-  process.env.NEXT_PUBLIC_SITE_NAME?.trim() || "Language Institute";
+  process.env.NEXT_PUBLIC_SITE_NAME?.trim() || "کالج زبان tobe";

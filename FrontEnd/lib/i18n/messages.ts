@@ -24,7 +24,7 @@ export const messages: Record<Locale, MessageTree> = {
       management: "مدیریت",
     },
     footer: {
-      tagline: "مؤسسه زبان · سامانه آموزش آنلاین",
+      tagline: "سامانه آموزش آنلاین",
     },
     home: {
       headline: "آموزش زبان با کلاس زنده، منابع گرامر و کتابخانه چندرسانه‌ای",
@@ -130,7 +130,7 @@ export const messages: Record<Locale, MessageTree> = {
       management: "Admin",
     },
     footer: {
-      tagline: "Language Institute · Online learning platform",
+      tagline: "Online learning platform",
     },
     home: {
       headline: "Language learning with live classes, grammar, and a media library",

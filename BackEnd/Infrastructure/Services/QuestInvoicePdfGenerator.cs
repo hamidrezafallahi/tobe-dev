@@ -1,4 +1,6 @@
 using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Common.Settings;
+using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -7,15 +9,18 @@ using System.Globalization;
 namespace LanguageInstitute.Infrastructure.Services;
 
 /// <summary>P060 — institute-template invoice PDF. Font: Vazirmatn (SIL OFL).</summary>
-public class QuestInvoicePdfGenerator : IInvoicePdfGenerator
+public class QuestInvoicePdfGenerator(IOptions<InstituteOptions> instituteOptions) : IInvoicePdfGenerator
 {
     private static readonly CultureInfo Fa = CultureInfo.GetCultureInfo("fa-IR");
-
-    public QuestInvoicePdfGenerator() => InstitutePdfSetup.Ensure();
+    private string DisplayName =>
+        string.IsNullOrWhiteSpace(instituteOptions.Value.DisplayName)
+            ? "کالج زبان tobe"
+            : instituteOptions.Value.DisplayName.Trim();
 
     public byte[] Generate(InvoicePdfModel model)
     {
         InstitutePdfSetup.Ensure();
+        var instituteName = DisplayName;
         var currency = string.Equals(model.Currency, "IRR", StringComparison.OrdinalIgnoreCase)
             ? "ریال"
             : model.Currency;
@@ -45,7 +50,7 @@ public class QuestInvoicePdfGenerator : IInvoicePdfGenerator
 
                 page.Header().Column(h =>
                 {
-                    h.Item().AlignCenter().Text("آموزشگاه زبان").FontSize(14).FontColor(Colors.Blue.Darken2);
+                    h.Item().AlignCenter().Text(instituteName).FontSize(14).FontColor(Colors.Blue.Darken2);
                     h.Item().AlignCenter().Text("فاکتور شهریه").FontSize(20).SemiBold().FontColor(Colors.Blue.Darken3);
                     h.Item().PaddingTop(8).LineHorizontal(0.75f).LineColor(Colors.Blue.Darken3);
                 });

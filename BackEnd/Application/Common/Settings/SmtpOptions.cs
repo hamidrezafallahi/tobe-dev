@@ -11,6 +11,6 @@ public class SmtpOptions
     public string? Password { get; set; }
     public bool UseSsl { get; set; }
     public string FromAddress { get; set; } = "noreply@institute.local";
-    public string FromName { get; set; } = "Language Institute";
+    public string FromName { get; set; } = "کالج زبان tobe";
     public string? SiteUrl { get; set; }
 }

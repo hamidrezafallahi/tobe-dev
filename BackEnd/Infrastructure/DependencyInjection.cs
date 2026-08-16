@@ -34,6 +34,8 @@ public static class DependencyInjection
         services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.SectionName));
         services.Configure<CertificateOptions>(configuration.GetSection(CertificateOptions.SectionName));
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
+        services.Configure<RateLimitingOptions>(configuration.GetSection(RateLimitingOptions.SectionName));
+        services.Configure<InstituteOptions>(configuration.GetSection(InstituteOptions.SectionName));
         var smtpEnabled = configuration.GetValue<bool>($"{SmtpOptions.SectionName}:Enabled");
         if (smtpEnabled)
             services.AddScoped<IEmailSender, SmtpEmailSender>();

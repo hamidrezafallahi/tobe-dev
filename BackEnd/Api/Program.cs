@@ -23,7 +23,7 @@ public class Program
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen(c =>
         {
-            c.SwaggerDoc("v1", new OpenApiInfo { Title = "Language Institute API", Version = "1.0.0" });
+            c.SwaggerDoc("v1", new OpenApiInfo { Title = "کالج زبان tobe API", Version = "1.0.0" });
             c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
             {
                 Name = "Authorization",
@@ -41,6 +41,8 @@ public class Program
 
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(builder.Configuration);
+        if (RateLimitingSetup.IsEnabled(builder.Configuration, builder.Environment))
+            builder.Services.AddInstituteRateLimiting(builder.Configuration);
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddHostedService<LanguageInstitute.Infrastructure.Services.InvoiceOverdueHostedService>();
         builder.Services.AddSignalR();
@@ -125,6 +127,8 @@ public class Program
         app.UseStaticFiles();
         app.UseAuthentication();
         app.UseAuthorization();
+        if (RateLimitingSetup.IsEnabled(app.Configuration, app.Environment))
+            app.UseRateLimiter();
 
         app.MapControllers();
         app.MapHub<ClassroomHub>("/hubs/classroom");
