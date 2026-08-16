@@ -150,7 +150,7 @@ export default function DashboardPage() {
       </p>
 
       {hasStaffAccess(role) ? (
-        <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
           {[
             { href: "/dashboard/users", label: "مدیریت کاربران" },
             { href: "/dashboard/classes", label: "مدیریت کلاس‌ها" },
@@ -164,7 +164,7 @@ export default function DashboardPage() {
             <Link
               key={item.href}
               href={item.href}
-              className="rounded-xl border border-[var(--color-border)] bg-white p-4 text-sm font-medium text-[var(--color-navy)] hover:border-[var(--color-teal)]"
+              className="min-w-0 rounded-xl border border-[var(--color-border)] bg-white p-3 text-sm font-medium text-[var(--color-navy)] hover:border-[var(--color-teal)] sm:p-4"
             >
               {item.label}
             </Link>
@@ -298,19 +298,22 @@ export default function DashboardPage() {
             return (
             <div
               key={cls.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4"
+              className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-white p-3 sm:p-4"
             >
-              <div>
-                <p className="font-medium">{cls.title}</p>
-                  <p className="text-sm text-[var(--color-ink-muted)]">
-                    {cls.level} · {cls.teacherName}
-                    {cls.termName ? ` · ${cls.termName}` : ""}
-                    {typeof cls.studentCount === "number"
-                      ? ` · ${cls.studentCount} نفر`
-                      : ""}
-                  </p>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="min-w-0 break-words font-medium">{cls.title}</p>
+                  {cls.isLive ? <Badge tone="teal">زنده</Badge> : null}
+                </div>
+                <p className="mt-1 break-words text-sm text-[var(--color-ink-muted)]">
+                  {cls.level} · {cls.teacherName}
+                  {cls.termName ? ` · ${cls.termName}` : ""}
+                  {typeof cls.studentCount === "number"
+                    ? ` · ${cls.studentCount} نفر`
+                    : ""}
+                </p>
                 {progress ? (
-                  <p className="mt-1 text-sm text-[var(--color-ink)]">
+                  <p className="mt-1 break-words text-sm leading-relaxed text-[var(--color-ink)]">
                     پیشرفت: حضور {pct(progress.attendancePercent)} · تکلیف{" "}
                     {progress.assignmentsCompleted}/{progress.assignmentCount} (
                     {pct(progress.homeworkPercent)}) · آزمون {progress.quizzesCompleted}/
@@ -319,42 +322,41 @@ export default function DashboardPage() {
                   </p>
                 ) : null}
               </div>
-              <div className="flex items-center gap-2">
-                {cls.isLive ? <Badge tone="teal">زنده</Badge> : null}
+              <div className="flex w-full flex-wrap gap-2">
                 {role === "Student" ? (
                   <>
-                    <Link href={`/dashboard/classes/${cls.id}/learn`}>
-                      <Button size="sm" variant="outline">
+                    <Link href={`/dashboard/classes/${cls.id}/learn`} className="min-w-0 flex-1 sm:flex-none">
+                      <Button size="sm" variant="outline" className="w-full">
                         مسیر یادگیری
                       </Button>
                     </Link>
-                    <Link href={`/dashboard/classes/${cls.id}/assignments`}>
-                      <Button size="sm" variant="outline">
+                    <Link href={`/dashboard/classes/${cls.id}/assignments`} className="min-w-0 flex-1 sm:flex-none">
+                      <Button size="sm" variant="outline" className="w-full">
                         تکالیف
                       </Button>
                     </Link>
-                    <Link href={`/dashboard/classes/${cls.id}/quizzes`}>
-                      <Button size="sm" variant="outline">
+                    <Link href={`/dashboard/classes/${cls.id}/quizzes`} className="min-w-0 flex-1 sm:flex-none">
+                      <Button size="sm" variant="outline" className="w-full">
                         آزمون‌ها
                       </Button>
                     </Link>
                   </>
                 ) : null}
-                <Link href="/dashboard/calendar">
-                  <Button size="sm" variant="outline">
+                <Link href="/dashboard/calendar" className="min-w-0 flex-1 sm:flex-none">
+                  <Button size="sm" variant="outline" className="w-full">
                     تقویم
                   </Button>
                 </Link>
                 {cls.sessionId ? (
-                  <Link href={`/classroom/${cls.sessionId}`}>
-                    <Button size="sm">
+                  <Link href={`/classroom/${cls.sessionId}`} className="min-w-0 flex-[1_1_100%] sm:flex-none">
+                    <Button size="sm" className="w-full">
                       {role === "Teacher" || hasStaffAccess(role)
-                        ? "ورود به کلاس / مدیریت جلسه"
+                        ? "ورود به کلاس"
                         : "پیوستن به جلسه"}
                     </Button>
                   </Link>
                 ) : (
-                  <Button size="sm" variant="outline" disabled>
+                  <Button size="sm" variant="outline" disabled className="w-full sm:w-auto">
                     جلسه‌ای باز نیست
                   </Button>
                 )}

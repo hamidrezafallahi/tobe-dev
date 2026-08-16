@@ -626,7 +626,7 @@ export default function ClassModulesPage() {
 
       >
 
-        <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-sm">
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
 
           <span className="font-medium text-[var(--color-ink)]">ماژول جدید</span>
 
@@ -912,7 +912,7 @@ export default function ClassModulesPage() {
 
                     <select
 
-                      className="min-w-[180px] rounded-lg border border-[var(--color-border)] px-2 py-1.5"
+                      className="min-w-0 w-full max-w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5"
 
                       value={libraryPick[mod.id] ?? ""}
 
@@ -966,7 +966,7 @@ export default function ClassModulesPage() {
 
                     <select
 
-                      className="min-w-[180px] rounded-lg border border-[var(--color-border)] px-2 py-1.5"
+                      className="min-w-0 w-full max-w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5"
 
                       value={grammarPick[mod.id] ?? ""}
 
@@ -1020,7 +1020,7 @@ export default function ClassModulesPage() {
 
                     <input
 
-                      className="min-w-[140px] rounded-lg border border-[var(--color-border)] px-2 py-1.5"
+                      className="min-w-0 w-full max-w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5"
 
                       value={externalTitle[mod.id] ?? ""}
 
@@ -1046,7 +1046,7 @@ export default function ClassModulesPage() {
 
                     <input
 
-                      className="min-w-[180px] rounded-lg border border-[var(--color-border)] px-2 py-1.5"
+                      className="min-w-0 w-full max-w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5"
 
                       value={externalUrl[mod.id] ?? ""}
 

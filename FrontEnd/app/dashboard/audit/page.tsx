@@ -112,7 +112,7 @@ export default function DashboardAuditPage() {
           onSubmit={onSearch}
           className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4"
         >
-          <div className="flex min-w-[10rem] flex-col gap-1 text-sm">
+          <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm sm:min-w-[10rem] sm:flex-none">
             <span className="font-medium text-[var(--color-ink)]">Action</span>
             <select
               className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2"
@@ -127,14 +127,14 @@ export default function DashboardAuditPage() {
             </select>
           </div>
           <Input
-            className="min-w-[10rem]"
+            className="min-w-0 w-full sm:min-w-[10rem]"
             label="Entity type"
             value={entityType}
             onChange={(e) => setEntityType(e.target.value)}
             placeholder="مثلاً Invoice"
           />
           <Input
-            className="min-w-[8rem]"
+            className="min-w-0 w-full sm:min-w-[8rem]"
             label="Entity id"
             value={entityId}
             onChange={(e) => setEntityId(e.target.value)}
@@ -142,7 +142,7 @@ export default function DashboardAuditPage() {
             inputMode="numeric"
           />
           <Input
-            className="min-w-[12rem] flex-1"
+            className="min-w-0 w-full flex-1 sm:min-w-[12rem]"
             label="جستجو"
             value={q}
             onChange={(e) => setQ(e.target.value)}

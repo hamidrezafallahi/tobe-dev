@@ -68,7 +68,7 @@ export default function DashboardUsersPage() {
       </p>
       <form
         onSubmit={onSubmit}
-        className="mb-6 grid gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 md:grid-cols-2 lg:grid-cols-5"
+        className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
       >
         <Input
           label="نام"
@@ -100,7 +100,7 @@ export default function DashboardUsersPage() {
         <label className="flex w-full flex-col gap-1.5 text-sm">
           <span className="font-medium text-[var(--color-ink)]">نقش</span>
           <select
-            className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
+            className="box-border w-full min-w-0 max-w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
             value={role}
             onChange={(e) => setRole(e.target.value)}
             name="role"

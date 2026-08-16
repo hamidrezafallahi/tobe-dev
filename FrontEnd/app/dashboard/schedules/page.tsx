@@ -115,12 +115,12 @@ export default function DashboardSchedulesPage() {
       {canSave ? (
         <form
           onSubmit={onSubmit}
-          className="mb-6 grid gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 md:grid-cols-5"
+          className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
         >
           <label className="text-sm">
             <span className="mb-1 block text-[var(--color-ink-muted)]">کلاس</span>
             <select
-              className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
+              className="box-border w-full min-w-0 max-w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
               value={classId}
               onChange={(e) => setClassId(e.target.value)}
               required
@@ -136,7 +136,7 @@ export default function DashboardSchedulesPage() {
           <label className="text-sm">
             <span className="mb-1 block text-[var(--color-ink-muted)]">روز</span>
             <select
-              className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
+              className="box-border w-full min-w-0 max-w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
               value={dayOfWeek}
               onChange={(e) => setDayOfWeek(e.target.value)}
             >
@@ -151,7 +151,7 @@ export default function DashboardSchedulesPage() {
             <span className="mb-1 block text-[var(--color-ink-muted)]">شروع</span>
             <input
               type="time"
-              className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
+              className="box-border w-full min-w-0 max-w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
               required
@@ -161,7 +161,7 @@ export default function DashboardSchedulesPage() {
             <span className="mb-1 block text-[var(--color-ink-muted)]">پایان</span>
             <input
               type="time"
-              className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
+              className="box-border w-full min-w-0 max-w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
               value={endTime}
               onChange={(e) => setEndTime(e.target.value)}
               required

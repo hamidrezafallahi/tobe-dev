@@ -111,7 +111,7 @@ export default function DashboardProgramsPage() {
     <DashboardLayout title="کاتالوگ برنامه و دوره">
       <form
         onSubmit={onCreateProgram}
-        className="mb-4 grid gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 md:grid-cols-2 lg:grid-cols-4"
+        className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <Input
           label="نام برنامه"
@@ -141,7 +141,7 @@ export default function DashboardProgramsPage() {
 
       <form
         onSubmit={onCreateCourse}
-        className="mb-6 grid gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 md:grid-cols-2 lg:grid-cols-5"
+        className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
       >
         <label className="flex w-full flex-col gap-1.5 text-sm">
           <span className="font-medium text-[var(--color-ink)]">برنامه</span>

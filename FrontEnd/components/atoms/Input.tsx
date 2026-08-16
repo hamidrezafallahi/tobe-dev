@@ -11,7 +11,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ className, label, error, id, ...props }, ref) => {
     const inputId = id || props.name;
     return (
-      <label className="flex w-full flex-col gap-1.5 text-sm">
+      <label className="flex w-full min-w-0 flex-col gap-1.5 text-sm">
         {label ? (
           <span className="font-medium text-[var(--color-ink)]">{label}</span>
         ) : null}
@@ -19,7 +19,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           className={cn(
-            "w-full rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-[var(--color-ink)] outline-none transition focus:border-[var(--color-teal)] focus:ring-2 focus:ring-[var(--color-teal)]/20",
+            "box-border w-full min-w-0 max-w-full rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-[var(--color-ink)] outline-none transition focus:border-[var(--color-teal)] focus:ring-2 focus:ring-[var(--color-teal)]/20",
             error && "border-[var(--color-danger)]",
             className
           )}

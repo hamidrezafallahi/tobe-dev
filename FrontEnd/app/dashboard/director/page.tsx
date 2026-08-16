@@ -119,7 +119,7 @@ export default function DirectorDashboardPage() {
         onSubmit={onSubmit}
         className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4"
       >
-        <label className="flex min-w-[14rem] flex-1 flex-col gap-1.5 text-sm">
+        <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">
           <span className="font-medium text-[var(--color-ink)]">{t("directorDash.term")}</span>
           <select
             className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2"
