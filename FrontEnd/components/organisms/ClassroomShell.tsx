@@ -39,7 +39,10 @@ function ControlButton({
 }) {
   let tone = "bg-white/15 hover:bg-white/25 text-white";
   if (danger) tone = "bg-red-600 hover:bg-red-500 text-white";
-  else if (soft) tone = active ? "bg-teal-600 hover:bg-teal-500 text-white" : "bg-white/15 hover:bg-white/25 text-white";
+  else if (soft)
+    tone = active
+      ? "bg-teal-600 hover:bg-teal-500 text-white"
+      : "bg-white/15 hover:bg-white/25 text-white";
   else if (!active) tone = "bg-red-600/90 hover:bg-red-500 text-white";
 
   return (
@@ -48,9 +51,41 @@ function ControlButton({
       title={label}
       aria-label={label}
       onClick={onClick}
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-lg transition sm:h-12 sm:w-12 ${tone}`}
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-lg transition sm:h-11 sm:w-11 ${tone}`}
     >
       {children}
+    </button>
+  );
+}
+
+function MoreMenuItem({
+  active,
+  label,
+  onClick,
+  children,
+}: {
+  active?: boolean;
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      className={`flex flex-col items-center gap-1 rounded-xl px-1.5 py-2 text-[10px] transition ${
+        active
+          ? "bg-teal-600/90 text-white"
+          : "bg-white/5 text-slate-200 hover:bg-white/10"
+      }`}
+    >
+      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/20">
+        {children}
+      </span>
+      <span className="max-w-full truncate">{label}</span>
     </button>
   );
 }
@@ -61,10 +96,12 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
 
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [sidePanel, setSidePanel] = useState<"chat" | "board" | null>("chat");
+  const [moreOpen, setMoreOpen] = useState(false);
   const [selfConnectionId, setSelfConnectionId] = useState<string | null>(null);
   const [forceMuted, setForceMuted] = useState(false);
   const [preflightDone, setPreflightDone] = useState(false);
   const [iceServers, setIceServers] = useState<RTCIceServer[] | undefined>();
+  const moreMenuRef = useRef<HTMLDivElement>(null);
 
   const sendSignalRef = useRef<
     (target: string, payload: SignalEnvelope["payload"]) => Promise<void>
@@ -160,6 +197,27 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     void webrtc.startLocalMedia().catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preflightDone]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    function onPointerDown(e: MouseEvent) {
+      if (
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(e.target as Node)
+      ) {
+        setMoreOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMoreOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [moreOpen]);
 
   useEffect(() => {
     if (hub.status !== "connected" || hub.roomState?.awaitingAdmission) return;
@@ -521,179 +579,201 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         ) : null}
       </div>
 
-      {/* Meet-style bottom controls — wrap + fit viewport on small screens */}
+      {/* Meet-style bottom bar: primary actions + overflow "more" menu */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4">
         {webrtc.speakerHint ? (
           <p className="pointer-events-none max-w-[min(24rem,calc(100vw-1rem))] rounded-full bg-black/70 px-3 py-1.5 text-center text-[11px] text-amber-100">
             {webrtc.speakerHint}
           </p>
         ) : null}
-        <div className="pointer-events-auto flex max-w-[calc(100vw-0.75rem)] flex-wrap items-center justify-center gap-1.5 rounded-3xl border border-white/10 bg-[#111827]/95 px-2.5 py-2 shadow-2xl backdrop-blur-md sm:max-w-[min(56rem,calc(100vw-2rem))] sm:gap-3 sm:px-4 sm:py-3">
-          <ControlButton
-            active={webrtc.micOn && !forceMuted}
-            onClick={toggleMic}
-            label={webrtc.micOn ? "قطع میکروفون" : "وصل میکروفون"}
-          >
-            {webrtc.micOn && !forceMuted ? (
-              <MicIcon />
-            ) : (
-              <MicOffIcon />
-            )}
-          </ControlButton>
-          <ControlButton
-            active={webrtc.camOn}
-            onClick={() => webrtc.toggleCam()}
-            label={webrtc.camOn ? "قطع دوربین" : "وصل دوربین"}
-          >
-            {webrtc.camOn ? <CamIcon /> : <CamOffIcon />}
-          </ControlButton>
-          <ControlButton
-            active={webrtc.speakerOn}
-            soft
-            onClick={() => webrtc.toggleSpeaker()}
-            label={
-              webrtc.speakerOn
-                ? "بلندگو روشن — برای اسپیکر کوچک بزنید"
-                : "اسپیکر کوچک — برای بلندگو بزنید"
-            }
-          >
-            {webrtc.speakerOn ? <SpeakerOnIcon /> : <SpeakerOffIcon />}
-          </ControlButton>
-          <ControlButton
-            active={sidePanel === "chat"}
-            soft
-            onClick={() =>
-              setSidePanel((p) => (p === "chat" ? null : "chat"))
-            }
-            label="گفتگو"
-          >
-            <ChatIcon />
-          </ControlButton>
-          <ControlButton
-            active={sidePanel === "board"}
-            soft
-            onClick={() =>
-              setSidePanel((p) => (p === "board" ? null : "board"))
-            }
-            label="وایت‌بورد"
-          >
-            <BoardIcon />
-          </ControlButton>
-          {!canModerate && !hub.roomState?.awaitingAdmission ? (
-            <ControlButton
-              active={Boolean(
-                hub.roomState?.selfHandRaised ||
-                  (user?.id != null &&
-                    hub.handRaisedByUserId[Number(user.id)])
-              )}
-              soft
-              onClick={() => {
-                const raised = Boolean(
-                  hub.roomState?.selfHandRaised ||
-                    (user?.id != null &&
-                      hub.handRaisedByUserId[Number(user.id)])
-                );
-                void (raised ? hub.lowerHand() : hub.raiseHand());
-              }}
-              label="دست بلند کردن"
+
+        <div ref={moreMenuRef} className="pointer-events-auto relative flex flex-col items-center">
+          {moreOpen ? (
+            <div
+              role="menu"
+              aria-label="ابزارهای بیشتر"
+              className="absolute bottom-[calc(100%+0.6rem)] left-1/2 z-40 w-[min(18.5rem,calc(100vw-1.25rem))] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#111827]/98 p-2 shadow-2xl backdrop-blur-md"
             >
-              <HandIcon />
+              <div className="grid grid-cols-3 gap-1.5">
+                <MoreMenuItem
+                  active={sidePanel === "chat"}
+                  label="گفتگو"
+                  onClick={() => {
+                    setSidePanel((p) => (p === "chat" ? null : "chat"));
+                    setMoreOpen(false);
+                  }}
+                >
+                  <ChatIcon />
+                </MoreMenuItem>
+                <MoreMenuItem
+                  active={sidePanel === "board"}
+                  label="وایت‌بورد"
+                  onClick={() => {
+                    setSidePanel((p) => (p === "board" ? null : "board"));
+                    setMoreOpen(false);
+                  }}
+                >
+                  <BoardIcon />
+                </MoreMenuItem>
+                {!canModerate && !hub.roomState?.awaitingAdmission ? (
+                  <MoreMenuItem
+                    active={Boolean(
+                      hub.roomState?.selfHandRaised ||
+                        (user?.id != null &&
+                          hub.handRaisedByUserId[Number(user.id)])
+                    )}
+                    label="دست"
+                    onClick={() => {
+                      const raised = Boolean(
+                        hub.roomState?.selfHandRaised ||
+                          (user?.id != null &&
+                            hub.handRaisedByUserId[Number(user.id)])
+                      );
+                      void (raised ? hub.lowerHand() : hub.raiseHand());
+                      setMoreOpen(false);
+                    }}
+                  >
+                    <HandIcon />
+                  </MoreMenuItem>
+                ) : null}
+                {canModerate ? (
+                  <>
+                    <MoreMenuItem
+                      active={Boolean(hub.roomState?.waitingRoomEnabled)}
+                      label="اتاق انتظار"
+                      onClick={() => {
+                        void hub.setWaitingRoom(
+                          !hub.roomState?.waitingRoomEnabled
+                        );
+                        setMoreOpen(false);
+                      }}
+                    >
+                      <WaitingRoomIcon
+                        on={Boolean(hub.roomState?.waitingRoomEnabled)}
+                      />
+                    </MoreMenuItem>
+                    <MoreMenuItem
+                      active={!hub.roomState?.lockJoin}
+                      label={hub.roomState?.lockJoin ? "باز Join" : "قفل Join"}
+                      onClick={() => {
+                        void (hub.roomState?.lockJoin
+                          ? hub.unlockJoin()
+                          : hub.setLockJoin(true));
+                        setMoreOpen(false);
+                      }}
+                    >
+                      <LockIcon locked={Boolean(hub.roomState?.lockJoin)} />
+                    </MoreMenuItem>
+                    <MoreMenuItem
+                      active
+                      label="میوت همه"
+                      onClick={() => {
+                        void hub.muteAll();
+                        setMoreOpen(false);
+                      }}
+                    >
+                      <MuteAllIcon />
+                    </MoreMenuItem>
+                    <MoreMenuItem
+                      active={Boolean(hub.roomState?.breakoutActive)}
+                      label="Breakout"
+                      onClick={() => {
+                        void (hub.roomState?.breakoutActive
+                          ? hub.endBreakout()
+                          : hub.startBreakout());
+                        setMoreOpen(false);
+                      }}
+                    >
+                      <BreakoutIcon
+                        on={Boolean(hub.roomState?.breakoutActive)}
+                      />
+                    </MoreMenuItem>
+                    <MoreMenuItem
+                      active={hub.roomState?.recordingStatus === "Pending"}
+                      label={
+                        hub.roomState?.recordingStatus === "Pending"
+                          ? "توقف ضبط"
+                          : "ضبط"
+                      }
+                      onClick={() => {
+                        const status = hub.roomState?.recordingStatus ?? "None";
+                        if (status === "Pending") {
+                          void hub.stopRecording(false);
+                        } else if (status === "None" || status === "Failed") {
+                          void hub.startRecording();
+                        }
+                        setMoreOpen(false);
+                      }}
+                    >
+                      <RecordIcon
+                        on={hub.roomState?.recordingStatus === "Pending"}
+                      />
+                    </MoreMenuItem>
+                  </>
+                ) : null}
+                <MoreMenuItem
+                  active={libraryOpen}
+                  label="کتابخانه"
+                  onClick={() => {
+                    setLibraryOpen(true);
+                    setMoreOpen(false);
+                  }}
+                >
+                  <LibraryIcon />
+                </MoreMenuItem>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="flex items-center justify-center gap-1.5 rounded-full border border-white/10 bg-[#111827]/95 px-2 py-1.5 shadow-2xl backdrop-blur-md sm:gap-2 sm:px-3 sm:py-2">
+            <ControlButton
+              active={webrtc.micOn && !forceMuted}
+              onClick={toggleMic}
+              label={webrtc.micOn ? "قطع میکروفون" : "وصل میکروفون"}
+            >
+              {webrtc.micOn && !forceMuted ? <MicIcon /> : <MicOffIcon />}
             </ControlButton>
-          ) : null}
-          {canModerate ? (
-            <>
-              <ControlButton
-                active={Boolean(hub.roomState?.waitingRoomEnabled)}
-                soft
-                onClick={() =>
-                  void hub.setWaitingRoom(!hub.roomState?.waitingRoomEnabled)
-                }
-                label={
-                  hub.roomState?.waitingRoomEnabled
-                    ? "خاموش کردن اتاق انتظار"
-                    : "روشن کردن اتاق انتظار"
-                }
-              >
-                <WaitingRoomIcon
-                  on={Boolean(hub.roomState?.waitingRoomEnabled)}
-                />
-              </ControlButton>
-              <ControlButton
-                active={!hub.roomState?.lockJoin}
-                soft
-                onClick={() =>
-                  void (hub.roomState?.lockJoin
-                    ? hub.unlockJoin()
-                    : hub.setLockJoin(true))
-                }
-                label={
-                  hub.roomState?.lockJoin
-                    ? "باز کردن Join (رفع اخراج)"
-                    : "قفل Join"
-                }
-              >
-                <LockIcon locked={Boolean(hub.roomState?.lockJoin)} />
-              </ControlButton>
-              <ControlButton
-                active
-                soft
-                onClick={() => void hub.muteAll()}
-                label="میوت همه"
-              >
-                <MuteAllIcon />
-              </ControlButton>
-              <ControlButton
-                active={Boolean(hub.roomState?.breakoutActive)}
-                soft
-                onClick={() =>
-                  void (hub.roomState?.breakoutActive
-                    ? hub.endBreakout()
-                    : hub.startBreakout())
-                }
-                label={
-                  hub.roomState?.breakoutActive
-                    ? "پایان Breakout"
-                    : "شروع Breakout (۲ گروه)"
-                }
-              >
-                <BreakoutIcon on={Boolean(hub.roomState?.breakoutActive)} />
-              </ControlButton>
-              <ControlButton
-                active={hub.roomState?.recordingStatus === "Pending"}
-                soft
-                onClick={() => {
-                  const status = hub.roomState?.recordingStatus ?? "None";
-                  if (status === "Pending") {
-                    void hub.stopRecording(false);
-                    return;
-                  }
-                  if (status === "None" || status === "Failed") {
-                    void hub.startRecording();
-                  }
-                }}
-                label={
-                  hub.roomState?.recordingStatus === "Pending"
-                    ? "توقف ضبط (Available)"
-                    : hub.roomState?.recordingStatus === "Available"
-                      ? "ضبط آماده است"
-                      : "شروع ضبط (metadata)"
-                }
-              >
-                <RecordIcon
-                  on={hub.roomState?.recordingStatus === "Pending"}
-                />
-              </ControlButton>
-            </>
-          ) : null}
-          <ControlButton danger onClick={() => void leaveClassroom()} label="خروج">
-            <HangupIcon />
-          </ControlButton>
+            <ControlButton
+              active={webrtc.camOn}
+              onClick={() => webrtc.toggleCam()}
+              label={webrtc.camOn ? "قطع دوربین" : "وصل دوربین"}
+            >
+              {webrtc.camOn ? <CamIcon /> : <CamOffIcon />}
+            </ControlButton>
+            <ControlButton
+              active={webrtc.speakerOn}
+              soft
+              onClick={() => webrtc.toggleSpeaker()}
+              label={
+                webrtc.speakerOn
+                  ? "بلندگو روشن — برای اسپیکر کوچک بزنید"
+                  : "اسپیکر کوچک — برای بلندگو بزنید"
+              }
+            >
+              {webrtc.speakerOn ? <SpeakerOnIcon /> : <SpeakerOffIcon />}
+            </ControlButton>
+            <ControlButton
+              active={moreOpen}
+              soft
+              onClick={() => setMoreOpen((o) => !o)}
+              label={moreOpen ? "بستن منو" : "بیشتر"}
+            >
+              <MoreIcon />
+            </ControlButton>
+            <ControlButton
+              danger
+              onClick={() => void leaveClassroom()}
+              label="خروج"
+            >
+              <HangupIcon />
+            </ControlButton>
+          </div>
         </div>
       </div>
 
       {/* Mobile side panels as sheets */}
       {sidePanel && (
-        <div className="fixed inset-x-0 bottom-24 z-20 max-h-[45vh] overflow-hidden rounded-t-2xl border border-white/10 bg-[#0f172a] p-2 shadow-2xl lg:hidden">
+        <div className="fixed inset-x-0 bottom-20 z-20 max-h-[45vh] overflow-hidden rounded-t-2xl border border-white/10 bg-[#0f172a] p-2 shadow-2xl lg:hidden">
           {sidePanel === "chat" ? (
             <ChatPanel
               messages={chatMessages}
@@ -856,6 +936,22 @@ function HangupIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
       <path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.9 13.7a.99.99 0 0 1 0-1.39C3.64 9.55 7.55 8 12 8s8.36 1.55 11.1 4.3c.39.38.39 1.01 0 1.39l-1.87 1.87c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.3 11.3 0 0 0-2.67-1.85.99.99 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9Z" />
+    </svg>
+  );
+}
+function MoreIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <circle cx="6" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="18" cy="12" r="2" />
+    </svg>
+  );
+}
+function LibraryIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M4 4h4v16H4V4Zm6 0h4v16h-4V4Zm6 0h4v16h-4V4Z" />
     </svg>
   );
 }
