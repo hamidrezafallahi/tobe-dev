@@ -29,10 +29,19 @@ const requiredPaths = [
   "auth.submit",
   "dashboard.sidebar",
   "dashboard.overview",
+  "dashboard.director",
+  "dashboard.tools",
+  "nav.tools",
+  "tools.title",
+  "directorDash.title",
+  "dashboard.features",
+  "features.title",
   "home.ctaLogin",
   "verify.title",
   "footer.tagline",
   "lang.switch",
+  "a11y.skip",
+  "a11y.mainNav",
 ];
 
 function extractLocaleBlock(src, locale) {

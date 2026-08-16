@@ -1,7 +1,7 @@
 "use client";
 
 import DashboardLayout from "@components/templates/DashboardLayout";
-import { hasDirectorAccess } from "@lib/utils";
+import { hasDeveloperAccess } from "@lib/utils";
 import { useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
@@ -32,7 +32,7 @@ function formatTime(value: string) {
 
 export default function SessionQualityPage() {
   const role = useAppSelector((s) => s.auth.role);
-  const canView = hasDirectorAccess(role);
+  const canView = hasDeveloperAccess(role);
   const { data, isLoading, isError, refetch } = useGetData<QualitySamplesResponse>({
     url: "LiveSessions/quality-samples?take=80",
     skip: !canView,
@@ -45,7 +45,7 @@ export default function SessionQualityPage() {
     return (
       <DashboardLayout title="کیفیت جلسه">
         <p className="text-sm text-[var(--color-ink-muted)]">
-          فقط Director / Developer به این داشبورد دسترسی دارند.
+          فقط Developer به این داشبورد دسترسی دارد.
         </p>
       </DashboardLayout>
     );

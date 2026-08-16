@@ -731,6 +731,19 @@ public record OverdueSweepResultDto(int MarkedCount);
 
 public record BillingPolicyDto(bool ActivateOnPay, bool OnlineGatewayEnabled);
 
+/// <summary>P095 — institute policy flags. Values come from config (appsettings / env), not a runtime store.</summary>
+public record InstituteFeatureItemDto(string Name, string ConfigKey, string Value);
+
+public record InstituteFeaturesDto(
+    string Source,
+    bool ActivateOnPay,
+    bool OnlineGatewayEnabled,
+    bool EmailNotifications,
+    bool RateLimitingEnabled,
+    int CertificateMinAttendancePercent,
+    int CertificateMinFinalPercent,
+    List<InstituteFeatureItemDto> Items);
+
 public record ReceiptPdfFileDto(byte[] Content, string FileName);
 
 public record InvoicePdfFileDto(byte[] Content, string FileName);
@@ -813,3 +826,43 @@ public record StartOnlinePaymentResultDto(
     string SandboxPath);
 
 public record VerifyOnlinePaymentRequest(string Authority, bool Success);
+
+/// <summary>P096 — Director term snapshot: capacity, attendance, collections, simple churn.</summary>
+public record DirectorDashboardCapacityDto(int ClassCount, int SeatCapacity, int ActiveSeats, int FillPercent);
+
+public record DirectorDashboardAttendanceDto(
+    int OccurrenceCount,
+    int MarkedCount,
+    int PresentOrExcusedCount,
+    int Percent);
+
+public record DirectorDashboardCollectionsDto(
+    string Currency,
+    decimal InvoicedNet,
+    decimal PaidTotal,
+    decimal Remaining,
+    int OverdueCount,
+    decimal OverdueRemaining);
+
+public record DirectorDashboardChurnDto(int Active, int Dropped, int ChurnPercent);
+
+public record DirectorDashboardClassRowDto(
+    int ClassId,
+    string Title,
+    int Capacity,
+    int ActiveSeats,
+    int FillPercent,
+    int AttendancePercent,
+    decimal Remaining,
+    int Dropped,
+    bool AtRisk);
+
+public record DirectorDashboardDto(
+    int TermId,
+    string TermName,
+    string TermCode,
+    DirectorDashboardCapacityDto Capacity,
+    DirectorDashboardAttendanceDto Attendance,
+    DirectorDashboardCollectionsDto Collections,
+    DirectorDashboardChurnDto Churn,
+    List<DirectorDashboardClassRowDto> Classes);

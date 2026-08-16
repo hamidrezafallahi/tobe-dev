@@ -1,3 +1,4 @@
+using Api;
 using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -6,6 +7,7 @@ using LanguageInstitute.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Api.Controllers;
 
@@ -87,11 +89,13 @@ public class AssignmentsController(IMediator mediator, ISubmissionFileStore file
 
     [HttpPut("{id:int}/submission")]
     [Authorize(Roles = RoleNames.Student)]
+    [EnableRateLimiting(RateLimitPolicies.Upload)]
     public async Task<IActionResult> SaveDraft(int id, CancellationToken ct)
         => await UpsertAsync(id, submit: false, ct);
 
     [HttpPost("{id:int}/submission/submit")]
     [Authorize(Roles = RoleNames.Student)]
+    [EnableRateLimiting(RateLimitPolicies.Upload)]
     public async Task<IActionResult> Submit(int id, CancellationToken ct)
         => await UpsertAsync(id, submit: true, ct);
 

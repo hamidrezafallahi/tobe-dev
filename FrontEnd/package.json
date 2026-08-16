@@ -14,7 +14,10 @@
         "smoke:gate-a-five": "node scripts/gate-a-five-join-smoke.mjs",
         "smoke:field-20-join": "node scripts/field-20-session-join-smoke.mjs",
         "smoke:i18n": "node scripts/i18n-locale-smoke.mjs",
-        "smoke:jalali": "node scripts/jalali-date-smoke.mjs"
+        "smoke:jalali": "node scripts/jalali-date-smoke.mjs",
+        "smoke:a11y": "node scripts/a11y-smoke.mjs",
+        "smoke:developer": "node scripts/developer-ui-smoke.mjs",
+        "smoke:freeze": "node scripts/freeze-p099-smoke.mjs"
     },
     "dependencies": {
         "@microsoft/signalr": "^10.0.11",

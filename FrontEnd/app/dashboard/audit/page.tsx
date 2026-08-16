@@ -95,7 +95,7 @@ export default function DashboardAuditPage() {
     return (
       <DashboardLayout title="گزارش حسابرسی">
         <p className="text-sm text-[var(--color-ink-muted)]">
-          فقط Director / Developer به جستجوی AuditLog دسترسی دارند.
+          فقط Director به جستجوی AuditLog دسترسی دارد.
         </p>
       </DashboardLayout>
     );

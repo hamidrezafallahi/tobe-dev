@@ -1,6 +1,6 @@
 namespace LanguageInstitute.Application.Common.Settings;
 
-/// <summary>P086–P087 — certificate thresholds. Full feature-flag UI is P095.</summary>
+/// <summary>P086–P087 — certificate thresholds. Surfaced by P095 GET /api/Features (config is source of truth).</summary>
 public class CertificateOptions
 {
     public const string SectionName = "Certificates";

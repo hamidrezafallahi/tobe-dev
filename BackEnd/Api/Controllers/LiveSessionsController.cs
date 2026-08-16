@@ -42,9 +42,9 @@ public class LiveSessionsController(
         return Ok(ServiceResult<IceServersDto>.Ok(new IceServersDto(servers)));
     }
 
-    /// <summary>P078 — Dev dashboard: recent packet-loss proxy samples.</summary>
+    /// <summary>P078/P097 — Developer tools: recent packet-loss proxy samples.</summary>
     [HttpGet("quality-samples")]
-    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Developer}")]
+    [Authorize(Roles = RoleNames.Developer)]
     public IActionResult QualitySamples([FromQuery] int? sessionId, [FromQuery] int take = 100)
     {
         var samples = qualityStore.Recent(take, sessionId);

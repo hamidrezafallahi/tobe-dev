@@ -24,6 +24,8 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        foreach (var kv in ExtraConfig)
+            builder.UseSetting(kv.Key, kv.Value ?? "");
         builder.ConfigureAppConfiguration((_, config) =>
         {
             var values = new Dictionary<string, string?>

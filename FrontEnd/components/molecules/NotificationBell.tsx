@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { cn, formatDateFa } from "@lib/utils";
+import { useI18n } from "@lib/i18n/useI18n";
 import type { InAppNotificationItem, InAppNotificationSummary } from "@models/index";
 import { useCUDDataMutation, useGetData } from "@services/apiService";
 
@@ -16,6 +17,7 @@ function notificationHref(item: InAppNotificationItem): string {
 }
 
 export default function NotificationBell() {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const { data, refetch } = useGetData<InAppNotificationSummary>({
@@ -39,8 +41,17 @@ export default function NotificationBell() {
     function onDocClick(e: MouseEvent) {
       if (!panelRef.current?.contains(e.target as Node)) setOpen(false);
     }
-    if (open) document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    if (open) {
+      document.addEventListener("mousedown", onDocClick);
+      document.addEventListener("keydown", onKey);
+    }
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   async function refresh() {
@@ -67,7 +78,12 @@ export default function NotificationBell() {
     <div className="relative" ref={panelRef}>
       <button
         type="button"
-        aria-label="اعلان‌ها"
+        aria-label={
+          unread > 0 ? `${t("a11y.notifications")}: ${unread}` : t("a11y.notifications")
+        }
+        aria-expanded={open}
+        aria-controls="notification-panel"
+        aria-haspopup="true"
         onClick={toggleOpen}
         className="relative rounded-lg p-2 text-[var(--color-ink-muted)] transition hover:bg-black/5 hover:text-[var(--color-ink)]"
       >
@@ -87,30 +103,38 @@ export default function NotificationBell() {
           />
         </svg>
         {unread > 0 ? (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-danger)] px-1 text-[10px] font-bold text-white">
+          <span
+            aria-hidden
+            className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-danger)] px-1 text-[10px] font-bold text-white"
+          >
             {unread > 9 ? "9+" : unread}
           </span>
         ) : null}
       </button>
 
       {open ? (
-        <div className="absolute left-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-[var(--color-border)] bg-white shadow-lg">
+        <div
+          id="notification-panel"
+          role="region"
+          aria-label={t("a11y.notificationsPanel")}
+          className="absolute left-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-[var(--color-border)] bg-white shadow-lg"
+        >
           <div className="flex items-center justify-between border-b border-[var(--color-border)] px-3 py-2">
-            <p className="text-sm font-semibold text-[var(--color-ink)]">اعلان‌ها</p>
+            <p className="text-sm font-semibold text-[var(--color-ink)]">{t("a11y.notifications")}</p>
             {unread > 0 ? (
               <button
                 type="button"
                 onClick={markAllRead}
                 className="text-xs text-[var(--color-teal-dark)] hover:underline"
               >
-                همه خوانده شد
+                {t("a11y.markAllRead")}
               </button>
             ) : null}
           </div>
           <ul className="max-h-80 overflow-y-auto">
             {items.length === 0 ? (
               <li className="px-3 py-4 text-sm text-[var(--color-ink-muted)]">
-                اعلان جدیدی نیست.
+                {t("a11y.noNotifications")}
               </li>
             ) : (
               items.map((item) => (

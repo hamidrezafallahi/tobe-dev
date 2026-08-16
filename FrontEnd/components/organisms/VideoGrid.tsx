@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 
 import type { RemotePeer } from "@hooks/useWebRtcMesh";
+import { supportsMediaSinkId } from "@lib/audioOutputRoute";
 
 function VideoTile({
   stream,
@@ -19,6 +20,7 @@ function VideoTile({
   onKick,
   handRaised,
   onAcknowledgeHand,
+  audioSinkId,
 }: {
   stream?: MediaStream;
   label: string;
@@ -34,6 +36,8 @@ function VideoTile({
   onKick?: () => void;
   handRaised?: boolean;
   onAcknowledgeHand?: () => void;
+  /** HTMLMediaElement.setSinkId — "" = default device */
+  audioSinkId?: string | null;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -48,6 +52,13 @@ function VideoTile({
       el.srcObject = null;
     }
   }, [stream]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || muted || isLocal || audioSinkId == null) return;
+    if (!supportsMediaSinkId(el)) return;
+    void el.setSinkId(audioSinkId).catch(() => undefined);
+  }, [audioSinkId, muted, isLocal, stream]);
 
   const showAvatar =
     camOff || !stream || stream.getVideoTracks().every((t) => !t.enabled);
@@ -161,6 +172,7 @@ export default function VideoGrid({
   onAcknowledgeHand,
   handRaisedByUserId,
   localHandRaised,
+  audioSinkId,
 }: {
   localStream: MediaStream | null;
   remotes: RemotePeer[];
@@ -174,6 +186,7 @@ export default function VideoGrid({
   onAcknowledgeHand?: (userId: number) => void;
   handRaisedByUserId?: Record<number, boolean>;
   localHandRaised?: boolean;
+  audioSinkId?: string | null;
 }) {
   const count = remotes.length + 1;
   const gridClass = useMemo(() => {
@@ -211,6 +224,7 @@ export default function VideoGrid({
           onKick={() => onKickPeer?.(r.userId)}
           handRaised={Boolean(handRaisedByUserId?.[r.userId])}
           onAcknowledgeHand={() => onAcknowledgeHand?.(r.userId)}
+          audioSinkId={audioSinkId}
         />
       ))}
     </div>

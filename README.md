@@ -58,6 +58,76 @@ Backend tests (AuthZ, unique enroll, capacity, join, close):
 dotnet test BackEnd/LanguageInstitute.sln
 ```
 
+### Backup / restore (P092)
+See **[BACKUP.md](./BACKUP.md)**. Dump Postgres from Docker (`scripts/backup-db.ps1`); restore is destructive (`scripts/restore-db.ps1 -Force`). Practiced restore:
+
+```powershell
+./scripts/backup-restore-drill.ps1
+dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter BackupRestoreTests
+```
+
+### Rate limit (P093)
+Auth login/register/refresh and assignment submit return **429** after the window (`RateLimiting:*` in API config). Nginx: `identity` 1r/s, `upload` 2r/s. Chat spam stays at P077 (5 messages / 10s) — do not `limit_req` `/hubs/`.
+
+```powershell
+dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter RateLimitTests
+```
+
+### Accessibility (P094)
+Keyboard skip-link, visible focus, form labels, and contrast on main shells. Checklist: **[A11Y.md](./A11Y.md)**.
+
+```powershell
+npm run smoke:a11y --prefix FrontEnd
+dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter A11yTests
+```
+
+### Institute policy flags (P095)
+Billing, SMTP, rate-limit, and certificate thresholds live in **config** (`appsettings.json` / `.env`). **Developer** views them at `/dashboard/features` (`GET /api/Features`). Change env and restart the API — there is no runtime toggle.
+
+```powershell
+dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter FeatureFlag
+```
+
+### Director dashboard (P096)
+One **Director** page: `/dashboard/director` — term snapshot of capacity fill, recorded attendance, collections remaining, and simple churn (`Dropped / (Active + Dropped)`). API: `GET /api/DirectorDashboard?termId=`.
+
+```powershell
+dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter DirectorDashboardTests
+```
+
+### Developer tools vs teaching UI (P097)
+The Developer role is **not** Staff/Director in the teaching UI. Sidebar is tools-only (flags, session quality). Educational Director APIs (dashboard, audit, term revenue) return **403** for Developer. Staff CRUD APIs remain for break-glass; they are not linked in the Developer nav.
+
+```powershell
+dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter DeveloperAccessTests
+npm run smoke:developer --prefix FrontEnd
+```
+
+### P098 three-class pilot (PRODUCT §8)
+Automated proxy: three classes walk the nine PRODUCT steps on TestServer. Field sign-off of three live institute classes stays in `PILOT_P098.md` and does **not** equal Gate F (P100).
+
+```powershell
+./scripts/pilot-p098-verify.ps1
+dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter PilotP098Tests
+```
+
+### P099 feature freeze
+Bugfix only until a **field-signed** Gate F. Staff create-user must send a password (PRODUCT step 1). No new features. P100 checklist exists; public claim is withheld.
+
+```powershell
+./scripts/freeze-p099-verify.ps1
+dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter FreezeP099Tests
+npm run smoke:freeze --prefix FrontEnd
+```
+
+### P100 Gate F
+Checklist for PRODUCT §8 + Audit/Certificate/Backup/Sev-1. Automated 9-step path is green. **Public claim is withheld** until `PILOT_P098.md` field table is signed. ROADMAP §8 Gate F boxes stay empty on purpose.
+
+```powershell
+./scripts/gate-f-verify.ps1
+dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter GateFTests
+```
+
 ## Product docs (source of truth)
 | Doc | Purpose |
 |-----|---------|
@@ -71,4 +141,9 @@ dotnet test BackEnd/LanguageInstitute.sln
 | [GATE_D.md](./GATE_D.md) | چک‌لیست Gate D (W3 — وصول دستی ترم پایلوت) |
 | [FIELD_P083.md](./FIELD_P083.md) | P083 — ۲۰ جلسهٔ داخلی + چک‌لیست شبکه / گزارش Join |
 | [GATE_E.md](./GATE_E.md) | چک‌لیست Gate E (W4 — Join ≥95% + mute/kick) |
+| [GATE_F.md](./GATE_F.md) | P100 — چک‌لیست Gate F؛ ادعای عمومی withheld تا پایلوت واقعی |
+| [PILOT_P098.md](./PILOT_P098.md) | P098 — گزارش پایلوت ۳ کلاس (۹ قدم PRODUCT؛ automated ≠ Gate F) |
+| [FREEZE_P099.md](./FREEZE_P099.md) | P099 — فریز فیچر + موجودی Sev پایلوت (≠ Gate F) |
 | [TURN.md](./TURN.md) | TURN prod/staging + تست NAT دو شبکه (P069) |
+| [BACKUP.md](./BACKUP.md) | Backup/restore Postgres + runbook و drill (P092) |
+| [A11Y.md](./A11Y.md) | چک‌لیست accessibility پایه (P094) |

@@ -9,6 +9,13 @@ import {
   shouldRunIceRestartAfterGrace,
 } from "@lib/iceRestartPolicy";
 import {
+  findAudioInputDeviceId,
+  findAudioOutputDeviceId,
+  readStoredSpeakerOn,
+  writeStoredSpeakerOn,
+  type AudioRouteMode,
+} from "@lib/audioOutputRoute";
+import {
   buildPeerQualitySample,
   extractInboundCounters,
   type RtpCounters,
@@ -138,8 +145,12 @@ export function useWebRtcMesh({
   const [remotes, setRemotes] = useState<RemotePeer[]>([]);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
+  const [speakerOn, setSpeakerOn] = useState(true);
+  const [audioSinkId, setAudioSinkId] = useState<string | null>(null);
+  const [speakerHint, setSpeakerHint] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [usingSimulatedMedia, setUsingSimulatedMedia] = useState(false);
+  const speakerOnRef = useRef(true);
 
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const makingOfferRef = useRef<Map<string, boolean>>(new Map());
@@ -177,6 +188,101 @@ export function useWebRtcMesh({
   useEffect(() => {
     localStreamRef.current = localStream;
   }, [localStream]);
+
+  useEffect(() => {
+    const preferred = readStoredSpeakerOn(true);
+    setSpeakerOn(preferred);
+    speakerOnRef.current = preferred;
+  }, []);
+
+  const replaceLocalAudioTrack = useCallback(async (deviceId: string) => {
+    const local = localStreamRef.current;
+    if (!local) return false;
+
+    const oldTrack = local.getAudioTracks()[0];
+    const wasEnabled = oldTrack?.enabled ?? micOn;
+
+    const next = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        deviceId: { exact: deviceId },
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1,
+      },
+      video: false,
+    });
+    const newTrack = next.getAudioTracks()[0];
+    if (!newTrack) {
+      next.getTracks().forEach((t) => t.stop());
+      return false;
+    }
+    newTrack.enabled = wasEnabled;
+
+    if (oldTrack) {
+      local.removeTrack(oldTrack);
+      oldTrack.stop();
+    }
+    local.addTrack(newTrack);
+
+    for (const pc of peersRef.current.values()) {
+      const sender = pc.getSenders().find((s) => s.track?.kind === "audio");
+      if (sender) {
+        await sender.replaceTrack(newTrack);
+      } else {
+        pc.addTrack(newTrack, local);
+      }
+    }
+
+    setLocalStream(local);
+    localStreamRef.current = local;
+    return true;
+  }, [micOn]);
+
+  const applyAudioRoute = useCallback(
+    async (speaker: boolean) => {
+      const mode: AudioRouteMode = speaker ? "speaker" : "earpiece";
+      speakerOnRef.current = speaker;
+      setSpeakerOn(speaker);
+      writeStoredSpeakerOn(speaker);
+      setSpeakerHint(null);
+
+      let routed = false;
+
+      const inputId = await findAudioInputDeviceId(mode);
+      if (inputId && localStreamRef.current?.getAudioTracks().length) {
+        try {
+          routed = await replaceLocalAudioTrack(inputId);
+        } catch (err) {
+          console.warn("audio route mic switch failed", err);
+        }
+      }
+
+      const outputId = await findAudioOutputDeviceId(mode);
+      if (outputId) {
+        setAudioSinkId(outputId);
+        routed = true;
+      } else if (speaker) {
+        // Empty string = browser default output (often loudspeaker / system default).
+        setAudioSinkId("");
+      } else {
+        setAudioSinkId(null);
+      }
+
+      if (!routed && !inputId && !outputId) {
+        setSpeakerHint(
+          speaker
+            ? "اگر صدا از گوشی می‌آید، از کنترل صوتی گوشی بلندگو را روشن کنید."
+            : "روی این مرورگر سوئیچ محدود است؛ از تنظیمات صوتی گوشی استفاده کنید."
+        );
+      }
+    },
+    [replaceLocalAudioTrack]
+  );
+
+  const toggleSpeaker = useCallback(() => {
+    void applyAudioRoute(!speakerOnRef.current);
+  }, [applyAudioRoute]);
 
   const upsertRemote = useCallback(
     (connectionId: string, patch: Partial<RemotePeer>) => {
@@ -420,6 +526,9 @@ export function useWebRtcMesh({
     setLocalStream(stream);
     localStreamRef.current = stream;
 
+    // Prefer loudspeaker in classroom; Android Chrome routes via mic device label.
+    void applyAudioRoute(speakerOnRef.current);
+
     for (const [peerId, pc] of peersRef.current) {
       addLocalTracksToPeer(pc);
       try {
@@ -438,7 +547,7 @@ export function useWebRtcMesh({
     }
 
     return stream;
-  }, [addLocalTracksToPeer]);
+  }, [addLocalTracksToPeer, applyAudioRoute]);
 
   const callPeer = useCallback(
     async (peer: RoomPeer) => {
@@ -663,6 +772,9 @@ export function useWebRtcMesh({
     remotes,
     micOn,
     camOn,
+    speakerOn,
+    audioSinkId,
+    speakerHint,
     mediaError,
     usingSimulatedMedia,
     isRecoveringAv,
@@ -674,6 +786,7 @@ export function useWebRtcMesh({
     syncPeers,
     toggleMic,
     toggleCam,
+    toggleSpeaker,
     setMicEnabled,
     setCamEnabled,
     setPeerMediaByUserId,

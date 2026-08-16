@@ -417,6 +417,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
                 (user?.id != null &&
                   hub.handRaisedByUserId[Number(user.id)])
             )}
+            audioSinkId={webrtc.audioSinkId}
           />
           {canModerate &&
           (hub.roomState?.waitingParticipants?.length ?? 0) > 0 ? (
@@ -521,7 +522,12 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
       </div>
 
       {/* Meet-style bottom controls */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center p-4">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 p-4">
+        {webrtc.speakerHint ? (
+          <p className="pointer-events-none max-w-md rounded-full bg-black/70 px-3 py-1.5 text-center text-[11px] text-amber-100">
+            {webrtc.speakerHint}
+          </p>
+        ) : null}
         <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-white/10 bg-[#111827]/95 px-4 py-3 shadow-2xl backdrop-blur-md">
           <ControlButton
             active={webrtc.micOn && !forceMuted}
@@ -540,6 +546,18 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             label={webrtc.camOn ? "قطع دوربین" : "وصل دوربین"}
           >
             {webrtc.camOn ? <CamIcon /> : <CamOffIcon />}
+          </ControlButton>
+          <ControlButton
+            active={webrtc.speakerOn}
+            soft
+            onClick={() => webrtc.toggleSpeaker()}
+            label={
+              webrtc.speakerOn
+                ? "بلندگو روشن — برای اسپیکر کوچک بزنید"
+                : "اسپیکر کوچک — برای بلندگو بزنید"
+            }
+          >
+            {webrtc.speakerOn ? <SpeakerOnIcon /> : <SpeakerOffIcon />}
           </ControlButton>
           <ControlButton
             active={sidePanel === "chat"}
@@ -739,6 +757,20 @@ function CamOffIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
       <path d="m3.3 2.1 17.8 17.8-1.4 1.4-2.1-2.1A2 2 0 0 1 15 21H4a2 2 0 0 1-2-2V7c0-.5.2-1 .5-1.3L1.9 3.5 3.3 2.1ZM17 10.5l5-4v11l-2.2-1.76L17 12.94V10.5ZM7.2 5H15a2 2 0 0 1 2 2v.17L7.2 5Z" />
+    </svg>
+  );
+}
+function SpeakerOnIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 10v4h4l5 4V6L7 10H3Zm13.5 2a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8.5v2.1A7.5 7.5 0 0 1 21 12a7.5 7.5 0 0 1-6.99 7.4v2.1A9.5 9.5 0 0 0 23 12a9.5 9.5 0 0 0-9-8.5Z" />
+    </svg>
+  );
+}
+function SpeakerOffIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 10v4h4l5 4V6L7 10H3Zm11.7.3 1.4-1.4 1.4 1.4 1.4-1.4 1.4 1.4-1.4 1.4 1.4 1.4-1.4 1.4-1.4-1.4-1.4 1.4-1.4-1.4 1.4-1.4-1.4-1.4Z" />
     </svg>
   );
 }

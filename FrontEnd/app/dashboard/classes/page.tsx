@@ -8,6 +8,7 @@ import ClassForm from "@components/organisms/ClassForm";
 import DashboardLayout from "@components/templates/DashboardLayout";
 import type { ClassItem } from "@models/index";
 import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
+import { hasStaffAccess } from "@lib/utils";
 import { useCUDDataMutation, useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
@@ -38,13 +39,8 @@ function liveOccupancy(s: LiveSession): { count: number; max: number; label: str
 
 export default function DashboardClassesPage() {
   const role = useAppSelector((s) => s.auth.role);
-  const canManage =
-    role === "Teacher" ||
-    role === "Director" ||
-    role === "Staff" ||
-    role === "Developer";
-  const canCreateClass =
-    role === "Director" || role === "Staff" || role === "Developer";
+  const canManage = role === "Teacher" || hasStaffAccess(role);
+  const canCreateClass = hasStaffAccess(role);
   const { data, refetch } = useGetData<ClassItem[]>({ url: "Classes" });
   const { data: liveData, refetch: refetchLive } = useGetData<LiveSession[]>({
     url: "LiveSessions/active",

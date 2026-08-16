@@ -29,6 +29,10 @@ Write-Host "== Gate E ops (P084 Join>=95% + mute/kick) =="
 dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter GateEIntegrationTests --no-restore
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+Write-Host "== Gate F checklist (P100 — public claim withheld) =="
+dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter GateFTests --no-restore
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 Write-Host "== Full backend suite =="
 dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --no-restore
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -41,4 +45,4 @@ Pop-Location
 if ($fe -ne 0) { exit $fe }
 
 Write-Host ""
-Write-Host "GATE_OPS_OK - see GATE_A.md / GATE_B.md / GATE_C.md / GATE_D.md / FIELD_P083.md / GATE_E.md."
+Write-Host "GATE_OPS_OK - see GATE_A.md / GATE_B.md / GATE_C.md / GATE_D.md / FIELD_P083.md / GATE_E.md / GATE_F.md (public claim withheld)."

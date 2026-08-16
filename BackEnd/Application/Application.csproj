@@ -21,4 +21,8 @@
     <RootNamespace>LanguageInstitute.Application</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="LanguageInstitute.Tests" />
+  </ItemGroup>
+
 </Project>

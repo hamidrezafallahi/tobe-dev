@@ -42,7 +42,7 @@ public class InvoicesController(IMediator mediator) : ControllerBase
             .ToActionResult();
 
     [HttpGet("revenue")]
-    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Developer}")]
+    [Authorize(Roles = RoleNames.Director)]
     public async Task<IActionResult> TermRevenue(
         [FromQuery] int termId,
         [FromQuery] DateOnly? from,

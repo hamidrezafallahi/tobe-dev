@@ -1,57 +1,79 @@
 "use client";
 
+import { FormEvent, useState } from "react";
+
 import Button from "@components/atoms/Button";
 import Input from "@components/atoms/Input";
 import UserCard from "@components/molecules/UserCard";
 import DashboardLayout from "@components/templates/DashboardLayout";
-import type { AuthUser } from "@models/index";
+import type { AuthUser, UserRole } from "@models/index";
 import { useCUDDataMutation, useGetData } from "@services/apiService";
-import { FormEvent, useState } from "react";
 
-const sampleUsers: AuthUser[] = [
-  {
-    id: "u1",
-    fullName: "مدیر نمونه",
-    email: "director@institute.local",
-    role: "Director",
-  },
-  {
-    id: "u2",
-    fullName: "مدرس نمونه",
-    email: "teacher@institute.local",
-    role: "Teacher",
-  },
-];
+type UserRow = {
+  id: number | string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+};
 
 export default function DashboardUsersPage() {
-  const { data, refetch } = useGetData<AuthUser[]>({ url: "Users" });
+  const { data, isLoading: listLoading, refetch } = useGetData<UserRow[]>({
+    url: "Users",
+  });
   const [cud, { isLoading }] = useCUDDataMutation();
-  const users =
-    Array.isArray(data?.data) && data.data.length > 0 ? data.data : sampleUsers;
+  const users = Array.isArray(data?.data) ? data.data : [];
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [role, setRole] = useState("Student");
+  const [message, setMessage] = useState("");
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    await cud({
-      url: "Users",
-      method: "POST",
-      body: { fullName, email, role },
-    });
-    setFullName("");
-    setEmail("");
-    refetch();
+    setMessage("");
+    if (password.trim().length < 8) {
+      setMessage("رمز باید حداقل ۸ نویسه باشد.");
+      return;
+    }
+    try {
+      const res = await cud({
+        url: "Users",
+        method: "POST",
+        body: { fullName, email, password, role },
+      }).unwrap();
+      if (!res.isSuccess) {
+        setMessage(res.error || "ایجاد کاربر ناموفق بود.");
+        return;
+      }
+      setFullName("");
+      setEmail("");
+      setPassword("");
+      setRole("Student");
+      setMessage("کاربر ایجاد شد. همین رمز را برای ورود اول به او بدهید.");
+      await refetch();
+    } catch (err) {
+      const error =
+        err && typeof err === "object" && "data" in err
+          ? (err as { data?: { error?: string } }).data?.error
+          : undefined;
+      setMessage(error || "ایجاد کاربر ناموفق بود.");
+    }
   }
 
   return (
     <DashboardLayout title="کاربران">
+      <p className="mb-4 text-sm text-[var(--color-ink-muted)]">
+        قدم ۱ مسیر PRODUCT: Staff کاربر می‌سازد. بدون رمز، ورود دانش‌آموز ممکن
+        نیست.
+      </p>
       <form
         onSubmit={onSubmit}
-        className="mb-6 grid gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 md:grid-cols-4"
+        className="mb-6 grid gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 md:grid-cols-2 lg:grid-cols-5"
       >
         <Input
           label="نام"
+          name="fullName"
+          autoComplete="name"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           required
@@ -59,18 +81,31 @@ export default function DashboardUsersPage() {
         <Input
           label="ایمیل"
           type="email"
+          name="email"
+          autoComplete="off"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
         />
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium">نقش</span>
+        <Input
+          label="رمز ورود"
+          type="password"
+          name="password"
+          autoComplete="new-password"
+          minLength={8}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+        <label className="flex w-full flex-col gap-1.5 text-sm">
+          <span className="font-medium text-[var(--color-ink)]">نقش</span>
           <select
-            className="rounded-lg border border-[var(--color-border)] px-3 py-2"
+            className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
             value={role}
             onChange={(e) => setRole(e.target.value)}
+            name="role"
           >
-            {["Director", "Staff", "Developer", "Teacher", "Student"].map(
+            {["Student", "Teacher", "Staff", "Director", "Developer"].map(
               (r) => (
                 <option key={r} value={r}>
                   {r}
@@ -85,11 +120,26 @@ export default function DashboardUsersPage() {
           </Button>
         </div>
       </form>
-      <div className="space-y-3">
-        {users.map((user) => (
-          <UserCard key={user.id} user={user} />
-        ))}
-      </div>
+      {message ? (
+        <p className="mb-4 text-sm text-[var(--color-navy)]">{message}</p>
+      ) : null}
+      {listLoading ? (
+        <p className="text-sm text-[var(--color-ink-muted)]">در حال بارگذاری…</p>
+      ) : users.length === 0 ? (
+        <p className="text-sm text-[var(--color-ink-muted)]">کاربری نیست.</p>
+      ) : (
+        <div className="space-y-3">
+          {users.map((user) => {
+            const card: AuthUser = {
+              id: String(user.id),
+              fullName: user.fullName,
+              email: user.email,
+              role: user.role,
+            };
+            return <UserCard key={card.id} user={card} />;
+          })}
+        </div>
+      )}
     </DashboardLayout>
   );
 }

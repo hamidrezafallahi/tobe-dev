@@ -1,7 +1,9 @@
+using Api;
 using LanguageInstitute.Application.Features.Identity;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Api.Controllers;
 
@@ -11,17 +13,20 @@ public class IdentityController(IMediator mediator) : ControllerBase
 {
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Register([FromBody] RegisterStudentRequest request, CancellationToken ct)
         => (await mediator.Send(new RegisterStudentCommand(
             request.Email, request.Password, request.FullName, request.Phone), ct)).ToActionResult();
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken ct)
         => (await mediator.Send(new LoginCommand(request.Email, request.Password), ct)).ToActionResult();
 
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Refresh([FromBody] RefreshRequest request, CancellationToken ct)
         => (await mediator.Send(new RefreshTokenCommand(request.RefreshToken), ct)).ToActionResult();
 

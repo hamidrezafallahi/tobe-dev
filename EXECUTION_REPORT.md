@@ -2,45 +2,44 @@
 
 > **وضعیت:** سند راهبری + **ممیزی واقعیت کد** (نه ادعای اتمام کار)  
 > **تاریخ سند:** 2026-08-12  
-> **تاریخ ممیزی کد:** 2026-08-15  
+> **تاریخ ممیزی کد:** 2026-08-16  
 > **مبتنی بر:** `PRODUCT.md` · `ROADMAP.md` · `DOMAIN.md` + کد `BackEnd/` و `FrontEnd/`  
 > **فرض مقیاس:** آموزشگاه کوچک / تک‌tenant / کلاس زنده ≤۱۰ / تیم ۱–۲ نفر  
 > **قانون منابع:** همیشه کمینه‌ترین گزینه‌ای که پروژه را زنده نگه می‌دارد؛ نه SFU، نه marketplace، نه AI
 
 ---
 
-## کارت وضعیت پایان‌روز — 2026-08-15 (برای فردا)
+## کارت وضعیت پایان‌روز — 2026-08-16 (برای فردا)
 
 | فیلد | مقدار |
 |------|--------|
-| **آخرین Done** | **P090** تاریخ شمسی Staff (ترم/فاکتور) |
-| **موج** | W0–W4 کامل + Gate A/B/C/D/E · W5 تا P090 |
-| **تست** | Backend **313 Passed** · FE build سبز · `smoke:i18n` / `smoke:jalali` OK |
-| **بدهی باز** | **P079** LiveSession↔Occurrence (عمداً عقب افتاده) |
-| **پیشنهاد فردا** | **P092** Backup/restore + runbook (P1) |
-| **جایگزین** | P091 Parent (P2) یا P079 — فقط با اولویت صریح |
+| **آخرین Done** | **P100** Gate F چک‌لیست (`P100_PUBLIC_CLAIM_WITHHELD`) |
+| **موج** | W0–W4 کامل + Gate A/B/C/D/E · W5 تا P090 + P092–P100 (ادعای عمومی withheld) |
+| **تست** | Backend **344 Passed** · `GateFTests` **3** · `GATE_F.md` |
+| **بدهی باز** | جدول میدانی ۳ کلاس `PILOT_P098.md` ☐ · تیک ROADMAP Gate F ☐ · P091 (P2 اختیاری) |
+| **پیشنهاد فردا** | ops: امضای ۳ کلاس زنده در `PILOT_P098.md` سپس تیک ROADMAP Gate F |
+| **جایگزین** | P091 Parent (P2) |
 
-**امروز بسته‌شده (W5):** P085 AuditLog → P086 Attendance cert → P087 Completion cert → P088 verify → P089 i18n FA/EN → P090 شمسی Staff.
-
-**پرامپت فردا:**
+**امروز بسته‌شده (W5):** P100 چک‌لیست Gate F. **ادعای «سایت آموزشگاهی کامل» عمداً withheld.** P091 عمداً عقب (P2). P079 در کد Done است.
+**پرامپت فردا (ops، نه فیچر):**
 
 ```
-فاز: P092 را طبق ROADMAP شروع کن. فقط همین فاز؛ بدون scope creep.
+جدول میدانی PILOT_P098 را روی staging برای ۳ کلاس واقعی تیک بزن؛ بعد ROADMAP §8 Gate F را امضا کن. فیچر جدید نساز.
 ```
 
 ---
 
 ## TODO — صف ادامه کار (همین را به Agent بگو)
 
-> به‌روز شده: **2026-08-15**.  
+> به‌روز شده: **2026-08-16**.  
 > **قانون ترتیب:** `ROADMAP.md` = ترتیب اجرا و Dep · **`EXECUTION_REPORT` = فقط ثبت Done/Not started** (صف دلخواه Agent نساز).
 
-**الان کجا هستیم:** W0–W4 Done + Gate A/B/C/D/E + P085–**P090**. **بعدی پیشنهادی `P092`** (Backup، P1). جایگزین: `P091` (Parent، P2) یا `P079` (باز).
+**الان کجا هستیم:** W0–W5 کد تا **P100 چک‌لیست** Done؛ **`P100_PUBLIC_CLAIM_WITHHELD`**. فاصله تا ادعای عمومی = امضای میدانی `PILOT_P098.md` + تیک ROADMAP §8 Gate F. جایگزین کد: `P091` (P2) یا `P079` (باز).
 
 **جملهٔ آماده برای چت بعدی:**
 
 ```
-فاز: P092 را طبق ROADMAP شروع کن. فقط همین فاز؛ بدون scope creep.
+جدول میدانی PILOT_P098 را روی staging برای ۳ کلاس واقعی تیک بزن؛ بعد ROADMAP §8 Gate F را امضا کن. فیچر جدید نساز.
 ```
 
 | ترتیب ROADMAP | فاز | وضعیت | Dep |
@@ -102,8 +101,17 @@
 | ~~W5-4~~ | ~~P088~~ صفحهٔ تایید عمومی certificate | **Done** | P087 ✓ |
 | ~~W5-5~~ | ~~P089~~ i18n کامل FA/EN | **Done** | P010 ✓ |
 | ~~W5-6~~ | ~~P090~~ تاریخ شمسی UI عملیاتی Staff | **Done** | P089 ✓ |
-| **بعدی** | **P092** Backup/restore (P1) / **P091** Parent (P2) | **Not started** ← بعدی | P068 / P085 |
-| | **P079** اتصال LiveSession اجباری به Occurrence | **Not started** (باز) | P021 ✓ |
+| ~~W5-7~~ | ~~P092~~ Backup/restore تمرین‌شده + runbook | **Done** | P068 ✓ |
+| ~~W5-8~~ | ~~P093~~ Rate limit auth/chat/upload در edge/API | **Done** | P077 ✓ |
+| ~~W5-9~~ | ~~P094~~ Accessibility پایه (keyboard, labels, contrast) | **Done** | P089 ✓ |
+| ~~W5-10~~ | ~~P095~~ Feature flags سیاست‌های institute | **Done** | P057 ✓ |
+| ~~W5-11~~ | ~~P096~~ داشبورد Director (ظرفیت، حضور، وصول، churn) | **Done** | P063+P025 ✓ |
+| ~~W5-12~~ | ~~P097~~ پاکسازی Developer از UI آموزشی؛ ابزار جدا | **Done** | P085 ✓ |
+| ~~W5-13~~ | ~~P098~~ پایلوت ۳ کلاس end-to-end (گزارش پایلوت) | **Done** (automated) | P084+P068+P052 ✓ |
+| ~~W5-14~~ | ~~P099~~ رفع Sev پایلوت + فریز فیچر | **Done** (automated) | P098 ✓ |
+| ~~W5-15~~ | ~~P100~~ Gate F چک‌لیست (ادعای عمومی withheld) | **Done** (checklist) | P099 ✓ |
+| ~~W4-11~~ | ~~P079~~ LiveSession اجباری به Occurrence | **Done** | P021 ✓ |
+| **بعدی ops** | امضای ۳ کلاس زنده + تیک ROADMAP Gate F | **باز** | `PILOT_P098.md` |
 | ~~Ops~~ | ~~P012 Gate A · Gate B · Gate C · Gate D · Gate E~~ | **Done** (automated) | W0–W4 ✓ |
 
 ### انجام‌شده — تکرار نکن مگر رگرسیون
@@ -244,8 +252,18 @@
 - [x] **P088** verify page ← **Done**
 - [x] **P089** i18n FA/EN ← **Done**
 - [x] **P090** تاریخ شمسی Staff ← **Done**
-- [ ] **P092** Backup/restore ← **بعدی (P1)**
-- [ ] **P079** اتصال LiveSession اجباری به Occurrence (باز)
+- [x] **P092** Backup/restore ← **Done**
+- [x] **P093** Rate limit auth/chat/upload ← **Done**
+- [x] **P094** Accessibility پایه ← **Done**
+- [x] **P095** Feature flags سیاست‌های institute ← **Done**
+- [x] **P096** داشبورد Director ← **Done**
+- [x] **P097** پاکسازی Developer از UI آموزشی ← **Done**
+- [x] **P098** پایلوت ۳ کلاس (گزارش + پروکسی TestServer) ← **Done**
+- [x] **P099** رفع Sev پایلوت + فریز فیچر ← **Done**
+- [x] **P100** Gate F چک‌لیست ← **Done** (`P100_PUBLIC_CLAIM_WITHHELD`)
+- [x] **P079** اتصال LiveSession اجباری به Occurrence ← **Done** (کد+`LiveSessionOccurrenceTests`)
+- [ ] **P091** Parent/Guardian portal (P2، عمداً عقب)
+- [ ] امضای میدانی Gate F (۳ کلاس واقعی + تیک ROADMAP §8)
 
 ---
 
@@ -253,8 +271,8 @@
 
 ### حکم رک (یک پاراگراف)
 
-**خیر برای محصول نهایی (Gate F) / بله برای هستهٔ عملیاتی تا P090.**  
-W0–W4 و Gate A–E در کد Done هستند؛ W5 تا **P090** بسته شده. فاصله تا ادعای «سایت آموزشگاهی کامل» هنوز P091–P100 (+ بدهی **P079**) است. امضای میدانی NAT واقعی همچنان ops/`USER_TODO` است — compile سبز به‌تنهایی آن امضا نیست.
+**خیر برای ادعای عمومی / بله برای هستهٔ عملیاتی تا P090 + P092–P100 (چک‌لیست).**  
+W0–W5 کد تا **P100 چک‌لیست** Done است؛ `GATE_F.md` صریحاً `P100_PUBLIC_CLAIM_WITHHELD` دارد. فاصله تا ادعای «سایت آموزشگاهی کامل» = **امضای میدانی ۳ کلاس** در `PILOT_P098.md` + تیک ROADMAP §8 Gate F (+ بدهی اختیاری P091/P079). پروکسی TestServer ≠ پایلوت واقعی.
 
 | درخواست شما | وضعیت واقعی |
 |-------------|-------------|
@@ -363,9 +381,9 @@ W0–W4 و Gate A–E در کد Done هستند؛ W5 تا **P090** بسته شد
 
 → جزئیات و جملهٔ آماده: بخش **TODO** بالای سند.
 
-1. کد: **P092** Backup/restore تمرین‌شده + runbook (P1)
-2. یا **P091** Parent portal (P2) / **P079** occurrence binding (باز)
-3. (اختیاری ops) دو شبکه NAT روی staging — `TURN.md` + `GATE_E.md`
+1. ops: امضای ۳ کلاس زنده در `PILOT_P098.md` → تیک ROADMAP §8 Gate F → سپس `P100_PUBLIC_CLAIM_ALLOWED`
+2. یا کد: **P091** Parent (P2) / **P079** occurrence binding (باز)
+3. (اختیاری ops) NAT دو شبکه — `TURN.md` · restore staging — `BACKUP.md`
 
 ---
 
@@ -553,7 +571,8 @@ W0–W4 و Gate A–E در کد Done هستند؛ W5 تا **P090** بسته شد
 - [x] Gate B ops (automated — `GateBIntegrationTests` + `GATE_B.md` 2026-08-14)
 - [x] Gate C ops (automated — `GateCIntegrationTests` + `GATE_C.md` 2026-08-14)
 - [x] Gate D ops (automated — `GateDIntegrationTests` + `GATE_D.md` 2026-08-15)
-- [ ] Gate F / محصول نهایی  
+- [x] Gate F چک‌لیست کد (`GATE_F.md`) — ادعای عمومی withheld  
+- [ ] Gate F / ادعای عمومی «سایت کامل» (نیاز پایلوت واقعی)  
 
 ### معیار «سالم» در هر سطح
 | سطح | سبز یعنی | الان |
@@ -564,7 +583,7 @@ W0–W4 و Gate A–E در کد Done هستند؛ W5 تا **P090** بسته شد
 | Gate C | یک کلاس با module+assignment+grade | **Done** — `GATE_C.md` sign-off 2026-08-14 |
 | Gate D | وصول دستی یک ترم | **Done** — `GATE_D.md` sign-off 2026-08-15 |
 | Gate E | Join ≥95% داخلی + mute/kick + TURN | **Done (automated 2026-08-15)** |
-| Gate F | مسیر ۹ قدمی PRODUCT §8 روی ≥۳ کلاس واقعی | **نرسیده** |
+| Gate F | مسیر ۹ قدمی PRODUCT §8 روی ≥۳ کلاس واقعی | **چک‌لیست کد Done · ادعای عمومی withheld** (`GATE_F.md`) |
 
 ### Cull وقتی منابع کم است (از ROADMAP §7)
 1. P3 → بعد از P100  
@@ -2321,6 +2340,186 @@ Build loop: builds تا سبز.
 
 ---
 
+### P092 — Backup/restore تمرین‌شده + runbook
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P068
+- **Scope:** `pg_dump -Fc` / `pg_restore` از Docker؛ runbook `BACKUP.md`؛ اسکریپت backup/restore/drill؛ تست marker→dump→mutate→restore.
+- **Done criteria:** restore تست‌شده.
+- **Out of scope:** Parent portal (P091)، rate limit (P093)، PITR/S3، UI بکاپ، soft-delete UX.
+- **شواهد:** `BackupRestoreTests` (**4**) شامل pg_restore drill با `P092_BACKUP_RESTORE_OK`؛ suite **317 Passed**.
+
+**پرامپت:**
+```
+فاز: P092
+هدف: Backup/restore تمرین‌شده + runbook
+Scope: dump/restore Postgres + drill؛ بدون PITR.
+Done criteria: restore تست‌شده.
+Out of scope: P091 / P093+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P093 — Rate limit auth/chat/upload در edge/API
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P077
+- **Scope:** ASP.NET `429` روی login/register/refresh و submission upload؛ nginx zoneهای `identity`/`upload`؛ chat همچنان P077 (۵/۱۰s، بدون `limit_req` روی `/hubs/`).
+- **Done criteria:** abuse تست.
+- **Out of scope:** Parent portal (P091)، a11y (P094)، WAF/CAPTCHA، rate limit سراسری همهٔ API.
+- **شواهد:** `RateLimitTests` (**4**)؛ suite **321 Passed**.
+
+**پرامپت:**
+```
+فاز: P093
+هدف: Rate limit auth/chat/upload در edge/API
+Scope: 429 روی auth/upload + nginx؛ chat = P077.
+Done criteria: abuse تست.
+Out of scope: P091 / P094+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P094 — Accessibility پایه (keyboard, labels, contrast)
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P089
+- **Scope:** Skip link؛ `:focus-visible`؛ label روی ورود/verify؛ aria روی nav/sidebar/اعلان؛ کنتراست جفت‌های اصلی ≥4.5؛ چک‌لیست `A11Y.md`.
+- **Done criteria:** چک‌لیست a11y.
+- **Out of scope:** axe روی همهٔ داشبورد، Parent (P091)، flags (P095)، WCAG AAA، بازنویسی classroom.
+- **شواهد:** `A11yTests` (**1**)؛ `npm run smoke:a11y` (`P094_A11Y_OK`)؛ FE build؛ suite **322 Passed**.
+
+**پرامپت:**
+```
+فاز: P094
+هدف: Accessibility پایه (keyboard, labels, contrast)
+Scope: پوسته‌های اصلی + چک‌لیست؛ بدون ممیزی همه‌صفحه.
+Done criteria: چک‌لیست a11y.
+Out of scope: P091 / P095+.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P095 — Feature flags برای سیاست‌های institute
+- **Status کد:** Done
+- **Pri:** P2 · **Dep:** P057
+- **Scope:** تجمیع فلگ‌های موجود از config (`Billing:*`, `Smtp:Enabled`, `RateLimiting:Enabled`, `Certificates:*`) در `GET /api/Features`؛ صفحهٔ فقط‌خواندنی `/dashboard/features` برای Director/Developer؛ بدون persist در DB و بدون LaunchDarkly.
+- **Done criteria:** flags در config.
+- **Out of scope:** داشبورد Director (P096)، Parent (P091)، UI Developer جدا (P097)، toggle زمان اجرا، waiting-room سراسری، تغییر رفتار P057.
+- **شواهد:** `FeatureFlagTests` + `FeatureFlagOnTests` (**6**)؛ FE build؛ suite **328 Passed**.
+
+**پرامپت:**
+```
+فاز: P095
+هدف: Feature flags برای سیاست‌های institute
+Scope: خواندن فلگ‌ها از config + API/UI فقط‌خواندنی Director/Developer.
+Done criteria: flags در config.
+Out of scope: P091 / P096 / P097 / LaunchDarkly / persist در DB.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P096 — داشبورد Director: ظرفیت، حضور، وصول، churn ساده
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P063 + P025
+- **Scope:** یک صفحه `/dashboard/director` + `GET /api/DirectorDashboard?termId=`؛ پرشدن صندلی Active؛ حضور Present+Excused از رکوردهای ثبت‌شده؛ مانده فاکتور غیر Draft/Void؛ churn = Dropped/(Active+Dropped). کلاس در خطر: پر≥۹۰٪ یا حضور<۷۰٪ یا ماندهٔ معوقه.
+- **Done criteria:** یک صفحه.
+- **Out of scope:** Parent (P091)، جداسازی Developer (P097)، پیش‌بینی churn، کیفیت معلم، بازنویسی گزارش درآمد P063.
+- **شواهد:** `DirectorDashboardTests` (**5**)؛ FE build؛ suite **333 Passed**.
+
+**پرامپت:**
+```
+فاز: P096
+هدف: داشبورد Director: ظرفیت، حضور، وصول، churn ساده
+Scope: یک صفحه + API تجمیعی ترم؛ بدون پیش‌بینی و بدون گزارش معلم.
+Done criteria: یک صفحه.
+Out of scope: P091 / P097 / P079 / SFU.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P097 — پاکسازی نقش Developer از UI آموزشی؛ ابزار جدا
+- **Status کد:** Done
+- **Pri:** P1 · **Dep:** P085
+- **Scope:** `hasStaffAccess`/`hasDirectorAccess` دیگر Developer نیستند؛ سایدبار Developer فقط ابزار (فلگ، کیفیت جلسه)؛ `GET /api/Features` و `quality-samples` فقط Developer؛ داشبورد/حسابرسی/درآمد ترم فقط Director. Staff CRUD API برای break-glass باقی است و در nav نیست.
+- **Done criteria:** جداسازی سطح دسترسی.
+- **Out of scope:** Parent (P091)، پایلوت (P098)، حذف Developer از همهٔ Staff API، تغییر AdminRoles دامنه.
+- **شواهد:** `DeveloperAccessTests` (**1**)؛ `DeveloperUiTests` (**1**)؛ `smoke:developer`؛ FE build؛ suite **336 Passed**.
+
+**پرامپت:**
+```
+فاز: P097
+هدف: پاکسازی نقش Developer از UI آموزشی؛ ابزار جدا
+Scope: UI آموزشی بدون Developer + API گزارش Director جدا از ابزار سیستم.
+Done criteria: جداسازی سطح دسترسی.
+Out of scope: P091 / P098 / P079 / strip همهٔ Staff API.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P098 — پایلوت ۳ کلاس واقعی end-to-end (۹ قدم PRODUCT)
+- **Status کد:** Done (automated proxy)
+- **Pri:** P0 · **Dep:** P084 + P068 + P052
+- **Scope:** گزارش پایلوت `PILOT_P098.md` + `PilotP098Tests` برای ۳ کلاس روی مسیر ۹ قدمی PRODUCT §8 در TestServer؛ Join = hub `JoinRoom` (نه AV میدانی)؛ گواهی Attendance + داشبورد Director.
+- **Done criteria:** گزارش پایلوت.
+- **Out of scope:** Gate F / ادعای عمومی (P100)، bugfix freeze (P099)، Parent (P091)، P079، SFU، تیک چک‌لیست ROADMAP Gate F.
+- **شواهد:** `PilotP098Tests` (**2**)؛ `scripts/pilot-p098-verify.ps1`؛ suite **338 Passed**. جدول میدانی ۳ کلاس زنده در `PILOT_P098.md` عمداً ☐.
+
+**پرامپت:**
+```
+فاز: P098
+هدف: پایلوت ۳ کلاس واقعی end-to-end (۹ قدم PRODUCT)
+Scope: گزارش پایلوت + پروکسی automated سه کلاس؛ Join hub نه AV NAT.
+Done criteria: گزارش پایلوت.
+Out of scope: P099 / P100 / P091 / P079 / SFU.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P099 — رفع Sev-1/Sev-2 پایلوت + فریز فیچر
+- **Status کد:** Done (automated freeze)
+- **Pri:** P0 · **Dep:** P098
+- **Scope:** موجودی Sev مسیر ۹ قدمی؛ فیکس Sev-2 ایجاد کاربر Staff بدون رمز + حذف `sampleUsers`؛ فریز فیچر تا P100. Sev-1 کد = هیچ.
+- **Done criteria:** فقط bugfix.
+- **Out of scope:** Gate F (P100)، Parent (P091)، بستن P079، SFU، تیک ROADMAP Gate F، فیچر جدید.
+- **شواهد:** `FreezeP099Tests` (**3**)؛ `smoke:freeze`؛ `PilotP098Tests` رگرسیون؛ FE build؛ suite **341 Passed**.
+
+**پرامپت:**
+```
+فاز: P099
+هدف: رفع Sev-1/Sev-2 پایلوت + فریز فیچر
+Scope: موجودی Sev + فیکس ایجاد کاربر Staff؛ بدون فیچر جدید.
+Done criteria: فقط bugfix.
+Out of scope: P100 / P091 / P079 / SFU.
+Build loop: builds تا سبز.
+```
+
+---
+
+### P100 — Gate F / Public Ready (چک‌لیست؛ ادعای عمومی withheld)
+- **Status کد:** Done (checklist) — **public claim withheld**
+- **Pri:** P0 · **Dep:** P099
+- **Scope:** `GATE_F.md` برای معیارهای ROADMAP §8 (۹ قدم / Audit / Certificate / Backup / Sev-1)؛ شواهد کد سبز؛ جدول میدانی و تیک ROADMAP §8 عمداً باز؛ توکن `P100_PUBLIC_CLAIM_WITHHELD`.
+- **Done criteria:** چک‌لیست ۹ قدمی سبز (کد).
+- **Out of scope:** ادعای بازاریابی «سایت کامل»، تیک ROADMAP Gate F، Parent (P091)، بستن P079، SFU، فیچر جدید.
+- **شواهد:** `GateFTests` (**3**)؛ `scripts/gate-f-verify.ps1`؛ suite **344 Passed**.
+
+**پرامپت:**
+```
+فاز: P100
+هدف: Gate F / Public Ready
+Scope: چک‌لیست Gate F؛ اگر ۳ کلاس زنده تیک نشده ادعای عمومی نکن.
+Done criteria: چک‌لیست ۹ قدمی سبز.
+Out of scope: P091 / P079 / SFU / تیک دروغین ROADMAP.
+Build loop: builds تا سبز.
+```
+
+---
+
 ## 6) بعد از P050 (یادآوری کوتاه)
 
 - **P051–P052:** due-soon + Gate C — **Done**  
@@ -2361,8 +2560,18 @@ Build loop: builds تا سبز.
 - **P088:** verify page — **Done**
 - **P089:** i18n FA/EN — **Done**
 - **P090:** تاریخ شمسی Staff — **Done**
-- **P092:** Backup/restore ← بعدی (P1)
-- **P079:** occurrence binding (باز)
+- **P092:** Backup/restore — **Done**
+- **P093:** Rate limit auth/chat/upload — **Done**
+- **P094:** Accessibility پایه — **Done**
+- **P095:** Feature flags — **Done**
+- **P096:** داشبورد Director — **Done**
+- **P097:** جداسازی Developer از UI آموزشی — **Done**
+- **P098:** پایلوت ۳ کلاس (گزارش automated) — **Done**
+- **P099:** فریز فیچر + Sev پایلوت — **Done**
+- **P100:** Gate F چک‌لیست — **Done** (`P100_PUBLIC_CLAIM_WITHHELD`)
+- **P079:** occurrence binding — **Done**
+- **P091:** Parent portal (P2) ← بعدی اختیاری
+- **ops:** امضای میدانی ۳ کلاس + تیک ROADMAP Gate F ← شرط ادعای عمومی
 
 - تا Gate F: SFU/AI/marketplace/native همچنان ممنوع
 
@@ -2397,7 +2606,7 @@ Build loop: builds تا سبز.
 
 ## 8) خلاصه یک‌خطی
 
-W0–W4 Done + Gate A/B/C/D/E + P085–P090. **بعدی `P092`** (یا `P091` P2 / `P079` باز).
+W0–W5 کد تا P100 چک‌لیست Done. **`P100_PUBLIC_CLAIM_WITHHELD`**. بعدی = ops امضای ۳ کلاس زنده — یا `P091` / `P079`.
 
 ---
 
@@ -2405,6 +2614,34 @@ W0–W4 Done + Gate A/B/C/D/E + P085–P090. **بعدی `P092`** (یا `P091` P2
 
 | هدف | فرمان | نتیجه | تاریخ |
 |-----|--------|--------|-------|
+| Backend | `dotnet test --filter GateFTests` | **3 Passed** | 2026-08-16 (P100) |
+| Backend | `dotnet test` (full suite) | **344 Passed** | 2026-08-16 (P100) |
+| Docs | `GATE_F.md` | `P100_PUBLIC_CLAIM_WITHHELD` | 2026-08-16 (P100) |
+| Backend | `dotnet test --filter FreezeP099Tests` | **3 Passed** | 2026-08-16 (P099) |
+| Backend | `dotnet test` (full suite) | **341 Passed** | 2026-08-16 (P099) |
+| Frontend | `npm run smoke:freeze` | **P099_FREEZE_UI_OK** | 2026-08-16 (P099) |
+| Frontend | `npm run build` | **Succeeded** (users password, no sampleUsers) | 2026-08-16 (P099) |
+| Docs | `FREEZE_P099.md` | فریز + موجودی Sev | 2026-08-16 (P099) |
+| Backend | `dotnet test --filter PilotP098Tests` | **2 Passed** (3 کلاس × ۹ قدم) | 2026-08-16 (P098) |
+| Backend | `dotnet test` (full suite) | **338 Passed** | 2026-08-16 (P098) |
+| Docs | `PILOT_P098.md` | گزارش پایلوت + جدول میدانی ☐ | 2026-08-16 (P098) |
+| Backend | `dotnet test --filter DeveloperAccessTests` | **1 Passed** | 2026-08-16 (P097) |
+| Backend | `dotnet test --filter DeveloperUiTests` | **1 Passed** | 2026-08-16 (P097) |
+| Backend | `dotnet test` (full suite) | **336 Passed** | 2026-08-16 (P097) |
+| Frontend | `npm run smoke:developer` | **P097_DEVELOPER_UI_OK** | 2026-08-16 (P097) |
+| Frontend | `npm run build` | **Succeeded** (Developer tools nav) | 2026-08-16 (P097) |
+| Backend | `dotnet test --filter DirectorDashboardTests` | **5 Passed** | 2026-08-16 (P096) |
+| Backend | `dotnet test` (full suite) | **333 Passed** | 2026-08-16 (P096) |
+| Frontend | `npm run build` | **Succeeded** (`/dashboard/director`) | 2026-08-16 (P096) |
+| Backend | `dotnet test --filter FeatureFlag` | **6 Passed** | 2026-08-16 (P095) |
+| Backend | `dotnet test` (full suite) | **328 Passed** | 2026-08-16 (P095) |
+| Frontend | `npm run build` | **Succeeded** (`/dashboard/features`) | 2026-08-16 (P095) |
+| Backend | `dotnet test --filter A11yTests` | **1 Passed** | 2026-08-16 (P094) |
+| Backend | `dotnet test` (full suite) | **322 Passed** | 2026-08-16 (P094) |
+| Frontend | `npm run smoke:a11y` | **P094_A11Y_OK** | 2026-08-16 (P094) |
+| Frontend | `npm run build` | **Succeeded** (skip link / focus / labels) | 2026-08-16 (P094) |
+| Backend | `dotnet test` (full suite) | **321 Passed** | 2026-08-16 (P093) |
+| Backend | `dotnet test` (full suite) | **317 Passed** | 2026-08-16 (P092) |
 | Backend | `dotnet test --filter JalaliDateTests` | **1 Passed** | 2026-08-15 (P090) |
 | Backend | `dotnet test` (full suite) | **313 Passed** | 2026-08-15 (P090) |
 | Frontend | `npm run smoke:jalali` | **P090_JALALI_DATE_OK** | 2026-08-15 (P090) |
@@ -2594,5 +2831,5 @@ W0–W4 Done + Gate A/B/C/D/E + P085–P090. **بعدی `P092`** (یا `P091` P2
 **تفسیر درست:** compile سبز ≠ محصول سالم و ≠ ریسک‌ها اصلاح‌شده.  
 فقط یعنی می‌توانید فاز بعدی را روی شاخهٔ سالمِ کامپایل شروع کنید.
 
-**قدم بعدی Agent Mode:** **P092** Backup/restore — یا **P091** Parent (P2) / **P079** occurrence binding.
+**قدم بعدی:** ops امضای `PILOT_P098.md` (۳ کلاس واقعی) → تیک ROADMAP §8 Gate F — یا کد **P091** / **P079**. بدون تیک میدانی ادعای عمومی نکن.
 

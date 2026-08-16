@@ -1,6 +1,6 @@
 namespace LanguageInstitute.Application.Common.Settings;
 
-/// <summary>Institute billing policy. Full feature-flag UI is P095.</summary>
+/// <summary>Institute billing policy. Surfaced by P095 GET /api/Features (config is source of truth).</summary>
 public class BillingOptions
 {
     public const string SectionName = "Billing";

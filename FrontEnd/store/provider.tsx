@@ -15,8 +15,15 @@ export default function ReduxProvider({
     <Provider store={store}>
       <PersistGate
         loading={
-          <div className="flex min-h-screen items-center justify-center bg-[var(--color-surface)]">
-            <div className="h-12 w-12 animate-spin rounded-full border-2 border-[var(--color-teal)] border-t-transparent" />
+          <div
+            role="status"
+            aria-label="Loading"
+            className="flex min-h-screen items-center justify-center bg-[var(--color-surface)]"
+          >
+            <div
+              className="h-12 w-12 animate-spin rounded-full border-2 border-[var(--color-teal)] border-t-transparent"
+              aria-hidden
+            />
           </div>
         }
         persistor={persistor}

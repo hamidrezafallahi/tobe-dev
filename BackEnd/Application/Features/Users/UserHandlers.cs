@@ -69,6 +69,9 @@ public class CreateUserCommandHandler(
 {
     public async Task<ServiceResult<UserDto>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 8)
+            return ServiceResult<UserDto>.Failed("Password is required (minimum 8 characters).");
+
         var roleName = RoleNames.All.FirstOrDefault(r =>
             string.Equals(r, request.Role, StringComparison.OrdinalIgnoreCase));
         if (roleName is null)

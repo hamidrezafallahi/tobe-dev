@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import Button from "@components/atoms/Button";
 import LanguageSwitcher from "@components/molecules/LanguageSwitcher";
@@ -18,6 +19,7 @@ export default function NavBar() {
   const dispatch = useAppDispatch();
   const { t } = useI18n();
   const { isAuthenticated, role, user } = useAppSelector((s) => s.auth);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const publicLinks = [
     { href: "/", label: t("nav.home") },
@@ -27,10 +29,23 @@ export default function NavBar() {
     { href: "/verify", label: t("nav.verify") },
   ];
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
   async function logout() {
     await fetch("/auth/logout", { method: "POST", credentials: "include" });
     dispatch(clearSession());
     router.push("/login");
+  }
+
+  function linkClass(active: boolean) {
+    return cn(
+      "rounded-lg px-3 py-2 text-sm transition",
+      active
+        ? "bg-[var(--color-teal-soft)] text-[var(--color-teal-dark)]"
+        : "text-[var(--color-ink-muted)] hover:bg-black/5 hover:text-[var(--color-ink)]"
+    );
   }
 
   return (
@@ -48,12 +63,7 @@ export default function NavBar() {
             <Link
               key={link.href}
               href={link.href}
-              className={cn(
-                "rounded-lg px-3 py-2 text-sm transition",
-                pathname === link.href
-                  ? "bg-[var(--color-teal-soft)] text-[var(--color-teal-dark)]"
-                  : "text-[var(--color-ink-muted)] hover:bg-black/5 hover:text-[var(--color-ink)]"
-              )}
+              className={linkClass(pathname === link.href)}
             >
               {link.label}
             </Link>
@@ -61,12 +71,7 @@ export default function NavBar() {
           {isAuthenticated ? (
             <Link
               href="/dashboard"
-              className={cn(
-                "rounded-lg px-3 py-2 text-sm transition",
-                pathname.startsWith("/dashboard")
-                  ? "bg-[var(--color-teal-soft)] text-[var(--color-teal-dark)]"
-                  : "text-[var(--color-ink-muted)] hover:bg-black/5"
-              )}
+              className={linkClass(pathname.startsWith("/dashboard"))}
             >
               {t("nav.dashboard")}
             </Link>
@@ -74,7 +79,7 @@ export default function NavBar() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <LanguageSwitcher />
+          <LanguageSwitcher className="hidden sm:inline-flex" />
           {isAuthenticated ? (
             <>
               <NotificationBell />
@@ -82,17 +87,76 @@ export default function NavBar() {
                 {user?.fullName || role}
                 {hasStaffAccess(role) ? ` · ${t("nav.management")}` : ""}
               </span>
-              <Button variant="outline" size="sm" onClick={logout}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="hidden sm:inline-flex"
+                onClick={logout}
+              >
                 {t("nav.logout")}
               </Button>
             </>
           ) : (
-            <Button size="sm" onClick={() => router.push("/login")}>
+            <Button
+              size="sm"
+              className="hidden sm:inline-flex"
+              onClick={() => router.push("/login")}
+            >
               {t("nav.login")}
             </Button>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="md:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav"
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            Menu
+          </Button>
         </div>
       </div>
+
+      {menuOpen ? (
+        <div
+          id="mobile-nav"
+          className="border-t border-[var(--color-border)] bg-white px-4 py-3 md:hidden"
+        >
+          <nav className="flex flex-col gap-1">
+            {publicLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={linkClass(pathname === link.href)}
+              >
+                {link.label}
+              </Link>
+            ))}
+            {isAuthenticated ? (
+              <Link
+                href="/dashboard"
+                className={linkClass(pathname.startsWith("/dashboard"))}
+              >
+                {t("nav.dashboard")}
+              </Link>
+            ) : null}
+          </nav>
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--color-border)] pt-3">
+            <LanguageSwitcher />
+            {isAuthenticated ? (
+              <Button variant="outline" size="sm" onClick={logout}>
+                {t("nav.logout")}
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => router.push("/login")}>
+                {t("nav.login")}
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : null}
     </header>
   );
 }

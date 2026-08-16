@@ -23,7 +23,7 @@ public class SessionQualityTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task P078_Report_appears_on_quality_samples_for_director()
+    public async Task P078_Report_appears_on_quality_samples_for_developer()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacher = await LoginAsync("teacher@institute.local", "ChangeMe!123");
@@ -43,8 +43,10 @@ public class SessionQualityTests : IClassFixture<InstituteApiFactory>
             193L,
             48.2);
 
+        var developer = await LoginAsync("developer@institute.local", "ChangeMe!123");
+
         using var req = new HttpRequestMessage(HttpMethod.Get, "/api/LiveSessions/quality-samples?take=20");
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", director);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", developer);
         var res = await _client.SendAsync(req);
         res.EnsureSuccessStatusCode();
         var json = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
