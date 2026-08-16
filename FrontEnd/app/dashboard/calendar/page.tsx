@@ -69,8 +69,7 @@ export default function DashboardCalendarPage() {
     role === "Teacher" || hasStaffAccess(role);
   const canOpenSession =
     role === "Teacher" ||
-    role === "Director" ||
-    role === "Developer";
+    role === "Director";
 
   const { fromUtc, toUtc } = useMemo(() => windowParams(), []);
   const occUrl = `Occurrences/mine?fromUtc=${encodeURIComponent(fromUtc)}&toUtc=${encodeURIComponent(toUtc)}`;
@@ -147,8 +146,16 @@ export default function DashboardCalendarPage() {
           ? `${created} جلسهٔ جدید ساخته شد.`
           : "تقویم به‌روز است (جلسهٔ جدیدی اضافه نشد)."
       );
-    } catch {
-      setMessage("تولید جلسات ناموفق بود.");
+    } catch (err: unknown) {
+      const detail =
+        err && typeof err === "object" && "data" in err
+          ? String((err as { data?: { error?: string } }).data?.error ?? "")
+          : "";
+      setMessage(
+        detail
+          ? `تولید جلسات ناموفق بود: ${detail}`
+          : "تولید جلسات ناموفق بود. ابتدا برای کلاس در Schedules برنامهٔ هفتگی بسازید."
+      );
     } finally {
       setBusyKey(null);
     }
