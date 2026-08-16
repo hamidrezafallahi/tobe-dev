@@ -143,14 +143,15 @@ export function useWebRtcMesh({
 }: UseWebRtcMeshOptions) {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remotes, setRemotes] = useState<RemotePeer[]>([]);
-  const [micOn, setMicOn] = useState(true);
-  const [camOn, setCamOn] = useState(true);
+  const [micOn, setMicOn] = useState(false);
+  const [camOn, setCamOn] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [audioSinkId, setAudioSinkId] = useState<string | null>(null);
   const [speakerHint, setSpeakerHint] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [usingSimulatedMedia, setUsingSimulatedMedia] = useState(false);
   const speakerOnRef = useRef(true);
+  const usingSimulatedMediaRef = useRef(false);
 
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const makingOfferRef = useRef<Map<string, boolean>>(new Map());
@@ -444,9 +445,44 @@ export function useWebRtcMesh({
     }
   }, []);
 
-  const startLocalMedia = useCallback(async () => {
+  function streamHasLiveTracks(stream: MediaStream | null | undefined): boolean {
+  return Boolean(stream?.getTracks().some((t) => t.readyState === "live"));
+}
+
+async function acquireUserMediaWithBusyRetry(
+  constraintsList: MediaStreamConstraints[]
+): Promise<{ stream: MediaStream | null; lastError: unknown }> {
+  let lastError: unknown = null;
+  const busyRetries = 3;
+
+  for (let attempt = 0; attempt < busyRetries; attempt += 1) {
+    for (const constraints of constraintsList) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        return { stream, lastError: null };
+      } catch (err) {
+        lastError = err;
+        const name = errorName(err);
+        if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+          return { stream: null, lastError: err };
+        }
+      }
+    }
+
+    const name = errorName(lastError);
+    if (name !== "NotReadableError" && name !== "AbortError") {
+      break;
+    }
+    if (attempt < busyRetries - 1) {
+      await new Promise((r) => window.setTimeout(r, 400 * (attempt + 1)));
+    }
+  }
+
+  return { stream: null, lastError };
+}
+
+const startLocalMedia = useCallback(async (seeded?: MediaStream | null) => {
     setMediaError(null);
-    setUsingSimulatedMedia(false);
 
     const attempts: MediaStreamConstraints[] = [
       mediaConstraints(),
@@ -463,66 +499,48 @@ export function useWebRtcMesh({
     ];
 
     let stream: MediaStream | null = null;
-    let lastError: unknown = null;
-    let simulated = false;
 
-    for (const constraints of attempts) {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia(constraints);
-        break;
-      } catch (err) {
-        lastError = err;
+    // Prefer an already-held live stream (preflight or prior acquire) so this
+    // tab keeps hold of devices; browsers cannot steal from other apps.
+    if (streamHasLiveTracks(seeded)) {
+      stream = seeded!;
+      usingSimulatedMediaRef.current = false;
+      setUsingSimulatedMedia(false);
+    } else if (
+      streamHasLiveTracks(localStreamRef.current) &&
+      !usingSimulatedMediaRef.current
+    ) {
+      stream = localStreamRef.current;
+    } else {
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((t) => t.stop());
+        localStreamRef.current = null;
+        setLocalStream(null);
       }
+      usingSimulatedMediaRef.current = false;
+      setUsingSimulatedMedia(false);
+      const acquired = await acquireUserMediaWithBusyRetry(attempts);
+      stream = acquired.stream;
     }
 
     if (!stream) {
-      const name = errorName(lastError);
-      // Localhost still shows a permission prompt when a device exists.
-      // NotFoundError = OS has no cam/mic → simulate tracks so class still works.
-      if (
-        name === "NotFoundError" ||
-        name === "DevicesNotFoundError" ||
-        name === "NotReadableError" ||
-        !lastError
-      ) {
-        stream = createSimulatedMediaStream("شما");
-        simulated = true;
-        setUsingSimulatedMedia(true);
-        setMediaError(
-          "دستگاه واقعی پیدا نشد؛ از دوربین/میک شبیه‌سازی‌شده استفاده می‌شود. لوکال بودن مانع پرمیشن نیست — سخت‌افزار/درایور ویندوز را چک کنید."
-        );
-      } else if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-        setMediaError(
-          "مجوز دوربین/میکروفون رد شد. روی قفل کنار آدرس مرورگر اجازه دهید و دوباره تلاش کنید."
-        );
-        setMicOn(false);
-        setCamOn(false);
-        return null;
-      } else {
-        setMediaError(
-          "دسترسی به دوربین/میکروفون ممکن نشد. مجوز مرورگر و اتصال دستگاه را بررسی کنید."
-        );
-        setMicOn(false);
-        setCamOn(false);
-        return null;
-      }
+      // Soft-fail every getUserMedia failure: class still opens with simulated A/V.
+      // Never surface NotFound / NotReadable / permission errors to the user.
+      stream = createSimulatedMediaStream("شما");
+      usingSimulatedMediaRef.current = true;
+      setUsingSimulatedMedia(true);
+      setMediaError(null);
     }
 
-    const hasAudio = stream.getAudioTracks().length > 0;
-    const hasVideo = stream.getVideoTracks().length > 0;
+    // Join muted/camera-off by default; user turns devices on explicitly.
     stream.getAudioTracks().forEach((t) => {
-      t.enabled = true;
+      t.enabled = false;
     });
     stream.getVideoTracks().forEach((t) => {
-      t.enabled = true;
+      t.enabled = false;
     });
-    setMicOn(hasAudio);
-    setCamOn(hasVideo);
-    if (!hasVideo && !simulated) {
-      setMediaError(
-        "میکروفون وصل شد؛ دوربین در دسترس نیست. می‌توانید فقط با صدا در کلاس بمانید."
-      );
-    }
+    setMicOn(false);
+    setCamOn(false);
     setLocalStream(stream);
     localStreamRef.current = stream;
 
