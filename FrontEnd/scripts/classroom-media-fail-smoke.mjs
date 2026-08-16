@@ -1,4 +1,6 @@
 /**
+ * CI deploy trigger: keep FrontEnd path dirty for Actions filter.
+ *
  * Guarantees the classroom never shows the device-busy / not-found error UI.
  * Forces getUserMedia failures (NotReadableError + NotFoundError) and asserts
  * banned copy is absent while the user still reaches the live classroom shell.
