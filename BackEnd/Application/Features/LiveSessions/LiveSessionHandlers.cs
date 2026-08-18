@@ -274,10 +274,13 @@ public class SetParticipantMediaCommandHandler(IAppDbContext db)
 {
     public async Task<ServiceResult<LiveSessionParticipantDto>> Handle(SetParticipantMediaCommand request, CancellationToken cancellationToken)
     {
-        var session = await db.LiveSessions.FirstOrDefaultAsync(s => s.Id == request.SessionId, cancellationToken);
+        var session = await db.LiveSessions
+            .Include(s => s.Class)
+            .FirstOrDefaultAsync(s => s.Id == request.SessionId, cancellationToken);
         if (session is null)
             return ServiceResult<LiveSessionParticipantDto>.Failed("Session not found.");
-        if (session.TeacherUserId != request.TeacherUserId)
+        if (session.TeacherUserId != request.TeacherUserId
+            && session.Class?.TeacherUserId != request.TeacherUserId)
             return ServiceResult<LiveSessionParticipantDto>.Failed("Only the teacher can change media permissions.");
 
         var participant = await db.LiveSessionParticipants

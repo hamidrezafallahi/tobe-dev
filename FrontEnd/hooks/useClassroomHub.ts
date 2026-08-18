@@ -43,6 +43,7 @@ export type RoomState = {
   teacherUserId: number;
   selfConnectionId: string;
   selfUserId: number;
+  selfIsTeacher?: boolean;
   selfHasAudio?: boolean;
   selfHasVideo?: boolean;
   selfRequestedAudio?: boolean;
@@ -806,6 +807,9 @@ function normalizeRoomState(raw: RoomState): RoomState {
       pick(record, "selfConnectionId", "SelfConnectionId") ?? raw.selfConnectionId ?? ""
     ),
     selfUserId: asNumber(pick(record, "selfUserId", "SelfUserId") ?? raw.selfUserId),
+    selfIsTeacher: asBool(
+      pick(record, "selfIsTeacher", "SelfIsTeacher") ?? raw.selfIsTeacher
+    ),
     selfHasAudio: asBool(pick(record, "selfHasAudio", "SelfHasAudio") ?? raw.selfHasAudio),
     selfHasVideo: asBool(pick(record, "selfHasVideo", "SelfHasVideo") ?? raw.selfHasVideo),
     selfRequestedAudio: asBool(

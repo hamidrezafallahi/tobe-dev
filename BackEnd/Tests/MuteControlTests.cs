@@ -232,10 +232,14 @@ public class MuteControlTests : IClassFixture<InstituteApiFactory>
         var teacherRoom = await teacherState.Task.WaitAsync(TimeSpan.FromSeconds(8));
         Assert.True(teacherRoom.GetProperty("selfHasAudio").GetBoolean());
         Assert.True(teacherRoom.GetProperty("selfHasVideo").GetBoolean());
+        Assert.True(teacherRoom.GetProperty("selfIsTeacher").GetBoolean());
+        Assert.Equal(teacherId, teacherRoom.GetProperty("selfUserId").GetInt32());
+        Assert.Equal(teacherId, teacherRoom.GetProperty("teacherUserId").GetInt32());
 
         var studentRoom = await studentState.Task.WaitAsync(TimeSpan.FromSeconds(8));
         Assert.False(studentRoom.GetProperty("selfHasAudio").GetBoolean());
         Assert.False(studentRoom.GetProperty("selfHasVideo").GetBoolean());
+        Assert.False(studentRoom.GetProperty("selfIsTeacher").GetBoolean());
 
         await studentHub.InvokeAsync("RequestMedia", true, true);
         var req = await requested.Task.WaitAsync(TimeSpan.FromSeconds(8));

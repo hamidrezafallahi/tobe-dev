@@ -34,6 +34,7 @@ public class ClassroomHub(
 
         var session = await db.LiveSessions
             .Include(s => s.Participants)
+            .Include(s => s.Class)
             .FirstOrDefaultAsync(s => s.Id == sessionId);
 
         if (session is null || session.Status != LiveSessionStatus.Open)
@@ -911,6 +912,8 @@ public class ClassroomHub(
             session.TeacherUserId,
             selfConnectionId,
             selfUserId = userId,
+            selfIsTeacher = userId == session.TeacherUserId
+                || session.Class?.TeacherUserId == userId,
             selfHasAudio = selfMedia.HasAudio,
             selfHasVideo = selfMedia.HasVideo,
             selfRequestedAudio = selfPending?.Audio == true,
@@ -950,9 +953,11 @@ public class ClassroomHub(
 
     private async Task EnsureTeacherAsync(int sessionId, int userId)
     {
-        var session = await db.LiveSessions.FirstOrDefaultAsync(s => s.Id == sessionId)
+        var session = await db.LiveSessions
+            .Include(s => s.Class)
+            .FirstOrDefaultAsync(s => s.Id == sessionId)
             ?? throw new HubException("Session not found.");
-        if (session.TeacherUserId != userId)
+        if (session.TeacherUserId != userId && session.Class?.TeacherUserId != userId)
             throw new HubException("Teacher only.");
     }
 

@@ -1,10 +1,42 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-
-import Button from "@components/atoms/Button";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Point = { x: number; y: number };
+
+function BoardToolButton({
+  children,
+  active,
+  disabled,
+  onClick,
+  title,
+  testId,
+}: {
+  children: ReactNode;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  title?: string;
+  testId: string;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      title={title}
+      aria-label={typeof children === "string" ? children : title}
+      disabled={disabled}
+      onClick={onClick}
+      className={`min-h-9 rounded-lg px-3 py-1.5 text-sm font-medium ${
+        active
+          ? "bg-teal-500 text-slate-950"
+          : "border border-white/30 bg-white/15 text-white hover:bg-white/25"
+      } disabled:cursor-not-allowed disabled:opacity-40`}
+    >
+      {children}
+    </button>
+  );
+}
 
 export type WhiteboardOp = {
   type?: string;
@@ -41,6 +73,7 @@ export default function Whiteboard({
   const activeStrokeId = useRef<string | null>(null);
   const [mode, setMode] = useState<"draw" | "text">("draw");
   const [notes, setNotes] = useState("");
+  const [strokeCount, setStrokeCount] = useState(0);
 
   useEffect(() => {
     notesRef.current = notes;
@@ -78,6 +111,7 @@ export default function Whiteboard({
       ctx?.clearRect(0, 0, canvas.width, canvas.height);
     }
     strokesRef.current = [];
+    setStrokeCount(0);
     setNotes("");
   }
 
@@ -104,6 +138,7 @@ export default function Whiteboard({
       strokesRef.current = (op.strokes ?? []).filter(
         (stroke) => stroke.from && stroke.to
       );
+      setStrokeCount(strokesRef.current.length);
       for (const stroke of op.strokes ?? []) {
         if (stroke.from && stroke.to) drawStroke(stroke.from, stroke.to);
         if (typeof stroke.seq === "number")
@@ -119,6 +154,7 @@ export default function Whiteboard({
 
     if (op.type === "stroke" && op.from && op.to) {
       strokesRef.current = [...strokesRef.current, op];
+      setStrokeCount(strokesRef.current.length);
       drawStroke(op.from, op.to);
       return;
     }
@@ -153,6 +189,7 @@ export default function Whiteboard({
       strokeId: activeStrokeId.current ?? undefined,
     };
     strokesRef.current = [...strokesRef.current, stroke];
+    setStrokeCount(strokesRef.current.length);
     drawStroke(from, to);
     onBroadcast(JSON.stringify(stroke));
   }
@@ -172,6 +209,7 @@ export default function Whiteboard({
       ? strokesRef.current.filter((stroke) => stroke.strokeId !== lastStrokeId)
       : strokesRef.current.slice(0, -1);
     strokesRef.current = nextStrokes;
+    setStrokeCount(nextStrokes.length);
     redrawBoard(nextStrokes);
     broadcastSnapshot(nextStrokes);
   }
@@ -197,41 +235,39 @@ export default function Whiteboard({
     <div className="flex h-full min-h-[280px] flex-col rounded-xl border border-white/10 bg-[#0f1b28]">
       <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
         <span className="text-sm font-medium text-white">وایت‌بورد</span>
-        <div className="flex gap-1">
-          <Button
-            size="sm"
-            variant={mode === "draw" ? "primary" : "outline"}
-            onClick={() => setMode("draw")}
+        <div className="flex flex-wrap gap-1">
+          <BoardToolButton
+            testId="wb-draw"
+            active={mode === "draw"}
             disabled={!canEdit}
+            onClick={() => setMode("draw")}
           >
             رسم
-          </Button>
-          <Button
-            size="sm"
-            variant={mode === "text" ? "primary" : "outline"}
-            onClick={() => setMode("text")}
+          </BoardToolButton>
+          <BoardToolButton
+            testId="wb-text"
+            active={mode === "text"}
             disabled={!canEdit}
+            onClick={() => setMode("text")}
           >
             متن
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={undoLastStroke}
-            disabled={!canEdit || strokesRef.current.length === 0}
+          </BoardToolButton>
+          <BoardToolButton
+            testId="wb-undo"
+            disabled={!canEdit || strokeCount === 0}
             title="Undo آخرین رسم (Ctrl+Z)"
+            onClick={undoLastStroke}
           >
             Undo
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={clearBoard}
+          </BoardToolButton>
+          <BoardToolButton
+            testId="wb-clear"
             disabled={!canClear}
             title={canClear ? "پاک کردن برای همه" : "فقط معلم می‌تواند پاک کند"}
+            onClick={clearBoard}
           >
             پاک
-          </Button>
+          </BoardToolButton>
         </div>
       </div>
       {/* Keep both mounted so remote strokes/text are not lost when switching mode. */}
@@ -242,6 +278,7 @@ export default function Whiteboard({
         className={`h-full w-full touch-none bg-[#081018] ${
           mode === "draw" ? "" : "hidden"
         }`}
+        data-testid="wb-canvas"
         onPointerDown={(e) => {
           if (!canEdit) return;
           drawing.current = true;
