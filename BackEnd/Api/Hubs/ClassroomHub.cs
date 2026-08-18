@@ -95,10 +95,14 @@ public class ClassroomHub(
 
         if (userId == session.TeacherUserId)
         {
-            var teacherRow = session.Participants
-                .FirstOrDefault(p => p.UserId == userId && p.LeftAt == null);
+            var teacherRow = await db.LiveSessionParticipants
+                .FirstOrDefaultAsync(p =>
+                    p.LiveSessionId == sessionId
+                    && p.UserId == userId
+                    && p.LeftAt == null);
             teacherRow?.SetMediaPermission(true, true, userId);
-            await db.SaveChangesAsync();
+            if (teacherRow is not null)
+                await db.SaveChangesAsync();
         }
 
         var selfConn = Connections[Context.ConnectionId];
@@ -824,15 +828,9 @@ public class ClassroomHub(
             ? selfConn.BreakoutGroup
             : null;
 
-        var presentRows = session.Participants
-            .Where(p => p.LeftAt == null)
-            .ToList();
-        if (presentRows.Count == 0)
-        {
-            presentRows = await db.LiveSessionParticipants
-                .Where(p => p.LiveSessionId == session.Id && p.LeftAt == null)
-                .ToListAsync();
-        }
+        var presentRows = await db.LiveSessionParticipants
+            .Where(p => p.LiveSessionId == session.Id && p.LeftAt == null)
+            .ToListAsync();
 
         var handByUser = presentRows.ToDictionary(p => p.UserId, p => p.IsHandRaised);
         var mediaByUser = presentRows.ToDictionary(

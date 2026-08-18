@@ -284,14 +284,15 @@ export function useClassroomHub({
       );
 
       connection.on("RoomState", (state: RoomState) => {
-        setRoomState(state);
+        const normalized = normalizeRoomState(state);
+        setRoomState(normalized);
         const map: Record<number, boolean> = {};
-        if (state.selfHandRaised) map[state.selfUserId] = true;
-        for (const peer of state.peers ?? []) {
+        if (normalized.selfHandRaised) map[normalized.selfUserId] = true;
+        for (const peer of normalized.peers ?? []) {
           if (peer.handRaised) map[peer.userId] = true;
         }
         setHandRaisedByUserId(map);
-        onRoomStateRef.current?.(state);
+        onRoomStateRef.current?.(normalized);
       });
 
       connection.on(
@@ -757,6 +758,63 @@ export function useClassroomHub({
     startRecording,
     stopRecording,
     leaveRoom,
+  };
+}
+
+function asNumber(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function asBool(value: unknown): boolean {
+  return value === true;
+}
+
+function pick(raw: Record<string, unknown>, ...keys: string[]): unknown {
+  for (const key of keys) {
+    if (raw[key] !== undefined && raw[key] !== null) return raw[key];
+  }
+  return undefined;
+}
+
+function normalizePeer(raw: Record<string, unknown>): RoomPeer {
+  return {
+    connectionId: String(pick(raw, "connectionId", "ConnectionId") ?? ""),
+    userId: asNumber(pick(raw, "userId", "UserId")),
+    fullName: String(pick(raw, "fullName", "FullName") ?? ""),
+    handRaised: asBool(pick(raw, "handRaised", "HandRaised")),
+    breakoutGroup: (pick(raw, "breakoutGroup", "BreakoutGroup") as
+      | number
+      | null
+      | undefined) ?? null,
+    hasAudio: asBool(pick(raw, "hasAudio", "HasAudio")),
+    hasVideo: asBool(pick(raw, "hasVideo", "HasVideo")),
+    requestedAudio: asBool(pick(raw, "requestedAudio", "RequestedAudio")),
+    requestedVideo: asBool(pick(raw, "requestedVideo", "RequestedVideo")),
+  };
+}
+
+function normalizeRoomState(raw: RoomState): RoomState {
+  const record = raw as RoomState & Record<string, unknown>;
+  const peersIn = (pick(record, "peers", "Peers") as Record<string, unknown>[] | undefined) ?? [];
+  return {
+    ...raw,
+    sessionId: asNumber(pick(record, "sessionId", "SessionId") ?? raw.sessionId),
+    roomCode: String(pick(record, "roomCode", "RoomCode") ?? raw.roomCode ?? ""),
+    teacherUserId: asNumber(pick(record, "teacherUserId", "TeacherUserId") ?? raw.teacherUserId),
+    selfConnectionId: String(
+      pick(record, "selfConnectionId", "SelfConnectionId") ?? raw.selfConnectionId ?? ""
+    ),
+    selfUserId: asNumber(pick(record, "selfUserId", "SelfUserId") ?? raw.selfUserId),
+    selfHasAudio: asBool(pick(record, "selfHasAudio", "SelfHasAudio") ?? raw.selfHasAudio),
+    selfHasVideo: asBool(pick(record, "selfHasVideo", "SelfHasVideo") ?? raw.selfHasVideo),
+    selfRequestedAudio: asBool(
+      pick(record, "selfRequestedAudio", "SelfRequestedAudio") ?? raw.selfRequestedAudio
+    ),
+    selfRequestedVideo: asBool(
+      pick(record, "selfRequestedVideo", "SelfRequestedVideo") ?? raw.selfRequestedVideo
+    ),
+    peers: peersIn.map((peer) => normalizePeer(peer)),
   };
 }
 
