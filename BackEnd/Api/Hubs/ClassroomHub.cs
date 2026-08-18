@@ -24,6 +24,8 @@ public class ClassroomHub(
     private static readonly ConcurrentDictionary<string, SharedLibraryState> SharedLibraries = new();
     /// <summary>P080 — in-memory breakout (2 groups) per RoomCode.</summary>
     private static readonly ConcurrentDictionary<string, BreakoutRoomState> Breakouts = new();
+    /// <summary>Pending student AV requests, keyed by "{roomCode}:{userId}".</summary>
+    private static readonly ConcurrentDictionary<string, MediaRequest> MediaRequests = new();
 
     public async Task JoinRoom(int sessionId)
     {
@@ -91,6 +93,14 @@ public class ClassroomHub(
 
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(roomCode));
 
+        if (userId == session.TeacherUserId)
+        {
+            var teacherRow = session.Participants
+                .FirstOrDefault(p => p.UserId == userId && p.LeftAt == null);
+            teacherRow?.SetMediaPermission(true, true, userId);
+            await db.SaveChangesAsync();
+        }
+
         var selfConn = Connections[Context.ConnectionId];
         Breakouts.TryGetValue(roomCode, out var activeBo);
         var joinRecipients = Connections
@@ -138,6 +148,7 @@ public class ClassroomHub(
 
         if (conn.IsAdmitted)
         {
+            ClearMediaRequestIfUserGone(conn.RoomCode, conn.UserId);
             await Clients.OthersInGroup(GroupName(conn.RoomCode)).SendAsync(
                 "UserLeft",
                 new { userId = conn.UserId, connectionId = Context.ConnectionId });
@@ -431,6 +442,35 @@ public class ClassroomHub(
         });
     }
 
+    public async Task RequestMedia(bool audio, bool video)
+    {
+        var conn = RequireAdmitted();
+        var session = await db.LiveSessions.FirstOrDefaultAsync(s => s.Id == conn.SessionId)
+            ?? throw new HubException("Session not found.");
+        if (conn.UserId == session.TeacherUserId)
+            return;
+
+        if (!audio && !video)
+        {
+            ClearMediaRequest(conn.RoomCode, conn.UserId);
+            await Clients.Group(GroupName(conn.RoomCode)).SendAsync("MediaPermissionRequested", new
+            {
+                userId = conn.UserId,
+                audio = false,
+                video = false
+            });
+            return;
+        }
+
+        MediaRequests[MediaRequestKey(conn.RoomCode, conn.UserId)] = new MediaRequest(audio, video);
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("MediaPermissionRequested", new
+        {
+            userId = conn.UserId,
+            audio,
+            video
+        });
+    }
+
     public async Task SetMediaPermission(int userId, bool audio, bool video)
     {
         var conn = RequireAdmitted();
@@ -440,6 +480,8 @@ public class ClassroomHub(
             conn.SessionId, conn.UserId, userId, audio, video));
         if (!result.IsSuccess)
             throw new HubException(result.Error ?? "Failed to set media permission.");
+
+        ClearMediaRequest(conn.RoomCode, userId);
 
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("MediaPermissionChanged", new
         {
@@ -464,6 +506,7 @@ public class ClassroomHub(
         foreach (var p in participants)
         {
             p.SetMediaPermission(false, p.HasVideo, conn.UserId);
+            ClearMediaRequest(conn.RoomCode, p.UserId);
             await Clients.Group(GroupName(conn.RoomCode)).SendAsync("MediaPermissionChanged", new
             {
                 userId = p.UserId,
@@ -694,6 +737,7 @@ public class ClassroomHub(
                 conn.SessionId, conn.UserId, Context.ConnectionId);
             if (conn.IsAdmitted)
             {
+                ClearMediaRequestIfUserGone(conn.RoomCode, conn.UserId);
                 await Clients.OthersInGroup(GroupName(conn.RoomCode)).SendAsync(
                     "UserLeft",
                     new { userId = conn.UserId, connectionId = Context.ConnectionId });
@@ -780,9 +824,20 @@ public class ClassroomHub(
             ? selfConn.BreakoutGroup
             : null;
 
-        var handByUser = session.Participants
+        var presentRows = session.Participants
             .Where(p => p.LeftAt == null)
-            .ToDictionary(p => p.UserId, p => p.IsHandRaised);
+            .ToList();
+        if (presentRows.Count == 0)
+        {
+            presentRows = await db.LiveSessionParticipants
+                .Where(p => p.LiveSessionId == session.Id && p.LeftAt == null)
+                .ToListAsync();
+        }
+
+        var handByUser = presentRows.ToDictionary(p => p.UserId, p => p.IsHandRaised);
+        var mediaByUser = presentRows.ToDictionary(
+            p => p.UserId,
+            p => (p.HasAudio, p.HasVideo));
 
         var admittedPeers = Connections
             .Where(kv => kv.Value.RoomCode == roomCode
@@ -808,13 +863,19 @@ public class ClassroomHub(
                 {
                     var name = users.FirstOrDefault(u => u.Id == kv.Value.UserId)?.FullName
                                ?? $"User {kv.Value.UserId}";
+                    mediaByUser.TryGetValue(kv.Value.UserId, out var media);
+                    var pending = GetMediaRequest(roomCode, kv.Value.UserId);
                     return (object)new
                     {
                         connectionId = kv.Key,
                         userId = kv.Value.UserId,
                         fullName = name,
                         handRaised = handByUser.GetValueOrDefault(kv.Value.UserId),
-                        breakoutGroup = kv.Value.BreakoutGroup
+                        breakoutGroup = kv.Value.BreakoutGroup,
+                        hasAudio = media.HasAudio,
+                        hasVideo = media.HasVideo,
+                        requestedAudio = pending?.Audio == true,
+                        requestedVideo = pending?.Video == true
                     };
                 })
                 .ToList()
@@ -842,6 +903,8 @@ public class ClassroomHub(
 
         var allAdmittedCount = Connections.Count(kv =>
             kv.Value.RoomCode == roomCode && kv.Value.IsAdmitted);
+        mediaByUser.TryGetValue(userId, out var selfMedia);
+        var selfPending = GetMediaRequest(roomCode, userId);
 
         return new
         {
@@ -850,6 +913,10 @@ public class ClassroomHub(
             session.TeacherUserId,
             selfConnectionId,
             selfUserId = userId,
+            selfHasAudio = selfMedia.HasAudio,
+            selfHasVideo = selfMedia.HasVideo,
+            selfRequestedAudio = selfPending?.Audio == true,
+            selfRequestedVideo = selfPending?.Video == true,
             peers,
             maxParticipants = session.MaxParticipants,
             participantCount = allAdmittedCount,
@@ -900,6 +967,36 @@ public class ClassroomHub(
             Whiteboards.TryRemove(roomCode, out _);
             SharedLibraries.TryRemove(roomCode, out _);
             Breakouts.TryRemove(roomCode, out _);
+            ClearRoomMediaRequests(roomCode);
+        }
+    }
+
+    private static string MediaRequestKey(string roomCode, int userId)
+        => $"{roomCode}:{userId}";
+
+    private static MediaRequest? GetMediaRequest(string roomCode, int userId)
+        => MediaRequests.TryGetValue(MediaRequestKey(roomCode, userId), out var request)
+            ? request
+            : null;
+
+    private static void ClearMediaRequest(string roomCode, int userId)
+        => MediaRequests.TryRemove(MediaRequestKey(roomCode, userId), out _);
+
+    private static void ClearMediaRequestIfUserGone(string roomCode, int userId)
+    {
+        var stillPresent = Connections.Any(kv =>
+            kv.Value.RoomCode == roomCode && kv.Value.UserId == userId && kv.Value.IsAdmitted);
+        if (!stillPresent)
+            ClearMediaRequest(roomCode, userId);
+    }
+
+    private static void ClearRoomMediaRequests(string roomCode)
+    {
+        var prefix = roomCode + ":";
+        foreach (var key in MediaRequests.Keys)
+        {
+            if (key.StartsWith(prefix, StringComparison.Ordinal))
+                MediaRequests.TryRemove(key, out _);
         }
     }
 
@@ -1002,6 +1099,8 @@ public class ClassroomHub(
         string RoomCode,
         bool IsAdmitted,
         int? BreakoutGroup = null);
+
+    private sealed record MediaRequest(bool Audio, bool Video);
 
     /// <summary>P080 — two student groups; teacher stays ungrouped (sees all).</summary>
     private sealed class BreakoutRoomState

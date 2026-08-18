@@ -25,6 +25,10 @@ export type RoomPeer = {
   fullName: string;
   handRaised?: boolean;
   breakoutGroup?: number | null;
+  hasAudio?: boolean;
+  hasVideo?: boolean;
+  requestedAudio?: boolean;
+  requestedVideo?: boolean;
 };
 
 export type WaitingParticipant = {
@@ -39,6 +43,10 @@ export type RoomState = {
   teacherUserId: number;
   selfConnectionId: string;
   selfUserId: number;
+  selfHasAudio?: boolean;
+  selfHasVideo?: boolean;
+  selfRequestedAudio?: boolean;
+  selfRequestedVideo?: boolean;
   peers: RoomPeer[];
   maxParticipants: number;
   participantCount: number;
@@ -83,6 +91,7 @@ type UseClassroomHubOptions = {
   onPeerLeft?: (connectionId: string, userId?: number) => void;
   onRoomState?: (state: RoomState) => void;
   onMediaPermissionChanged?: (userId: number, hasAudio: boolean, hasVideo: boolean) => void;
+  onMediaPermissionRequested?: (userId: number, audio: boolean, video: boolean) => void;
   onKicked?: () => void;
   onJoinDenied?: () => void;
 };
@@ -102,6 +111,7 @@ export function useClassroomHub({
   onPeerLeft,
   onRoomState,
   onMediaPermissionChanged,
+  onMediaPermissionRequested,
   onKicked,
   onJoinDenied,
 }: UseClassroomHubOptions) {
@@ -119,6 +129,7 @@ export function useClassroomHub({
   const onPeerLeftRef = useRef(onPeerLeft);
   const onRoomStateRef = useRef(onRoomState);
   const onMediaPermissionChangedRef = useRef(onMediaPermissionChanged);
+  const onMediaPermissionRequestedRef = useRef(onMediaPermissionRequested);
   const onKickedRef = useRef(onKicked);
   const onJoinDeniedRef = useRef(onJoinDenied);
 
@@ -137,6 +148,9 @@ export function useClassroomHub({
   useEffect(() => {
     onMediaPermissionChangedRef.current = onMediaPermissionChanged;
   }, [onMediaPermissionChanged]);
+  useEffect(() => {
+    onMediaPermissionRequestedRef.current = onMediaPermissionRequested;
+  }, [onMediaPermissionRequested]);
   useEffect(() => {
     onKickedRef.current = onKicked;
   }, [onKicked]);
@@ -328,10 +342,73 @@ export function useClassroomHub({
       connection.on(
         "MediaPermissionChanged",
         (payload: { userId: number; hasAudio: boolean; hasVideo: boolean }) => {
+          setRoomState((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              selfHasAudio:
+                prev.selfUserId === payload.userId
+                  ? payload.hasAudio
+                  : prev.selfHasAudio,
+              selfHasVideo:
+                prev.selfUserId === payload.userId
+                  ? payload.hasVideo
+                  : prev.selfHasVideo,
+              selfRequestedAudio:
+                prev.selfUserId === payload.userId ? false : prev.selfRequestedAudio,
+              selfRequestedVideo:
+                prev.selfUserId === payload.userId ? false : prev.selfRequestedVideo,
+              peers: prev.peers.map((p) =>
+                p.userId === payload.userId
+                  ? {
+                      ...p,
+                      hasAudio: payload.hasAudio,
+                      hasVideo: payload.hasVideo,
+                      requestedAudio: false,
+                      requestedVideo: false,
+                    }
+                  : p
+              ),
+            };
+          });
           onMediaPermissionChangedRef.current?.(
             payload.userId,
             payload.hasAudio,
             payload.hasVideo
+          );
+        }
+      );
+
+      connection.on(
+        "MediaPermissionRequested",
+        (payload: { userId: number; audio: boolean; video: boolean }) => {
+          setRoomState((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              selfRequestedAudio:
+                prev.selfUserId === payload.userId
+                  ? payload.audio
+                  : prev.selfRequestedAudio,
+              selfRequestedVideo:
+                prev.selfUserId === payload.userId
+                  ? payload.video
+                  : prev.selfRequestedVideo,
+              peers: prev.peers.map((p) =>
+                p.userId === payload.userId
+                  ? {
+                      ...p,
+                      requestedAudio: payload.audio,
+                      requestedVideo: payload.video,
+                    }
+                  : p
+              ),
+            };
+          });
+          onMediaPermissionRequestedRef.current?.(
+            payload.userId,
+            payload.audio,
+            payload.video
           );
         }
       );
@@ -578,6 +655,11 @@ export function useClassroomHub({
     [invokeSafe]
   );
 
+  const requestMedia = useCallback(
+    (audio: boolean, video: boolean) => invokeSafe("RequestMedia", audio, video),
+    [invokeSafe]
+  );
+
   const kick = useCallback(
     (userId: number) => invokeSafe("Kick", userId),
     [invokeSafe]
@@ -660,6 +742,7 @@ export function useClassroomHub({
     reportSessionQuality,
     muteAll,
     setMediaPermission,
+    requestMedia,
     kick,
     setLockJoin,
     unlockJoin,

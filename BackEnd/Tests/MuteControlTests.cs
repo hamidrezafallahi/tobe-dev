@@ -175,6 +175,103 @@ public class MuteControlTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
+    public async Task P071_Teacher_joins_with_av_grant_student_must_request_then_teacher_grants()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var teacher = await LoginAsync("teacher@institute.local", "ChangeMe!123");
+        var teacherId = await FindUserIdAsync(director, "Teacher");
+        var classId = await CreateClassAsync(director, teacherId);
+        var studentId = await CreateStudentAsync(director);
+        await EnrollAsync(director, classId, studentId);
+        var sessionId = await OpenSessionAsync(teacher, classId);
+        var studentToken = await LoginAsync(await StudentEmailAsync(director, studentId), "Student#12345");
+
+        await using var teacherHub = BuildHub(teacher);
+        await using var studentHub = BuildHub(studentToken);
+
+        var teacherState = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var studentState = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        teacherHub.On<object>("RoomState", payload =>
+        {
+            var json = JsonSerializer.SerializeToElement(payload);
+            teacherState.TrySetResult(json);
+        });
+        studentHub.On<object>("RoomState", payload =>
+        {
+            var json = JsonSerializer.SerializeToElement(payload);
+            studentState.TrySetResult(json);
+        });
+
+        var requested = new TaskCompletionSource<(int UserId, bool Audio, bool Video)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        teacherHub.On<object>("MediaPermissionRequested", payload =>
+        {
+            var json = JsonSerializer.SerializeToElement(payload);
+            requested.TrySetResult((
+                json.GetProperty("userId").GetInt32(),
+                json.GetProperty("audio").GetBoolean(),
+                json.GetProperty("video").GetBoolean()));
+        });
+
+        var granted = new TaskCompletionSource<(int UserId, bool HasAudio, bool HasVideo)>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        studentHub.On<object>("MediaPermissionChanged", payload =>
+        {
+            var json = JsonSerializer.SerializeToElement(payload);
+            granted.TrySetResult((
+                json.GetProperty("userId").GetInt32(),
+                json.GetProperty("hasAudio").GetBoolean(),
+                json.GetProperty("hasVideo").GetBoolean()));
+        });
+
+        await teacherHub.StartAsync();
+        await studentHub.StartAsync();
+        await teacherHub.InvokeAsync("JoinRoom", sessionId);
+        await studentHub.InvokeAsync("JoinRoom", sessionId);
+
+        var teacherRoom = await teacherState.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.True(teacherRoom.GetProperty("selfHasAudio").GetBoolean());
+        Assert.True(teacherRoom.GetProperty("selfHasVideo").GetBoolean());
+
+        var studentRoom = await studentState.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.False(studentRoom.GetProperty("selfHasAudio").GetBoolean());
+        Assert.False(studentRoom.GetProperty("selfHasVideo").GetBoolean());
+
+        await studentHub.InvokeAsync("RequestMedia", true, true);
+        var req = await requested.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.Equal(studentId, req.UserId);
+        Assert.True(req.Audio);
+        Assert.True(req.Video);
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.LiveSessionParticipants
+                .FirstAsync(p => p.LiveSessionId == sessionId && p.UserId == studentId && p.LeftAt == null);
+            Assert.False(row.HasAudio);
+            Assert.False(row.HasVideo);
+        }
+
+        await teacherHub.InvokeAsync("SetMediaPermission", studentId, true, true);
+        var evt = await granted.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.Equal(studentId, evt.UserId);
+        Assert.True(evt.HasAudio);
+        Assert.True(evt.HasVideo);
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.LiveSessionParticipants
+                .FirstAsync(p => p.LiveSessionId == sessionId && p.UserId == studentId && p.LeftAt == null);
+            Assert.True(row.HasAudio);
+            Assert.True(row.HasVideo);
+        }
+
+        await teacherHub.InvokeAsync("LeaveRoom");
+        await studentHub.InvokeAsync("LeaveRoom");
+    }
+
+    [Fact]
     public async Task P071_Rest_set_media_applies_for_teacher()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");

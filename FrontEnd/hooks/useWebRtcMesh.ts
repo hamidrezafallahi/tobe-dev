@@ -29,6 +29,46 @@ const ICE_SERVERS: RTCIceServer[] = [
 
 const MAX_PEERS = 9; // + local = 10
 
+function attachAllowedLocalTracks(
+  pc: RTCPeerConnection,
+  local: MediaStream | null,
+  canAudio: boolean,
+  canVideo: boolean
+) {
+  if (!local) return;
+  for (const track of local.getTracks()) {
+    if (track.kind === "audio" && !canAudio) continue;
+    if (track.kind === "video" && !canVideo) continue;
+    const sender =
+      pc.getSenders().find((s) => s.track?.kind === track.kind) ??
+      pc.getTransceivers().find((t) => t.receiver.track?.kind === track.kind)
+        ?.sender;
+    if (sender) {
+      if (sender.track?.id !== track.id) {
+        void sender.replaceTrack(track);
+      }
+    } else {
+      pc.addTrack(track, local);
+    }
+  }
+}
+
+function detachDisallowedTracks(
+  pc: RTCPeerConnection,
+  canAudio: boolean,
+  canVideo: boolean
+) {
+  for (const sender of pc.getSenders()) {
+    const kind = sender.track?.kind;
+    if (kind === "audio" && !canAudio) {
+      void sender.replaceTrack(null);
+    }
+    if (kind === "video" && !canVideo) {
+      void sender.replaceTrack(null);
+    }
+  }
+}
+
 export type PeerLinkState = "connecting" | "connected" | "reconnecting" | "failed";
 
 export type RemotePeer = {
@@ -168,6 +208,8 @@ export function useWebRtcMesh({
   const selfIdRef = useRef<string | null>(selfConnectionId);
   const sendSignalRef = useRef(sendSignal);
   const iceServersRef = useRef<RTCIceServer[]>(iceServers?.length ? iceServers : ICE_SERVERS);
+  const canPublishAudioRef = useRef(false);
+  const canPublishVideoRef = useRef(false);
 
   useEffect(() => {
     selfIdRef.current = selfConnectionId;
@@ -301,8 +343,8 @@ export function useWebRtcMesh({
             userId: patch.userId ?? 0,
             userName: patch.userName || connectionId.slice(0, 6),
             stream: patch.stream,
-            audioEnabled: patch.audioEnabled ?? true,
-            videoEnabled: patch.videoEnabled ?? true,
+            audioEnabled: patch.audioEnabled ?? false,
+            videoEnabled: patch.videoEnabled ?? false,
             linkState: patch.linkState ?? "connecting",
           },
         ];
@@ -375,9 +417,12 @@ export function useWebRtcMesh({
 
     const local = localStreamRef.current;
     if (local) {
-      for (const track of local.getTracks()) {
-        pc.addTrack(track, local);
-      }
+      attachAllowedLocalTracks(
+        pc,
+        local,
+        canPublishAudioRef.current,
+        canPublishVideoRef.current
+      );
     }
 
     pc.onicecandidate = (ev) => {
@@ -437,11 +482,12 @@ export function useWebRtcMesh({
   const addLocalTracksToPeer = useCallback((pc: RTCPeerConnection) => {
     const local = localStreamRef.current;
     if (!local) return;
-    const senders = pc.getSenders();
-    for (const track of local.getTracks()) {
-      const has = senders.some((s) => s.track?.id === track.id);
-      if (!has) pc.addTrack(track, local);
-    }
+    attachAllowedLocalTracks(
+      pc,
+      local,
+      canPublishAudioRef.current,
+      canPublishVideoRef.current
+    );
   }, []);
 
   const startLocalMedia = useCallback(async () => {
@@ -511,16 +557,21 @@ export function useWebRtcMesh({
     const hasAudio = stream.getAudioTracks().length > 0;
     const hasVideo = stream.getVideoTracks().length > 0;
     stream.getAudioTracks().forEach((t) => {
-      t.enabled = true;
+      t.enabled = false;
     });
     stream.getVideoTracks().forEach((t) => {
-      t.enabled = true;
+      t.enabled = false;
     });
-    setMicOn(hasAudio);
-    setCamOn(hasVideo);
+    setMicOn(false);
+    setCamOn(false);
     if (!hasVideo && !simulated) {
       setMediaError(
         "میکروفون وصل شد؛ دوربین در دسترس نیست. می‌توانید فقط با صدا در کلاس بمانید."
+      );
+    }
+    if (!hasAudio && !hasVideo && !simulated) {
+      setMediaError(
+        "دسترسی به دوربین/میکروفون ممکن نشد. مجوز مرورگر و اتصال دستگاه را بررسی کنید."
       );
     }
     setLocalStream(stream);
@@ -555,6 +606,8 @@ export function useWebRtcMesh({
       upsertRemote(peer.connectionId, {
         userId: peer.userId,
         userName: peer.fullName,
+        audioEnabled: Boolean(peer.hasAudio),
+        videoEnabled: Boolean(peer.hasVideo),
       });
       const pc = ensurePeer(peer.connectionId);
       addLocalTracksToPeer(pc);
@@ -661,6 +714,8 @@ export function useWebRtcMesh({
         connectionId: string;
         userId: number;
         fullName: string;
+        hasAudio?: boolean;
+        hasVideo?: boolean;
       }>
     ) => {
       const allowed = new Set(peers.map((p) => p.connectionId));
@@ -677,6 +732,7 @@ export function useWebRtcMesh({
   );
 
   const setMicEnabled = useCallback((enabled: boolean) => {
+    if (enabled && !canPublishAudioRef.current) return;
     localStreamRef.current?.getAudioTracks().forEach((t) => {
       t.enabled = enabled;
     });
@@ -684,11 +740,57 @@ export function useWebRtcMesh({
   }, []);
 
   const setCamEnabled = useCallback((enabled: boolean) => {
+    if (enabled && !canPublishVideoRef.current) return;
     localStreamRef.current?.getVideoTracks().forEach((t) => {
       t.enabled = enabled;
     });
     setCamOn(enabled);
   }, []);
+
+  const setPublishPermission = useCallback(
+    (audio: boolean, video: boolean) => {
+      const gainedAudio = audio && !canPublishAudioRef.current;
+      const gainedVideo = video && !canPublishVideoRef.current;
+      canPublishAudioRef.current = audio;
+      canPublishVideoRef.current = video;
+      if (!audio) {
+        localStreamRef.current?.getAudioTracks().forEach((t) => {
+          t.enabled = false;
+        });
+        setMicOn(false);
+      }
+      if (!video) {
+        localStreamRef.current?.getVideoTracks().forEach((t) => {
+          t.enabled = false;
+        });
+        setCamOn(false);
+      }
+      for (const pc of peersRef.current.values()) {
+        detachDisallowedTracks(pc, audio, video);
+        attachAllowedLocalTracks(pc, localStreamRef.current, audio, video);
+      }
+      if ((gainedAudio || gainedVideo) && localStreamRef.current) {
+        void (async () => {
+          for (const [peerId, pc] of peersRef.current) {
+            try {
+              makingOfferRef.current.set(peerId, true);
+              const offer = await pc.createOffer();
+              await pc.setLocalDescription(offer);
+              await sendSignalRef.current(peerId, {
+                type: "offer",
+                sdp: offer.sdp,
+              });
+            } catch (err) {
+              console.warn("renegotiate after AV grant failed", err);
+            } finally {
+              makingOfferRef.current.set(peerId, false);
+            }
+          }
+        })();
+      }
+    },
+    []
+  );
 
   const toggleMic = useCallback(() => {
     setMicEnabled(!micOn);
@@ -789,6 +891,7 @@ export function useWebRtcMesh({
     toggleSpeaker,
     setMicEnabled,
     setCamEnabled,
+    setPublishPermission,
     setPeerMediaByUserId,
     stopAll,
     upsertRemote,

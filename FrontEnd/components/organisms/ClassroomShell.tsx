@@ -32,6 +32,7 @@ function ControlButton({
   active,
   danger,
   soft,
+  disabled,
   onClick,
   label,
   children,
@@ -39,6 +40,7 @@ function ControlButton({
   active?: boolean;
   danger?: boolean;
   soft?: boolean;
+  disabled?: boolean;
   onClick: () => void;
   label: string;
   children: React.ReactNode;
@@ -56,8 +58,11 @@ function ControlButton({
       type="button"
       title={label}
       aria-label={label}
+      disabled={disabled}
       onClick={onClick}
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-lg transition sm:h-11 sm:w-11 ${tone}`}
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-lg transition sm:h-11 sm:w-11 ${tone} ${
+        disabled ? "cursor-not-allowed opacity-40" : ""
+      }`}
     >
       {children}
     </button>
@@ -104,7 +109,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const [sidePanel, setSidePanel] = useState<"chat" | "board" | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [selfConnectionId, setSelfConnectionId] = useState<string | null>(null);
-  const [forceMuted, setForceMuted] = useState(false);
+  const [spotlightUserId, setSpotlightUserId] = useState<number | null>(null);
   const [preflightDone, setPreflightDone] = useState(false);
   const [iceServers, setIceServers] = useState<RTCIceServer[] | undefined>();
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -154,8 +159,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     (userId: number, hasAudio: boolean, hasVideo: boolean) => {
       const myId = Number(user?.id);
       if (Number.isFinite(myId) && myId === userId) {
-        setForceMuted(!hasAudio);
-        webrtc.setMicEnabled(hasAudio);
+        webrtc.setPublishPermission(hasAudio, hasVideo);
       }
       webrtc.setPeerMediaByUserId(userId, hasAudio, hasVideo);
     },
@@ -185,6 +189,21 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const canModerate =
     Boolean(hub.roomState) &&
     Number(user?.id) === hub.roomState?.teacherUserId;
+  const canPublishAudio = Boolean(hub.roomState?.selfHasAudio);
+  const canPublishVideo = Boolean(hub.roomState?.selfHasVideo);
+  const avRequested = Boolean(
+    hub.roomState?.selfRequestedAudio || hub.roomState?.selfRequestedVideo
+  );
+  const needsAvRequest =
+    !canModerate &&
+    !hub.roomState?.awaitingAdmission &&
+    Boolean(hub.roomState) &&
+    !(canPublishAudio && canPublishVideo);
+
+  useEffect(() => {
+    webrtc.setPublishPermission(canPublishAudio, canPublishVideo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canPublishAudio, canPublishVideo]);
 
   useEffect(() => {
     sendSignalRef.current = async (target, payload) => {
@@ -197,19 +216,6 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
       setSelfConnectionId(hub.roomState.selfConnectionId);
     }
   }, [hub.roomState?.selfConnectionId]);
-
-  useEffect(() => {
-    if (!preflightDone) return;
-    void webrtc
-      .startLocalMedia()
-      .then((stream) => {
-        if (!stream?.getAudioTracks().length) return;
-        // Join muted by default to avoid accidental hot-mic on room entry.
-        webrtc.setMicEnabled(false);
-      })
-      .catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preflightDone]);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -294,13 +300,32 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     router.push("/dashboard");
   }
 
-  function toggleMic() {
-    if (forceMuted && !webrtc.micOn) return;
-    if (forceMuted) {
-      // teacher muted — cannot unmute
-      return;
-    }
-    webrtc.toggleMic();
+  async function ensureLocalMedia() {
+    if (webrtc.localStream) return webrtc.localStream;
+    return webrtc.startLocalMedia();
+  }
+
+  async function toggleMic() {
+    if (!canPublishAudio) return;
+    const stream = await ensureLocalMedia();
+    if (!stream?.getAudioTracks().length) return;
+    webrtc.setMicEnabled(!webrtc.micOn);
+  }
+
+  async function toggleCam() {
+    if (!canPublishVideo) return;
+    const stream = await ensureLocalMedia();
+    if (!stream?.getVideoTracks().length) return;
+    webrtc.setCamEnabled(!webrtc.camOn);
+  }
+
+  function selectTile(userId: number) {
+    const teacherId = hub.roomState?.teacherUserId;
+    setSpotlightUserId((current) => {
+      if (current === userId) return null;
+      if (teacherId != null && userId === teacherId) return null;
+      return userId;
+    });
   }
 
   const participantCount = (hub.roomState?.participantCount ??
@@ -308,6 +333,27 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const maxParticipants = hub.roomState?.maxParticipants ?? 10;
   const roomFull = isRoomFull(participantCount, maxParticipants);
   const occupancyLabel = formatRoomOccupancyFa(participantCount, maxParticipants);
+  const forceMuted = Boolean(hub.roomState) && !canPublishAudio;
+  const requestedByUserId = useMemo(() => {
+    const map: Record<number, boolean> = {};
+    if (hub.roomState?.selfUserId && (hub.roomState.selfRequestedAudio || hub.roomState.selfRequestedVideo)) {
+      map[hub.roomState.selfUserId] = true;
+    }
+    for (const peer of hub.roomState?.peers ?? []) {
+      if (peer.requestedAudio || peer.requestedVideo) map[peer.userId] = true;
+    }
+    return map;
+  }, [hub.roomState]);
+  const grantedByUserId = useMemo(() => {
+    const map: Record<number, boolean> = {};
+    if (hub.roomState?.selfUserId && (hub.roomState.selfHasAudio || hub.roomState.selfHasVideo)) {
+      map[hub.roomState.selfUserId] = true;
+    }
+    for (const peer of hub.roomState?.peers ?? []) {
+      if (peer.hasAudio || peer.hasVideo) map[peer.userId] = true;
+    }
+    return map;
+  }, [hub.roomState]);
 
   if (!preflightDone) {
     return (
@@ -449,12 +495,14 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
                       ? "Breakout فعال است — شما همهٔ گروه‌ها را می‌بینید."
                       : `شما در گروه ${hub.roomState.selfBreakoutGroup ?? "—"} هستید.`
                   : forceMuted
-                  ? "معلم میکروفون شما را قطع کرده است؛ تا اجازهٔ مجدد نمی‌توانید آن‌میوت کنید."
+                  ? avRequested
+                    ? "درخواست صدا/تصویر ارسال شد — منتظر تأیید معلم بمانید."
+                    : "برای وصل کردن صدا و تصویر، ابتدا از معلم اجازه بخواهید."
                   : webrtc.hasIceFailure
                     ? "اتصال صوتی/تصویری با یک یا چند نفر قطع ماند. اتصال شبکه/TURN را بررسی کنید."
                     : "قطع کوتاه شبکه — در حال بازیابی اتصال صوتی/تصویری…")}
             </span>
-            {webrtc.mediaError && !hub.errorMessage ? (
+            {webrtc.mediaError && !hub.errorMessage && (canPublishAudio || canPublishVideo) ? (
               <button
                 type="button"
                 className="rounded-md bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
@@ -474,13 +522,17 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             localStream={webrtc.localStream}
             remotes={webrtc.remotes}
             localLabel={user?.fullName || "شما"}
-            localMicOn={webrtc.micOn && !forceMuted}
-            localCamOn={webrtc.camOn}
+            localUserId={user?.id != null ? Number(user.id) : null}
+            teacherUserId={hub.roomState?.teacherUserId}
+            spotlightUserId={spotlightUserId}
+            onSelectTile={selectTile}
+            localMicOn={webrtc.micOn && canPublishAudio}
+            localCamOn={webrtc.camOn && canPublishVideo}
             canModerate={canModerate}
             onMutePeer={(userId) => {
-              void hub.setMediaPermission(userId, false, true);
+              void hub.setMediaPermission(userId, false, false);
             }}
-            onAllowPeerMic={(userId) => {
+            onGrantPeerAv={(userId) => {
               void hub.setMediaPermission(userId, true, true);
             }}
             onKickPeer={(userId) => {
@@ -497,6 +549,8 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
                 (user?.id != null &&
                   hub.handRaisedByUserId[Number(user.id)])
             )}
+            requestedByUserId={requestedByUserId}
+            grantedByUserId={grantedByUserId}
             audioSinkId={webrtc.audioSinkId}
           />
           {canModerate &&
@@ -772,19 +826,46 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
 
           <div className="flex items-center justify-center gap-1.5 rounded-full border border-white/10 bg-[#111827]/95 px-2 py-1.5 shadow-2xl backdrop-blur-md sm:gap-2 sm:px-3 sm:py-2">
             <ControlButton
-              active={webrtc.micOn && !forceMuted}
-              onClick={toggleMic}
-              label={webrtc.micOn ? "قطع میکروفون" : "وصل میکروفون"}
+              active={webrtc.micOn && canPublishAudio}
+              disabled={!canPublishAudio}
+              onClick={() => void toggleMic()}
+              label={
+                canPublishAudio
+                  ? webrtc.micOn
+                    ? "قطع میکروفون"
+                    : "وصل میکروفون"
+                  : "ابتدا از معلم اجازه صدا بگیرید"
+              }
             >
-              {webrtc.micOn && !forceMuted ? <MicIcon /> : <MicOffIcon />}
+              {webrtc.micOn && canPublishAudio ? <MicIcon /> : <MicOffIcon />}
             </ControlButton>
             <ControlButton
-              active={webrtc.camOn}
-              onClick={() => webrtc.toggleCam()}
-              label={webrtc.camOn ? "قطع دوربین" : "وصل دوربین"}
+              active={webrtc.camOn && canPublishVideo}
+              disabled={!canPublishVideo}
+              onClick={() => void toggleCam()}
+              label={
+                canPublishVideo
+                  ? webrtc.camOn
+                    ? "قطع دوربین"
+                    : "وصل دوربین"
+                  : "ابتدا از معلم اجازه تصویر بگیرید"
+              }
             >
-              {webrtc.camOn ? <CamIcon /> : <CamOffIcon />}
+              {webrtc.camOn && canPublishVideo ? <CamIcon /> : <CamOffIcon />}
             </ControlButton>
+            {needsAvRequest ? (
+              <ControlButton
+                active={avRequested}
+                soft
+                disabled={avRequested}
+                onClick={() => void hub.requestMedia(true, true)}
+                label={
+                  avRequested ? "منتظر تأیید معلم" : "درخواست صدا و تصویر"
+                }
+              >
+                <RequestAvIcon />
+              </ControlButton>
+            ) : null}
             <ControlButton
               active={webrtc.speakerOn}
               soft
@@ -887,6 +968,13 @@ function CamOffIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
       <path d="m3.3 2.1 17.8 17.8-1.4 1.4-2.1-2.1A2 2 0 0 1 15 21H4a2 2 0 0 1-2-2V7c0-.5.2-1 .5-1.3L1.9 3.5 3.3 2.1ZM17 10.5l5-4v11l-2.2-1.76L17 12.94V10.5ZM7.2 5H15a2 2 0 0 1 2 2v.17L7.2 5Z" />
+    </svg>
+  );
+}
+function RequestAvIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 2a7 7 0 0 1 7 7v3.28l1.4 2.52A1 1 0 0 1 19.5 16H4.5a1 1 0 0 1-.9-1.2L5 12.28V9a7 7 0 0 1 7-7Zm0 20a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3Z" />
     </svg>
   );
 }

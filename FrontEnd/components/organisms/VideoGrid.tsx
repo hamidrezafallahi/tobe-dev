@@ -1,9 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { MouseEvent, useEffect, useMemo, useRef } from "react";
 
 import type { RemotePeer } from "@hooks/useWebRtcMesh";
 import { supportsMediaSinkId } from "@lib/audioOutputRoute";
+
+type GridParticipant = {
+  key: string;
+  userId: number;
+  label: string;
+  stream?: MediaStream;
+  isLocal: boolean;
+  isTeacher: boolean;
+  micOff: boolean;
+  camOff: boolean;
+  linkState?: RemotePeer["linkState"];
+  handRaised?: boolean;
+  requestedAv?: boolean;
+  grantedAv?: boolean;
+};
 
 function VideoTile({
   stream,
@@ -11,33 +26,44 @@ function VideoTile({
   muted,
   mirrored,
   isLocal,
+  isTeacher,
+  compact,
+  selected,
   micOff,
   camOff,
   linkState,
   canModerate,
+  requestedAv,
+  grantedAv,
   onMute,
-  onAllowMic,
+  onGrantAv,
   onKick,
   handRaised,
   onAcknowledgeHand,
   audioSinkId,
+  onSelect,
 }: {
   stream?: MediaStream;
   label: string;
   muted?: boolean;
   mirrored?: boolean;
   isLocal?: boolean;
+  isTeacher?: boolean;
+  compact?: boolean;
+  selected?: boolean;
   micOff?: boolean;
   camOff?: boolean;
   linkState?: RemotePeer["linkState"];
   canModerate?: boolean;
+  requestedAv?: boolean;
+  grantedAv?: boolean;
   onMute?: () => void;
-  onAllowMic?: () => void;
+  onGrantAv?: () => void;
   onKick?: () => void;
   handRaised?: boolean;
   onAcknowledgeHand?: () => void;
-  /** HTMLMediaElement.setSinkId — "" = default device */
   audioSinkId?: string | null;
+  onSelect?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -65,8 +91,27 @@ function VideoTile({
   const recovering = linkState === "reconnecting";
   const linkFailed = linkState === "failed";
 
+  function stopTileClick(e: MouseEvent) {
+    e.stopPropagation();
+  }
+
   return (
-    <div className="group relative aspect-video overflow-hidden rounded-2xl bg-[#1a1a1a] shadow-lg ring-1 ring-white/10">
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect?.();
+        }
+      }}
+      className={`group relative aspect-video cursor-pointer overflow-hidden rounded-2xl bg-[#1a1a1a] shadow-lg ring-1 transition ${
+        selected
+          ? "ring-2 ring-teal-400"
+          : "ring-white/10 hover:ring-white/30"
+      }`}
+    >
       <video
         ref={videoRef}
         className={`h-full w-full object-cover ${mirrored ? "scale-x-[-1]" : ""} ${
@@ -82,7 +127,11 @@ function VideoTile({
       />
       {showAvatar ? (
         <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#1e293b] to-[#0f172a]">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-teal-600/90 text-xl font-semibold text-white shadow-xl">
+          <div
+            className={`flex items-center justify-center rounded-full bg-teal-600/90 font-semibold text-white shadow-xl ${
+              compact ? "h-10 w-10 text-sm" : "h-16 w-16 text-xl"
+            }`}
+          >
             {(label || "?").trim().charAt(0).toUpperCase()}
           </div>
         </div>
@@ -92,13 +141,28 @@ function VideoTile({
           {linkFailed ? "اتصال AV قطع شد" : "در حال بازیابی AV…"}
         </div>
       ) : null}
-      {handRaised ? (
-        <div className="absolute start-2 top-2 z-10 rounded-full bg-amber-500 px-2 py-1 text-[11px] font-semibold text-slate-950 shadow">
-          دست
-        </div>
-      ) : null}
+      <div className="absolute start-2 top-2 z-10 flex flex-wrap gap-1">
+        {isTeacher ? (
+          <span className="rounded-full bg-teal-500 px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow">
+            معلم
+          </span>
+        ) : null}
+        {handRaised ? (
+          <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow">
+            دست
+          </span>
+        ) : null}
+        {requestedAv ? (
+          <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow">
+            درخواست AV
+          </span>
+        ) : null}
+      </div>
       {canModerate && !isLocal ? (
-        <div className="absolute end-2 top-2 z-10 flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100">
+        <div
+          className="absolute end-2 top-2 z-10 flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100"
+          onClick={stopTileClick}
+        >
           {handRaised ? (
             <button
               type="button"
@@ -110,15 +174,15 @@ function VideoTile({
               تأیید
             </button>
           ) : null}
-          {micOff ? (
+          {requestedAv || !grantedAv ? (
             <button
               type="button"
-              title="اجازه میکروفون"
-              aria-label="اجازه میکروفون"
-              onClick={onAllowMic}
+              title="اجازه صدا و تصویر"
+              aria-label="اجازه صدا و تصویر"
+              onClick={onGrantAv}
               className="rounded-full bg-emerald-600/95 px-2 py-1 text-[10px] font-medium text-white shadow"
             >
-              آن‌میوت
+              تأیید AV
             </button>
           ) : (
             <button
@@ -142,8 +206,12 @@ function VideoTile({
           </button>
         </div>
       ) : null}
-      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 py-2">
-        <span className="truncate text-sm font-medium text-white drop-shadow">
+      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-2 py-1.5 sm:px-3 sm:py-2">
+        <span
+          className={`truncate font-medium text-white drop-shadow ${
+            compact ? "text-[11px]" : "text-sm"
+          }`}
+        >
           {label}
           {isLocal ? " (شما)" : ""}
         </span>
@@ -163,70 +231,154 @@ export default function VideoGrid({
   localStream,
   remotes,
   localLabel,
+  localUserId,
+  teacherUserId,
+  spotlightUserId,
+  onSelectTile,
   localMicOn,
   localCamOn,
   canModerate,
   onMutePeer,
-  onAllowPeerMic,
+  onGrantPeerAv,
   onKickPeer,
   onAcknowledgeHand,
   handRaisedByUserId,
   localHandRaised,
+  requestedByUserId,
+  grantedByUserId,
   audioSinkId,
 }: {
   localStream: MediaStream | null;
   remotes: RemotePeer[];
   localLabel: string;
+  localUserId?: number | null;
+  teacherUserId?: number | null;
+  spotlightUserId?: number | null;
+  onSelectTile?: (userId: number) => void;
   localMicOn: boolean;
   localCamOn: boolean;
   canModerate?: boolean;
   onMutePeer?: (userId: number) => void;
-  onAllowPeerMic?: (userId: number) => void;
+  onGrantPeerAv?: (userId: number) => void;
   onKickPeer?: (userId: number) => void;
   onAcknowledgeHand?: (userId: number) => void;
   handRaisedByUserId?: Record<number, boolean>;
   localHandRaised?: boolean;
+  requestedByUserId?: Record<number, boolean>;
+  grantedByUserId?: Record<number, boolean>;
   audioSinkId?: string | null;
 }) {
-  const count = remotes.length + 1;
-  const gridClass = useMemo(() => {
-    if (count <= 1) return "grid-cols-1 max-w-3xl mx-auto";
-    if (count === 2) return "grid-cols-1 md:grid-cols-2";
-    if (count <= 4) return "grid-cols-1 sm:grid-cols-2";
-    if (count <= 6) return "grid-cols-2 lg:grid-cols-3";
-    return "grid-cols-2 md:grid-cols-3 xl:grid-cols-4";
-  }, [count]);
+  const participants = useMemo<GridParticipant[]>(() => {
+    const selfId = Number(localUserId);
+    const teacherId = Number(teacherUserId);
+    const local: GridParticipant = {
+      key: "local",
+      userId: Number.isFinite(selfId) ? selfId : -1,
+      label: localLabel,
+      stream: localStream || undefined,
+      isLocal: true,
+      isTeacher: Number.isFinite(selfId) && selfId === teacherId,
+      micOff: !localMicOn,
+      camOff: !localCamOn,
+      handRaised: localHandRaised,
+      requestedAv: false,
+      grantedAv: true,
+    };
+    const others = remotes.map((r) => ({
+      key: r.connectionId,
+      userId: r.userId,
+      label: r.userName,
+      stream: r.stream,
+      isLocal: false,
+      isTeacher: Number.isFinite(teacherId) && r.userId === teacherId,
+      micOff: !r.audioEnabled,
+      camOff: !r.videoEnabled,
+      linkState: r.linkState,
+      handRaised: Boolean(handRaisedByUserId?.[r.userId]),
+      requestedAv: Boolean(requestedByUserId?.[r.userId]),
+      grantedAv: Boolean(grantedByUserId?.[r.userId]),
+    }));
+    return [local, ...others];
+  }, [
+    localCamOn,
+    localHandRaised,
+    localLabel,
+    localMicOn,
+    localStream,
+    localUserId,
+    remotes,
+    teacherUserId,
+    handRaisedByUserId,
+    requestedByUserId,
+    grantedByUserId,
+  ]);
+
+  const stage = useMemo(() => {
+    if (spotlightUserId != null) {
+      const hit = participants.find((p) => p.userId === spotlightUserId);
+      if (hit) return hit;
+    }
+    return (
+      participants.find((p) => p.isTeacher) ??
+      participants.find((p) => p.isLocal) ??
+      participants[0]
+    );
+  }, [participants, spotlightUserId]);
+
+  const strip = useMemo(
+    () => participants.filter((p) => p.key !== stage?.key),
+    [participants, stage?.key]
+  );
+
+  function renderTile(p: GridParticipant, compact: boolean) {
+    return (
+      <VideoTile
+        stream={p.stream}
+        label={p.label}
+        muted={p.isLocal}
+        mirrored={p.isLocal}
+        isLocal={p.isLocal}
+        isTeacher={p.isTeacher}
+        compact={compact}
+        selected={!compact && p.userId === spotlightUserId}
+        micOff={p.micOff}
+        camOff={p.camOff}
+        linkState={p.linkState}
+        canModerate={canModerate}
+        requestedAv={p.requestedAv}
+        grantedAv={p.grantedAv}
+        onMute={() => onMutePeer?.(p.userId)}
+        onGrantAv={() => onGrantPeerAv?.(p.userId)}
+        onKick={() => onKickPeer?.(p.userId)}
+        handRaised={p.handRaised}
+        onAcknowledgeHand={() => onAcknowledgeHand?.(p.userId)}
+        audioSinkId={audioSinkId}
+        onSelect={() => onSelectTile?.(p.userId)}
+      />
+    );
+  }
 
   return (
-    <div className={`grid gap-3 ${gridClass}`}>
-      <VideoTile
-        stream={localStream || undefined}
-        label={localLabel}
-        muted
-        mirrored
-        isLocal
-        micOff={!localMicOn}
-        camOff={!localCamOn}
-        handRaised={localHandRaised}
-      />
-      {remotes.map((r) => (
-        <VideoTile
-          key={r.connectionId}
-          stream={r.stream}
-          label={r.userName}
-          muted={false}
-          micOff={!r.audioEnabled}
-          camOff={!r.videoEnabled}
-          linkState={r.linkState}
-          canModerate={canModerate}
-          onMute={() => onMutePeer?.(r.userId)}
-          onAllowMic={() => onAllowPeerMic?.(r.userId)}
-          onKick={() => onKickPeer?.(r.userId)}
-          handRaised={Boolean(handRaisedByUserId?.[r.userId])}
-          onAcknowledgeHand={() => onAcknowledgeHand?.(r.userId)}
-          audioSinkId={audioSinkId}
-        />
-      ))}
+    <div className="flex min-w-0 flex-col gap-3">
+      {stage ? (
+        <div className="mx-auto w-full max-w-4xl">
+          <div className="max-h-[42vh] w-full overflow-hidden rounded-2xl sm:max-h-[52vh] lg:max-h-[58vh]">
+            {renderTile(stage, false)}
+          </div>
+        </div>
+      ) : null}
+      {strip.length > 0 ? (
+        <div className="-mx-1 flex gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1 snap-x snap-mandatory md:flex-wrap md:overflow-visible md:snap-none">
+          {strip.map((p) => (
+            <div
+              key={p.key}
+              className="w-[7.5rem] shrink-0 snap-start sm:w-36 md:w-40"
+            >
+              {renderTile(p, true)}
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
