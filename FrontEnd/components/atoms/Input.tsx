@@ -24,6 +24,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             className
           )}
           {...props}
+          aria-invalid={Boolean(error)}
         />
         {error ? (
           <span className="text-xs text-[var(--color-danger)]">{error}</span>

@@ -135,6 +135,14 @@ public record GenerateOccurrencesResultDto(
     int ExistingSkippedCount,
     List<ClassSessionOccurrenceDto> Occurrences);
 
+public record GenerateMyOccurrencesResultDto(
+    int WeeksAhead,
+    int ClassesProcessed,
+    int ClassesSkippedNoSchedule,
+    int CreatedCount,
+    int ExistingSkippedCount,
+    List<string> SkippedClassTitles);
+
 public record AttendanceRecordDto(
     int Id,
     int OccurrenceId,

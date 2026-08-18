@@ -109,7 +109,7 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task P021_Generate_without_schedule_fails()
+    public async Task P021_Generate_without_schedule_creates_nothing()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacherId = await FindUserIdAsync(director, "Teacher");
@@ -117,7 +117,42 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
 
         using var gen = AuthedJson(director, HttpMethod.Post, "/api/Occurrences/generate", new { classId, weeksAhead = 4 });
         var res = await _client.SendAsync(gen);
-        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var data = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        Assert.Equal(0, data.GetProperty("createdCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task P021_Generate_mine_skips_classes_without_schedule()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var teacherId = await FindUserIdAsync(director, "Teacher");
+        var emptyClassId = await CreateClassAsync(director, teacherId);
+        var readyClassId = await CreateClassAsync(director, teacherId);
+
+        var slot = TestOccurrenceHelper.NextScheduleSlot();
+        using var sched = AuthedJson(director, HttpMethod.Post, "/api/Schedules", new
+        {
+            classId = readyClassId,
+            dayOfWeek = slot.DayOfWeek,
+            startTime = slot.StartTime,
+            endTime = slot.EndTime
+        });
+        (await _client.SendAsync(sched)).EnsureSuccessStatusCode();
+
+        using var gen = AuthedJson(director, HttpMethod.Post, "/api/Occurrences/generate-mine", new { weeksAhead = 4 });
+        var res = await _client.SendAsync(gen);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var json = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(json.GetProperty("isSuccess").GetBoolean());
+        var data = json.GetProperty("data");
+        Assert.True(data.GetProperty("createdCount").GetInt32() >= 4);
+        Assert.True(data.GetProperty("classesSkippedNoSchedule").GetInt32() >= 1);
+
+        var emptyList = await GetJsonAsync(director, $"/api/Occurrences?classId={emptyClassId}");
+        Assert.Equal(0, emptyList.GetProperty("data").GetArrayLength());
+        var readyList = await GetJsonAsync(director, $"/api/Occurrences?classId={readyClassId}");
+        Assert.True(readyList.GetProperty("data").GetArrayLength() >= 4);
     }
 
     [Fact]

@@ -28,6 +28,16 @@ type LiveSession = {
   status: string;
 };
 
+type ApiSchedule = {
+  id: number;
+  classId?: number;
+  ClassId?: number;
+};
+
+function scheduleClassId(row: ApiSchedule): number {
+  return Number(row.classId ?? row.ClassId);
+}
+
 function windowParams(): { fromUtc: string; toUtc: string } {
   const from = new Date();
   from.setUTCHours(0, 0, 0, 0);
@@ -79,6 +89,10 @@ export default function DashboardCalendarPage() {
     url: "Classes/mine",
     skip: !canGenerate,
   });
+  const { data: schedData } = useGetData<ApiSchedule[]>({
+    url: "Schedules",
+    skip: !canGenerate,
+  });
   const { data: liveData, refetch: refetchLive } = useGetData<LiveSession[]>({
     url: "LiveSessions/active",
   });
@@ -102,6 +116,16 @@ export default function DashboardCalendarPage() {
 
   const lives = Array.isArray(liveData?.data) ? liveData.data : [];
   const classes = Array.isArray(classesData?.data) ? classesData.data : [];
+  const classIdsWithSchedule = useMemo(() => {
+    const rows = Array.isArray(schedData?.data) ? schedData.data : [];
+    return new Set(
+      rows.map(scheduleClassId).filter((id) => Number.isFinite(id) && id > 0)
+    );
+  }, [schedData]);
+  const classesToGenerate = useMemo(
+    () => classes.filter((cls) => classIdsWithSchedule.has(Number(cls.id))),
+    [classes, classIdsWithSchedule]
+  );
 
   const grouped = useMemo(() => {
     const map = new Map<string, OccurrenceItem[]>();
@@ -123,35 +147,47 @@ export default function DashboardCalendarPage() {
   }
 
   async function generateFourWeeks() {
-    if (!canGenerate || classes.length === 0) return;
+    if (!canGenerate) return;
     setMessage("");
     setBusyKey("generate");
     try {
-      let created = 0;
-      for (const cls of classes) {
-        const res = await cud({
-          url: "Occurrences/generate",
-          method: "POST",
-          body: { classId: Number(cls.id), weeksAhead: 4 },
-        }).unwrap();
-        const payload = res.data as { createdCount?: number; CreatedCount?: number } | undefined;
-        created += Number(payload?.createdCount ?? payload?.CreatedCount ?? 0);
-      }
+      const res = await cud({
+        url: "Occurrences/generate-mine",
+        method: "POST",
+        body: { weeksAhead: 4 },
+      }).unwrap();
       await refetch();
-      setMessage(
-        created > 0
-          ? `${created} جلسهٔ جدید ساخته شد.`
-          : "تقویم به‌روز است (جلسهٔ جدیدی اضافه نشد)."
+
+      const payload = (res.data ?? {}) as Record<string, unknown>;
+      const created = Number(payload.createdCount ?? payload.CreatedCount ?? 0);
+      const skipped = Number(
+        payload.classesSkippedNoSchedule ?? payload.ClassesSkippedNoSchedule ?? 0
       );
-    } catch (err: unknown) {
-      const detail =
-        err && typeof err === "object" && "data" in err
-          ? String((err as { data?: { error?: string } }).data?.error ?? "")
-          : "";
+      const skippedTitlesRaw =
+        payload.skippedClassTitles ?? payload.SkippedClassTitles;
+      const skippedTitles = Array.isArray(skippedTitlesRaw)
+        ? skippedTitlesRaw.map(String).filter(Boolean)
+        : [];
+
+      const parts: string[] = [];
+      if (created > 0) {
+        parts.push(`${created} جلسهٔ جدید ساخته شد.`);
+      } else if (skipped > 0 && created === 0) {
+        parts.push("جلسه‌ای ساخته نشد چون کلاس‌ها برنامهٔ هفتگی ندارند.");
+      } else {
+        parts.push("تقویم به‌روز است (جلسهٔ جدیدی اضافه نشد).");
+      }
+      if (skipped > 0) {
+        const names =
+          skippedTitles.length > 0 ? skippedTitles.join("، ") : `${skipped} کلاس`;
+        parts.push(
+          `بدون برنامه (رد شد): ${names}. از «برنامه زمانی» روز و ساعت ثبت کنید.`
+        );
+      }
+      setMessage(parts.join(" "));
+    } catch {
       setMessage(
-        detail
-          ? `تولید جلسات ناموفق بود: ${detail}`
-          : "تولید جلسات ناموفق بود. ابتدا برای کلاس در Schedules برنامهٔ هفتگی بسازید."
+        "تولید جلسات ناموفق بود. اول در «برنامه زمانی» برای کلاس روز و ساعت ثبت کنید."
       );
     } finally {
       setBusyKey(null);
@@ -226,6 +262,14 @@ export default function DashboardCalendarPage() {
             <span className="text-sm text-[var(--color-ink-muted)]">
               کلاسی برای تولید جلسه نیست.
             </span>
+          ) : classesToGenerate.length === 0 ? (
+            <span className="text-sm text-[var(--color-ink-muted)]">
+              اول در{" "}
+              <Link href="/dashboard/schedules" className="underline">
+                برنامه زمانی
+              </Link>{" "}
+              یک روز و ساعت برای کلاس ثبت کنید.
+            </span>
           ) : null}
         </div>
       ) : null}
@@ -243,7 +287,11 @@ export default function DashboardCalendarPage() {
       ) : grouped.length === 0 ? (
         <p className="text-sm text-[var(--color-ink-muted)]">
           جلسه‌ای در چهار هفتهٔ آینده ثبت نشده است
-          {canGenerate ? " — دکمهٔ تولید را بزنید." : "."}
+          {canGenerate
+            ? classesToGenerate.length === 0
+              ? " — ابتدا در برنامه زمانی یک برنامهٔ هفتگی بسازید، بعد تولید را بزنید."
+              : " — دکمهٔ تولید را بزنید."
+            : "."}
         </p>
       ) : (
         <div className="space-y-6">

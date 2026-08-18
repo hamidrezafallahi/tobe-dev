@@ -58,7 +58,10 @@ export default function NavBar() {
           {siteName}
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav
+          className="hidden items-center gap-1 md:flex"
+          aria-label={t("a11y.mainNav")}
+        >
           {publicLinks.map((link) => (
             <Link
               key={link.href}
@@ -79,32 +82,30 @@ export default function NavBar() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <LanguageSwitcher className="hidden sm:inline-flex" />
-          {isAuthenticated ? (
-            <>
-              <NotificationBell />
-              <span className="hidden text-sm text-[var(--color-ink-muted)] sm:inline">
-                {user?.fullName || role}
-                {hasStaffAccess(role) ? ` · ${t("nav.management")}` : ""}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                className="hidden sm:inline-flex"
-                onClick={logout}
-              >
-                {t("nav.logout")}
+          <div className="hidden items-center gap-2 md:flex">
+            <LanguageSwitcher />
+            {isAuthenticated ? (
+              <>
+                <NotificationBell />
+                <span className="hidden text-sm text-[var(--color-ink-muted)] md:inline">
+                  {user?.fullName || role}
+                  {hasStaffAccess(role) ? ` · ${t("nav.management")}` : ""}
+                </span>
+                <Button variant="outline" size="sm" onClick={logout}>
+                  {t("nav.logout")}
+                </Button>
+              </>
+            ) : pathname !== "/login" ? (
+              <Button size="sm" onClick={() => router.push("/login")}>
+                {t("nav.login")}
               </Button>
-            </>
-          ) : (
-            <Button
-              size="sm"
-              className="hidden sm:inline-flex"
-              onClick={() => router.push("/login")}
-            >
-              {t("nav.login")}
-            </Button>
-          )}
+            ) : null}
+          </div>
+          {isAuthenticated ? (
+            <span className="md:hidden">
+              <NotificationBell />
+            </span>
+          ) : null}
           <Button
             type="button"
             variant="outline"
@@ -114,7 +115,7 @@ export default function NavBar() {
             aria-controls="mobile-nav"
             onClick={() => setMenuOpen((v) => !v)}
           >
-            Menu
+            {t("nav.menu")}
           </Button>
         </div>
       </div>
@@ -124,7 +125,7 @@ export default function NavBar() {
           id="mobile-nav"
           className="border-t border-[var(--color-border)] bg-white px-4 py-3 md:hidden"
         >
-          <nav className="flex flex-col gap-1">
+          <nav className="flex flex-col gap-1" aria-label={t("a11y.mainNav")}>
             {publicLinks.map((link) => (
               <Link
                 key={link.href}

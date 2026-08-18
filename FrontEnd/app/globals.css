@@ -98,6 +98,43 @@ a {
   outline-offset: 2px;
 }
 
+.skip-link {
+  position: absolute;
+  inset-inline-start: 1rem;
+  top: -100px;
+  z-index: 100;
+  border-radius: 0.65rem;
+  background: var(--color-navy);
+  color: #ffffff;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+@media (max-width: 959px) {
+  .hero__inner {
+    min-height: auto;
+    gap: 1.75rem;
+    padding: 2rem 1rem 2.25rem;
+  }
+
+  .hero-btn {
+    flex: 1 1 calc(50% - 0.4rem);
+  }
+
+  .hero-btn--primary {
+    flex-basis: 100%;
+  }
+
+  .hero__visual {
+    min-height: 220px;
+  }
+}
+
 /* Landing hero — same palette as site, distinct layout */
 .hero {
   position: relative;

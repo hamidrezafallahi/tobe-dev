@@ -89,7 +89,9 @@ export default function LoginForm() {
         required
       />
       {error ? (
-        <p className="text-sm text-[var(--color-danger)]">{error}</p>
+        <p className="text-sm text-[var(--color-danger)]" role="alert">
+          {error}
+        </p>
       ) : null}
       <Button type="submit" className="w-full" disabled={loading}>
         {loading ? t("auth.submitting") : t("auth.submit")}

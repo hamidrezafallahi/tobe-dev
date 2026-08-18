@@ -42,6 +42,21 @@ public class OccurrencesController(IMediator mediator) : ControllerBase
         => (await mediator.Send(new GenerateClassOccurrencesCommand(
             request.ClassId, request.WeeksAhead <= 0 ? 4 : request.WeeksAhead, User.GetUserId()), ct))
             .ToActionResult();
+
+    [HttpPost("generate-mine")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
+    public async Task<IActionResult> GenerateMine(
+        [FromBody] GenerateMineOccurrencesRequest? request,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        var weeks = request is { WeeksAhead: > 0 and <= 12 } ? request.WeeksAhead : 4;
+        return (await mediator.Send(new GenerateMyOccurrencesCommand(userId.Value, weeks, userId), ct))
+            .ToActionResult();
+    }
 }
 
 public record GenerateOccurrencesRequest(int ClassId, int WeeksAhead = 4);
+
+public record GenerateMineOccurrencesRequest(int WeeksAhead = 4);
