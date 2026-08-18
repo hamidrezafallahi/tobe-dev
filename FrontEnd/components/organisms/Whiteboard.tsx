@@ -14,6 +14,7 @@ export type WhiteboardOp = {
   to?: Point;
   text?: string;
   strokes?: WhiteboardOp[];
+  strokeId?: string;
   __snapshot?: boolean;
 };
 
@@ -35,8 +36,15 @@ export default function Whiteboard({
   const last = useRef<Point | null>(null);
   const lastSeq = useRef(0);
   const processedCount = useRef(0);
+  const notesRef = useRef("");
+  const strokesRef = useRef<WhiteboardOp[]>([]);
+  const activeStrokeId = useRef<string | null>(null);
   const [mode, setMode] = useState<"draw" | "text">("draw");
   const [notes, setNotes] = useState("");
+
+  useEffect(() => {
+    notesRef.current = notes;
+  }, [notes]);
 
   function drawStroke(from: Point, to: Point) {
     const canvas = canvasRef.current;
@@ -52,13 +60,35 @@ export default function Whiteboard({
     ctx.stroke();
   }
 
+  function redrawBoard(strokes = strokesRef.current) {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const stroke of strokes) {
+      if (stroke.from && stroke.to) drawStroke(stroke.from, stroke.to);
+    }
+  }
+
   function clearLocal() {
     const canvas = canvasRef.current;
     if (canvas) {
       const ctx = canvas.getContext("2d");
       ctx?.clearRect(0, 0, canvas.width, canvas.height);
     }
+    strokesRef.current = [];
     setNotes("");
+  }
+
+  function broadcastSnapshot(nextStrokes = strokesRef.current, nextNotes = notesRef.current) {
+    onBroadcast(
+      JSON.stringify({
+        __snapshot: true,
+        text: nextNotes,
+        strokes: nextStrokes,
+      })
+    );
   }
 
   function applyOp(op: WhiteboardOp) {
@@ -71,6 +101,9 @@ export default function Whiteboard({
       clearLocal();
       if (typeof op.seq === "number") lastSeq.current = op.seq;
       if (typeof op.text === "string") setNotes(op.text);
+      strokesRef.current = (op.strokes ?? []).filter(
+        (stroke) => stroke.from && stroke.to
+      );
       for (const stroke of op.strokes ?? []) {
         if (stroke.from && stroke.to) drawStroke(stroke.from, stroke.to);
         if (typeof stroke.seq === "number")
@@ -85,6 +118,7 @@ export default function Whiteboard({
     }
 
     if (op.type === "stroke" && op.from && op.to) {
+      strokesRef.current = [...strokesRef.current, op];
       drawStroke(op.from, op.to);
       return;
     }
@@ -112,8 +146,15 @@ export default function Whiteboard({
   }
 
   function drawLine(from: Point, to: Point) {
+    const stroke: WhiteboardOp = {
+      type: "stroke",
+      from,
+      to,
+      strokeId: activeStrokeId.current ?? undefined,
+    };
+    strokesRef.current = [...strokesRef.current, stroke];
     drawStroke(from, to);
-    onBroadcast(JSON.stringify({ type: "stroke", from, to }));
+    onBroadcast(JSON.stringify(stroke));
   }
 
   function clearBoard() {
@@ -122,6 +163,35 @@ export default function Whiteboard({
     if (onClear) onClear();
     else onBroadcast(JSON.stringify({ type: "clear" }));
   }
+
+  function undoLastStroke() {
+    if (!canEdit || strokesRef.current.length === 0) return;
+    const lastStrokeId =
+      strokesRef.current[strokesRef.current.length - 1]?.strokeId ?? null;
+    const nextStrokes = lastStrokeId
+      ? strokesRef.current.filter((stroke) => stroke.strokeId !== lastStrokeId)
+      : strokesRef.current.slice(0, -1);
+    strokesRef.current = nextStrokes;
+    redrawBoard(nextStrokes);
+    broadcastSnapshot(nextStrokes);
+  }
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (!canEdit) return;
+      const target = e.target as HTMLElement | null;
+      const isTextInput =
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLInputElement ||
+        target?.isContentEditable;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !isTextInput) {
+        e.preventDefault();
+        undoLastStroke();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canEdit]);
 
   return (
     <div className="flex h-full min-h-[280px] flex-col rounded-xl border border-white/10 bg-[#0f1b28]">
@@ -147,6 +217,15 @@ export default function Whiteboard({
           <Button
             size="sm"
             variant="ghost"
+            onClick={undoLastStroke}
+            disabled={!canEdit || strokesRef.current.length === 0}
+            title="Undo آخرین رسم (Ctrl+Z)"
+          >
+            Undo
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={clearBoard}
             disabled={!canClear}
             title={canClear ? "پاک کردن برای همه" : "فقط معلم می‌تواند پاک کند"}
@@ -166,6 +245,7 @@ export default function Whiteboard({
         onPointerDown={(e) => {
           if (!canEdit) return;
           drawing.current = true;
+          activeStrokeId.current = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
           last.current = pointFromEvent(e);
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
@@ -178,6 +258,7 @@ export default function Whiteboard({
         onPointerUp={() => {
           drawing.current = false;
           last.current = null;
+          activeStrokeId.current = null;
         }}
       />
       <textarea

@@ -95,7 +95,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const { user, role } = useAppSelector((s) => s.auth);
 
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [sidePanel, setSidePanel] = useState<"chat" | "board" | null>("chat");
+  const [sidePanel, setSidePanel] = useState<"chat" | "board" | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [selfConnectionId, setSelfConnectionId] = useState<string | null>(null);
   const [forceMuted, setForceMuted] = useState(false);
@@ -194,7 +194,14 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
 
   useEffect(() => {
     if (!preflightDone) return;
-    void webrtc.startLocalMedia().catch(() => undefined);
+    void webrtc
+      .startLocalMedia()
+      .then((stream) => {
+        if (!stream?.getAudioTracks().length) return;
+        // Join muted by default to avoid accidental hot-mic on room entry.
+        webrtc.setMicEnabled(false);
+      })
+      .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preflightDone]);
 
@@ -615,6 +622,17 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
                 >
                   <BoardIcon />
                 </MoreMenuItem>
+                {canModerate ? (
+                  <MoreMenuItem
+                    label="پاک کردن"
+                    onClick={() => {
+                      void hub.clearWhiteboard();
+                      setMoreOpen(false);
+                    }}
+                  >
+                    <ClearBoardIcon />
+                  </MoreMenuItem>
+                ) : null}
                 {!canModerate && !hub.roomState?.awaitingAdmission ? (
                   <MoreMenuItem
                     active={Boolean(
@@ -952,6 +970,14 @@ function LibraryIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
       <path d="M4 4h4v16H4V4Zm6 0h4v16h-4V4Zm6 0h4v16h-4V4Z" />
+    </svg>
+  );
+}
+
+function ClearBoardIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M5 5h14l-1.2 14.2A2 2 0 0 1 15.81 21H8.19a2 2 0 0 1-1.99-1.8L5 5Zm3-2h8l1 1h4v2H3V4h4l1-1Z" />
     </svg>
   );
 }
