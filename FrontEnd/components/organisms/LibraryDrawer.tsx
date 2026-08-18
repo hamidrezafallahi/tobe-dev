@@ -23,6 +23,21 @@ function inferMediaType(name: string, mime?: string): LibraryItem["mediaType"] {
   return "other";
 }
 
+function mutationErrorMessage(error: unknown) {
+  if (!error) return null;
+  if (typeof error !== "object") return null;
+  const candidate = error as {
+    data?: unknown;
+    error?: string;
+  };
+  if (typeof candidate.data === "string") return candidate.data;
+  if (candidate.data && typeof candidate.data === "object") {
+    const payload = candidate.data as { error?: string; message?: string };
+    return payload.error || payload.message || candidate.error || null;
+  }
+  return candidate.error || null;
+}
+
 export default function LibraryDrawer({
   items,
   onShare,
@@ -91,7 +106,9 @@ export default function LibraryDrawer({
     });
     if (!("data" in upload) || !upload.data?.isSuccess || !upload.data.data) {
       setMessage(
-        ("data" in upload && upload.data?.error) || "آپلود فایل ناموفق بود."
+        ("data" in upload && upload.data?.error) ||
+          ("error" in upload && mutationErrorMessage(upload.error)) ||
+          "آپلود فایل ناموفق بود."
       );
       return;
     }
@@ -109,6 +126,7 @@ export default function LibraryDrawer({
       if (!("data" in linked) || !linked.data?.isSuccess) {
         setMessage(
           ("data" in linked && linked.data?.error) ||
+            ("error" in linked && mutationErrorMessage(linked.error)) ||
             "فایل آپلود شد ولی به کلاس لینک نشد."
         );
         await onUploaded?.();

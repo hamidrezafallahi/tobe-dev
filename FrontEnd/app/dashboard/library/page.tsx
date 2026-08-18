@@ -44,6 +44,21 @@ export default function DashboardLibraryPage() {
     }
   }
 
+  function mutationErrorMessage(error: unknown) {
+    if (!error) return null;
+    if (typeof error !== "object") return null;
+    const candidate = error as {
+      data?: unknown;
+      error?: string;
+    };
+    if (typeof candidate.data === "string") return candidate.data;
+    if (candidate.data && typeof candidate.data === "object") {
+      const payload = candidate.data as { error?: string; message?: string };
+      return payload.error || payload.message || candidate.error || null;
+    }
+    return candidate.error || null;
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setMessage("");
@@ -78,7 +93,9 @@ export default function DashboardLibraryPage() {
     }
 
     setMessage(
-      ("data" in result && result.data?.error) || "ثبت/آپلود ناموفق بود."
+      ("data" in result && result.data?.error) ||
+        ("error" in result && mutationErrorMessage(result.error)) ||
+        "ثبت/آپلود ناموفق بود."
     );
   }
 

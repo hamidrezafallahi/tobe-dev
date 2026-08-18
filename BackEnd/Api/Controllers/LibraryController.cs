@@ -39,8 +39,13 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env) : Co
     {
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
+    var title = request.Title?.Trim() ?? "";
+    if (string.IsNullOrWhiteSpace(title))
+        return BadRequest(new { isSuccess = false, error = "Title is required." });
         if (request.File is null || request.File.Length <= 0)
             return BadRequest(new { isSuccess = false, error = "File is required." });
+    if (!TryResolveMediaType(request.MediaType, request.File.FileName, request.File.ContentType, out var mediaType))
+        return BadRequest(new { isSuccess = false, error = "Media type is invalid." });
 
         var mimeType = string.IsNullOrWhiteSpace(request.File.ContentType)
             ? "application/octet-stream"
@@ -48,7 +53,7 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env) : Co
         var filePath = await SaveLibraryFileAsync(request.File, ct);
 
         return (await mediator.Send(new UploadLibraryItemCommand(
-            request.Title, request.Description, request.MediaType, filePath, mimeType, userId.Value), ct))
+        title, request.Description?.Trim(), mediaType, filePath, mimeType, userId.Value), ct))
             .ToActionResult();
     }
 
@@ -80,6 +85,46 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env) : Co
 
         return $"/uploads/library/{storedName}";
     }
+
+private static bool TryResolveMediaType(
+    string? rawMediaType,
+    string? fileName,
+    string? mimeType,
+    out MediaType mediaType)
+{
+    if (!string.IsNullOrWhiteSpace(rawMediaType))
+    {
+        var normalized = rawMediaType.Trim();
+        if (normalized.Equals("other", StringComparison.OrdinalIgnoreCase))
+        {
+            mediaType = MediaType.Document;
+            return true;
+        }
+
+        if (Enum.TryParse<MediaType>(normalized, ignoreCase: true, out mediaType))
+            return true;
+    }
+
+    var probe = $"{mimeType ?? ""} {fileName ?? ""}".ToLowerInvariant();
+    if (probe.Contains("pdf"))
+    {
+        mediaType = MediaType.Pdf;
+        return true;
+    }
+    if (probe.Contains("audio") || probe.EndsWith(".mp3") || probe.EndsWith(".wav") || probe.EndsWith(".m4a") || probe.EndsWith(".ogg"))
+    {
+        mediaType = MediaType.Audio;
+        return true;
+    }
+    if (probe.Contains("video") || probe.EndsWith(".mp4") || probe.EndsWith(".webm") || probe.EndsWith(".mov") || probe.EndsWith(".mkv"))
+    {
+        mediaType = MediaType.Video;
+        return true;
+    }
+
+    mediaType = MediaType.Document;
+    return true;
+}
 }
 
 public record UploadLibraryRequest(
@@ -89,8 +134,10 @@ public record UploadLibraryRequest(
     string FilePath,
     string MimeType);
 
-public record UploadLibraryFileRequest(
-    string Title,
-    string? Description,
-    MediaType MediaType,
-    IFormFile File);
+public class UploadLibraryFileRequest
+{
+    public string? Title { get; init; }
+    public string? Description { get; init; }
+    public string? MediaType { get; init; }
+    public IFormFile? File { get; init; }
+}
