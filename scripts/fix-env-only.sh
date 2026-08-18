@@ -6,7 +6,7 @@ python3 <<'PY'
 from pathlib import Path
 import base64, os, re
 
-path = Path("/opt/shop/.env")
+path = Path("/opt/institute/.env")
 raw = path.read_bytes()
 # drop BOM
 if raw.startswith(b"\xef\xbb\xbf"):
@@ -47,6 +47,6 @@ for ln in brand.splitlines():
         print("key", k, "val_cp", [hex(ord(c)) for c in v[:20]])
 PY
 
-cd /opt/shop
+cd /opt/institute
 docker compose -p institute -f docker-compose.prod.yml config >/tmp/compose-config-check.txt
 echo compose_env_ok

@@ -11,7 +11,7 @@ grep -q DeveloperElevatedRoles BackEnd/Application/Features/Identity/IdentityHan
 
 SITE_NAME="$(python3 - <<'PY'
 from pathlib import Path
-for ln in Path('/opt/shop/.env').read_text(encoding='utf-8').splitlines():
+for ln in Path('/opt/institute/.env').read_text(encoding='utf-8').splitlines():
     if ln.startswith('NEXT_PUBLIC_SITE_NAME='):
         print(ln.split('=',1)[1].strip().strip('"').strip("'"))
         break
@@ -23,7 +23,7 @@ PY
 SHA="dev-superuser-$(date +%Y%m%d%H%M%S)"
 echo "SHA=$SHA SITE_NAME=$SITE_NAME"
 
-docker compose -p institute -f /opt/shop/docker-compose.prod.yml stop frontend backend || true
+docker compose -p institute -f /opt/institute/docker-compose.prod.yml stop frontend backend || true
 
 DOCKER_BUILDKIT=1 docker build --no-cache \
   -f BackEnd/Dockerfile.prod \
@@ -38,7 +38,7 @@ DOCKER_BUILDKIT=1 docker build --no-cache \
   -t "hamidrezafalahi/institute-frontend:$SHA" \
   FrontEnd
 
-cd /opt/shop
+cd /opt/institute
 if grep -q "^BACKEND_IMAGE_TAG=" .env; then
   sed -i "s/^BACKEND_IMAGE_TAG=.*/BACKEND_IMAGE_TAG=$SHA/" .env
 else

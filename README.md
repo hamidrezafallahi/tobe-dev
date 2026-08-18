@@ -4,7 +4,7 @@
 | Repo | Role |
 |------|------|
 | `LanguageInstitute-Compose` (this) | Source + CI (build/push Docker Hub by SHA) |
-| `languageInstitute-prod` | Ops only — compose/nginx/deploy on VPS `/opt/institute` |
+| `tobe-prod` | Ops only — compose/nginx/deploy on VPS `/opt/institute` |
 
 ## Stack
 - **Frontend:** Next.js 15, Tailwind, TypeScript, Redux Toolkit + RTK Query, Atomic Design, SignalR + WebRTC classroom

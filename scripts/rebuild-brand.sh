@@ -8,18 +8,18 @@ if [[ ! -f "$OPTS" ]]; then
   exit 1
 fi
 
-cd /opt/shop
+cd /opt/institute
 # validate compose can read .env
 docker compose -p institute -f docker-compose.prod.yml config >/tmp/compose-config-check.txt
 echo compose_config_ok
 
 cd /opt/tobe-dev-build
 SHA="$(git rev-parse HEAD)"
-echo "$SHA" > /opt/shop/.image-sha
+echo "$SHA" > /opt/institute/.image-sha
 
 SITE_NAME="$(python3 - <<'PY'
 from pathlib import Path
-for ln in Path('/opt/shop/.env').read_text(encoding='utf-8').splitlines():
+for ln in Path('/opt/institute/.env').read_text(encoding='utf-8').splitlines():
     if ln.startswith('NEXT_PUBLIC_SITE_NAME='):
         v = ln.split('=',1)[1].strip().strip('"').strip("'")
         print(v)
@@ -31,7 +31,7 @@ PY
 echo "SITE_NAME=$SITE_NAME"
 
 # Free RAM for Next build if needed
-docker compose -p institute -f /opt/shop/docker-compose.prod.yml stop frontend backend || true
+docker compose -p institute -f /opt/institute/docker-compose.prod.yml stop frontend backend || true
 
 DOCKER_BUILDKIT=1 docker build --no-cache \
   -f BackEnd/Dockerfile.prod \
@@ -46,7 +46,7 @@ DOCKER_BUILDKIT=1 docker build --no-cache \
   -t "hamidrezafalahi/institute-frontend:$SHA" \
   FrontEnd
 
-cd /opt/shop
+cd /opt/institute
 sed -i "s/^FRONTEND_IMAGE_TAG=.*/FRONTEND_IMAGE_TAG=$SHA/" .env
 sed -i "s/^BACKEND_IMAGE_TAG=.*/BACKEND_IMAGE_TAG=$SHA/" .env
 docker compose -p institute -f docker-compose.prod.yml up -d
