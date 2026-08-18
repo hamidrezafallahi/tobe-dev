@@ -93,15 +93,23 @@ public static class DatabaseInitializer
 
         foreach (var (email, fullName, roleName) in seedUsers)
         {
-            if (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Email == email))
+            var existingUser = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email == email);
+            if (existingUser is not null)
+            {
+                if (existingUser.MustChangePassword)
+                {
+                    existingUser.SetMustChangePassword(false);
+                    logger.LogInformation("Updated seeded user {Email} to MustChangePassword=false", email);
+                }
                 continue;
+            }
 
             var role = await db.Roles.FirstAsync(r => r.Name == roleName);
             var user = User.Create(email, "temp", fullName, role.Id);
             user.SetPasswordHash(passwordHasher.HashPassword(user, password));
-            user.SetMustChangePassword(true);
+            user.SetMustChangePassword(false);
             db.Users.Add(user);
-            logger.LogInformation("Seeded user {Email} with role {Role} (MustChangePassword=true)", email, roleName);
+            logger.LogInformation("Seeded user {Email} with role {Role} (MustChangePassword=false)", email, roleName);
         }
 
         await db.SaveChangesAsync();
