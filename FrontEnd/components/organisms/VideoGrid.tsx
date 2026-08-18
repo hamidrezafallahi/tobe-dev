@@ -1,6 +1,6 @@
 "use client";
 
-import { MouseEvent, useEffect, useMemo, useRef } from "react";
+import { MouseEvent, ReactNode, useEffect, useMemo, useRef } from "react";
 
 import type { RemotePeer } from "@hooks/useWebRtcMesh";
 import { supportsMediaSinkId } from "@lib/audioOutputRoute";
@@ -160,7 +160,7 @@ function VideoTile({
       </div>
       {canModerate && !isLocal ? (
         <div
-          className="absolute end-2 top-2 z-10 flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100"
+          className="absolute end-2 top-2 z-10 flex gap-1 opacity-100"
           onClick={stopTileClick}
         >
           {handRaised ? (
@@ -247,6 +247,7 @@ export default function VideoGrid({
   requestedByUserId,
   grantedByUserId,
   audioSinkId,
+  stageFooter,
 }: {
   localStream: MediaStream | null;
   remotes: RemotePeer[];
@@ -267,6 +268,7 @@ export default function VideoGrid({
   requestedByUserId?: Record<number, boolean>;
   grantedByUserId?: Record<number, boolean>;
   audioSinkId?: string | null;
+  stageFooter?: ReactNode;
 }) {
   const participants = useMemo<GridParticipant[]>(() => {
     const selfId = Number(localUserId);
@@ -277,7 +279,9 @@ export default function VideoGrid({
       label: localLabel,
       stream: localStream || undefined,
       isLocal: true,
-      isTeacher: Number.isFinite(selfId) && selfId === teacherId,
+      isTeacher:
+        Boolean(canModerate) ||
+        (Number.isFinite(selfId) && selfId === teacherId),
       micOff: !localMicOn,
       camOff: !localCamOn,
       handRaised: localHandRaised,
@@ -311,6 +315,7 @@ export default function VideoGrid({
     handRaisedByUserId,
     requestedByUserId,
     grantedByUserId,
+    canModerate,
   ]);
 
   const stage = useMemo(() => {
@@ -367,6 +372,7 @@ export default function VideoGrid({
           </div>
         </div>
       ) : null}
+      {stageFooter ? <div className="w-full">{stageFooter}</div> : null}
       {strip.length > 0 ? (
         <div className="-mx-1 flex gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1 snap-x snap-mandatory md:flex-wrap md:overflow-visible md:snap-none">
           {strip.map((p) => (

@@ -101,6 +101,131 @@ function MoreMenuItem({
   );
 }
 
+type AvRow = {
+  userId: number;
+  name: string;
+  isSelf: boolean;
+  hasAudio: boolean;
+  hasVideo: boolean;
+  requested: boolean;
+};
+
+function TeacherAvBar({
+  focused,
+  roster,
+  onGrant,
+}: {
+  focused: AvRow | null;
+  roster: AvRow[];
+  onGrant: (userId: number, audio: boolean, video: boolean) => void;
+}) {
+  return (
+    <section className="rounded-2xl border border-teal-500/30 bg-teal-950/40 p-3">
+      {focused ? (
+        <div className="mb-3">
+          <p className="text-sm font-medium text-teal-100">
+            دسترسی {focused.name}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            {focused.requested
+              ? "این دانشجو درخواست صدا/تصویر داده است."
+              : `صدا: ${focused.hasAudio ? "فعال" : "قطع"} · تصویر: ${focused.hasVideo ? "فعال" : "قطع"}`}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {focused.requested ? (
+              <button
+                type="button"
+                className="min-h-11 rounded-lg bg-sky-600 px-3 py-2 text-xs font-medium text-white"
+                onClick={() => onGrant(focused.userId, true, true)}
+              >
+                تأیید درخواست
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={`min-h-11 rounded-lg px-3 py-2 text-xs font-medium ${
+                focused.hasAudio
+                  ? "bg-emerald-600 text-white"
+                  : "bg-white/10 text-slate-200"
+              }`}
+              onClick={() =>
+                onGrant(focused.userId, !focused.hasAudio, focused.hasVideo)
+              }
+            >
+              {focused.hasAudio ? "قطع صدا" : "اجازه صدا"}
+            </button>
+            <button
+              type="button"
+              className={`min-h-11 rounded-lg px-3 py-2 text-xs font-medium ${
+                focused.hasVideo
+                  ? "bg-emerald-600 text-white"
+                  : "bg-white/10 text-slate-200"
+              }`}
+              onClick={() =>
+                onGrant(focused.userId, focused.hasAudio, !focused.hasVideo)
+              }
+            >
+              {focused.hasVideo ? "قطع تصویر" : "اجازه تصویر"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm text-slate-200">
+          روی کارت یک دانشجو بزنید تا تصویرش بزرگ شود و همین‌جا دسترسی صدا و
+          تصویر همان نفر را بدهید.
+        </p>
+      )}
+      {roster.length > 0 ? (
+        <ul className="space-y-2">
+          {roster.map((row) => (
+            <li
+              key={row.userId}
+              className={`flex flex-col gap-2 rounded-xl p-3 sm:flex-row sm:items-center sm:justify-between ${
+                focused?.userId === row.userId ? "bg-teal-500/15" : "bg-black/25"
+              }`}
+            >
+              <p className="truncate text-sm font-medium text-white">
+                {row.name}
+                {row.requested ? " · درخواست" : ""}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={`min-h-11 flex-1 rounded-lg px-3 py-2 text-xs font-medium sm:flex-none ${
+                    row.hasAudio
+                      ? "bg-emerald-600 text-white"
+                      : "bg-white/10 text-slate-200"
+                  }`}
+                  onClick={() => onGrant(row.userId, !row.hasAudio, row.hasVideo)}
+                >
+                  {row.hasAudio ? "قطع صدا" : "اجازه صدا"}
+                </button>
+                <button
+                  type="button"
+                  className={`min-h-11 flex-1 rounded-lg px-3 py-2 text-xs font-medium sm:flex-none ${
+                    row.hasVideo
+                      ? "bg-emerald-600 text-white"
+                      : "bg-white/10 text-slate-200"
+                  }`}
+                  onClick={() =>
+                    onGrant(row.userId, row.hasAudio, !row.hasVideo)
+                  }
+                >
+                  {row.hasVideo ? "قطع تصویر" : "اجازه تصویر"}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-xs text-slate-400">
+          هنوز دانشجویی وارد کلاس نشده است.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const router = useRouter();
   const { user, role } = useAppSelector((s) => s.auth);
@@ -187,9 +312,11 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     },
   });
 
-  const canModerate =
-    Boolean(hub.roomState) &&
-    Number(hub.roomState?.selfUserId) === Number(hub.roomState?.teacherUserId);
+  const canModerate = Boolean(
+    hub.roomState &&
+      (Number(hub.roomState.selfUserId) === Number(hub.roomState.teacherUserId) ||
+        Number(user?.id) === Number(hub.roomState.teacherUserId))
+  );
   const canPublishAudio =
     canModerate || Boolean(hub.roomState?.selfHasAudio);
   const canPublishVideo =
@@ -363,29 +490,58 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   }, [hub.roomState]);
   const avRoster = useMemo(() => {
     const state = hub.roomState;
-    if (!state) return [];
-    const rows = [
+    const rows = new Map<
+      number,
       {
-        userId: state.selfUserId,
+        userId: number;
+        name: string;
+        isSelf: boolean;
+        hasAudio: boolean;
+        hasVideo: boolean;
+        requested: boolean;
+      }
+    >();
+    const selfId = Number(state?.selfUserId ?? user?.id);
+    if (Number.isFinite(selfId) && selfId > 0) {
+      rows.set(selfId, {
+        userId: selfId,
         name: user?.fullName || "شما",
         isSelf: true,
         hasAudio: true,
         hasVideo: true,
         requested: false,
-      },
-    ];
-    for (const peer of state.peers ?? []) {
-      rows.push({
+      });
+    }
+    for (const peer of state?.peers ?? []) {
+      rows.set(peer.userId, {
         userId: peer.userId,
         name: peer.fullName,
-        isSelf: false,
+        isSelf: peer.userId === selfId,
         hasAudio: Boolean(peer.hasAudio),
         hasVideo: Boolean(peer.hasVideo),
         requested: Boolean(peer.requestedAudio || peer.requestedVideo),
       });
     }
-    return rows;
-  }, [hub.roomState, user?.fullName]);
+    for (const remote of webrtc.remotes) {
+      const existing = rows.get(remote.userId);
+      rows.set(remote.userId, {
+        userId: remote.userId,
+        name: existing?.name || remote.userName,
+        isSelf: remote.userId === selfId,
+        hasAudio: existing?.hasAudio ?? Boolean(remote.audioEnabled),
+        hasVideo: existing?.hasVideo ?? Boolean(remote.videoEnabled),
+        requested: existing?.requested ?? false,
+      });
+    }
+    return [...rows.values()];
+  }, [hub.roomState, user?.fullName, user?.id, webrtc.remotes]);
+  const focusedStudent = useMemo(
+    () =>
+      avRoster.find(
+        (row) => !row.isSelf && row.userId === spotlightUserId
+      ) ?? null,
+    [avRoster, spotlightUserId]
+  );
 
   if (!preflightDone) {
     return (
@@ -569,7 +725,10 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             localStream={webrtc.localStream}
             remotes={webrtc.remotes}
             localLabel={user?.fullName || "شما"}
-            localUserId={user?.id != null ? Number(user.id) : null}
+            localUserId={
+              hub.roomState?.selfUserId ??
+              (user?.id != null ? Number(user.id) : null)
+            }
             teacherUserId={hub.roomState?.teacherUserId}
             spotlightUserId={spotlightUserId}
             onSelectTile={selectTile}
@@ -599,97 +758,20 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             requestedByUserId={requestedByUserId}
             grantedByUserId={grantedByUserId}
             audioSinkId={webrtc.audioSinkId}
+            stageFooter={
+              canModerate ? (
+                <div ref={avPanelRef}>
+                  <TeacherAvBar
+                    focused={focusedStudent}
+                    roster={avRoster.filter((row) => !row.isSelf)}
+                    onGrant={(userId, audio, video) =>
+                      void hub.setMediaPermission(userId, audio, video)
+                    }
+                  />
+                </div>
+              ) : null
+            }
           />
-          {canModerate ? (
-            <div
-              ref={avPanelRef}
-              className="rounded-2xl border border-teal-500/25 bg-teal-950/30 p-3"
-            >
-              <p className="mb-1 text-sm font-medium text-teal-100">
-                دسترسی صدا و تصویر
-              </p>
-              <p className="mb-3 text-xs text-slate-400">
-                هر نفر را جداگانه اجازه بدهید یا قطع کنید. درخواست‌ها با نشان آبی مشخص می‌شوند.
-              </p>
-              <ul className="space-y-2">
-                {avRoster.map((row) => (
-                  <li
-                    key={row.userId}
-                    className="flex flex-col gap-2 rounded-xl bg-black/25 p-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-white">
-                        {row.name}
-                        {row.isSelf ? " (شما · معلم)" : ""}
-                      </p>
-                      <p className="mt-0.5 text-xs text-slate-400">
-                        {row.isSelf
-                          ? "دسترسی معلم همیشه فعال است."
-                          : row.requested
-                            ? "درخواست صدا/تصویر داده است."
-                            : row.hasAudio || row.hasVideo
-                              ? `صدا: ${row.hasAudio ? "فعال" : "قطع"} · تصویر: ${row.hasVideo ? "فعال" : "قطع"}`
-                              : "هنوز دسترسی ندارد."}
-                      </p>
-                    </div>
-                    {row.isSelf ? (
-                      <span className="rounded-full bg-teal-600/80 px-3 py-1 text-center text-xs text-white">
-                        مجاز
-                      </span>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {row.requested ? (
-                          <button
-                            type="button"
-                            className="min-h-11 flex-1 rounded-lg bg-sky-600 px-3 py-2 text-xs font-medium text-white sm:flex-none"
-                            onClick={() =>
-                              void hub.setMediaPermission(row.userId, true, true)
-                            }
-                          >
-                            تأیید درخواست
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className={`min-h-11 flex-1 rounded-lg px-3 py-2 text-xs font-medium sm:flex-none ${
-                            row.hasAudio
-                              ? "bg-emerald-600 text-white"
-                              : "bg-white/10 text-slate-200"
-                          }`}
-                          onClick={() =>
-                            void hub.setMediaPermission(
-                              row.userId,
-                              !row.hasAudio,
-                              row.hasVideo
-                            )
-                          }
-                        >
-                          {row.hasAudio ? "قطع صدا" : "اجازه صدا"}
-                        </button>
-                        <button
-                          type="button"
-                          className={`min-h-11 flex-1 rounded-lg px-3 py-2 text-xs font-medium sm:flex-none ${
-                            row.hasVideo
-                              ? "bg-emerald-600 text-white"
-                              : "bg-white/10 text-slate-200"
-                          }`}
-                          onClick={() =>
-                            void hub.setMediaPermission(
-                              row.userId,
-                              row.hasAudio,
-                              !row.hasVideo
-                            )
-                          }
-                        >
-                          {row.hasVideo ? "قطع تصویر" : "اجازه تصویر"}
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
           {canModerate &&
           (hub.roomState?.waitingParticipants?.length ?? 0) > 0 ? (
             <div className="rounded-2xl border border-sky-500/30 bg-sky-950/40 p-3">
