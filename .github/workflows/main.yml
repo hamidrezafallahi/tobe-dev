@@ -104,8 +104,8 @@ jobs:
           port: ${{ secrets.VPS_PORT }}
           script: |
             set -e
-            # Prod compose + .env live in /opt/shop (tobe-prod). Deploy state in /opt/institute.
-            cd /opt/shop
+            # Prod compose + .env live in /opt/institute (tobe-prod).
+            cd /opt/institute
             sed -i 's/\r$//' deploy.sh
             chmod +x deploy.sh
 
