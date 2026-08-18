@@ -22,6 +22,12 @@ import type { ChatMessage, LibraryItem } from "@models/index";
 import { useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
+type ActiveLiveSession = {
+  id: number;
+  classId: number;
+  status: string;
+};
+
 function ControlButton({
   active,
   danger,
@@ -251,14 +257,23 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     webrtc.collectQualitySamples,
   ]);
 
-  const { data: libraryData } = useGetData<LibraryItem[]>({
+  const { data: libraryData, refetch: refetchLibrary } = useGetData<LibraryItem[]>({
     url: "Library",
+  });
+  const { data: activeSessionsData } = useGetData<ActiveLiveSession[]>({
+    url: "LiveSessions/active",
   });
 
   const libraryItems = useMemo(
     () => (Array.isArray(libraryData?.data) ? libraryData.data : []),
     [libraryData]
   );
+  const currentSession = useMemo(() => {
+    const rows = Array.isArray(activeSessionsData?.data)
+      ? activeSessionsData.data
+      : [];
+    return rows.find((row) => Number(row.id) === Number(sessionId)) ?? null;
+  }, [activeSessionsData, sessionId]);
 
   const chatMessages: ChatMessage[] = useMemo(
     () =>
@@ -739,6 +754,18 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
                 >
                   <LibraryIcon />
                 </MoreMenuItem>
+                {canModerate ? (
+                  <MoreMenuItem
+                    active={libraryOpen}
+                    label="آپلود فایل"
+                    onClick={() => {
+                      setLibraryOpen(true);
+                      setMoreOpen(false);
+                    }}
+                  >
+                    <UploadIcon />
+                  </MoreMenuItem>
+                ) : null}
               </div>
             </div>
           ) : null}
@@ -821,6 +848,11 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         onClose={() => setLibraryOpen(false)}
         items={libraryItems}
         canShare={canModerate}
+        canUpload={canModerate}
+        session={currentSession}
+        onUploaded={async () => {
+          await refetchLibrary();
+        }}
         onShare={(item) => {
           void hub.shareLibrary(item);
           setLibraryOpen(false);
@@ -970,6 +1002,14 @@ function LibraryIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
       <path d="M4 4h4v16H4V4Zm6 0h4v16h-4V4Zm6 0h4v16h-4V4Z" />
+    </svg>
+  );
+}
+
+function UploadIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M5 20h14v-2H5v2Zm7-16-5 5h3v6h4V9h3l-5-5Z" />
     </svg>
   );
 }

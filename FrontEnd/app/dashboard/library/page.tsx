@@ -14,7 +14,6 @@ export default function DashboardLibraryPage() {
   const [cud, { isLoading }] = useCUDDataMutation();
   const items = Array.isArray(data?.data) ? data.data : [];
   const [title, setTitle] = useState("");
-  const [fileUrl, setFileUrl] = useState("");
   const [description, setDescription] = useState("");
   const [mediaType, setMediaType] =
     useState<LibraryItem["mediaType"]>("pdf");
@@ -39,7 +38,6 @@ export default function DashboardLibraryPage() {
   function pickFile(next: File | null) {
     setFile(next);
     if (!next) return;
-    setFileUrl("");
     setMediaType(inferMediaType(next.name, next.type));
     if (!title.trim()) {
       setTitle(next.name.replace(/\.[^.]+$/, ""));
@@ -54,42 +52,27 @@ export default function DashboardLibraryPage() {
       setMessage("عنوان لازم است.");
       return;
     }
-    if (!file && !fileUrl.trim()) {
-      setMessage("یا فایل انتخاب کنید یا آدرس فایل بدهید.");
+    if (!file) {
+      setMessage("فایل لازم است.");
       return;
     }
 
-    const result = file
-      ? await (async () => {
-          const form = new FormData();
-          form.append("title", trimmedTitle);
-          form.append("description", description.trim());
-          form.append("mediaType", mediaType);
-          form.append("file", file);
-          return cud({
-            url: "Library/upload",
-            method: "POST",
-            body: form,
-          });
-        })()
-      : await cud({
-          url: "Library",
-          method: "POST",
-          body: {
-            title: trimmedTitle,
-            description: description.trim() || undefined,
-            filePath: fileUrl.trim(),
-            mediaType,
-            mimeType: "application/octet-stream",
-          },
-        });
+    const form = new FormData();
+    form.append("title", trimmedTitle);
+    form.append("description", description.trim());
+    form.append("mediaType", mediaType);
+    form.append("file", file);
+    const result = await cud({
+      url: "Library/upload",
+      method: "POST",
+      body: form,
+    });
 
     if ("data" in result && result.data?.isSuccess) {
       setTitle("");
       setDescription("");
-      setFileUrl("");
       setFile(null);
-      setMessage(file ? "فایل آپلود شد." : "آیتم کتابخانه ثبت شد.");
+      setMessage("فایل آپلود شد.");
       refetch();
       return;
     }
@@ -103,50 +86,41 @@ export default function DashboardLibraryPage() {
     <DashboardLayout title="کتابخانه (مدیریت)">
       <form
         onSubmit={onSubmit}
-        className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:grid-cols-2 md:grid-cols-4"
+        className="mb-6 space-y-4 rounded-2xl border border-[var(--color-border)] bg-white p-4 sm:p-5"
       >
-        <Input
-          label="عنوان"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-        />
-        <Input
-          label="آدرس فایل / آپلود URL"
-          value={fileUrl}
-          onChange={(e) => setFileUrl(e.target.value)}
-          disabled={Boolean(file)}
-        />
-        <Input
-          label="توضیح"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium">نوع</span>
-          <select
-            className="rounded-lg border border-[var(--color-border)] px-3 py-2"
-            value={mediaType}
-            onChange={(e) =>
-              setMediaType(e.target.value as LibraryItem["mediaType"])
-            }
-          >
-            <option value="pdf">PDF</option>
-            <option value="audio">صوت</option>
-            <option value="video">ویدیو</option>
-            <option value="other">سایر</option>
-          </select>
-        </label>
-        <div className="flex items-end">
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {file ? "آپلود فایل" : "ثبت URL"}
-          </Button>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_14rem]">
+          <Input
+            label="عنوان"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+          />
+          <Input
+            label="توضیح"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+          <label className="flex min-w-0 flex-col gap-1.5 text-sm">
+            <span className="font-medium text-[var(--color-ink)]">نوع</span>
+            <select
+              className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
+              value={mediaType}
+              onChange={(e) =>
+                setMediaType(e.target.value as LibraryItem["mediaType"])
+              }
+            >
+              <option value="pdf">PDF</option>
+              <option value="audio">صوت</option>
+              <option value="video">ویدیو</option>
+              <option value="other">سایر</option>
+            </select>
+          </label>
         </div>
-        <div className="sm:col-span-2 md:col-span-4">
+        <div>
           <div
             role="button"
             tabIndex={0}
-            className={`rounded-xl border-2 border-dashed p-4 text-sm transition ${
+            className={`rounded-2xl border-2 border-dashed p-4 text-sm transition sm:p-5 ${
               dragActive
                 ? "border-[var(--color-teal)] bg-[var(--color-teal-soft)]/30"
                 : "border-[var(--color-border)] bg-[var(--color-surface)]/40"
@@ -171,7 +145,8 @@ export default function DashboardLibraryPage() {
           >
             <p className="font-medium text-[var(--color-ink)]">{fileLabel}</p>
             <p className="mt-1 text-[var(--color-ink-muted)]">
-              Drag & drop یا انتخاب فایل. اگر فایل انتخاب شود، URL غیرفعال می‌شود.
+              فقط آپلود فایل فعال است. روی گوشی لمس کنید و روی دسکتاپ فایل را
+              بکشید یا انتخاب کنید.
             </p>
             <input
               ref={fileInputRef}
@@ -197,8 +172,20 @@ export default function DashboardLibraryPage() {
             ) : null}
           </div>
         </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-[var(--color-ink-muted)]">
+            ورودی URL حذف شد و این بخش فقط فایل می‌گیرد.
+          </p>
+          <Button
+            type="submit"
+            className="min-h-11 w-full sm:w-auto"
+            disabled={isLoading}
+          >
+            آپلود فایل
+          </Button>
+        </div>
         {message ? (
-          <p className="sm:col-span-2 md:col-span-4 text-sm text-[var(--color-ink-muted)]">
+          <p className="text-sm text-[var(--color-ink-muted)]">
             {message}
           </p>
         ) : null}
