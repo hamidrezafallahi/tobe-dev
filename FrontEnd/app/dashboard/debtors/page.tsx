@@ -105,7 +105,7 @@ export default function DashboardDebtorsPage() {
 
       <form
         onSubmit={onSearch}
-        className="mb-4 grid gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 md:grid-cols-[1fr_auto_auto]"
+        className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:grid-cols-[1fr_auto_auto]"
       >
         <Input
           label="جستجو"

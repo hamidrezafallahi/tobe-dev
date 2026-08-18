@@ -17,7 +17,8 @@
         "smoke:jalali": "node scripts/jalali-date-smoke.mjs",
         "smoke:a11y": "node scripts/a11y-smoke.mjs",
         "smoke:developer": "node scripts/developer-ui-smoke.mjs",
-        "smoke:freeze": "node scripts/freeze-p099-smoke.mjs"
+        "smoke:freeze": "node scripts/freeze-p099-smoke.mjs",
+        "smoke:responsive": "node scripts/responsive-mobile-smoke.mjs"
     },
     "dependencies": {
         "@microsoft/signalr": "^10.0.11",

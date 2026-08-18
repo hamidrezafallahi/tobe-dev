@@ -171,7 +171,7 @@ function FeesPageInner() {
 
       <form
         onSubmit={onSave}
-        className="mb-6 grid gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 md:grid-cols-2 lg:grid-cols-3"
+        className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 md:grid-cols-2 lg:grid-cols-3"
       >
         <label className="flex w-full flex-col gap-1.5 text-sm">
           <span className="font-medium text-[var(--color-ink)]">محدوده</span>

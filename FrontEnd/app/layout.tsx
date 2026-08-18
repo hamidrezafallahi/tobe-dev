@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Literata, Vazirmatn } from "next/font/google";
 
 import ReduxProvider from "@store/provider";
@@ -24,6 +24,13 @@ export const metadata: Metadata = {
     template: `%s | ${siteName}`,
   },
   description: "سامانه مؤسسه زبان — کلاس آنلاین، گرامر و کتابخانه",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

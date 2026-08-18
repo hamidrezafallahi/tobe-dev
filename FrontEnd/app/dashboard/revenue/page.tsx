@@ -99,7 +99,7 @@ export default function DashboardRevenuePage() {
 
       <form
         onSubmit={onSubmit}
-        className="mb-6 grid gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 md:grid-cols-[1.4fr_1fr_1fr_auto]"
+        className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr_auto]"
       >
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="font-medium text-[var(--color-ink)]">ترم</span>

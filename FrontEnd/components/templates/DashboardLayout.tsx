@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
+import Button from "@components/atoms/Button";
 import NavBar from "@components/molecules/NavBar";
 import { useI18n } from "@lib/i18n/useI18n";
 import { cn, hasDeveloperAccess, hasDirectorAccess, hasStaffAccess } from "@lib/utils";
@@ -18,6 +20,7 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const role = useAppSelector((s) => s.auth.role);
   const { t } = useI18n();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const staffLinks: Array<{
     href: string;
@@ -75,36 +78,71 @@ export default function DashboardLayout({
       ? teacherLinks
       : studentLinks;
 
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
+
+  function linkClass(href: string) {
+    const active =
+      pathname === href ||
+      (href !== "/dashboard" && pathname.startsWith(`${href}/`));
+    return cn(
+      "block rounded-lg px-3 py-2.5 text-sm transition",
+      active
+        ? "bg-[var(--color-teal-soft)] font-medium text-[var(--color-teal-dark)]"
+        : "text-[var(--color-ink-muted)] hover:bg-black/5"
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[var(--color-surface)]">
+    <div className="min-h-screen max-w-[100vw] overflow-x-clip bg-[var(--color-surface)]">
       <NavBar />
-      <div className="mx-auto grid max-w-6xl gap-5 px-4 py-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6 lg:py-6">
-        <aside className="h-fit rounded-2xl border border-[var(--color-border)] bg-white p-3 lg:sticky lg:top-[4.5rem]">
+      <div className="mx-auto grid w-full max-w-6xl gap-3 px-3 py-3 sm:gap-5 sm:px-4 sm:py-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6 lg:py-6">
+        {/* Mobile dashboard menu */}
+        <div className="lg:hidden">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full justify-between"
+            aria-expanded={mobileNavOpen}
+            aria-controls="dashboard-mobile-nav"
+            onClick={() => setMobileNavOpen((v) => !v)}
+          >
+            <span>{t("dashboard.sidebar")}</span>
+            <span aria-hidden>{mobileNavOpen ? "▴" : "▾"}</span>
+          </Button>
+          {mobileNavOpen ? (
+            <nav
+              id="dashboard-mobile-nav"
+              className="mt-2 max-h-[min(70vh,28rem)] overflow-y-auto rounded-2xl border border-[var(--color-border)] bg-white p-2 shadow-sm"
+            >
+              {links.map((link) => (
+                <Link key={link.href} href={link.href} className={linkClass(link.href)}>
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+        </div>
+
+        {/* Desktop sidebar */}
+        <aside className="hidden h-fit rounded-2xl border border-[var(--color-border)] bg-white p-3 lg:sticky lg:top-[4.5rem] lg:block">
           <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-muted)]">
             {t("dashboard.sidebar")}
           </p>
-          <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+          <nav className="flex flex-col gap-0.5">
             {links.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={cn(
-                  "shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition",
-                  pathname === link.href ||
-                    (link.href !== "/dashboard" &&
-                      pathname.startsWith(`${link.href}/`))
-                    ? "bg-[var(--color-teal-soft)] text-[var(--color-teal-dark)]"
-                    : "text-[var(--color-ink-muted)] hover:bg-black/5"
-                )}
-              >
+              <Link key={link.href} href={link.href} className={linkClass(link.href)}>
                 {link.label}
               </Link>
             ))}
           </nav>
         </aside>
-        <section className="min-w-0 max-w-full overflow-x-hidden">
+
+        <section className="min-w-0 max-w-full overflow-x-clip">
           {title ? (
-            <h1 className="mb-4 font-[family-name:var(--font-display)] text-xl font-bold text-[var(--color-navy)] sm:text-2xl">
+            <h1 className="mb-3 break-words font-[family-name:var(--font-display)] text-xl font-bold text-[var(--color-navy)] sm:mb-4 sm:text-2xl">
               {title}
             </h1>
           ) : null}

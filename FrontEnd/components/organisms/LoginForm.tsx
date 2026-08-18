@@ -60,7 +60,7 @@ export default function LoginForm() {
   return (
     <form
       onSubmit={onSubmit}
-      className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-[var(--color-border)] bg-white p-6 shadow-sm"
+      className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-[var(--color-border)] bg-white p-4 shadow-sm sm:p-6"
     >
       <div>
         <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--color-navy)]">

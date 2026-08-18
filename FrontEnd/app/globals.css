@@ -23,6 +23,17 @@
   --font-display: var(--font-literata);
 }
 
+html {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
   background:
     radial-gradient(1200px 500px at 100% -10%, rgba(15, 118, 110, 0.12), transparent 60%),
@@ -30,6 +41,52 @@ body {
     var(--color-surface);
   color: var(--color-ink);
   font-family: var(--font-vazirmatn), Tahoma, sans-serif;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+  height: auto;
+}
+
+input,
+select,
+textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Tables / wide forms: never blow out the viewport */
+.table-scroll,
+.overflow-x-auto {
+  width: 100%;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dash-form-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .dash-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .dash-form-grid-lg-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .dash-form-grid-lg-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
 a {
@@ -67,11 +124,19 @@ a {
   z-index: 1;
   display: grid;
   max-width: 72rem;
-  min-height: min(78vh, 720px);
+  min-height: auto;
   margin-inline: auto;
   align-items: center;
-  gap: 2.5rem;
-  padding: 3.5rem 1rem 3rem;
+  gap: 1.75rem;
+  padding: 1.75rem 1rem 2rem;
+}
+
+@media (min-width: 640px) {
+  .hero__inner {
+    min-height: min(70vh, 640px);
+    gap: 2.5rem;
+    padding: 3.5rem 1rem 3rem;
+  }
 }
 
 @media (min-width: 960px) {
@@ -91,12 +156,13 @@ a {
 
 .hero__brand {
   font-family: var(--font-literata), Georgia, serif;
-  font-size: clamp(2.4rem, 6.5vw, 4rem);
+  font-size: clamp(1.85rem, 8vw, 4rem);
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.05;
   color: var(--color-navy);
   text-wrap: balance;
+  word-break: break-word;
 }
 
 .hero__headline {
@@ -120,6 +186,11 @@ a {
   flex-wrap: wrap;
   gap: 0.75rem;
   padding-top: 0.35rem;
+}
+
+.hero__cta > * {
+  flex: 1 1 auto;
+  min-width: min(100%, 9.5rem);
 }
 
 .hero-btn {
@@ -164,7 +235,8 @@ a {
 
 .hero__visual {
   position: relative;
-  min-height: 260px;
+  min-height: 200px;
+  max-width: 100%;
   animation: hero-rise 0.85s ease 0.1s both;
 }
 

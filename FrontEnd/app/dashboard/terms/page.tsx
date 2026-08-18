@@ -77,7 +77,7 @@ export default function DashboardTermsPage() {
     <DashboardLayout title="ترم‌ها">
       <form
         onSubmit={onSubmit}
-        className="mb-6 grid gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 md:grid-cols-2 lg:grid-cols-5"
+        className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
       >
         <Input
           label="نام"
