@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import Button from "@components/atoms/Button";
+import { unlockClassroomAudio } from "@lib/classroomAudio";
 
 export type IceServerConfig = {
   urls: string | string[];
@@ -72,6 +73,7 @@ export default function ClassroomPreflight({ onReady }: ClassroomPreflightProps)
         });
         preview.getTracks().forEach((t) => t.stop());
         setPreviewOk(true);
+        await unlockClassroomAudio(true);
       } catch (err) {
         setError(errorCopy(err));
         setPreviewOk(false);

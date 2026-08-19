@@ -13,6 +13,7 @@
         "smoke:ui-join": "node scripts/classroom-ui-join-smoke.mjs",
         "smoke:teacher-tools": "node scripts/classroom-teacher-tools-smoke.mjs",
         "smoke:moderator-unit": "node scripts/classroom-moderator-unit.mjs",
+        "smoke:audio-unit": "node scripts/classroom-audio-unit.mjs",
         "smoke:gate-a-five": "node scripts/gate-a-five-join-smoke.mjs",
         "smoke:field-20-join": "node scripts/field-20-session-join-smoke.mjs",
         "smoke:i18n": "node scripts/i18n-locale-smoke.mjs",

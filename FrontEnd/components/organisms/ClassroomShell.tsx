@@ -8,7 +8,6 @@ import ClassroomPreflight from "@components/organisms/ClassroomPreflight";
 import ChatPanel from "@components/organisms/ChatPanel";
 import LibraryDrawer from "@components/organisms/LibraryDrawer";
 import MediaPlayer from "@components/organisms/MediaPlayer";
-import TeacherAvBar from "@components/organisms/TeacherAvBar";
 import VideoGrid from "@components/organisms/VideoGrid";
 import Whiteboard from "@components/organisms/Whiteboard";
 import {
@@ -18,6 +17,10 @@ import {
   useClassroomHub,
 } from "@hooks/useClassroomHub";
 import { isClassroomModerator } from "@lib/classroomModerator";
+import {
+  playAllClassroomMedia,
+  unlockClassroomAudio,
+} from "@lib/classroomAudio";
 import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
 import { useWebRtcMesh } from "@hooks/useWebRtcMesh";
 import type { ChatMessage, LibraryItem } from "@models/index";
@@ -112,7 +115,6 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [selfConnectionId, setSelfConnectionId] = useState<string | null>(null);
   const [spotlightUserId, setSpotlightUserId] = useState<number | null>(null);
-  const avPanelRef = useRef<HTMLDivElement>(null);
   const [preflightDone, setPreflightDone] = useState(false);
   const [iceServers, setIceServers] = useState<RTCIceServer[] | undefined>();
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -211,6 +213,41 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     webrtc.setPublishPermission(canPublishAudio, canPublishVideo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canPublishAudio, canPublishVideo]);
+
+  useEffect(() => {
+    if (hub.status !== "connected" || hub.roomState?.awaitingAdmission) return;
+    let cancelled = false;
+    void (async () => {
+      const stream = await webrtc.startLocalMedia();
+      if (cancelled || !stream) return;
+      if (canPublishAudio) webrtc.setMicEnabled(true);
+      if (canPublishVideo) webrtc.setCamEnabled(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    hub.status,
+    hub.roomState?.awaitingAdmission,
+    canPublishAudio,
+    canPublishVideo,
+  ]);
+
+  useEffect(() => {
+    void unlockClassroomAudio(webrtc.speakerOn);
+    function onFirstGesture() {
+      void unlockClassroomAudio(webrtc.speakerOn);
+      playAllClassroomMedia(document);
+    }
+    document.addEventListener("pointerdown", onFirstGesture);
+    document.addEventListener("keydown", onFirstGesture);
+    return () => {
+      document.removeEventListener("pointerdown", onFirstGesture);
+      document.removeEventListener("keydown", onFirstGesture);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [webrtc.speakerOn]);
 
   useEffect(() => {
     sendSignalRef.current = async (target, payload) => {
@@ -365,6 +402,30 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     }
     return map;
   }, [hub.roomState]);
+  const audioByUserId = useMemo(() => {
+    const map: Record<number, boolean> = {};
+    if (hub.roomState?.selfUserId) {
+      map[hub.roomState.selfUserId] = Boolean(
+        canModerate || hub.roomState.selfHasAudio
+      );
+    }
+    for (const peer of hub.roomState?.peers ?? []) {
+      map[peer.userId] = Boolean(peer.hasAudio);
+    }
+    return map;
+  }, [canModerate, hub.roomState]);
+  const videoByUserId = useMemo(() => {
+    const map: Record<number, boolean> = {};
+    if (hub.roomState?.selfUserId) {
+      map[hub.roomState.selfUserId] = Boolean(
+        canModerate || hub.roomState.selfHasVideo
+      );
+    }
+    for (const peer of hub.roomState?.peers ?? []) {
+      map[peer.userId] = Boolean(peer.hasVideo);
+    }
+    return map;
+  }, [canModerate, hub.roomState]);
   const avRoster = useMemo(() => {
     const state = hub.roomState;
     const rows = new Map<
@@ -412,13 +473,24 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     }
     return [...rows.values()];
   }, [hub.roomState, user?.fullName, user?.id, webrtc.remotes]);
-  const focusedStudent = useMemo(
-    () =>
-      avRoster.find(
-        (row) => !row.isSelf && row.userId === spotlightUserId
-      ) ?? null,
-    [avRoster, spotlightUserId]
-  );
+
+  function togglePeerAudio(userId: number) {
+    const row = avRoster.find((r) => r.userId === userId);
+    void hub.setMediaPermission(
+      userId,
+      !Boolean(row?.hasAudio),
+      Boolean(row?.hasVideo)
+    );
+  }
+
+  function togglePeerVideo(userId: number) {
+    const row = avRoster.find((r) => r.userId === userId);
+    void hub.setMediaPermission(
+      userId,
+      Boolean(row?.hasAudio),
+      !Boolean(row?.hasVideo)
+    );
+  }
 
   if (!preflightDone) {
     return (
@@ -459,21 +531,6 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {canModerate ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="!border-teal-400/40 !text-teal-100"
-              onClick={() =>
-                avPanelRef.current?.scrollIntoView({
-                  behavior: "smooth",
-                  block: "start",
-                })
-              }
-            >
-              دسترسی‌ها
-            </Button>
-          ) : null}
           <span
             className={`rounded-full px-2.5 py-1 text-xs ${
               hub.status === "connected"
@@ -513,21 +570,6 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
           </Button>
         </div>
       </header>
-
-      {canModerate ? (
-        <div
-          ref={avPanelRef}
-          className="z-20 shrink-0 border-b border-teal-400/30 bg-[#0b1f24] px-3 py-2"
-        >
-          <TeacherAvBar
-            focused={focusedStudent}
-            roster={avRoster.filter((row) => !row.isSelf)}
-            onGrant={(userId, audio, video) =>
-              void hub.setMediaPermission(userId, audio, video)
-            }
-          />
-        </div>
-      ) : null}
 
       {(hub.errorMessage ||
         webrtc.mediaError ||
@@ -627,17 +669,14 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             localMicOn={webrtc.micOn && canPublishAudio}
             localCamOn={webrtc.camOn && canPublishVideo}
             canModerate={canModerate}
-            onMutePeer={(userId) => {
-              void hub.setMediaPermission(userId, false, false);
-            }}
-            onGrantPeerAv={(userId) => {
-              void hub.setMediaPermission(userId, true, true);
-            }}
+            onTogglePeerAudio={togglePeerAudio}
+            onTogglePeerVideo={togglePeerVideo}
             onKickPeer={(userId) => {
               if (window.confirm("این نفر از کلاس اخراج شود؟ تا باز کردن قفل Join نمی‌تواند برگردد.")) {
                 void hub.kick(userId);
               }
             }}
+            onRequestAv={() => void hub.requestMedia(true, true)}
             onAcknowledgeHand={(userId) => {
               void hub.acknowledgeHand(userId);
             }}
@@ -649,6 +688,9 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             )}
             requestedByUserId={requestedByUserId}
             grantedByUserId={grantedByUserId}
+            audioByUserId={audioByUserId}
+            videoByUserId={videoByUserId}
+            localNeedsAvRequest={needsAvRequest}
             audioSinkId={webrtc.audioSinkId}
           />
           {canModerate &&
@@ -851,19 +893,6 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
                     </MoreMenuItem>
                     <MoreMenuItem
                       active
-                      label="دسترسی AV"
-                      onClick={() => {
-                        avPanelRef.current?.scrollIntoView({
-                          behavior: "smooth",
-                          block: "start",
-                        });
-                        setMoreOpen(false);
-                      }}
-                    >
-                      <RequestAvIcon />
-                    </MoreMenuItem>
-                    <MoreMenuItem
-                      active
                       label="میوت همه"
                       onClick={() => {
                         void hub.muteAll();
@@ -980,7 +1009,10 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             <ControlButton
               active={webrtc.speakerOn}
               soft
-              onClick={() => webrtc.toggleSpeaker()}
+              onClick={() => {
+                void unlockClassroomAudio(!webrtc.speakerOn);
+                webrtc.toggleSpeaker();
+              }}
               label={
                 webrtc.speakerOn
                   ? "بلندگو روشن — برای اسپیکر کوچک بزنید"

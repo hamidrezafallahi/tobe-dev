@@ -1,6 +1,6 @@
 /**
  * Local teacher-tools smoke without a live login:
- * AV grant bar visible, whiteboard متن/Undo/پاک contrast, clear wipes strokes.
+ * AV grant round controls on the student card, whiteboard متن/Undo/پاک contrast, clear wipes strokes.
  *
  * Run: node scripts/classroom-teacher-tools-smoke.mjs
  */
@@ -35,17 +35,17 @@ async function main() {
 
   await page.goto(`${SITE}/classroom-tools-preview`, { waitUntil: "domcontentloaded" });
 
-  const avBar = page.getByTestId("teacher-av-bar");
-  await avBar.waitFor({ state: "visible", timeout: 20000 });
-  const avText = await avBar.innerText();
-  if (!/اجازه صدا|قطع صدا/.test(avText)) {
-    throw new Error(`AV bar missing grant controls: ${avText}`);
-  }
-  const avColor = await avBar.evaluate((el) => getComputedStyle(el).color);
+  const avControls = page.getByTestId("peer-av-controls");
+  await avControls.waitFor({ state: "visible", timeout: 20000 });
+  const audioBtn = page.getByRole("button", { name: "اجازه صدا" });
+  const videoBtn = page.getByRole("button", { name: "اجازه تصویر" });
+  await audioBtn.waitFor({ state: "visible" });
+  await videoBtn.waitFor({ state: "visible" });
+  const avColor = await audioBtn.evaluate((el) => getComputedStyle(el).color);
   if (luminance(avColor) < 140) {
-    throw new Error(`AV bar text too dark: ${avColor}`);
+    throw new Error(`AV control text too dark: ${avColor}`);
   }
-  console.log("AV_BAR_OK", avText.replace(/\s+/g, " ").slice(0, 160));
+  console.log("AV_CONTROLS_OK");
 
   const textBtn = page.getByTestId("wb-text");
   const undoBtn = page.getByTestId("wb-undo");
