@@ -1,13 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-
-import type { RoomPeer, SignalEnvelope } from "@hooks/useClassroomHub";
 import {
-  ICE_DISCONNECT_GRACE_MS,
-  canAttemptIceRestart,
-  shouldRunIceRestartAfterGrace,
-} from "@lib/iceRestartPolicy";
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+
+import type {
+  RoomPeer,
+  SignalEnvelope,
+} from '@hooks/useClassroomHub';
+import {
+  readStoredSpeakerOn,
+  writeStoredSpeakerOn,
+} from '@lib/audioOutputRoute';
 import {
   applyPreferredAudioSession,
   ensureSendRecvTransceivers,
@@ -17,14 +24,18 @@ import {
   resolveAudioSinkId,
   supportsAudioSession,
   unlockClassroomAudio,
-} from "@lib/classroomAudio";
-import { readStoredSpeakerOn, writeStoredSpeakerOn } from "@lib/audioOutputRoute";
+} from '@lib/classroomAudio';
+import {
+  canAttemptIceRestart,
+  ICE_DISCONNECT_GRACE_MS,
+  shouldRunIceRestartAfterGrace,
+} from '@lib/iceRestartPolicy';
 import {
   buildPeerQualitySample,
   extractInboundCounters,
   type RtpCounters,
   type SessionQualityPeerSample,
-} from "@lib/sessionQualityStats";
+} from '@lib/sessionQualityStats';
 
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
@@ -445,11 +456,42 @@ export function useWebRtcMesh({
 
   const sendOffer = useCallback(
     async (peerId: string, pc: RTCPeerConnection, iceRestart = false) => {
+      // Perfect-negotiation guard: only create an offer from a stable state.
+      // If we're mid-negotiation (have-remote-offer / have-local-offer), the
+      // peer's offer/answer will drive the state back to stable; sending our
+      // own offer now would throw "Called in wrong state".
+      if (pc.signalingState !== "stable") {
+        console.log(
+          "[webrtc] skip sendOffer to",
+          peerId.slice(0, 6),
+          "state",
+          pc.signalingState
+        );
+        return;
+      }
       ensureSendRecvTransceivers(pc);
       addLocalTracksToPeer(pc);
       makingOfferRef.current.set(peerId, true);
       try {
         const offer = await pc.createOffer(offerReceiveOptions(iceRestart));
+        console.log(
+          "[webrtc] sending offer to",
+          peerId.slice(0, 6),
+          "state",
+          pc.signalingState
+        );
+        // Re-check after the async createOffer: an incoming offer may have
+        // moved us off stable. If so, drop our offer (the peer's offer will
+        // be answered by handleSignal) instead of throwing.
+        if (pc.signalingState !== "stable") {
+          console.log(
+            "[webrtc] abort sendOffer to",
+            peerId.slice(0, 6),
+            "state now",
+            pc.signalingState
+          );
+          return;
+        }
         await pc.setLocalDescription(offer);
         await sendSignalRef.current(peerId, {
           type: "offer",
@@ -609,6 +651,19 @@ export function useWebRtcMesh({
             makingOfferRef.current.get(peerId) ||
             pc.signalingState !== "stable";
 
+          console.log(
+            "[webrtc] offer from",
+            peerId.slice(0, 6),
+            "state",
+            pc.signalingState,
+            "makingOffer",
+            makingOfferRef.current.get(peerId),
+            "polite",
+            polite,
+            "collision",
+            offerCollision
+          );
+
           ignoreOfferRef.current.set(peerId, !polite && offerCollision);
           if (ignoreOfferRef.current.get(peerId)) return;
 
@@ -622,11 +677,21 @@ export function useWebRtcMesh({
           }
 
           const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          await sendSignalRef.current(peerId, {
-            type: "answer",
-            sdp: answer.sdp,
-          });
+          console.log(
+            "[webrtc] answering offer from",
+            peerId.slice(0, 6),
+            "state before setLocalDescription(answer):",
+            pc.signalingState
+          );
+          // Guard: if the state moved off have-remote-offer (e.g. a concurrent
+          // rollback/offer), skip the answer to avoid "wrong signalingState".
+          if (pc.signalingState === "have-remote-offer") {
+            await pc.setLocalDescription(answer);
+            await sendSignalRef.current(peerId, {
+              type: "answer",
+              sdp: answer.sdp,
+            });
+          }
           return;
         }
 

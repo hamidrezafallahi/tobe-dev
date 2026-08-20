@@ -91,6 +91,21 @@ async function openClassroom(browser, email, sessionId) {
     timeout: 60000,
   });
 
+  // Pass the preflight device check (fake cam/mic are present in this harness).
+  const preflightBtn = page.getByRole("button", {
+    name: /بررسی و ورود به کلاس/,
+  });
+  await preflightBtn.waitFor({ state: "visible", timeout: 30000 }).catch(() => undefined);
+  if (await preflightBtn.count()) {
+    await preflightBtn.first().click();
+  }
+  // If the device check failed (no fake device), fall back to "Continue anyway".
+  const continueBtn = page.getByRole("button", { name: /ادامه بدون دستگاه واقعی/ });
+  await continueBtn.waitFor({ state: "visible", timeout: 15000 }).catch(() => undefined);
+  if (await continueBtn.count()) {
+    await continueBtn.first().click();
+  }
+
   // Wait for hub connected badge
   await page.waitForSelector("text=متصل", { timeout: 45000 });
 
