@@ -17,10 +17,9 @@ import {
 } from '@lib/audioOutputRoute';
 import {
   applyPreferredAudioSession,
-  ensureSendRecvTransceivers,
+  findSenderForKind,
   mergeIncomingTrack,
   nudgeMobileSpeakerRoute,
-  offerReceiveOptions,
   resolveAudioSinkId,
   supportsAudioSession,
   unlockClassroomAudio,
@@ -44,23 +43,21 @@ const ICE_SERVERS: RTCIceServer[] = [
 
 const MAX_PEERS = 12; // teacher + students; room cap is typically 10
 
-function attachAllowedLocalTracks(
+/**
+ * Always attach local tracks so the SDP has sendrecv m-lines. Permission and
+ * dock toggles are enforced with track.enabled — skipping attach until grant
+ * leaves recvonly m-lines and later renegotiation often fails (Safari/glare).
+ */
+async function attachLocalTracks(
   pc: RTCPeerConnection,
-  local: MediaStream | null,
-  canAudio: boolean,
-  canVideo: boolean
+  local: MediaStream | null
 ) {
   if (!local) return;
   for (const track of local.getTracks()) {
-    if (track.kind === "audio" && !canAudio) continue;
-    if (track.kind === "video" && !canVideo) continue;
-    const sender =
-      pc.getSenders().find((s) => s.track?.kind === track.kind) ??
-      pc.getTransceivers().find((t) => t.receiver.track?.kind === track.kind)
-        ?.sender;
+    const sender = findSenderForKind(pc, track.kind);
     if (sender) {
       if (sender.track?.id !== track.id) {
-        void sender.replaceTrack(track);
+        await sender.replaceTrack(track);
       }
     } else {
       pc.addTrack(track, local);
@@ -68,20 +65,19 @@ function attachAllowedLocalTracks(
   }
 }
 
-function detachDisallowedTracks(
-  pc: RTCPeerConnection,
+function applyTrackEnabled(
+  local: MediaStream | null,
   canAudio: boolean,
-  canVideo: boolean
+  canVideo: boolean,
+  micOn: boolean,
+  camOn: boolean
 ) {
-  for (const sender of pc.getSenders()) {
-    const kind = sender.track?.kind;
-    if (kind === "audio" && !canAudio) {
-      void sender.replaceTrack(null);
-    }
-    if (kind === "video" && !canVideo) {
-      void sender.replaceTrack(null);
-    }
-  }
+  local?.getAudioTracks().forEach((t) => {
+    t.enabled = canAudio && micOn;
+  });
+  local?.getVideoTracks().forEach((t) => {
+    t.enabled = canVideo && camOn;
+  });
 }
 
 export type PeerLinkState = "connecting" | "connected" | "reconnecting" | "failed";
@@ -214,17 +210,25 @@ export function useWebRtcMesh({
   const iceRestartAttemptsRef = useRef<Map<string, number>>(new Map());
   const iceRestartTimersRef = useRef<Map<string, number>>(new Map());
   const iceRestartInFlightRef = useRef<Set<string>>(new Set());
+  const pendingNegotiateRef = useRef<Set<string>>(new Set());
+  const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
+  const pendingSignalsRef = useRef<SignalEnvelope[]>([]);
   const qualityPrevRef = useRef<Map<string, RtpCounters>>(new Map());
   const remotesRef = useRef<RemotePeer[]>([]);
   const attemptIceRestartRef = useRef<(peerId: string) => Promise<void>>(
     async () => undefined
   );
+  const sendOfferRef = useRef<
+    (peerId: string, pc: RTCPeerConnection, iceRestart?: boolean) => Promise<void>
+  >(async () => undefined);
   const localStreamRef = useRef<MediaStream | null>(null);
   const selfIdRef = useRef<string | null>(selfConnectionId);
   const sendSignalRef = useRef(sendSignal);
   const iceServersRef = useRef<RTCIceServer[]>(iceServers?.length ? iceServers : ICE_SERVERS);
   const canPublishAudioRef = useRef(false);
   const canPublishVideoRef = useRef(false);
+  const micOnRef = useRef(false);
+  const camOnRef = useRef(false);
 
   useEffect(() => {
     selfIdRef.current = selfConnectionId;
@@ -245,6 +249,14 @@ export function useWebRtcMesh({
   useEffect(() => {
     localStreamRef.current = localStream;
   }, [localStream]);
+
+  useEffect(() => {
+    micOnRef.current = micOn;
+  }, [micOn]);
+
+  useEffect(() => {
+    camOnRef.current = camOn;
+  }, [camOn]);
 
   const applyAudioRoute = useCallback(async (speaker: boolean) => {
     speakerOnRef.current = speaker;
@@ -341,8 +353,8 @@ export function useWebRtcMesh({
         // Mark + renegotiate so both sides gather fresh ICE (TURN/STUN) candidates.
         pc.restartIce();
         makingOfferRef.current.set(peerConnectionId, true);
-        ensureSendRecvTransceivers(pc);
-        const offer = await pc.createOffer(offerReceiveOptions(true));
+        await attachLocalTracks(pc, localStreamRef.current);
+        const offer = await pc.createOffer({ iceRestart: true });
         await pc.setLocalDescription(offer);
         await sendSignalRef.current(peerConnectionId, {
           type: "offer",
@@ -378,12 +390,7 @@ export function useWebRtcMesh({
 
     const local = localStreamRef.current;
     if (local) {
-      attachAllowedLocalTracks(
-        pc,
-        local,
-        canPublishAudioRef.current,
-        canPublishVideoRef.current
-      );
+      void attachLocalTracks(pc, local);
     }
 
     pc.onicecandidate = (ev) => {
@@ -394,12 +401,40 @@ export function useWebRtcMesh({
       });
     };
 
+    pc.oniceconnectionstatechange = () => {
+      console.log(
+        "[webrtc] ice",
+        peerConnectionId.slice(0, 6),
+        pc.iceConnectionState,
+        pc.connectionState
+      );
+    };
+
     pc.ontrack = (ev) => {
-      const existing = remotesRef.current.find(
-        (p) => p.connectionId === peerConnectionId
-      )?.stream;
-      const stream = mergeIncomingTrack(existing, ev.track, ev.streams);
-      upsertRemote(peerConnectionId, { stream });
+      const publish = () => {
+        const existing = remotesRef.current.find(
+          (p) => p.connectionId === peerConnectionId
+        )?.stream;
+        const stream = mergeIncomingTrack(existing, ev.track, ev.streams);
+        upsertRemote(peerConnectionId, { stream });
+      };
+      publish();
+      ev.track.addEventListener("unmute", publish);
+      ev.track.addEventListener("mute", publish);
+      ev.track.addEventListener("ended", publish);
+    };
+
+    pc.onsignalingstatechange = () => {
+      if (pc.signalingState !== "stable") return;
+      if (!pendingNegotiateRef.current.has(peerConnectionId)) return;
+      // Already completed an offer/answer — a follow-up offer causes glare
+      // and InvalidAccessError (m-line order) on Safari/Firefox.
+      if (pc.remoteDescription) {
+        pendingNegotiateRef.current.delete(peerConnectionId);
+        return;
+      }
+      pendingNegotiateRef.current.delete(peerConnectionId);
+      void sendOfferRef.current(peerConnectionId, pc);
     };
 
     pc.onconnectionstatechange = () => {
@@ -443,56 +478,91 @@ export function useWebRtcMesh({
     return pc;
   }, [clearIceRestartTimer, upsertRemote]);
 
-  const addLocalTracksToPeer = useCallback((pc: RTCPeerConnection) => {
-    const local = localStreamRef.current;
-    if (!local) return;
-    attachAllowedLocalTracks(
-      pc,
-      local,
-      canPublishAudioRef.current,
-      canPublishVideoRef.current
-    );
+  const addLocalTracksToPeer = useCallback(async (pc: RTCPeerConnection) => {
+    await attachLocalTracks(pc, localStreamRef.current);
   }, []);
+
+  const flushPendingIce = useCallback(async (peerId: string, pc: RTCPeerConnection) => {
+    const queued = pendingIceRef.current.get(peerId);
+    if (!queued?.length || !pc.remoteDescription) return;
+    pendingIceRef.current.delete(peerId);
+    for (const candidate of queued) {
+      try {
+        await pc.addIceCandidate(candidate);
+      } catch (err) {
+        if (!ignoreOfferRef.current.get(peerId)) {
+          console.error("ICE add failed", err);
+        }
+      }
+    }
+  }, []);
+
+  /** Impolite peer (lexicographically smaller connection id) always initiates. */
+  const shouldInitiateOffer = useCallback((peerId: string) => {
+    const selfId = selfIdRef.current;
+    if (!selfId) return false;
+    return selfId < peerId;
+  }, []);
+
+  const queueInitialOffer = useCallback((peerId: string) => {
+    if (!shouldInitiateOffer(peerId)) return;
+    pendingNegotiateRef.current.add(peerId);
+  }, [shouldInitiateOffer]);
 
   const sendOffer = useCallback(
     async (peerId: string, pc: RTCPeerConnection, iceRestart = false) => {
-      // Perfect-negotiation guard: only create an offer from a stable state.
-      // If we're mid-negotiation (have-remote-offer / have-local-offer), the
-      // peer's offer/answer will drive the state back to stable; sending our
-      // own offer now would throw "Called in wrong state".
-      if (pc.signalingState !== "stable") {
-        console.log(
-          "[webrtc] skip sendOffer to",
-          peerId.slice(0, 6),
-          "state",
-          pc.signalingState
-        );
+      if (!iceRestart && !shouldInitiateOffer(peerId)) {
         return;
       }
-      ensureSendRecvTransceivers(pc);
-      addLocalTracksToPeer(pc);
+      if (!iceRestart && pc.remoteDescription) {
+        pendingNegotiateRef.current.delete(peerId);
+        return;
+      }
+      if (pc.signalingState !== "stable") {
+        queueInitialOffer(peerId);
+        return;
+      }
+      if (makingOfferRef.current.get(peerId)) {
+        queueInitialOffer(peerId);
+        return;
+      }
+      if (!localStreamRef.current) {
+        queueInitialOffer(peerId);
+        return;
+      }
       makingOfferRef.current.set(peerId, true);
       try {
-        const offer = await pc.createOffer(offerReceiveOptions(iceRestart));
-        console.log(
-          "[webrtc] sending offer to",
-          peerId.slice(0, 6),
-          "state",
-          pc.signalingState
-        );
-        // Re-check after the async createOffer: an incoming offer may have
-        // moved us off stable. If so, drop our offer (the peer's offer will
-        // be answered by handleSignal) instead of throwing.
+        await addLocalTracksToPeer(pc);
+        if (pc.connectionState === "closed") return;
+        if (!pc.getSenders().some((s) => s.track)) {
+          queueInitialOffer(peerId);
+          return;
+        }
+        // Lost the glare race while attaching tracks: remote offer already answered.
+        if (!iceRestart && pc.remoteDescription) {
+          pendingNegotiateRef.current.delete(peerId);
+          return;
+        }
         if (pc.signalingState !== "stable") {
-          console.log(
-            "[webrtc] abort sendOffer to",
-            peerId.slice(0, 6),
-            "state now",
-            pc.signalingState
-          );
+          return;
+        }
+        const offer = iceRestart
+          ? await pc.createOffer({ iceRestart: true })
+          : await pc.createOffer();
+        if (pc.signalingState !== "stable") {
+          return;
+        }
+        if (!iceRestart && pc.remoteDescription) {
+          pendingNegotiateRef.current.delete(peerId);
           return;
         }
         await pc.setLocalDescription(offer);
+        console.log(
+          "[webrtc] sent offer to",
+          peerId.slice(0, 6),
+          "tracks",
+          pc.getSenders().map((s) => s.track?.kind || "empty").join(",")
+        );
         await sendSignalRef.current(peerId, {
           type: "offer",
           sdp: offer.sdp,
@@ -501,14 +571,57 @@ export function useWebRtcMesh({
         makingOfferRef.current.set(peerId, false);
       }
     },
-    [addLocalTracksToPeer]
+    [addLocalTracksToPeer, queueInitialOffer, shouldInitiateOffer]
   );
 
-  const startLocalMedia = useCallback(async () => {
+  useEffect(() => {
+    sendOfferRef.current = sendOffer;
+  }, [sendOffer]);
+
+  const startLocalMedia = useCallback(async (preflightStream?: MediaStream | null) => {
     const existing = localStreamRef.current;
     if (existing?.getTracks().some((t) => t.readyState === "live")) {
       void applyAudioRoute(speakerOnRef.current);
+      applyTrackEnabled(
+        existing,
+        canPublishAudioRef.current,
+        canPublishVideoRef.current,
+        micOnRef.current,
+        camOnRef.current
+      );
+      for (const [peerId, pc] of peersRef.current) {
+        await attachLocalTracks(pc, existing);
+        if (!pc.getSenders().some((s) => s.track)) {
+          try {
+            await sendOffer(peerId, pc);
+          } catch (err) {
+            console.warn("renegotiate failed", err);
+          }
+        }
+      }
       return existing;
+    }
+
+    if (preflightStream?.getTracks().some((t) => t.readyState === "live")) {
+      const stream = preflightStream;
+      const hasAudio = stream.getAudioTracks().length > 0;
+      const hasVideo = stream.getVideoTracks().length > 0;
+      const allowAudio = canPublishAudioRef.current;
+      const allowVideo = canPublishVideoRef.current;
+      applyTrackEnabled(stream, allowAudio, allowVideo, allowAudio, allowVideo);
+      setMicOn(allowAudio && hasAudio);
+      setCamOn(allowVideo && hasVideo);
+      setLocalStream(stream);
+      localStreamRef.current = stream;
+      void applyAudioRoute(speakerOnRef.current);
+      for (const [peerId, pc] of peersRef.current) {
+        try {
+          await sendOffer(peerId, pc);
+        } catch (err) {
+          console.warn("renegotiate failed", err);
+        }
+      }
+      return stream;
     }
 
     setMediaError(null);
@@ -622,6 +735,7 @@ export function useWebRtcMesh({
         videoEnabled: Boolean(peer.hasVideo),
       });
       const pc = ensurePeer(peer.connectionId);
+      if (!localStreamRef.current) return;
       try {
         await sendOffer(peer.connectionId, pc);
       } catch (err) {
@@ -635,13 +749,17 @@ export function useWebRtcMesh({
     async (msg: SignalEnvelope) => {
       const peerId = msg.fromConnectionId;
       const selfId = selfIdRef.current;
-      if (!peerId || !selfId || peerId === selfId) return;
+      if (!peerId || peerId === selfId) return;
+      if (!selfId) {
+        pendingSignalsRef.current.push(msg);
+        return;
+      }
 
       const payload = msg.payload;
       if (!payload?.type) return;
 
       const pc = ensurePeer(peerId);
-      addLocalTracksToPeer(pc);
+      await addLocalTracksToPeer(pc);
 
       const polite = politeRef.current.get(peerId) ?? false;
 
@@ -651,21 +769,23 @@ export function useWebRtcMesh({
             makingOfferRef.current.get(peerId) ||
             pc.signalingState !== "stable";
 
-          console.log(
-            "[webrtc] offer from",
-            peerId.slice(0, 6),
-            "state",
-            pc.signalingState,
-            "makingOffer",
-            makingOfferRef.current.get(peerId),
-            "polite",
-            polite,
-            "collision",
-            offerCollision
-          );
-
+        console.log(
+          "[webrtc] offer from",
+          peerId.slice(0, 6),
+          "state",
+          pc.signalingState,
+          "polite",
+          polite,
+          "collision",
+          offerCollision
+        );
           ignoreOfferRef.current.set(peerId, !polite && offerCollision);
-          if (ignoreOfferRef.current.get(peerId)) return;
+          if (ignoreOfferRef.current.get(peerId)) {
+            // Keep our in-flight offer. Do not queue another — that second
+            // offer poisons DTLS (ice connected / connection connecting).
+            pendingIceRef.current.delete(peerId);
+            return;
+          }
 
           if (offerCollision && polite) {
             await Promise.all([
@@ -675,22 +795,23 @@ export function useWebRtcMesh({
           } else {
             await pc.setRemoteDescription({ type: "offer", sdp: payload.sdp });
           }
+          ignoreOfferRef.current.set(peerId, false);
+          await flushPendingIce(peerId, pc);
 
           const answer = await pc.createAnswer();
-          console.log(
-            "[webrtc] answering offer from",
-            peerId.slice(0, 6),
-            "state before setLocalDescription(answer):",
-            pc.signalingState
-          );
-          // Guard: if the state moved off have-remote-offer (e.g. a concurrent
-          // rollback/offer), skip the answer to avoid "wrong signalingState".
           if (pc.signalingState === "have-remote-offer") {
             await pc.setLocalDescription(answer);
+            console.log(
+              "[webrtc] sent answer to",
+              peerId.slice(0, 6),
+              "tracks",
+              pc.getSenders().map((s) => s.track?.kind || "empty").join(",")
+            );
             await sendSignalRef.current(peerId, {
               type: "answer",
               sdp: answer.sdp,
             });
+            pendingNegotiateRef.current.delete(peerId);
           }
           return;
         }
@@ -701,11 +822,19 @@ export function useWebRtcMesh({
               type: "answer",
               sdp: payload.sdp,
             });
+            ignoreOfferRef.current.set(peerId, false);
+            await flushPendingIce(peerId, pc);
           }
           return;
         }
 
         if (payload.type === "ice-candidate" && payload.candidate) {
+          if (!pc.remoteDescription) {
+            const queued = pendingIceRef.current.get(peerId) ?? [];
+            queued.push(payload.candidate);
+            pendingIceRef.current.set(peerId, queued);
+            return;
+          }
           try {
             await pc.addIceCandidate(payload.candidate);
           } catch (err) {
@@ -718,8 +847,20 @@ export function useWebRtcMesh({
         console.error("handleSignal error", err);
       }
     },
-    [addLocalTracksToPeer, ensurePeer]
+    [addLocalTracksToPeer, ensurePeer, flushPendingIce]
   );
+
+  useEffect(() => {
+    if (!selfConnectionId) return;
+    selfIdRef.current = selfConnectionId;
+    for (const peerId of peersRef.current.keys()) {
+      politeRef.current.set(peerId, selfConnectionId > peerId);
+    }
+    const queued = pendingSignalsRef.current.splice(0);
+    for (const msg of queued) {
+      void handleSignal(msg);
+    }
+  }, [handleSignal, selfConnectionId]);
 
   const removePeer = useCallback((connectionId: string) => {
     clearIceRestartTimer(connectionId);
@@ -731,6 +872,8 @@ export function useWebRtcMesh({
     politeRef.current.delete(connectionId);
     iceRestartAttemptsRef.current.delete(connectionId);
     iceRestartInFlightRef.current.delete(connectionId);
+    pendingNegotiateRef.current.delete(connectionId);
+    pendingIceRef.current.delete(connectionId);
     qualityPrevRef.current.delete(connectionId);
     setRemotes((prev) => prev.filter((p) => p.connectionId !== connectionId));
   }, [clearIceRestartTimer]);
@@ -761,65 +904,68 @@ export function useWebRtcMesh({
 
   const setMicEnabled = useCallback((enabled: boolean) => {
     if (enabled && !canPublishAudioRef.current) return;
+    micOnRef.current = enabled;
     localStreamRef.current?.getAudioTracks().forEach((t) => {
       t.enabled = enabled;
     });
     setMicOn(enabled);
-  }, []);
+    if (enabled && localStreamRef.current) {
+      for (const [peerId, pc] of peersRef.current) {
+        const hadTrack = Boolean(findSenderForKind(pc, "audio")?.track);
+        void attachLocalTracks(pc, localStreamRef.current).then(() => {
+          if (!hadTrack && shouldInitiateOffer(peerId)) void sendOffer(peerId, pc);
+        });
+      }
+    }
+  }, [sendOffer, shouldInitiateOffer]);
 
   const setCamEnabled = useCallback((enabled: boolean) => {
     if (enabled && !canPublishVideoRef.current) return;
+    camOnRef.current = enabled;
     localStreamRef.current?.getVideoTracks().forEach((t) => {
       t.enabled = enabled;
     });
     setCamOn(enabled);
-  }, []);
+    if (enabled && localStreamRef.current) {
+      for (const [peerId, pc] of peersRef.current) {
+        const hadTrack = Boolean(findSenderForKind(pc, "video")?.track);
+        void attachLocalTracks(pc, localStreamRef.current).then(() => {
+          if (!hadTrack && shouldInitiateOffer(peerId)) void sendOffer(peerId, pc);
+        });
+      }
+    }
+  }, [sendOffer, shouldInitiateOffer]);
 
   const setPublishPermission = useCallback(
     (audio: boolean, video: boolean) => {
-      const gainedAudio = audio && !canPublishAudioRef.current;
-      const gainedVideo = video && !canPublishVideoRef.current;
       canPublishAudioRef.current = audio;
       canPublishVideoRef.current = video;
       if (!audio) {
         localStreamRef.current?.getAudioTracks().forEach((t) => {
           t.enabled = false;
         });
+        micOnRef.current = false;
         setMicOn(false);
-      } else if (gainedAudio) {
-        localStreamRef.current?.getAudioTracks().forEach((t) => {
-          t.enabled = true;
-        });
-        setMicOn(Boolean(localStreamRef.current?.getAudioTracks().length));
       }
       if (!video) {
         localStreamRef.current?.getVideoTracks().forEach((t) => {
           t.enabled = false;
         });
+        camOnRef.current = false;
         setCamOn(false);
-      } else if (gainedVideo) {
-        localStreamRef.current?.getVideoTracks().forEach((t) => {
-          t.enabled = true;
-        });
-        setCamOn(Boolean(localStreamRef.current?.getVideoTracks().length));
       }
+      applyTrackEnabled(
+        localStreamRef.current,
+        audio,
+        video,
+        micOnRef.current,
+        camOnRef.current
+      );
       for (const pc of peersRef.current.values()) {
-        detachDisallowedTracks(pc, audio, video);
-        attachAllowedLocalTracks(pc, localStreamRef.current, audio, video);
-      }
-      if ((gainedAudio || gainedVideo) && localStreamRef.current) {
-        void (async () => {
-          for (const [peerId, pc] of peersRef.current) {
-            try {
-              await sendOffer(peerId, pc);
-            } catch (err) {
-              console.warn("renegotiate after AV grant failed", err);
-            }
-          }
-        })();
+        void attachLocalTracks(pc, localStreamRef.current);
       }
     },
-    [sendOffer]
+    []
   );
 
   const toggleMic = useCallback(() => {
@@ -838,6 +984,9 @@ export function useWebRtcMesh({
     peersRef.current.clear();
     iceRestartAttemptsRef.current.clear();
     iceRestartInFlightRef.current.clear();
+    pendingNegotiateRef.current.clear();
+    pendingIceRef.current.clear();
+    pendingSignalsRef.current = [];
     qualityPrevRef.current.clear();
     localStreamRef.current?.getTracks().forEach((t) => t.stop());
     localStreamRef.current = null;
@@ -870,7 +1019,15 @@ export function useWebRtcMesh({
 
   const setSelfId = useCallback((id: string | null) => {
     selfIdRef.current = id;
-  }, []);
+    if (!id) return;
+    for (const peerId of peersRef.current.keys()) {
+      politeRef.current.set(peerId, id > peerId);
+    }
+    const queued = pendingSignalsRef.current.splice(0);
+    for (const msg of queued) {
+      void handleSignal(msg);
+    }
+  }, [handleSignal]);
 
   const collectQualitySamples = useCallback(async () => {
     const samples: SessionQualityPeerSample[] = [];

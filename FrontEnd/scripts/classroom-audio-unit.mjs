@@ -18,15 +18,15 @@ function classifyAudioInputLabel(label) {
 
 function mergeIncomingTrack(existing, track, inboundStreams) {
   const fromEvent = inboundStreams[0];
-  const stream = existing ?? fromEvent ?? new MediaStream();
+  const source = existing ?? fromEvent ?? new FakeStream();
+  const tracks = [];
   const add = (next) => {
-    if (!stream.getTracks().some((t) => t.id === next.id)) {
-      stream.addTrack(next);
-    }
+    if (!tracks.some((t) => t.id === next.id)) tracks.push(next);
   };
+  source.getTracks().forEach(add);
   add(track);
   fromEvent?.getTracks().forEach(add);
-  return stream;
+  return new FakeStream(tracks);
 }
 
 function offerReceiveOptions(iceRestart) {

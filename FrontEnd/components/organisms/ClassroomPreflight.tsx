@@ -11,8 +11,13 @@ export type IceServerConfig = {
   credential?: string;
 };
 
+export type ClassroomPreflightReady = {
+  iceServers: RTCIceServer[];
+  mediaStream: MediaStream | null;
+};
+
 type ClassroomPreflightProps = {
-  onReady: (iceServers: RTCIceServer[]) => void;
+  onReady: (result: ClassroomPreflightReady) => void;
 };
 
 function errorCopy(err: unknown): { fa: string; en: string } {
@@ -71,16 +76,18 @@ export default function ClassroomPreflight({ onReady }: ClassroomPreflightProps)
           audio: true,
           video: true,
         });
-        preview.getTracks().forEach((t) => t.stop());
         setPreviewOk(true);
         await unlockClassroomAudio(true);
+        onReady({
+          iceServers: await loadIceServers(),
+          mediaStream: preview,
+        });
+        return;
       } catch (err) {
         setError(errorCopy(err));
         setPreviewOk(false);
         return;
       }
-
-      onReady(await loadIceServers());
     } finally {
       setChecking(false);
     }
@@ -106,7 +113,10 @@ export default function ClassroomPreflight({ onReady }: ClassroomPreflightProps)
   async function continueAnyway() {
     setChecking(true);
     try {
-      onReady(await loadIceServers());
+      onReady({
+        iceServers: await loadIceServers(),
+        mediaStream: null,
+      });
     } finally {
       setChecking(false);
     }

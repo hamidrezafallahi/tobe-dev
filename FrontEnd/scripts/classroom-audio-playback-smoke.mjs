@@ -118,6 +118,12 @@ async function openClassroom(browser, email, sessionId) {
 }
 
 /** Probe remote audio playback state in a page. */
+async function clickFirst(page, name) {
+  const btn = page.getByRole("button", { name });
+  await btn.waitFor({ state: "visible", timeout: 15000 }).catch(() => undefined);
+  if (await btn.count()) await btn.first().click();
+}
+
 async function probeAudio(page) {
   return page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -236,8 +242,31 @@ async function main() {
       await videoToggle.first().click();
     }
 
-    // Give the grant time to propagate and renegotiate.
-    await new Promise((r) => setTimeout(r, 4000));
+    const alreadyAudio = teacher.page.getByRole("button", { name: "قطع صدای این نفر" });
+    if (!(await alreadyAudio.count())) {
+      await clickFirst(teacher.page, "اجازه صدا");
+    }
+    const alreadyVideo = teacher.page.getByRole("button", { name: "قطع تصویر این نفر" });
+    if (!(await alreadyVideo.count())) {
+      await clickFirst(teacher.page, "اجازه تصویر");
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+    await student.page
+      .waitForFunction(() => {
+        const mic = [...document.querySelectorAll("button")].find((b) =>
+          /وصل میکروفون|قطع میکروفون/.test(b.getAttribute("aria-label") || "")
+        );
+        return Boolean(mic && !mic.disabled);
+      }, { timeout: 20000 })
+      .catch(() => undefined);
+    const micOn = student.page.getByRole("button", { name: "قطع میکروفون" });
+    if (!(await micOn.count())) {
+      await clickFirst(student.page, "وصل میکروفون");
+    }
+    const camOn = student.page.getByRole("button", { name: "قطع دوربین" });
+    if (!(await camOn.count())) {
+      await clickFirst(student.page, "وصل دوربین");
+    }
 
     // Diagnostic: check the student's publish state (mic on? publishing?).
     const studentState = await student.page.evaluate(() => {

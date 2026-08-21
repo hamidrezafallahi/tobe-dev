@@ -8,7 +8,10 @@ import {
   applyMediaSink,
   playMediaElement,
   prepareRemoteAudioElement,
+  streamHasEnabledAudio,
+  streamHasEnabledVideo,
 } from "@lib/classroomAudio";
+import { supportsMediaSinkId } from "@lib/audioOutputRoute";
 
 type GridParticipant = {
   key: string;
@@ -50,6 +53,7 @@ function VideoTile({
   handRaised,
   onAcknowledgeHand,
   audioSinkId,
+  speakerOn,
   onSelect,
 }: {
   stream?: MediaStream;
@@ -74,6 +78,7 @@ function VideoTile({
   handRaised?: boolean;
   onAcknowledgeHand?: () => void;
   audioSinkId?: string | null;
+  speakerOn?: boolean;
   onSelect?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -81,8 +86,9 @@ function VideoTile({
 
   useEffect(() => {
     const video = videoRef.current;
+    const audio = audioRef.current;
     if (!video) return;
-    video.muted = true;
+
     video.playsInline = true;
     video.setAttribute("playsinline", "true");
     video.setAttribute("webkit-playsinline", "true");
@@ -92,30 +98,45 @@ function VideoTile({
     if (!stream) {
       video.srcObject = null;
     }
-    playMediaElement(video);
-  }, [stream]);
 
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio || isLocal) return;
-    prepareRemoteAudioElement(audio);
-    if (stream && audio.srcObject !== stream) {
-      audio.srcObject = stream;
+    if (isLocal) {
+      video.muted = true;
+      playMediaElement(video);
+      return;
     }
-    if (!stream) {
+
+    // Chrome/Android: optional setSinkId on a dedicated audio element.
+    // iOS Safari: hidden <audio> often never plays — keep the <video> unmuted.
+    const canSink = Boolean(audio && supportsMediaSinkId(audio));
+    const muteVideo = Boolean(canSink && speakerOn !== false);
+    video.muted = muteVideo || speakerOn === false;
+    playMediaElement(video);
+
+    if (!audio) return;
+    if (canSink && speakerOn !== false) {
+      prepareRemoteAudioElement(audio);
+      audio.muted = false;
+      if (stream && audio.srcObject !== stream) {
+        audio.srcObject = stream;
+      }
+      if (!stream) audio.srcObject = null;
+      playMediaElement(audio);
+    } else {
+      audio.muted = true;
       audio.srcObject = null;
     }
-    playMediaElement(audio);
-  }, [stream, isLocal]);
+  }, [stream, isLocal, speakerOn]);
 
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || isLocal) return;
+    if (!audio || isLocal || speakerOn === false) return;
     void applyMediaSink(audio, audioSinkId ?? null);
-  }, [audioSinkId, isLocal, stream]);
+  }, [audioSinkId, isLocal, stream, speakerOn]);
 
   const showAvatar =
-    camOff || !stream || stream.getVideoTracks().every((t) => !t.enabled);
+    (isLocal && camOff) ||
+    !stream ||
+    !streamHasEnabledVideo(stream);
   const recovering = linkState === "reconnecting";
   const linkFailed = linkState === "failed";
 
@@ -147,7 +168,7 @@ function VideoTile({
         }`}
         autoPlay
         playsInline
-        muted
+        muted={Boolean(isLocal)}
       />
       {isLocal ? null : (
         <audio
@@ -258,6 +279,7 @@ export default function VideoGrid({
   videoByUserId,
   localNeedsAvRequest,
   audioSinkId,
+  speakerOn,
   stageFooter,
 }: {
   localStream: MediaStream | null;
@@ -283,6 +305,7 @@ export default function VideoGrid({
   videoByUserId?: Record<number, boolean>;
   localNeedsAvRequest?: boolean;
   audioSinkId?: string | null;
+  speakerOn?: boolean;
   stageFooter?: ReactNode;
 }) {
   const participants = useMemo<GridParticipant[]>(() => {
@@ -314,8 +337,8 @@ export default function VideoGrid({
       stream: r.stream,
       isLocal: false,
       isTeacher: Number.isFinite(teacherId) && r.userId === teacherId,
-      micOff: !r.audioEnabled,
-      camOff: !r.videoEnabled,
+      micOff: !streamHasEnabledAudio(r.stream),
+      camOff: !streamHasEnabledVideo(r.stream),
       hasAudio: Boolean(audioByUserId?.[r.userId] ?? r.audioEnabled),
       hasVideo: Boolean(videoByUserId?.[r.userId] ?? r.videoEnabled),
       linkState: r.linkState,
@@ -383,6 +406,7 @@ export default function VideoGrid({
         handRaised={p.handRaised}
         onAcknowledgeHand={() => onAcknowledgeHand?.(p.userId)}
         audioSinkId={audioSinkId}
+        speakerOn={speakerOn}
         onSelect={() => onSelectTile?.(p.userId)}
       />
     );

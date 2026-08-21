@@ -117,6 +117,9 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const [spotlightUserId, setSpotlightUserId] = useState<number | null>(null);
   const [preflightDone, setPreflightDone] = useState(false);
   const [iceServers, setIceServers] = useState<RTCIceServer[] | undefined>();
+  const [preflightStream, setPreflightStream] = useState<MediaStream | null>(
+    null
+  );
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
   const sendSignalRef = useRef<
@@ -214,25 +217,30 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canPublishAudio, canPublishVideo]);
 
+  // Adopt preflight tracks before SignalR peers/offers arrive so the first
+  // answer already has sendrecv m-lines (replaceTrack later cannot add them).
+  useEffect(() => {
+    if (!preflightDone || !preflightStream) return;
+    void webrtc.startLocalMedia(preflightStream);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preflightDone, preflightStream]);
+
   useEffect(() => {
     if (hub.status !== "connected" || hub.roomState?.awaitingAdmission) return;
     let cancelled = false;
     void (async () => {
-      const stream = await webrtc.startLocalMedia();
+      const stream = await webrtc.startLocalMedia(preflightStream);
       if (cancelled || !stream) return;
-      if (canPublishAudio) webrtc.setMicEnabled(true);
-      if (canPublishVideo) webrtc.setCamEnabled(true);
+      if (canModerate) {
+        webrtc.setMicEnabled(true);
+        webrtc.setCamEnabled(true);
+      }
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    hub.status,
-    hub.roomState?.awaitingAdmission,
-    canPublishAudio,
-    canPublishVideo,
-  ]);
+  }, [hub.status, hub.roomState?.awaitingAdmission, canModerate]);
 
   useEffect(() => {
     void unlockClassroomAudio(webrtc.speakerOn);
@@ -495,8 +503,9 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   if (!preflightDone) {
     return (
       <ClassroomPreflight
-        onReady={(servers) => {
+        onReady={({ iceServers: servers, mediaStream }) => {
           setIceServers(servers);
+          setPreflightStream(mediaStream);
           setPreflightDone(true);
         }}
       />
@@ -692,6 +701,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             videoByUserId={videoByUserId}
             localNeedsAvRequest={needsAvRequest}
             audioSinkId={webrtc.audioSinkId}
+            speakerOn={webrtc.speakerOn}
           />
           {canModerate &&
           (hub.roomState?.waitingParticipants?.length ?? 0) > 0 ? (

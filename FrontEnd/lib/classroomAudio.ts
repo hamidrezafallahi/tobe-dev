@@ -133,9 +133,28 @@ export function playAllClassroomMedia(root: ParentNode | Document = document): v
   });
 }
 
+export function trackIsReceiving(track: MediaStreamTrack): boolean {
+  return track.readyState === "live" && track.enabled && !track.muted;
+}
+
+export function streamHasEnabledAudio(stream?: MediaStream | null): boolean {
+  return Boolean(
+    stream?.getAudioTracks().some((t) => t.readyState === "live" && t.enabled)
+  );
+}
+
+export function streamHasEnabledVideo(stream?: MediaStream | null): boolean {
+  return Boolean(
+    stream?.getVideoTracks().some((t) => t.readyState === "live" && t.enabled)
+  );
+}
+
 /**
  * Keep one MediaStream per peer. Separate ontrack events must not replace
  * the previous stream (that drops audio or video).
+ *
+ * Returns a new MediaStream wrapping the merged tracks so React re-binds
+ * srcObject — required on Safari when audio and video arrive separately.
  */
 export function mergeIncomingTrack(
   existing: MediaStream | undefined,
@@ -143,15 +162,17 @@ export function mergeIncomingTrack(
   inboundStreams: readonly MediaStream[]
 ): MediaStream {
   const fromEvent = inboundStreams[0];
-  const stream = existing ?? fromEvent ?? new MediaStream();
+  const source = existing ?? fromEvent ?? new MediaStream();
+  const tracks: MediaStreamTrack[] = [];
   const add = (next: MediaStreamTrack) => {
-    if (!stream.getTracks().some((t) => t.id === next.id)) {
-      stream.addTrack(next);
+    if (!tracks.some((t) => t.id === next.id)) {
+      tracks.push(next);
     }
   };
+  source.getTracks().forEach(add);
   add(track);
   fromEvent?.getTracks().forEach(add);
-  return stream;
+  return new MediaStream(tracks);
 }
 
 export function offerReceiveOptions(
@@ -164,17 +185,42 @@ export function offerReceiveOptions(
   };
 }
 
+function transceiverKind(
+  transceiver: RTCRtpTransceiver
+): "audio" | "video" | undefined {
+  const kind =
+    transceiver.sender.track?.kind ?? transceiver.receiver.track?.kind;
+  return kind === "audio" || kind === "video" ? kind : undefined;
+}
+
 export function ensureSendRecvTransceivers(pc: RTCPeerConnection): void {
-  const kinds = new Set(
-    pc
-      .getTransceivers()
-      .map((t) => t.receiver.track?.kind ?? t.sender.track?.kind)
-      .filter((k): k is "audio" | "video" => k === "audio" || k === "video")
-  );
+  const kinds = new Set<"audio" | "video">();
+  for (const transceiver of pc.getTransceivers()) {
+    const kind = transceiverKind(transceiver);
+    if (kind) kinds.add(kind);
+  }
+  for (const sender of pc.getSenders()) {
+    if (sender.track?.kind === "audio" || sender.track?.kind === "video") {
+      kinds.add(sender.track.kind);
+    }
+  }
   if (!kinds.has("audio")) {
     pc.addTransceiver("audio", { direction: "sendrecv" });
   }
   if (!kinds.has("video")) {
     pc.addTransceiver("video", { direction: "sendrecv" });
   }
+}
+
+export function findSenderForKind(
+  pc: RTCPeerConnection,
+  kind: string
+): RTCRtpSender | undefined {
+  const withTrack = pc.getSenders().find((s) => s.track?.kind === kind);
+  if (withTrack) return withTrack;
+  const byReceiver = pc
+    .getTransceivers()
+    .find((t) => t.receiver.track?.kind === kind)?.sender;
+  if (byReceiver) return byReceiver;
+  return pc.getSenders().find((s) => !s.track);
 }

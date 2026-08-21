@@ -203,7 +203,7 @@ export function useClassroomHub({
       connectionRef.current = connection;
 
       connection.on("Signal", (msg: SignalEnvelope) => {
-        onSignalRef.current(msg);
+        onSignalRef.current(normalizeSignalEnvelope(msg));
       });
 
       connection.on("ChatMessage", (msg: ChatMessageDto) => {
@@ -759,6 +759,28 @@ export function useClassroomHub({
     startRecording,
     stopRecording,
     leaveRoom,
+  };
+}
+
+function normalizeSignalEnvelope(raw: SignalEnvelope): SignalEnvelope {
+  const record = raw as SignalEnvelope & Record<string, unknown>;
+  const payloadIn = (pick(record, "payload", "Payload") ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const type = String(pick(payloadIn, "type", "Type") ?? "");
+  return {
+    fromConnectionId: String(
+      pick(record, "fromConnectionId", "FromConnectionId") ?? ""
+    ),
+    payload: {
+      type: type as SignalEnvelope["payload"]["type"],
+      sdp: (pick(payloadIn, "sdp", "Sdp") as string | undefined) ?? undefined,
+      candidate:
+        (pick(payloadIn, "candidate", "Candidate") as
+          | RTCIceCandidateInit
+          | undefined) ?? undefined,
+    },
   };
 }
 
