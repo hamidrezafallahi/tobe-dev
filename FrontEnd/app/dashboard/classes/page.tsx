@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 
 import Button from "@components/atoms/Button";
 import ClassForm from "@components/organisms/ClassForm";
+import ClassEditForm from "@components/organisms/ClassEditForm";
 import DashboardLayout from "@components/templates/DashboardLayout";
 import type { ClassItem } from "@models/index";
 import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
@@ -48,6 +49,7 @@ export default function DashboardClassesPage() {
   const [cud] = useCUDDataMutation();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const classes = Array.isArray(data?.data) ? data.data : [];
   const lives = Array.isArray(liveData?.data) ? liveData.data : [];
@@ -137,6 +139,28 @@ export default function DashboardClassesPage() {
         body: {},
       }).unwrap();
       await refetchLive();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function deleteClass(classId: string) {
+    if (!window.confirm("این کلاس حذف شود؟")) return;
+    setError("");
+    setBusyId(`delete-${classId}`);
+    try {
+      const result = await cud({
+        url: `Classes/${classId}`,
+        method: "DELETE",
+        id: "All",
+      }).unwrap();
+      if (!result.isSuccess) {
+        setError(result.error || "حذف کلاس ناموفق بود");
+        return;
+      }
+      await refetch();
+    } catch {
+      setError("حذف کلاس ناموفق بود");
     } finally {
       setBusyId(null);
     }
@@ -235,6 +259,25 @@ export default function DashboardClassesPage() {
                   </p>
                 </div>
                 <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:max-w-[min(100%,28rem)] sm:justify-end">
+                  {canCreateClass ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setEditingId(editingId === String(cls.id) ? null : String(cls.id))}
+                      >
+                        {editingId === String(cls.id) ? "بستن ویرایش" : "ویرایش"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        disabled={busyId === `delete-${cls.id}`}
+                        onClick={() => void deleteClass(String(cls.id))}
+                      >
+                        حذف
+                      </Button>
+                    </>
+                  ) : null}
                   {canCreateClass || role === "Teacher" ? (
                     <>
                       <Link href={`/dashboard/classes/${cls.id}/enrollments`}>
@@ -298,6 +341,16 @@ export default function DashboardClassesPage() {
                     </span>
                   )}
                 </div>
+                {editingId === String(cls.id) ? (
+                  <ClassEditForm
+                    item={cls}
+                    onSaved={() => {
+                      setEditingId(null);
+                      void refetch();
+                    }}
+                    onCancel={() => setEditingId(null)}
+                  />
+                ) : null}
               </div>
             );
           })

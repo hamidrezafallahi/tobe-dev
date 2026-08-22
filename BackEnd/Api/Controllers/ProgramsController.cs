@@ -30,6 +30,11 @@ public class ProgramsController(IMediator mediator) : ControllerBase
         => (await mediator.Send(new UpdateProgramCommand(
             id, request.Name, request.Code, request.Description, request.IsActive, User.GetUserId()), ct))
             .ToActionResult();
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+        => (await mediator.Send(new DeleteProgramCommand(id, User.GetUserId()), ct))
+            .ToActionResult();
 }
 
 public record CreateProgramRequest(string Name, string Code, string? Description);

@@ -47,6 +47,11 @@ public class CoursesController(IMediator mediator) : ControllerBase
             User.GetUserId()), ct))
             .ToActionResult();
 
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+        => (await mediator.Send(new DeleteCourseCommand(id, User.GetUserId()), ct))
+            .ToActionResult();
+
     [HttpPost("{id:int}/classes")]
     public async Task<IActionResult> CreateClass(int id, [FromBody] CreateClassFromCourseRequest request, CancellationToken ct)
         => (await mediator.Send(new CreateClassFromCourseCommand(

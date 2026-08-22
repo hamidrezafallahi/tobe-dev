@@ -49,6 +49,7 @@ export interface ClassItem {
   id: string;
   title: string;
   level?: string;
+  teacherUserId?: number | null;
   teacherName?: string;
   studentCount?: number;
   enrollmentCount?: number;
@@ -59,6 +60,7 @@ export interface ClassItem {
   termId?: number;
   courseId?: number;
   courseName?: string;
+  isActive?: boolean;
 }
 
 export interface ClassModuleItem {

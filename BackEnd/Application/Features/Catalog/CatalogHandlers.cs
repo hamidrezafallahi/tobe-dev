@@ -127,6 +127,30 @@ public class UpdateProgramCommandHandler(IAppDbContext db)
     }
 }
 
+public record DeleteProgramCommand(int Id, int? CurrentUserId)
+    : IRequest<ServiceResult<object>>;
+
+public class DeleteProgramCommandHandler(IAppDbContext db)
+    : IRequestHandler<DeleteProgramCommand, ServiceResult<object>>
+{
+    public async Task<ServiceResult<object>> Handle(
+        DeleteProgramCommand request,
+        CancellationToken cancellationToken)
+    {
+        var program = await db.AcademicPrograms
+            .Include(p => p.Courses)
+            .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
+        if (program is null)
+            return ServiceResult<object>.NotFound("Program not found.");
+        if (program.Courses.Any(c => !c.IsDeleted))
+            return ServiceResult<object>.Failed("Cannot delete a program that has courses. Delete its courses first.");
+
+        program.Delete(request.CurrentUserId);
+        await db.SaveChangesAsync(cancellationToken);
+        return ServiceResult<object>.Ok(new { deleted = true });
+    }
+}
+
 public record GetCoursesQuery(int? ProgramId) : IRequest<ServiceResult<List<CourseDto>>>;
 
 public class GetCoursesQueryHandler(IAppDbContext db)
@@ -288,6 +312,28 @@ public class UpdateCourseCommandHandler(IAppDbContext db)
 
         await db.SaveChangesAsync(cancellationToken);
         return ServiceResult<CourseDto>.Ok(CatalogMap.ToDto(course));
+    }
+}
+
+public record DeleteCourseCommand(int Id, int? CurrentUserId)
+    : IRequest<ServiceResult<object>>;
+
+public class DeleteCourseCommandHandler(IAppDbContext db)
+    : IRequestHandler<DeleteCourseCommand, ServiceResult<object>>
+{
+    public async Task<ServiceResult<object>> Handle(
+        DeleteCourseCommand request,
+        CancellationToken cancellationToken)
+    {
+        var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
+        if (course is null)
+            return ServiceResult<object>.NotFound("Course not found.");
+        if (await db.CourseClasses.AnyAsync(c => c.CourseId == course.Id, cancellationToken))
+            return ServiceResult<object>.Failed("Cannot delete a course that has classes.");
+
+        course.Delete(request.CurrentUserId);
+        await db.SaveChangesAsync(cancellationToken);
+        return ServiceResult<object>.Ok(new { deleted = true });
     }
 }
 

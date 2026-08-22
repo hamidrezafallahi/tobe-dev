@@ -24,6 +24,12 @@ type CourseOption = {
   isActive: boolean;
 };
 
+type TeacherOption = {
+  id: number;
+  fullName: string;
+  email: string;
+};
+
 export default function ClassForm({
   onSaved,
 }: {
@@ -34,6 +40,9 @@ export default function ClassForm({
 
   const { data: termsData } = useGetData<TermOption[]>({ url: "Terms" });
   const { data: coursesData } = useGetData<CourseOption[]>({ url: "Courses" });
+  const { data: teachersData } = useGetData<TeacherOption[]>({
+    url: "Users?role=Teacher",
+  });
   const terms = useMemo(
     () => (Array.isArray(termsData?.data) ? termsData.data : []),
     [termsData]
@@ -45,12 +54,17 @@ export default function ClassForm({
       ),
     [coursesData]
   );
+  const teachers = useMemo(
+    () => (Array.isArray(teachersData?.data) ? teachersData.data : []),
+    [teachersData]
+  );
   const openTerms = terms.filter((t) => t.status !== "Closed");
   const defaultTermId = String(openTerms[0]?.id ?? terms[0]?.id ?? "");
 
   const [title, setTitle] = useState("");
   const [level, setLevel] = useState("B1");
   const [termId, setTermId] = useState("");
+  const [teacherUserId, setTeacherUserId] = useState("");
   const [courseId, setCourseId] = useState(presetCourseId);
   const [message, setMessage] = useState("");
   const [cud, { isLoading }] = useCUDDataMutation();
@@ -72,6 +86,7 @@ export default function ClassForm({
           method: "POST",
           body: {
             termId: Number(selectedTermId),
+            teacherUserId: Number(teacherUserId),
             title: title || undefined,
             capacity: selectedCourse.defaultCapacity,
           },
@@ -80,7 +95,13 @@ export default function ClassForm({
       : await cud({
           url: "Classes",
           method: "POST",
-          body: { title, level, termId: Number(selectedTermId), capacity: 10 },
+          body: {
+            title,
+            level,
+            termId: Number(selectedTermId),
+            teacherUserId: Number(teacherUserId),
+            capacity: 10,
+          },
           id: "All",
         });
 
@@ -137,6 +158,22 @@ export default function ClassForm({
           <CefrLevelSelect value={level} onChange={setLevel} required />
         </div>
       )}
+      <label className="flex w-full min-w-0 flex-col gap-1.5 text-sm">
+        <span className="font-medium text-[var(--color-ink)]">معلم</span>
+        <select
+          className="box-border w-full max-w-full min-w-0 rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm"
+          value={teacherUserId}
+          onChange={(e) => setTeacherUserId(e.target.value)}
+          required
+        >
+          <option value="">انتخاب معلم</option>
+          {teachers.map((teacher) => (
+            <option key={teacher.id} value={teacher.id}>
+              {teacher.fullName} ({teacher.email})
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="flex w-full min-w-0 flex-col gap-1.5 text-sm">
         <span className="font-medium text-[var(--color-ink)]">ترم</span>
         <select
