@@ -863,21 +863,28 @@ export function useWebRtcMesh({
   }, [handleSignal, selfConnectionId]);
 
   const removePeer = useCallback((connectionId: string, userId?: number) => {
-    clearIceRestartTimer(connectionId);
-    const pc = peersRef.current.get(connectionId);
-    pc?.close();
-    peersRef.current.delete(connectionId);
-    makingOfferRef.current.delete(connectionId);
-    ignoreOfferRef.current.delete(connectionId);
-    politeRef.current.delete(connectionId);
-    iceRestartAttemptsRef.current.delete(connectionId);
-    iceRestartInFlightRef.current.delete(connectionId);
-    pendingNegotiateRef.current.delete(connectionId);
-    pendingIceRef.current.delete(connectionId);
-    qualityPrevRef.current.delete(connectionId);
+    const ids = new Set(
+      [connectionId, ...remotesRef.current
+        .filter((peer) => userId != null && peer.userId === userId)
+        .map((peer) => peer.connectionId)]
+        .filter(Boolean)
+    );
+    for (const id of ids) {
+      clearIceRestartTimer(id);
+      peersRef.current.get(id)?.close();
+      peersRef.current.delete(id);
+      makingOfferRef.current.delete(id);
+      ignoreOfferRef.current.delete(id);
+      politeRef.current.delete(id);
+      iceRestartAttemptsRef.current.delete(id);
+      iceRestartInFlightRef.current.delete(id);
+      pendingNegotiateRef.current.delete(id);
+      pendingIceRef.current.delete(id);
+      qualityPrevRef.current.delete(id);
+    }
     setRemotes((prev) =>
       prev.filter(
-        (p) => p.connectionId !== connectionId && (userId == null || p.userId !== userId)
+        (p) => !ids.has(p.connectionId) && (userId == null || p.userId !== userId)
       )
     );
   }, [clearIceRestartTimer]);
@@ -894,11 +901,14 @@ export function useWebRtcMesh({
       }>
     ) => {
       const allowed = new Set(peers.map((p) => p.connectionId));
+      const allowedUsers = new Set(peers.map((p) => p.userId));
       for (const id of [...peersRef.current.keys()]) {
         if (!allowed.has(id)) removePeer(id);
       }
       for (const remote of remotesRef.current) {
-        if (!allowed.has(remote.connectionId)) removePeer(remote.connectionId, remote.userId);
+        if (!allowed.has(remote.connectionId) || !allowedUsers.has(remote.userId)) {
+          removePeer(remote.connectionId, remote.userId);
+        }
       }
       for (const peer of peers) {
         if (!peersRef.current.has(peer.connectionId)) {

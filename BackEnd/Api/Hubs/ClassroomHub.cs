@@ -59,6 +59,26 @@ public class ClassroomHub(
         }
 
         var admitted = joinResult.Data.IsAdmitted;
+
+        // A reconnect can arrive before the old transport invokes OnDisconnectedAsync.
+        // Remove the old room connection first so it cannot leave a duplicate tile.
+        var staleConnections = Connections
+            .Where(kv => kv.Key != Context.ConnectionId
+                         && kv.Value.RoomCode == roomCode
+                         && kv.Value.UserId == userId)
+            .ToList();
+        foreach (var stale in staleConnections)
+        {
+            Connections.TryRemove(stale.Key, out _);
+            await Groups.RemoveFromGroupAsync(stale.Key, GroupName(roomCode));
+            await Groups.RemoveFromGroupAsync(stale.Key, WaitingGroupName(roomCode));
+            await Clients.Group(GroupName(roomCode)).SendAsync("UserLeft", new
+            {
+                userId,
+                connectionId = stale.Key
+            });
+        }
+
         int? breakoutGroup = null;
         if (admitted
             && userId != session.TeacherUserId
