@@ -76,9 +76,9 @@ public class CreateProgramCommandHandler(IAppDbContext db)
             return ServiceResult<ProgramDto>.Failed(ex.Message);
         }
 
-        if (await db.AcademicPrograms.AnyAsync(p => p.Code == program.Code, cancellationToken))
+        if (await db.AcademicPrograms.AnyAsync(p => !p.IsDeleted && p.Code == program.Code, cancellationToken))
             return ServiceResult<ProgramDto>.Conflict("Program code already exists.");
-        if (await db.AcademicPrograms.AnyAsync(p => p.Name == program.Name, cancellationToken))
+        if (await db.AcademicPrograms.AnyAsync(p => !p.IsDeleted && p.Name == program.Name, cancellationToken))
             return ServiceResult<ProgramDto>.Conflict("Program name already exists.");
 
         db.AcademicPrograms.Add(program);
@@ -117,9 +117,9 @@ public class UpdateProgramCommandHandler(IAppDbContext db)
             return ServiceResult<ProgramDto>.Failed(ex.Message);
         }
 
-        if (await db.AcademicPrograms.AnyAsync(p => p.Code == program.Code && p.Id != program.Id, cancellationToken))
+        if (await db.AcademicPrograms.AnyAsync(p => !p.IsDeleted && p.Code == program.Code && p.Id != program.Id, cancellationToken))
             return ServiceResult<ProgramDto>.Conflict("Program code already exists.");
-        if (await db.AcademicPrograms.AnyAsync(p => p.Name == program.Name && p.Id != program.Id, cancellationToken))
+        if (await db.AcademicPrograms.AnyAsync(p => !p.IsDeleted && p.Name == program.Name && p.Id != program.Id, cancellationToken))
             return ServiceResult<ProgramDto>.Conflict("Program name already exists.");
 
         await db.SaveChangesAsync(cancellationToken);
@@ -245,7 +245,7 @@ public class CreateCourseCommandHandler(IAppDbContext db)
         }
 
         if (await db.Courses.AnyAsync(
-                c => c.ProgramId == course.ProgramId && c.Name == course.Name, cancellationToken))
+                c => !c.IsDeleted && c.ProgramId == course.ProgramId && c.Name == course.Name, cancellationToken))
             return ServiceResult<CourseDto>.Conflict("Course name already exists in this program.");
 
         db.Courses.Add(course);
@@ -306,7 +306,7 @@ public class UpdateCourseCommandHandler(IAppDbContext db)
         }
 
         if (await db.Courses.AnyAsync(
-                c => c.ProgramId == course.ProgramId && c.Name == course.Name && c.Id != course.Id,
+                c => !c.IsDeleted && c.ProgramId == course.ProgramId && c.Name == course.Name && c.Id != course.Id,
                 cancellationToken))
             return ServiceResult<CourseDto>.Conflict("Course name already exists in this program.");
 

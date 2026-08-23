@@ -338,9 +338,9 @@ public class AcademicProgramConfiguration : IEntityTypeConfiguration<AcademicPro
         BaseEntityConfig.ConfigureBase(builder);
         builder.ToTable("Programs");
         builder.Property(x => x.Name).HasMaxLength(120).IsRequired();
-        builder.HasIndex(x => x.Name).IsUnique();
+        builder.HasIndex(x => x.Name).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.Property(x => x.Code).HasMaxLength(40).IsRequired();
-        builder.HasIndex(x => x.Code).IsUnique();
+        builder.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.Property(x => x.Description).HasMaxLength(1000);
     }
 }
@@ -356,7 +356,7 @@ public class CourseConfiguration : IEntityTypeConfiguration<Course>
         builder.Property(x => x.DefaultCapacity).HasDefaultValue(10);
         builder.Property(x => x.DefaultDurationMinutes).HasDefaultValue(90);
         builder.Property(x => x.SyllabusSummary).HasMaxLength(2000);
-        builder.HasIndex(x => new { x.ProgramId, x.Name }).IsUnique();
+        builder.HasIndex(x => new { x.ProgramId, x.Name }).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.HasOne(x => x.Program).WithMany(p => p.Courses).HasForeignKey(x => x.ProgramId)
             .OnDelete(DeleteBehavior.Restrict);
     }

@@ -77,6 +77,66 @@ public class CatalogTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
+    public async Task P015_Deleted_program_and_course_names_can_be_reused()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var programName = $"Reusable program {suffix}";
+        var programCode = $"R{suffix}";
+
+        using var createProgram = AuthedJson(director, HttpMethod.Post, "/api/Programs", new
+        {
+            name = programName,
+            code = programCode
+        });
+        var programResponse = await _client.SendAsync(createProgram);
+        programResponse.EnsureSuccessStatusCode();
+        var programId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("data").GetProperty("id").GetInt32();
+
+        using var createCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
+        {
+            programId,
+            name = "Reusable course",
+            levelCode = "A2",
+            defaultCapacity = 8,
+            defaultDurationMinutes = 90
+        });
+        var courseResponse = await _client.SendAsync(createCourse);
+        courseResponse.EnsureSuccessStatusCode();
+        var courseId = JsonDocument.Parse(await courseResponse.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("data").GetProperty("id").GetInt32();
+
+        using var deleteCourse = new HttpRequestMessage(HttpMethod.Delete, $"/api/Courses/{courseId}");
+        deleteCourse.Headers.Authorization = new AuthenticationHeaderValue("Bearer", director);
+        (await _client.SendAsync(deleteCourse)).EnsureSuccessStatusCode();
+
+        using var deleteProgram = new HttpRequestMessage(HttpMethod.Delete, $"/api/Programs/{programId}");
+        deleteProgram.Headers.Authorization = new AuthenticationHeaderValue("Bearer", director);
+        (await _client.SendAsync(deleteProgram)).EnsureSuccessStatusCode();
+
+        using var recreateProgram = AuthedJson(director, HttpMethod.Post, "/api/Programs", new
+        {
+            name = programName,
+            code = programCode
+        });
+        var recreatedProgramResponse = await _client.SendAsync(recreateProgram);
+        recreatedProgramResponse.EnsureSuccessStatusCode();
+        var recreatedProgramId = JsonDocument.Parse(await recreatedProgramResponse.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("data").GetProperty("id").GetInt32();
+
+        using var recreateCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
+        {
+            programId = recreatedProgramId,
+            name = "Reusable course",
+            levelCode = "A2",
+            defaultCapacity = 8,
+            defaultDurationMinutes = 90
+        });
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(recreateCourse)).StatusCode);
+    }
+
+    [Fact]
     public async Task P015_Can_create_class_from_course_defaults()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
