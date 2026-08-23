@@ -969,10 +969,17 @@ export function useWebRtcMesh({
         camOnRef.current
       );
       for (const pc of peersRef.current.values()) {
-        void attachLocalTracks(pc, localStreamRef.current);
+        const peerId = [...peersRef.current.entries()].find(([, peer]) => peer === pc)?.[0];
+        const hadAudioTrack = Boolean(findSenderForKind(pc, "audio")?.track);
+        const hadVideoTrack = Boolean(findSenderForKind(pc, "video")?.track);
+        void attachLocalTracks(pc, localStreamRef.current).then(() => {
+          if (peerId && ((!hadAudioTrack && audio) || (!hadVideoTrack && video))) {
+            void sendOffer(peerId, pc, true);
+          }
+        });
       }
     },
-    []
+    [sendOffer]
   );
 
   const toggleMic = useCallback(() => {

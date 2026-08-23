@@ -304,9 +304,7 @@ export function useClassroomHub({
       connection.on(
         "UserLeft",
         (payload: { userId?: number; connectionId?: string }) => {
-          if (payload.connectionId) {
-            onPeerLeftRef.current?.(payload.connectionId, payload.userId);
-          }
+          onPeerLeftRef.current?.(payload.connectionId ?? "", payload.userId);
         }
       );
 
