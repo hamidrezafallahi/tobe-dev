@@ -862,7 +862,7 @@ export function useWebRtcMesh({
     }
   }, [handleSignal, selfConnectionId]);
 
-  const removePeer = useCallback((connectionId: string) => {
+  const removePeer = useCallback((connectionId: string, userId?: number) => {
     clearIceRestartTimer(connectionId);
     const pc = peersRef.current.get(connectionId);
     pc?.close();
@@ -875,7 +875,11 @@ export function useWebRtcMesh({
     pendingNegotiateRef.current.delete(connectionId);
     pendingIceRef.current.delete(connectionId);
     qualityPrevRef.current.delete(connectionId);
-    setRemotes((prev) => prev.filter((p) => p.connectionId !== connectionId));
+    setRemotes((prev) =>
+      prev.filter(
+        (p) => p.connectionId !== connectionId && (userId == null || p.userId !== userId)
+      )
+    );
   }, [clearIceRestartTimer]);
 
   /** P080 — keep mesh peers aligned with visibility (e.g. breakout groups). */

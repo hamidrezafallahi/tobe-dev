@@ -41,6 +41,7 @@ function mutationErrorMessage(error: unknown) {
 export default function LibraryDrawer({
   items,
   onShare,
+  onClassShare,
   open,
   onClose,
   canShare = false,
@@ -50,6 +51,7 @@ export default function LibraryDrawer({
 }: {
   items: LibraryItem[];
   onShare: (item: LibraryItem) => void;
+  onClassShare?: (item: LibraryItem) => void;
   open: boolean;
   onClose: () => void;
   canShare?: boolean;
@@ -274,6 +276,7 @@ export default function LibraryDrawer({
               item={item}
               onOpen={() => setActive(item)}
               onShare={canShare ? () => onShare(item) : undefined}
+              onClassShare={canShare && onClassShare ? () => onClassShare(item) : undefined}
             />
           ))}
         </div>

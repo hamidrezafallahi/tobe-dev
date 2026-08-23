@@ -159,7 +159,7 @@ function VideoTile({
     >
       <video
         ref={videoRef}
-        className={`h-full w-full object-cover ${mirrored ? "scale-x-[-1]" : ""} ${
+        className={`h-full w-full object-contain object-center ${mirrored ? "scale-x-[-1]" : ""} ${
           showAvatar
             ? "opacity-0"
             : recovering || linkFailed
@@ -425,12 +425,12 @@ export default function VideoGrid({
       {strip.length > 0 ? (
         <div
           data-testid="participant-strip"
-          className="-mx-1 flex touch-pan-x gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain px-1 pb-2 snap-x snap-mandatory [scrollbar-width:thin]"
+          className="grid min-w-0 grid-cols-1 gap-3 px-1 pb-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
         >
           {strip.map((p) => (
             <div
               key={p.key}
-              className="w-[10.5rem] shrink-0 snap-start sm:w-52 md:w-56"
+              className="min-w-0 w-full"
             >
               {renderTile(p, true)}
             </div>

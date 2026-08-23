@@ -13,10 +13,12 @@ export default function LibraryCard({
   item,
   onOpen,
   onShare,
+  onClassShare,
 }: {
   item: LibraryItem;
   onOpen?: () => void;
   onShare?: () => void;
+  onClassShare?: () => void;
 }) {
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4">
@@ -38,6 +40,11 @@ export default function LibraryCard({
         {onShare ? (
           <Button size="sm" variant="outline" onClick={onShare}>
             اشتراک در کلاس
+          </Button>
+        ) : null}
+        {onClassShare ? (
+          <Button size="sm" variant="outline" onClick={onClassShare}>
+            پخش برای کلاس
           </Button>
         ) : null}
       </div>

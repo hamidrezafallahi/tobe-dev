@@ -126,6 +126,8 @@ export function useClassroomHub({
   const [messages, setMessages] = useState<ChatMessageDto[]>([]);
   const [whiteboardOps, setWhiteboardOps] = useState<WhiteboardOp[]>([]);
   const [sharedLibraryItem, setSharedLibraryItem] = useState<LibraryItem | null>(null);
+  const [classroomMediaItem, setClassroomMediaItem] = useState<LibraryItem | null>(null);
+  const [classroomMediaPlayback, setClassroomMediaPlayback] = useState<LibraryPlaybackState | null>(null);
   const [libraryPlayback, setLibraryPlayback] = useState<LibraryPlaybackState | null>(null);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [handRaisedByUserId, setHandRaisedByUserId] = useState<Record<number, boolean>>({});
@@ -270,6 +272,14 @@ export function useClassroomHub({
       connection.on("LibraryShareCleared", () => {
         setSharedLibraryItem(null);
         setLibraryPlayback(null);
+      });
+
+      connection.on("ClassroomMediaStarted", (item: Record<string, unknown>) => {
+        setClassroomMediaItem(mapSharedLibraryItem(item));
+      });
+      connection.on("ClassroomMediaStopped", () => setClassroomMediaItem(null));
+      connection.on("ClassroomMediaPlaybackState", (state: LibraryPlaybackState) => {
+        setClassroomMediaPlayback({ ...state, position: Number(state.position) || 0 });
       });
 
       connection.on("LibraryPlaybackState", (state: LibraryPlaybackState) => {
@@ -639,6 +649,23 @@ export function useClassroomHub({
     [invokeSafe]
   );
 
+  const startClassroomMedia = useCallback(
+    (item: LibraryItem) => invokeSafe("StartClassroomMedia", Number(item.id)),
+    [invokeSafe]
+  );
+  const stopClassroomMedia = useCallback(
+    () => {
+      setClassroomMediaPlayback(null);
+      return invokeSafe("StopClassroomMedia");
+    },
+    [invokeSafe]
+  );
+  const setClassroomMediaPlaybackState = useCallback(
+    (action: LibraryPlaybackState["action"], position: number) =>
+      invokeSafe("SetClassroomMediaPlayback", action, position, Date.now()),
+    [invokeSafe]
+  );
+
   const clearSharedLibrary = useCallback(
     () => invokeSafe("ClearSharedLibrary"),
     [invokeSafe]
@@ -753,6 +780,8 @@ export function useClassroomHub({
     messages,
     whiteboardOps,
     sharedLibraryItem,
+    classroomMediaItem,
+    classroomMediaPlayback,
     libraryPlayback,
     roomState,
     handRaisedByUserId,
@@ -763,6 +792,9 @@ export function useClassroomHub({
     broadcastWhiteboard,
     clearWhiteboard,
     shareLibrary,
+    startClassroomMedia,
+    stopClassroomMedia,
+    setClassroomMediaPlaybackState,
     clearSharedLibrary,
     setLibraryPlaybackState,
     reportSessionQuality,

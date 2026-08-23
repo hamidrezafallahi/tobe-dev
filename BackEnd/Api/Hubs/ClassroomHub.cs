@@ -22,6 +22,7 @@ public class ClassroomHub(
     private static readonly ConcurrentDictionary<string, RoomConnection> Connections = new();
     private static readonly ConcurrentDictionary<string, WhiteboardRoomState> Whiteboards = new();
     private static readonly ConcurrentDictionary<string, SharedLibraryState> SharedLibraries = new();
+    private static readonly ConcurrentDictionary<string, SharedLibraryState> ClassroomMediaShares = new();
     /// <summary>P080 — in-memory breakout (2 groups) per RoomCode.</summary>
     private static readonly ConcurrentDictionary<string, BreakoutRoomState> Breakouts = new();
     /// <summary>Pending student AV requests, keyed by "{roomCode}:{userId}".</summary>
@@ -141,6 +142,12 @@ public class ClassroomHub(
             if (shared.Playback is not null)
                 await Clients.Caller.SendAsync("LibraryPlaybackState", shared.Playback);
         }
+        if (ClassroomMediaShares.TryGetValue(roomCode, out var classroomMedia) && classroomMedia.Payload is not null)
+        {
+            await Clients.Caller.SendAsync("ClassroomMediaStarted", classroomMedia.Payload);
+            if (classroomMedia.Playback is not null)
+                await Clients.Caller.SendAsync("ClassroomMediaPlaybackState", classroomMedia.Playback);
+        }
     }
 
     public async Task LeaveRoom()
@@ -158,7 +165,7 @@ public class ClassroomHub(
         if (conn.IsAdmitted)
         {
             ClearMediaRequestIfUserGone(conn.RoomCode, conn.UserId);
-            await Clients.OthersInGroup(GroupName(conn.RoomCode)).SendAsync(
+            await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
                 "UserLeft",
                 new { userId = conn.UserId, connectionId = Context.ConnectionId });
             MaybeDropRoomState(conn.RoomCode);
@@ -480,6 +487,55 @@ public class ClassroomHub(
         });
     }
 
+    public async Task StartClassroomMedia(int libraryItemId)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+        var item = await db.LibraryItems.FirstOrDefaultAsync(i => i.Id == libraryItemId)
+            ?? throw new HubException("Library item not found.");
+        var payload = new
+        {
+            item.Id,
+            item.Title,
+            item.FilePath,
+            item.MimeType,
+            MediaType = item.MediaType.ToString(),
+            sharedByUserId = conn.UserId
+        };
+        ClassroomMediaShares.AddOrUpdate(
+            conn.RoomCode,
+            _ => new SharedLibraryState(payload),
+            (_, state) => { state.Set(payload); return state; });
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaStarted", payload);
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaPlaybackState", new
+        {
+            action = "pause",
+            position = 0d,
+            revision = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+        });
+    }
+
+    public async Task StopClassroomMedia()
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+        ClassroomMediaShares.TryRemove(conn.RoomCode, out _);
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaStopped");
+    }
+
+    public async Task SetClassroomMediaPlayback(string action, double position, long revision)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+        if (action is not ("play" or "pause" or "seek") || double.IsNaN(position) || double.IsInfinity(position) || position < 0)
+            throw new HubException("Invalid classroom playback command.");
+        if (!ClassroomMediaShares.TryGetValue(conn.RoomCode, out var shared) || shared.Payload is null)
+            throw new HubException("No classroom media is active.");
+        var playback = new { action, position, revision };
+        shared.SetPlayback(playback);
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaPlaybackState", playback);
+    }
+
     public async Task RequestMedia(bool audio, bool video)
     {
         var conn = RequireAdmitted();
@@ -776,7 +832,7 @@ public class ClassroomHub(
             if (conn.IsAdmitted)
             {
                 ClearMediaRequestIfUserGone(conn.RoomCode, conn.UserId);
-                await Clients.OthersInGroup(GroupName(conn.RoomCode)).SendAsync(
+                await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
                     "UserLeft",
                     new { userId = conn.UserId, connectionId = Context.ConnectionId });
                 MaybeDropRoomState(conn.RoomCode);
@@ -850,6 +906,12 @@ public class ClassroomHub(
             await Clients.Client(connectionId).SendAsync("LibraryShareState", shared.Payload);
             if (shared.Playback is not null)
                 await Clients.Client(connectionId).SendAsync("LibraryPlaybackState", shared.Playback);
+        }
+        if (ClassroomMediaShares.TryGetValue(waiting.RoomCode, out var classroomMedia) && classroomMedia.Payload is not null)
+        {
+            await Clients.Client(connectionId).SendAsync("ClassroomMediaStarted", classroomMedia.Payload);
+            if (classroomMedia.Playback is not null)
+                await Clients.Client(connectionId).SendAsync("ClassroomMediaPlaybackState", classroomMedia.Playback);
         }
     }
 
@@ -1006,6 +1068,7 @@ public class ClassroomHub(
         {
             Whiteboards.TryRemove(roomCode, out _);
             SharedLibraries.TryRemove(roomCode, out _);
+            ClassroomMediaShares.TryRemove(roomCode, out _);
             Breakouts.TryRemove(roomCode, out _);
             ClearRoomMediaRequests(roomCode);
         }

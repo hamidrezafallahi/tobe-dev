@@ -9,12 +9,14 @@ import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
 export default function MediaPlayer({
   item,
   canControl = false,
+  synchronized = false,
   playback,
   audioSinkId,
   onPlaybackChange,
 }: {
   item: LibraryItem | null;
   canControl?: boolean;
+  synchronized?: boolean;
   playback?: LibraryPlaybackState | null;
   audioSinkId?: string | null;
   onPlaybackChange?: (action: LibraryPlaybackState["action"], position: number) => void;
@@ -70,12 +72,12 @@ export default function MediaPlayer({
         <p className="mb-3 text-sm text-white">{item.title}</p>
         <audio
           ref={mediaRef as React.RefObject<HTMLAudioElement>}
-          controls={canControl}
-          className={`w-full ${canControl ? "" : "pointer-events-none"}`}
+          controls={!synchronized || canControl}
+          className={`w-full ${synchronized && !canControl ? "pointer-events-none" : ""}`}
           src={item.fileUrl}
-          onPlay={() => notify("play")}
-          onPause={() => notify("pause")}
-          onSeeking={() => notify("seek")}
+          onPlay={() => synchronized && notify("play")}
+          onPause={() => synchronized && notify("pause")}
+          onSeeking={() => synchronized && notify("seek")}
         />
       </div>
     );
@@ -85,14 +87,14 @@ export default function MediaPlayer({
     return (
       <video
         ref={mediaRef as React.RefObject<HTMLVideoElement>}
-        controls={canControl}
+        controls={!synchronized || canControl}
         className={`w-full rounded-xl border border-white/10 bg-black ${
-          canControl ? "" : "pointer-events-none"
+          synchronized && !canControl ? "pointer-events-none" : ""
         }`}
         src={item.fileUrl}
-        onPlay={() => notify("play")}
-        onPause={() => notify("pause")}
-        onSeeking={() => notify("seek")}
+        onPlay={() => synchronized && notify("play")}
+        onPause={() => synchronized && notify("pause")}
+        onSeeking={() => synchronized && notify("seek")}
       />
     );
   }
