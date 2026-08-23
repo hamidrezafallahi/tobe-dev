@@ -1,8 +1,51 @@
 "use client";
 
-import type { LibraryItem } from "@models/index";
+import { useEffect, useRef } from "react";
 
-export default function MediaPlayer({ item }: { item: LibraryItem | null }) {
+import type { LibraryItem } from "@models/index";
+import { applyMediaSink, playMediaElement } from "@lib/classroomAudio";
+import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
+
+export default function MediaPlayer({
+  item,
+  canControl = false,
+  playback,
+  audioSinkId,
+  onPlaybackChange,
+}: {
+  item: LibraryItem | null;
+  canControl?: boolean;
+  playback?: LibraryPlaybackState | null;
+  audioSinkId?: string | null;
+  onPlaybackChange?: (action: LibraryPlaybackState["action"], position: number) => void;
+}) {
+  const mediaRef = useRef<HTMLMediaElement | null>(null);
+  const applyingRemoteRef = useRef(false);
+
+  useEffect(() => {
+    if (!mediaRef.current || audioSinkId == null) return;
+    void applyMediaSink(mediaRef.current, audioSinkId);
+  }, [audioSinkId, item?.fileUrl]);
+
+  useEffect(() => {
+    const media = mediaRef.current;
+    if (!media || !playback) return;
+    applyingRemoteRef.current = true;
+    if (Math.abs(media.currentTime - playback.position) > 0.35) {
+      media.currentTime = playback.position;
+    }
+    if (playback.action === "play") playMediaElement(media);
+    if (playback.action === "pause") media.pause();
+    window.setTimeout(() => {
+      applyingRemoteRef.current = false;
+    }, 0);
+  }, [playback]);
+
+  function notify(action: LibraryPlaybackState["action"]) {
+    if (canControl && !applyingRemoteRef.current) {
+      onPlaybackChange?.(action, mediaRef.current?.currentTime ?? 0);
+    }
+  }
   if (!item) {
     return (
       <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-white/15 text-sm text-slate-400">
@@ -25,7 +68,15 @@ export default function MediaPlayer({ item }: { item: LibraryItem | null }) {
     return (
       <div className="rounded-xl border border-white/10 bg-[#0f1b28] p-4">
         <p className="mb-3 text-sm text-white">{item.title}</p>
-        <audio controls className="w-full" src={item.fileUrl} />
+        <audio
+          ref={mediaRef as React.RefObject<HTMLAudioElement>}
+          controls={canControl}
+          className={`w-full ${canControl ? "" : "pointer-events-none"}`}
+          src={item.fileUrl}
+          onPlay={() => notify("play")}
+          onPause={() => notify("pause")}
+          onSeeking={() => notify("seek")}
+        />
       </div>
     );
   }
@@ -33,9 +84,15 @@ export default function MediaPlayer({ item }: { item: LibraryItem | null }) {
   if (item.mediaType === "video") {
     return (
       <video
-        controls
-        className="w-full rounded-xl border border-white/10 bg-black"
+        ref={mediaRef as React.RefObject<HTMLVideoElement>}
+        controls={canControl}
+        className={`w-full rounded-xl border border-white/10 bg-black ${
+          canControl ? "" : "pointer-events-none"
+        }`}
         src={item.fileUrl}
+        onPlay={() => notify("play")}
+        onPause={() => notify("pause")}
+        onSeeking={() => notify("seek")}
       />
     );
   }

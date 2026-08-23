@@ -18,7 +18,6 @@ import {
 } from "@hooks/useClassroomHub";
 import { isClassroomModerator } from "@lib/classroomModerator";
 import {
-  playAllClassroomMedia,
   unlockClassroomAudio,
 } from "@lib/classroomAudio";
 import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
@@ -246,7 +245,6 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     void unlockClassroomAudio(webrtc.speakerOn);
     function onFirstGesture() {
       void unlockClassroomAudio(webrtc.speakerOn);
-      playAllClassroomMedia(document);
     }
     document.addEventListener("pointerdown", onFirstGesture);
     document.addEventListener("keydown", onFirstGesture);
@@ -751,7 +749,15 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
                   </button>
                 ) : null}
               </div>
-              <MediaPlayer item={hub.sharedLibraryItem} />
+              <MediaPlayer
+                item={hub.sharedLibraryItem}
+                canControl={canModerate}
+                playback={hub.libraryPlayback}
+                audioSinkId={webrtc.audioSinkId}
+                onPlaybackChange={(action, position) =>
+                  void hub.setLibraryPlaybackState(action, position)
+                }
+              />
             </div>
           ) : null}
         </main>

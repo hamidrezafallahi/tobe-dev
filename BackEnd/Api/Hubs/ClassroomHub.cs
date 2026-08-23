@@ -136,7 +136,11 @@ public class ClassroomHub(
         await Clients.Caller.SendAsync("WhiteboardState", board.ToSnapshot());
 
         if (SharedLibraries.TryGetValue(roomCode, out var shared) && shared.Payload is not null)
+        {
             await Clients.Caller.SendAsync("LibraryShareState", shared.Payload);
+            if (shared.Playback is not null)
+                await Clients.Caller.SendAsync("LibraryPlaybackState", shared.Playback);
+        }
     }
 
     public async Task LeaveRoom()
@@ -430,6 +434,35 @@ public class ClassroomHub(
             });
 
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("LibraryShared", payload);
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("LibraryPlaybackState", new
+        {
+            action = "pause",
+            position = 0d,
+            revision = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+        });
+    }
+
+    public async Task SetLibraryPlayback(string action, double position, long revision)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+
+        if (action is not ("play" or "pause" or "seek"))
+            throw new HubException("Unsupported playback action.");
+        if (double.IsNaN(position) || double.IsInfinity(position) || position < 0)
+            throw new HubException("Invalid playback position.");
+
+        if (!SharedLibraries.TryGetValue(conn.RoomCode, out var shared) || shared.Payload is null)
+            throw new HubException("No shared library item.");
+
+        var playback = new
+        {
+            action,
+            position,
+            revision
+        };
+        shared.SetPlayback(playback);
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("LibraryPlaybackState", playback);
     }
 
     /// <summary>P076 — teacher stops sharing; all peers clear the shared media panel.</summary>
@@ -813,7 +846,11 @@ public class ClassroomHub(
         await Clients.Client(connectionId).SendAsync("WhiteboardState", board.ToSnapshot());
 
         if (SharedLibraries.TryGetValue(waiting.RoomCode, out var shared) && shared.Payload is not null)
+        {
             await Clients.Client(connectionId).SendAsync("LibraryShareState", shared.Payload);
+            if (shared.Playback is not null)
+                await Clients.Client(connectionId).SendAsync("LibraryPlaybackState", shared.Playback);
+        }
     }
 
     private async Task<object> BuildRoomStateAsync(
@@ -1118,6 +1155,7 @@ public class ClassroomHub(
     {
         private readonly object _gate = new();
         private object? _payload = payload;
+        private object? _playback;
 
         public object? Payload
         {
@@ -1129,12 +1167,33 @@ public class ClassroomHub(
 
         public void Set(object payload)
         {
-            lock (_gate) _payload = payload;
+            lock (_gate)
+            {
+                _payload = payload;
+                _playback = null;
+            }
         }
 
         public void Clear()
         {
-            lock (_gate) _payload = null;
+            lock (_gate)
+            {
+                _payload = null;
+                _playback = null;
+            }
+        }
+
+        public object? Playback
+        {
+            get
+            {
+                lock (_gate) return _playback;
+            }
+        }
+
+        public void SetPlayback(object playback)
+        {
+            lock (_gate) _playback = playback;
         }
     }
 

@@ -84,6 +84,12 @@ export type ChatMessageDto = {
   isHidden?: boolean;
 };
 
+export type LibraryPlaybackState = {
+  action: "play" | "pause" | "seek";
+  position: number;
+  revision: number;
+};
+
 type UseClassroomHubOptions = {
   sessionId: string;
   enabled?: boolean;
@@ -120,6 +126,7 @@ export function useClassroomHub({
   const [messages, setMessages] = useState<ChatMessageDto[]>([]);
   const [whiteboardOps, setWhiteboardOps] = useState<WhiteboardOp[]>([]);
   const [sharedLibraryItem, setSharedLibraryItem] = useState<LibraryItem | null>(null);
+  const [libraryPlayback, setLibraryPlayback] = useState<LibraryPlaybackState | null>(null);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [handRaisedByUserId, setHandRaisedByUserId] = useState<Record<number, boolean>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -262,6 +269,15 @@ export function useClassroomHub({
 
       connection.on("LibraryShareCleared", () => {
         setSharedLibraryItem(null);
+        setLibraryPlayback(null);
+      });
+
+      connection.on("LibraryPlaybackState", (state: LibraryPlaybackState) => {
+        setLibraryPlayback({
+          action: state.action,
+          position: Number(state.position) || 0,
+          revision: Number(state.revision) || Date.now(),
+        });
       });
 
       connection.on(
@@ -628,6 +644,12 @@ export function useClassroomHub({
     [invokeSafe]
   );
 
+  const setLibraryPlaybackState = useCallback(
+    (action: LibraryPlaybackState["action"], position: number) =>
+      invokeSafe("SetLibraryPlayback", action, position, Date.now()),
+    [invokeSafe]
+  );
+
   const reportSessionQuality = useCallback(
     (
       peerConnectionId: string,
@@ -731,6 +753,7 @@ export function useClassroomHub({
     messages,
     whiteboardOps,
     sharedLibraryItem,
+    libraryPlayback,
     roomState,
     handRaisedByUserId,
     sendSignal,
@@ -741,6 +764,7 @@ export function useClassroomHub({
     clearWhiteboard,
     shareLibrary,
     clearSharedLibrary,
+    setLibraryPlaybackState,
     reportSessionQuality,
     muteAll,
     setMediaPermission,
