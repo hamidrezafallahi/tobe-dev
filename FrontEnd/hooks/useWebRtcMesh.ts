@@ -17,6 +17,7 @@ import {
 } from '@lib/audioOutputRoute';
 import {
   applyPreferredAudioSession,
+  ensureSendRecvTransceivers,
   findSenderForKind,
   mergeIncomingTrack,
   nudgeMobileSpeakerRoute,
@@ -54,7 +55,13 @@ async function attachLocalTracks(
 ) {
   if (!local) return;
   for (const track of local.getTracks()) {
-    const sender = findSenderForKind(pc, track.kind);
+    const sender =
+      findSenderForKind(pc, track.kind) ??
+      pc.getTransceivers().find(
+        (transceiver) =>
+          transceiver.sender.track == null &&
+          transceiver.receiver.track.kind === track.kind
+      )?.sender;
     if (sender) {
       if (sender.track?.id !== track.id) {
         await sender.replaceTrack(track);
@@ -380,6 +387,7 @@ export function useWebRtcMesh({
 
     pc = new RTCPeerConnection({ iceServers: iceServersRef.current });
     peersRef.current.set(peerConnectionId, pc);
+    ensureSendRecvTransceivers(pc);
 
     // Polite peer = lexicographically greater connection id (stable glare rule)
     const selfId = selfIdRef.current || "";
@@ -894,11 +902,14 @@ export function useWebRtcMesh({
       }>
     ) => {
       const allowed = new Set(peers.map((p) => p.connectionId));
+      const allowedUsers = new Set(peers.map((p) => p.userId));
       for (const id of [...peersRef.current.keys()]) {
         if (!allowed.has(id)) removePeer(id);
       }
       for (const remote of remotesRef.current) {
-        if (!allowed.has(remote.connectionId)) removePeer(remote.connectionId, remote.userId);
+        if (!allowed.has(remote.connectionId) || !allowedUsers.has(remote.userId)) {
+          removePeer(remote.connectionId, remote.userId);
+        }
       }
       for (const peer of peers) {
         if (!peersRef.current.has(peer.connectionId)) {
