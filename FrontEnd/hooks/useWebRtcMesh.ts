@@ -897,6 +897,9 @@ export function useWebRtcMesh({
       for (const id of [...peersRef.current.keys()]) {
         if (!allowed.has(id)) removePeer(id);
       }
+      for (const remote of remotesRef.current) {
+        if (!allowed.has(remote.connectionId)) removePeer(remote.connectionId, remote.userId);
+      }
       for (const peer of peers) {
         if (!peersRef.current.has(peer.connectionId)) {
           void callPeer(peer);

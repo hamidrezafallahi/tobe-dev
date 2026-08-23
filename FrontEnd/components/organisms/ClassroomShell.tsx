@@ -245,6 +245,13 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     void unlockClassroomAudio(webrtc.speakerOn);
     function onFirstGesture() {
       void unlockClassroomAudio(webrtc.speakerOn);
+      if (hub.classroomMediaPlayback?.action === "play") {
+        document
+          .querySelectorAll<HTMLMediaElement>('[data-classroom-media="true"]')
+          .forEach((media) => {
+            void media.play().catch(() => undefined);
+          });
+      }
     }
     document.addEventListener("pointerdown", onFirstGesture);
     document.addEventListener("keydown", onFirstGesture);
@@ -253,7 +260,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
       document.removeEventListener("keydown", onFirstGesture);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [webrtc.speakerOn]);
+  }, [hub.classroomMediaPlayback?.action, webrtc.speakerOn]);
 
   useEffect(() => {
     sendSignalRef.current = async (target, payload) => {
@@ -511,9 +518,9 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-[#0b0f14] text-slate-100">
+    <div className="relative flex h-screen min-h-0 flex-col overflow-hidden bg-[#0b0f14] text-slate-100">
       {/* Top bar */}
-      <header className="z-20 flex items-center justify-between gap-3 border-b border-white/10 bg-[#111827]/90 px-4 py-3 backdrop-blur">
+      <header className="sticky top-0 z-30 flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111827]/95 px-4 py-3 backdrop-blur">
         <div className="min-w-0">
           <h1 className="truncate font-[family-name:var(--font-display)] text-base font-semibold md:text-lg">
             کلاس زنده
@@ -661,7 +668,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
 
       {/* Main stage */}
       <div className="relative flex flex-1 overflow-hidden">
-        <main className="flex flex-1 flex-col gap-3 overflow-y-auto p-3 pb-28 md:p-4 md:pb-28">
+        <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-28 md:p-4 md:pb-28">
           <VideoGrid
             localStream={webrtc.localStream}
             remotes={webrtc.remotes}
@@ -752,7 +759,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
               <MediaPlayer
                 item={hub.sharedLibraryItem}
                 canControl={canModerate}
-                playback={hub.classroomMediaPlayback}
+                playback={hub.libraryPlayback}
                 audioSinkId={webrtc.audioSinkId}
                 onPlaybackChange={(action, position) =>
                   void hub.setLibraryPlaybackState(action, position)
@@ -774,7 +781,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
                 item={hub.classroomMediaItem}
                 canControl={canModerate}
                 synchronized
-                playback={hub.libraryPlayback}
+                playback={hub.classroomMediaPlayback}
                 audioSinkId={webrtc.audioSinkId}
                 onPlaybackChange={(action, position) => void hub.setClassroomMediaPlaybackState(action, position)}
               />

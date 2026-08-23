@@ -73,6 +73,7 @@ export default function MediaPlayer({
         <audio
           ref={mediaRef as React.RefObject<HTMLAudioElement>}
           controls={!synchronized || canControl}
+          data-classroom-media={synchronized ? "true" : undefined}
           className={`w-full ${synchronized && !canControl ? "pointer-events-none" : ""}`}
           src={item.fileUrl}
           onPlay={() => synchronized && notify("play")}
@@ -88,6 +89,7 @@ export default function MediaPlayer({
       <video
         ref={mediaRef as React.RefObject<HTMLVideoElement>}
         controls={!synchronized || canControl}
+        data-classroom-media={synchronized ? "true" : undefined}
         className={`w-full rounded-xl border border-white/10 bg-black ${
           synchronized && !canControl ? "pointer-events-none" : ""
         }`}

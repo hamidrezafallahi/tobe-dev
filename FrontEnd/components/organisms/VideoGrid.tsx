@@ -151,7 +151,9 @@ function VideoTile({
           onSelect?.();
         }
       }}
-      className={`group relative aspect-video cursor-pointer overflow-hidden rounded-2xl bg-[#1a1a1a] shadow-lg ring-1 transition ${
+      className={`group relative cursor-pointer overflow-hidden rounded-2xl bg-[#1a1a1a] shadow-lg ring-1 transition ${
+        compact ? "aspect-[4/3]" : "aspect-[3/4] sm:aspect-video"
+      } ${
         selected
           ? "ring-2 ring-teal-400"
           : "ring-white/10 hover:ring-white/30"
@@ -415,7 +417,7 @@ export default function VideoGrid({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {stage ? (
-        <div className="mx-auto w-full max-w-4xl">
+        <div className="mx-auto w-full max-w-3xl">
           <div className="max-h-[42vh] w-full overflow-hidden rounded-2xl sm:max-h-[52vh] lg:max-h-[58vh]">
             {renderTile(stage, false)}
           </div>
@@ -425,7 +427,7 @@ export default function VideoGrid({
       {strip.length > 0 ? (
         <div
           data-testid="participant-strip"
-          className="grid min-w-0 grid-cols-1 gap-3 px-1 pb-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          className="grid min-w-0 grid-cols-1 gap-3 px-1 pb-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
         >
           {strip.map((p) => (
             <div
