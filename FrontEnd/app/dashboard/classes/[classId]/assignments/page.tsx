@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
 import Button from "@components/atoms/Button";
+import PersianDateTimePicker from "@components/molecules/PersianDateTimePicker";
 import DashboardLayout from "@components/templates/DashboardLayout";
 import type {
   AssignmentSubmissionItem,
@@ -172,16 +173,12 @@ export default function ClassAssignmentsPage() {
             />
           </label>
           <div className="grid gap-3 md:grid-cols-3">
-            <label className="block text-sm">
-              <span className="mb-1 block text-[var(--color-ink-muted)]">مهلت</span>
-              <input
-                type="datetime-local"
-                className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-                value={dueAt}
-                onChange={(e) => setDueAt(e.target.value)}
-                required
-              />
-            </label>
+            <PersianDateTimePicker
+              label="مهلت"
+              value={dueAt}
+              onChange={setDueAt}
+              required
+            />
             <label className="block text-sm">
               <span className="mb-1 block text-[var(--color-ink-muted)]">حداکثر نمره</span>
               <input

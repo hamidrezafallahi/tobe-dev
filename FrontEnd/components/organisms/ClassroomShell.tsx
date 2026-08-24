@@ -792,7 +792,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         </main>
 
         {sidePanel ? (
-          <aside className="hidden w-[340px] shrink-0 flex-col border-s border-white/10 bg-[#0f172a] lg:flex">
+          <aside className="fixed inset-x-3 bottom-3 z-40 flex max-h-[min(72dvh,34rem)] w-auto flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0f172a]/98 shadow-2xl backdrop-blur-md lg:static lg:max-h-none lg:w-[340px] lg:shrink-0 lg:rounded-none lg:border-s lg:border-e-0 lg:border-t-0 lg:border-b-0 lg:bg-[#0f172a] lg:shadow-none lg:backdrop-blur-none">
             <div className="flex gap-1 border-b border-white/10 p-2">
               <button
                 type="button"

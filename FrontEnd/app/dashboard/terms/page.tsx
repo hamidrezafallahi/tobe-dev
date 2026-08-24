@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 
 import Button from "@components/atoms/Button";
 import Input from "@components/atoms/Input";
+import PersianDatePicker from "@components/atoms/PersianDatePicker";
 import DashboardLayout from "@components/templates/DashboardLayout";
 import { formatJalaliDate } from "@lib/jalali";
 import { useCUDDataMutation, useGetData } from "@services/apiService";
@@ -94,11 +95,10 @@ export default function DashboardTermsPage() {
           required
         />
         <div>
-          <Input
+          <PersianDatePicker
             label="شروع"
-            type="date"
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
+            onChange={setStartDate}
             required
           />
           <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
@@ -106,11 +106,10 @@ export default function DashboardTermsPage() {
           </p>
         </div>
         <div>
-          <Input
+          <PersianDatePicker
             label="پایان"
-            type="date"
             value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
+            onChange={setEndDate}
             required
           />
           <p className="mt-1 text-xs text-[var(--color-ink-muted)]">

@@ -180,11 +180,11 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-surface)]">
+    <div className="dashboard-shell min-h-screen bg-[var(--color-surface)]">
       <SkipLink />
       <NavBar />
-      <div className="mx-auto grid max-w-6xl gap-5 px-4 py-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:py-6">
-        <aside className="hidden lg:flex lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100dvh-5.25rem)] lg:flex-col lg:overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white">
+      <div className="dashboard-frame mx-auto grid max-w-6xl gap-5 px-3 py-4 sm:px-4 sm:py-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:py-6">
+        <aside className="dashboard-sidebar hidden rounded-2xl border border-[var(--color-border)] bg-white lg:sticky lg:top-[4.5rem] lg:flex lg:max-h-[calc(100dvh-5.25rem)] lg:flex-col lg:overflow-hidden">
           <p className="shrink-0 px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-muted)]">
             {t("dashboard.sidebar")}
           </p>
@@ -193,7 +193,7 @@ export default function DashboardLayout({
           </div>
         </aside>
 
-        <section className="min-w-0 max-w-full overflow-x-hidden">
+        <section className="dashboard-content min-w-0 max-w-full overflow-x-hidden">
           <button
             type="button"
             className="mb-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-start lg:hidden"
@@ -255,7 +255,7 @@ export default function DashboardLayout({
 
           <main id="main-content">
             {title ? (
-              <h1 className="mb-4 font-[family-name:var(--font-display)] text-xl font-bold text-[var(--color-navy)] sm:text-2xl">
+              <h1 className="dashboard-title mb-4 font-[family-name:var(--font-display)] text-xl font-bold text-[var(--color-navy)] sm:text-2xl">
                 {title}
               </h1>
             ) : null}

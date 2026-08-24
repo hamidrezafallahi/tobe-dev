@@ -74,6 +74,37 @@ textarea {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.dashboard-content > main {
+  min-width: 0;
+}
+
+.dashboard-content > main > :not(.dashboard-title) {
+  animation: dashboard-enter 0.35s ease both;
+}
+
+.dashboard-content input,
+.dashboard-content select,
+.dashboard-content textarea {
+  border-radius: 0.65rem;
+  border-color: var(--color-border);
+  background: #ffffff;
+}
+
+.dashboard-content table {
+  min-width: 38rem;
+}
+
+@keyframes dashboard-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (min-width: 640px) {
   .dash-form-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -352,7 +383,8 @@ a {
 
 @media (prefers-reduced-motion: reduce) {
   .hero__copy,
-  .hero__visual {
+  .hero__visual,
+  .dashboard-content > main > :not(.dashboard-title) {
     animation: none !important;
   }
 }

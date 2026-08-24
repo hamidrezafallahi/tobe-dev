@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import Button from "@components/atoms/Button";
+import PersianDatePicker from "@components/atoms/PersianDatePicker";
 import DashboardLayout from "@components/templates/DashboardLayout";
 import { formatJalaliDate } from "@lib/jalali";
 import type { TermRevenueReport } from "@models/index";
@@ -119,13 +120,7 @@ export default function DashboardRevenuePage() {
           </select>
         </label>
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium text-[var(--color-ink)]">از تاریخ</span>
-          <input
-            type="date"
-            className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-          />
+          <PersianDatePicker label="از تاریخ" value={from} onChange={setFrom} />
           {from ? (
             <span className="text-xs text-[var(--color-ink-muted)]">
               شمسی: {formatJalaliDate(from)}
@@ -133,13 +128,7 @@ export default function DashboardRevenuePage() {
           ) : null}
         </label>
         <label className="flex flex-col gap-1.5 text-sm">
-          <span className="font-medium text-[var(--color-ink)]">تا تاریخ</span>
-          <input
-            type="date"
-            className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-          />
+          <PersianDatePicker label="تا تاریخ" value={to} onChange={setTo} />
           {to ? (
             <span className="text-xs text-[var(--color-ink-muted)]">
               شمسی: {formatJalaliDate(to)}

@@ -147,3 +147,5 @@ dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter GateFTests
 | [TURN.md](./TURN.md) | TURN prod/staging + تست NAT دو شبکه (P069) |
 | [BACKUP.md](./BACKUP.md) | Backup/restore Postgres + runbook و drill (P092) |
 | [A11Y.md](./A11Y.md) | چک‌لیست accessibility پایه (P094) |
+| [FrontEnd/SEO_PHASES.md](./FrontEnd/SEO_PHASES.md) | برنامهٔ فازبندی SEO فرانت، بدون تغییر منطق محصول |
+| [FrontEnd/SEO_WORKLOG.md](./FrontEnd/SEO_WORKLOG.md) | گزارش شواهد اجرای فازهای SEO |
