@@ -1,0 +1,53 @@
+using LanguageInstitute.Domain.Entities;
+
+namespace LanguageInstitute.Domain.Interfaces;
+
+public interface IRoleRepository : IRepository<Role> { }
+public interface IUserRepository : IRepository<User> { }
+public interface IRefreshTokenRepository : IRepository<RefreshToken> { }
+public interface ICourseClassRepository : IRepository<CourseClass> { }
+public interface IClassEnrollmentRepository : IRepository<ClassEnrollment> { }
+public interface IEnrollmentStatusChangeRepository : IRepository<EnrollmentStatusChange> { }
+public interface IClassScheduleRepository : IRepository<ClassSchedule> { }
+public interface IClassSessionOccurrenceRepository : IRepository<ClassSessionOccurrence> { }
+public interface IAttendanceRecordRepository : IRepository<AttendanceRecord> { }
+public interface ILiveSessionRepository : IRepository<LiveSession> { }
+public interface ILiveSessionParticipantRepository : IRepository<LiveSessionParticipant> { }
+public interface ILibraryItemRepository : IRepository<LibraryItem> { }
+public interface IGrammarLessonRepository : IRepository<GrammarLesson> { }
+public interface IChatMessageRepository : IRepository<ChatMessage> { }
+public interface IClassMaterialRepository : IRepository<ClassMaterial> { }
+public interface IClassModuleRepository : IRepository<ClassModule> { }
+public interface IClassModuleItemRepository : IRepository<ClassModuleItem> { }
+public interface IClassAssignmentRepository : IRepository<ClassAssignment> { }
+public interface IAssignmentSubmissionRepository : IRepository<AssignmentSubmission> { }
+public interface IClassQuizRepository : IRepository<ClassQuiz> { }
+public interface IQuizQuestionRepository : IRepository<QuizQuestion> { }
+public interface IQuizChoiceRepository : IRepository<QuizChoice> { }
+public interface IQuizAttemptRepository : IRepository<QuizAttempt> { }
+public interface IQuizAttemptAnswerRepository : IRepository<QuizAttemptAnswer> { }
+public interface IQuestionBankItemRepository : IRepository<QuestionBankItem> { }
+public interface IQuestionBankChoiceRepository : IRepository<QuestionBankChoice> { }
+public interface IAcademicTermRepository : IRepository<AcademicTerm> { }
+public interface IAcademicProgramRepository : IRepository<AcademicProgram> { }
+public interface ICourseRepository : IRepository<Course> { }
+public interface IPlacementTestRepository : IRepository<PlacementTest> { }
+public interface IPlacementQuestionRepository : IRepository<PlacementQuestion> { }
+public interface IPlacementChoiceRepository : IRepository<PlacementChoice> { }
+public interface IPlacementAttemptRepository : IRepository<PlacementAttempt> { }
+public interface IPlacementAttemptAnswerRepository : IRepository<PlacementAttemptAnswer> { }
+public interface IClassAnnouncementRepository : IRepository<ClassAnnouncement> { }
+public interface IInAppNotificationRepository : IRepository<InAppNotification> { }
+public interface IEmailNotificationLogRepository : IRepository<EmailNotificationLog> { }
+public interface IWaitlistEntryRepository : IRepository<WaitlistEntry> { }
+public interface IGradebookWeightPolicyRepository : IRepository<GradebookWeightPolicy> { }
+public interface IFeePlanRepository : IRepository<FeePlan> { }
+public interface IInvoiceRepository : IRepository<Invoice> { }
+public interface IInvoiceLineItemRepository : IRepository<InvoiceLineItem> { }
+public interface IPaymentRecordRepository : IRepository<PaymentRecord> { }
+public interface IInvoiceDiscountChangeRepository : IRepository<InvoiceDiscountChange> { }
+public interface ICreditNoteRepository : IRepository<CreditNote> { }
+public interface IInvoiceVoidChangeRepository : IRepository<InvoiceVoidChange> { }
+public interface IOnlinePaymentIntentRepository : IRepository<OnlinePaymentIntent> { }
+public interface IAuditLogRepository : IRepository<AuditLog> { }
+public interface ICertificateRepository : IRepository<Certificate> { }

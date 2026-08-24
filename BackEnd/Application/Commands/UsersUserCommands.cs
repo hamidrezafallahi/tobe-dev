@@ -1,0 +1,29 @@
+﻿using Common;
+using FluentValidation;
+using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Domain.Entities;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace LanguageInstitute.Application.Features.Users;
+
+public record CreateUserCommand(
+    string Email,
+    string Password,
+    string FullName,
+    string Role,
+    string? Phone,
+    int? CurrentUserId) : IRequest<ServiceResult<UserDto>>;
+
+public record UpdateUserCommand(
+    int Id,
+    string FullName,
+    string? Phone,
+    string? Role,
+    bool IsActive,
+    string? NewPassword,
+    int? CurrentUserId) : IRequest<ServiceResult<UserDto>>;
+
+public record DeleteUserCommand(int Id, int? CurrentUserId) : IRequest<ServiceResult<object>>;
+

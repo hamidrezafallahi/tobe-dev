@@ -38,6 +38,13 @@
 
 > جمع: **۱۰۰ فاز خرد** در حدود ۱۲ ماه تقویمی با بافر واقعی برای یک تیم کوچک.
 
+### الحاقیه معماری — 2026-08-24
+
+| ID | وضعیت | عنوان | DoD |
+|----|--------|-------|-----|
+| ARCH-01 | **Done** | جداسازی repository و unit of work بین Domain، Application و Infrastructure | قراردادها در `Domain.Interfaces`، پیاده‌سازی EF و DI در `Infrastructure.Repository`، بدون `DbSet` در Application، build سبز |
+| ARCH-02 | **Done** | تفکیک Application به Commands/Queries و CommandHandler/QueryHandler مطابق الگوی مرجع | هر feature فایل‌های request و handler جدا دارد؛ helperهای مشترک در `Handler/Shared` |
+
 ---
 
 ## 2) معیارهای پیشرفت سراسری (هر موج سبز شود)

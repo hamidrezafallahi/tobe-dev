@@ -1,5 +1,6 @@
 using Api;
 using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Domain.Interfaces;
 using LanguageInstitute.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -42,7 +43,7 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
         {
             var remove = services.Where(d =>
                     d.ServiceType == typeof(AppDbContext)
-                    || d.ServiceType == typeof(IAppDbContext)
+                    || d.ServiceType == typeof(IUnitOfWork)
                     || d.ServiceType == typeof(DbContextOptions<AppDbContext>)
                     || d.ServiceType == typeof(IDbContextOptionsConfiguration<AppDbContext>)
                     || d.ServiceType == typeof(IEmailSender))
@@ -52,7 +53,7 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<AppDbContext>(options =>
                 options.UseSqlite($"Data Source={_dbPath}"));
-            services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+            services.AddScoped<IUnitOfWork, Infrastructure.Repository.UnitOfWork>();
             services.AddSingleton(EmailSender);
             services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<FakeEmailSender>());
         });

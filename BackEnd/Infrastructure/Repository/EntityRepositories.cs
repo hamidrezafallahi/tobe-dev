@@ -1,0 +1,55 @@
+using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Interfaces;
+using LanguageInstitute.Infrastructure.Persistence;
+
+namespace LanguageInstitute.Infrastructure.Repository;
+
+public sealed class RoleRepository(AppDbContext context) : Repository<Role>(context), IRoleRepository { }
+public sealed class UserRepository(AppDbContext context) : Repository<User>(context), IUserRepository { }
+public sealed class RefreshTokenRepository(AppDbContext context) : Repository<RefreshToken>(context), IRefreshTokenRepository { }
+public sealed class CourseClassRepository(AppDbContext context) : Repository<CourseClass>(context), ICourseClassRepository { }
+public sealed class ClassEnrollmentRepository(AppDbContext context) : Repository<ClassEnrollment>(context), IClassEnrollmentRepository { }
+public sealed class EnrollmentStatusChangeRepository(AppDbContext context) : Repository<EnrollmentStatusChange>(context), IEnrollmentStatusChangeRepository { }
+public sealed class ClassScheduleRepository(AppDbContext context) : Repository<ClassSchedule>(context), IClassScheduleRepository { }
+public sealed class ClassSessionOccurrenceRepository(AppDbContext context) : Repository<ClassSessionOccurrence>(context), IClassSessionOccurrenceRepository { }
+public sealed class AttendanceRecordRepository(AppDbContext context) : Repository<AttendanceRecord>(context), IAttendanceRecordRepository { }
+public sealed class LiveSessionRepository(AppDbContext context) : Repository<LiveSession>(context), ILiveSessionRepository { }
+public sealed class LiveSessionParticipantRepository(AppDbContext context) : Repository<LiveSessionParticipant>(context), ILiveSessionParticipantRepository { }
+public sealed class LibraryItemRepository(AppDbContext context) : Repository<LibraryItem>(context), ILibraryItemRepository { }
+public sealed class GrammarLessonRepository(AppDbContext context) : Repository<GrammarLesson>(context), IGrammarLessonRepository { }
+public sealed class ChatMessageRepository(AppDbContext context) : Repository<ChatMessage>(context), IChatMessageRepository { }
+public sealed class ClassMaterialRepository(AppDbContext context) : Repository<ClassMaterial>(context), IClassMaterialRepository { }
+public sealed class ClassModuleRepository(AppDbContext context) : Repository<ClassModule>(context), IClassModuleRepository { }
+public sealed class ClassModuleItemRepository(AppDbContext context) : Repository<ClassModuleItem>(context), IClassModuleItemRepository { }
+public sealed class ClassAssignmentRepository(AppDbContext context) : Repository<ClassAssignment>(context), IClassAssignmentRepository { }
+public sealed class AssignmentSubmissionRepository(AppDbContext context) : Repository<AssignmentSubmission>(context), IAssignmentSubmissionRepository { }
+public sealed class ClassQuizRepository(AppDbContext context) : Repository<ClassQuiz>(context), IClassQuizRepository { }
+public sealed class QuizQuestionRepository(AppDbContext context) : Repository<QuizQuestion>(context), IQuizQuestionRepository { }
+public sealed class QuizChoiceRepository(AppDbContext context) : Repository<QuizChoice>(context), IQuizChoiceRepository { }
+public sealed class QuizAttemptRepository(AppDbContext context) : Repository<QuizAttempt>(context), IQuizAttemptRepository { }
+public sealed class QuizAttemptAnswerRepository(AppDbContext context) : Repository<QuizAttemptAnswer>(context), IQuizAttemptAnswerRepository { }
+public sealed class QuestionBankItemRepository(AppDbContext context) : Repository<QuestionBankItem>(context), IQuestionBankItemRepository { }
+public sealed class QuestionBankChoiceRepository(AppDbContext context) : Repository<QuestionBankChoice>(context), IQuestionBankChoiceRepository { }
+public sealed class AcademicTermRepository(AppDbContext context) : Repository<AcademicTerm>(context), IAcademicTermRepository { }
+public sealed class AcademicProgramRepository(AppDbContext context) : Repository<AcademicProgram>(context), IAcademicProgramRepository { }
+public sealed class CourseRepository(AppDbContext context) : Repository<Course>(context), ICourseRepository { }
+public sealed class PlacementTestRepository(AppDbContext context) : Repository<PlacementTest>(context), IPlacementTestRepository { }
+public sealed class PlacementQuestionRepository(AppDbContext context) : Repository<PlacementQuestion>(context), IPlacementQuestionRepository { }
+public sealed class PlacementChoiceRepository(AppDbContext context) : Repository<PlacementChoice>(context), IPlacementChoiceRepository { }
+public sealed class PlacementAttemptRepository(AppDbContext context) : Repository<PlacementAttempt>(context), IPlacementAttemptRepository { }
+public sealed class PlacementAttemptAnswerRepository(AppDbContext context) : Repository<PlacementAttemptAnswer>(context), IPlacementAttemptAnswerRepository { }
+public sealed class ClassAnnouncementRepository(AppDbContext context) : Repository<ClassAnnouncement>(context), IClassAnnouncementRepository { }
+public sealed class InAppNotificationRepository(AppDbContext context) : Repository<InAppNotification>(context), IInAppNotificationRepository { }
+public sealed class EmailNotificationLogRepository(AppDbContext context) : Repository<EmailNotificationLog>(context), IEmailNotificationLogRepository { }
+public sealed class WaitlistEntryRepository(AppDbContext context) : Repository<WaitlistEntry>(context), IWaitlistEntryRepository { }
+public sealed class GradebookWeightPolicyRepository(AppDbContext context) : Repository<GradebookWeightPolicy>(context), IGradebookWeightPolicyRepository { }
+public sealed class FeePlanRepository(AppDbContext context) : Repository<FeePlan>(context), IFeePlanRepository { }
+public sealed class InvoiceRepository(AppDbContext context) : Repository<Invoice>(context), IInvoiceRepository { }
+public sealed class InvoiceLineItemRepository(AppDbContext context) : Repository<InvoiceLineItem>(context), IInvoiceLineItemRepository { }
+public sealed class PaymentRecordRepository(AppDbContext context) : Repository<PaymentRecord>(context), IPaymentRecordRepository { }
+public sealed class InvoiceDiscountChangeRepository(AppDbContext context) : Repository<InvoiceDiscountChange>(context), IInvoiceDiscountChangeRepository { }
+public sealed class CreditNoteRepository(AppDbContext context) : Repository<CreditNote>(context), ICreditNoteRepository { }
+public sealed class InvoiceVoidChangeRepository(AppDbContext context) : Repository<InvoiceVoidChange>(context), IInvoiceVoidChangeRepository { }
+public sealed class OnlinePaymentIntentRepository(AppDbContext context) : Repository<OnlinePaymentIntent>(context), IOnlinePaymentIntentRepository { }
+public sealed class AuditLogRepository(AppDbContext context) : Repository<AuditLog>(context), IAuditLogRepository { }
+public sealed class CertificateRepository(AppDbContext context) : Repository<Certificate>(context), ICertificateRepository { }

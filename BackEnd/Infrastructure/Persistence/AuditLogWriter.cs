@@ -1,11 +1,12 @@
 using System.Text.Json;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
 namespace LanguageInstitute.Infrastructure.Persistence;
 
-public class AuditLogWriter(IAppDbContext db, ILogger<AuditLogWriter> logger) : IAuditLogWriter
+public class AuditLogWriter(IUnitOfWork db, ILogger<AuditLogWriter> logger) : IAuditLogWriter
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -31,7 +32,7 @@ public class AuditLogWriter(IAppDbContext db, ILogger<AuditLogWriter> logger) : 
                 actorUserId,
                 before is null ? null : JsonSerializer.Serialize(before, JsonOptions),
                 after is null ? null : JsonSerializer.Serialize(after, JsonOptions));
-            db.AuditLogs.Add(row);
+            await db.AuditLogs.AddAsync(row, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
         catch (Exception ex)

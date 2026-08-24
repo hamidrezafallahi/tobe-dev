@@ -1,0 +1,428 @@
+﻿using Common;
+using FluentValidation;
+using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Common.Settings;
+using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Domain.Common;
+using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Enums;
+using LanguageInstitute.Application.Features.Waitlist;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace LanguageInstitute.Application.Features.Classes;
+
+public class CreateClassCommandValidator : AbstractValidator<CreateClassCommand>
+{
+    public CreateClassCommandValidator()
+    {
+        RuleFor(x => x.Title).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Level).NotEmpty().MaximumLength(50)
+            .Must(CefrLevels.IsValid)
+            .WithMessage($"Level must be one of: {string.Join(", ", CefrLevels.Codes)}.");
+        RuleFor(x => x.TermId).GreaterThan(0);
+        RuleFor(x => x.Capacity).InclusiveBetween(1, 10);
+    }
+}
+
+public class CreateClassCommandHandler(IUnitOfWork db) : IRequestHandler<CreateClassCommand, ServiceResult<CourseClassDto>>
+{
+    public async Task<ServiceResult<CourseClassDto>> Handle(CreateClassCommand request, CancellationToken cancellationToken)
+    {
+        var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == request.TermId, cancellationToken);
+        if (term is null)
+            return ServiceResult<CourseClassDto>.Failed("Term not found.");
+
+        if (request.TeacherUserId is int teacherId)
+        {
+            var teacher = await db.Users.Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.Id == teacherId, cancellationToken);
+            if (teacher is null || teacher.Role.Name != RoleNames.Teacher)
+                return ServiceResult<CourseClassDto>.Failed("Teacher user is invalid.");
+        }
+
+        CourseClass entity;
+        try
+        {
+            entity = CourseClass.Create(
+                request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, request.CurrentUserId);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<CourseClassDto>.Failed(ex.Message);
+        }
+        db.CourseClasses.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<CourseClassDto>.Ok(new CourseClassDto(
+            entity.Id, entity.Title, entity.Level, entity.Capacity, entity.TeacherUserId,
+            null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, null));
+    }
+}
+
+public class CreateClassFromCourseCommandValidator : AbstractValidator<CreateClassFromCourseCommand>
+{
+    public CreateClassFromCourseCommandValidator()
+    {
+        RuleFor(x => x.CourseId).GreaterThan(0);
+        RuleFor(x => x.TermId).GreaterThan(0);
+        RuleFor(x => x.Title).MaximumLength(200);
+        RuleFor(x => x.Capacity).InclusiveBetween(1, 10).When(x => x.Capacity.HasValue);
+    }
+}
+
+public class CreateClassFromCourseCommandHandler(IUnitOfWork db)
+    : IRequestHandler<CreateClassFromCourseCommand, ServiceResult<CourseClassDto>>
+{
+    public async Task<ServiceResult<CourseClassDto>> Handle(
+        CreateClassFromCourseCommand request,
+        CancellationToken cancellationToken)
+    {
+        var course = await db.Courses.Include(c => c.Program)
+            .FirstOrDefaultAsync(c => c.Id == request.CourseId, cancellationToken);
+        if (course is null)
+            return ServiceResult<CourseClassDto>.Failed("Course not found.");
+        if (!course.IsActive)
+            return ServiceResult<CourseClassDto>.Failed("Cannot create a class from an inactive course.");
+        if (course.Program is { IsActive: false })
+            return ServiceResult<CourseClassDto>.Failed("Cannot create a class from an inactive program.");
+
+        var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == request.TermId, cancellationToken);
+        if (term is null)
+            return ServiceResult<CourseClassDto>.Failed("Term not found.");
+
+        if (request.TeacherUserId is int teacherId)
+        {
+            var teacher = await db.Users.Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.Id == teacherId, cancellationToken);
+            if (teacher is null || teacher.Role.Name != RoleNames.Teacher)
+                return ServiceResult<CourseClassDto>.Failed("Teacher user is invalid.");
+        }
+
+        CourseClass entity;
+        try
+        {
+            entity = CourseClass.CreateFromCourse(
+                course,
+                request.TermId,
+                request.TeacherUserId,
+                request.CurrentUserId,
+                request.Title,
+                request.Capacity);
+        }
+        catch (LanguageInstitute.Domain.Common.DomainException ex)
+        {
+            return ServiceResult<CourseClassDto>.Failed(ex.Message);
+        }
+
+        db.CourseClasses.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<CourseClassDto>.Ok(new CourseClassDto(
+            entity.Id, entity.Title, entity.Level, entity.Capacity, entity.TeacherUserId,
+            null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, course.Name));
+    }
+}
+
+public class UpdateClassCommandHandler(IUnitOfWork db) : IRequestHandler<UpdateClassCommand, ServiceResult<CourseClassDto>>
+{
+    public async Task<ServiceResult<CourseClassDto>> Handle(UpdateClassCommand request, CancellationToken cancellationToken)
+    {
+        var entity = await db.CourseClasses
+            .Include(c => c.Teacher)
+            .Include(c => c.Term)
+            .Include(c => c.Course)
+            .Include(c => c.Enrollments)
+            .FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
+        if (entity is null)
+            return ServiceResult<CourseClassDto>.NotFound("Class not found.");
+
+        var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == request.TermId, cancellationToken);
+        if (term is null)
+            return ServiceResult<CourseClassDto>.Failed("Term not found.");
+
+        try
+        {
+            entity.Update(request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, request.IsActive, request.CurrentUserId);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<CourseClassDto>.Failed(ex.Message);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<CourseClassDto>.Ok(ClassMap.MapClass(entity, term.Name, term.Code));
+    }
+}
+
+public class DeleteClassCommandHandler(IUnitOfWork db) : IRequestHandler<DeleteClassCommand, ServiceResult<object>>
+{
+    public async Task<ServiceResult<object>> Handle(DeleteClassCommand request, CancellationToken cancellationToken)
+    {
+        var entity = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
+        if (entity is null)
+            return ServiceResult<object>.Failed("Class not found.");
+
+        entity.Delete(request.CurrentUserId);
+        await db.SaveChangesAsync(cancellationToken);
+        return ServiceResult<object>.Ok(new { deleted = true });
+    }
+}
+
+public class EnrollStudentCommandHandler(
+    IUnitOfWork db,
+    IOptions<BillingOptions> billing,
+    IAuditLogWriter auditLog)
+    : IRequestHandler<EnrollStudentCommand, ServiceResult<ClassEnrollmentDto>>
+{
+    public async Task<ServiceResult<ClassEnrollmentDto>> Handle(EnrollStudentCommand request, CancellationToken cancellationToken)
+    {
+        var courseClass = await db.CourseClasses
+            .Include(c => c.Enrollments)
+            .Include(c => c.Term)
+            .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
+        if (courseClass is null)
+            return ServiceResult<ClassEnrollmentDto>.Failed("Class not found.");
+
+        if (courseClass.Term.Status == AcademicTermStatus.Closed)
+            return ServiceResult<ClassEnrollmentDto>.Conflict("Cannot enroll in a class whose term is closed.");
+
+        var student = await db.Users.Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == request.StudentUserId, cancellationToken);
+        if (student is null || student.Role.Name != RoleNames.Student)
+            return ServiceResult<ClassEnrollmentDto>.Failed("Student user is invalid.");
+
+        if (courseClass.Enrollments.Any(e => !e.IsDeleted && e.StudentUserId == request.StudentUserId))
+            return ServiceResult<ClassEnrollmentDto>.Conflict("Student is already enrolled.");
+
+        var initial = billing.Value.ActivateOnPay || request.AsPendingPayment
+            ? EnrollmentStatus.PendingPayment
+            : EnrollmentStatus.Active;
+
+        if (initial == EnrollmentStatus.Active)
+        {
+            var activeCount = courseClass.Enrollments.Count(e => e.CountsTowardCapacity);
+            if (activeCount >= courseClass.Capacity)
+                return ServiceResult<ClassEnrollmentDto>.Conflict("Class is at capacity.");
+        }
+
+        ClassEnrollment enrollment;
+        try
+        {
+            enrollment = ClassEnrollment.Create(
+                request.ClassId, request.StudentUserId, request.CurrentUserId, initial);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<ClassEnrollmentDto>.Failed(ex.Message);
+        }
+
+        db.ClassEnrollments.Add(enrollment);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return ServiceResult<ClassEnrollmentDto>.Conflict("Student is already enrolled.");
+        }
+
+        await auditLog.WriteAsync(
+            AuditActions.EnrollmentCreated,
+            AuditEntityTypes.ClassEnrollment,
+            enrollment.Id,
+            request.CurrentUserId,
+            before: null,
+            after: new
+            {
+                enrollment.ClassId,
+                enrollment.StudentUserId,
+                Status = enrollment.Status.ToString()
+            },
+            cancellationToken);
+
+        return ServiceResult<ClassEnrollmentDto>.Ok(EnrollmentMap.ToDto(enrollment, student.FullName, student.Email));
+    }
+}
+
+public class ChangeEnrollmentStatusCommandHandler(IUnitOfWork db)
+    : IRequestHandler<ChangeEnrollmentStatusCommand, ServiceResult<ClassEnrollmentDto>>
+{
+    public async Task<ServiceResult<ClassEnrollmentDto>> Handle(
+        ChangeEnrollmentStatusCommand request,
+        CancellationToken cancellationToken)
+    {
+        var enrollment = await db.ClassEnrollments
+            .Include(e => e.Student)
+            .Include(e => e.Class)
+            .ThenInclude(c => c.Enrollments)
+            .Include(e => e.StatusChanges)
+            .FirstOrDefaultAsync(e => e.Id == request.EnrollmentId, cancellationToken);
+        if (enrollment is null)
+            return ServiceResult<ClassEnrollmentDto>.NotFound("Enrollment not found.");
+
+        var willBecomeActive = request.Action is EnrollmentTransitionAction.Activate or EnrollmentTransitionAction.Resume;
+        if (willBecomeActive && enrollment.Status != EnrollmentStatus.Active)
+        {
+            var activeCount = enrollment.Class.Enrollments.Count(e => e.Id != enrollment.Id && e.CountsTowardCapacity);
+            if (activeCount >= enrollment.Class.Capacity)
+                return ServiceResult<ClassEnrollmentDto>.Conflict("Class is at capacity.");
+        }
+
+        try
+        {
+            switch (request.Action)
+            {
+                case EnrollmentTransitionAction.Activate:
+                    enrollment.Activate(request.CurrentUserId, request.Note);
+                    break;
+                case EnrollmentTransitionAction.Drop:
+                    enrollment.Drop(request.CurrentUserId, request.Note);
+                    break;
+                case EnrollmentTransitionAction.Suspend:
+                    enrollment.Suspend(request.CurrentUserId, request.Note);
+                    break;
+                case EnrollmentTransitionAction.Resume:
+                    enrollment.Resume(request.CurrentUserId, request.Note);
+                    break;
+                case EnrollmentTransitionAction.Complete:
+                    enrollment.Complete(request.CurrentUserId, request.Note);
+                    break;
+                default:
+                    return ServiceResult<ClassEnrollmentDto>.Failed("Unknown enrollment action.");
+            }
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<ClassEnrollmentDto>.Conflict(ex.Message);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        if (WaitlistService.FreesCapacity(request.Action))
+            await WaitlistService.TryOfferNextAsync(db, enrollment.ClassId, cancellationToken);
+
+        return ServiceResult<ClassEnrollmentDto>.Ok(
+            EnrollmentMap.ToDto(enrollment, enrollment.Student.FullName, enrollment.Student.Email));
+    }
+}
+
+public class TransferEnrollmentCommandHandler(IUnitOfWork db)
+    : IRequestHandler<TransferEnrollmentCommand, ServiceResult<EnrollmentTransferResultDto>>
+{
+    public async Task<ServiceResult<EnrollmentTransferResultDto>> Handle(
+        TransferEnrollmentCommand request,
+        CancellationToken cancellationToken)
+    {
+        if (request.TargetClassId <= 0)
+            return ServiceResult<EnrollmentTransferResultDto>.Failed("Target class is required.");
+
+        var source = await db.ClassEnrollments
+            .Include(e => e.Student)
+            .Include(e => e.Class)
+            .ThenInclude(c => c.Term)
+            .FirstOrDefaultAsync(e => e.Id == request.SourceEnrollmentId, cancellationToken);
+        if (source is null)
+            return ServiceResult<EnrollmentTransferResultDto>.NotFound("Enrollment not found.");
+
+        if (source.Status != EnrollmentStatus.Active)
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(
+                "Only Active enrollments can be transferred.");
+
+        if (source.ClassId == request.TargetClassId)
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(
+                "Target class must differ from the source class.");
+
+        var targetClass = await db.CourseClasses
+            .Include(c => c.Term)
+            .Include(c => c.Enrollments)
+            .FirstOrDefaultAsync(c => c.Id == request.TargetClassId, cancellationToken);
+        if (targetClass is null)
+            return ServiceResult<EnrollmentTransferResultDto>.NotFound("Target class not found.");
+
+        if (targetClass.Term.Status == AcademicTermStatus.Closed)
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(
+                "Cannot transfer into a class whose term is closed.");
+
+        if (targetClass.Enrollments.Any(e => !e.IsDeleted && e.StudentUserId == source.StudentUserId))
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(
+                "Student is already enrolled in the target class.");
+
+        var activeCount = targetClass.Enrollments.Count(e => e.CountsTowardCapacity);
+        if (activeCount >= targetClass.Capacity)
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict("Target class is at capacity.");
+
+        var transferNote = string.IsNullOrWhiteSpace(request.Note)
+            ? $"Transferred to class {targetClass.Title} (#{targetClass.Id})"
+            : request.Note.Trim();
+        var arrivalNote = $"Transferred from class {source.Class.Title} (#{source.ClassId})";
+
+        try
+        {
+            source.MarkTransferredOut(request.CurrentUserId, transferNote);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(ex.Message);
+        }
+
+        ClassEnrollment targetEnrollment;
+        try
+        {
+            targetEnrollment = ClassEnrollment.Create(
+                targetClass.Id,
+                source.StudentUserId,
+                request.CurrentUserId,
+                EnrollmentStatus.Active,
+                arrivalNote);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<EnrollmentTransferResultDto>.Failed(ex.Message);
+        }
+
+        db.ClassEnrollments.Add(targetEnrollment);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return ServiceResult<EnrollmentTransferResultDto>.Conflict(
+                "Student is already enrolled in the target class.");
+        }
+
+        await WaitlistService.TryOfferNextAsync(db, source.ClassId, cancellationToken);
+
+        return ServiceResult<EnrollmentTransferResultDto>.Ok(new EnrollmentTransferResultDto(
+            EnrollmentMap.ToDto(source, source.Student.FullName, source.Student.Email),
+            EnrollmentMap.ToDto(targetEnrollment, source.Student.FullName, source.Student.Email)));
+    }
+}
+
+public class LinkClassMaterialCommandHandler(IUnitOfWork db)
+    : IRequestHandler<LinkClassMaterialCommand, ServiceResult<ClassMaterialDto>>
+{
+    public async Task<ServiceResult<ClassMaterialDto>> Handle(LinkClassMaterialCommand request, CancellationToken cancellationToken)
+    {
+        if (!await db.CourseClasses.AnyAsync(c => c.Id == request.ClassId, cancellationToken))
+            return ServiceResult<ClassMaterialDto>.Failed("Class not found.");
+
+        var item = await db.LibraryItems.FirstOrDefaultAsync(i => i.Id == request.LibraryItemId, cancellationToken);
+        if (item is null)
+            return ServiceResult<ClassMaterialDto>.Failed("Library item not found.");
+
+        if (await db.ClassMaterials.AnyAsync(m => m.ClassId == request.ClassId && m.LibraryItemId == request.LibraryItemId, cancellationToken))
+            return ServiceResult<ClassMaterialDto>.Failed("Material already linked.");
+
+        var material = ClassMaterial.Create(request.ClassId, request.LibraryItemId, request.CurrentUserId);
+        db.ClassMaterials.Add(material);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<ClassMaterialDto>.Ok(new ClassMaterialDto(
+            material.Id, material.ClassId, material.LibraryItemId, item.Title));
+    }
+}
+
+

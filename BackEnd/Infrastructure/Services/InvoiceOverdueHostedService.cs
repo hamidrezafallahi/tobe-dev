@@ -1,5 +1,6 @@
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Features.Billing;
+using LanguageInstitute.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -19,7 +20,7 @@ public class InvoiceOverdueHostedService(
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
+                var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
                 var today = DateOnly.FromDateTime(DateTime.UtcNow);
                 var marked = await InvoiceOverdueSweep.ApplyAsync(db, today, stoppingToken);
                 if (marked > 0)

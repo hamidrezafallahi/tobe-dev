@@ -1,0 +1,21 @@
+﻿using Common;
+using FluentValidation;
+using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Domain.Entities;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+
+namespace LanguageInstitute.Application.Features.Identity;
+
+public record RegisterStudentCommand(string Email, string Password, string FullName, string? Phone)
+    : IRequest<ServiceResult<AuthTokensDto>>;
+
+public record LoginCommand(string Email, string Password) : IRequest<ServiceResult<AuthTokensDto>>;
+
+public record RefreshTokenCommand(string RefreshToken) : IRequest<ServiceResult<AuthTokensDto>>;
+
+public record ChangePasswordCommand(int UserId, string CurrentPassword, string NewPassword)
+    : IRequest<ServiceResult<object>>;
+

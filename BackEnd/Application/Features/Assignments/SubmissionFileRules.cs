@@ -1,6 +1,6 @@
-namespace LanguageInstitute.Application.Features.Assignments;
+﻿namespace LanguageInstitute.Application.Features.Assignments;
 
-/// <summary>P039 — server-side size/type limits for homework files. Not antivirus.</summary>
+/// <summary>P039 ΓÇö server-side size/type limits for homework files. Not antivirus.</summary>
 public static class SubmissionFileRules
 {
     public const long MaxBytes = 10 * 1024 * 1024;

@@ -1,0 +1,64 @@
+﻿using Common;
+using FluentValidation;
+using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Application.Features.Notifications;
+using LanguageInstitute.Domain.Common;
+using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Enums;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace LanguageInstitute.Application.Features.Announcements;
+
+public class GetMyAnnouncementsQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetMyAnnouncementsQuery, ServiceResult<List<ClassAnnouncementDto>>>
+{
+    public async Task<ServiceResult<List<ClassAnnouncementDto>>> Handle(
+        GetMyAnnouncementsQuery request,
+        CancellationToken cancellationToken)
+    {
+        var user = await db.Users.Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == request.UserId, cancellationToken);
+        if (user is null)
+            return ServiceResult<List<ClassAnnouncementDto>>.NotFound("User not found.");
+
+        var role = user.Role.Name;
+        IQueryable<ClassAnnouncement> query = db.ClassAnnouncements
+            .Include(a => a.Class)
+            .Include(a => a.Author);
+
+        if (role.Equals(RoleNames.Student, StringComparison.OrdinalIgnoreCase))
+        {
+            var classIds = await db.ClassEnrollments
+                .Where(e => e.StudentUserId == request.UserId
+                    && (e.Status == EnrollmentStatus.Active
+                        || e.Status == EnrollmentStatus.PendingPayment
+                        || e.Status == EnrollmentStatus.Suspended))
+                .Select(e => e.ClassId)
+                .ToListAsync(cancellationToken);
+            query = query.Where(a => classIds.Contains(a.ClassId));
+        }
+        else if (role.Equals(RoleNames.Teacher, StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(a => a.Class.TeacherUserId == request.UserId);
+        }
+
+        var items = await query
+            .OrderByDescending(a => a.PublishedAt)
+            .Take(50)
+            .Select(a => new ClassAnnouncementDto(
+                a.Id,
+                a.ClassId,
+                a.Class.Title,
+                a.AuthorUserId,
+                a.Author.FullName,
+                a.Body,
+                a.PublishedAt))
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<List<ClassAnnouncementDto>>.Ok(items);
+    }
+}
+
+

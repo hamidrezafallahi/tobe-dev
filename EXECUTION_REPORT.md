@@ -44,6 +44,21 @@
 
 UI-01 و UI-02 فازهای polish بعد از P100 هستند و جایگزین Gate F، امضای میدانی `PILOT_P098.md` یا مجوز ادعای عمومی نیستند. جزئیات فاز در `FrontEnd/UI_PHASES.md` و لاگ در `FrontEnd/UI_WORKLOG.md` ثبت شده است.
 
+### الحاقیه معماری Backend — 2026-08-24
+
+فاز **ARCH-01** انجام شد تا مرزهای لایه‌ای Backend با الگوی `rooshak-dev` هم‌راستا شود:
+
+| حوزه | وضعیت واقعی | شواهد |
+|------|-------------|--------|
+| قرارداد دامنه | **انجام‌شده** | `Domain/Interfaces/IRepository.cs`، قراردادهای repository و `IUnitOfWork` |
+| زیرساخت | **انجام‌شده** | repository عمومی EF، repositoryهای typed و ثبت DI در `Infrastructure` |
+| Application | **انجام‌شده** | handlerها فقط `IUnitOfWork` و repositoryهای دامنه را می‌بینند؛ `DbSet` از Application حذف شد |
+| ساختار Application | **انجام‌شده** | قراردادهای request در `Application/Commands` و `Application/Queries`؛ handlerها در `Handler/CommandHandler` و `Handler/QueryHandler`؛ helperها در `Handler/Shared` |
+| API و jobها | **انجام‌شده** | Hub و overdue job از unit of work استفاده می‌کنند |
+| اعتبارسنجی | **سبز** | `dotnet build BackEnd/Api/Api.csproj --no-restore` |
+
+این refactor رفتار featureها را تغییر نمی‌دهد؛ query composition فعلی حفظ شده و soft-delete در repository عمومی نیز اعمال می‌شود.
+
 ## TODO — صف ادامه کار (همین را به Agent بگو)
 
 > به‌روز شده: **2026-08-16**.  

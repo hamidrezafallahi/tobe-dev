@@ -8,7 +8,7 @@ namespace LanguageInstitute.Application.Common.Authorization;
 internal static class ClassContentAccess
 {
     public static async Task<List<int>> GetStudentViewerClassIdsAsync(
-        IAppDbContext db,
+        IUnitOfWork db,
         int studentUserId,
         CancellationToken cancellationToken)
         => await db.ClassEnrollments

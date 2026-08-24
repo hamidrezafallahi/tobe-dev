@@ -1,10 +1,9 @@
-using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Infrastructure.Persistence;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IAppDbContext
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<User> Users => Set<User>();

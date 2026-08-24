@@ -1,0 +1,16 @@
+﻿using Common;
+using FluentValidation;
+using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Domain.Entities;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace LanguageInstitute.Application.Features.Grammar;
+
+public record GetPublishedGrammarLessonsQuery : IRequest<ServiceResult<List<GrammarLessonListDto>>>;
+
+public record GetGrammarLessonBySlugQuery(string Slug) : IRequest<ServiceResult<GrammarLessonDto>>;
+
+public record GetAllGrammarLessonsQuery(int CurrentUserId) : IRequest<ServiceResult<List<GrammarLessonListDto>>>;
+

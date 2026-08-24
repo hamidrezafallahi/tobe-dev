@@ -15,7 +15,7 @@ namespace Api.Hubs;
 [Authorize]
 public class ClassroomHub(
     IMediator mediator,
-    IAppDbContext db,
+    IUnitOfWork db,
     ISessionQualityStore qualityStore,
     ILogger<ClassroomHub> logger) : Hub
 {
