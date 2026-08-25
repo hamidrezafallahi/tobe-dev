@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import type { LibraryItem } from "@models/index";
 import { applyMediaSink, playMediaElement } from "@lib/classroomAudio";
 import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
+import type { AudioOutputMode } from "@lib/audioOutputRoute";
 
 export default function MediaPlayer({
   item,
@@ -12,6 +13,7 @@ export default function MediaPlayer({
   synchronized = false,
   playback,
   audioSinkId,
+  audioOutputMode = "headset",
   onPlaybackChange,
 }: {
   item: LibraryItem | null;
@@ -19,6 +21,7 @@ export default function MediaPlayer({
   synchronized?: boolean;
   playback?: LibraryPlaybackState | null;
   audioSinkId?: string | null;
+  audioOutputMode?: AudioOutputMode;
   onPlaybackChange?: (action: LibraryPlaybackState["action"], position: number) => void;
 }) {
   const mediaRef = useRef<HTMLMediaElement | null>(null);
@@ -27,7 +30,7 @@ export default function MediaPlayer({
   useEffect(() => {
     if (!mediaRef.current || audioSinkId == null) return;
     void applyMediaSink(mediaRef.current, audioSinkId);
-  }, [audioSinkId, item?.fileUrl]);
+  }, [audioSinkId, item?.fileUrl, audioOutputMode]);
 
   useEffect(() => {
     const media = mediaRef.current;
@@ -76,6 +79,7 @@ export default function MediaPlayer({
           data-classroom-media={synchronized ? "true" : undefined}
           className={`w-full ${synchronized && !canControl ? "pointer-events-none" : ""}`}
           src={item.fileUrl}
+          muted={audioOutputMode === "muted"}
           onPlay={() => synchronized && notify("play")}
           onPause={() => synchronized && notify("pause")}
           onSeeking={() => synchronized && notify("seek")}
@@ -94,6 +98,7 @@ export default function MediaPlayer({
           synchronized && !canControl ? "pointer-events-none" : ""
         }`}
         src={item.fileUrl}
+        muted={audioOutputMode === "muted"}
         onPlay={() => synchronized && notify("play")}
         onPause={() => synchronized && notify("pause")}
         onSeeking={() => synchronized && notify("seek")}

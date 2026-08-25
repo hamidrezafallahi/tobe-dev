@@ -3,6 +3,7 @@ import {
   findAudioOutputDeviceId,
   supportsMediaSinkId,
   type AudioRouteMode,
+  type AudioOutputMode,
 } from "@lib/audioOutputRoute";
 
 type AudioSessionLike = {
@@ -42,18 +43,18 @@ export function supportsAudioSession(): boolean {
 }
 
 /** iOS 16.4+: playback uses the loudspeaker; play-and-record uses the earpiece. */
-export function applyPreferredAudioSession(speaker: boolean): void {
+export function applyPreferredAudioSession(mode: AudioOutputMode): void {
   const session = audioSession();
   if (!session) return;
   try {
-    session.type = speaker ? "playback" : "play-and-record";
+    session.type = mode === "largeSpeaker" ? "playback" : "play-and-record";
   } catch {
     /* older WebKit */
   }
 }
 
-export async function unlockClassroomAudio(speaker = true): Promise<void> {
-  applyPreferredAudioSession(speaker);
+export async function unlockClassroomAudio(mode: AudioOutputMode = "headset"): Promise<void> {
+  applyPreferredAudioSession(mode);
   const ctx = getSharedAudioContext();
   if (!ctx) return;
   try {
@@ -69,10 +70,13 @@ export async function unlockClassroomAudio(speaker = true): Promise<void> {
 }
 
 export async function resolveAudioSinkId(
-  speaker: boolean
+  mode: AudioOutputMode
 ): Promise<string | null> {
-  const mode: AudioRouteMode = speaker ? "speaker" : "earpiece";
-  const matched = await findAudioOutputDeviceId(mode);
+  if (mode === "muted" || mode === "smallSpeaker" || mode === "headset") {
+    if (mode === "headset" || mode === "smallSpeaker") return "";
+    if (mode === "muted") return null;
+  }
+  const matched = await findAudioOutputDeviceId("speaker");
   if (matched) return matched;
   // Empty string resets setSinkId to the OS default, including a connected headset.
   return "";

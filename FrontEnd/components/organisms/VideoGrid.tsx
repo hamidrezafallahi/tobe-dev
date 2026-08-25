@@ -12,6 +12,7 @@ import {
   streamHasEnabledVideo,
 } from "@lib/classroomAudio";
 import { supportsMediaSinkId } from "@lib/audioOutputRoute";
+import type { AudioOutputMode } from "@lib/audioOutputRoute";
 
 type GridParticipant = {
   key: string;
@@ -53,7 +54,7 @@ function VideoTile({
   handRaised,
   onAcknowledgeHand,
   audioSinkId,
-  speakerOn,
+  audioOutputMode,
   onSelect,
 }: {
   stream?: MediaStream;
@@ -78,7 +79,7 @@ function VideoTile({
   handRaised?: boolean;
   onAcknowledgeHand?: () => void;
   audioSinkId?: string | null;
-  speakerOn?: boolean;
+  audioOutputMode?: AudioOutputMode;
   onSelect?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -108,12 +109,13 @@ function VideoTile({
     // Chrome/Android: optional setSinkId on a dedicated audio element.
     // iOS Safari: hidden <audio> often never plays — keep the <video> unmuted.
     const canSink = Boolean(audio && supportsMediaSinkId(audio));
-    const muteVideo = Boolean(canSink && speakerOn !== false);
-    video.muted = muteVideo || speakerOn === false;
+    const muted = audioOutputMode === "muted";
+    const muteVideo = Boolean(canSink && !muted);
+    video.muted = muteVideo || muted;
     playMediaElement(video);
 
     if (!audio) return;
-    if (canSink && speakerOn !== false) {
+    if (canSink && !muted) {
       prepareRemoteAudioElement(audio);
       audio.muted = false;
       if (stream && audio.srcObject !== stream) {
@@ -125,13 +127,18 @@ function VideoTile({
       audio.muted = true;
       audio.srcObject = null;
     }
-  }, [stream, isLocal, speakerOn]);
+  }, [stream, isLocal, audioOutputMode]);
 
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || isLocal || speakerOn === false) return;
+    if (!audio || isLocal) return;
+    if (audioOutputMode === "muted") {
+      audio.muted = true;
+      return;
+    }
+    audio.muted = false;
     void applyMediaSink(audio, audioSinkId ?? null);
-  }, [audioSinkId, isLocal, stream, speakerOn]);
+  }, [audioSinkId, isLocal, stream, audioOutputMode]);
 
   const showAvatar =
     (isLocal && camOff) ||
@@ -281,7 +288,7 @@ export default function VideoGrid({
   videoByUserId,
   localNeedsAvRequest,
   audioSinkId,
-  speakerOn,
+  audioOutputMode,
   stageFooter,
 }: {
   localStream: MediaStream | null;
@@ -307,7 +314,7 @@ export default function VideoGrid({
   videoByUserId?: Record<number, boolean>;
   localNeedsAvRequest?: boolean;
   audioSinkId?: string | null;
-  speakerOn?: boolean;
+  audioOutputMode?: AudioOutputMode;
   stageFooter?: ReactNode;
 }) {
   const participants = useMemo<GridParticipant[]>(() => {
@@ -408,14 +415,14 @@ export default function VideoGrid({
         handRaised={p.handRaised}
         onAcknowledgeHand={() => onAcknowledgeHand?.(p.userId)}
         audioSinkId={audioSinkId}
-        speakerOn={speakerOn}
+        audioOutputMode={audioOutputMode}
         onSelect={() => onSelectTile?.(p.userId)}
       />
     );
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="relative flex min-w-0 flex-col gap-3">
       {stage ? (
         <div className="mx-auto w-full max-w-3xl">
           <div className="max-h-[42vh] w-full overflow-hidden rounded-2xl sm:max-h-[52vh] lg:max-h-[58vh]">

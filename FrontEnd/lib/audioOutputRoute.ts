@@ -1,6 +1,11 @@
 /** Android Chrome exposes speaker/earpiece as audioinput labels; selecting them also routes playback. */
 
 export type AudioRouteMode = "speaker" | "earpiece";
+export type AudioOutputMode =
+  | "headset"
+  | "smallSpeaker"
+  | "largeSpeaker"
+  | "muted";
 
 const SPEAKER_RE =
   /speakerphone|\bspeaker\b|loudspeaker|بلندگو|اسپیکر/i;
@@ -58,20 +63,26 @@ export function supportsMediaSinkId(
 
 const STORAGE_KEY = "classroom.audioRoute";
 
-export function readStoredSpeakerOn(defaultValue = true): boolean {
+export function readStoredAudioMode(defaultValue: AudioOutputMode = "headset"): AudioOutputMode {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw === "1") return true;
-    if (raw === "0") return false;
+    if (
+      raw === "headset" ||
+      raw === "smallSpeaker" ||
+      raw === "largeSpeaker" ||
+      raw === "muted"
+    ) {
+      return raw;
+    }
   } catch {
     /* ignore */
   }
   return defaultValue;
 }
 
-export function writeStoredSpeakerOn(on: boolean): void {
+export function writeStoredAudioMode(mode: AudioOutputMode): void {
   try {
-    localStorage.setItem(STORAGE_KEY, on ? "1" : "0");
+    localStorage.setItem(STORAGE_KEY, mode);
   } catch {
     /* ignore */
   }

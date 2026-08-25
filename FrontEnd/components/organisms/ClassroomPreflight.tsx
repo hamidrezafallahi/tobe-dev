@@ -77,7 +77,7 @@ export default function ClassroomPreflight({ onReady }: ClassroomPreflightProps)
           video: true,
         });
         setPreviewOk(true);
-        await unlockClassroomAudio(true);
+        await unlockClassroomAudio("headset");
         onReady({
           iceServers: await loadIceServers(),
           mediaStream: preview,

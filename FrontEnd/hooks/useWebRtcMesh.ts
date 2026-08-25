@@ -12,8 +12,9 @@ import type {
   SignalEnvelope,
 } from '@hooks/useClassroomHub';
 import {
-  readStoredSpeakerOn,
-  writeStoredSpeakerOn,
+  readStoredAudioMode,
+  writeStoredAudioMode,
+  type AudioOutputMode,
 } from '@lib/audioOutputRoute';
 import {
   applyPreferredAudioSession,
@@ -197,12 +198,12 @@ export function useWebRtcMesh({
   const [micOn, setMicOn] = useState(false);
   const [camOn, setCamOn] = useState(false);
   // Let the operating system route audio to a connected headset by default.
-  const [speakerOn, setSpeakerOn] = useState(false);
+  const [audioOutputMode, setAudioOutputMode] = useState<AudioOutputMode>("headset");
   const [audioSinkId, setAudioSinkId] = useState<string | null>(null);
   const [speakerHint, setSpeakerHint] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [usingSimulatedMedia, setUsingSimulatedMedia] = useState(false);
-  const speakerOnRef = useRef(false);
+  const audioOutputModeRef = useRef<AudioOutputMode>("headset");
 
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const makingOfferRef = useRef<Map<string, boolean>>(new Map());
@@ -259,17 +260,17 @@ export function useWebRtcMesh({
     camOnRef.current = camOn;
   }, [camOn]);
 
-  const applyAudioRoute = useCallback(async (speaker: boolean) => {
-    speakerOnRef.current = speaker;
-    setSpeakerOn(speaker);
-    writeStoredSpeakerOn(speaker);
-    applyPreferredAudioSession(speaker);
-    await unlockClassroomAudio(speaker);
-    if (localStreamRef.current) {
-      await nudgeMobileSpeakerRoute(speaker);
+  const applyAudioRoute = useCallback(async (mode: AudioOutputMode) => {
+    audioOutputModeRef.current = mode;
+    setAudioOutputMode(mode);
+    writeStoredAudioMode(mode);
+    applyPreferredAudioSession(mode);
+    await unlockClassroomAudio(mode);
+    if (localStreamRef.current && (mode === "smallSpeaker" || mode === "largeSpeaker")) {
+      await nudgeMobileSpeakerRoute(mode === "largeSpeaker");
     }
 
-    const sinkId = await resolveAudioSinkId(speaker);
+    const sinkId = await resolveAudioSinkId(mode);
     setAudioSinkId(sinkId);
 
     const canSink =
@@ -280,7 +281,7 @@ export function useWebRtcMesh({
         }
       ).setSinkId === "function";
 
-    if (speaker && sinkId === "" && !canSink && !supportsAudioSession()) {
+    if (mode === "largeSpeaker" && sinkId === "" && !canSink && !supportsAudioSession()) {
       setSpeakerHint(
         "برای پخش از بلندگوی اصلی، دکمهٔ بلندگو را بعد از ورود یک‌بار بزنید یا از کنترل صوتی گوشی Speaker را روشن کنید."
       );
@@ -290,17 +291,17 @@ export function useWebRtcMesh({
   }, []);
 
   useEffect(() => {
-    const preferred = readStoredSpeakerOn(false);
-    speakerOnRef.current = preferred;
+    const preferred = readStoredAudioMode();
+    audioOutputModeRef.current = preferred;
     void applyAudioRoute(preferred);
   }, [applyAudioRoute]);
 
   const toggleSpeaker = useCallback(() => {
-    void applyAudioRoute(!speakerOnRef.current);
+    void applyAudioRoute(audioOutputModeRef.current === "largeSpeaker" ? "muted" : "largeSpeaker");
   }, [applyAudioRoute]);
 
-  const setSpeakerMode = useCallback((speaker: boolean) => {
-    void applyAudioRoute(speaker);
+  const setSpeakerMode = useCallback((mode: AudioOutputMode) => {
+    void applyAudioRoute(mode);
   }, [applyAudioRoute]);
 
   const upsertRemote = useCallback(
@@ -586,7 +587,7 @@ export function useWebRtcMesh({
   const startLocalMedia = useCallback(async (preflightStream?: MediaStream | null) => {
     const existing = localStreamRef.current;
     if (existing?.getTracks().some((t) => t.readyState === "live")) {
-      void applyAudioRoute(speakerOnRef.current);
+      void applyAudioRoute(audioOutputModeRef.current);
       applyTrackEnabled(
         existing,
         canPublishAudioRef.current,
@@ -618,7 +619,7 @@ export function useWebRtcMesh({
       setCamOn(allowVideo && hasVideo);
       setLocalStream(stream);
       localStreamRef.current = stream;
-      void applyAudioRoute(speakerOnRef.current);
+      void applyAudioRoute(audioOutputModeRef.current);
       for (const [peerId, pc] of peersRef.current) {
         try {
           await sendOffer(peerId, pc);
@@ -717,7 +718,7 @@ export function useWebRtcMesh({
     setLocalStream(stream);
     localStreamRef.current = stream;
 
-    void applyAudioRoute(speakerOnRef.current);
+    void applyAudioRoute(audioOutputModeRef.current);
 
     for (const [peerId, pc] of peersRef.current) {
       try {
@@ -1090,7 +1091,8 @@ export function useWebRtcMesh({
     remotes,
     micOn,
     camOn,
-    speakerOn,
+    audioOutputMode,
+    speakerOn: audioOutputMode === "largeSpeaker" || audioOutputMode === "smallSpeaker",
     audioSinkId,
     speakerHint,
     mediaError,

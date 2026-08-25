@@ -25,12 +25,27 @@ import { useWebRtcMesh } from "@hooks/useWebRtcMesh";
 import type { ChatMessage, LibraryItem } from "@models/index";
 import { useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
+import type { AudioOutputMode } from "@lib/audioOutputRoute";
 
 type ActiveLiveSession = {
   id: number;
   classId: number;
   status: string;
 };
+
+const AUDIO_OUTPUT_MODES: AudioOutputMode[] = [
+  "headset",
+  "smallSpeaker",
+  "largeSpeaker",
+  "muted",
+];
+
+function audioOutputLabel(mode: AudioOutputMode): string {
+  if (mode === "headset") return "هندزفری / خروجی سیستم";
+  if (mode === "smallSpeaker") return "اسپیکر کوچک";
+  if (mode === "largeSpeaker") return "اسپیکر بزرگ";
+  return "قطع کامل صدا";
+}
 
 function ControlButton({
   active,
@@ -112,7 +127,6 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [sidePanel, setSidePanel] = useState<"chat" | "board" | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [audioRouteOpen, setAudioRouteOpen] = useState(false);
   const [selfConnectionId, setSelfConnectionId] = useState<string | null>(null);
   const [spotlightUserId, setSpotlightUserId] = useState<number | null>(null);
   const [preflightDone, setPreflightDone] = useState(false);
@@ -243,9 +257,9 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   }, [hub.status, hub.roomState?.awaitingAdmission, canModerate]);
 
   useEffect(() => {
-    void unlockClassroomAudio(webrtc.speakerOn);
+    void unlockClassroomAudio(webrtc.audioOutputMode);
     function onFirstGesture() {
-      void unlockClassroomAudio(webrtc.speakerOn);
+      void unlockClassroomAudio(webrtc.audioOutputMode);
       if (hub.classroomMediaPlayback?.action === "play") {
         document
           .querySelectorAll<HTMLMediaElement>('[data-classroom-media="true"]')
@@ -261,7 +275,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
       document.removeEventListener("keydown", onFirstGesture);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hub.classroomMediaPlayback?.action, webrtc.speakerOn]);
+  }, [hub.classroomMediaPlayback?.action, webrtc.audioOutputMode]);
 
   useEffect(() => {
     sendSignalRef.current = async (target, payload) => {
@@ -688,9 +702,8 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             onTogglePeerVideo={togglePeerVideo}
             onKickPeer={(userId) => {
               if (window.confirm("این نفر از کلاس اخراج شود؟ تا باز کردن قفل Join نمی‌تواند برگردد.")) {
-                void hub.kick(userId).then(() => {
-                  webrtc.removePeer("", userId);
-                });
+                webrtc.removePeer("", userId);
+                void hub.kick(userId);
               }
             }}
             onRequestAv={() => void hub.requestMedia(true, true)}
@@ -709,7 +722,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             videoByUserId={videoByUserId}
             localNeedsAvRequest={needsAvRequest}
             audioSinkId={webrtc.audioSinkId}
-            speakerOn={webrtc.speakerOn}
+            audioOutputMode={webrtc.audioOutputMode}
           />
           {canModerate &&
           (hub.roomState?.waitingParticipants?.length ?? 0) > 0 ? (
@@ -764,6 +777,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
                 canControl={canModerate}
                 playback={hub.libraryPlayback}
                 audioSinkId={webrtc.audioSinkId}
+                audioOutputMode={webrtc.audioOutputMode}
                 onPlaybackChange={(action, position) =>
                   void hub.setLibraryPlaybackState(action, position)
                 }
@@ -786,6 +800,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
                 synchronized
                 playback={hub.classroomMediaPlayback}
                 audioSinkId={webrtc.audioSinkId}
+                audioOutputMode={webrtc.audioOutputMode}
                 onPlaybackChange={(action, position) => void hub.setClassroomMediaPlaybackState(action, position)}
               />
             </div>
@@ -843,70 +858,20 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
 
       <button
         type="button"
-        aria-label="انتخاب خروجی صدا"
-        title="انتخاب خروجی صدا"
-        onClick={() => setAudioRouteOpen(true)}
+        aria-label={`خروجی صدا: ${audioOutputLabel(webrtc.audioOutputMode)}. برای تغییر کلیک کنید`}
+        title={audioOutputLabel(webrtc.audioOutputMode)}
+        onClick={() => {
+          const current = AUDIO_OUTPUT_MODES.indexOf(webrtc.audioOutputMode);
+          webrtc.setSpeakerMode(
+            AUDIO_OUTPUT_MODES[(current + 1) % AUDIO_OUTPUT_MODES.length]
+          );
+        }}
         className="fixed end-3 top-[4.75rem] z-40 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#111827]/95 text-white shadow-2xl backdrop-blur-md transition hover:bg-[#1f2937] focus:outline-none focus:ring-2 focus:ring-teal-400"
       >
-        {webrtc.speakerOn ? <SpeakerOnIcon /> : <HeadsetIcon />}
+        {webrtc.audioOutputMode === "headset" ? <HeadsetIcon /> : null}
+        {webrtc.audioOutputMode === "muted" ? <SpeakerOffIcon /> : null}
+        {webrtc.audioOutputMode === "smallSpeaker" || webrtc.audioOutputMode === "largeSpeaker" ? <SpeakerOnIcon /> : null}
       </button>
-
-      {audioRouteOpen ? (
-        <div className="fixed inset-0 z-50 bg-black/45" onClick={() => setAudioRouteOpen(false)}>
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="audio-route-title"
-            onClick={(event) => event.stopPropagation()}
-            className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-white/15 bg-[#111827] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
-          >
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/25" />
-            <div className="mb-4 flex items-center justify-between">
-              <h2 id="audio-route-title" className="text-base font-semibold text-white">
-                خروجی صدا
-              </h2>
-              <button
-                type="button"
-                aria-label="بستن انتخاب خروجی صدا"
-                title="بستن"
-                onClick={() => setAudioRouteOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-slate-200 hover:bg-white/15"
-              >
-                <CloseIcon />
-              </button>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <AudioRouteOption
-                active={!webrtc.speakerOn}
-                label="هندزفری / خروجی سیستم"
-                description="استفاده از هندزفری متصل یا خروجی پیش‌فرض گوشی"
-                onClick={() => {
-                  webrtc.setSpeakerMode(false);
-                  setAudioRouteOpen(false);
-                }}
-              >
-                <HeadsetIcon />
-              </AudioRouteOption>
-              <AudioRouteOption
-                active={webrtc.speakerOn}
-                label="اسپیکر گوشی"
-                description="پخش صدا از بلندگوی اصلی گوشی"
-                onClick={() => {
-                  webrtc.setSpeakerMode(true);
-                  setAudioRouteOpen(false);
-                }}
-              >
-                <SpeakerOnIcon />
-              </AudioRouteOption>
-            </div>
-            {webrtc.speakerHint ? (
-              <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-xs leading-6 text-amber-100">
-                {webrtc.speakerHint}
-              </p>
-            ) : null}
-          </section>
-        </div>
-      ) : null}
 
       {/* Meet-style bottom bar: primary actions + overflow "more" menu */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4">
@@ -1235,48 +1200,6 @@ function HeadsetIcon() {
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
       <path d="M12 3a9 9 0 0 0-9 9v5a3 3 0 0 0 3 3h2v-8H5v-.5a7 7 0 0 1 14 0V12h-3v8h2a3 3 0 0 0 3-3v-5a9 9 0 0 0-9-9Zm-5 11v4H6a1 1 0 0 1-1-1v-3h2Zm10 0h2v3a1 1 0 0 1-1 1h-1v-4Z" />
     </svg>
-  );
-}
-function CloseIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="m6 6 12 12M18 6 6 18" />
-    </svg>
-  );
-}
-function AudioRouteOption({
-  active,
-  label,
-  description,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  label: string;
-  description: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`flex items-center gap-3 rounded-2xl border p-3 text-start transition ${
-        active
-          ? "border-teal-400 bg-teal-500/15 text-white"
-          : "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
-      }`}
-    >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/20">
-        {children}
-      </span>
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold">{label}</span>
-        <span className="mt-1 block text-xs leading-5 text-slate-400">{description}</span>
-      </span>
-      {active ? <span className="ms-auto text-teal-300">✓</span> : null}
-    </button>
   );
 }
 function SpeakerOffIcon() {
