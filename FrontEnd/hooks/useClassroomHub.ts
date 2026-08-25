@@ -567,6 +567,13 @@ export function useClassroomHub({
         try {
           await connection?.invoke("JoinRoom", numericId);
         } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          if (/removed from this session|removed/i.test(message)) {
+            kickedRef.current = true;
+            setStatus("disconnected");
+            onKickedRef.current?.();
+            return;
+          }
           console.warn("rejoin failed", err);
         }
       });

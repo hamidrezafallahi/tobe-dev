@@ -204,6 +204,7 @@ export function useWebRtcMesh({
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [usingSimulatedMedia, setUsingSimulatedMedia] = useState(false);
   const audioOutputModeRef = useRef<AudioOutputMode>("headset");
+  const removedPeerConnectionsRef = useRef(new Set<string>());
 
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const makingOfferRef = useRef<Map<string, boolean>>(new Map());
@@ -734,6 +735,7 @@ export function useWebRtcMesh({
   const callPeer = useCallback(
     async (peer: RoomPeer) => {
       if (!selfIdRef.current || peer.connectionId === selfIdRef.current) return;
+      removedPeerConnectionsRef.current.delete(peer.connectionId);
       upsertRemote(peer.connectionId, {
         userId: peer.userId,
         userName: peer.fullName,
@@ -763,6 +765,7 @@ export function useWebRtcMesh({
 
       const payload = msg.payload;
       if (!payload?.type) return;
+      if (removedPeerConnectionsRef.current.has(peerId)) return;
 
       const pc = ensurePeer(peerId);
       await addLocalTracksToPeer(pc);
@@ -876,6 +879,7 @@ export function useWebRtcMesh({
         .filter(Boolean)
     );
     for (const id of ids) {
+      removedPeerConnectionsRef.current.add(id);
       clearIceRestartTimer(id);
       peersRef.current.get(id)?.close();
       peersRef.current.delete(id);
