@@ -74,8 +74,8 @@ export async function resolveAudioSinkId(
   const mode: AudioRouteMode = speaker ? "speaker" : "earpiece";
   const matched = await findAudioOutputDeviceId(mode);
   if (matched) return matched;
-  // Empty string = browser default output (loudspeaker / system default).
-  return speaker ? "" : null;
+  // Empty string resets setSinkId to the OS default, including a connected headset.
+  return "";
 }
 
 /**

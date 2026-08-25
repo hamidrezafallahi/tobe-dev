@@ -56,7 +56,7 @@ export function supportsMediaSinkId(
   return Boolean(target && typeof (target as HTMLMediaElement & { setSinkId?: unknown }).setSinkId === "function");
 }
 
-const STORAGE_KEY = "classroom.speakerOn";
+const STORAGE_KEY = "classroom.audioRoute";
 
 export function readStoredSpeakerOn(defaultValue = true): boolean {
   try {

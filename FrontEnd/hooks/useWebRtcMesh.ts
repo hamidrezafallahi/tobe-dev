@@ -196,12 +196,13 @@ export function useWebRtcMesh({
   const [remotes, setRemotes] = useState<RemotePeer[]>([]);
   const [micOn, setMicOn] = useState(false);
   const [camOn, setCamOn] = useState(false);
-  const [speakerOn, setSpeakerOn] = useState(true);
+  // Let the operating system route audio to a connected headset by default.
+  const [speakerOn, setSpeakerOn] = useState(false);
   const [audioSinkId, setAudioSinkId] = useState<string | null>(null);
   const [speakerHint, setSpeakerHint] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [usingSimulatedMedia, setUsingSimulatedMedia] = useState(false);
-  const speakerOnRef = useRef(true);
+  const speakerOnRef = useRef(false);
 
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const makingOfferRef = useRef<Map<string, boolean>>(new Map());
@@ -289,13 +290,17 @@ export function useWebRtcMesh({
   }, []);
 
   useEffect(() => {
-    const preferred = readStoredSpeakerOn(true);
+    const preferred = readStoredSpeakerOn(false);
     speakerOnRef.current = preferred;
     void applyAudioRoute(preferred);
   }, [applyAudioRoute]);
 
   const toggleSpeaker = useCallback(() => {
     void applyAudioRoute(!speakerOnRef.current);
+  }, [applyAudioRoute]);
+
+  const setSpeakerMode = useCallback((speaker: boolean) => {
+    void applyAudioRoute(speaker);
   }, [applyAudioRoute]);
 
   const upsertRemote = useCallback(
@@ -1100,6 +1105,7 @@ export function useWebRtcMesh({
     toggleMic,
     toggleCam,
     toggleSpeaker,
+    setSpeakerMode,
     setMicEnabled,
     setCamEnabled,
     setPublishPermission,

@@ -427,12 +427,12 @@ export default function VideoGrid({
       {strip.length > 0 ? (
         <div
           data-testid="participant-strip"
-          className="grid min-w-0 grid-cols-1 gap-3 px-1 pb-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
+          className="absolute inset-x-0 bottom-2 z-10 flex min-w-0 gap-2 overflow-x-auto px-2 pb-1 [scrollbar-width:none] sm:static sm:grid sm:grid-cols-2 sm:gap-3 sm:px-1 sm:pb-2 lg:grid-cols-4 xl:grid-cols-5"
         >
           {strip.map((p) => (
             <div
               key={p.key}
-              className="min-w-0 w-full"
+              className="w-32 min-w-32 shrink-0 sm:w-full sm:min-w-0"
             >
               {renderTile(p, true)}
             </div>
