@@ -134,6 +134,7 @@ export function useClassroomHub({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const connectionRef = useRef<HubConnection | null>(null);
   const kickedRef = useRef(false);
+  const departedUsersRef = useRef(new Set<number>());
 
   const onSignalRef = useRef(onSignal);
   const onPeerJoinedRef = useRef(onPeerJoined);
@@ -171,6 +172,8 @@ export function useClassroomHub({
 
   useEffect(() => {
     if (!enabled || !sessionId) return;
+    kickedRef.current = false;
+    departedUsersRef.current.clear();
     const numericId = Number(sessionId);
     if (!Number.isFinite(numericId)) {
       setStatus("error");
@@ -294,6 +297,7 @@ export function useClassroomHub({
       connection.on(
         "UserJoined",
         (peer: { userId: number; fullName: string; connectionId: string }) => {
+          departedUsersRef.current.delete(peer.userId);
           onPeerJoinedRef.current?.({
             connectionId: peer.connectionId,
             userId: peer.userId,
@@ -305,12 +309,36 @@ export function useClassroomHub({
       connection.on(
         "UserLeft",
         (payload: { userId?: number; connectionId?: string }) => {
+          if (payload.userId != null) {
+            departedUsersRef.current.add(payload.userId);
+            setRoomState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    peers: prev.peers.filter((peer) => peer.userId !== payload.userId),
+                    participantCount: prev.peers.some(
+                      (peer) => peer.userId === payload.userId
+                    )
+                      ? Math.max(0, prev.participantCount - 1)
+                      : prev.participantCount,
+                  }
+                : prev
+            );
+            setHandRaisedByUserId((prev) => {
+              const next = { ...prev };
+              delete next[payload.userId!];
+              return next;
+            });
+          }
           onPeerLeftRef.current?.(payload.connectionId ?? "", payload.userId);
         }
       );
 
       connection.on("RoomState", (state: RoomState) => {
         const normalized = normalizeRoomState(state);
+        normalized.peers = normalized.peers.filter(
+          (peer) => !departedUsersRef.current.has(peer.userId)
+        );
         setRoomState(normalized);
         const map: Record<number, boolean> = {};
         if (normalized.selfHandRaised) map[normalized.selfUserId] = true;
@@ -440,8 +468,9 @@ export function useClassroomHub({
         }
       );
 
-      connection.on("Kicked", () => {
+      connection.on("Kicked", (_payload: { userId?: number; connectionId?: string }) => {
         kickedRef.current = true;
+        setStatus("disconnected");
         void connection?.stop();
         onKickedRef.current?.();
       });
