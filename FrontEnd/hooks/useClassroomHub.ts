@@ -133,6 +133,7 @@ export function useClassroomHub({
   const [handRaisedByUserId, setHandRaisedByUserId] = useState<Record<number, boolean>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const connectionRef = useRef<HubConnection | null>(null);
+  const kickedRef = useRef(false);
 
   const onSignalRef = useRef(onSignal);
   const onPeerJoinedRef = useRef(onPeerJoined);
@@ -440,6 +441,8 @@ export function useClassroomHub({
       );
 
       connection.on("Kicked", () => {
+        kickedRef.current = true;
+        void connection?.stop();
         onKickedRef.current?.();
       });
 
@@ -530,6 +533,7 @@ export function useClassroomHub({
 
       connection.onreconnecting(() => setStatus("reconnecting"));
       connection.onreconnected(async () => {
+        if (kickedRef.current) return;
         setStatus("connected");
         try {
           await connection?.invoke("JoinRoom", numericId);

@@ -866,11 +866,12 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             AUDIO_OUTPUT_MODES[(current + 1) % AUDIO_OUTPUT_MODES.length]
           );
         }}
-        className="fixed end-3 top-[4.75rem] z-40 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#111827]/95 text-white shadow-2xl backdrop-blur-md transition hover:bg-[#1f2937] focus:outline-none focus:ring-2 focus:ring-teal-400"
+        className="fixed start-3 top-[4.75rem] z-40 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#111827]/95 text-white shadow-2xl backdrop-blur-md transition hover:bg-[#1f2937] focus:outline-none focus:ring-2 focus:ring-teal-400"
       >
         {webrtc.audioOutputMode === "headset" ? <HeadsetIcon /> : null}
         {webrtc.audioOutputMode === "muted" ? <SpeakerOffIcon /> : null}
-        {webrtc.audioOutputMode === "smallSpeaker" || webrtc.audioOutputMode === "largeSpeaker" ? <SpeakerOnIcon /> : null}
+        {webrtc.audioOutputMode === "smallSpeaker" ? <SmallSpeakerIcon /> : null}
+        {webrtc.audioOutputMode === "largeSpeaker" ? <SpeakerOnIcon /> : null}
       </button>
 
       {/* Meet-style bottom bar: primary actions + overflow "more" menu */}
@@ -1192,6 +1193,13 @@ function SpeakerOnIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
       <path d="M3 10v4h4l5 4V6L7 10H3Zm13.5 2a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8.5v2.1A7.5 7.5 0 0 1 21 12a7.5 7.5 0 0 1-6.99 7.4v2.1A9.5 9.5 0 0 0 23 12a9.5 9.5 0 0 0-9-8.5Z" />
+    </svg>
+  );
+}
+function SmallSpeakerIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M5 9v6h3l4 3V6L8 9H5Zm10.5 3a3.5 3.5 0 0 0-2-3.1v6.2a3.5 3.5 0 0 0 2-3.1Zm0-6v2.1a4.5 4.5 0 0 1 0 7.8V18a6.5 6.5 0 0 0 0-12Z" />
     </svg>
   );
 }
