@@ -21,9 +21,9 @@ export default function LibraryCard({
   onClassShare?: () => void;
 }) {
   return (
-    <article className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="font-medium text-[var(--color-ink)]">{item.title}</h3>
+    <article className="flex min-w-0 h-full flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4">
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <h3 className="min-w-0 break-words font-medium text-[var(--color-ink)]">{item.title}</h3>
         <Badge tone="teal">{typeLabel[item.mediaType]}</Badge>
       </div>
       {item.description ? (
@@ -31,19 +31,19 @@ export default function LibraryCard({
           {item.description}
         </p>
       ) : null}
-      <div className="mt-auto flex gap-2">
+      <div className="mt-auto flex flex-wrap gap-2">
         {onOpen ? (
-          <Button size="sm" onClick={onOpen}>
+          <Button size="sm" className="min-w-0 flex-1" onClick={onOpen}>
             باز کردن
           </Button>
         ) : null}
         {onShare ? (
-          <Button size="sm" variant="outline" onClick={onShare}>
+          <Button size="sm" className="min-w-0 flex-1" variant="outline" onClick={onShare}>
             اشتراک در کلاس
           </Button>
         ) : null}
         {onClassShare ? (
-          <Button size="sm" variant="outline" onClick={onClassShare}>
+          <Button size="sm" className="min-w-0 flex-1" variant="outline" onClick={onClassShare}>
             پخش برای کلاس
           </Button>
         ) : null}

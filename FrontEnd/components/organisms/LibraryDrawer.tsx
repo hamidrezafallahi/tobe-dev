@@ -40,6 +40,7 @@ function mutationErrorMessage(error: unknown) {
 
 export default function LibraryDrawer({
   items,
+  sharedItem,
   onShare,
   onClassShare,
   open,
@@ -50,6 +51,7 @@ export default function LibraryDrawer({
   onUploaded,
 }: {
   items: LibraryItem[];
+  sharedItem?: LibraryItem | null;
   onShare: (item: LibraryItem) => void;
   onClassShare?: (item: LibraryItem) => void;
   open: boolean;
@@ -263,7 +265,7 @@ export default function LibraryDrawer({
             </div>
           </section>
         ) : null}
-        <MediaPlayer item={active} />
+        <MediaPlayer item={active ?? sharedItem ?? null} />
         {!canShare ? (
           <p className="text-xs text-slate-400">
             فقط معلم می‌تواند رسانه را برای همه اشتراک بگذارد.
@@ -275,8 +277,14 @@ export default function LibraryDrawer({
               key={item.id}
               item={item}
               onOpen={() => setActive(item)}
-              onShare={canShare ? () => onShare(item) : undefined}
-              onClassShare={canShare && onClassShare ? () => onClassShare(item) : undefined}
+              onShare={canShare ? () => {
+                setActive(item);
+                onShare(item);
+              } : undefined}
+              onClassShare={canShare && onClassShare ? () => {
+                setActive(item);
+                onClassShare(item);
+              } : undefined}
             />
           ))}
         </div>

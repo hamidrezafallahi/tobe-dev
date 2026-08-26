@@ -758,7 +758,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
               </ul>
             </div>
           ) : null}
-          {hub.sharedLibraryItem ? (
+          {hub.sharedLibraryItem && !libraryOpen ? (
             <div className="rounded-2xl border border-white/10 bg-[#111827] p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-sm text-teal-200">رسانه اشتراکی</p>
@@ -1135,6 +1135,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         open={libraryOpen}
         onClose={() => setLibraryOpen(false)}
         items={libraryItems}
+        sharedItem={hub.sharedLibraryItem}
         canShare={canModerate}
         canUpload={canModerate}
         session={currentSession}
@@ -1143,11 +1144,9 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         }}
         onShare={(item) => {
           void hub.shareLibrary(item);
-          setLibraryOpen(false);
         }}
         onClassShare={(item) => {
           void hub.startClassroomMedia(item);
-          setLibraryOpen(false);
         }}
       />
     </div>
