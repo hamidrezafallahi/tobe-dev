@@ -279,9 +279,14 @@ export function useClassroomHub({
       });
 
       connection.on("ClassroomMediaStarted", (item: Record<string, unknown>) => {
+        setSharedLibraryItem(null);
+        setLibraryPlayback(null);
         setClassroomMediaItem(mapSharedLibraryItem(item));
       });
-      connection.on("ClassroomMediaStopped", () => setClassroomMediaItem(null));
+      connection.on("ClassroomMediaStopped", () => {
+        setClassroomMediaItem(null);
+        setClassroomMediaPlayback(null);
+      });
       connection.on("ClassroomMediaPlaybackState", (state: LibraryPlaybackState) => {
         setClassroomMediaPlayback({ ...state, position: Number(state.position) || 0 });
       });

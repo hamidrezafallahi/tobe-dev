@@ -451,6 +451,9 @@ public class ClassroomHub(
             sharedByUserId = conn.UserId
         };
 
+        ClassroomMediaShares.TryRemove(conn.RoomCode, out _);
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaStopped");
+
         SharedLibraries.AddOrUpdate(
             conn.RoomCode,
             _ => new SharedLibraryState(payload),
@@ -522,6 +525,11 @@ public class ClassroomHub(
             MediaType = item.MediaType.ToString(),
             sharedByUserId = conn.UserId
         };
+        SharedLibraries.TryRemove(conn.RoomCode, out _);
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("LibraryShareCleared", new
+        {
+            sessionId = conn.SessionId
+        });
         ClassroomMediaShares.AddOrUpdate(
             conn.RoomCode,
             _ => new SharedLibraryState(payload),

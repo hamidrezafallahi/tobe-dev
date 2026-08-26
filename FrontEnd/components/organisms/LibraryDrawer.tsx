@@ -113,6 +113,17 @@ export default function LibraryDrawer({
     }
   }
 
+  function downloadItem(item: LibraryItem) {
+    const link = document.createElement("a");
+    link.href = item.fileUrl;
+    link.download = item.title;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
   async function uploadToLibrary() {
     setMessage("");
     const trimmedTitle = title.trim();
@@ -336,7 +347,7 @@ export default function LibraryDrawer({
             <LibraryCard
               key={item.id}
               item={item}
-              onOpen={() => setActive(item)}
+              onOpen={() => downloadItem(item)}
               onShare={canShare ? () => {
                 setActive(item);
                 onShare(item);
