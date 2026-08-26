@@ -8,6 +8,8 @@ import LibraryCard from "@components/molecules/LibraryCard";
 import MediaPlayer from "@components/organisms/MediaPlayer";
 import type { LibraryItem } from "@models/index";
 import { useCUDDataMutation } from "@services/apiService";
+import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
+import type { AudioOutputMode } from "@lib/audioOutputRoute";
 
 type LiveSessionRef = {
   id: number;
@@ -41,18 +43,33 @@ function mutationErrorMessage(error: unknown) {
 export default function LibraryDrawer({
   items,
   sharedItem,
+  sharedPlayback,
+  classroomItem,
+  classroomPlayback,
   onShare,
+  onClearShared,
+  onStopClassroom,
   onClassShare,
   open,
   onClose,
   canShare = false,
+  canControlShared = false,
   canUpload = false,
+  audioSinkId,
+  audioOutputMode,
   session,
   onUploaded,
+  onSharedPlaybackChange,
+  onClassroomPlaybackChange,
 }: {
   items: LibraryItem[];
   sharedItem?: LibraryItem | null;
+  sharedPlayback?: LibraryPlaybackState | null;
+  classroomItem?: LibraryItem | null;
+  classroomPlayback?: LibraryPlaybackState | null;
   onShare: (item: LibraryItem) => void;
+  onClearShared?: () => void;
+  onStopClassroom?: () => void;
   onClassShare?: (item: LibraryItem) => void;
   open: boolean;
   onClose: () => void;
@@ -60,6 +77,17 @@ export default function LibraryDrawer({
   canUpload?: boolean;
   session?: LiveSessionRef | null;
   onUploaded?: () => Promise<void> | void;
+  canControlShared?: boolean;
+  audioSinkId?: string | null;
+  audioOutputMode?: AudioOutputMode;
+  onSharedPlaybackChange?: (
+    action: LibraryPlaybackState["action"],
+    position: number
+  ) => void;
+  onClassroomPlaybackChange?: (
+    action: LibraryPlaybackState["action"],
+    position: number
+  ) => void;
 }) {
   const [active, setActive] = useState<LibraryItem | null>(null);
   const [cud, { isLoading }] = useCUDDataMutation();
@@ -265,7 +293,39 @@ export default function LibraryDrawer({
             </div>
           </section>
         ) : null}
-        <MediaPlayer item={active ?? sharedItem ?? null} />
+        {classroomItem || sharedItem ? (
+          <section className="rounded-2xl border border-teal-500/30 bg-[#10252a] p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="min-w-0 truncate text-sm text-teal-100">
+                {classroomItem ? "پخش برای کلاس" : "در حال اشتراک"}: {(classroomItem ?? sharedItem)?.title}
+              </p>
+              {canControlShared ? (
+                <button
+                  type="button"
+                  className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-xs text-white hover:bg-white/20"
+                  onClick={classroomItem ? onStopClassroom : onClearShared}
+                >
+                  {classroomItem ? "توقف پخش" : "توقف اشتراک"}
+                </button>
+              ) : null}
+            </div>
+            <MediaPlayer
+              item={classroomItem ?? sharedItem ?? null}
+              canControl={canControlShared}
+              synchronized={Boolean(classroomItem)}
+              playback={classroomPlayback ?? sharedPlayback}
+              audioSinkId={audioSinkId}
+              audioOutputMode={audioOutputMode}
+              onPlaybackChange={
+                classroomItem
+                  ? onClassroomPlaybackChange
+                  : onSharedPlaybackChange
+              }
+            />
+          </section>
+        ) : (
+          <MediaPlayer item={active} />
+        )}
         {!canShare ? (
           <p className="text-xs text-slate-400">
             فقط معلم می‌تواند رسانه را برای همه اشتراک بگذارد.

@@ -758,53 +758,6 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
               </ul>
             </div>
           ) : null}
-          {hub.sharedLibraryItem && !libraryOpen ? (
-            <div className="rounded-2xl border border-white/10 bg-[#111827] p-3">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-sm text-teal-200">رسانه اشتراکی</p>
-                {canModerate ? (
-                  <button
-                    type="button"
-                    className="rounded-md bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
-                    onClick={() => void hub.clearSharedLibrary()}
-                  >
-                    توقف اشتراک
-                  </button>
-                ) : null}
-              </div>
-              <MediaPlayer
-                item={hub.sharedLibraryItem}
-                canControl={canModerate}
-                playback={hub.libraryPlayback}
-                audioSinkId={webrtc.audioSinkId}
-                audioOutputMode={webrtc.audioOutputMode}
-                onPlaybackChange={(action, position) =>
-                  void hub.setLibraryPlaybackState(action, position)
-                }
-              />
-            </div>
-          ) : null}
-          {hub.classroomMediaItem ? (
-            <div className="rounded-2xl border border-teal-500/30 bg-[#10252a] p-3">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-sm text-teal-200">پخش مستقیم برای کلاس</p>
-                {canModerate ? (
-                  <button type="button" className="rounded-md bg-white/10 px-2 py-1 text-xs hover:bg-white/20" onClick={() => void hub.stopClassroomMedia()}>
-                    توقف پخش
-                  </button>
-                ) : null}
-              </div>
-              <MediaPlayer
-                item={hub.classroomMediaItem}
-                canControl={canModerate}
-                synchronized
-                playback={hub.classroomMediaPlayback}
-                audioSinkId={webrtc.audioSinkId}
-                audioOutputMode={webrtc.audioOutputMode}
-                onPlaybackChange={(action, position) => void hub.setClassroomMediaPlaybackState(action, position)}
-              />
-            </div>
-          ) : null}
         </main>
 
         {sidePanel ? (
@@ -1136,8 +1089,22 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         onClose={() => setLibraryOpen(false)}
         items={libraryItems}
         sharedItem={hub.sharedLibraryItem}
+        sharedPlayback={hub.libraryPlayback}
+        classroomItem={hub.classroomMediaItem}
+        classroomPlayback={hub.classroomMediaPlayback}
         canShare={canModerate}
+        canControlShared={canModerate}
         canUpload={canModerate}
+        audioSinkId={webrtc.audioSinkId}
+        audioOutputMode={webrtc.audioOutputMode}
+        onClearShared={() => void hub.clearSharedLibrary()}
+        onStopClassroom={() => void hub.stopClassroomMedia()}
+        onSharedPlaybackChange={(action, position) =>
+          void hub.setLibraryPlaybackState(action, position)
+        }
+        onClassroomPlaybackChange={(action, position) =>
+          void hub.setClassroomMediaPlaybackState(action, position)
+        }
         session={currentSession}
         onUploaded={async () => {
           await refetchLibrary();

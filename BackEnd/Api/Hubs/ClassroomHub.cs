@@ -649,17 +649,15 @@ public class ClassroomHub(
         foreach (var connectionId in targets)
         {
             Connections.TryRemove(connectionId, out var removed);
+            await Clients.Client(connectionId).SendAsync("Kicked", new { userId, connectionId });
             if (removed is not null)
             {
                 await Groups.RemoveFromGroupAsync(connectionId, GroupName(removed.RoomCode));
                 await Groups.RemoveFromGroupAsync(connectionId, WaitingGroupName(removed.RoomCode));
             }
-            await Clients.Client(connectionId).SendAsync("Kicked", new { userId, connectionId });
         }
 
-        await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
-            "UserLeft",
-            new { userId, connectionId = targets.FirstOrDefault(), kicked = true });
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("UserLeft", new { userId, kicked = true });
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
             "WaitingParticipantLeft",
             new { userId, connectionId = (string?)null });
