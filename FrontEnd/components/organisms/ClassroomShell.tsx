@@ -22,7 +22,7 @@ import {
 } from "@lib/classroomAudio";
 import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
 import { useWebRtcMesh } from "@hooks/useWebRtcMesh";
-import type { ChatMessage, LibraryItem } from "@models/index";
+import { mapLibraryItem, type ChatMessage, type LibraryItem } from "@models/index";
 import { useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 import type { AudioOutputMode } from "@lib/audioOutputRoute";
@@ -343,7 +343,10 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   });
 
   const libraryItems = useMemo(
-    () => (Array.isArray(libraryData?.data) ? libraryData.data : []),
+    () =>
+      Array.isArray(libraryData?.data)
+        ? libraryData.data.map((item) => mapLibraryItem(item as unknown as Record<string, unknown>))
+        : [],
     [libraryData]
   );
   const currentSession = useMemo(() => {

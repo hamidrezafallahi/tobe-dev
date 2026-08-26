@@ -602,6 +602,33 @@ export interface LibraryItem {
   requiresAuth?: boolean;
 }
 
+export function libraryDownloadUrl(id: string | number): string {
+  return `/auth/bff/Library/${encodeURIComponent(String(id))}/download`;
+}
+
+export function mapLibraryItem(item: LibraryItemApi | Record<string, unknown>): LibraryItem {
+  const raw = item as Record<string, unknown>;
+  const rawMediaType = raw.mediaType ?? raw.MediaType ?? "other";
+  const mediaType =
+    typeof rawMediaType === "number"
+      ? ["pdf", "audio", "video", "other", "other"][rawMediaType] ?? "other"
+      : String(rawMediaType).toLowerCase();
+  const normalizedMediaType =
+    mediaType === "pdf" || mediaType === "audio" || mediaType === "video"
+      ? mediaType
+      : "other";
+  const id = String(raw.id ?? raw.Id ?? "");
+
+  return {
+    id,
+    title: String(raw.title ?? raw.Title ?? "فایل کتابخانه"),
+    description: typeof raw.description === "string" ? raw.description : undefined,
+    mediaType: normalizedMediaType,
+    fileUrl: libraryDownloadUrl(id),
+    requiresAuth: true,
+  };
+}
+
 export interface ChatMessage {
   id: string;
   userId: string;

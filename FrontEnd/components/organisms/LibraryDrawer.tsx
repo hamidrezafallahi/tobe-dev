@@ -6,7 +6,7 @@ import Button from "@components/atoms/Button";
 import Input from "@components/atoms/Input";
 import LibraryCard from "@components/molecules/LibraryCard";
 import MediaPlayer from "@components/organisms/MediaPlayer";
-import type { LibraryItem } from "@models/index";
+import { libraryDownloadUrl, type LibraryItem } from "@models/index";
 import { useCUDDataMutation } from "@services/apiService";
 import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
 import type { AudioOutputMode } from "@lib/audioOutputRoute";
@@ -113,13 +113,27 @@ export default function LibraryDrawer({
     }
   }
 
-  function downloadItem(item: LibraryItem) {
-    const link = document.createElement("a");
-    link.href = `/auth/bff/Library/${encodeURIComponent(item.id)}/download`;
-    link.download = item.title;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+  async function downloadItem(item: LibraryItem) {
+    try {
+      const response = await fetch(libraryDownloadUrl(item.id), {
+        credentials: "include",
+      });
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!response.ok || contentType.includes("text/html")) {
+        throw new Error("فایل در سایت موجود نیست.");
+      }
+
+      const blob = await response.blob();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = item.title;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(link.href);
+    } catch {
+      setMessage("فایل در سایت موجود نیست یا دسترسی به آن ممکن نیست.");
+    }
   }
 
   async function uploadToLibrary() {
@@ -345,7 +359,7 @@ export default function LibraryDrawer({
             <LibraryCard
               key={item.id}
               item={item}
-              onOpen={() => downloadItem(item)}
+              onOpen={() => void downloadItem(item)}
               onShare={canShare ? () => {
                 setActive(item);
                 onShare(item);

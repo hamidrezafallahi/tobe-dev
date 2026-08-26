@@ -8,7 +8,7 @@ import {
 } from "@microsoft/signalr";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { LibraryItem } from "@models/index";
+import { libraryDownloadUrl, type LibraryItem } from "@models/index";
 import type { WhiteboardOp } from "@components/organisms/Whiteboard";
 import { mapClassroomJoinError } from "@lib/roomCapacity";
 
@@ -950,6 +950,6 @@ function mapSharedLibraryItem(item: Record<string, unknown>): LibraryItem {
     mediaType: String(
       item.MediaType ?? item.mediaType ?? "other"
     ).toLowerCase() as LibraryItem["mediaType"],
-    fileUrl: String(item.FilePath ?? item.filePath ?? item.fileUrl ?? ""),
+    fileUrl: libraryDownloadUrl(String(item.Id ?? item.id ?? "")),
   };
 }
