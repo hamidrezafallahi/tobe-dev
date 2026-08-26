@@ -115,10 +115,8 @@ export default function LibraryDrawer({
 
   function downloadItem(item: LibraryItem) {
     const link = document.createElement("a");
-    link.href = item.fileUrl;
+    link.href = `/auth/bff/Library/${encodeURIComponent(item.id)}/download`;
     link.download = item.title;
-    link.target = "_blank";
-    link.rel = "noreferrer";
     document.body.appendChild(link);
     link.click();
     link.remove();

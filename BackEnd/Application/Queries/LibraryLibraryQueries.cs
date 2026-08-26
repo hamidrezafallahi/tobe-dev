@@ -13,3 +13,6 @@ namespace LanguageInstitute.Application.Features.Library;
 public record GetLibraryItemsQuery(int CurrentUserId, int? ClassId = null)
     : IRequest<ServiceResult<List<LibraryItemDto>>>;
 
+public record GetLibraryItemForDownloadQuery(int Id, int? CurrentUserId)
+    : IRequest<ServiceResult<LibraryItemDownloadDto>>;
+

@@ -269,6 +269,8 @@ public record LibraryItemDto(
     string UploadedByName,
     DateTime CreatedAt);
 
+public record LibraryItemDownloadDto(string FilePath, string MimeType);
+
 public record GrammarLessonListDto(
     int Id,
     string Title,

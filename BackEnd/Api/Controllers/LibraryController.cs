@@ -21,6 +21,39 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env) : Co
         return (await mediator.Send(new GetLibraryItemsQuery(userId.Value, classId), ct)).ToActionResult();
     }
 
+    [HttpGet("{id:int}/download")]
+    public async Task<IActionResult> Download(int id, CancellationToken ct)
+    {
+        var result = await mediator.Send(
+            new GetLibraryItemForDownloadQuery(id, User.GetUserId()), ct);
+        if (!result.IsSuccess || result.Data is null)
+            return result.ToActionResult();
+
+        var relativePath = result.Data.FilePath.TrimStart('/', '\\');
+        if (Uri.TryCreate(result.Data.FilePath, UriKind.Absolute, out var parsedUri))
+            relativePath = parsedUri.AbsolutePath.TrimStart('/');
+
+        var segments = relativePath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Any(segment => segment is "." or ".."))
+            return NotFound();
+
+        var webRoot = env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot");
+        var fullPath = Path.GetFullPath(Path.Combine([webRoot, ..segments]));
+        var normalizedRoot = Path.GetFullPath(webRoot).TrimEnd(Path.DirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        if (!fullPath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase)
+            || !System.IO.File.Exists(fullPath))
+            return NotFound();
+
+        return PhysicalFile(
+            fullPath,
+            string.IsNullOrWhiteSpace(result.Data.MimeType)
+                ? "application/octet-stream"
+                : result.Data.MimeType,
+            Path.GetFileName(fullPath),
+            enableRangeProcessing: true);
+    }
+
     [HttpPost]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
     public async Task<IActionResult> UploadMetadata([FromBody] UploadLibraryRequest request, CancellationToken ct)

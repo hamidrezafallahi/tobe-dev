@@ -91,4 +91,44 @@ public class GetLibraryItemsQueryHandler(IUnitOfWork db)
     }
 }
 
+public class GetLibraryItemForDownloadQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetLibraryItemForDownloadQuery, ServiceResult<LibraryItemDownloadDto>>
+{
+    public async Task<ServiceResult<LibraryItemDownloadDto>> Handle(
+        GetLibraryItemForDownloadQuery request,
+        CancellationToken cancellationToken)
+    {
+        if (request.CurrentUserId is null)
+            return ServiceResult<LibraryItemDownloadDto>.Failed("Unauthorized.");
+
+        var user = await db.Users.Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == request.CurrentUserId, cancellationToken);
+        if (user is null)
+            return ServiceResult<LibraryItemDownloadDto>.NotFound("User not found.");
+
+        if (user.Role.Name.Equals(RoleNames.Student, StringComparison.OrdinalIgnoreCase))
+        {
+            var classIds = await ClassContentAccess.GetStudentViewerClassIdsAsync(
+                db, request.CurrentUserId.Value, cancellationToken);
+            var isAllowed = await db.ClassMaterials.AnyAsync(
+                    m => classIds.Contains(m.ClassId) && m.LibraryItemId == request.Id,
+                    cancellationToken)
+                || await db.ClassModuleItems.AnyAsync(
+                    i => classIds.Contains(i.ClassId)
+                        && i.LibraryItemId == request.Id
+                        && i.Module.IsPublished,
+                    cancellationToken);
+            if (!isAllowed)
+                return ServiceResult<LibraryItemDownloadDto>.Forbidden("Forbidden.");
+        }
+
+        var item = await db.LibraryItems
+            .FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken);
+        return item is null
+            ? ServiceResult<LibraryItemDownloadDto>.NotFound("Library item not found.")
+            : ServiceResult<LibraryItemDownloadDto>.Ok(
+                new LibraryItemDownloadDto(item.FilePath, item.MimeType));
+    }
+}
+
 
