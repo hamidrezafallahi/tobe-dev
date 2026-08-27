@@ -333,7 +333,11 @@ export function useWebRtcMesh({
 
   const upsertRemote = useCallback(
     (connectionId: string, patch: Partial<RemotePeer>) => {
+      if (!connectionId || removedPeerConnectionsRef.current.has(connectionId)) {
+        return;
+      }
       setRemotes((prev) => {
+        if (removedPeerConnectionsRef.current.has(connectionId)) return prev;
         const existing = prev.find((p) => p.connectionId === connectionId);
         if (existing) {
           return prev.map((p) =>
@@ -366,10 +370,27 @@ export function useWebRtcMesh({
     }
   }, []);
 
+  const forgetConnection = useCallback((connectionId: string) => {
+    if (!connectionId) return;
+    removedPeerConnectionsRef.current.add(connectionId);
+    clearIceRestartTimer(connectionId);
+    peersRef.current.get(connectionId)?.close();
+    peersRef.current.delete(connectionId);
+    makingOfferRef.current.delete(connectionId);
+    ignoreOfferRef.current.delete(connectionId);
+    politeRef.current.delete(connectionId);
+    iceRestartAttemptsRef.current.delete(connectionId);
+    iceRestartInFlightRef.current.delete(connectionId);
+    pendingNegotiateRef.current.delete(connectionId);
+    pendingIceRef.current.delete(connectionId);
+    qualityPrevRef.current.delete(connectionId);
+  }, [clearIceRestartTimer]);
+
   const attemptIceRestart = useCallback(
     async (peerConnectionId: string) => {
       const pc = peersRef.current.get(peerConnectionId);
       if (!pc || pc.connectionState === "closed") return;
+      if (removedPeerConnectionsRef.current.has(peerConnectionId)) return;
       if (iceRestartInFlightRef.current.has(peerConnectionId)) return;
 
       const attempts = iceRestartAttemptsRef.current.get(peerConnectionId) ?? 0;
@@ -427,6 +448,7 @@ export function useWebRtcMesh({
     }
 
     pc.onicecandidate = (ev) => {
+      if (removedPeerConnectionsRef.current.has(peerConnectionId)) return;
       if (!ev.candidate) return;
       void sendSignalRef.current(peerConnectionId, {
         type: "ice-candidate",
@@ -445,6 +467,7 @@ export function useWebRtcMesh({
 
     pc.ontrack = (ev) => {
       const publish = () => {
+        if (removedPeerConnectionsRef.current.has(peerConnectionId)) return;
         const existing = remotesRef.current.find(
           (p) => p.connectionId === peerConnectionId
         )?.stream;
@@ -471,7 +494,9 @@ export function useWebRtcMesh({
     };
 
     pc.onconnectionstatechange = () => {
+      if (removedPeerConnectionsRef.current.has(peerConnectionId)) return;
       const state = pc.connectionState;
+      if (state === "closed") return;
       if (state === "connected") {
         clearIceRestartTimer(peerConnectionId);
         iceRestartAttemptsRef.current.set(peerConnectionId, 0);
@@ -490,6 +515,7 @@ export function useWebRtcMesh({
         clearIceRestartTimer(peerConnectionId);
         const timer = window.setTimeout(() => {
           iceRestartTimersRef.current.delete(peerConnectionId);
+          if (removedPeerConnectionsRef.current.has(peerConnectionId)) return;
           const current = peersRef.current.get(peerConnectionId);
           if (
             current &&
@@ -769,6 +795,19 @@ export function useWebRtcMesh({
     async (peer: RoomPeer) => {
       if (!selfIdRef.current || peer.connectionId === selfIdRef.current) return;
       removedPeerConnectionsRef.current.delete(peer.connectionId);
+      const staleIds = remotesRef.current
+        .filter(
+          (remote) =>
+            remote.connectionId !== peer.connectionId &&
+            sameUserId(remote.userId, peer.userId)
+        )
+        .map((remote) => remote.connectionId);
+      for (const id of staleIds) forgetConnection(id);
+      if (staleIds.length > 0) {
+        setRemotes((prev) =>
+          prev.filter((remote) => !staleIds.includes(remote.connectionId))
+        );
+      }
       upsertRemote(peer.connectionId, {
         userId: peer.userId,
         userName: peer.fullName,
@@ -783,7 +822,7 @@ export function useWebRtcMesh({
         console.warn("callPeer offer failed", err);
       }
     },
-    [ensurePeer, sendOffer, upsertRemote]
+    [ensurePeer, forgetConnection, sendOffer, upsertRemote]
   );
 
   const handleSignal = useCallback(
@@ -915,20 +954,7 @@ export function useWebRtcMesh({
         ids.add(peer.connectionId);
       }
     }
-    for (const id of ids) {
-      removedPeerConnectionsRef.current.add(id);
-      clearIceRestartTimer(id);
-      peersRef.current.get(id)?.close();
-      peersRef.current.delete(id);
-      makingOfferRef.current.delete(id);
-      ignoreOfferRef.current.delete(id);
-      politeRef.current.delete(id);
-      iceRestartAttemptsRef.current.delete(id);
-      iceRestartInFlightRef.current.delete(id);
-      pendingNegotiateRef.current.delete(id);
-      pendingIceRef.current.delete(id);
-      qualityPrevRef.current.delete(id);
-    }
+    for (const id of ids) forgetConnection(id);
     setRemotes((prev) =>
       prev.filter((p) => {
         if (ids.has(p.connectionId)) return false;
@@ -936,7 +962,7 @@ export function useWebRtcMesh({
         return true;
       })
     );
-  }, [clearIceRestartTimer]);
+  }, [forgetConnection]);
 
   /** P080 — keep mesh peers aligned with visibility (e.g. breakout groups). */
   const syncPeers = useCallback(

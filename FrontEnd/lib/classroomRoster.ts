@@ -60,7 +60,17 @@ export function peerSurvivesLeave(
   leftUserId: number,
   leftConnectionId: string
 ): boolean {
+  if (leftConnectionId) {
+    if (peer.connectionId === leftConnectionId) return false;
+    if (
+      leftUserId > 0 &&
+      sameUserId(peer.userId, leftUserId) &&
+      !peer.connectionId
+    ) {
+      return false;
+    }
+    return true;
+  }
   if (leftUserId > 0 && sameUserId(peer.userId, leftUserId)) return false;
-  if (leftConnectionId && peer.connectionId === leftConnectionId) return false;
   return true;
 }

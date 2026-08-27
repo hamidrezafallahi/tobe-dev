@@ -678,9 +678,9 @@ public class ClassroomHub(
                 await Groups.RemoveFromGroupAsync(connectionId, WaitingGroupName(removed.RoomCode));
             }
             ClearMediaRequestIfUserGone(conn.RoomCode, userId);
-            await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
-                "UserLeft",
-                new { userId, connectionId, kicked = true });
+            var leftPayload = new { userId, connectionId, kicked = true };
+            await Clients.Caller.SendAsync("UserLeft", leftPayload);
+            await Clients.Group(GroupName(conn.RoomCode)).SendAsync("UserLeft", leftPayload);
         }
 
         if (targets.Count == 0)

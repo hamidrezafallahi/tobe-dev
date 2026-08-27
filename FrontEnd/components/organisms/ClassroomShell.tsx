@@ -739,9 +739,9 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
             canModerate={canModerate}
             onTogglePeerAudio={togglePeerAudio}
             onTogglePeerVideo={togglePeerVideo}
-            onKickPeer={(userId) => {
+            onKickPeer={(userId, connectionId) => {
               if (window.confirm("این نفر از کلاس اخراج شود؟ تا باز کردن قفل Join نمی‌تواند برگردد.")) {
-                webrtc.removePeer("", userId);
+                webrtc.removePeer(connectionId ?? "", userId);
                 void hub.kick(userId);
               }
             }}

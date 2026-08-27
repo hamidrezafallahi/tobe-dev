@@ -407,7 +407,7 @@ export function useClassroomHub({
           }
           onPeerLeftRef.current?.(
             left.connectionId,
-            left.userId > 0 ? left.userId : undefined
+            left.connectionId ? undefined : left.userId > 0 ? left.userId : undefined
           );
         }
       );

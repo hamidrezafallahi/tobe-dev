@@ -17,6 +17,7 @@ import { flagForUser } from "@lib/classroomMediaPermission";
 
 type GridParticipant = {
   key: string;
+  connectionId?: string;
   userId: number;
   label: string;
   stream?: MediaStream;
@@ -311,7 +312,7 @@ export default function VideoGrid({
   canModerate?: boolean;
   onTogglePeerAudio?: (userId: number) => void;
   onTogglePeerVideo?: (userId: number) => void;
-  onKickPeer?: (userId: number) => void;
+  onKickPeer?: (userId: number, connectionId?: string) => void;
   onRequestAv?: () => void;
   onAcknowledgeHand?: (userId: number) => void;
   handRaisedByUserId?: Record<number, boolean>;
@@ -347,6 +348,7 @@ export default function VideoGrid({
     };
     const others = remotes.map((r) => ({
       key: r.connectionId,
+      connectionId: r.connectionId,
       userId: r.userId,
       label: r.userName,
       stream: r.stream,
@@ -416,7 +418,7 @@ export default function VideoGrid({
         needsAvRequest={Boolean(p.isLocal && localNeedsAvRequest)}
         onToggleAudio={() => onTogglePeerAudio?.(p.userId)}
         onToggleVideo={() => onTogglePeerVideo?.(p.userId)}
-        onKick={() => onKickPeer?.(p.userId)}
+        onKick={() => onKickPeer?.(p.userId, p.connectionId)}
         onRequestAv={onRequestAv}
         handRaised={p.handRaised}
         onAcknowledgeHand={() => onAcknowledgeHand?.(p.userId)}

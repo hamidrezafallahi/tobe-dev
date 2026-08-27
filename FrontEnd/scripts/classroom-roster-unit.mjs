@@ -37,8 +37,14 @@ function readUserLeftPayload(payload) {
 }
 
 function peerSurvivesLeave(peer, leftUserId, leftConnectionId) {
+  if (leftConnectionId) {
+    if (peer.connectionId === leftConnectionId) return false;
+    if (leftUserId > 0 && sameUserId(peer.userId, leftUserId) && !peer.connectionId) {
+      return false;
+    }
+    return true;
+  }
   if (leftUserId > 0 && sameUserId(peer.userId, leftUserId)) return false;
-  if (leftConnectionId && peer.connectionId === leftConnectionId) return false;
   return true;
 }
 
@@ -71,6 +77,14 @@ assert(left.connectionId === "abc", "UserLeft PascalCase connectionId");
 assert(
   !peerSurvivesLeave({ connectionId: "", userId: 9, fullName: "Ali" }, 9, "abc"),
   "empty-connectionId stub must drop on UserLeft by userId"
+);
+assert(
+  peerSurvivesLeave({ connectionId: "new", userId: 9, fullName: "Ali" }, 9, "old"),
+  "refresh: new connection of same user must survive old UserLeft"
+);
+assert(
+  !peerSurvivesLeave({ connectionId: "old", userId: 9, fullName: "Ali" }, 9, "old"),
+  "old connection drops"
 );
 assert(
   peerSurvivesLeave({ connectionId: "other", userId: 8, fullName: "B" }, 9, "abc"),
