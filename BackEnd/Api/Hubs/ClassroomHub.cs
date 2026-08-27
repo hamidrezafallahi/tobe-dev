@@ -146,7 +146,9 @@ public class ClassroomHub(
                     fullName = user.FullName,
                     connectionId = Context.ConnectionId,
                     role,
-                    breakoutGroup
+                    breakoutGroup,
+                    hasAudio = false,
+                    hasVideo = false
                 });
         }
 
@@ -572,25 +574,37 @@ public class ClassroomHub(
         if (conn.UserId == session.TeacherUserId)
             return;
 
+        var requester = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == conn.UserId);
+        var requestPayload = new
+        {
+            userId = conn.UserId,
+            audio,
+            video,
+            fullName = requester?.FullName ?? $"User {conn.UserId}"
+        };
+
         if (!audio && !video)
         {
             ClearMediaRequest(conn.RoomCode, conn.UserId);
-            await Clients.Group(GroupName(conn.RoomCode)).SendAsync("MediaPermissionRequested", new
-            {
-                userId = conn.UserId,
-                audio = false,
-                video = false
-            });
+            await BroadcastMediaPermissionRequested(conn.RoomCode, session.TeacherUserId, requestPayload);
             return;
         }
 
         MediaRequests[MediaRequestKey(conn.RoomCode, conn.UserId)] = new MediaRequest(audio, video);
-        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("MediaPermissionRequested", new
-        {
-            userId = conn.UserId,
-            audio,
-            video
-        });
+        await BroadcastMediaPermissionRequested(conn.RoomCode, session.TeacherUserId, requestPayload);
+    }
+
+    private async Task BroadcastMediaPermissionRequested(string roomCode, int teacherUserId, object payload)
+    {
+        await Clients.Group(GroupName(roomCode)).SendAsync("MediaPermissionRequested", payload);
+        var teacherConnections = Connections
+            .Where(kv => kv.Value.RoomCode == roomCode
+                         && kv.Value.IsAdmitted
+                         && kv.Value.UserId == teacherUserId)
+            .Select(kv => kv.Key)
+            .ToList();
+        if (teacherConnections.Count == 0) return;
+        await Clients.Clients(teacherConnections).SendAsync("MediaPermissionRequested", payload);
     }
 
     public async Task SetMediaPermission(int userId, bool audio, bool video)
@@ -663,9 +677,19 @@ public class ClassroomHub(
                 await Groups.RemoveFromGroupAsync(connectionId, GroupName(removed.RoomCode));
                 await Groups.RemoveFromGroupAsync(connectionId, WaitingGroupName(removed.RoomCode));
             }
+            ClearMediaRequestIfUserGone(conn.RoomCode, userId);
+            await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
+                "UserLeft",
+                new { userId, connectionId, kicked = true });
         }
 
-        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("UserLeft", new { userId, kicked = true });
+        if (targets.Count == 0)
+        {
+            ClearMediaRequest(conn.RoomCode, userId);
+            await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
+                "UserLeft",
+                new { userId, kicked = true });
+        }
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync(
             "WaitingParticipantLeft",
             new { userId, connectionId = (string?)null });
@@ -915,7 +939,9 @@ public class ClassroomHub(
                     fullName = user.FullName,
                     connectionId,
                     role = "Student",
-                    breakoutGroup
+                    breakoutGroup,
+                    hasAudio = false,
+                    hasVideo = false
                 });
         }
         await Clients.Group(GroupName(waiting.RoomCode)).SendAsync(

@@ -18,10 +18,15 @@ import {
 } from "@hooks/useClassroomHub";
 import { isClassroomModerator } from "@lib/classroomModerator";
 import {
+  sameUserId,
+  studentCanPublish,
+} from "@lib/classroomMediaPermission";
+import { patchRemotesFromRoster } from "@lib/classroomRoster";
+import {
   unlockClassroomAudio,
 } from "@lib/classroomAudio";
 import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
-import { useWebRtcMesh } from "@hooks/useWebRtcMesh";
+import { useWebRtcMesh, type RemotePeer } from "@hooks/useWebRtcMesh";
 import { mapLibraryItem, type ChatMessage, type LibraryItem } from "@models/index";
 import { useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
@@ -78,7 +83,10 @@ function ControlButton({
       title={label}
       aria-label={label}
       disabled={disabled}
-      onClick={onClick}
+      onClick={() => {
+        if (disabled) return;
+        onClick();
+      }}
       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-lg transition sm:h-11 sm:w-11 ${tone} ${
         disabled ? "cursor-not-allowed opacity-40" : ""
       }`}
@@ -179,8 +187,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
 
   const onMediaPermissionChanged = useCallback(
     (userId: number, hasAudio: boolean, hasVideo: boolean) => {
-      const myId = Number(user?.id);
-      if (Number.isFinite(myId) && myId === userId) {
+      if (sameUserId(user?.id, userId)) {
         webrtc.setPublishPermission(hasAudio, hasVideo);
       }
       webrtc.setPeerMediaByUserId(userId, hasAudio, hasVideo);
@@ -213,10 +220,14 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     userId: user?.id,
     roomState: hub.roomState,
   });
-  const canPublishAudio =
-    canModerate || Boolean(hub.roomState?.selfHasAudio);
-  const canPublishVideo =
-    canModerate || Boolean(hub.roomState?.selfHasVideo);
+  const canPublishAudio = studentCanPublish(
+    canModerate,
+    hub.roomState?.selfHasAudio
+  );
+  const canPublishVideo = studentCanPublish(
+    canModerate,
+    hub.roomState?.selfHasVideo
+  );
   const avRequested = Boolean(
     hub.roomState?.selfRequestedAudio || hub.roomState?.selfRequestedVideo
   );
@@ -245,6 +256,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     void (async () => {
       const stream = await webrtc.startLocalMedia(preflightStream);
       if (cancelled || !stream) return;
+      webrtc.setPublishPermission(canPublishAudio, canPublishVideo);
       if (canModerate) {
         webrtc.setMicEnabled(true);
         webrtc.setCamEnabled(true);
@@ -254,7 +266,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hub.status, hub.roomState?.awaitingAdmission, canModerate]);
+  }, [hub.status, hub.roomState?.awaitingAdmission, canModerate, canPublishAudio, canPublishVideo]);
 
   useEffect(() => {
     void unlockClassroomAudio(webrtc.audioOutputMode);
@@ -415,6 +427,9 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     !canPublishAudio;
   const requestedByUserId = useMemo(() => {
     const map: Record<number, boolean> = {};
+    for (const [id, req] of Object.entries(hub.avRequestByUserId ?? {})) {
+      if (req.audio || req.video) map[Number(id)] = true;
+    }
     if (hub.roomState?.selfUserId && (hub.roomState.selfRequestedAudio || hub.roomState.selfRequestedVideo)) {
       map[hub.roomState.selfUserId] = true;
     }
@@ -422,7 +437,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
       if (peer.requestedAudio || peer.requestedVideo) map[peer.userId] = true;
     }
     return map;
-  }, [hub.roomState]);
+  }, [hub.avRequestByUserId, hub.roomState]);
   const grantedByUserId = useMemo(() => {
     const map: Record<number, boolean> = {};
     if (hub.roomState?.selfUserId && (hub.roomState.selfHasAudio || hub.roomState.selfHasVideo)) {
@@ -436,90 +451,58 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
   const audioByUserId = useMemo(() => {
     const map: Record<number, boolean> = {};
     if (hub.roomState?.selfUserId) {
-      map[hub.roomState.selfUserId] = Boolean(
-        canModerate || hub.roomState.selfHasAudio
+      map[hub.roomState.selfUserId] = studentCanPublish(
+        canModerate,
+        hub.roomState.selfHasAudio
       );
     }
     for (const peer of hub.roomState?.peers ?? []) {
-      map[peer.userId] = Boolean(peer.hasAudio);
+      map[peer.userId] = peer.hasAudio === true;
     }
     return map;
   }, [canModerate, hub.roomState]);
   const videoByUserId = useMemo(() => {
     const map: Record<number, boolean> = {};
     if (hub.roomState?.selfUserId) {
-      map[hub.roomState.selfUserId] = Boolean(
-        canModerate || hub.roomState.selfHasVideo
+      map[hub.roomState.selfUserId] = studentCanPublish(
+        canModerate,
+        hub.roomState.selfHasVideo
       );
     }
     for (const peer of hub.roomState?.peers ?? []) {
-      map[peer.userId] = Boolean(peer.hasVideo);
+      map[peer.userId] = peer.hasVideo === true;
     }
     return map;
   }, [canModerate, hub.roomState]);
-  const avRoster = useMemo(() => {
-    const state = hub.roomState;
-    const rows = new Map<
-      number,
-      {
-        userId: number;
-        name: string;
-        isSelf: boolean;
-        hasAudio: boolean;
-        hasVideo: boolean;
-        requested: boolean;
-      }
-    >();
-    const selfId = Number(state?.selfUserId ?? user?.id);
-    if (Number.isFinite(selfId) && selfId > 0) {
-      rows.set(selfId, {
-        userId: selfId,
-        name: user?.fullName || "شما",
-        isSelf: true,
-        hasAudio: true,
-        hasVideo: true,
-        requested: false,
-      });
-    }
-    for (const peer of state?.peers ?? []) {
-      rows.set(peer.userId, {
-        userId: peer.userId,
-        name: peer.fullName,
-        isSelf: peer.userId === selfId,
-        hasAudio: Boolean(peer.hasAudio),
-        hasVideo: Boolean(peer.hasVideo),
-        requested: Boolean(peer.requestedAudio || peer.requestedVideo),
-      });
-    }
-    for (const remote of webrtc.remotes) {
-      const existing = rows.get(remote.userId);
-      rows.set(remote.userId, {
-        userId: remote.userId,
-        name: existing?.name || remote.userName,
-        isSelf: remote.userId === selfId,
-        hasAudio: existing?.hasAudio ?? Boolean(remote.audioEnabled),
-        hasVideo: existing?.hasVideo ?? Boolean(remote.videoEnabled),
-        requested: existing?.requested ?? false,
-      });
-    }
-    return [...rows.values()];
-  }, [hub.roomState, user?.fullName, user?.id, webrtc.remotes]);
+
+  const displayRemotes = useMemo<RemotePeer[]>(
+    () => patchRemotesFromRoster(webrtc.remotes, hub.roomState?.peers ?? []),
+    [hub.roomState?.peers, webrtc.remotes]
+  );
+
+  const pendingAvRequests = useMemo(() => {
+    const selfId = hub.roomState?.selfUserId;
+    return Object.values(hub.avRequestByUserId ?? {}).filter(
+      (req) =>
+        (req.audio || req.video) &&
+        req.userId > 0 &&
+        !sameUserId(req.userId, selfId)
+    );
+  }, [hub.avRequestByUserId, hub.roomState?.selfUserId]);
 
   function togglePeerAudio(userId: number) {
-    const row = avRoster.find((r) => r.userId === userId);
     void hub.setMediaPermission(
       userId,
-      !Boolean(row?.hasAudio),
-      Boolean(row?.hasVideo)
+      !Boolean(audioByUserId[userId]),
+      Boolean(videoByUserId[userId])
     );
   }
 
   function togglePeerVideo(userId: number) {
-    const row = avRoster.find((r) => r.userId === userId);
     void hub.setMediaPermission(
       userId,
-      Boolean(row?.hasAudio),
-      !Boolean(row?.hasVideo)
+      Boolean(audioByUserId[userId]),
+      !Boolean(videoByUserId[userId])
     );
   }
 
@@ -684,12 +667,65 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
         </div>
       )}
 
+      {canModerate && pendingAvRequests.length > 0 ? (
+        <div
+          data-testid="av-request-banner"
+          className="z-20 shrink-0 border-b border-sky-400/40 bg-sky-950/90 px-4 py-2"
+        >
+          <p className="mb-2 text-sm font-medium text-sky-100">
+            درخواست صدا و تصویر ({pendingAvRequests.length})
+          </p>
+          <ul className="space-y-2">
+            {pendingAvRequests.map((req) => {
+              const name =
+                req.fullName ||
+                hub.roomState?.peers.find((p) =>
+                  sameUserId(p.userId, req.userId)
+                )?.fullName ||
+                displayRemotes.find((r) => sameUserId(r.userId, req.userId))
+                  ?.userName ||
+                `کاربر ${req.userId}`;
+              return (
+                <li
+                  key={req.userId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-black/25 px-3 py-2 text-sm"
+                >
+                  <span className="min-w-0 truncate text-sky-50">
+                    {name} اجازه دسترسی می‌خواهد
+                  </span>
+                  <span className="flex shrink-0 gap-2">
+                    <button
+                      type="button"
+                      className="rounded-md bg-emerald-600 px-2 py-1 text-xs hover:bg-emerald-500"
+                      onClick={() =>
+                        void hub.setMediaPermission(req.userId, true, true)
+                      }
+                    >
+                      اجازه صدا و تصویر
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-md bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
+                      onClick={() =>
+                        void hub.setMediaPermission(req.userId, false, false)
+                      }
+                    >
+                      رد
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+
       {/* Main stage */}
       <div className="relative flex flex-1 overflow-hidden">
         <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-28 md:p-4 md:pb-28">
           <VideoGrid
             localStream={webrtc.localStream}
-            remotes={webrtc.remotes}
+            remotes={displayRemotes}
             localLabel={user?.fullName || "شما"}
             localUserId={
               hub.roomState?.selfUserId ??

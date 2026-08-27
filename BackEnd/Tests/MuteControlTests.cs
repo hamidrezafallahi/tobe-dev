@@ -306,6 +306,63 @@ public class MuteControlTests : IClassFixture<InstituteApiFactory>
         await studentHub.InvokeAsync("LeaveRoom");
     }
 
+    [Fact]
+    public async Task P071_Student_rejoin_resets_video_permission()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var teacher = await LoginAsync("teacher@institute.local", "ChangeMe!123");
+        var teacherId = await FindUserIdAsync(director, "Teacher");
+        var classId = await CreateClassAsync(director, teacherId);
+        var studentId = await CreateStudentAsync(director);
+        await EnrollAsync(director, classId, studentId);
+        var sessionId = await OpenSessionAsync(teacher, classId);
+        var studentToken = await LoginAsync(await StudentEmailAsync(director, studentId), "Student#12345");
+
+        await using var teacherHub = BuildHub(teacher);
+        await using var studentHub = BuildHub(studentToken);
+        await teacherHub.StartAsync();
+        await studentHub.StartAsync();
+        await teacherHub.InvokeAsync("JoinRoom", sessionId);
+        await studentHub.InvokeAsync("JoinRoom", sessionId);
+
+        await teacherHub.InvokeAsync("SetMediaPermission", studentId, false, true);
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.LiveSessionParticipants
+                .FirstAsync(p => p.LiveSessionId == sessionId && p.UserId == studentId && p.LeftAt == null);
+            Assert.True(row.HasVideo);
+            Assert.False(row.HasAudio);
+        }
+
+        await studentHub.InvokeAsync("LeaveRoom");
+
+        var rejoinState = new TaskCompletionSource<JsonElement>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        studentHub.On<object>("RoomState", payload =>
+        {
+            var json = JsonSerializer.SerializeToElement(payload);
+            rejoinState.TrySetResult(json);
+        });
+        await studentHub.InvokeAsync("JoinRoom", sessionId);
+        var room = await rejoinState.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.False(room.GetProperty("selfHasAudio").GetBoolean());
+        Assert.False(room.GetProperty("selfHasVideo").GetBoolean());
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.LiveSessionParticipants
+                .FirstAsync(p => p.LiveSessionId == sessionId && p.UserId == studentId && p.LeftAt == null);
+            Assert.False(row.HasAudio);
+            Assert.False(row.HasVideo);
+        }
+
+        await teacherHub.InvokeAsync("LeaveRoom");
+        await studentHub.InvokeAsync("LeaveRoom");
+    }
+
     private HubConnection BuildHub(string token)
     {
         var hubUrl = new Uri(_client.BaseAddress!, "/hubs/classroom");

@@ -10,7 +10,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { libraryDownloadUrl, type LibraryItem } from "@models/index";
 import type { WhiteboardOp } from "@components/organisms/Whiteboard";
+import {
+  readMediaPermissionPayload,
+  readMediaRequestPayload,
+  sameUserId,
+  type MediaAvRequest,
+} from "@lib/classroomMediaPermission";
 import { mapClassroomJoinError } from "@lib/roomCapacity";
+import { peerSurvivesLeave, readUserLeftPayload } from "@lib/classroomRoster";
 
 export type ConnectionStatus =
   | "disconnected"
@@ -131,6 +138,9 @@ export function useClassroomHub({
   const [libraryPlayback, setLibraryPlayback] = useState<LibraryPlaybackState | null>(null);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [handRaisedByUserId, setHandRaisedByUserId] = useState<Record<number, boolean>>({});
+  const [avRequestByUserId, setAvRequestByUserId] = useState<
+    Record<number, MediaAvRequest>
+  >({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const connectionRef = useRef<HubConnection | null>(null);
   const kickedRef = useRef(false);
@@ -301,48 +311,114 @@ export function useClassroomHub({
 
       connection.on(
         "UserJoined",
-        (peer: { userId: number; fullName: string; connectionId: string }) => {
-          departedUsersRef.current.delete(peer.userId);
-          onPeerJoinedRef.current?.({
-            connectionId: peer.connectionId,
-            userId: peer.userId,
-            fullName: peer.fullName,
+        (peer: Record<string, unknown>) => {
+          const normalized = normalizePeer(peer);
+          if (!normalized.connectionId || normalized.userId <= 0) return;
+          departedUsersRef.current.delete(normalized.userId);
+          setRoomState((prev) => {
+            if (!prev) return prev;
+            const exists = prev.peers.some(
+              (row) =>
+                row.connectionId === normalized.connectionId ||
+                sameUserId(row.userId, normalized.userId)
+            );
+            if (exists) {
+              const merged = prev.peers.map((row) =>
+                  row.connectionId === normalized.connectionId ||
+                  sameUserId(row.userId, normalized.userId)
+                    ? {
+                        ...row,
+                        connectionId: normalized.connectionId || row.connectionId,
+                        fullName: normalized.fullName || row.fullName,
+                        hasAudio: row.hasAudio === true,
+                        hasVideo: row.hasVideo === true,
+                        requestedAudio:
+                          row.requestedAudio === true ||
+                          normalized.requestedAudio === true,
+                        requestedVideo:
+                          row.requestedVideo === true ||
+                          normalized.requestedVideo === true,
+                      }
+                    : row
+              );
+              const seen = new Set<number>();
+              return {
+                ...prev,
+                peers: merged.filter((row) => {
+                  if (row.userId <= 0) return true;
+                  if (seen.has(row.userId)) return false;
+                  seen.add(row.userId);
+                  return true;
+                }),
+              };
+            }
+            return {
+              ...prev,
+              peers: [
+                ...prev.peers,
+                { ...normalized, hasAudio: false, hasVideo: false },
+              ],
+              participantCount: prev.participantCount + 1,
+            };
           });
+          onPeerJoinedRef.current?.(normalized);
         }
       );
 
       connection.on(
         "UserLeft",
-        (payload: { userId?: number; connectionId?: string }) => {
-          if (payload.userId != null) {
-            departedUsersRef.current.add(payload.userId);
+        (payload: Record<string, unknown>) => {
+          const left = readUserLeftPayload(payload);
+          if (left.userId > 0) {
+            departedUsersRef.current.add(left.userId);
+            setRoomState((prev) => {
+              if (!prev) return prev;
+              const remaining = prev.peers.filter((peer) =>
+                peerSurvivesLeave(peer, left.userId, left.connectionId)
+              );
+              const removed = remaining.length !== prev.peers.length;
+              return {
+                ...prev,
+                peers: remaining,
+                participantCount: removed
+                  ? Math.max(0, prev.participantCount - 1)
+                  : prev.participantCount,
+              };
+            });
+            setHandRaisedByUserId((prev) => {
+              const next = { ...prev };
+              delete next[left.userId];
+              return next;
+            });
+            setAvRequestByUserId((prev) =>
+              removeAvRequest(prev, left.userId)
+            );
+          } else if (left.connectionId) {
             setRoomState((prev) =>
               prev
                 ? {
                     ...prev,
-                    peers: prev.peers.filter((peer) => peer.userId !== payload.userId),
-                    participantCount: prev.peers.some(
-                      (peer) => peer.userId === payload.userId
-                    )
-                      ? Math.max(0, prev.participantCount - 1)
-                      : prev.participantCount,
+                    peers: prev.peers.filter(
+                      (peer) => peer.connectionId !== left.connectionId
+                    ),
                   }
                 : prev
             );
-            setHandRaisedByUserId((prev) => {
-              const next = { ...prev };
-              delete next[payload.userId!];
-              return next;
-            });
           }
-          onPeerLeftRef.current?.(payload.connectionId ?? "", payload.userId);
+          onPeerLeftRef.current?.(
+            left.connectionId,
+            left.userId > 0 ? left.userId : undefined
+          );
         }
       );
 
       connection.on("RoomState", (state: RoomState) => {
         const normalized = normalizeRoomState(state);
         normalized.peers = normalized.peers.filter(
-          (peer) => !departedUsersRef.current.has(peer.userId)
+          (peer) =>
+            ![...departedUsersRef.current].some((id) =>
+              sameUserId(id, peer.userId)
+            )
         );
         setRoomState(normalized);
         const map: Record<number, boolean> = {};
@@ -351,6 +427,45 @@ export function useClassroomHub({
           if (peer.handRaised) map[peer.userId] = true;
         }
         setHandRaisedByUserId(map);
+        const requests: Record<number, MediaAvRequest> = {};
+        if (normalized.selfRequestedAudio || normalized.selfRequestedVideo) {
+          requests[normalized.selfUserId] = {
+            userId: normalized.selfUserId,
+            audio: Boolean(normalized.selfRequestedAudio),
+            video: Boolean(normalized.selfRequestedVideo),
+            fullName: "",
+          };
+        }
+        for (const peer of normalized.peers ?? []) {
+          if (peer.requestedAudio || peer.requestedVideo) {
+            requests[peer.userId] = {
+              userId: peer.userId,
+              audio: Boolean(peer.requestedAudio),
+              video: Boolean(peer.requestedVideo),
+              fullName: peer.fullName,
+            };
+          }
+        }
+        const knownIds = new Set<number>([
+          normalized.selfUserId,
+          ...(normalized.peers ?? []).map((peer) => peer.userId),
+        ]);
+        setAvRequestByUserId((prev) => {
+          const next = { ...requests };
+          for (const [id, req] of Object.entries(prev)) {
+            const uid = Number(id);
+            if (
+              (req.audio || req.video) &&
+              uid > 0 &&
+              !knownIds.has(uid) &&
+              !next[uid] &&
+              ![...departedUsersRef.current].some((id) => sameUserId(id, uid))
+            ) {
+              next[uid] = req;
+            }
+          }
+          return next;
+        });
         onRoomStateRef.current?.(normalized);
       });
 
@@ -401,29 +516,26 @@ export function useClassroomHub({
 
       connection.on(
         "MediaPermissionChanged",
-        (payload: { userId: number; hasAudio: boolean; hasVideo: boolean }) => {
+        (payload: Record<string, unknown>) => {
+          const media = readMediaPermissionPayload(payload);
+          setAvRequestByUserId((prev) =>
+            removeAvRequest(prev, media.userId)
+          );
           setRoomState((prev) => {
             if (!prev) return prev;
+            const forSelf = sameUserId(prev.selfUserId, media.userId);
             return {
               ...prev,
-              selfHasAudio:
-                prev.selfUserId === payload.userId
-                  ? payload.hasAudio
-                  : prev.selfHasAudio,
-              selfHasVideo:
-                prev.selfUserId === payload.userId
-                  ? payload.hasVideo
-                  : prev.selfHasVideo,
-              selfRequestedAudio:
-                prev.selfUserId === payload.userId ? false : prev.selfRequestedAudio,
-              selfRequestedVideo:
-                prev.selfUserId === payload.userId ? false : prev.selfRequestedVideo,
+              selfHasAudio: forSelf ? media.hasAudio : prev.selfHasAudio,
+              selfHasVideo: forSelf ? media.hasVideo : prev.selfHasVideo,
+              selfRequestedAudio: forSelf ? false : prev.selfRequestedAudio,
+              selfRequestedVideo: forSelf ? false : prev.selfRequestedVideo,
               peers: prev.peers.map((p) =>
-                p.userId === payload.userId
+                sameUserId(p.userId, media.userId)
                   ? {
                       ...p,
-                      hasAudio: payload.hasAudio,
-                      hasVideo: payload.hasVideo,
+                      hasAudio: media.hasAudio,
+                      hasVideo: media.hasVideo,
                       requestedAudio: false,
                       requestedVideo: false,
                     }
@@ -432,43 +544,28 @@ export function useClassroomHub({
             };
           });
           onMediaPermissionChangedRef.current?.(
-            payload.userId,
-            payload.hasAudio,
-            payload.hasVideo
+            media.userId,
+            media.hasAudio,
+            media.hasVideo
           );
         }
       );
 
       connection.on(
         "MediaPermissionRequested",
-        (payload: { userId: number; audio: boolean; video: boolean }) => {
-          setRoomState((prev) => {
-            if (!prev) return prev;
-            return {
-              ...prev,
-              selfRequestedAudio:
-                prev.selfUserId === payload.userId
-                  ? payload.audio
-                  : prev.selfRequestedAudio,
-              selfRequestedVideo:
-                prev.selfUserId === payload.userId
-                  ? payload.video
-                  : prev.selfRequestedVideo,
-              peers: prev.peers.map((p) =>
-                p.userId === payload.userId
-                  ? {
-                      ...p,
-                      requestedAudio: payload.audio,
-                      requestedVideo: payload.video,
-                    }
-                  : p
-              ),
-            };
+        (payload: Record<string, unknown>) => {
+          const req = readMediaRequestPayload(payload);
+          if (req.userId <= 0) return;
+          const pending = req.audio || req.video;
+          setAvRequestByUserId((prev) => {
+            if (!pending) return removeAvRequest(prev, req.userId);
+            return { ...prev, [req.userId]: req };
           });
+          setRoomState((prev) => applyMediaRequestToRoom(prev, req));
           onMediaPermissionRequestedRef.current?.(
-            payload.userId,
-            payload.audio,
-            payload.video
+            req.userId,
+            req.audio,
+            req.video
           );
         }
       );
@@ -828,6 +925,7 @@ export function useClassroomHub({
     libraryPlayback,
     roomState,
     handRaisedByUserId,
+    avRequestByUserId,
     sendSignal,
     sendChat,
     hideChatMessage,
@@ -858,6 +956,44 @@ export function useClassroomHub({
     startRecording,
     stopRecording,
     leaveRoom,
+  };
+}
+
+function removeAvRequest(
+  prev: Record<number, MediaAvRequest>,
+  userId: unknown
+): Record<number, MediaAvRequest> {
+  let changed = false;
+  const next = { ...prev };
+  for (const id of Object.keys(next)) {
+    if (sameUserId(id, userId)) {
+      delete next[Number(id)];
+      changed = true;
+    }
+  }
+  return changed ? next : prev;
+}
+
+function applyMediaRequestToRoom(
+  prev: RoomState | null,
+  req: MediaAvRequest
+): RoomState | null {
+  if (!prev) return prev;
+  const forSelf = sameUserId(prev.selfUserId, req.userId);
+  return {
+    ...prev,
+    selfRequestedAudio: forSelf ? req.audio : prev.selfRequestedAudio,
+    selfRequestedVideo: forSelf ? req.video : prev.selfRequestedVideo,
+    peers: prev.peers.map((p) =>
+      sameUserId(p.userId, req.userId)
+        ? {
+            ...p,
+            requestedAudio: req.audio,
+            requestedVideo: req.video,
+            fullName: p.fullName || req.fullName,
+          }
+        : p
+    ),
   };
 }
 

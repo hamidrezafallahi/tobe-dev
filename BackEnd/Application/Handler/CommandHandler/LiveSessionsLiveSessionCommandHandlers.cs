@@ -178,6 +178,10 @@ public class JoinLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Joi
             {
                 return ServiceResult<LiveSessionParticipantDto>.Forbidden(ex.Message);
             }
+            // Students must request AV again after leave/rejoin. Mute-all keeps
+            // HasVideo; without this reset the camera dock unlocks on RoomState.
+            if (!isSessionTeacher)
+                previous.SetMediaPermission(false, false, request.UserId);
             await db.SaveChangesAsync(cancellationToken);
             return ServiceResult<LiveSessionParticipantDto>.Ok(MapParticipant(previous, user.FullName));
         }

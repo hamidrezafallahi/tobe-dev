@@ -25,6 +25,7 @@ import {
   supportsAudioSession,
   unlockClassroomAudio,
 } from '@lib/classroomAudio';
+import { sameUserId } from "@lib/classroomMediaPermission";
 import {
   canAttemptIceRestart,
   ICE_DISCONNECT_GRACE_MS,
@@ -232,6 +233,7 @@ export function useWebRtcMesh({
   const canPublishVideoRef = useRef(false);
   const micOnRef = useRef(false);
   const camOnRef = useRef(false);
+  const boundTracksRef = useRef(new WeakSet<MediaStreamTrack>());
 
   useEffect(() => {
     selfIdRef.current = selfConnectionId;
@@ -260,6 +262,30 @@ export function useWebRtcMesh({
   useEffect(() => {
     camOnRef.current = camOn;
   }, [camOn]);
+
+  const enforceLocalTrackEnabled = useCallback((track: MediaStreamTrack) => {
+    const allow =
+      track.kind === "video"
+        ? canPublishVideoRef.current && camOnRef.current
+        : canPublishAudioRef.current && micOnRef.current;
+    if (track.enabled !== allow) {
+      track.enabled = allow;
+    }
+  }, []);
+
+  const bindLocalTrackLocks = useCallback(
+    (stream: MediaStream | null) => {
+      stream?.getTracks().forEach((track) => {
+        enforceLocalTrackEnabled(track);
+        if (boundTracksRef.current.has(track)) return;
+        boundTracksRef.current.add(track);
+        const lock = () => enforceLocalTrackEnabled(track);
+        track.addEventListener("unmute", lock);
+        track.addEventListener("mute", lock);
+      });
+    },
+    [enforceLocalTrackEnabled]
+  );
 
   const applyAudioRoute = useCallback(async (mode: AudioOutputMode) => {
     audioOutputModeRef.current = mode;
@@ -596,6 +622,7 @@ export function useWebRtcMesh({
         micOnRef.current,
         camOnRef.current
       );
+      bindLocalTrackLocks(existing);
       for (const [peerId, pc] of peersRef.current) {
         await attachLocalTracks(pc, existing);
         if (!pc.getSenders().some((s) => s.track)) {
@@ -616,10 +643,13 @@ export function useWebRtcMesh({
       const allowAudio = canPublishAudioRef.current;
       const allowVideo = canPublishVideoRef.current;
       applyTrackEnabled(stream, allowAudio, allowVideo, allowAudio, allowVideo);
+      micOnRef.current = allowAudio && hasAudio;
+      camOnRef.current = allowVideo && hasVideo;
       setMicOn(allowAudio && hasAudio);
       setCamOn(allowVideo && hasVideo);
       setLocalStream(stream);
       localStreamRef.current = stream;
+      bindLocalTrackLocks(stream);
       void applyAudioRoute(audioOutputModeRef.current);
       for (const [peerId, pc] of peersRef.current) {
         try {
@@ -704,6 +734,8 @@ export function useWebRtcMesh({
     stream.getVideoTracks().forEach((t) => {
       t.enabled = allowVideo;
     });
+    micOnRef.current = allowAudio && hasAudio;
+    camOnRef.current = allowVideo && hasVideo;
     setMicOn(allowAudio && hasAudio);
     setCamOn(allowVideo && hasVideo);
     if (!hasVideo && !simulated) {
@@ -718,6 +750,7 @@ export function useWebRtcMesh({
     }
     setLocalStream(stream);
     localStreamRef.current = stream;
+    bindLocalTrackLocks(stream);
 
     void applyAudioRoute(audioOutputModeRef.current);
 
@@ -730,7 +763,7 @@ export function useWebRtcMesh({
     }
 
     return stream;
-  }, [applyAudioRoute, sendOffer]);
+  }, [applyAudioRoute, bindLocalTrackLocks, sendOffer]);
 
   const callPeer = useCallback(
     async (peer: RoomPeer) => {
@@ -872,12 +905,16 @@ export function useWebRtcMesh({
   }, [handleSignal, selfConnectionId]);
 
   const removePeer = useCallback((connectionId: string, userId?: number) => {
-    const ids = new Set(
-      [connectionId, ...remotesRef.current
-        .filter((peer) => userId != null && peer.userId === userId)
-        .map((peer) => peer.connectionId)]
-        .filter(Boolean)
-    );
+    const ids = new Set<string>();
+    if (connectionId) ids.add(connectionId);
+    for (const peer of remotesRef.current) {
+      if (connectionId && peer.connectionId === connectionId) {
+        ids.add(peer.connectionId);
+      }
+      if (userId != null && sameUserId(peer.userId, userId)) {
+        ids.add(peer.connectionId);
+      }
+    }
     for (const id of ids) {
       removedPeerConnectionsRef.current.add(id);
       clearIceRestartTimer(id);
@@ -893,9 +930,11 @@ export function useWebRtcMesh({
       qualityPrevRef.current.delete(id);
     }
     setRemotes((prev) =>
-      prev.filter(
-        (p) => !ids.has(p.connectionId) && (userId == null || p.userId !== userId)
-      )
+      prev.filter((p) => {
+        if (ids.has(p.connectionId)) return false;
+        if (userId != null && sameUserId(p.userId, userId)) return false;
+        return true;
+      })
     );
   }, [clearIceRestartTimer]);
 
@@ -988,6 +1027,7 @@ export function useWebRtcMesh({
         micOnRef.current,
         camOnRef.current
       );
+      bindLocalTrackLocks(localStreamRef.current);
       for (const pc of peersRef.current.values()) {
         const peerId = [...peersRef.current.entries()].find(([, peer]) => peer === pc)?.[0];
         const hadAudioTrack = Boolean(findSenderForKind(pc, "audio")?.track);
@@ -999,7 +1039,7 @@ export function useWebRtcMesh({
         });
       }
     },
-    [sendOffer]
+    [bindLocalTrackLocks, sendOffer]
   );
 
   const toggleMic = useCallback(() => {

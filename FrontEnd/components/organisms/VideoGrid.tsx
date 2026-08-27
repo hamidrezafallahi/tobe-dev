@@ -13,6 +13,7 @@ import {
 } from "@lib/classroomAudio";
 import { supportsMediaSinkId } from "@lib/audioOutputRoute";
 import type { AudioOutputMode } from "@lib/audioOutputRoute";
+import { flagForUser } from "@lib/classroomMediaPermission";
 
 type GridParticipant = {
   key: string;
@@ -163,7 +164,9 @@ function VideoTile({
       } ${
         selected
           ? "ring-2 ring-teal-400"
-          : "ring-white/10 hover:ring-white/30"
+          : requestedAv && canModerate && !isLocal
+            ? "ring-2 ring-sky-400"
+            : "ring-white/10 hover:ring-white/30"
       }`}
     >
       <video
@@ -224,11 +227,16 @@ function VideoTile({
           </button>
         ) : null}
         {requestedAv && canModerate && !isLocal ? (
-          <span className="rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow">
-            درخواست
+          <span className="animate-pulse rounded-full bg-sky-500 px-2 py-0.5 text-[10px] font-semibold text-slate-950 shadow">
+            درخواست صدا/تصویر
           </span>
         ) : null}
       </div>
+      {requestedAv && canModerate && !isLocal ? (
+        <div className="absolute inset-x-0 bottom-8 z-20 animate-pulse bg-sky-500 px-2 py-1 text-center text-[11px] font-semibold text-slate-950">
+          این دانشجو اجازه صدا و تصویر می‌خواهد
+        </div>
+      ) : null}
       <PeerAvControls
         compact={compact}
         isLocal={isLocal}
@@ -334,10 +342,8 @@ export default function VideoGrid({
       hasAudio: localMicOn,
       hasVideo: localCamOn,
       handRaised: localHandRaised,
-      requestedAv: Boolean(
-        Number.isFinite(selfId) && requestedByUserId?.[selfId]
-      ),
-      grantedAv: true,
+      requestedAv: flagForUser(requestedByUserId, selfId),
+      grantedAv: flagForUser(grantedByUserId, selfId),
     };
     const others = remotes.map((r) => ({
       key: r.connectionId,
@@ -351,9 +357,9 @@ export default function VideoGrid({
       hasAudio: Boolean(audioByUserId?.[r.userId] ?? r.audioEnabled),
       hasVideo: Boolean(videoByUserId?.[r.userId] ?? r.videoEnabled),
       linkState: r.linkState,
-      handRaised: Boolean(handRaisedByUserId?.[r.userId]),
-      requestedAv: Boolean(requestedByUserId?.[r.userId]),
-      grantedAv: Boolean(grantedByUserId?.[r.userId]),
+      handRaised: flagForUser(handRaisedByUserId, r.userId),
+      requestedAv: flagForUser(requestedByUserId, r.userId),
+      grantedAv: flagForUser(grantedByUserId, r.userId),
     }));
     return [local, ...others];
   }, [
