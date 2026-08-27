@@ -663,6 +663,9 @@ public class ClassroomHub(
         if (!result.IsSuccess)
             throw new HubException(result.Error ?? "Kick failed.");
 
+        var kickedPayload = new { userId, kicked = true };
+        await Clients.User(userId.ToString()).SendAsync("Kicked", kickedPayload);
+
         var targets = Connections
             .Where(kv => kv.Value.RoomCode == conn.RoomCode && kv.Value.UserId == userId)
             .Select(kv => kv.Key)
@@ -671,7 +674,8 @@ public class ClassroomHub(
         foreach (var connectionId in targets)
         {
             Connections.TryRemove(connectionId, out var removed);
-            await Clients.Client(connectionId).SendAsync("Kicked", new { userId, connectionId });
+            await Clients.Client(connectionId).SendAsync("Kicked", new { userId, connectionId, kicked = true });
+            await Clients.Client(connectionId).SendAsync("UserLeft", new { userId, connectionId, kicked = true });
             if (removed is not null)
             {
                 await Groups.RemoveFromGroupAsync(connectionId, GroupName(removed.RoomCode));

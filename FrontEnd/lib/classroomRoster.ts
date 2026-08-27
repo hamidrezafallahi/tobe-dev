@@ -43,6 +43,7 @@ export function patchRemotesFromRoster<T extends RosterRemote>(
 export function readUserLeftPayload(payload: unknown): {
   userId: number;
   connectionId: string;
+  kicked: boolean;
 } {
   const record =
     payload && typeof payload === "object"
@@ -52,6 +53,7 @@ export function readUserLeftPayload(payload: unknown): {
   return {
     userId: Number.isFinite(userId) && userId > 0 ? userId : 0,
     connectionId: String(record.connectionId ?? record.ConnectionId ?? "").trim(),
+    kicked: record.kicked === true || record.Kicked === true,
   };
 }
 

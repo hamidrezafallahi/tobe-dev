@@ -18,6 +18,7 @@ import {
 } from "@lib/classroomMediaPermission";
 import { mapClassroomJoinError } from "@lib/roomCapacity";
 import { peerSurvivesLeave, readUserLeftPayload } from "@lib/classroomRoster";
+import { markClassroomKicked, wasClassroomKicked } from "@lib/classroomKick";
 
 export type ConnectionStatus =
   | "disconnected"
@@ -145,6 +146,7 @@ export function useClassroomHub({
   const connectionRef = useRef<HubConnection | null>(null);
   const kickedRef = useRef(false);
   const departedUsersRef = useRef(new Set<number>());
+  const selfUserIdRef = useRef(0);
 
   const onSignalRef = useRef(onSignal);
   const onPeerJoinedRef = useRef(onPeerJoined);
@@ -182,6 +184,11 @@ export function useClassroomHub({
 
   useEffect(() => {
     if (!enabled || !sessionId) return;
+    if (wasClassroomKicked(sessionId)) {
+      kickedRef.current = true;
+      onKickedRef.current?.();
+      return;
+    }
     kickedRef.current = false;
     departedUsersRef.current.clear();
     const numericId = Number(sessionId);
@@ -369,6 +376,19 @@ export function useClassroomHub({
         "UserLeft",
         (payload: Record<string, unknown>) => {
           const left = readUserLeftPayload(payload);
+          if (
+            left.kicked &&
+            sameUserId(left.userId, selfUserIdRef.current)
+          ) {
+            leaveBecauseKicked(
+              connection,
+              sessionId,
+              kickedRef,
+              onKickedRef,
+              setStatus
+            );
+            return;
+          }
           if (left.userId > 0) {
             departedUsersRef.current.add(left.userId);
             setRoomState((prev) => {
@@ -414,6 +434,7 @@ export function useClassroomHub({
 
       connection.on("RoomState", (state: RoomState) => {
         const normalized = normalizeRoomState(state);
+        selfUserIdRef.current = normalized.selfUserId;
         normalized.peers = normalized.peers.filter(
           (peer) =>
             ![...departedUsersRef.current].some((id) =>
@@ -570,11 +591,14 @@ export function useClassroomHub({
         }
       );
 
-      connection.on("Kicked", (_payload: { userId?: number; connectionId?: string }) => {
-        kickedRef.current = true;
-        setStatus("disconnected");
-        void connection?.stop();
-        onKickedRef.current?.();
+      connection.on("Kicked", () => {
+        leaveBecauseKicked(
+          connection,
+          sessionId,
+          kickedRef,
+          onKickedRef,
+          setStatus
+        );
       });
 
       connection.on("JoinDenied", () => {
@@ -671,9 +695,13 @@ export function useClassroomHub({
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           if (/removed from this session|removed/i.test(message)) {
-            kickedRef.current = true;
-            setStatus("disconnected");
-            onKickedRef.current?.();
+            leaveBecauseKicked(
+              connection,
+              sessionId,
+              kickedRef,
+              onKickedRef,
+              setStatus
+            );
             return;
           }
           console.warn("rejoin failed", err);
@@ -957,6 +985,22 @@ export function useClassroomHub({
     stopRecording,
     leaveRoom,
   };
+}
+
+function leaveBecauseKicked(
+  connection: HubConnection | null,
+  sessionId: string,
+  kickedRef: { current: boolean },
+  onKickedRef: { current?: () => void },
+  setStatus: (status: ConnectionStatus) => void
+) {
+  if (!kickedRef.current) {
+    kickedRef.current = true;
+    markClassroomKicked(sessionId);
+    setStatus("disconnected");
+    void connection?.stop();
+  }
+  onKickedRef.current?.();
 }
 
 function removeAvRequest(

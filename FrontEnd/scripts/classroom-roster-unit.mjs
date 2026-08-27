@@ -33,6 +33,7 @@ function readUserLeftPayload(payload) {
   return {
     userId: Number.isFinite(userId) && userId > 0 ? userId : 0,
     connectionId: String(record.connectionId ?? record.ConnectionId ?? "").trim(),
+    kicked: record.kicked === true || record.Kicked === true,
   };
 }
 
@@ -74,6 +75,11 @@ assert(patched.length === 1, "patch must not duplicate");
 const left = readUserLeftPayload({ UserId: "9", ConnectionId: "abc" });
 assert(left.userId === 9, "UserLeft PascalCase userId");
 assert(left.connectionId === "abc", "UserLeft PascalCase connectionId");
+assert(left.kicked === false, "UserLeft without kicked stays false");
+assert(
+  readUserLeftPayload({ userId: 9, kicked: true }).kicked === true,
+  "kick UserLeft must set kicked"
+);
 assert(
   !peerSurvivesLeave({ connectionId: "", userId: 9, fullName: "Ali" }, 9, "abc"),
   "empty-connectionId stub must drop on UserLeft by userId"

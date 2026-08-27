@@ -17,6 +17,7 @@ import {
   useClassroomHub,
 } from "@hooks/useClassroomHub";
 import { isClassroomModerator } from "@lib/classroomModerator";
+import { leaveClassroomAfterKick } from "@lib/classroomKick";
 import {
   sameUserId,
   studentCanPublish,
@@ -207,7 +208,7 @@ export default function ClassroomShell({ sessionId }: { sessionId: string }) {
     onMediaPermissionChanged,
     onKicked: () => {
       webrtc.stopAll();
-      router.push("/dashboard");
+      leaveClassroomAfterKick();
     },
     onJoinDenied: () => {
       webrtc.stopAll();
