@@ -14,6 +14,33 @@ import {
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
+const REQUEST_HEADERS = [
+  "content-type",
+  "accept",
+  "range",
+  "if-range",
+] as const;
+
+const RESPONSE_HEADERS = [
+  "content-type",
+  "content-disposition",
+  "content-length",
+  "content-range",
+  "accept-ranges",
+  "etag",
+  "last-modified",
+  "cache-control",
+] as const;
+
+function copyHeaders(source: Headers, names: readonly string[]) {
+  const headers = new Headers();
+  for (const name of names) {
+    const value = source.get(name);
+    if (value) headers.set(name, value);
+  }
+  return headers;
+}
+
 type RouteContext = {
   params: Promise<{ path: string[] }>;
 };
@@ -52,11 +79,7 @@ async function proxyToBackend(req: NextRequest, pathParts: string[]) {
   let accessToken = cookieStore.get(ACCESS_COOKIE)?.value;
   const refreshToken = cookieStore.get(REFRESH_COOKIE)?.value;
 
-  const headers = new Headers();
-  const contentType = req.headers.get("content-type");
-  if (contentType) headers.set("content-type", contentType);
-  const accept = req.headers.get("accept");
-  if (accept) headers.set("accept", accept);
+  const headers = copyHeaders(req.headers, REQUEST_HEADERS);
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
 
   const method = req.method.toUpperCase();
@@ -82,16 +105,9 @@ async function proxyToBackend(req: NextRequest, pathParts: string[]) {
         cache: "no-store",
       });
 
-      const responseHeaders = new Headers();
-      const upstreamType = upstream.headers.get("content-type");
-      if (upstreamType) responseHeaders.set("content-type", upstreamType);
-      const contentDisposition = upstream.headers.get("content-disposition");
-      if (contentDisposition)
-        responseHeaders.set("content-disposition", contentDisposition);
-
       const res = new NextResponse(upstream.body, {
         status: upstream.status,
-        headers: responseHeaders,
+        headers: copyHeaders(upstream.headers, RESPONSE_HEADERS),
       });
       res.cookies.set(ACCESS_COOKIE, refreshed.accessToken, accessCookieOptions);
       if (refreshed.refreshToken) {
@@ -106,16 +122,9 @@ async function proxyToBackend(req: NextRequest, pathParts: string[]) {
     }
   }
 
-  const responseHeaders = new Headers();
-  const upstreamType = upstream.headers.get("content-type");
-  if (upstreamType) responseHeaders.set("content-type", upstreamType);
-  const contentDisposition = upstream.headers.get("content-disposition");
-  if (contentDisposition)
-    responseHeaders.set("content-disposition", contentDisposition);
-
   return new NextResponse(upstream.body, {
     status: upstream.status,
-    headers: responseHeaders,
+    headers: copyHeaders(upstream.headers, RESPONSE_HEADERS),
   });
 }
 
@@ -138,6 +147,7 @@ async function handle(req: NextRequest, context: RouteContext) {
 }
 
 export const GET = handle;
+export const HEAD = handle;
 export const POST = handle;
 export const PUT = handle;
 export const PATCH = handle;
