@@ -17,6 +17,11 @@ public sealed class LiveSessionRepository(AppDbContext context) : Repository<Liv
 public sealed class LiveSessionParticipantRepository(AppDbContext context) : Repository<LiveSessionParticipant>(context), ILiveSessionParticipantRepository { }
 public sealed class LibraryItemRepository(AppDbContext context) : Repository<LibraryItem>(context), ILibraryItemRepository { }
 public sealed class GrammarLessonRepository(AppDbContext context) : Repository<GrammarLesson>(context), IGrammarLessonRepository { }
+public sealed class TeacherProfileRepository(AppDbContext context) : Repository<TeacherProfile>(context), ITeacherProfileRepository { }
+public sealed class TeacherProfileLanguageRepository(AppDbContext context) : Repository<TeacherProfileLanguage>(context), ITeacherProfileLanguageRepository { }
+public sealed class CoursePublicProfileRepository(AppDbContext context) : Repository<CoursePublicProfile>(context), ICoursePublicProfileRepository { }
+public sealed class ReviewRepository(AppDbContext context) : Repository<Review>(context), IReviewRepository { }
+public sealed class PlacementRequestRepository(AppDbContext context) : Repository<PlacementRequest>(context), IPlacementRequestRepository { }
 public sealed class ChatMessageRepository(AppDbContext context) : Repository<ChatMessage>(context), IChatMessageRepository { }
 public sealed class ClassMaterialRepository(AppDbContext context) : Repository<ClassMaterial>(context), IClassMaterialRepository { }
 public sealed class ClassModuleRepository(AppDbContext context) : Repository<ClassModule>(context), IClassModuleRepository { }

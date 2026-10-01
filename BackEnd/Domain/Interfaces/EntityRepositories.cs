@@ -15,6 +15,11 @@ public interface ILiveSessionRepository : IRepository<LiveSession> { }
 public interface ILiveSessionParticipantRepository : IRepository<LiveSessionParticipant> { }
 public interface ILibraryItemRepository : IRepository<LibraryItem> { }
 public interface IGrammarLessonRepository : IRepository<GrammarLesson> { }
+public interface ITeacherProfileRepository : IRepository<TeacherProfile> { }
+public interface ITeacherProfileLanguageRepository : IRepository<TeacherProfileLanguage> { }
+public interface ICoursePublicProfileRepository : IRepository<CoursePublicProfile> { }
+public interface IReviewRepository : IRepository<Review> { }
+public interface IPlacementRequestRepository : IRepository<PlacementRequest> { }
 public interface IChatMessageRepository : IRepository<ChatMessage> { }
 public interface IClassMaterialRepository : IRepository<ClassMaterial> { }
 public interface IClassModuleRepository : IRepository<ClassModule> { }

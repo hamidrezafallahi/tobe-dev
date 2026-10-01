@@ -15,6 +15,16 @@ export function markClassroomKicked(sessionId: string): void {
   }
 }
 
+/** True when this tab was removed from the session earlier (survives reloads until the tab closes). */
+export function wasClassroomKicked(sessionId: string): boolean {
+  if (typeof sessionStorage === "undefined") return false;
+  try {
+    return sessionStorage.getItem(classroomKickStorageKey(sessionId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function clearAllClassroomKickedFlags(): void {
   if (typeof sessionStorage === "undefined") return;
   try {

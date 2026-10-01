@@ -23,11 +23,19 @@ export default function NavBar() {
 
   const publicLinks = [
     { href: "/", label: t("nav.home") },
+    { href: "/courses", label: t("nav.courses") },
+    { href: "/teachers", label: t("nav.teachers") },
+    { href: "/placement-request", label: t("nav.placementRequest") },
     { href: "/schedule", label: t("nav.schedule") },
     { href: "/grammar", label: t("nav.grammar") },
     { href: "/library", label: t("nav.library") },
+    { href: "/about", label: t("nav.about") },
     { href: "/verify", label: t("nav.verify") },
   ];
+
+  function isActive(href: string) {
+    return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  }
 
   useEffect(() => {
     setMenuOpen(false);
@@ -41,7 +49,7 @@ export default function NavBar() {
 
   function linkClass(active: boolean) {
     return cn(
-      "rounded-lg px-3 py-2 text-sm transition",
+      "whitespace-nowrap rounded-lg px-2.5 py-2 text-sm transition",
       active
         ? "bg-[var(--color-teal-soft)] text-[var(--color-teal-dark)]"
         : "text-[var(--color-ink-muted)] hover:bg-black/5 hover:text-[var(--color-ink)]"
@@ -59,14 +67,14 @@ export default function NavBar() {
         </Link>
 
         <nav
-          className="hidden items-center gap-1 md:flex"
+          className="hidden items-center gap-0.5 xl:flex"
           aria-label={t("a11y.mainNav")}
         >
           {publicLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className={linkClass(pathname === link.href)}
+              className={linkClass(isActive(link.href))}
             >
               {link.label}
             </Link>
@@ -87,7 +95,7 @@ export default function NavBar() {
             {isAuthenticated ? (
               <>
                 <NotificationBell />
-                <span className="hidden text-sm text-[var(--color-ink-muted)] md:inline">
+                <span className="hidden max-w-[10rem] truncate text-sm text-[var(--color-ink-muted)] md:inline">
                   {user?.fullName || role}
                   {hasStaffAccess(role) ? ` · ${t("nav.management")}` : ""}
                 </span>
@@ -110,7 +118,7 @@ export default function NavBar() {
             type="button"
             variant="outline"
             size="sm"
-            className="md:hidden"
+            className="xl:hidden"
             aria-expanded={menuOpen}
             aria-controls="mobile-nav"
             onClick={() => setMenuOpen((v) => !v)}
@@ -123,14 +131,14 @@ export default function NavBar() {
       {menuOpen ? (
         <div
           id="mobile-nav"
-          className="border-t border-[var(--color-border)] bg-white px-4 py-3 md:hidden"
+          className="border-t border-[var(--color-border)] bg-white px-4 py-3 xl:hidden"
         >
           <nav className="flex flex-col gap-1" aria-label={t("a11y.mainNav")}>
             {publicLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                className={linkClass(pathname === link.href)}
+                className={linkClass(isActive(link.href))}
               >
                 {link.label}
               </Link>

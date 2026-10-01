@@ -54,6 +54,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<OnlinePaymentIntent> OnlinePaymentIntents => Set<OnlinePaymentIntent>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Certificate> Certificates => Set<Certificate>();
+    public DbSet<TeacherProfile> TeacherProfiles => Set<TeacherProfile>();
+    public DbSet<TeacherProfileLanguage> TeacherProfileLanguages => Set<TeacherProfileLanguage>();
+    public DbSet<CoursePublicProfile> CoursePublicProfiles => Set<CoursePublicProfile>();
+    public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<PlacementRequest> PlacementRequests => Set<PlacementRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -108,6 +113,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<OnlinePaymentIntent>(modelBuilder);
         ApplySoftDeleteFilter<AuditLog>(modelBuilder);
         ApplySoftDeleteFilter<Certificate>(modelBuilder);
+        ApplySoftDeleteFilter<TeacherProfile>(modelBuilder);
+        ApplySoftDeleteFilter<TeacherProfileLanguage>(modelBuilder);
+        ApplySoftDeleteFilter<CoursePublicProfile>(modelBuilder);
+        ApplySoftDeleteFilter<Review>(modelBuilder);
+        ApplySoftDeleteFilter<PlacementRequest>(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
     }

@@ -14,7 +14,7 @@ import { useAppSelector } from "@store/index";
 type DashLink = {
   href: string;
   label: string;
-  group?: "ops" | "money" | "teach" | "tools";
+  group?: "ops" | "money" | "teach" | "site" | "tools";
   directorOnly?: boolean;
   developerOnly?: boolean;
 };
@@ -82,6 +82,18 @@ export default function DashboardLayout({
       label: t("dashboard.questionBank"),
       group: "teach",
     },
+    {
+      href: "/dashboard/placement-requests",
+      label: t("dashboard.placementRequests"),
+      group: "site",
+    },
+    { href: "/dashboard/reviews", label: t("dashboard.reviews"), group: "site" },
+    {
+      href: "/dashboard/teacher-profiles",
+      label: t("dashboard.teacherProfiles"),
+      group: "site",
+    },
+    { href: "/dashboard/course-pages", label: t("dashboard.coursePages"), group: "site" },
     { href: "/dashboard/audit", label: t("dashboard.audit"), group: "tools", directorOnly: true },
     {
       href: "/dashboard/session-quality",
@@ -145,9 +157,11 @@ export default function DashboardLayout({
                 ? t("dashboard.groupMoney")
                 : link.group === "teach"
                   ? t("dashboard.groupTeach")
-                  : link.group === "tools"
-                    ? t("dashboard.tools")
-                    : null;
+                  : link.group === "site"
+                    ? t("dashboard.groupSite")
+                    : link.group === "tools"
+                      ? t("dashboard.tools")
+                      : null;
           return (
             <div key={link.href}>
               {showGroup && groupLabel ? (

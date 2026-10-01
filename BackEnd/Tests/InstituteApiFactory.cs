@@ -19,6 +19,8 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
 
     public FakeEmailSender EmailSender { get; } = new();
 
+    public FakeSmsSender SmsSender { get; } = new();
+
     protected virtual IReadOnlyDictionary<string, string?> ExtraConfig =>
         new Dictionary<string, string?>();
 
@@ -46,7 +48,8 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
                     || d.ServiceType == typeof(IUnitOfWork)
                     || d.ServiceType == typeof(DbContextOptions<AppDbContext>)
                     || d.ServiceType == typeof(IDbContextOptionsConfiguration<AppDbContext>)
-                    || d.ServiceType == typeof(IEmailSender))
+                    || d.ServiceType == typeof(IEmailSender)
+                    || d.ServiceType == typeof(ISmsSender))
                 .ToList();
             foreach (var d in remove)
                 services.Remove(d);
@@ -56,6 +59,8 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
             services.AddScoped<IUnitOfWork, Infrastructure.Repository.UnitOfWork>();
             services.AddSingleton(EmailSender);
             services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<FakeEmailSender>());
+            services.AddSingleton(SmsSender);
+            services.AddSingleton<ISmsSender>(sp => sp.GetRequiredService<FakeSmsSender>());
         });
     }
 

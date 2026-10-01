@@ -153,3 +153,48 @@ public enum CertificateType
     Completion = 1,
     Achievement = 2
 }
+
+/// <summary>Public site — how a teacher teaches / how a course is offered. Flags so a teacher can offer several.</summary>
+[Flags]
+public enum TeachingModes
+{
+    None = 0,
+    Online = 1,
+    Private = 2,
+    SemiPrivate = 4,
+    Group = 8
+}
+
+/// <summary>Public site — what a learner review is about.</summary>
+public enum ReviewTargetType
+{
+    Institute = 0,
+    Teacher = 1
+}
+
+/// <summary>Public site — reviews are shown only after Staff approval.</summary>
+public enum ReviewStatus
+{
+    Pending = 0,
+    Approved = 1,
+    Rejected = 2
+}
+
+/// <summary>Public placement (level assessment) request follow-up by Staff.</summary>
+public enum PlacementRequestStatus
+{
+    New = 0,
+    Contacted = 1,
+    Scheduled = 2,
+    Done = 3,
+    Cancelled = 4
+}
+
+/// <summary>Outcome of the staff SMS notification for a public request.</summary>
+public enum SmsNotifyStatus
+{
+    NotSent = 0,
+    Sent = 1,
+    Failed = 2,
+    Disabled = 3
+}

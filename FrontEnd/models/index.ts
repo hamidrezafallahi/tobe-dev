@@ -904,3 +904,228 @@ export interface TermRevenueReport {
   netTotal: number;
   byMethod: TermRevenueMethodBreakdown[];
 }
+
+// ─── Public site: courses, teachers, reviews, placement requests ────────────
+
+export const TEACHING_MODES = ["Online", "Private", "SemiPrivate", "Group"] as const;
+export type TeachingMode = (typeof TEACHING_MODES)[number];
+
+export interface RatingSummary {
+  average: number;
+  count: number;
+}
+
+export interface PublicCourseCard {
+  id: number;
+  name: string;
+  programName: string;
+  levelCode: string;
+  language: string;
+  shortDescription?: string | null;
+  imageUrl?: string | null;
+  teachingModes: TeachingMode[];
+  sessionCount?: number | null;
+  durationMinutes: number;
+  capacity: number;
+  feeAmount?: number | null;
+  feeCurrency?: string | null;
+  openClassCount: number;
+}
+
+export interface PublicCourseTeacher {
+  teacherProfileId: number;
+  fullName: string;
+  headline?: string | null;
+  photoUrl?: string | null;
+}
+
+export interface PublicCourseClass {
+  id: number;
+  title: string;
+  level: string;
+  termName: string;
+  teacherName?: string | null;
+  capacity: number;
+  seatsLeft: number;
+}
+
+export interface PublicCourseDetail {
+  id: number;
+  name: string;
+  programName: string;
+  programDescription?: string | null;
+  levelCode: string;
+  language: string;
+  shortDescription?: string | null;
+  description?: string | null;
+  highlights: string[];
+  audience?: string | null;
+  syllabusSummary?: string | null;
+  imageUrl?: string | null;
+  teachingModes: TeachingMode[];
+  sessionCount?: number | null;
+  durationMinutes: number;
+  capacity: number;
+  feeAmount?: number | null;
+  feeCurrency?: string | null;
+  teachers: PublicCourseTeacher[];
+  openClasses: PublicCourseClass[];
+}
+
+export interface CoursePublicProfileAdmin {
+  courseId: number;
+  courseName: string;
+  programName: string;
+  levelCode: string;
+  courseIsActive: boolean;
+  hasProfile: boolean;
+  language?: string | null;
+  shortDescription?: string | null;
+  description?: string | null;
+  highlights?: string | null;
+  audience?: string | null;
+  imageUrl?: string | null;
+  teachingModes: TeachingMode[];
+  isPublished: boolean;
+  sortOrder: number;
+}
+
+export interface TeacherLanguage {
+  language: string;
+  levels: string[];
+}
+
+export interface PublicTeacherCard {
+  id: number;
+  fullName: string;
+  headline?: string | null;
+  photoUrl?: string | null;
+  yearsOfExperience?: number | null;
+  teachingModes: TeachingMode[];
+  languages: TeacherLanguage[];
+  rating: RatingSummary;
+}
+
+export interface TeacherCourse {
+  courseId?: number | null;
+  name: string;
+  level: string;
+  isPublicCourse: boolean;
+}
+
+export interface PublicReview {
+  id: number;
+  authorName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface PublicTeacherDetail {
+  id: number;
+  userId: number;
+  fullName: string;
+  headline?: string | null;
+  bio?: string | null;
+  teachingStyle?: string | null;
+  photoUrl?: string | null;
+  yearsOfExperience?: number | null;
+  teachingModes: TeachingMode[];
+  languages: TeacherLanguage[];
+  courses: TeacherCourse[];
+  rating: RatingSummary;
+  reviews: PublicReview[];
+}
+
+export interface TeacherProfileAdmin {
+  userId: number;
+  fullName: string;
+  email: string;
+  userIsActive: boolean;
+  profileId?: number | null;
+  headline?: string | null;
+  bio?: string | null;
+  teachingStyle?: string | null;
+  photoUrl?: string | null;
+  yearsOfExperience?: number | null;
+  teachingModes: TeachingMode[];
+  languages: TeacherLanguage[];
+  isPublished: boolean;
+  sortOrder: number;
+}
+
+export type ReviewStatus = "Pending" | "Approved" | "Rejected";
+
+export interface InstituteReviews {
+  rating: RatingSummary;
+  reviews: PublicReview[];
+}
+
+export interface MyReview {
+  id: number;
+  targetType: "Institute" | "Teacher";
+  teacherUserId?: number | null;
+  rating: number;
+  comment: string;
+  status: ReviewStatus;
+  moderationNote?: string | null;
+  createdAt: string;
+  updatedAt?: string | null;
+}
+
+export interface ReviewEligibility {
+  canReview: boolean;
+  reason?: string | null;
+  existing?: MyReview | null;
+}
+
+export interface ReviewAdmin {
+  id: number;
+  targetType: "Institute" | "Teacher";
+  teacherUserId?: number | null;
+  teacherName?: string | null;
+  authorUserId: number;
+  authorFullName: string;
+  authorDisplayName: string;
+  rating: number;
+  comment: string;
+  status: ReviewStatus;
+  moderationNote?: string | null;
+  createdAt: string;
+  moderatedAt?: string | null;
+}
+
+export const PLACEMENT_REQUEST_STATUSES = [
+  "New",
+  "Contacted",
+  "Scheduled",
+  "Done",
+  "Cancelled",
+] as const;
+export type PlacementRequestStatus = (typeof PLACEMENT_REQUEST_STATUSES)[number];
+
+export interface PlacementRequestItem {
+  id: number;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email?: string | null;
+  age: number;
+  language: string;
+  currentLevel?: string | null;
+  preferredMode: TeachingMode | "Any";
+  preferredTime?: string | null;
+  notes?: string | null;
+  status: PlacementRequestStatus;
+  staffNote?: string | null;
+  smsStatus: "NotSent" | "Sent" | "Failed" | "Disabled";
+  smsError?: string | null;
+  createdAt: string;
+  updatedAt?: string | null;
+}
+
+export interface PlacementRequestList {
+  total: number;
+  newCount: number;
+  items: PlacementRequestItem[];
+}

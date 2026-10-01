@@ -2,12 +2,20 @@
 
 import Link from "next/link";
 
+import ReviewSection from "@components/organisms/ReviewSection";
 import PublicLayout from "@components/templates/PublicLayout";
 import { siteName } from "@lib/api";
 import { useI18n } from "@lib/i18n/useI18n";
+import type { InstituteReviews } from "@models/index";
+import { useGetData } from "@services/apiService";
 
 export default function HomePage() {
   const { t } = useI18n();
+  const { data: reviewsData } = useGetData<InstituteReviews>({
+    url: "Reviews/institute?take=6",
+    id: "institute-reviews-home",
+  });
+  const instituteReviews = reviewsData?.isSuccess ? reviewsData.data : undefined;
 
   const cards = [
     { title: t("home.liveTitle"), body: t("home.liveBody") },
@@ -30,6 +38,12 @@ export default function HomePage() {
               </Link>
               <Link href="/schedule" className="hero-btn hero-btn--ghost">
                 {t("home.ctaSchedule")}
+              </Link>
+              <Link href="/placement-request" className="hero-btn hero-btn--ghost">
+                {t("home.ctaPlacement")}
+              </Link>
+              <Link href="/courses" className="hero-btn hero-btn--ghost">
+                {t("home.ctaCourses")}
               </Link>
               <Link href="/verify" className="hero-btn hero-btn--ghost">
                 {t("home.ctaVerify")}
@@ -62,6 +76,22 @@ export default function HomePage() {
           </article>
         ))}
       </section>
+
+      {instituteReviews && instituteReviews.reviews.length > 0 ? (
+        <div className="mx-auto max-w-6xl px-4 pb-6">
+          <ReviewSection
+            title={t("site.instituteReviewsTitle")}
+            summary={instituteReviews.rating}
+            reviews={instituteReviews.reviews}
+            showForm={false}
+          />
+          <p className="mt-4 text-sm">
+            <Link href="/about" className="font-medium text-[var(--color-teal-dark)] hover:underline">
+              {t("nav.about")}
+            </Link>
+          </p>
+        </div>
+      ) : null}
     </PublicLayout>
   );
 }

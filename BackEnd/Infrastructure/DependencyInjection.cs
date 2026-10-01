@@ -38,6 +38,11 @@ public static class DependencyInjection
         services.AddScoped<ILiveSessionParticipantRepository, LiveSessionParticipantRepository>();
         services.AddScoped<ILibraryItemRepository, LibraryItemRepository>();
         services.AddScoped<IGrammarLessonRepository, GrammarLessonRepository>();
+        services.AddScoped<ITeacherProfileRepository, TeacherProfileRepository>();
+        services.AddScoped<ITeacherProfileLanguageRepository, TeacherProfileLanguageRepository>();
+        services.AddScoped<ICoursePublicProfileRepository, CoursePublicProfileRepository>();
+        services.AddScoped<IReviewRepository, ReviewRepository>();
+        services.AddScoped<IPlacementRequestRepository, PlacementRequestRepository>();
         services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
         services.AddScoped<IClassMaterialRepository, ClassMaterialRepository>();
         services.AddScoped<IClassModuleRepository, ClassModuleRepository>();
@@ -87,6 +92,11 @@ public static class DependencyInjection
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
         services.Configure<RateLimitingOptions>(configuration.GetSection(RateLimitingOptions.SectionName));
         services.Configure<InstituteOptions>(configuration.GetSection(InstituteOptions.SectionName));
+        services.Configure<SmsOptions>(configuration.GetSection(SmsOptions.SectionName));
+        if (configuration.GetValue<bool>($"{SmsOptions.SectionName}:Enabled"))
+            services.AddHttpClient<ISmsSender, KavenegarSmsSender>();
+        else
+            services.AddScoped<ISmsSender, NullSmsSender>();
         var smtpEnabled = configuration.GetValue<bool>($"{SmtpOptions.SectionName}:Enabled");
         if (smtpEnabled)
             services.AddScoped<IEmailSender, SmtpEmailSender>();

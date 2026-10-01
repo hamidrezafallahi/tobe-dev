@@ -10,7 +10,18 @@ const BASE = process.env.BASE_URL || "http://localhost:3000";
 const EMAIL = process.env.EMAIL || "developer@institute.local";
 const PASS = process.env.PASS || "ChangeMe!123";
 
-const PUBLIC = ["/", "/login", "/schedule", "/grammar", "/library", "/verify"];
+const PUBLIC = [
+  "/",
+  "/login",
+  "/schedule",
+  "/grammar",
+  "/library",
+  "/verify",
+  "/courses",
+  "/teachers",
+  "/placement-request",
+  "/about",
+];
 const DASH = [
   "/dashboard",
   "/dashboard/classes",
@@ -32,6 +43,10 @@ const DASH = [
   "/dashboard/features",
   "/dashboard/audit",
   "/dashboard/session-quality",
+  "/dashboard/placement-requests",
+  "/dashboard/reviews",
+  "/dashboard/teacher-profiles",
+  "/dashboard/course-pages",
 ];
 
 async function overflowDelta(page) {

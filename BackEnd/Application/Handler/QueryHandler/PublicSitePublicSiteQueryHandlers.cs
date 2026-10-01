@@ -1,0 +1,453 @@
+using Common;
+using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Enums;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace LanguageInstitute.Application.Features.PublicSite;
+
+// ---------------- Courses ----------------
+
+public class GetPublicCoursesQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetPublicCoursesQuery, ServiceResult<List<PublicCourseCardDto>>>
+{
+    public async Task<ServiceResult<List<PublicCourseCardDto>>> Handle(
+        GetPublicCoursesQuery request,
+        CancellationToken cancellationToken)
+    {
+        var query = db.CoursePublicProfiles
+            .AsNoTracking()
+            .Include(p => p.Course).ThenInclude(c => c.Program)
+            .Where(p => p.IsPublished && p.Course.IsActive && !p.Course.IsDeleted);
+
+        if (!string.IsNullOrWhiteSpace(request.Language))
+        {
+            var language = request.Language.Trim();
+            query = query.Where(p => p.Language == language);
+        }
+        if (!string.IsNullOrWhiteSpace(request.Level))
+        {
+            var level = request.Level.Trim();
+            query = query.Where(p => p.Course.LevelCode == level);
+        }
+
+        var profiles = await query.ToListAsync(cancellationToken);
+        var courseIds = profiles.Select(p => p.CourseId).ToList();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var openClassCounts = await db.CourseClasses
+            .Where(c => c.CourseId != null && courseIds.Contains(c.CourseId.Value)
+                && c.IsActive
+                && c.Term.Status == AcademicTermStatus.Open
+                && c.Term.EndDate >= today)
+            .GroupBy(c => c.CourseId!.Value)
+            .Select(g => new { CourseId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.CourseId, x => x.Count, cancellationToken);
+
+        var fees = await db.FeePlans
+            .Where(f => f.CourseId != null && courseIds.Contains(f.CourseId.Value) && f.ClassId == null && f.IsActive)
+            .Select(f => new { CourseId = f.CourseId!.Value, f.Amount, f.Currency, f.CreatedAt })
+            .ToListAsync(cancellationToken);
+        var latestFee = fees
+            .GroupBy(f => f.CourseId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(f => f.CreatedAt).First());
+
+        var items = profiles
+            .OrderBy(p => p.SortOrder)
+            .ThenBy(p => CefrLevels.Codes.ToList().IndexOf(p.Course.LevelCode))
+            .ThenBy(p => p.Course.Name)
+            .Select(p =>
+            {
+                latestFee.TryGetValue(p.CourseId, out var fee);
+                return new PublicCourseCardDto(
+                    p.CourseId,
+                    p.Course.Name,
+                    p.Course.Program?.Name ?? string.Empty,
+                    p.Course.LevelCode,
+                    p.Language,
+                    p.ShortDescription,
+                    p.ImageUrl,
+                    TeachingModeNames.ToNames(p.TeachingModes),
+                    p.Course.DefaultSessionCount,
+                    p.Course.DefaultDurationMinutes,
+                    p.Course.DefaultCapacity,
+                    fee?.Amount,
+                    fee?.Currency,
+                    openClassCounts.GetValueOrDefault(p.CourseId));
+            })
+            .ToList();
+
+        return ServiceResult<List<PublicCourseCardDto>>.Ok(items);
+    }
+}
+
+public class GetPublicCourseQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetPublicCourseQuery, ServiceResult<PublicCourseDetailDto>>
+{
+    public async Task<ServiceResult<PublicCourseDetailDto>> Handle(
+        GetPublicCourseQuery request,
+        CancellationToken cancellationToken)
+    {
+        var profile = await db.CoursePublicProfiles
+            .AsNoTracking()
+            .Include(p => p.Course).ThenInclude(c => c.Program)
+            .FirstOrDefaultAsync(p => p.CourseId == request.CourseId
+                && p.IsPublished && p.Course.IsActive && !p.Course.IsDeleted, cancellationToken);
+        if (profile is null)
+            return ServiceResult<PublicCourseDetailDto>.NotFound("Course not found.");
+
+        var course = profile.Course;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var classes = await db.CourseClasses
+            .AsNoTracking()
+            .Where(c => c.CourseId == course.Id
+                && c.IsActive
+                && c.Term.Status == AcademicTermStatus.Open
+                && c.Term.EndDate >= today)
+            .Select(c => new
+            {
+                c.Id,
+                c.Title,
+                c.Level,
+                TermName = c.Term.Name,
+                TermStart = c.Term.StartDate,
+                TeacherName = c.Teacher != null ? c.Teacher.FullName : null,
+                c.Capacity,
+                Active = c.Enrollments.Count(e => e.Status == EnrollmentStatus.Active)
+            })
+            .ToListAsync(cancellationToken);
+
+        var openClasses = classes
+            .OrderBy(c => c.TermStart).ThenBy(c => c.Title)
+            .Select(c => new PublicCourseClassDto(
+                c.Id, c.Title, c.Level, c.TermName, c.TeacherName, c.Capacity, Math.Max(0, c.Capacity - c.Active)))
+            .ToList();
+
+        // Teachers of this course (any term) who have a published profile.
+        var teacherUserIds = await db.CourseClasses
+            .Where(c => c.CourseId == course.Id && c.TeacherUserId != null)
+            .Select(c => c.TeacherUserId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var teachers = await db.TeacherProfiles
+            .AsNoTracking()
+            .Where(p => p.IsPublished && teacherUserIds.Contains(p.UserId) && p.User.IsActive)
+            .OrderBy(p => p.SortOrder)
+            .Select(p => new PublicCourseTeacherDto(p.Id, p.User.FullName, p.Headline, p.PhotoUrl))
+            .ToListAsync(cancellationToken);
+
+        var fee = await PublicSiteMap.LatestCourseFeeAsync(db, course.Id, cancellationToken);
+
+        return ServiceResult<PublicCourseDetailDto>.Ok(new PublicCourseDetailDto(
+            course.Id,
+            course.Name,
+            course.Program?.Name ?? string.Empty,
+            course.Program?.Description,
+            course.LevelCode,
+            profile.Language,
+            profile.ShortDescription,
+            profile.Description,
+            profile.HighlightList,
+            profile.Audience,
+            course.SyllabusSummary,
+            profile.ImageUrl,
+            TeachingModeNames.ToNames(profile.TeachingModes),
+            course.DefaultSessionCount,
+            course.DefaultDurationMinutes,
+            course.DefaultCapacity,
+            fee?.Amount,
+            fee?.Currency,
+            teachers,
+            openClasses));
+    }
+}
+
+public class GetCoursePublicProfilesAdminQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetCoursePublicProfilesAdminQuery, ServiceResult<List<CoursePublicProfileAdminDto>>>
+{
+    public async Task<ServiceResult<List<CoursePublicProfileAdminDto>>> Handle(
+        GetCoursePublicProfilesAdminQuery request,
+        CancellationToken cancellationToken)
+    {
+        var courses = await db.Courses.AsNoTracking()
+            .Include(c => c.Program)
+            .OrderBy(c => c.Program.Name).ThenBy(c => c.Name)
+            .ToListAsync(cancellationToken);
+        var profiles = await db.CoursePublicProfiles.AsNoTracking()
+            .ToDictionaryAsync(p => p.CourseId, cancellationToken);
+
+        var items = courses
+            .Select(c => PublicSiteMap.ToAdminDto(c, profiles.GetValueOrDefault(c.Id)))
+            .ToList();
+        return ServiceResult<List<CoursePublicProfileAdminDto>>.Ok(items);
+    }
+}
+
+// ---------------- Teachers ----------------
+
+public class GetPublicTeachersQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetPublicTeachersQuery, ServiceResult<List<PublicTeacherCardDto>>>
+{
+    public async Task<ServiceResult<List<PublicTeacherCardDto>>> Handle(
+        GetPublicTeachersQuery request,
+        CancellationToken cancellationToken)
+    {
+        var query = db.TeacherProfiles
+            .AsNoTracking()
+            .Include(p => p.User)
+            .Include(p => p.Languages)
+            .Where(p => p.IsPublished && p.User.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(request.Language))
+        {
+            var language = request.Language.Trim();
+            query = query.Where(p => p.Languages.Any(l => l.Language == language));
+        }
+
+        var profiles = await query.ToListAsync(cancellationToken);
+        var userIds = profiles.Select(p => p.UserId).ToList();
+        var ratings = await db.Reviews
+            .Where(r => r.TargetType == ReviewTargetType.Teacher
+                && r.Status == ReviewStatus.Approved
+                && r.TeacherUserId != null
+                && userIds.Contains(r.TeacherUserId.Value))
+            .Select(r => new { TeacherUserId = r.TeacherUserId!.Value, r.Rating })
+            .ToListAsync(cancellationToken);
+        var byTeacher = ratings.GroupBy(r => r.TeacherUserId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyCollection<int>)g.Select(x => x.Rating).ToList());
+
+        var items = profiles
+            .OrderBy(p => p.SortOrder).ThenBy(p => p.User.FullName)
+            .Select(p => new PublicTeacherCardDto(
+                p.Id,
+                p.User.FullName,
+                p.Headline,
+                p.PhotoUrl,
+                p.YearsOfExperience,
+                TeachingModeNames.ToNames(p.TeachingModes),
+                PublicSiteMap.Languages(p),
+                PublicSiteMap.Rating(byTeacher.GetValueOrDefault(p.UserId) ?? [])))
+            .ToList();
+
+        return ServiceResult<List<PublicTeacherCardDto>>.Ok(items);
+    }
+}
+
+public class GetPublicTeacherQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetPublicTeacherQuery, ServiceResult<PublicTeacherDetailDto>>
+{
+    public async Task<ServiceResult<PublicTeacherDetailDto>> Handle(
+        GetPublicTeacherQuery request,
+        CancellationToken cancellationToken)
+    {
+        var profile = await db.TeacherProfiles
+            .AsNoTracking()
+            .Include(p => p.User)
+            .Include(p => p.Languages)
+            .FirstOrDefaultAsync(p => p.Id == request.TeacherProfileId && p.IsPublished && p.User.IsActive,
+                cancellationToken);
+        if (profile is null)
+            return ServiceResult<PublicTeacherDetailDto>.NotFound("Teacher not found.");
+
+        var classes = await db.CourseClasses
+            .AsNoTracking()
+            .Where(c => c.TeacherUserId == profile.UserId && c.IsActive)
+            .Select(c => new
+            {
+                c.CourseId,
+                CourseName = c.Course != null ? c.Course.Name : null,
+                CourseLevel = c.Course != null ? c.Course.LevelCode : null,
+                c.Title,
+                c.Level
+            })
+            .ToListAsync(cancellationToken);
+
+        var courseIds = classes.Where(c => c.CourseId != null).Select(c => c.CourseId!.Value).Distinct().ToList();
+        var publicCourseIds = await db.CoursePublicProfiles
+            .Where(p => p.IsPublished && courseIds.Contains(p.CourseId) && p.Course.IsActive)
+            .Select(p => p.CourseId)
+            .ToListAsync(cancellationToken);
+
+        // One row per catalog course; classes without a course are listed by their own title.
+        var courses = classes
+            .GroupBy(c => c.CourseId is null ? $"class:{c.Title}" : $"course:{c.CourseId}")
+            .Select(g =>
+            {
+                var first = g.First();
+                return first.CourseId is null
+                    ? new TeacherCourseDto(null, first.Title, first.Level, false)
+                    : new TeacherCourseDto(
+                        first.CourseId,
+                        first.CourseName ?? first.Title,
+                        first.CourseLevel ?? first.Level,
+                        publicCourseIds.Contains(first.CourseId.Value));
+            })
+            .OrderBy(c => CefrLevels.Codes.ToList().IndexOf(c.Level))
+            .ThenBy(c => c.Name)
+            .ToList();
+
+        var reviews = await db.Reviews
+            .AsNoTracking()
+            .Where(r => r.TargetType == ReviewTargetType.Teacher
+                && r.TeacherUserId == profile.UserId
+                && r.Status == ReviewStatus.Approved)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<PublicTeacherDetailDto>.Ok(new PublicTeacherDetailDto(
+            profile.Id,
+            profile.UserId,
+            profile.User.FullName,
+            profile.Headline,
+            profile.Bio,
+            profile.TeachingStyle,
+            profile.PhotoUrl,
+            profile.YearsOfExperience,
+            TeachingModeNames.ToNames(profile.TeachingModes),
+            PublicSiteMap.Languages(profile),
+            courses,
+            PublicSiteMap.Rating(reviews.Select(r => r.Rating).ToList()),
+            reviews.Take(50).Select(PublicSiteMap.ToPublic).ToList()));
+    }
+}
+
+public class GetTeacherProfilesAdminQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetTeacherProfilesAdminQuery, ServiceResult<List<TeacherProfileAdminDto>>>
+{
+    public async Task<ServiceResult<List<TeacherProfileAdminDto>>> Handle(
+        GetTeacherProfilesAdminQuery request,
+        CancellationToken cancellationToken)
+    {
+        var teachers = await db.Users.AsNoTracking()
+            .Where(u => u.Role.Name == RoleNames.Teacher)
+            .OrderBy(u => u.FullName)
+            .ToListAsync(cancellationToken);
+        var profiles = await db.TeacherProfiles.AsNoTracking()
+            .Include(p => p.Languages)
+            .ToDictionaryAsync(p => p.UserId, cancellationToken);
+
+        var items = teachers
+            .Select(u => PublicSiteMap.ToAdminDto(u, profiles.GetValueOrDefault(u.Id)))
+            .ToList();
+        return ServiceResult<List<TeacherProfileAdminDto>>.Ok(items);
+    }
+}
+
+// ---------------- Reviews ----------------
+
+public class GetInstituteReviewsQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetInstituteReviewsQuery, ServiceResult<InstituteReviewsDto>>
+{
+    public async Task<ServiceResult<InstituteReviewsDto>> Handle(
+        GetInstituteReviewsQuery request,
+        CancellationToken cancellationToken)
+    {
+        var approved = db.Reviews.AsNoTracking()
+            .Where(r => r.TargetType == ReviewTargetType.Institute && r.Status == ReviewStatus.Approved);
+
+        var ratings = await approved.Select(r => r.Rating).ToListAsync(cancellationToken);
+        var take = Math.Clamp(request.Take, 1, 100);
+        var latest = await approved
+            .OrderByDescending(r => r.CreatedAt)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<InstituteReviewsDto>.Ok(new InstituteReviewsDto(
+            PublicSiteMap.Rating(ratings),
+            latest.Select(PublicSiteMap.ToPublic).ToList()));
+    }
+}
+
+public class GetReviewEligibilityQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetReviewEligibilityQuery, ServiceResult<ReviewEligibilityDto>>
+{
+    public async Task<ServiceResult<ReviewEligibilityDto>> Handle(
+        GetReviewEligibilityQuery request,
+        CancellationToken cancellationToken)
+    {
+        var (target, _, error) = await ReviewRules.ResolveAsync(
+            db, request.TeacherProfileId, request.CurrentUserId, cancellationToken);
+        if (error is not null || target is null)
+        {
+            if (error?.StatusCode == 404)
+                return ServiceResult<ReviewEligibilityDto>.NotFound(error.Error!);
+            return ServiceResult<ReviewEligibilityDto>.Ok(new ReviewEligibilityDto(false, error?.Error, null));
+        }
+
+        var existing = await ReviewRules.FindExistingAsync(db, target, request.CurrentUserId, cancellationToken);
+        return ServiceResult<ReviewEligibilityDto>.Ok(new ReviewEligibilityDto(
+            true, null, existing is null ? null : PublicSiteMap.ToMine(existing)));
+    }
+}
+
+public class GetReviewsAdminQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetReviewsAdminQuery, ServiceResult<List<ReviewAdminDto>>>
+{
+    public async Task<ServiceResult<List<ReviewAdminDto>>> Handle(
+        GetReviewsAdminQuery request,
+        CancellationToken cancellationToken)
+    {
+        var query = db.Reviews.AsNoTracking()
+            .Include(r => r.Author)
+            .Include(r => r.Teacher)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(request.Status))
+        {
+            if (!Enum.TryParse<ReviewStatus>(request.Status, true, out var status) || !Enum.IsDefined(status))
+                return ServiceResult<List<ReviewAdminDto>>.Failed("Unknown review status.");
+            query = query.Where(r => r.Status == status);
+        }
+
+        var items = await query
+            .OrderByDescending(r => r.CreatedAt)
+            .Take(Math.Clamp(request.Take, 1, 500))
+            .ToListAsync(cancellationToken);
+        return ServiceResult<List<ReviewAdminDto>>.Ok(items.Select(PublicSiteMap.ToAdmin).ToList());
+    }
+}
+
+// ---------------- Placement requests ----------------
+
+public class GetPlacementRequestsQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetPlacementRequestsQuery, ServiceResult<PlacementRequestListDto>>
+{
+    public async Task<ServiceResult<PlacementRequestListDto>> Handle(
+        GetPlacementRequestsQuery request,
+        CancellationToken cancellationToken)
+    {
+        var query = db.PlacementRequests.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(request.Status))
+        {
+            if (!Enum.TryParse<PlacementRequestStatus>(request.Status, true, out var status) || !Enum.IsDefined(status))
+                return ServiceResult<PlacementRequestListDto>.Failed("Unknown request status.");
+            query = query.Where(p => p.Status == status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim();
+            query = query.Where(p =>
+                p.FirstName.Contains(term)
+                || p.LastName.Contains(term)
+                || p.Phone.Contains(term)
+                || p.Language.Contains(term));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var newCount = await db.PlacementRequests.CountAsync(p => p.Status == PlacementRequestStatus.New, cancellationToken);
+        var items = await query
+            .OrderByDescending(p => p.CreatedAt)
+            .ThenByDescending(p => p.Id)
+            .Take(Math.Clamp(request.Take, 1, 500))
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<PlacementRequestListDto>.Ok(new PlacementRequestListDto(
+            total, newCount, items.Select(PublicSiteMap.ToDto).ToList()));
+    }
+}

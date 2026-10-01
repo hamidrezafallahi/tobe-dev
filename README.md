@@ -128,6 +128,24 @@ Checklist for PRODUCT §8 + Audit/Certificate/Backup/Sev-1. Automated 9-step pat
 dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter GateFTests
 ```
 
+## Public site (courses, teachers, reviews, placement requests)
+| Page | Route | Managed in dashboard |
+|------|-------|----------------------|
+| Courses (cards → detail) | `/courses`, `/courses/[id]` | `/dashboard/course-pages` (public text per catalog course; level/sessions/fee/open classes come from the catalog) |
+| Teachers (cards → detail + reviews) | `/teachers`, `/teachers/[id]` | `/dashboard/teacher-profiles` (one profile per Teacher user: languages × CEFR levels, Online/Private/SemiPrivate/Group) |
+| Placement request (تعیین سطح) | `/placement-request` | `/dashboard/placement-requests` (newest first, status + staff note) |
+| About us | `/about` (placeholder copy + institute reviews) | — |
+| Educational articles | `/grammar` (existing grammar lessons) | `/dashboard/grammar` |
+| Reviews moderation | — | `/dashboard/reviews` |
+
+- Only **published** teacher/course profiles are public. Reviews: logged-in **Student** only; a teacher review needs an enrollment in that teacher's class; public after Staff approval; editing sends it back to moderation; public name is "First L.".
+- Placement request is anonymous (`POST /api/PlacementRequests`, rate limit `RateLimiting:PublicForm*`), saved first, then an SMS (Kavenegar) goes to `Sms:PlacementNotifyNumbers` (default `09121720295`). Enable with `Sms__Enabled=true` + `Sms__ApiKey` (+ optional `Sms__Sender`). SMS failure never loses the request; status is shown in the dashboard.
+- DB: migration `20261001090000_PublicSite` (tables `TeacherProfiles`, `TeacherProfileLanguages`, `CoursePublicProfiles`, `Reviews`, `PlacementRequests`) runs on API start.
+
+```powershell
+dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter PublicSiteTests
+```
+
 ## Product docs (source of truth)
 | Doc | Purpose |
 |-----|---------|

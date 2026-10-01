@@ -51,5 +51,10 @@ public interface IUnitOfWork
     IOnlinePaymentIntentRepository OnlinePaymentIntents { get; }
     IAuditLogRepository AuditLogs { get; }
     ICertificateRepository Certificates { get; }
+    ITeacherProfileRepository TeacherProfiles { get; }
+    ITeacherProfileLanguageRepository TeacherProfileLanguages { get; }
+    ICoursePublicProfileRepository CoursePublicProfiles { get; }
+    IReviewRepository Reviews { get; }
+    IPlacementRequestRepository PlacementRequests { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

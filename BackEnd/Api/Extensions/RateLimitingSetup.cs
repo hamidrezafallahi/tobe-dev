@@ -8,6 +8,8 @@ public static class RateLimitPolicies
 {
     public const string Auth = "auth";
     public const string Upload = "upload";
+    /// <summary>Anonymous public forms (placement request) and review submit — per client IP.</summary>
+    public const string PublicForm = "public-form";
 }
 
 internal static class RateLimitingSetup
@@ -27,6 +29,8 @@ internal static class RateLimitingSetup
         var authWindow = Math.Max(1, config.GetValue("RateLimiting:AuthWindowSeconds", 60));
         var uploadLimit = Math.Max(1, config.GetValue("RateLimiting:UploadPermitLimit", 20));
         var uploadWindow = Math.Max(1, config.GetValue("RateLimiting:UploadWindowSeconds", 60));
+        var publicFormLimit = Math.Max(1, config.GetValue("RateLimiting:PublicFormPermitLimit", 5));
+        var publicFormWindow = Math.Max(1, config.GetValue("RateLimiting:PublicFormWindowSeconds", 600));
 
         services.AddRateLimiter(options =>
         {
@@ -52,6 +56,17 @@ internal static class RateLimitingSetup
                         PermitLimit = authLimit,
                         QueueLimit = 0,
                         Window = TimeSpan.FromSeconds(authWindow)
+                    }));
+
+            options.AddPolicy(RateLimitPolicies.PublicForm, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: "pf:" + ClientIp.PartitionKey(httpContext),
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        AutoReplenishment = true,
+                        PermitLimit = publicFormLimit,
+                        QueueLimit = 0,
+                        Window = TimeSpan.FromSeconds(publicFormWindow)
                     }));
 
             options.AddPolicy(RateLimitPolicies.Upload, httpContext =>
