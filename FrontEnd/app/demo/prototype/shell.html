@@ -1,0 +1,128 @@
+<title>tobe Redesign Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Vazirmatn:wght@300..900&display=swap">
+<link rel="stylesheet" href="screens.css">
+<style>
+/* Viewer layout: header toolbar · page index (left) · dotted canvas stage with device frames · notes rail (right). */
+:root{
+  --v-bg:#F3F4F2; --v-panel:#FFFFFF; --v-fg:#16201F; --v-muted:#5E6967; --v-line:#DFE3E1;
+  --v-accent:#0E7A70; --v-accent-soft:#E1F1EE; --v-canvas:#E9ECEA; --v-dot:#C9CFCC;
+  --v-bezel:#1C2422; --v-bezel-2:#2B3532; --v-shadow:0 30px 60px -20px rgba(20,30,28,.35);
+  --v-sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif; --v-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --v-bg:#111615; --v-panel:#171D1C; --v-fg:#E5ECEA; --v-muted:#9AA6A3; --v-line:#28312F;
+  --v-accent:#4CC2B4; --v-accent-soft:#16312E; --v-canvas:#0C100F; --v-dot:#232B29;
+  --v-bezel:#000000; --v-bezel-2:#1A201F; --v-shadow:0 30px 60px -20px rgba(0,0,0,.7); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --v-bg:#111615; --v-panel:#171D1C; --v-fg:#E5ECEA; --v-muted:#9AA6A3; --v-line:#28312F;
+  --v-accent:#4CC2B4; --v-accent-soft:#16312E; --v-canvas:#0C100F; --v-dot:#232B29;
+  --v-bezel:#000000; --v-bezel-2:#1A201F; --v-shadow:0 30px 60px -20px rgba(0,0,0,.7); color-scheme:dark}
+html,body{height:100%}
+body{background:var(--v-bg);color:var(--v-fg);font-family:var(--v-sans);font-size:14px;margin:0}
+.vw{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.vh{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--v-line);background:var(--v-panel);flex-wrap:wrap}
+.vbrand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.vbrand b{font-family:"Literata",Georgia,serif;font-style:italic;font-size:19px;font-weight:600}
+.vbrand span{color:var(--v-muted);font-weight:500;font-size:13px}
+.vcur{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.vcur .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vcur .p{font-family:var(--v-mono);font-size:12px;color:var(--v-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vseg{display:inline-flex;background:var(--v-bg);border:1px solid var(--v-line);border-radius:9px;padding:2px}
+.vseg button,.vbtn{font:inherit;font-size:13px;font-weight:500;color:var(--v-muted);background:none;border:0;border-radius:7px;height:30px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.vseg button[aria-pressed="true"]{background:var(--v-panel);color:var(--v-fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.vbtn{border:1px solid var(--v-line);background:var(--v-panel);color:var(--v-fg)}
+.vbtn[aria-pressed="true"]{background:var(--v-accent-soft);border-color:var(--v-accent);color:var(--v-fg)}
+.vbtn:disabled{opacity:.4;cursor:default}
+.vseg button:focus-visible,.vbtn:focus-visible,.vidx a:focus-visible,.vsearch:focus-visible{outline:2px solid var(--v-accent);outline-offset:2px}
+.vh svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.vb{display:grid;grid-template-columns:272px minmax(0,1fr) auto;min-height:0}
+.vidx{border-right:1px solid var(--v-line);background:var(--v-panel);overflow:auto;padding:12px 10px 24px;min-height:0}
+.vsearch{width:100%;box-sizing:border-box;height:34px;border:1px solid var(--v-line);background:var(--v-bg);color:var(--v-fg);border-radius:8px;padding:0 10px;font:inherit;font-size:13px;margin-bottom:6px}
+.vidx h3{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--v-muted);margin:16px 8px 6px}
+.vidx a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:7px 8px;border-radius:7px;color:var(--v-fg);text-decoration:none}
+.vidx a:hover{background:var(--v-bg)}
+.vidx a[aria-current="page"]{background:var(--v-accent-soft)}
+.vidx a .en{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vidx a .fa{font-family:"Vazirmatn",Tahoma,sans-serif;font-size:12px;color:var(--v-muted);direction:rtl;text-align:right}
+.vidx a .pa{grid-column:1/-1;font-family:var(--v-mono);font-size:10.5px;color:var(--v-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vstage{position:relative;overflow:auto;min-height:0;background:radial-gradient(var(--v-dot) 1px,transparent 1.2px) 0 0/18px 18px,var(--v-canvas)}
+.vframes{display:flex;gap:40px;align-items:flex-start;justify-content:center;padding:28px 24px 40px;min-width:min-content;box-sizing:border-box}
+.vstage.zoom100 .vframes{justify-content:flex-start}
+.dev{margin:0;display:flex;flex-direction:column;gap:10px;align-items:center;flex:none}
+.dev figcaption{font-size:12px;color:var(--v-muted);display:flex;gap:8px;align-items:center}
+.dev figcaption b{color:var(--v-fg);font-weight:600}
+.dev-box{position:relative;flex:none}
+.dev-scale{position:absolute;top:0;left:0;transform-origin:0 0}
+.dev-body{background:var(--v-bezel);box-shadow:var(--v-shadow);display:flex;flex-direction:column;overflow:hidden}
+.dev-desktop .dev-body{border-radius:12px;padding:0 0 0}
+.dev-desktop .dev-url{height:40px;display:flex;align-items:center;gap:14px;padding:0 16px;background:var(--v-bezel-2)}
+.dev-url i{display:inline-block;width:11px;height:11px;border-radius:50%;background:#59605E;margin-right:6px}
+.dev-url span{flex:1;max-width:560px;margin:0 auto;height:26px;border-radius:7px;background:rgba(255,255,255,.08);color:#C8D0CE;font-family:var(--v-mono);font-size:12.5px;display:flex;align-items:center;padding:0 12px}
+.dev-tablet .dev-body{border-radius:38px;padding:16px}
+.dev-mobile .dev-body{border-radius:52px;padding:12px}
+.dev-tablet .scr-host{border-radius:24px}
+.dev-mobile .scr-host{border-radius:42px}
+.scr-host{overflow:hidden;position:relative;background:#fff}
+.vnotes{width:300px;border-left:1px solid var(--v-line);background:var(--v-panel);overflow:auto;padding:18px 18px 28px;box-sizing:border-box;min-height:0}
+.vnotes[hidden]{display:none}
+.vnotes h2{font-size:15px;margin:0 0 4px}
+.vnotes .fa{font-family:"Vazirmatn",Tahoma,sans-serif;direction:rtl;color:var(--v-muted);font-size:13px;margin:0 0 12px}
+.vnotes h4{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--v-muted);margin:18px 0 6px}
+.vnotes p,.vnotes li{line-height:1.6;font-size:13px}
+.vnotes ul{padding-left:18px;margin:0}
+.vnotes .new li::marker{color:var(--v-accent)}
+.vtip{font-size:12px;color:var(--v-muted);border-top:1px solid var(--v-line);margin-top:18px;padding-top:12px;line-height:1.6}
+.vdoc{max-width:1120px;margin:0 auto;padding:32px 24px 64px;box-sizing:border-box}
+.vmenu{display:none}
+@media (max-width:1100px){.vnotes{position:absolute;right:0;top:0;bottom:0;z-index:5;box-shadow:-20px 0 40px rgba(0,0,0,.15)} .vb{position:relative}}
+@media (max-width:860px){
+  .vb{grid-template-columns:minmax(0,1fr)}
+  .vidx{position:absolute;left:0;top:0;bottom:0;width:280px;z-index:6;box-shadow:20px 0 40px rgba(0,0,0,.18)}
+  .vidx:not(.open){display:none}
+  .vmenu{display:inline-flex}
+  .vbrand span{display:none}
+  .vcur{order:5;flex-basis:100%}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="vw">
+  <header class="vh">
+    <button class="vbtn vmenu" id="vMenu" type="button" aria-label="Show page list"><svg viewBox="0 0 24 24"><path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/></svg></button>
+    <div class="vbrand"><b>tobe</b><span>Redesign · wireframes &amp; prototype</span></div>
+    <div class="vcur"><button class="vbtn" id="vPrev" type="button" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button><button class="vbtn" id="vNext" type="button" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg></button><span class="t" id="vTitle"></span><span class="p" id="vPath"></span></div>
+    <div class="vctl">
+      <div class="vseg" role="group" aria-label="Device" id="vDev">
+        <button type="button" data-dev="desktop"><svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8 20.5h8M12 16.5v4"/></svg>Desktop</button>
+        <button type="button" data-dev="tablet"><svg viewBox="0 0 24 24"><rect x="4.5" y="2.5" width="15" height="19" rx="2"/><path d="M11 18.5h2"/></svg>Tablet</button>
+        <button type="button" data-dev="mobile"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>Mobile</button>
+        <button type="button" data-dev="all">All 3</button>
+      </div>
+      <button class="vbtn" id="vRot" type="button" aria-label="Rotate tablet"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5"/><path d="M20 3.5v5h-5"/></svg>Rotate</button>
+      <div class="vseg" role="group" aria-label="Fidelity" id="vMode">
+        <button type="button" data-mode="proto">Prototype</button>
+        <button type="button" data-mode="wf">Wireframe</button>
+      </div>
+      <div class="vseg" role="group" aria-label="Zoom" id="vZoom">
+        <button type="button" data-zoom="fit">Fit</button>
+        <button type="button" data-zoom="100">100%</button>
+      </div>
+      <button class="vbtn" id="vNotes" type="button">UX notes</button>
+    </div>
+  </header>
+  <div class="vb">
+    <nav class="vidx" id="vIdx" aria-label="Pages"></nav>
+    <div class="vstage" id="vStage"></div>
+    <aside class="vnotes" id="vNotesPane" hidden></aside>
+  </div>
+</div>
+
+<script src="core.js"></script>
+<script src="p-public.js"></script>
+<script src="p-class.js"></script>
+<script src="p-learn.js"></script>
+<script src="p-staff.js"></script>
+<script>boot();</script>
