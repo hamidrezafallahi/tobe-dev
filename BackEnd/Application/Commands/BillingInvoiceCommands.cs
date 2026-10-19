@@ -23,10 +23,11 @@ public record RecordInvoicePaymentCommand(
     int CurrentUserId)
     : IRequest<ServiceResult<InvoiceDto>>;
 
-public record StartOnlinePaymentCommand(int InvoiceId, decimal? Amount, int CurrentUserId)
+/// <param name="OwnerStudentUserId">When set (student self-service), the invoice must belong to this student.</param>
+public record StartOnlinePaymentCommand(int InvoiceId, decimal? Amount, int CurrentUserId, int? OwnerStudentUserId = null)
     : IRequest<ServiceResult<StartOnlinePaymentResultDto>>;
 
-public record VerifyOnlinePaymentCommand(string Authority, bool Success, int CurrentUserId)
+public record VerifyOnlinePaymentCommand(string Authority, bool Success, int CurrentUserId, int? OwnerStudentUserId = null)
     : IRequest<ServiceResult<InvoiceDto>>;
 
 public record SweepOverdueInvoicesCommand : IRequest<ServiceResult<OverdueSweepResultDto>>;

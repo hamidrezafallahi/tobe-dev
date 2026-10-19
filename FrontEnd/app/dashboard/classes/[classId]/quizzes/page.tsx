@@ -1,502 +1,434 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
-import Button from "@components/atoms/Button";
-import DashboardLayout from "@components/templates/DashboardLayout";
-import type {
-  ClassItem,
-  ClassQuizDetail,
-  ClassQuizSummary,
-  MyQuizAttempt,
-  QuestionBankItem,
-  QuizQuestionType,
-} from "@models/index";
-import { isTrueFalseType } from "@models/index";
+import QuestionEditor, { emptyMcq, questionBody, questionError, type DraftQuestion } from "@components/learn/QuestionEditor";
+import ClassHead from "@components/shell/ClassHead";
+import DashShell from "@components/shell/DashShell";
+import DataTable from "@components/ui/DataTable";
+import { Av, Empty, ErrorNote, Field, Icon, Kpi, LoadingCards, Pill, Tabs, cx } from "@components/ui/kit";
+import { Modal } from "@components/ui/overlay";
+import { dayDateFa, fa, pct } from "@lib/fa";
+import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
-import { useCUDDataMutation, useGetData } from "@services/apiService";
+import { isTrueFalseType, type ClassQuizDetail, type ClassQuizSummary, type MyQuizAttempt, type QuestionBankItem } from "@models/index";
+import type { QuizResults } from "@models/redesign";
 import { useAppSelector } from "@store/index";
 
-type DraftChoice = { text: string; isCorrect: boolean };
-type DraftQuestion = {
-  key: string;
-  type: 0 | 1;
-  prompt: string;
-  choices: DraftChoice[];
-};
+type ClassInfo = { id: number; title: string; level?: string };
+type BuilderTab = "questions" | "results";
+const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 
-function newKey() {
-  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+/* ─── Student: take a quiz ─────────────────────────────────────────── */
+function TakeQuiz({ quizId }: { quizId: number }) {
+  const detail = useApi<ClassQuizDetail>(`Quizzes/${quizId}`, { id: `quiz-${quizId}` });
+  const mine = useApi<MyQuizAttempt>(`Quizzes/${quizId}/attempts/mine`, { id: `quiz-mine-${quizId}` });
+  const { run, busy } = useAction();
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const quiz = detail.data;
+  const attempt = mine.data?.exists ? mine.data.attempt : null;
+  const questions = quiz?.questions ?? [];
+  const left = questions.filter((q) => !answers[q.id]).length;
+
+  async function submit() {
+    if (left) return;
+    const r = await run(`Quizzes/${quizId}/attempts`, "POST", { answers: questions.map((q) => ({ questionId: q.id, choiceId: answers[q.id] })) }, "آزمون ثبت شد");
+    if (r.ok) void mine.refetch();
+  }
+
+  if (detail.isLoading || mine.isLoading) return <LoadingCards n={1} h={260} />;
+  if (!quiz) return <ErrorNote onRetry={() => void detail.refetch()} />;
+  if (attempt?.completedAt) {
+    const p = attempt.maxScore ? Math.round(((attempt.score ?? 0) / attempt.maxScore) * 100) : 0;
+    return (
+      <section className="card col gap-m" style={{ alignItems: "center", textAlign: "center" }}>
+        <span className={cx("ico l", p >= 70 ? "ok" : "warn")} style={{ width: 64, height: 64, borderRadius: "50%" }}>
+          <Icon name={p >= 70 ? "check" : "info"} size="l" />
+        </span>
+        <b className={cx("h2", isLatin(quiz.title) && "lat")}>{quiz.title}</b>
+        <b className="h-xl num" style={{ fontSize: 36 }}>
+          {fa(attempt.score ?? 0)} <small className="sm mut">از {fa(attempt.maxScore ?? quiz.maxScore)}</small>
+        </b>
+        <span className="sm mut">
+          {fa(attempt.correctCount ?? 0)} پاسخ درست از {fa(attempt.totalQuestions ?? questions.length)} · {dayDateFa(attempt.completedAt)}
+        </span>
+        <p className="xs mut">هر آزمون یک بار قابل انجام است.</p>
+      </section>
+    );
+  }
+  return (
+    <section className="card col gap-l">
+      <div className="row between wrap-r gap-s">
+        <b className={cx("h2", isLatin(quiz.title) && "lat ltr")}>{quiz.title}</b>
+        <span className="sm mut num">
+          {fa(questions.length)} سؤال · نمرهٔ کل {fa(quiz.maxScore)}
+        </span>
+      </div>
+      {questions.map((q, i) => (
+        <fieldset key={q.id} className="col gap-s" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className={cx("m6", isLatin(q.prompt) && "lat ltr")} style={{ fontSize: 16, textAlign: isLatin(q.prompt) ? "left" : "start", width: "100%", marginBottom: 8 }}>
+            <span className="num mut">{fa(i + 1)}. </span>
+            {q.prompt}
+          </legend>
+          <div className="opts" style={{ ["--c" as string]: isTrueFalseType(q.type) ? 2 : 2 }}>
+            {q.choices.map((c) => (
+              <button key={c.id} type="button" role="radio" aria-checked={answers[q.id] === c.id} className={cx("opt-c", answers[q.id] === c.id && "on")} onClick={() => setAnswers((a) => ({ ...a, [q.id]: c.id }))}>
+                <span className="rad" />
+                <span className={cx(isLatin(c.text) && "lat ltr")}>{c.text}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      <div className="row between wrap-r gap-s">
+        <span className="sm mut">{left ? `${fa(left)} سؤال بی‌پاسخ مانده` : "همهٔ سؤال‌ها پاسخ داده شد"}</span>
+        <button type="button" className="btn pri" disabled={busy || left > 0} onClick={() => void submit()}>
+          ارسال پاسخ‌ها
+        </button>
+      </div>
+    </section>
+  );
 }
 
-function emptyMcq(): DraftQuestion {
-  return {
-    key: newKey(),
-    type: 0,
-    prompt: "",
-    choices: [
-      { text: "", isCorrect: true },
-      { text: "", isCorrect: false },
-      { text: "", isCorrect: false },
-    ],
-  };
-}
-
-function emptyTf(): DraftQuestion {
-  return {
-    key: newKey(),
-    type: 1,
-    prompt: "",
-    choices: [
-      { text: "درست", isCorrect: true },
-      { text: "نادرست", isCorrect: false },
-    ],
-  };
-}
-
-function typeLabel(type: QuizQuestionType) {
-  return isTrueFalseType(type) ? "درست/نادرست" : "چندگزینه‌ای";
+/* ─── Teacher: results ─────────────────────────────────────────────── */
+function Results({ quizId }: { quizId: number }) {
+  const { data, isLoading, error, refetch } = useApi<QuizResults>(`Quizzes/${quizId}/results`, { id: `quiz-results-${quizId}` });
+  if (isLoading) return <LoadingCards n={1} h={160} />;
+  if (error || !data) return <ErrorNote onRetry={() => void refetch()} />;
+  return (
+    <div className="col gap-m">
+      <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
+        <Kpi label="انجام‌شده" value={`${fa(data.completedCount)} از ${fa(data.studentCount)}`} icon="checkC" tone="ok" />
+        <Kpi label="میانگین کلاس" value={data.averagePercent == null ? "—" : pct(Math.round(data.averagePercent))} icon="chart" tone="navy" />
+        <Kpi label="هنوز انجام نداده" value={fa(data.notTaken.length)} icon="clock" tone={data.notTaken.length ? "warn" : ""} />
+      </div>
+      <DataTable
+        rows={data.rows}
+        rowKey={(r) => r.studentUserId}
+        empty={<p className="sm mut">هنوز کسی آزمون را انجام نداده است.</p>}
+        columns={[
+          {
+            header: "زبان‌آموز",
+            cell: (r) => (
+              <span className="row gap-s">
+                <Av name={r.studentName} size="s" />
+                <b className="sm">{r.studentName}</b>
+              </span>
+            ),
+          },
+          { header: "نمره", cell: (r) => <b className="num">{fa(r.score ?? 0)} از {fa(data.maxScore)}</b> },
+          { header: "درست", cell: (r) => <span className="num">{fa(r.correctCount ?? 0)}/{fa(r.totalQuestions ?? 0)}</span> },
+          { header: "تاریخ", cell: (r) => <span className="xs mut">{r.completedAt ? dayDateFa(r.completedAt) : "—"}</span> },
+        ]}
+      />
+      {data.notTaken.length ? (
+        <div className="card s col gap-s">
+          <b className="sm">هنوز انجام نداده‌اند</b>
+          <div className="row wrap-r gap-xs">
+            {data.notTaken.map((s) => (
+              <Pill key={s.studentUserId} tone="out">
+                {s.studentName}
+              </Pill>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export default function ClassQuizzesPage() {
-  const params = useParams();
-  const classId = String(params.classId ?? "");
+  const params = useParams<{ classId: string }>();
+  const classId = Number(params?.classId ?? 0);
   const role = useAppSelector((s) => s.auth.role);
   const canManage = hasStaffAccess(role) || role === "Teacher";
-  const isStudent = role === "Student";
-
-  const [title, setTitle] = useState("");
-  const [maxScore, setMaxScore] = useState("10");
-  const [drafts, setDrafts] = useState<DraftQuestion[]>(() => [emptyMcq(), emptyTf()]);
-  const [message, setMessage] = useState("");
+  const { data: cls } = useApi<ClassInfo>(classId ? `Classes/${classId}` : null, { id: `class-${classId}` });
+  const list = useApi<ClassQuizSummary[]>(classId ? `Quizzes?classId=${classId}` : null, { id: `quizzes-${classId}` });
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [busy, setBusy] = useState(false);
-  const [pickedBank, setPickedBank] = useState<number[]>([]);
+  const detail = useApi<ClassQuizDetail>(canManage && selectedId ? `Quizzes/${selectedId}` : null, { id: `quiz-${selectedId}` });
+  const bank = useApi<QuestionBankItem[]>(canManage ? (cls?.level ? `QuestionBank?level=${encodeURIComponent(cls.level)}` : "QuestionBank") : null, { id: `bank-${cls?.level ?? "all"}` });
+  const { run, busy } = useAction();
+  const [tab, setTab] = useState<BuilderTab>("questions");
+  const [creating, setCreating] = useState<{ title: string; maxScore: string; q: DraftQuestion } | null>(null);
+  const [adding, setAdding] = useState<DraftQuestion | null>(null);
+  const [picking, setPicking] = useState<number[] | null>(null);
+  const [error, setError] = useState("");
 
-  const { data: classData } = useGetData<ClassItem>({
-    url: `Classes/${classId}`,
-    id: classId,
-    skip: !classId,
-  });
-  const { data: listData, refetch, isLoading } = useGetData<ClassQuizSummary[]>({
-    url: `Quizzes?classId=${encodeURIComponent(classId)}`,
-    id: `quizzes-${classId}`,
-    skip: !classId,
-  });
-  const { data: detailData, refetch: refetchDetail } = useGetData<ClassQuizDetail>({
-    url: `Quizzes/${selectedId}`,
-    id: selectedId ?? undefined,
-    skip: !selectedId,
-  });
-  const { data: mineData, refetch: refetchMine } = useGetData<MyQuizAttempt>({
-    url: `Quizzes/${selectedId}/attempts/mine`,
-    id: `quiz-mine-${selectedId}`,
-    skip: !selectedId || !isStudent,
-  });
-  const [cud] = useCUDDataMutation();
+  const quizzes = useMemo(() => list.data ?? [], [list.data]);
+  useEffect(() => {
+    const fromUrl = Number(new URLSearchParams(window.location.search).get("quiz"));
+    if (fromUrl) setSelectedId(fromUrl);
+  }, []);
+  useEffect(() => {
+    if (!selectedId && quizzes.length) setSelectedId(quizzes[0].id);
+  }, [quizzes, selectedId]);
+  const selected = quizzes.find((q) => q.id === selectedId) ?? null;
+  const quiz = detail.data;
+  const usedBank = new Set((quiz?.questions ?? []).map((q) => q.bankItemId).filter(Boolean));
+  const locked = Boolean(selected?.attemptCount);
 
-  const cls = classData?.data;
-  const bankLevel = cls?.level;
-  const { data: bankData } = useGetData<QuestionBankItem[]>({
-    url: bankLevel
-      ? `QuestionBank?level=${encodeURIComponent(bankLevel)}`
-      : "QuestionBank",
-    id: `bank-for-class-${classId}-${bankLevel ?? "all"}`,
-    skip: !canManage || !classId,
-  });
-  const quizzes = Array.isArray(listData?.data) ? listData.data : [];
-  const quiz = detailData?.data;
-  const questions = useMemo(() => quiz?.questions ?? [], [quiz]);
-  const mine = mineData?.data;
-  const attempt = mine?.exists ? mine.attempt : null;
-  const bankItems = Array.isArray(bankData?.data) ? bankData.data : [];
-  const usedBankIds = new Set(
-    questions.map((q) => q.bankItemId).filter((id): id is number => typeof id === "number"),
-  );
+  const refresh = () => {
+    void list.refetch();
+    void detail.refetch();
+  };
 
-  async function onCreate(e: FormEvent) {
+  async function create(e: FormEvent) {
     e.preventDefault();
-    setMessage("");
-    const score = Number(maxScore);
-    if (!title.trim() || !Number.isFinite(score) || score <= 0) {
-      setMessage("عنوان و نمرهٔ معتبر وارد کنید.");
-      return;
-    }
-    if (drafts.some((q) => !q.prompt.trim())) {
-      setMessage("متن همهٔ پرسش‌ها را وارد کنید.");
-      return;
-    }
-    if (drafts.some((q) => q.choices.filter((c) => c.text.trim()).length < 2)) {
-      setMessage("هر پرسش حداقل دو گزینه نیاز دارد.");
-      return;
-    }
-    if (drafts.some((q) => !q.choices.some((c) => c.isCorrect && c.text.trim()))) {
-      setMessage("برای هر پرسش یک گزینهٔ درست مشخص کنید.");
-      return;
-    }
-
-    const result = await cud({
-      url: "Quizzes",
-      method: "POST",
-      body: {
-        classId: Number(classId),
-        title: title.trim(),
-        maxScore: score,
-        isPublished: true,
-        questions: drafts.map((q, i) => ({
-          prompt: q.prompt.trim(),
-          type: q.type,
-          sortOrder: i + 1,
-          choices: q.choices
-            .filter((c) => c.text.trim())
-            .map((c, j) => ({
-              text: c.text.trim(),
-              isCorrect: c.isCorrect,
-              sortOrder: j,
-            })),
-        })),
-      },
-      id: classId,
-    });
-    if ("data" in result && result.data?.isSuccess) {
-      setTitle("");
-      setMaxScore("10");
-      setDrafts([emptyMcq(), emptyTf()]);
-      await refetch();
-    } else {
-      const err = "data" in result ? result.data?.error : null;
-      setMessage(err || "ایجاد آزمون ناموفق بود.");
+    if (!creating) return;
+    const err = questionError(creating.q);
+    if (!creating.title.trim() || err) return setError(err ?? "عنوان را بنویسید.");
+    const r = await run<ClassQuizDetail>("Quizzes", "POST", { classId, title: creating.title.trim(), maxScore: Number(creating.maxScore) || 10, isPublished: false, questions: [questionBody(creating.q)] }, "آزمون به‌صورت پیش‌نویس ساخته شد");
+    if (r.ok) {
+      setCreating(null);
+      setError("");
+      void list.refetch();
+      if (r.data?.id) setSelectedId(r.data.id);
     }
   }
-
-  async function submit() {
+  async function addQuestion() {
+    if (!adding || !selectedId) return;
+    const err = questionError(adding);
+    if (err) return setError(err);
+    const r = await run(`Quizzes/${selectedId}/questions`, "POST", questionBody(adding), "سؤال اضافه شد");
+    if (r.ok) {
+      setAdding(null);
+      setError("");
+      refresh();
+    }
+  }
+  async function removeQuestion(id: number) {
     if (!selectedId) return;
-    setMessage("");
-    setBusy(true);
-    try {
-      const payload = questions.map((q) => ({
-        questionId: q.id,
-        choiceId: answers[q.id],
-      }));
-      if (payload.some((a) => !a.choiceId)) {
-        setMessage("به همهٔ پرسش‌ها پاسخ دهید.");
-        return;
-      }
-      const res = await cud({
-        url: `Quizzes/${selectedId}/attempts`,
-        method: "POST",
-        body: { answers: payload },
-      }).unwrap();
-      if (res.isSuccess && res.data) {
-        setMessage("آزمون ثبت شد.");
-        await refetchMine();
-      } else {
-        setMessage(res.error || "ثبت آزمون ناموفق بود.");
-      }
-    } catch {
-      setMessage("خطا در ثبت آزمون.");
-    } finally {
-      setBusy(false);
-    }
+    const r = await run(`Quizzes/${selectedId}/questions/${id}`, "DELETE", undefined, "سؤال حذف شد");
+    if (r.ok) refresh();
   }
-
-  async function attachFromBank() {
-    if (!selectedId || pickedBank.length === 0) return;
-    setMessage("");
-    const result = await cud({
-      url: `Quizzes/${selectedId}/questions/from-bank`,
-      method: "POST",
-      body: { bankItemIds: pickedBank },
-    });
-    if ("data" in result && result.data?.isSuccess) {
-      setPickedBank([]);
-      await refetch();
-      await refetchDetail();
-    } else {
-      const err = "data" in result ? result.data?.error : null;
-      setMessage(err || "افزودن از بانک ناموفق بود.");
-    }
+  async function publish(on: boolean) {
+    if (!selectedId) return;
+    const r = await run(`Quizzes/${selectedId}/publish`, "PUT", { isPublished: on }, on ? "آزمون منتشر شد" : "آزمون به پیش‌نویس برگشت");
+    if (r.ok) refresh();
   }
-
-  function setCorrect(questionKey: string, choiceIndex: number) {
-    setDrafts((prev) =>
-      prev.map((q) =>
-        q.key === questionKey
-          ? {
-              ...q,
-              choices: q.choices.map((c, i) => ({ ...c, isCorrect: i === choiceIndex })),
-            }
-          : q,
-      ),
-    );
+  async function attachBank() {
+    if (!picking?.length || !selectedId) return;
+    const r = await run(`Quizzes/${selectedId}/questions/from-bank`, "POST", { bankItemIds: picking }, "سؤال‌ها از بانک اضافه شد");
+    if (r.ok) {
+      setPicking(null);
+      refresh();
+    }
   }
 
   return (
-    <DashboardLayout title="آزمون کلاس">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="font-medium text-[var(--color-ink)]">
-            {cls?.title ?? `کلاس #${classId}`}
-          </p>
-          <p className="text-sm text-[var(--color-ink-muted)]">
-            چندگزینه‌ای و درست/نادرست؛ نمره توسط سیستم محاسبه می‌شود.
-          </p>
-        </div>
-        {canManage ? (
-          <Link href="/dashboard/question-bank">
-            <Button size="sm" variant="outline">
-              بانک سؤال
-            </Button>
-          </Link>
-        ) : null}
-        <Link href="/dashboard">
-          <Button size="sm" variant="outline">
-            بازگشت به داشبورد
-          </Button>
-        </Link>
-      </div>
-
-      {message ? (
-        <p className="mb-4 text-sm text-[var(--color-navy)]">{message}</p>
-      ) : null}
-
-      {canManage ? (
-        <form
-          onSubmit={onCreate}
-          className="mb-6 space-y-4 rounded-2xl border border-[var(--color-border)] bg-white p-4"
-        >
-          <h2 className="font-semibold text-[var(--color-ink)]">آزمون جدید</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm">
-              عنوان
-              <input
-                className="mt-1 w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </label>
-            <label className="text-sm">
-              نمرهٔ حداکثر
-              <input
-                className="mt-1 w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-                type="number"
-                min={1}
-                value={maxScore}
-                onChange={(e) => setMaxScore(e.target.value)}
-              />
-            </label>
-          </div>
-          {drafts.map((q, qi) => (
-            <fieldset
-              key={q.key}
-              className="rounded-xl border border-[var(--color-border)] p-3"
-            >
-              <legend className="text-sm font-medium">
-                پرسش {qi + 1} · {typeLabel(q.type)}
-              </legend>
-              <input
-                className="mt-2 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm"
-                placeholder="متن پرسش"
-                value={q.prompt}
-                onChange={(e) =>
-                  setDrafts((prev) =>
-                    prev.map((item) =>
-                      item.key === q.key ? { ...item, prompt: e.target.value } : item,
-                    ),
-                  )
-                }
-              />
-              <div className="mt-2 space-y-2">
-                {q.choices.map((c, ci) => (
-                  <label key={ci} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="radio"
-                      name={`correct-${q.key}`}
-                      checked={c.isCorrect}
-                      onChange={() => setCorrect(q.key, ci)}
-                    />
-                    {q.type === 1 ? (
-                      <span>{c.text}</span>
-                    ) : (
-                      <input
-                        className="w-full rounded-lg border border-[var(--color-border)] px-3 py-1"
-                        placeholder={`گزینه ${ci + 1}`}
-                        value={c.text}
-                        onChange={(e) =>
-                          setDrafts((prev) =>
-                            prev.map((item) =>
-                              item.key === q.key
-                                ? {
-                                    ...item,
-                                    choices: item.choices.map((ch, idx) =>
-                                      idx === ci ? { ...ch, text: e.target.value } : ch,
-                                    ),
-                                  }
-                                : item,
-                            ),
-                          )
-                        }
-                      />
-                    )}
-                    <span className="text-[var(--color-ink-muted)]">درست</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ))}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setDrafts((prev) => [...prev, emptyMcq()])}
-            >
-              + چندگزینه‌ای
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setDrafts((prev) => [...prev, emptyTf()])}
-            >
-              + درست/نادرست
-            </Button>
-            <Button type="submit">ایجاد آزمون</Button>
-          </div>
-        </form>
-      ) : null}
-
-      {isLoading ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">در حال بارگذاری…</p>
-      ) : quizzes.length === 0 ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">آزمونی برای این کلاس نیست.</p>
+    <DashShell title="آزمون‌ها" back={canManage ? "/dashboard" : `/dashboard/classes/${classId}/learn`}>
+      <ClassHead classId={classId} active="quizzes" />
+      {list.isLoading ? (
+        <LoadingCards n={2} />
+      ) : list.error ? (
+        <ErrorNote onRetry={() => void list.refetch()} />
+      ) : quizzes.length === 0 && !canManage ? (
+        <Empty icon="quiz" title="آزمون منتشرشده‌ای نیست" text="وقتی استاد آزمونی منتشر کند، اینجا نمایش داده می‌شود." />
       ) : (
-        <ul className="mb-6 space-y-2">
-          {quizzes.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className={`w-full rounded-xl border px-4 py-3 text-right text-sm ${
-                  selectedId === item.id
-                    ? "border-[var(--color-navy)] bg-[var(--color-navy)]/5"
-                    : "border-[var(--color-border)] bg-white"
-                }`}
-                onClick={() => {
-                  setSelectedId(item.id);
-                  setAnswers({});
-                  setMessage("");
-                }}
-              >
-                <span className="font-medium text-[var(--color-ink)]">{item.title}</span>
-                <span className="ms-2 text-[var(--color-ink-muted)]">
-                  {item.questionCount} پرسش · حداکثر {item.maxScore}
+        <div className="split rev t-stack" style={{ ["--aside" as string]: "320px" }}>
+          <aside className="col gap-s">
+            {quizzes.map((q) => (
+              <button key={q.id} type="button" className="card s col gap-xs" onClick={() => { setSelectedId(q.id); setTab("questions"); }} style={{ textAlign: "start", ...(q.id === selectedId ? { borderColor: "var(--teal)", boxShadow: "0 0 0 1px var(--teal) inset" } : {}) }} aria-current={q.id === selectedId ? "true" : undefined}>
+                <span className="row between gap-s">
+                  <b className={cx(isLatin(q.title) && "lat ltr")}>{q.title}</b>
+                  {canManage ? q.isPublished ? <Pill tone="ok">منتشرشده</Pill> : <Pill>پیش‌نویس</Pill> : null}
+                </span>
+                <span className="xs mut">
+                  {fa(q.questionCount)} سؤال · نمرهٔ کل {fa(q.maxScore)}
+                  {canManage && q.attemptCount ? ` · ${fa(q.attemptCount)} نفر${q.averagePercent != null ? ` · میانگین ${pct(Math.round(q.averagePercent))}` : ""}` : ""}
                 </span>
               </button>
-            </li>
-          ))}
-        </ul>
+            ))}
+            {canManage ? (
+              <>
+                <button type="button" className="btn sec block" onClick={() => { setError(""); setCreating({ title: "", maxScore: "10", q: emptyMcq() }); }}>
+                  <Icon name="plus" size="s" />
+                  آزمون تازه
+                </button>
+                <Link className="lnk xs" href="/dashboard/question-bank">
+                  بانک سؤال
+                </Link>
+              </>
+            ) : null}
+          </aside>
+
+          {!selectedId ? (
+            <Empty icon="quiz" title="هنوز آزمونی نساخته‌اید" text="آزمون‌ها خودکار تصحیح می‌شوند؛ سؤال چندگزینه‌ای یا درست/نادرست بنویسید یا از بانک سؤال بیاورید." />
+          ) : !canManage ? (
+            <TakeQuiz quizId={selectedId} key={selectedId} />
+          ) : (
+            <section className="card col gap-l">
+              <div className="row between wrap-r gap-s">
+                <div className="col" style={{ gap: 0 }}>
+                  <b className={cx("h2", quiz && isLatin(quiz.title) && "lat ltr")} style={{ textAlign: "start" }}>
+                    {quiz?.title ?? selected?.title}
+                  </b>
+                  <span className="xs mut">{quiz?.isPublished ? "منتشرشده" : "پیش‌نویس"} · تصحیح خودکار · نمرهٔ کل {fa(quiz?.maxScore ?? selected?.maxScore ?? 0)}</span>
+                </div>
+                <div className="row gap-s wrap-r">
+                  <button type="button" className="btn sec sm" disabled={locked} onClick={() => setPicking([])}>
+                    <Icon name="layers" size="s" />
+                    افزودن از بانک سؤال
+                  </button>
+                  {quiz?.isPublished ? (
+                    <button type="button" className="btn sec sm" disabled={busy} onClick={() => void publish(false)}>
+                      برگرداندن به پیش‌نویس
+                    </button>
+                  ) : (
+                    <button type="button" className="btn pri sm" disabled={busy || !quiz?.questions.length} onClick={() => void publish(true)}>
+                      انتشار
+                    </button>
+                  )}
+                </div>
+              </div>
+              <Tabs<BuilderTab>
+                items={[
+                  { value: "questions", label: "سؤال‌ها", count: quiz?.questions.length },
+                  { value: "results", label: "نتایج", count: selected?.attemptCount ?? undefined },
+                ]}
+                value={tab}
+                onChange={setTab}
+                label="آزمون"
+              />
+              {tab === "results" ? (
+                <Results quizId={selectedId} key={`r${selectedId}`} />
+              ) : detail.isLoading ? (
+                <LoadingCards n={2} h={100} />
+              ) : (
+                <>
+                  {locked ? (
+                    <div className="note warn">
+                      <Icon name="info" />
+                      <span className="sm">زبان‌آموزان این آزمون را انجام داده‌اند؛ برای ثابت ماندن نمره‌ها، سؤال‌ها دیگر قابل تغییر نیستند.</span>
+                    </div>
+                  ) : null}
+                  {(quiz?.questions ?? []).map((q, i) => (
+                    <div key={q.id} className="col gap-s" style={{ padding: 16, border: "1px solid var(--line-2)", borderRadius: 14 }}>
+                      <div className="row between">
+                        <span className="xs mut">
+                          سؤال {fa(i + 1)} · {isTrueFalseType(q.type) ? "درست / نادرست" : "چندگزینه‌ای"}
+                          {q.bankItemId ? " · از بانک" : ""}
+                        </span>
+                        {!locked ? (
+                          <button type="button" className="btn ghost xs ic" aria-label={`حذف سؤال ${fa(i + 1)}`} onClick={() => void removeQuestion(q.id)}>
+                            <Icon name="trash" size="s" />
+                          </button>
+                        ) : null}
+                      </div>
+                      <p className={cx(isLatin(q.prompt) && "lat ltr")} style={{ textAlign: isLatin(q.prompt) ? "left" : "start", fontSize: 16 }}>
+                        {q.prompt}
+                      </p>
+                      <div className="row wrap-r gap-s">
+                        {q.choices.map((c) => (
+                          <span key={c.id} className="pill out" style={{ height: 30, fontSize: 13 }}>
+                            <span className={cx(isLatin(c.text) && "lat ltr")}>{c.text}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {adding ? (
+                    <div className="col gap-m" style={{ padding: 16, border: "1.5px dashed var(--teal)", borderRadius: 14 }}>
+                      <QuestionEditor value={adding} onChange={setAdding} />
+                      {error ? <span className="errmsg">{error}</span> : null}
+                      <div className="row gap-s">
+                        <button type="button" className="btn pri sm" disabled={busy} onClick={() => void addQuestion()}>
+                          افزودن سؤال
+                        </button>
+                        <button type="button" className="btn ghost sm" onClick={() => { setAdding(null); setError(""); }}>
+                          انصراف
+                        </button>
+                      </div>
+                    </div>
+                  ) : !locked ? (
+                    <button type="button" className="btn soft" onClick={() => { setError(""); setAdding(emptyMcq()); }}>
+                      <Icon name="plus" size="s" />
+                      سؤال تازه
+                    </button>
+                  ) : null}
+                  <p className="xs mut">پاسخ درست برای زبان‌آموز نمایش داده نمی‌شود؛ نمره بلافاصله پس از ارسال محاسبه می‌شود.</p>
+                </>
+              )}
+            </section>
+          )}
+        </div>
       )}
 
-      {quiz ? (
-        <div className="space-y-4">
-          <h2 className="font-semibold text-[var(--color-ink)]">{quiz.title}</h2>
-          {canManage ? (
-            <div className="rounded-2xl border border-[var(--color-border)] bg-white p-4">
-              <p className="mb-2 text-sm font-medium">
-                افزودن از بانک
-                {bankLevel ? ` · سطح ${bankLevel}` : ""}
-              </p>
-              {bankItems.length === 0 ? (
-                <p className="text-sm text-[var(--color-ink-muted)]">
-                  سؤالی در بانک این سطح نیست. از صفحهٔ بانک سؤال اضافه کنید.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {bankItems.map((item) => {
-                    const used = usedBankIds.has(item.id);
-                    return (
-                      <label key={item.id} className="flex items-start gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          disabled={used}
-                          checked={used || pickedBank.includes(item.id)}
-                          onChange={(e) =>
-                            setPickedBank((prev) =>
-                              e.target.checked
-                                ? [...prev, item.id]
-                                : prev.filter((id) => id !== item.id),
-                            )
-                          }
-                        />
-                        <span>
-                          {item.prompt}
-                          {used ? (
-                            <span className="ms-2 text-[var(--color-ink-muted)]">
-                              (در این آزمون هست)
-                            </span>
-                          ) : null}
-                        </span>
-                      </label>
-                    );
-                  })}
-                  <Button
-                    size="sm"
-                    disabled={pickedBank.length === 0}
-                    onClick={() => void attachFromBank()}
-                  >
-                    افزودن به آزمون
-                  </Button>
-                </div>
-              )}
+      <Modal
+        open={creating !== null}
+        onClose={() => setCreating(null)}
+        title="آزمون تازه"
+        footer={
+          <>
+            <button type="button" className="btn ghost" onClick={() => setCreating(null)}>
+              انصراف
+            </button>
+            <button type="submit" form="quiz-form" className="btn pri" disabled={busy}>
+              ساخت پیش‌نویس
+            </button>
+          </>
+        }
+      >
+        {creating ? (
+          <form id="quiz-form" className="col gap-m" onSubmit={(e) => void create(e)}>
+            <div className="fgrid">
+              <Field label="عنوان">
+                <input className="inp" value={creating.title} onChange={(e) => setCreating({ ...creating, title: e.target.value })} maxLength={200} placeholder="Unit 7 check" required />
+              </Field>
+              <Field label="نمرهٔ کل">
+                <input className="inp num" type="number" min={1} max={100} value={creating.maxScore} onChange={(e) => setCreating({ ...creating, maxScore: e.target.value })} required />
+              </Field>
             </div>
-          ) : null}
-          {attempt ? (
-            <p className="text-sm text-[var(--color-navy)]">
-              نمره: {attempt.score}/{attempt.maxScore}
-              {attempt.correctCount != null && attempt.totalQuestions != null
-                ? ` · ${attempt.correctCount} از ${attempt.totalQuestions} درست`
-                : ""}
+            <b className="sm">سؤال اول</b>
+            <QuestionEditor value={creating.q} onChange={(q) => setCreating({ ...creating, q })} />
+            {error ? <span className="errmsg">{error}</span> : null}
+          </form>
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={picking !== null}
+        onClose={() => setPicking(null)}
+        title={`افزودن از بانک سؤال${cls?.level ? ` · سطح ${cls.level}` : ""}`}
+        footer={
+          <>
+            <button type="button" className="btn ghost" onClick={() => setPicking(null)}>
+              انصراف
+            </button>
+            <button type="button" className="btn pri" disabled={busy || !picking?.length} onClick={() => void attachBank()}>
+              افزودن {picking?.length ? fa(picking.length) : ""} سؤال
+            </button>
+          </>
+        }
+      >
+        <div className="col gap-xs" style={{ maxHeight: 420, overflow: "auto" }}>
+          {(bank.data ?? []).length === 0 ? (
+            <p className="sm mut">
+              سؤالی در بانک این سطح نیست. <Link className="lnk" href="/dashboard/question-bank">بانک سؤال</Link>
             </p>
           ) : null}
-          {questions.map((q, i) => (
-            <fieldset
-              key={q.id}
-              className="rounded-2xl border border-[var(--color-border)] bg-white p-4"
-            >
-              <legend className="font-medium text-[var(--color-ink)]">
-                {i + 1}. {q.prompt}
-                <span className="ms-2 text-xs font-normal text-[var(--color-ink-muted)]">
-                  {typeLabel(q.type)}
+          {(bank.data ?? []).map((b) => {
+            const used = usedBank.has(b.id);
+            const on = picking?.includes(b.id) ?? false;
+            return (
+              <label key={b.id} className={cx("opt-c", on && "on")} style={{ minHeight: 48, opacity: used ? 0.5 : 1 }}>
+                <input type="checkbox" checked={on} disabled={used} onChange={() => setPicking((p) => (p ? (p.includes(b.id) ? p.filter((x) => x !== b.id) : [...p, b.id]) : [b.id]))} />
+                <span className="col grow" style={{ gap: 0 }}>
+                  <span className={cx("sm", isLatin(b.prompt) && "lat ltr")} style={{ textAlign: "start" }}>
+                    {b.prompt}
+                  </span>
+                  <span className="xs mut">
+                    {isTrueFalseType(b.type) ? "درست / نادرست" : "چندگزینه‌ای"} · {b.levelCode}
+                    {used ? " · در این آزمون هست" : ""}
+                  </span>
                 </span>
-              </legend>
-              <div className="mt-2 space-y-2">
-                {q.choices.map((c) => (
-                  <label key={c.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="radio"
-                      name={`take-${q.id}`}
-                      checked={answers[q.id] === c.id}
-                      disabled={!isStudent || Boolean(attempt)}
-                      onChange={() =>
-                        setAnswers((prev) => ({ ...prev, [q.id]: c.id }))
-                      }
-                    />
-                    {c.text}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ))}
-          {isStudent && !attempt ? (
-            <Button disabled={busy} onClick={() => void submit()}>
-              {busy ? "…" : "ارسال آزمون"}
-            </Button>
-          ) : null}
+              </label>
+            );
+          })}
         </div>
-      ) : null}
-    </DashboardLayout>
+      </Modal>
+    </DashShell>
   );
 }

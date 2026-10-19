@@ -1,1104 +1,367 @@
 "use client";
 
-
-
 import Link from "next/link";
-
-import { FormEvent, useState } from "react";
-
 import { useParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
-
-
-import Button from "@components/atoms/Button";
-
-import DashboardLayout from "@components/templates/DashboardLayout";
-
-import type {
-
-  ClassItem,
-
-  ClassLearningPathModule,
-
-  ClassModuleContentItem,
-
-  GrammarLessonApi,
-
-  LibraryItemApi,
-
-} from "@models/index";
-import { isModuleGrammar, isModuleExternal } from "@models/index";
-import { useCUDDataMutation, useGetData } from "@services/apiService";
-
+import ClassHead from "@components/shell/ClassHead";
+import DashShell from "@components/shell/DashShell";
+import { Empty, ErrorNote, Field, Icon, LoadingCards, Pill, SearchBox, Switch, cx, type IconName } from "@components/ui/kit";
+import { Modal } from "@components/ui/overlay";
+import { fa } from "@lib/fa";
+import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
-
+import {
+  isModuleExternal,
+  isModuleGrammar,
+  type ClassLearningPathModule,
+  type ClassModuleContentItem,
+  type GrammarLessonApi,
+  type LibraryItemApi,
+} from "@models/index";
 import { useAppSelector } from "@store/index";
 
-
-
-export default function ClassModulesPage() {
-
-  const params = useParams();
-
-  const classId = String(params.classId ?? "");
-
-  const role = useAppSelector((s) => s.auth.role);
-
-  const canManage =
-
-    hasStaffAccess(role) || role === "Teacher";
-
-
-
-  const [title, setTitle] = useState("");
-
-  const [message, setMessage] = useState("");
-
-  const [busyId, setBusyId] = useState<string | null>(null);
-
-  const [libraryPick, setLibraryPick] = useState<Record<number, string>>({});
-
-  const [grammarPick, setGrammarPick] = useState<Record<number, string>>({});
-
-  const [externalTitle, setExternalTitle] = useState<Record<number, string>>({});
-
-  const [externalUrl, setExternalUrl] = useState<Record<number, string>>({});
-
-
-
-  const { data: classData } = useGetData<ClassItem>({
-
-    url: `Classes/${classId}`,
-
-    id: classId,
-
-    skip: !classId,
-
-  });
-
-  const { data: pathData, refetch, isLoading } = useGetData<ClassLearningPathModule[]>({
-
-    url: `Modules/learning-path?classId=${encodeURIComponent(classId)}`,
-
-    id: `path-${classId}`,
-
-    skip: !classId || !canManage,
-
-  });
-
-  const { data: libraryData } = useGetData<LibraryItemApi[]>({
-
-    url: "Library",
-
-    id: "library-all",
-
-    skip: !canManage,
-
-  });
-
-  const grammarUrl = hasStaffAccess(role) ? "Grammar/admin/all" : "Grammar";
-
-  const { data: grammarData } = useGetData<GrammarLessonApi[]>({
-
-    url: grammarUrl,
-
-    id: `grammar-${grammarUrl}`,
-
-    skip: !canManage,
-
-  });
-
-  const [cud, { isLoading: saving }] = useCUDDataMutation();
-
-
-
-  const cls = classData?.data;
-
-  const modules = Array.isArray(pathData?.data) ? pathData.data : [];
-
-  const libraryItems = Array.isArray(libraryData?.data) ? libraryData.data : [];
-
-  const grammarLessons = Array.isArray(grammarData?.data) ? grammarData.data : [];
-
-
-
-  async function onCreate(e: FormEvent) {
-
-    e.preventDefault();
-
-    setMessage("");
-
-    if (!title.trim()) {
-
-      setMessage("عنوان ماژول را وارد کنید");
-
-      return;
-
-    }
-
-    const result = await cud({
-
-      url: "Modules",
-
-      method: "POST",
-
-      body: { classId: Number(classId), title: title.trim() },
-
-      id: classId,
-
-    });
-
-    if ("data" in result && result.data?.isSuccess) {
-
-      setTitle("");
-
-      await refetch();
-
-    } else {
-
-      const err = "data" in result ? result.data?.error : null;
-
-      setMessage(err || "ایجاد ماژول ناموفق بود");
-
-    }
-
-  }
-
-
-
-  async function togglePublish(module: ClassLearningPathModule) {
-
-    setMessage("");
-
-    setBusyId(`pub-${module.id}`);
-
-    try {
-
-      const result = await cud({
-
-        url: `Modules/${module.id}`,
-
-        method: "PUT",
-
-        body: { title: module.title, isPublished: !module.isPublished },
-
-        id: classId,
-
-      });
-
-      if ("data" in result && result.data?.isSuccess) {
-
-        await refetch();
-
-      } else {
-
-        const err = "data" in result ? result.data?.error : null;
-
-        setMessage(err || "به‌روزرسانی ناموفق بود");
-
-      }
-
-    } finally {
-
-      setBusyId(null);
-
-    }
-
-  }
-
-
-
-  async function moveModule(index: number, direction: -1 | 1) {
-
-    const target = index + direction;
-
-    if (target < 0 || target >= modules.length) return;
-
-    const reordered = [...modules];
-
-    const [item] = reordered.splice(index, 1);
-
-    reordered.splice(target, 0, item);
-
-    setBusyId(`move-${item.id}`);
-
-    try {
-
-      const result = await cud({
-
-        url: "Modules/reorder",
-
-        method: "PUT",
-
-        body: {
-
-          classId: Number(classId),
-
-          moduleIds: reordered.map((m) => m.id),
-
-        },
-
-        id: classId,
-
-      });
-
-      if ("data" in result && result.data?.isSuccess) {
-
-        await refetch();
-
-      } else {
-
-        const err = "data" in result ? result.data?.error : null;
-
-        setMessage(err || "مرتب‌سازی ناموفق بود");
-
-      }
-
-    } finally {
-
-      setBusyId(null);
-
-    }
-
-  }
-
-
-
-  async function deleteModule(moduleId: number) {
-
-    setMessage("");
-
-    setBusyId(`del-${moduleId}`);
-
-    try {
-
-      const result = await cud({
-
-        url: `Modules/${moduleId}`,
-
-        method: "DELETE",
-
-        body: {},
-
-        id: classId,
-
-      });
-
-      if ("data" in result && result.data?.isSuccess) {
-
-        await refetch();
-
-      } else {
-
-        const err = "data" in result ? result.data?.error : null;
-
-        setMessage(err || "حذف ناموفق بود");
-
-      }
-
-    } finally {
-
-      setBusyId(null);
-
-    }
-
-  }
-
-
-
-  async function linkLibrary(moduleId: number) {
-
-    const raw = libraryPick[moduleId];
-
-    if (!raw) return;
-
-    setBusyId(`lib-${moduleId}`);
-
-    try {
-
-      const result = await cud({
-
-        url: `Modules/${moduleId}/items/library`,
-
-        method: "POST",
-
-        body: { libraryItemId: Number(raw) },
-
-        id: classId,
-
-      });
-
-      if ("data" in result && result.data?.isSuccess) {
-
-        setLibraryPick((p) => ({ ...p, [moduleId]: "" }));
-
-        await refetch();
-
-      } else {
-
-        const err = "data" in result ? result.data?.error : null;
-
-        setMessage(err || "افزودن فایل کتابخانه ناموفق بود");
-
-      }
-
-    } finally {
-
-      setBusyId(null);
-
-    }
-
-  }
-
-
-
-  async function linkGrammar(moduleId: number) {
-
-    const raw = grammarPick[moduleId];
-
-    if (!raw) return;
-
-    setBusyId(`gr-${moduleId}`);
-
-    try {
-
-      const result = await cud({
-
-        url: `Modules/${moduleId}/items/grammar`,
-
-        method: "POST",
-
-        body: { grammarLessonId: Number(raw) },
-
-        id: classId,
-
-      });
-
-      if ("data" in result && result.data?.isSuccess) {
-
-        setGrammarPick((p) => ({ ...p, [moduleId]: "" }));
-
-        await refetch();
-
-      } else {
-
-        const err = "data" in result ? result.data?.error : null;
-
-        setMessage(err || "افزودن درس گرامر ناموفق بود");
-
-      }
-
-    } finally {
-
-      setBusyId(null);
-
-    }
-
-  }
-
-
-
-  async function linkExternal(moduleId: number) {
-
-    const title = (externalTitle[moduleId] ?? "").trim();
-
-    const url = (externalUrl[moduleId] ?? "").trim();
-
-    if (!title || !url) return;
-
-    setBusyId(`ext-${moduleId}`);
-
-    try {
-
-      const result = await cud({
-
-        url: `Modules/${moduleId}/items/external`,
-
-        method: "POST",
-
-        body: { title, url },
-
-        id: classId,
-
-      });
-
-      if ("data" in result && result.data?.isSuccess) {
-
-        setExternalTitle((p) => ({ ...p, [moduleId]: "" }));
-
-        setExternalUrl((p) => ({ ...p, [moduleId]: "" }));
-
-        await refetch();
-
-      } else {
-
-        const err = "data" in result ? result.data?.error : null;
-
-        setMessage(err || "افزودن لینک خارجی ناموفق بود");
-
-      }
-
-    } finally {
-
-      setBusyId(null);
-
-    }
-
-  }
-
-
-
-  async function removeItem(itemId: number) {
-
-    setBusyId(`item-${itemId}`);
-
-    try {
-
-      const result = await cud({
-
-        url: `Modules/items/${itemId}`,
-
-        method: "DELETE",
-
-        body: {},
-
-        id: classId,
-
-      });
-
-      if ("data" in result && result.data?.isSuccess) {
-
-        await refetch();
-
-      } else {
-
-        const err = "data" in result ? result.data?.error : null;
-
-        setMessage(err || "حذف آیتم ناموفق بود");
-
-      }
-
-    } finally {
-
-      setBusyId(null);
-
-    }
-
-  }
-
-
-
-  async function moveItem(
-
-    moduleId: number,
-
-    items: ClassModuleContentItem[],
-
-    index: number,
-
-    direction: -1 | 1
-
-  ) {
-
-    const target = index + direction;
-
-    if (target < 0 || target >= items.length) return;
-
-    const reordered = [...items];
-
-    const [item] = reordered.splice(index, 1);
-
-    reordered.splice(target, 0, item);
-
-    setBusyId(`item-move-${item.id}`);
-
-    try {
-
-      const result = await cud({
-
-        url: `Modules/${moduleId}/items/reorder`,
-
-        method: "PUT",
-
-        body: { itemIds: reordered.map((i) => i.id) },
-
-        id: classId,
-
-      });
-
-      if ("data" in result && result.data?.isSuccess) {
-
-        await refetch();
-
-      } else {
-
-        const err = "data" in result ? result.data?.error : null;
-
-        setMessage(err || "مرتب‌سازی آیتم ناموفق بود");
-
-      }
-
-    } finally {
-
-      setBusyId(null);
-
-    }
-
-  }
-
-
-
-  if (!canManage) {
-
-    return (
-
-      <DashboardLayout title="ماژول‌های کلاس">
-
-        <p className="text-sm text-[var(--color-ink-muted)]">
-
-          دسترسی به این صفحه ندارید.
-
-        </p>
-
-      </DashboardLayout>
-
-    );
-
-  }
-
-
-
-  return (
-
-    <DashboardLayout title="ماژول‌های کلاس">
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-
-        <div>
-
-          <p className="font-medium text-[var(--color-ink)]">
-
-            {cls?.title ?? `کلاس #${classId}`}
-
-          </p>
-
-          <p className="text-sm text-[var(--color-ink-muted)]">
-
-            مسیر یادگیری — ماژول‌ها و محتوای کتابخانه/گرامر
-
-          </p>
-
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-
-          <Link href={`/dashboard/classes/${classId}/learn`}>
-
-            <Button size="sm" variant="outline">
-
-              پیش‌نمایش مسیر
-
-            </Button>
-
-          </Link>
-
-          <Link href="/dashboard/classes">
-
-            <Button size="sm" variant="outline">
-
-              بازگشت به کلاس‌ها
-
-            </Button>
-
-          </Link>
-
-        </div>
-
-      </div>
-
-
-
-      <form
-
-        onSubmit={(e) => void onCreate(e)}
-
-        className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4"
-
-      >
-
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-
-          <span className="font-medium text-[var(--color-ink)]">ماژول جدید</span>
-
-          <input
-
-            className="rounded-lg border border-[var(--color-border)] px-3 py-2"
-
-            value={title}
-
-            onChange={(e) => setTitle(e.target.value)}
-
-            placeholder="مثلاً هفته ۱ — گرامر"
-
-          />
-
-        </label>
-
-        <Button type="submit" disabled={saving || !title.trim()}>
-
-          افزودن
-
-        </Button>
-
-      </form>
-
-
-
-      {message ? (
-
-        <p className="mb-3 text-sm text-[var(--color-ink-muted)]">{message}</p>
-
-      ) : null}
-
-
-
-      {isLoading ? (
-
-        <p className="text-sm text-[var(--color-ink-muted)]">در حال بارگذاری…</p>
-
-      ) : modules.length === 0 ? (
-
-        <p className="text-sm text-[var(--color-ink-muted)]">
-
-          هنوز ماژولی نیست — اولین ماژول را بسازید.
-
-        </p>
-
-      ) : (
-
-        <div className="space-y-4">
-
-          {modules.map((mod, index) => (
-
-            <div
-
-              key={mod.id}
-
-              className="rounded-xl border border-[var(--color-border)] bg-white p-4"
-
-            >
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-
-                <div>
-
-                  <p className="font-medium">
-
-                    #{mod.sortOrder} · {mod.title}
-
-                  </p>
-
-                  <p className="text-sm text-[var(--color-ink-muted)]">
-
-                    {mod.isPublished ? "منتشر شده" : "پیش‌نویس"}
-
-                  </p>
-
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-
-                  <Button
-
-                    size="sm"
-
-                    variant="outline"
-
-                    disabled={index === 0 || busyId !== null}
-
-                    onClick={() => void moveModule(index, -1)}
-
-                  >
-
-                    ↑
-
-                  </Button>
-
-                  <Button
-
-                    size="sm"
-
-                    variant="outline"
-
-                    disabled={index === modules.length - 1 || busyId !== null}
-
-                    onClick={() => void moveModule(index, 1)}
-
-                  >
-
-                    ↓
-
-                  </Button>
-
-                  <Button
-
-                    size="sm"
-
-                    variant="outline"
-
-                    disabled={busyId === `pub-${mod.id}`}
-
-                    onClick={() => void togglePublish(mod)}
-
-                  >
-
-                    {mod.isPublished ? "پیش‌نویس" : "انتشار"}
-
-                  </Button>
-
-                  <Button
-
-                    size="sm"
-
-                    variant="danger"
-
-                    disabled={busyId === `del-${mod.id}`}
-
-                    onClick={() => void deleteModule(mod.id)}
-
-                  >
-
-                    حذف
-
-                  </Button>
-
-                </div>
-
-              </div>
-
-
-
-              <div className="mt-4 space-y-2 border-t border-[var(--color-border)] pt-4">
-
-                <p className="text-sm font-medium text-[var(--color-ink)]">محتوا</p>
-
-                {mod.items.length === 0 ? (
-
-                  <p className="text-sm text-[var(--color-ink-muted)]">بدون آیتم</p>
-
-                ) : (
-
-                  mod.items.map((item, itemIndex) => (
-
-                    <div
-
-                      key={item.id}
-
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2"
-
-                    >
-
-                      <div>
-
-                        <p className="text-sm">
-
-                          {item.sortOrder}. {item.title}
-
-                        </p>
-
-                        <p className="text-xs text-[var(--color-ink-muted)]">
-
-                          {isModuleGrammar(item.contentType)
-
-                            ? "گرامر"
-
-                            : isModuleExternal(item.contentType)
-
-                              ? "لینک خارجی"
-
-                              : "کتابخانه"}
-
-                          {isModuleGrammar(item.contentType) && item.isPublished === false
-
-                            ? " · پیش‌نویس"
-
-                            : ""}
-
-                        </p>
-
-                      </div>
-
-                      <div className="flex gap-2">
-
-                        <Button
-
-                          size="sm"
-
-                          variant="outline"
-
-                          disabled={itemIndex === 0 || busyId !== null}
-
-                          onClick={() =>
-
-                            void moveItem(mod.id, mod.items, itemIndex, -1)
-
-                          }
-
-                        >
-
-                          ↑
-
-                        </Button>
-
-                        <Button
-
-                          size="sm"
-
-                          variant="outline"
-
-                          disabled={
-
-                            itemIndex === mod.items.length - 1 || busyId !== null
-
-                          }
-
-                          onClick={() =>
-
-                            void moveItem(mod.id, mod.items, itemIndex, 1)
-
-                          }
-
-                        >
-
-                          ↓
-
-                        </Button>
-
-                        <Button
-
-                          size="sm"
-
-                          variant="danger"
-
-                          disabled={busyId === `item-${item.id}`}
-
-                          onClick={() => void removeItem(item.id)}
-
-                        >
-
-                          حذف
-
-                        </Button>
-
-                      </div>
-
-                    </div>
-
-                  ))
-
-                )}
-
-
-
-                <div className="mt-3 flex flex-wrap items-end gap-2">
-
-                  <label className="text-sm">
-
-                    <span className="mb-1 block text-[var(--color-ink-muted)]">
-
-                      افزودن از کتابخانه
-
-                    </span>
-
-                    <select
-
-                      className="min-w-0 w-full max-w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5"
-
-                      value={libraryPick[mod.id] ?? ""}
-
-                      onChange={(e) =>
-
-                        setLibraryPick((p) => ({ ...p, [mod.id]: e.target.value }))
-
-                      }
-
-                    >
-
-                      <option value="">انتخاب…</option>
-
-                      {libraryItems.map((lib) => (
-
-                        <option key={lib.id} value={String(lib.id)}>
-
-                          {lib.title}
-
-                        </option>
-
-                      ))}
-
-                    </select>
-
-                  </label>
-
-                  <Button
-
-                    size="sm"
-
-                    disabled={!libraryPick[mod.id] || busyId === `lib-${mod.id}`}
-
-                    onClick={() => void linkLibrary(mod.id)}
-
-                  >
-
-                    افزودن
-
-                  </Button>
-
-
-
-                  <label className="text-sm">
-
-                    <span className="mb-1 block text-[var(--color-ink-muted)]">
-
-                      افزودن درس گرامر
-
-                    </span>
-
-                    <select
-
-                      className="min-w-0 w-full max-w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5"
-
-                      value={grammarPick[mod.id] ?? ""}
-
-                      onChange={(e) =>
-
-                        setGrammarPick((p) => ({ ...p, [mod.id]: e.target.value }))
-
-                      }
-
-                    >
-
-                      <option value="">انتخاب…</option>
-
-                      {grammarLessons.map((g) => (
-
-                        <option key={g.id} value={String(g.id)}>
-
-                          {g.title}
-
-                          {g.isPublished === false ? " (پیش‌نویس)" : ""}
-
-                        </option>
-
-                      ))}
-
-                    </select>
-
-                  </label>
-
-                  <Button
-
-                    size="sm"
-
-                    disabled={!grammarPick[mod.id] || busyId === `gr-${mod.id}`}
-
-                    onClick={() => void linkGrammar(mod.id)}
-
-                  >
-
-                    افزودن
-
-                  </Button>
-
-                  <label className="text-sm">
-
-                    <span className="mb-1 block text-[var(--color-ink-muted)]">
-
-                      عنوان لینک
-
-                    </span>
-
-                    <input
-
-                      className="min-w-0 w-full max-w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5"
-
-                      value={externalTitle[mod.id] ?? ""}
-
-                      onChange={(e) =>
-
-                        setExternalTitle((p) => ({ ...p, [mod.id]: e.target.value }))
-
-                      }
-
-                      placeholder="BBC Learning"
-
-                    />
-
-                  </label>
-
-                  <label className="text-sm">
-
-                    <span className="mb-1 block text-[var(--color-ink-muted)]">
-
-                      آدرس URL
-
-                    </span>
-
-                    <input
-
-                      className="min-w-0 w-full max-w-full rounded-lg border border-[var(--color-border)] px-2 py-1.5"
-
-                      value={externalUrl[mod.id] ?? ""}
-
-                      onChange={(e) =>
-
-                        setExternalUrl((p) => ({ ...p, [mod.id]: e.target.value }))
-
-                      }
-
-                      placeholder="https://"
-
-                    />
-
-                  </label>
-
-                  <Button
-
-                    size="sm"
-
-                    disabled={
-
-                      !(externalTitle[mod.id] ?? "").trim() ||
-
-                      !(externalUrl[mod.id] ?? "").trim() ||
-
-                      busyId === `ext-${mod.id}`
-
-                    }
-
-                    onClick={() => void linkExternal(mod.id)}
-
-                  >
-
-                    افزودن لینک
-
-                  </Button>
-
-                </div>
-
-              </div>
-
-            </div>
-
-          ))}
-
-        </div>
-
-      )}
-
-    </DashboardLayout>
-
-  );
-
+type AddKind = "library" | "grammar" | "external";
+type AddState = { moduleId: number; kind: AddKind; pick: string; title: string; url: string; q: string };
+
+const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
+
+function itemMeta(it: ClassModuleContentItem): [IconName, string] {
+  if (isModuleGrammar(it.contentType)) return ["note", "درس گرامر"];
+  if (isModuleExternal(it.contentType)) return ["ext", "لینک خارجی"];
+  const t = String(it.mediaType ?? "").toLowerCase();
+  if (t === "audio" || t === "1") return ["audio", "فایل صوتی"];
+  if (t === "video" || t === "2") return ["play", "ویدیو"];
+  return ["file", "فایل کتابخانه"];
 }
 
+function move<T>(list: T[], from: number, to: number): T[] {
+  const next = [...list];
+  const [x] = next.splice(from, 1);
+  next.splice(Math.max(0, Math.min(next.length, to)), 0, x);
+  return next;
+}
+
+/** Teacher: build the class learning path — modules and their items, ordered and published. */
+export default function ClassModulesPage() {
+  const params = useParams<{ classId: string }>();
+  const classId = Number(params?.classId ?? 0);
+  const role = useAppSelector((s) => s.auth.role);
+  const canManage = hasStaffAccess(role) || role === "Teacher";
+  const path = useApi<ClassLearningPathModule[]>(classId && canManage ? `Modules/learning-path?classId=${classId}` : null, { id: `path-${classId}` });
+  const library = useApi<LibraryItemApi[]>(canManage ? "Library" : null, { id: "library-all" });
+  const grammarUrl = hasStaffAccess(role) ? "Grammar/admin/all" : "Grammar";
+  const grammar = useApi<GrammarLessonApi[]>(canManage ? grammarUrl : null, { id: `grammar-${grammarUrl}` });
+  const { run, busy } = useAction();
+  const [modules, setModules] = useState<ClassLearningPathModule[]>([]);
+  const [newTitle, setNewTitle] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<{ id: number; title: string } | null>(null);
+  const [add, setAdd] = useState<AddState | null>(null);
+  const [menu, setMenu] = useState<number | null>(null);
+  const drag = useRef<{ kind: "module" | "item"; moduleId?: number; index: number } | null>(null);
+
+  useEffect(() => {
+    if (path.data) setModules(path.data);
+  }, [path.data]);
+
+  const refresh = () => void path.refetch();
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    const r = await run("Modules", "POST", { classId, title: newTitle.trim() }, "ماژول ساخته شد");
+    if (r.ok) {
+      setNewTitle("");
+      setCreating(false);
+      refresh();
+    }
+  }
+  async function save(m: ClassLearningPathModule, patch: { title?: string; isPublished?: boolean }) {
+    const body = { title: patch.title ?? m.title, isPublished: patch.isPublished ?? m.isPublished };
+    setModules((list) => list.map((x) => (x.id === m.id ? { ...x, ...body } : x)));
+    const r = await run(`Modules/${m.id}`, "PUT", body, patch.isPublished === undefined ? "ذخیره شد" : body.isPublished ? "ماژول منتشر شد" : "ماژول به پیش‌نویس برگشت");
+    if (!r.ok) refresh();
+  }
+  async function reorderModules(next: ClassLearningPathModule[]) {
+    setModules(next);
+    const r = await run("Modules/reorder", "PUT", { classId, moduleIds: next.map((m) => m.id) }, undefined);
+    if (!r.ok) refresh();
+  }
+  async function reorderItems(moduleId: number, items: ClassModuleContentItem[]) {
+    setModules((list) => list.map((m) => (m.id === moduleId ? { ...m, items } : m)));
+    const r = await run(`Modules/${moduleId}/items/reorder`, "PUT", { itemIds: items.map((i) => i.id) }, undefined);
+    if (!r.ok) refresh();
+  }
+  async function removeModule(m: ClassLearningPathModule) {
+    if (!window.confirm(`ماژول «${m.title}» و آیتم‌هایش حذف شود؟`)) return;
+    const r = await run(`Modules/${m.id}`, "DELETE", undefined, "ماژول حذف شد");
+    if (r.ok) refresh();
+  }
+  async function removeItem(it: ClassModuleContentItem) {
+    const r = await run(`Modules/items/${it.id}`, "DELETE", undefined, "آیتم برداشته شد");
+    if (r.ok) refresh();
+  }
+  async function submitAdd(e: FormEvent) {
+    e.preventDefault();
+    if (!add) return;
+    const r =
+      add.kind === "library"
+        ? await run(`Modules/${add.moduleId}/items/library`, "POST", { libraryItemId: Number(add.pick) }, "فایل اضافه شد")
+        : add.kind === "grammar"
+          ? await run(`Modules/${add.moduleId}/items/grammar`, "POST", { grammarLessonId: Number(add.pick) }, "درس گرامر اضافه شد")
+          : await run(`Modules/${add.moduleId}/items/external`, "POST", { title: add.title.trim(), url: add.url.trim() }, "لینک اضافه شد");
+    if (r.ok) {
+      setAdd(null);
+      refresh();
+    }
+  }
+
+  const options = useMemo(() => {
+    if (!add) return [] as Array<{ id: number; title: string; sub?: string }>;
+    const q = add.q.trim().toLowerCase();
+    const list =
+      add.kind === "library"
+        ? (library.data ?? []).map((l) => ({ id: l.id, title: l.title, sub: l.mediaType }))
+        : add.kind === "grammar"
+          ? (grammar.data ?? []).map((g) => ({ id: g.id, title: g.title, sub: [g.level, g.isPublished === false ? "منتشر نشده" : null].filter(Boolean).join(" · ") }))
+          : [];
+    return list.filter((o) => !q || o.title.toLowerCase().includes(q));
+  }, [add, library.data, grammar.data]);
+
+  return (
+    <DashShell title="ماژول‌ها" back="/dashboard">
+      <ClassHead classId={classId} active="modules" />
+      {!canManage ? (
+        <Empty icon="lock" title="فقط استاد و پذیرش به این بخش دسترسی دارند" action={<Link className="btn sec" href={`/dashboard/classes/${classId}/learn`}>مسیر یادگیری</Link>} />
+      ) : (
+        <>
+          <div className="row between wrap-r gap-s">
+            <h2 className="h2">ماژول‌ها</h2>
+            <div className="row gap-s">
+              <Link className="btn sec" href={`/dashboard/classes/${classId}/learn`}>
+                <Icon name="eye" size="s" />
+                پیش‌نمایش زبان‌آموز
+              </Link>
+              <button type="button" className="btn pri" onClick={() => setCreating(true)}>
+                <Icon name="plus" size="s" />
+                ماژول تازه
+              </button>
+            </div>
+          </div>
+          {creating ? (
+            <form className="card s row gap-s wrap-r" onSubmit={(e) => void create(e)}>
+              <label className="grow" style={{ minWidth: 220 }}>
+                <span className="sr">عنوان ماژول</span>
+                <input className="inp" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="مثلاً Unit 3 · Travel" maxLength={200} autoFocus />
+              </label>
+              <button type="submit" className="btn pri" disabled={busy || !newTitle.trim()}>
+                ساخت
+              </button>
+              <button type="button" className="btn ghost" onClick={() => setCreating(false)}>
+                انصراف
+              </button>
+            </form>
+          ) : null}
+
+          {path.isLoading ? (
+            <LoadingCards n={3} />
+          ) : path.error ? (
+            <ErrorNote onRetry={refresh} />
+          ) : modules.length === 0 ? (
+            <Empty icon="layers" title="هنوز ماژولی نساخته‌اید" text="هر ماژول معمولاً یک واحد کتاب است؛ فایل، درس گرامر و لینک را داخلش بگذارید و وقتی آماده شد منتشر کنید." action={<button type="button" className="btn pri" onClick={() => setCreating(true)}>ماژول تازه</button>} />
+          ) : (
+            <div className="col gap-m">
+              {modules.map((m, i) => (
+                <section
+                  key={m.id}
+                  className="card col gap-m"
+                  onDragOver={(e) => {
+                    if (drag.current?.kind === "module") e.preventDefault();
+                  }}
+                  onDrop={() => {
+                    const d = drag.current;
+                    if (d?.kind === "module" && d.index !== i) void reorderModules(move(modules, d.index, i));
+                    drag.current = null;
+                  }}
+                >
+                  <div className="row gap-m wrap-r">
+                    <span className="faint" style={{ cursor: "grab" }} draggable onDragStart={() => (drag.current = { kind: "module", index: i })} aria-hidden="true">
+                      <Icon name="drag" />
+                    </span>
+                    <span className="num" style={{ color: "var(--faint)", fontSize: 18 }}>
+                      {fa(i + 1)}
+                    </span>
+                    {editing?.id === m.id ? (
+                      <form
+                        className="row gap-s grow"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (editing.title.trim()) void save(m, { title: editing.title.trim() });
+                          setEditing(null);
+                        }}
+                      >
+                        <input className="inp grow" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} maxLength={200} autoFocus aria-label="عنوان ماژول" />
+                        <button type="submit" className="btn pri sm">
+                          ذخیره
+                        </button>
+                      </form>
+                    ) : (
+                      <b className={cx("h3 grow", isLatin(m.title) && "lat ltr")} style={{ textAlign: "start", minWidth: 0 }}>
+                        {m.title}
+                      </b>
+                    )}
+                    {m.isPublished ? <Pill tone="ok">منتشرشده</Pill> : <Pill>پیش‌نویس</Pill>}
+                    <Switch on={m.isPublished} onChange={(v) => void save(m, { isPublished: v })} label={`انتشار ماژول ${m.title}`} />
+                    <span style={{ position: "relative" }}>
+                      <button type="button" className="btn ghost sm ic" aria-label="گزینه‌های ماژول" aria-expanded={menu === m.id} onClick={() => setMenu(menu === m.id ? null : m.id)}>
+                        <Icon name="moreV" size="s" />
+                      </button>
+                      {menu === m.id ? (
+                        <span className="pop" role="menu" style={{ top: "calc(100% + 6px)", bottom: "auto", insetInlineStart: "auto", insetInlineEnd: 0, translate: "none", flexDirection: "column", alignItems: "stretch" }}>
+                          <button type="button" role="menuitem" onClick={() => { setMenu(null); setEditing({ id: m.id, title: m.title }); }}>
+                            <Icon name="edit" size="s" />
+                            تغییر عنوان
+                          </button>
+                          <button type="button" role="menuitem" disabled={i === 0} onClick={() => { setMenu(null); void reorderModules(move(modules, i, i - 1)); }}>
+                            <Icon name="chevU" size="s" />
+                            بالاتر
+                          </button>
+                          <button type="button" role="menuitem" disabled={i === modules.length - 1} onClick={() => { setMenu(null); void reorderModules(move(modules, i, i + 1)); }}>
+                            <Icon name="chevD" size="s" />
+                            پایین‌تر
+                          </button>
+                          <button type="button" role="menuitem" style={{ color: "var(--bad)" }} onClick={() => { setMenu(null); void removeModule(m); }}>
+                            <Icon name="trash" size="s" />
+                            حذف ماژول
+                          </button>
+                        </span>
+                      ) : null}
+                    </span>
+                  </div>
+
+                  {m.items.length ? (
+                    <ul className="col gap-xs">
+                      {m.items.map((it, j) => {
+                        const [icon, label] = itemMeta(it);
+                        return (
+                          <li
+                            key={it.id}
+                            className="row gap-m"
+                            style={{ padding: "10px 12px", borderRadius: 10, background: "var(--paper)" }}
+                            onDragOver={(e) => {
+                              if (drag.current?.kind === "item" && drag.current.moduleId === m.id) e.preventDefault();
+                            }}
+                            onDrop={(e) => {
+                              e.stopPropagation();
+                              const d = drag.current;
+                              if (d?.kind === "item" && d.moduleId === m.id && d.index !== j) void reorderItems(m.id, move(m.items, d.index, j));
+                              drag.current = null;
+                            }}
+                          >
+                            <span className="faint" style={{ cursor: "grab" }} draggable onDragStart={(e) => { e.stopPropagation(); drag.current = { kind: "item", moduleId: m.id, index: j }; }} aria-hidden="true">
+                              <Icon name="drag" size="s" />
+                            </span>
+                            <span className="ico navy" style={{ width: 30, height: 30, borderRadius: 8 }}>
+                              <Icon name={icon} size="s" />
+                            </span>
+                            <span className={cx("sm m6 grow", isLatin(it.title) && "lat ltr")} style={{ textAlign: "start", minWidth: 0 }}>
+                              {it.title}
+                            </span>
+                            <span className="xs mut dt-only">{label}</span>
+                            {it.isPublished === false ? <Pill tone="warn">درس منتشر نشده</Pill> : null}
+                            <span className="row gap-xs">
+                              <button type="button" className="btn ghost xs ic" aria-label="بالاتر" disabled={j === 0} onClick={() => void reorderItems(m.id, move(m.items, j, j - 1))}>
+                                <Icon name="chevU" size="s" />
+                              </button>
+                              <button type="button" className="btn ghost xs ic" aria-label="پایین‌تر" disabled={j === m.items.length - 1} onClick={() => void reorderItems(m.id, move(m.items, j, j + 1))}>
+                                <Icon name="chevD" size="s" />
+                              </button>
+                              <button type="button" className="btn ghost xs ic" aria-label={`برداشتن ${it.title}`} style={{ color: "var(--bad)" }} onClick={() => void removeItem(it)}>
+                                <Icon name="x" size="s" />
+                              </button>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="sm mut">این ماژول هنوز آیتمی ندارد.</p>
+                  )}
+                  <div className="row wrap-r gap-s">
+                    <button type="button" className="btn ghost sm" onClick={() => setAdd({ moduleId: m.id, kind: "library", pick: "", title: "", url: "", q: "" })}>
+                      <Icon name="folder" size="s" />
+                      فایل از کتابخانه
+                    </button>
+                    <button type="button" className="btn ghost sm" onClick={() => setAdd({ moduleId: m.id, kind: "grammar", pick: "", title: "", url: "", q: "" })}>
+                      <Icon name="note" size="s" />
+                      درس گرامر
+                    </button>
+                    <button type="button" className="btn ghost sm" onClick={() => setAdd({ moduleId: m.id, kind: "external", pick: "", title: "", url: "", q: "" })}>
+                      <Icon name="link" size="s" />
+                      لینک
+                    </button>
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      <Modal
+        open={add !== null}
+        onClose={() => setAdd(null)}
+        title={add?.kind === "library" ? "افزودن فایل از کتابخانه" : add?.kind === "grammar" ? "افزودن درس گرامر" : "افزودن لینک"}
+        footer={
+          <>
+            <button type="button" className="btn ghost" onClick={() => setAdd(null)}>
+              انصراف
+            </button>
+            <button type="submit" form="add-item" className="btn pri" disabled={busy || (add?.kind === "external" ? !add.title.trim() || !add.url.trim() : !add?.pick)}>
+              افزودن
+            </button>
+          </>
+        }
+      >
+        {add ? (
+          <form id="add-item" className="col gap-m" onSubmit={(e) => void submitAdd(e)}>
+            {add.kind === "external" ? (
+              <>
+                <Field label="عنوان">
+                  <input className="inp" value={add.title} onChange={(e) => setAdd({ ...add, title: e.target.value })} maxLength={200} required />
+                </Field>
+                <Field label="نشانی">
+                  <input className="inp ltr" type="url" value={add.url} onChange={(e) => setAdd({ ...add, url: e.target.value })} placeholder="https://" required />
+                </Field>
+              </>
+            ) : (
+              <>
+                <SearchBox value={add.q} onChange={(q) => setAdd({ ...add, q })} placeholder="جستجو…" autoFocus />
+                <div className="col gap-xs" style={{ maxHeight: 320, overflow: "auto" }} role="radiogroup" aria-label="انتخاب">
+                  {options.length === 0 ? <p className="sm mut">موردی پیدا نشد.</p> : null}
+                  {options.map((o) => (
+                    <button key={o.id} type="button" role="radio" aria-checked={add.pick === String(o.id)} className={cx("opt-c", add.pick === String(o.id) && "on")} style={{ minHeight: 48 }} onClick={() => setAdd({ ...add, pick: String(o.id) })}>
+                      <span className="rad" />
+                      <span className="col grow" style={{ gap: 0 }}>
+                        <span className={cx("sm", isLatin(o.title) && "lat ltr")} style={{ textAlign: "start" }}>
+                          {o.title}
+                        </span>
+                        {o.sub ? <span className="xs mut">{o.sub}</span> : null}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {add.kind === "library" ? (
+                  <Link className="lnk xs" href="/dashboard/library">
+                    فایل تازه را در کتابخانه آپلود کنید
+                  </Link>
+                ) : null}
+              </>
+            )}
+          </form>
+        ) : null}
+      </Modal>
+    </DashShell>
+  );
+}

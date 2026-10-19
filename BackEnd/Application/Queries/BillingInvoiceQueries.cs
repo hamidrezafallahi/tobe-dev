@@ -26,11 +26,11 @@ public record GetInvoicesQuery(
 
 public record GetInvoiceByIdQuery(int Id) : IRequest<ServiceResult<InvoiceDto>>;
 
-public record GetPaymentReceiptPdfQuery(int InvoiceId, int PaymentId)
+public record GetPaymentReceiptPdfQuery(int InvoiceId, int PaymentId, int? OwnerStudentUserId = null)
     : IRequest<ServiceResult<ReceiptPdfFileDto>>;
 
 public record GetTermRevenueQuery(int TermId, DateOnly? From, DateOnly? To)
     : IRequest<ServiceResult<TermRevenueReportDto>>;
 
-public record GetInvoicePdfQuery(int InvoiceId) : IRequest<ServiceResult<InvoicePdfFileDto>>;
+public record GetInvoicePdfQuery(int InvoiceId, int? OwnerStudentUserId = null) : IRequest<ServiceResult<InvoicePdfFileDto>>;
 

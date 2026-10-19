@@ -85,6 +85,8 @@ export interface ClassModuleContentItem {
   mediaType?: string | null;
   isPublished?: boolean | null;
   externalUrl?: string | null;
+  /** Student ticked this item as done (learning path only). */
+  isCompleted?: boolean;
 }
 
 export function isModuleGrammar(contentType: ModuleContentType): boolean {
@@ -140,6 +142,11 @@ export interface ClassAssignmentItem {
   submissionType: SubmissionType;
   createdByTeacherUserId: number;
   createdByTeacherName: string;
+  /** Teacher/staff only: hand-ins that are not drafts. */
+  submittedCount?: number | null;
+  /** Teacher/staff only: submitted but not graded yet. */
+  ungradedCount?: number | null;
+  studentCount?: number | null;
 }
 
 export function submissionTypeLabel(type: SubmissionType): string {
@@ -193,6 +200,9 @@ export interface ClassQuizSummary {
   maxScore: number;
   isPublished: boolean;
   questionCount: number;
+  /** Teacher/staff only. */
+  attemptCount?: number | null;
+  averagePercent?: number | null;
 }
 
 export interface ClassQuizDetail {

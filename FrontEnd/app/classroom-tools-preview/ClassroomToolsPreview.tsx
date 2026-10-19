@@ -2,54 +2,54 @@
 
 import { useState } from "react";
 
-import PeerAvControls from "@components/molecules/PeerAvControls";
-import Whiteboard, { type WhiteboardOp } from "@components/organisms/Whiteboard";
+import Board from "@components/classroom/Board";
+import Tile from "@components/classroom/Tile";
+import type { WhiteboardOp } from "@lib/whiteboard";
 
+/** Local-only preview of the teacher's tile controls and the whiteboard (used by classroom-teacher-tools-smoke). */
 export default function ClassroomToolsPreview() {
   const [ops, setOps] = useState<WhiteboardOp[]>([]);
   const [hasAudio, setHasAudio] = useState(false);
   const [hasVideo, setHasVideo] = useState(false);
 
   return (
-    <div className="min-h-screen space-y-4 bg-[#0b0f14] p-4 text-slate-100">
-      <h1 className="text-lg font-semibold">پیش‌نمایش ابزار معلم</h1>
-      <div className="relative aspect-video w-full max-w-md overflow-hidden rounded-2xl bg-[#1a1a1a] ring-1 ring-white/10">
-        <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#1e293b] to-[#0f172a]">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-teal-600/90 text-xl font-semibold text-white">
-            د
-          </div>
+    <div className="room" style={{ gridTemplateRows: "auto minmax(0,1fr)", height: "auto", minHeight: "100dvh", overflow: "auto" }}>
+      <header className="rtop">
+        <div className="rtitle">
+          <b>پیش‌نمایش ابزار استاد</b>
+          <span>
+            اجازه صدا: {hasAudio ? "فعال" : "قطع"} · اجازه تصویر: {hasVideo ? "فعال" : "قطع"}
+          </span>
         </div>
-        <PeerAvControls
-          hasAudio={hasAudio}
-          hasVideo={hasVideo}
-          requestedAv={!hasAudio && !hasVideo}
-          canModerate
-          onToggleAudio={() => setHasAudio((v) => !v)}
-          onToggleVideo={() => setHasVideo((v) => !v)}
-          onKick={() => undefined}
-        />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 py-2 text-sm font-medium">
-          دانشجوی نمونه
+      </header>
+      <div className="col gap-m" style={{ padding: 16 }}>
+        <div style={{ width: "min(420px,100%)", aspectRatio: "16/10", display: "flex" }}>
+          <Tile
+            p={{ key: "demo", userId: 2, name: "دانشجوی نمونه", isLocal: false, isTeacher: false, micOff: !hasAudio, hasAudio, hasVideo, requestedAv: !hasAudio && !hasVideo }}
+            canModerate
+            style={{ flex: 1 }}
+            onToggleAudio={() => setHasAudio((v) => !v)}
+            onToggleVideo={() => setHasVideo((v) => !v)}
+            onKick={() => undefined}
+            onSpotlight={() => undefined}
+          />
         </div>
-      </div>
-      <p className="text-sm text-slate-300">
-        اجازه صدا: {hasAudio ? "فعال" : "قطع"} · اجازه تصویر:{" "}
-        {hasVideo ? "فعال" : "قطع"}
-      </p>
-      <div className="h-[420px]">
-        <Whiteboard
-          canEdit
-          canClear
-          remoteOps={ops}
-          onBroadcast={(payload) => {
-            try {
-              setOps((prev) => [...prev, JSON.parse(payload) as WhiteboardOp]);
-            } catch {
-              // ignore malformed preview ops
-            }
-          }}
-          onClear={() => setOps([{ type: "clear" }])}
-        />
+        <div style={{ height: 420, display: "flex" }}>
+          <Board
+            canEdit
+            canClear
+            remoteOps={ops}
+            onBroadcast={(payload) => {
+              try {
+                const op = JSON.parse(payload) as WhiteboardOp;
+                if (op.__snapshot) setOps((prev) => [...prev, op]);
+              } catch {
+                // ignore malformed preview ops
+              }
+            }}
+            onClear={() => setOps((prev) => [...prev, { type: "clear" }])}
+          />
+        </div>
       </div>
     </div>
   );

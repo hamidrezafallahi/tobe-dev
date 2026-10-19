@@ -1,496 +1,260 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { useState, type FormEvent } from "react";
 
-import Button from "@components/atoms/Button";
-import PersianDateTimePicker from "@components/molecules/PersianDateTimePicker";
-import DashboardLayout from "@components/templates/DashboardLayout";
-import type {
-  AssignmentSubmissionItem,
-  ClassAssignmentItem,
-  ClassItem,
-  MyAssignmentSubmission,
-  SubmissionType,
-} from "@models/index";
-import {
-  assignmentSubmissionFields,
-  isDraftStatus,
-  submissionStatusLabel,
-  submissionTypeLabel,
-} from "@models/index";
-import { formatDateFa, hasStaffAccess } from "@lib/utils";
-import { useCUDDataMutation, useGetData } from "@services/apiService";
+import SubmissionDrawer, { type SubmissionTarget } from "@components/learn/SubmissionDrawer";
+import ClassHead from "@components/shell/ClassHead";
+import DashShell from "@components/shell/DashShell";
+import DataTable from "@components/ui/DataTable";
+import { Bar, Empty, ErrorNote, Field, Icon, LoadingCards, Pill, Seg, Switch, cx } from "@components/ui/kit";
+import { Drawer } from "@components/ui/overlay";
+import { dayDateFa, fa, leftFa, timeFa } from "@lib/fa";
+import { useAction, useApi } from "@lib/useApi";
+import { hasStaffAccess } from "@lib/utils";
+import { isDraftStatus, submissionStatusLabel, submissionTypeLabel, type ClassAssignmentItem, type HomeworkInbox } from "@models/index";
 import { useAppSelector } from "@store/index";
 
-const SUBMISSION_FILE_ACCEPT =
-  ".pdf,.txt,.doc,.docx,.odt,.jpg,.jpeg,.png,.webp,.gif,.mp3,.m4a,.wav";
-const MAX_SUBMISSION_FILE_BYTES = 10 * 1024 * 1024;
+type Form = { id?: number; title: string; instructions: string; dueAt: string; maxScore: string; submissionType: string; allowLate: boolean };
+const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
+const TYPE_NUM: Record<string, number> = { File: 0, Text: 1, Link: 2, Mixed: 3 };
 
-const submissionOptions: { value: SubmissionType; label: string }[] = [
-  { value: 0, label: "فایل" },
-  { value: 1, label: "متن" },
-  { value: 2, label: "لینک" },
-  { value: 3, label: "ترکیبی" },
-];
-
-function toLocalInputValue(iso?: string): string {
-  if (!iso) {
-    const d = new Date();
-    d.setDate(d.getDate() + 7);
-    return d.toISOString().slice(0, 16);
-  }
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function localInput(iso?: string) {
+  const d = iso ? new Date(iso) : new Date(Date.now() + 7 * 86_400_000);
+  if (!iso) d.setHours(23, 59, 0, 0);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+const blank = (): Form => ({ title: "", instructions: "", dueAt: localInput(), maxScore: "20", submissionType: "3", allowLate: true });
 
 export default function ClassAssignmentsPage() {
-  const params = useParams();
-  const classId = String(params.classId ?? "");
+  const params = useParams<{ classId: string }>();
+  const classId = Number(params?.classId ?? 0);
   const role = useAppSelector((s) => s.auth.role);
   const canManage = hasStaffAccess(role) || role === "Teacher";
+  const isStudent = role === "Student";
+  const list = useApi<ClassAssignmentItem[]>(classId ? `Assignments?classId=${classId}` : null, { id: `assignments-${classId}` });
+  const inbox = useApi<HomeworkInbox>(isStudent ? "Assignments/inbox" : null, { id: "shell-inbox" });
+  const { run, busy } = useAction();
+  const [form, setForm] = useState<Form | null>(null);
+  const [target, setTarget] = useState<SubmissionTarget | null>(null);
+  const rows = list.data ?? [];
+  const mine = new Map([...(inbox.data?.open ?? []), ...(inbox.data?.past ?? [])].map((h) => [h.id, h]));
 
-  const [title, setTitle] = useState("");
-  const [instructions, setInstructions] = useState("");
-  const [dueAt, setDueAt] = useState(() => toLocalInputValue());
-  const [maxScore, setMaxScore] = useState("10");
-  const [submissionType, setSubmissionType] = useState<SubmissionType>(0);
-  const [allowLate, setAllowLate] = useState(false);
-  const [message, setMessage] = useState("");
-  const [busyId, setBusyId] = useState<number | null>(null);
-
-  const { data: classData } = useGetData<ClassItem>({
-    url: `Classes/${classId}`,
-    id: classId,
-    skip: !classId,
-  });
-  const { data: listData, refetch, isLoading } = useGetData<ClassAssignmentItem[]>({
-    url: `Assignments?classId=${encodeURIComponent(classId)}`,
-    id: `assignments-${classId}`,
-    skip: !classId,
-  });
-  const [cud, { isLoading: saving }] = useCUDDataMutation();
-
-  const cls = classData?.data;
-  const assignments = Array.isArray(listData?.data) ? listData.data : [];
-
-  async function onCreate(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault();
-    setMessage("");
-    const score = Number(maxScore);
-    if (!title.trim() || !Number.isFinite(score) || score <= 0) {
-      setMessage("عنوان و نمرهٔ معتبر وارد کنید");
-      return;
+    if (!form) return;
+    const score = Number(form.maxScore);
+    if (!form.title.trim() || !Number.isFinite(score) || score <= 0) return;
+    const body = {
+      classId,
+      title: form.title.trim(),
+      instructions: form.instructions.trim() || null,
+      dueAtUtc: new Date(form.dueAt).toISOString(),
+      maxScore: score,
+      submissionType: Number(form.submissionType),
+      allowLate: form.allowLate,
+      moduleId: null,
+    };
+    const r = form.id ? await run(`Assignments/${form.id}`, "PUT", body, "تکلیف به‌روز شد") : await run("Assignments", "POST", body, "تکلیف منتشر شد");
+    if (r.ok) {
+      setForm(null);
+      void list.refetch();
     }
-    const result = await cud({
-      url: "Assignments",
-      method: "POST",
-      body: {
-        classId: Number(classId),
-        title: title.trim(),
-        instructions: instructions.trim() || null,
-        dueAtUtc: new Date(dueAt).toISOString(),
-        maxScore: score,
-        submissionType,
-        allowLate,
-        moduleId: null,
-      },
-      id: classId,
+  }
+  async function remove() {
+    if (!form?.id || !window.confirm("این تکلیف و تحویل‌هایش حذف شود؟")) return;
+    const r = await run(`Assignments/${form.id}`, "DELETE", undefined, "تکلیف حذف شد");
+    if (r.ok) {
+      setForm(null);
+      void list.refetch();
+    }
+  }
+  const edit = (a: ClassAssignmentItem) =>
+    setForm({
+      id: a.id,
+      title: a.title,
+      instructions: a.instructions ?? "",
+      dueAt: localInput(a.dueAtUtc),
+      maxScore: String(a.maxScore),
+      submissionType: String(typeof a.submissionType === "number" ? a.submissionType : TYPE_NUM[a.submissionType] ?? 3),
+      allowLate: a.allowLate,
     });
-    if ("data" in result && result.data?.isSuccess) {
-      setTitle("");
-      setInstructions("");
-      setMaxScore("10");
-      await refetch();
-    } else {
-      const err = "data" in result ? result.data?.error : null;
-      setMessage(err || "ایجاد تکلیف ناموفق بود");
-    }
-  }
-
-  async function deleteAssignment(id: number) {
-    setMessage("");
-    setBusyId(id);
-    try {
-      const result = await cud({
-        url: `Assignments/${id}`,
-        method: "DELETE",
-        body: {},
-        id: classId,
-      });
-      if ("data" in result && result.data?.isSuccess) {
-        await refetch();
-      } else {
-        const err = "data" in result ? result.data?.error : null;
-        setMessage(err || "حذف ناموفق بود");
-      }
-    } finally {
-      setBusyId(null);
-    }
-  }
 
   return (
-    <DashboardLayout title="تکالیف کلاس">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="font-medium text-[var(--color-ink)]">
-            {cls?.title ?? `کلاس #${classId}`}
-          </p>
-          <p className="text-sm text-[var(--color-ink-muted)]">
-            {canManage ? "ایجاد و مدیریت تکلیف" : "لیست تکالیف و تحویل"}
-          </p>
-        </div>
-        <Link href={canManage ? "/dashboard/classes" : "/dashboard"}>
-          <Button size="sm" variant="outline">
-            بازگشت
-          </Button>
-        </Link>
+    <DashShell title="تکالیف" back={isStudent ? `/dashboard/classes/${classId}/learn` : "/dashboard"}>
+      <ClassHead classId={classId} active="assignments" />
+      <div className="row between wrap-r gap-s">
+        <h2 className="h2">تکالیف</h2>
+        {canManage ? (
+          <button type="button" className="btn pri" onClick={() => setForm(blank())}>
+            <Icon name="plus" size="s" />
+            تکلیف تازه
+          </button>
+        ) : null}
       </div>
-
-      {canManage ? (
-        <form
-          onSubmit={(e) => void onCreate(e)}
-          className="mb-6 space-y-3 rounded-xl border border-[var(--color-border)] bg-white p-4"
-        >
-          <h2 className="font-semibold text-[var(--color-ink)]">تکلیف جدید</h2>
-          <label className="block text-sm">
-            <span className="mb-1 block text-[var(--color-ink-muted)]">عنوان</span>
-            <input
-              className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block text-[var(--color-ink-muted)]">دستورالعمل</span>
-            <textarea
-              className="min-h-20 w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-              value={instructions}
-              onChange={(e) => setInstructions(e.target.value)}
-            />
-          </label>
-          <div className="grid gap-3 md:grid-cols-3">
-            <PersianDateTimePicker
-              label="مهلت"
-              value={dueAt}
-              onChange={setDueAt}
-              required
-            />
-            <label className="block text-sm">
-              <span className="mb-1 block text-[var(--color-ink-muted)]">حداکثر نمره</span>
-              <input
-                type="number"
-                min={1}
-                className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-                value={maxScore}
-                onChange={(e) => setMaxScore(e.target.value)}
-                required
-              />
-            </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-[var(--color-ink-muted)]">نوع تحویل</span>
-              <select
-                className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-                value={String(submissionType)}
-                onChange={(e) => setSubmissionType(Number(e.target.value) as SubmissionType)}
-              >
-                {submissionOptions.map((o) => (
-                  <option key={String(o.value)} value={String(o.value)}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={allowLate}
-              onChange={(e) => setAllowLate(e.target.checked)}
-            />
-            <span>تحویل با تأخیر مجاز</span>
-          </label>
-          <Button type="submit" disabled={saving || !title.trim()}>
-            ایجاد تکلیف
-          </Button>
-        </form>
-      ) : null}
-
-      {message ? (
-        <p className="mb-3 text-sm text-[var(--color-ink-muted)]">{message}</p>
-      ) : null}
-
-      {isLoading ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">در حال بارگذاری…</p>
-      ) : assignments.length === 0 ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">
-          هنوز تکلیفی ثبت نشده.
-        </p>
+      {list.isLoading ? (
+        <LoadingCards n={3} h={80} />
+      ) : list.error ? (
+        <ErrorNote onRetry={() => void list.refetch()} />
+      ) : rows.length === 0 ? (
+        <Empty icon="inbox" title="هنوز تکلیفی ثبت نشده است" action={canManage ? <button type="button" className="btn pri" onClick={() => setForm(blank())}>تکلیف تازه</button> : undefined} />
+      ) : canManage ? (
+        <DataTable
+          rows={rows}
+          rowKey={(a) => a.id}
+          columns={[
+            {
+              header: "عنوان",
+              cell: (a) => (
+                <span className="col" style={{ gap: 0 }}>
+                  <b className={cx(isLatin(a.title) && "lat ltr")} style={{ textAlign: "start" }}>
+                    {a.title}
+                  </b>
+                  <span className="xs mut">{submissionTypeLabel(a.submissionType)}</span>
+                </span>
+              ),
+            },
+            { header: "مهلت", cell: (a) => <span className="sm">{dayDateFa(a.dueAtUtc)} · {timeFa(a.dueAtUtc)}</span> },
+            { header: "نمرهٔ کل", cell: (a) => <span className="num">{fa(a.maxScore)}</span> },
+            {
+              header: "تحویل‌شده",
+              cell: (a) => {
+                const total = a.studentCount ?? 0;
+                const done = a.submittedCount ?? 0;
+                return total ? (
+                  <span className="row gap-s" style={{ minWidth: 120 }}>
+                    <Bar value={(done / total) * 100} small />
+                    <span className="xs num">
+                      {fa(done)}/{fa(total)}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="xs mut">—</span>
+                );
+              },
+            },
+            { header: "منتظر تصحیح", cell: (a) => <Pill tone={a.ungradedCount ? "warn" : ""}>{fa(a.ungradedCount ?? 0)}</Pill> },
+            {
+              header: "وضعیت",
+              cell: (a) => (new Date(a.dueAtUtc).getTime() > Date.now() ? <Pill tone="ok">باز</Pill> : a.allowLate ? <Pill tone="warn">مهلت گذشته · تأخیر مجاز</Pill> : <Pill tone="out">بسته</Pill>),
+            },
+            {
+              header: "",
+              end: true,
+              cell: (a) => (
+                <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                  <Link className={cx("btn xs", a.ungradedCount ? "pri" : "sec")} href={`/dashboard/classes/${classId}/assignments/${a.id}/grade`}>
+                    {a.ungradedCount ? "تصحیح" : "تحویل‌ها"}
+                  </Link>
+                  <button type="button" className="btn ghost xs" onClick={() => edit(a)}>
+                    ویرایش
+                  </button>
+                </span>
+              ),
+            },
+          ]}
+        />
       ) : (
-        <div className="space-y-3">
-          {assignments.map((item) => (
-            <article
-              key={item.id}
-              className="rounded-xl border border-[var(--color-border)] bg-white p-4"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-medium">{item.title}</p>
-                  <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
-                    مهلت: {formatDateFa(item.dueAtUtc)} · نمره: {item.maxScore} ·{" "}
-                    {submissionTypeLabel(item.submissionType)}
-                    {item.allowLate ? " · تأخیر مجاز" : ""}
-                  </p>
-                  {item.instructions ? (
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--color-ink)]">
-                      {item.instructions}
-                    </p>
-                  ) : null}
-                  {!canManage ? (
-                    <StudentSubmissionPanel assignment={item} />
-                  ) : null}
+        <div className="col gap-s">
+          {rows.map((a) => {
+            const h = mine.get(a.id);
+            const open = new Date(a.dueAtUtc).getTime() > Date.now();
+            return (
+              <div key={a.id} className="card s row gap-m wrap-r">
+                <span className={cx("ico", h?.score != null ? "ok" : !open ? "navy" : new Date(a.dueAtUtc).getTime() - Date.now() < 86_400_000 && "warn")}>
+                  <Icon name={h?.score != null ? "checkC" : "inbox"} />
+                </span>
+                <div className="col grow" style={{ gap: 2, minWidth: 220 }}>
+                  <b className={cx(isLatin(a.title) && "lat ltr")} style={{ textAlign: "start" }}>
+                    {a.title}
+                  </b>
+                  <span className="xs mut">
+                    مهلت {dayDateFa(a.dueAtUtc)} · نمرهٔ کل {fa(a.maxScore)} · {submissionTypeLabel(a.submissionType)}
+                    {a.allowLate ? " · تأخیر مجاز" : ""}
+                  </span>
                 </div>
-                {canManage ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Link href={`/dashboard/classes/${classId}/assignments/${item.id}/grade`}>
-                      <Button size="sm" variant="outline">
-                        نمره‌دهی
-                      </Button>
-                    </Link>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      disabled={busyId === item.id}
-                      onClick={() => void deleteAssignment(item.id)}
-                    >
-                      حذف
-                    </Button>
-                  </div>
-                ) : null}
+                <div className="row gap-s wrap-r">
+                  {open ? <Pill tone="teal">{leftFa(a.dueAtUtc)}</Pill> : null}
+                  {h?.score != null ? (
+                    <Pill tone="ok">
+                      نمره: {fa(h.score)} از {fa(a.maxScore)}
+                    </Pill>
+                  ) : h?.submissionStatus != null ? (
+                    <Pill tone={isDraftStatus(h.submissionStatus) ? "navy" : "teal"}>{submissionStatusLabel(h.submissionStatus)}</Pill>
+                  ) : (
+                    <Pill>{open ? "تحویل نشده" : "تحویل نشد"}</Pill>
+                  )}
+                  <button type="button" className={cx("btn sm", open ? "pri" : "sec")} onClick={() => setTarget({ ...a, classTitle: null, instructions: a.instructions ?? null })}>
+                    {open ? "مشاهده و تحویل" : "دیدن تحویل"}
+                  </button>
+                </div>
               </div>
-            </article>
-          ))}
+            );
+          })}
         </div>
       )}
-    </DashboardLayout>
+
+      <Drawer
+        open={form !== null}
+        onClose={() => setForm(null)}
+        title={form?.id ? "ویرایش تکلیف" : "تکلیف تازه"}
+        footer={
+          <>
+            {form?.id ? (
+              <button type="button" className="btn bad-o" onClick={() => void remove()} disabled={busy}>
+                حذف
+              </button>
+            ) : null}
+            <button type="submit" form="assignment-form" className="btn pri grow" disabled={busy || !form?.title.trim()}>
+              {form?.id ? "ذخیره" : "انتشار"}
+            </button>
+          </>
+        }
+      >
+        {form ? (
+          <form id="assignment-form" className="col gap-m" onSubmit={(e) => void save(e)}>
+            <Field label="عنوان">
+              <input className="inp" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={200} placeholder="Writing · Plan your dream trip" required />
+            </Field>
+            <Field label="دستور کار" optional>
+              <textarea className="inp" rows={4} value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} maxLength={4000} />
+            </Field>
+            <div className="fgrid">
+              <Field label="مهلت">
+                <input className="inp ltr" type="datetime-local" value={form.dueAt} onChange={(e) => setForm({ ...form, dueAt: e.target.value })} required />
+              </Field>
+              <Field label="نمرهٔ کل">
+                <input className="inp num" type="number" min={1} max={1000} value={form.maxScore} onChange={(e) => setForm({ ...form, maxScore: e.target.value })} required />
+              </Field>
+            </div>
+            <div className="col gap-s">
+              <span className="lbl">نوع تحویل</span>
+              <Seg<string>
+                items={[
+                  { value: "0", label: "فایل" },
+                  { value: "1", label: "متن" },
+                  { value: "2", label: "لینک" },
+                  { value: "3", label: "ترکیبی" },
+                ]}
+                value={form.submissionType}
+                onChange={(v) => setForm({ ...form, submissionType: v })}
+                label="نوع تحویل"
+                stretch
+              />
+            </div>
+            <div className="row between sm m6">
+              <span>تحویل با تأخیر مجاز است</span>
+              <Switch on={form.allowLate} onChange={(v) => setForm({ ...form, allowLate: v })} label="تحویل با تأخیر" />
+            </div>
+            <p className="xs mut">برای تکالیف نوشتاری، هنگام تصحیح روبریک (محتوا، سازمان‌دهی، زبان) در دسترس است.</p>
+          </form>
+        ) : null}
+      </Drawer>
+
+      <SubmissionDrawer target={target} onClose={() => setTarget(null)} onChanged={() => void inbox.refetch()} />
+    </DashShell>
   );
 }
 
-function StudentSubmissionPanel({ assignment }: { assignment: ClassAssignmentItem }) {
-  const [cud, { isLoading: saving }] = useCUDDataMutation();
-  const [bodyText, setBodyText] = useState("");
-  const [linkUrl, setLinkUrl] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [message, setMessage] = useState("");
-
-  const { data, refetch, isLoading } = useGetData<MyAssignmentSubmission>({
-    url: `Assignments/${assignment.id}/submission`,
-    id: `submission-${assignment.id}`,
-  });
-
-  const mine = data?.data;
-  const submission = mine?.exists ? mine.submission ?? null : null;
-  const locked = submission ? !isDraftStatus(submission.status) : false;
-  const lateClosed =
-    !assignment.allowLate && new Date(assignment.dueAtUtc).getTime() < Date.now();
-  const showText = assignmentSubmissionFields.wantsText(assignment.submissionType);
-  const showFile = assignmentSubmissionFields.wantsFile(assignment.submissionType);
-  const showLink = assignmentSubmissionFields.wantsLink(assignment.submissionType);
-
-  useEffect(() => {
-    setBodyText(submission?.bodyText ?? "");
-    setLinkUrl(submission?.linkUrl ?? "");
-  }, [submission?.id, submission?.bodyText, submission?.linkUrl]);
-
-  async function send(submit: boolean) {
-    setMessage("");
-    if (submit && lateClosed) {
-      setMessage("مهلت گذشته و تحویل با تأخیر مجاز نیست");
-      return;
-    }
-    if (file && file.size > MAX_SUBMISSION_FILE_BYTES) {
-      setMessage("حجم فایل بیش از ۱۰ مگابایت است");
-      return;
-    }
-    const form = new FormData();
-    if (showText) form.append("bodyText", bodyText);
-    if (showLink) form.append("linkUrl", linkUrl);
-    if (showFile && file) form.append("file", file);
-    const result = await cud({
-      url: submit
-        ? `Assignments/${assignment.id}/submission/submit`
-        : `Assignments/${assignment.id}/submission`,
-      method: submit ? "POST" : "PUT",
-      body: form,
-      id: `submission-${assignment.id}`,
-    });
-    if ("data" in result && result.data?.isSuccess) {
-      setFile(null);
-      await refetch();
-      setMessage(submit ? "تحویل شد" : "پیش‌نویس ذخیره شد");
-    } else {
-      const err = "data" in result ? result.data?.error : null;
-      setMessage(err || (submit ? "تحویل ناموفق بود" : "ذخیره ناموفق بود"));
-    }
-  }
-
-  if (isLoading) {
-    return (
-      <p className="mt-3 text-sm text-[var(--color-ink-muted)]">در حال بارگذاری تحویل…</p>
-    );
-  }
-
-  if (locked && submission) {
-    return (
-      <div className="mt-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted,#f8f8f8)] p-3 text-sm">
-        <p className="font-medium text-[var(--color-ink)]">
-          {submissionStatusLabel(submission.status)}
-          {submission.isLate ? " · با تأخیر" : ""}
-        </p>
-        <SubmittedPreview submission={submission} showGrade />
-      </div>
-    );
-  }
-
-  return (
-    <div className="mt-3 space-y-2 border-t border-[var(--color-border)] pt-3">
-      <p className="text-sm font-medium text-[var(--color-ink)]">تحویل شما</p>
-      {submission ? (
-        <p className="text-xs text-[var(--color-ink-muted)]">
-          وضعیت: {submissionStatusLabel(submission.status)}
-        </p>
-      ) : null}
-      {showText ? (
-        <textarea
-          className="min-h-24 w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm"
-          placeholder="متن پاسخ"
-          value={bodyText}
-          onChange={(e) => setBodyText(e.target.value)}
-        />
-      ) : null}
-      {showLink ? (
-        <input
-          className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm"
-          placeholder="https://..."
-          value={linkUrl}
-          onChange={(e) => setLinkUrl(e.target.value)}
-        />
-      ) : null}
-      {showFile ? (
-        <div className="text-sm">
-          {submission?.originalFileName ? (
-            <p className="mb-1 text-[var(--color-ink-muted)]">
-              فایل فعلی: {submission.originalFileName}
-            </p>
-          ) : null}
-          <input
-            type="file"
-            accept={SUBMISSION_FILE_ACCEPT}
-            onChange={(e) => {
-              const next = e.target.files?.[0] ?? null;
-              if (next && next.size > MAX_SUBMISSION_FILE_BYTES) {
-                setMessage("حجم فایل بیش از ۱۰ مگابایت است");
-                setFile(null);
-                e.target.value = "";
-                return;
-              }
-              setMessage("");
-              setFile(next);
-            }}
-          />
-          <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
-            حداکثر ۱۰ مگابایت · PDF، Word، متن، تصویر یا صوت
-          </p>
-        </div>
-      ) : null}
-      {lateClosed ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">
-          مهلت گذشته است؛ تحویل با تأخیر برای این تکلیف مجاز نیست. پیش‌نویس را می‌توانید ذخیره کنید.
-        </p>
-      ) : assignment.allowLate ? (
-        <p className="text-xs text-[var(--color-ink-muted)]">تحویل با تأخیر مجاز است.</p>
-      ) : null}
-      {message ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">{message}</p>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={saving}
-          onClick={() => void send(false)}
-        >
-          ذخیره پیش‌نویس
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={saving || lateClosed}
-          onClick={() => void send(true)}
-        >
-          تحویل تکلیف
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function SubmittedPreview({
-  submission,
-  showGrade = false,
-}: {
-  submission: AssignmentSubmissionItem;
-  showGrade?: boolean;
-}) {
-  return (
-    <div className="mt-2 space-y-1">
-      {showGrade && submission.score != null ? (
-        <p className="font-medium text-[var(--color-ink)]">
-          نمره: {submission.score}
-          {submission.gradedByName ? ` · ${submission.gradedByName}` : ""}
-        </p>
-      ) : null}
-      {showGrade &&
-      (submission.rubricContent != null ||
-        submission.rubricOrganization != null ||
-        submission.rubricLanguage != null) ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">
-          Rubric نوشتن: محتوا {submission.rubricContent ?? "—"} · ساختار{" "}
-          {submission.rubricOrganization ?? "—"} · زبان {submission.rubricLanguage ?? "—"}
-        </p>
-      ) : null}
-      {showGrade && submission.feedback ? (
-        <p className="whitespace-pre-wrap text-[var(--color-ink)]">
-          بازخورد: {submission.feedback}
-        </p>
-      ) : null}
-      {submission.bodyText ? (
-        <p className="whitespace-pre-wrap text-[var(--color-ink)]">{submission.bodyText}</p>
-      ) : null}
-      {submission.linkUrl ? (
-        <a
-          className="text-[var(--color-accent)] underline"
-          href={submission.linkUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {submission.linkUrl}
-        </a>
-      ) : null}
-      {submission.filePath ? (
-        <a
-          className="text-[var(--color-accent)] underline"
-          href={submission.filePath}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {submission.originalFileName || "دانلود فایل"}
-        </a>
-      ) : null}
-    </div>
-  );
-}

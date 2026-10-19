@@ -63,6 +63,28 @@ public class ClassQuiz : BaseEntity
         Questions.Add(question);
         return question;
     }
+
+    /// <summary>Draft ↔ published. Students only see (and can take) published quizzes.</summary>
+    public void SetPublished(bool isPublished, int? currentUserId = null)
+    {
+        if (isPublished && !Questions.Any(q => !q.IsDeleted))
+            throw new DomainException("Quiz needs at least one question before publishing.");
+        IsPublished = isPublished;
+        MarkUpdated(currentUserId);
+    }
+
+    /// <summary>Questions can be removed only while nobody has answered the quiz (scores stay consistent).</summary>
+    public void RemoveQuestion(int questionId, bool hasAttempts, int? currentUserId = null)
+    {
+        if (hasAttempts)
+            throw new DomainException("Students have already taken this quiz; questions can no longer be removed.");
+        var question = Questions.FirstOrDefault(q => q.Id == questionId && !q.IsDeleted)
+            ?? throw new DomainException("Question not found.");
+        question.Delete(currentUserId);
+        foreach (var c in question.Choices)
+            c.Delete(currentUserId);
+        MarkUpdated(currentUserId);
+    }
 }
 
 public class QuizQuestion : BaseEntity

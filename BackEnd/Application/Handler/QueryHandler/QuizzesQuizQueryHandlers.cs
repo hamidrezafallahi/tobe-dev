@@ -33,8 +33,26 @@ public class GetClassQuizzesQueryHandler(IUnitOfWork db)
                 q.Title,
                 q.MaxScore,
                 q.IsPublished,
-                q.Questions.Count))
+                q.Questions.Count(x => !x.IsDeleted)))
             .ToListAsync(cancellationToken);
+
+        // Teachers/staff: completion count and class average per quiz.
+        if (access.CanManage && items.Count > 0)
+        {
+            var ids = items.Select(i => i.Id).ToList();
+            var stats = await db.QuizAttempts.AsNoTracking()
+                .Where(a => ids.Contains(a.QuizId) && a.CompletedAt != null)
+                .GroupBy(a => a.QuizId)
+                .Select(g => new { QuizId = g.Key, Count = g.Count(), Sum = g.Sum(a => (double)(a.Score ?? 0)) })
+                .ToListAsync(cancellationToken);
+            items = items.Select(i =>
+            {
+                var st = stats.FirstOrDefault(x => x.QuizId == i.Id);
+                return st is null
+                    ? i with { AttemptCount = 0 }
+                    : i with { AttemptCount = st.Count, AveragePercent = Math.Round(st.Sum / st.Count * 100.0 / Math.Max(1, i.MaxScore), 1) };
+            }).ToList();
+        }
 
         return ServiceResult<List<ClassQuizSummaryDto>>.Ok(items);
     }

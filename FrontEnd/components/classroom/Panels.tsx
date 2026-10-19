@@ -1,0 +1,615 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+
+import { Av, Bar, Icon, Pill, Tabs, cx } from "@components/ui/kit";
+import type { ChatMessageDto, RoomState, WaitingParticipant } from "@hooks/useClassroomHub";
+import type { Reaction } from "@hooks/useClassroomTools";
+import { fa, pct, timeFa } from "@lib/fa";
+import type { MediaAvRequest } from "@lib/classroomMediaPermission";
+import { libraryDownloadUrl, mapLibraryItem, type LibraryItem } from "@models/index";
+import type { SessionVocabulary } from "@models/redesign";
+
+export type PanelKind = "chat" | "people" | "words" | "files";
+
+export const REACTION_FA: Record<string, [string, Parameters<typeof Icon>[0]["name"]]> = {
+  got: ["فهمیدم", "check"],
+  repeat: ["دوباره بگو", "repeat"],
+  slower: ["آهسته‌تر", "slow"],
+  question: ["سؤال دارم", "quiz"],
+  bravo: ["آفرین", "clap"],
+};
+
+export function speak(text: string) {
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = 0.9;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } catch {
+    /* not supported */
+  }
+}
+
+const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
+
+export function WordCard({
+  w,
+  onSave,
+  onUnpin,
+  compact,
+}: {
+  w: SessionVocabulary;
+  onSave?: () => void;
+  onUnpin?: () => void;
+  compact?: boolean;
+}) {
+  return (
+    <div className="wordc">
+      {compact ? (
+        <div className="row between">
+          <span className="xs tl m6 row gap-xs">
+            <Icon name="bookmark" size="s" />
+            واژهٔ سنجاق‌شده
+          </span>
+          <span className="xs faint">{timeFa(w.createdAt)}</span>
+        </div>
+      ) : null}
+      <div className="row between">
+        <span className="w">{w.word}</span>
+        <span className="row gap-xs">
+          <button type="button" className="btn ghost xs ic" aria-label={`تلفظ ${w.word}`} onClick={() => speak(w.word)}>
+            <Icon name="vol" size="s" />
+          </button>
+          {onUnpin ? (
+            <button type="button" className="btn ghost xs ic" aria-label="برداشتن سنجاق" onClick={onUnpin}>
+              <Icon name="x" size="s" />
+            </button>
+          ) : null}
+        </span>
+      </div>
+      {w.ipa || w.partOfSpeech ? (
+        <span className="ipa">
+          {[w.ipa, w.partOfSpeech].filter(Boolean).join(" · ")}
+        </span>
+      ) : null}
+      {w.meaning ? <span className="sm">{w.meaning}</span> : null}
+      {w.example ? <span className="ex">{w.example}</span> : null}
+      {onSave ? (
+        <button type="button" className={cx("btn sm", w.savedByMe ? "soft" : "sec")} onClick={onSave} disabled={w.savedByMe}>
+          <Icon name={w.savedByMe ? "check" : "plus"} size="s" />
+          {w.savedByMe ? "در واژه‌های من ذخیره شد" : "ذخیره در واژه‌های من"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/* ─── Chat ─────────────────────────────────────────────────────────── */
+export function ChatTab({
+  messages,
+  words,
+  reactions,
+  teacherUserId,
+  selfUserId,
+  canModerate,
+  disabled,
+  onSend,
+  onHide,
+  onDelete,
+  onSaveWord,
+  onPinWord,
+}: {
+  messages: ChatMessageDto[];
+  words: SessionVocabulary[];
+  reactions: Reaction[];
+  teacherUserId?: number;
+  selfUserId?: number;
+  canModerate: boolean;
+  disabled: boolean;
+  onSend: (text: string) => Promise<void> | void;
+  onHide: (id: number) => void;
+  onDelete: (id: number) => void;
+  onSaveWord: (id: number) => void;
+  onPinWord: () => void;
+}) {
+  const [text, setText] = useState("");
+  const endRef = useRef<HTMLDivElement>(null);
+  const items = useMemo(() => {
+    const list: Array<{ at: string; kind: "msg"; m: ChatMessageDto } | { at: string; kind: "word"; w: SessionVocabulary }> = [
+      ...messages.map((m) => ({ at: m.sentAt, kind: "msg" as const, m })),
+      ...words.map((w) => ({ at: w.createdAt, kind: "word" as const, w })),
+    ];
+    return list.sort((a, b) => a.at.localeCompare(b.at));
+  }, [messages, words]);
+  const recent = reactions.filter((r) => Date.now() - r.at < 60_000);
+  const counts = Object.entries(
+    recent.reduce<Record<string, Set<number>>>((acc, r) => {
+      (acc[r.kind] ??= new Set()).add(r.userId);
+      return acc;
+    }, {})
+  );
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [items.length]);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t) return;
+    setText("");
+    await onSend(t);
+  }
+
+  return (
+    <>
+      <div className="rp-b" aria-live="polite">
+        {items.length === 0 ? <p className="xs faint" style={{ textAlign: "center" }}>هنوز پیامی نیست. اولین سؤال را بپرسید.</p> : null}
+        {items.map((it) =>
+          it.kind === "word" ? (
+            <WordCard key={`w-${it.w.id}`} w={it.w} compact onSave={() => onSaveWord(it.w.id)} />
+          ) : (
+            <div key={`m-${it.m.id}`} className={cx("msg", it.m.userId === teacherUserId && "t", it.m.isHidden && "hidden")}>
+              <Av name={it.m.userName} size="s" />
+              <div className="mb grow">
+                <div className="mn">
+                  {it.m.userName}
+                  {it.m.userId === teacherUserId ? <Pill tone="teal">استاد</Pill> : null}
+                  <time>{timeFa(it.m.sentAt)}</time>
+                  {canModerate && !it.m.isHidden && it.m.userId !== selfUserId ? (
+                    <span className="row gap-xs ms-auto">
+                      <button type="button" className="btn ghost xs ic" aria-label="پنهان کردن پیام" onClick={() => onHide(it.m.id)}>
+                        <Icon name="eyeOff" size="s" />
+                      </button>
+                      <button type="button" className="btn ghost xs ic" aria-label="حذف پیام" onClick={() => onDelete(it.m.id)}>
+                        <Icon name="trash" size="s" />
+                      </button>
+                    </span>
+                  ) : null}
+                </div>
+                <div className={cx(it.m.userId === teacherUserId && "mtext", isLatin(it.m.body) && "lat ltr")}>{it.m.isHidden ? "این پیام توسط استاد پنهان شد." : it.m.body}</div>
+              </div>
+            </div>
+          )
+        )}
+        {counts.length ? (
+          <div className="row wrap-r gap-s xs mut" style={{ justifyContent: "center" }}>
+            {counts.map(([kind, users]) => (
+              <Pill key={kind} tone="out" icon={REACTION_FA[kind]?.[1]}>
+                {fa(users.size)} نفر: {REACTION_FA[kind]?.[0] ?? kind}
+              </Pill>
+            ))}
+          </div>
+        ) : null}
+        <div ref={endRef} />
+      </div>
+      <form className="rp-f" onSubmit={submit}>
+        <label className="grow">
+          <span className="sr">پیام</span>
+          <input className="inp" style={{ height: 42 }} placeholder="پیام به همه…" value={text} onChange={(e) => setText(e.target.value)} disabled={disabled} maxLength={2000} />
+        </label>
+        {canModerate ? (
+          <button type="button" className="btn sec sm ic" aria-label="سنجاق واژه" title="سنجاق واژه" onClick={onPinWord}>
+            <Icon name="bookmark" size="s" />
+          </button>
+        ) : null}
+        <button type="submit" className="btn pri sm ic" aria-label="ارسال" disabled={disabled || !text.trim()}>
+          <Icon name="send" size="s" className="flip" />
+        </button>
+      </form>
+    </>
+  );
+}
+
+/* ─── People ───────────────────────────────────────────────────────── */
+export type PersonRow = {
+  userId: number;
+  connectionId?: string;
+  name: string;
+  isTeacher: boolean;
+  isSelf: boolean;
+  handRaised: boolean;
+  hasAudio: boolean;
+  hasVideo: boolean;
+  micOn: boolean;
+  requested: boolean;
+  group?: number | null;
+};
+
+export function PeopleTab({
+  people,
+  canModerate,
+  roomState,
+  talkSeconds,
+  waiting,
+  avRequests,
+  onMuteAll,
+  onLock,
+  onWaitingRoom,
+  onAdmit,
+  onDeny,
+  onAdmitAll,
+  onAckHand,
+  onToggleAudio,
+  onToggleVideo,
+  onGrant,
+  onKick,
+  onInvite,
+  onSpotlight,
+  onRequestAv,
+  avRequested,
+  needsAv,
+}: {
+  people: PersonRow[];
+  canModerate: boolean;
+  roomState: RoomState | null;
+  talkSeconds: Record<number, number>;
+  waiting: WaitingParticipant[];
+  avRequests: MediaAvRequest[];
+  onMuteAll: () => void;
+  onLock: (locked: boolean) => void;
+  onWaitingRoom: (on: boolean) => void;
+  onAdmit: (userId: number) => void;
+  onDeny: (userId: number) => void;
+  onAdmitAll: () => void;
+  onAckHand: (userId: number) => void;
+  onToggleAudio: (userId: number) => void;
+  onToggleVideo: (userId: number) => void;
+  onGrant: (userId: number, ok: boolean) => void;
+  onKick: (userId: number, connectionId?: string) => void;
+  onInvite: (userId: number) => void;
+  onSpotlight: (userId: number) => void;
+  onRequestAv: () => void;
+  avRequested: boolean;
+  needsAv: boolean;
+}) {
+  const [menuFor, setMenuFor] = useState<number | null>(null);
+  const students = people.filter((p) => !p.isTeacher);
+  const total = Object.entries(talkSeconds).reduce((a, [, v]) => a + v, 0);
+  const teacher = people.find((p) => p.isTeacher);
+  const teacherShare = teacher && total ? Math.round(((talkSeconds[teacher.userId] ?? 0) / total) * 100) : 0;
+  const sorted = [...students].sort((a, b) => (talkSeconds[b.userId] ?? 0) - (talkSeconds[a.userId] ?? 0));
+  const share = (id: number) => (total ? Math.round(((talkSeconds[id] ?? 0) / total) * 100) : 0);
+  const low = sorted.filter((p) => total > 120 && share(p.userId) < 5);
+  const ordered = [...people].sort((a, b) => Number(b.isTeacher) - Number(a.isTeacher) || Number(b.handRaised) - Number(a.handRaised) || a.name.localeCompare(b.name));
+
+  return (
+    <>
+      <div className="rp-b">
+        {canModerate ? (
+          <>
+            <div className="row gap-s wrap-r">
+              <button type="button" className="btn sec sm" onClick={onMuteAll}>
+                <Icon name="micOff" size="s" />
+                بی‌صدا کردن همه
+              </button>
+              <button type="button" className="btn sec sm" onClick={() => onLock(!roomState?.lockJoin)} aria-pressed={Boolean(roomState?.lockJoin)}>
+                <Icon name={roomState?.lockJoin ? "lock" : "unlock"} size="s" />
+                {roomState?.lockJoin ? "ورود قفل است" : "قفل ورود"}
+              </button>
+              <button type="button" className="btn sec sm" onClick={() => onWaitingRoom(!roomState?.waitingRoomEnabled)} aria-pressed={Boolean(roomState?.waitingRoomEnabled)}>
+                <Icon name="door" size="s" />
+                {roomState?.waitingRoomEnabled ? "اتاق انتظار روشن" : "اتاق انتظار"}
+              </button>
+            </div>
+
+            {waiting.length > 0 ? (
+              <div className="card s col gap-s" style={{ background: "var(--warn-1)", borderColor: "transparent" }}>
+                <div className="row between">
+                  <b className="sm" style={{ color: "var(--warn)" }}>
+                    اتاق انتظار ({fa(waiting.length)})
+                  </b>
+                  <button type="button" className="lnk xs" onClick={onAdmitAll}>
+                    پذیرش همه
+                  </button>
+                </div>
+                {waiting.map((w) => (
+                  <div key={`${w.userId}-${w.connectionId}`} className="row gap-s">
+                    <Av name={w.fullName} size="s" />
+                    <span className="sm m6 grow">{w.fullName}</span>
+                    <button type="button" className="btn pri xs" onClick={() => onAdmit(w.userId)}>
+                      پذیرش
+                    </button>
+                    <button type="button" className="btn ghost xs" onClick={() => onDeny(w.userId)}>
+                      رد
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {avRequests.length > 0 ? (
+              <div className="card s col gap-s" style={{ background: "var(--teal-0)", borderColor: "transparent" }} data-testid="av-request-banner">
+                <b className="sm tl">درخواست صدا و تصویر ({fa(avRequests.length)})</b>
+                {avRequests.map((r) => {
+                  const name = r.fullName || people.find((p) => p.userId === r.userId)?.name || `کاربر ${r.userId}`;
+                  return (
+                    <div key={r.userId} className="row gap-s">
+                      <Av name={name} size="s" />
+                      <span className="sm m6 grow">{name}</span>
+                      <button type="button" className="btn pri xs" onClick={() => onGrant(r.userId, true)}>
+                        اجازه صدا و تصویر
+                      </button>
+                      <button type="button" className="btn ghost xs" onClick={() => onGrant(r.userId, false)}>
+                        رد
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {students.length > 0 ? (
+              <div className="col gap-s">
+                <div className="row between">
+                  <b className="sm">سهم صحبت در این جلسه</b>
+                  <span className="xs faint">استاد {pct(teacherShare)}</span>
+                </div>
+                {total === 0 ? <p className="xs mut">هنوز کسی صحبت نکرده است؛ سهم هر نفر از صدای میکروفونش اندازه‌گیری می‌شود.</p> : null}
+                {sorted.map((p) => {
+                  const s = share(p.userId);
+                  const isLow = low.some((l) => l.userId === p.userId);
+                  return (
+                    <div key={p.userId} className="row gap-s xs">
+                      <span style={{ width: 84, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} className="m6">
+                        {p.name.split(" ")[0]}
+                      </span>
+                      <div className="grow">
+                        <Bar value={s * 3} tone={isLow ? "warn" : ""} />
+                      </div>
+                      <span className="num mut" style={{ width: 30 }}>
+                        {pct(s)}
+                      </span>
+                      {isLow ? (
+                        <button type="button" className="btn soft xs" onClick={() => onInvite(p.userId)} title="اجازهٔ میکروفون و نمایش برای همه">
+                          دعوت
+                        </button>
+                      ) : (
+                        <span style={{ width: 46 }} />
+                      )}
+                    </div>
+                  );
+                })}
+                {low.length ? (
+                  <p className="xs mut row gap-xs">
+                    <Icon name="info" size="s" />
+                    {low.map((l) => l.name.split(" ")[0]).join(" و ")} کمتر از ۵٪ صحبت کرده‌اند.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            <div className="hr" />
+          </>
+        ) : null}
+
+        <b className="sm">در کلاس ({fa(people.length)})</b>
+        {ordered.map((p) => (
+          <div key={p.userId} className="person">
+            <Av name={p.name} size="s" />
+            <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+              <span className="pn">
+                {p.name}
+                {p.isSelf ? " (شما)" : ""}
+              </span>
+              <span className="xs mut">
+                {p.isTeacher ? "استاد" : p.handRaised ? "دستش بالاست" : p.requested ? "اجازهٔ صدا می‌خواهد" : !p.micOn ? "میکروفون بسته" : "در حال گوش دادن"}
+                {p.group ? ` · گروه ${fa(p.group)}` : ""}
+              </span>
+            </span>
+            {p.handRaised && canModerate ? (
+              <button type="button" className="btn soft xs ic" aria-label={`تأیید دست ${p.name}`} title="تأیید دست" onClick={() => onAckHand(p.userId)}>
+                <Icon name="hand" size="s" />
+              </button>
+            ) : null}
+            {canModerate && !p.isTeacher ? (
+              <span className="pa">
+                <button type="button" className={p.hasAudio ? "" : "off"} onClick={() => onToggleAudio(p.userId)} aria-label={p.hasAudio ? "قطع صدای این نفر" : "اجازه صدا"}>
+                  <Icon name={p.hasAudio ? "mic" : "micOff"} />
+                </button>
+                <button type="button" className={p.hasVideo ? "" : "off"} onClick={() => onToggleVideo(p.userId)} aria-label={p.hasVideo ? "قطع تصویر این نفر" : "اجازه تصویر"}>
+                  <Icon name={p.hasVideo ? "video" : "videoOff"} />
+                </button>
+                <span style={{ position: "relative" }}>
+                  <button type="button" aria-label="گزینه‌های بیشتر" onClick={() => setMenuFor(menuFor === p.userId ? null : p.userId)} aria-expanded={menuFor === p.userId}>
+                    <Icon name="moreV" />
+                  </button>
+                  {menuFor === p.userId ? (
+                    <span className="pop" role="menu" style={{ bottom: "auto", top: "calc(100% + 4px)", insetInlineStart: "auto", insetInlineEnd: 0, translate: "0 0", flexDirection: "column", alignItems: "stretch" }}>
+                      <button type="button" role="menuitem" onClick={() => { setMenuFor(null); onSpotlight(p.userId); }}>
+                        <Icon name="spotlight" size="s" />
+                        نمایش برای همه
+                      </button>
+                      <button type="button" role="menuitem" style={{ color: "var(--bad)" }} onClick={() => { setMenuFor(null); onKick(p.userId, p.connectionId); }}>
+                        <Icon name="door" size="s" />
+                        اخراج از کلاس
+                      </button>
+                    </span>
+                  ) : null}
+                </span>
+              </span>
+            ) : (
+              <span className="pa" style={{ color: "var(--faint)" }}>
+                <Icon name={p.micOn ? "mic" : "micOff"} size="s" />
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+      {!canModerate && needsAv ? (
+        <div className="rp-f">
+          <button type="button" className="btn sec block" onClick={onRequestAv} disabled={avRequested}>
+            <Icon name="mic" size="s" />
+            {avRequested ? "منتظر تأیید استاد…" : "درخواست اجازهٔ میکروفون و دوربین"}
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/* ─── Words ────────────────────────────────────────────────────────── */
+export function WordsTab({
+  words,
+  canModerate,
+  onSave,
+  onSaveAll,
+  onUnpin,
+  onAdd,
+}: {
+  words: SessionVocabulary[];
+  canModerate: boolean;
+  onSave: (id: number) => void;
+  onSaveAll: () => void;
+  onUnpin: (id: number) => void;
+  onAdd: () => void;
+}) {
+  const unsaved = words.filter((w) => !w.savedByMe).length;
+  return (
+    <>
+      <div className="rp-b">
+        <p className="xs mut">واژه‌هایی که استاد در این جلسه سنجاق کرده؛ برای زبان‌آموزان حاضر خودکار در «واژه‌های من» ذخیره می‌شوند.</p>
+        {words.length === 0 ? <p className="sm mut">هنوز واژه‌ای سنجاق نشده است.</p> : null}
+        {words.map((w) => (
+          <WordCard key={w.id} w={w} onSave={canModerate ? undefined : () => onSave(w.id)} onUnpin={canModerate ? () => onUnpin(w.id) : undefined} />
+        ))}
+      </div>
+      <div className="rp-f">
+        <span className="xs mut grow">{fa(words.length)} واژه · مرور در پنل بعد از کلاس</span>
+        {canModerate ? (
+          <button type="button" className="btn pri sm" onClick={onAdd}>
+            <Icon name="plus" size="s" />
+            واژهٔ تازه
+          </button>
+        ) : unsaved > 0 ? (
+          <button type="button" className="btn soft sm" onClick={onSaveAll}>
+            ذخیرهٔ همه
+          </button>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+/* ─── Files ────────────────────────────────────────────────────────── */
+export function FilesTab({
+  items,
+  canModerate,
+  activeId,
+  onPlayForAll,
+  onShow,
+  onStop,
+  onUpload,
+  uploading,
+}: {
+  items: LibraryItem[];
+  canModerate: boolean;
+  activeId?: string | null;
+  onPlayForAll: (item: LibraryItem) => void;
+  onShow: (item: LibraryItem) => void;
+  onStop: () => void;
+  onUpload: (file: File) => void;
+  uploading: boolean;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const icon = (t: LibraryItem["mediaType"]) => (t === "audio" ? "audio" : t === "video" ? "play" : t === "pdf" ? "file" : "note");
+  return (
+    <>
+      <div className="rp-b">
+        {items.length === 0 ? <p className="sm mut">فایلی برای این کلاس نیست.</p> : null}
+        {items.map((item) => (
+          <div key={item.id} className="card s row gap-m" style={activeId === item.id ? { borderColor: "var(--teal)" } : undefined}>
+            <span className="ico">
+              <Icon name={icon(item.mediaType)} />
+            </span>
+            <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+              <b className={cx("sm", isLatin(item.title) && "lat ltr")} style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {item.title}
+              </b>
+              <span className="xs mut">{item.mediaType === "audio" ? "شنیداری" : item.mediaType === "video" ? "ویدیو" : item.mediaType === "pdf" ? "PDF" : "فایل"}</span>
+            </span>
+            {canModerate && activeId === item.id ? (
+              <button type="button" className="btn bad-o xs" onClick={onStop}>
+                توقف
+              </button>
+            ) : canModerate && (item.mediaType === "audio" || item.mediaType === "video") ? (
+              <button type="button" className="btn pri xs" onClick={() => onPlayForAll(item)}>
+                پخش برای همه
+              </button>
+            ) : canModerate ? (
+              <button type="button" className="btn sec xs" onClick={() => onShow(item)}>
+                نمایش
+              </button>
+            ) : (
+              <a className="btn ghost xs ic" href={libraryDownloadUrl(item.id)} target="_blank" rel="noopener noreferrer" aria-label="باز کردن">
+                <Icon name="ext" size="s" />
+              </a>
+            )}
+          </div>
+        ))}
+      </div>
+      {canModerate ? (
+        <div className="rp-f">
+          <input
+            ref={inputRef}
+            type="file"
+            hidden
+            accept=".pdf,.mp3,.m4a,.wav,.ogg,.mp4,.webm,.doc,.docx,.ppt,.pptx,audio/*,video/*,application/pdf"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) onUpload(f);
+              e.target.value = "";
+            }}
+          />
+          <button type="button" className="btn sec block" onClick={() => inputRef.current?.click()} disabled={uploading}>
+            <Icon name="upload" size="s" />
+            {uploading ? "در حال بارگذاری…" : "آپلود فایل برای این کلاس"}
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function SidePanel({
+  kind,
+  onKind,
+  onClose,
+  counts,
+  children,
+}: {
+  kind: PanelKind;
+  onKind: (k: PanelKind) => void;
+  onClose: () => void;
+  counts: Partial<Record<PanelKind, number>>;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <div className="rp-h">
+        <div className="grow" style={{ minWidth: 0 }}>
+          <Tabs<PanelKind>
+            items={[
+              { value: "chat", label: "گفتگو", count: counts.chat },
+              { value: "people", label: "افراد", count: counts.people },
+              { value: "words", label: "واژه‌ها", count: counts.words },
+              { value: "files", label: "فایل‌ها" },
+            ]}
+            value={kind}
+            onChange={onKind}
+            label="پنل کلاس"
+          />
+        </div>
+        <button type="button" className="btn ghost sm ic" onClick={onClose} aria-label="بستن پنل">
+          <Icon name="x" size="s" />
+        </button>
+      </div>
+      {children}
+    </>
+  );
+}
+
+export function toLibraryItems(raw: unknown): LibraryItem[] {
+  return Array.isArray(raw) ? raw.map((r) => mapLibraryItem(r as Record<string, unknown>)) : [];
+}

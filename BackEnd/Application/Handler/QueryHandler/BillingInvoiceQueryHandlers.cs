@@ -136,7 +136,7 @@ public class GetPaymentReceiptPdfQueryHandler(IUnitOfWork db, IReceiptPdfGenerat
         CancellationToken cancellationToken)
     {
         var invoice = await InvoiceMapper.FindAsync(db, request.InvoiceId, cancellationToken);
-        if (invoice is null)
+        if (invoice is null || (request.OwnerStudentUserId is int owner && invoice.StudentUserId != owner))
             return ServiceResult<ReceiptPdfFileDto>.NotFound("Invoice not found.");
 
         var payment = invoice.Payments.FirstOrDefault(p => p.Id == request.PaymentId);
@@ -247,7 +247,7 @@ public class GetInvoicePdfQueryHandler(IUnitOfWork db, IInvoicePdfGenerator pdf)
         CancellationToken cancellationToken)
     {
         var invoice = await InvoiceMapper.FindAsync(db, request.InvoiceId, cancellationToken);
-        if (invoice is null)
+        if (invoice is null || (request.OwnerStudentUserId is int owner && invoice.StudentUserId != owner))
             return ServiceResult<InvoicePdfFileDto>.NotFound("Invoice not found.");
 
         var lines = invoice.LineItems

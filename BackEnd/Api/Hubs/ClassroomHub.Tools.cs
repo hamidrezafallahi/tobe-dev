@@ -31,6 +31,12 @@ public partial class ClassroomHub
     public static Task BroadcastAgendaAsync(IHubContext<ClassroomHub> hub, string roomCode, object agenda)
         => hub.Clients.Group(GroupName(roomCode)).SendAsync("AgendaChanged", agenda);
 
+    /// <summary>The teacher ended the session (REST close): clients leave and open the summary.</summary>
+    public static Task BroadcastSessionEndedAsync(IHubContext<ClassroomHub> hub, string roomCode, int sessionId)
+        => Task.WhenAll(
+            hub.Clients.Group(GroupName(roomCode)).SendAsync("SessionEnded", new { sessionId }),
+            hub.Clients.Group(WaitingGroupName(roomCode)).SendAsync("SessionEnded", new { sessionId }));
+
     // ─── Classroom signals ─────────────────────────────────────────────────
 
     /// <summary>"Got it", "Repeat", "Slower", "Question", "Bravo" — one signal per person every 2 seconds.</summary>

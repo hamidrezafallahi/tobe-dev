@@ -141,7 +141,7 @@ public class StartOnlinePaymentCommandHandler(IUnitOfWork db, IOptions<BillingOp
             return ServiceResult<StartOnlinePaymentResultDto>.Failed("Online gateway is disabled.");
 
         var invoice = await InvoiceMapper.FindAsync(db, request.InvoiceId, cancellationToken);
-        if (invoice is null)
+        if (invoice is null || (request.OwnerStudentUserId is int owner && invoice.StudentUserId != owner))
             return ServiceResult<StartOnlinePaymentResultDto>.NotFound("Invoice not found.");
 
         var amount = request.Amount ?? invoice.RemainingAmount;
@@ -187,7 +187,7 @@ public class VerifyOnlinePaymentCommandHandler(IUnitOfWork db, IOptions<BillingO
             .Include(i => i.Invoice)
                 .ThenInclude(inv => inv.Enrollment)
             .FirstOrDefaultAsync(i => i.Authority == authority, cancellationToken);
-        if (intent is null)
+        if (intent is null || (request.OwnerStudentUserId is int owner && intent.Invoice.StudentUserId != owner))
             return ServiceResult<InvoiceDto>.NotFound("Online payment intent not found.");
 
         try

@@ -67,6 +67,47 @@ public class QuizzesController(IMediator mediator) : ControllerBase
             userId.Value), ct)).ToActionResult();
     }
 
+    [HttpPut("{id:int}/publish")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
+    public async Task<IActionResult> Publish(int id, [FromBody] SetQuizPublishedRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new SetQuizPublishedCommand(id, request.IsPublished, userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpPost("{id:int}/questions")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
+    public async Task<IActionResult> AddQuestion(int id, [FromBody] CreateQuizQuestionRequest q, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        var input = new CreateQuizQuestionInput(
+            q.Prompt ?? "",
+            q.Type,
+            q.SortOrder,
+            (q.Choices ?? []).Select(c => new CreateQuizChoiceInput(c.Text ?? "", c.IsCorrect, c.SortOrder)).ToList());
+        return (await mediator.Send(new AddQuizQuestionCommand(id, input, userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpDelete("{id:int}/questions/{questionId:int}")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
+    public async Task<IActionResult> RemoveQuestion(int id, int questionId, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new RemoveQuizQuestionCommand(id, questionId, userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpGet("{id:int}/results")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
+    public async Task<IActionResult> Results(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new GetQuizResultsQuery(id, userId.Value), ct)).ToActionResult();
+    }
+
     [HttpGet("{id:int}/attempts/mine")]
     [Authorize(Roles = RoleNames.Student)]
     public async Task<IActionResult> Mine(int id, CancellationToken ct)
@@ -108,3 +149,5 @@ public record CreateClassQuizRequest(
 public record AttachBankQuestionsRequest(List<int>? BankItemIds);
 
 public record SubmitQuizAttemptRequest(List<SubmitQuizAnswerDto>? Answers);
+
+public record SetQuizPublishedRequest(bool IsPublished);

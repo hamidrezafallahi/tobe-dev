@@ -28,6 +28,55 @@ public class InvoicesController(IMediator mediator) : ControllerBase
         return (await mediator.Send(new GetMyInvoicesQuery(userId.Value), ct)).ToActionResult();
     }
 
+    /// <summary>Student self-service: is online payment available?</summary>
+    [HttpGet("mine/policy")]
+    [Authorize(Roles = RoleNames.Student)]
+    public async Task<IActionResult> MyPolicy(CancellationToken ct)
+        => (await mediator.Send(new GetBillingPolicyQuery(), ct)).ToActionResult();
+
+    /// <summary>Student pays their own invoice through the online gateway (sandbox until a PSP is configured).</summary>
+    [HttpPost("mine/{id:int}/gateway/start")]
+    [Authorize(Roles = RoleNames.Student)]
+    public async Task<IActionResult> StartMyGateway(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new StartOnlinePaymentCommand(id, null, userId.Value, userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpPost("mine/gateway/verify")]
+    [Authorize(Roles = RoleNames.Student)]
+    public async Task<IActionResult> VerifyMyGateway([FromBody] VerifyOnlinePaymentRequest body, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new VerifyOnlinePaymentCommand(body.Authority ?? "", body.Success, userId.Value, userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpGet("mine/{id:int}/invoice.pdf")]
+    [Authorize(Roles = RoleNames.Student)]
+    public async Task<IActionResult> MyInvoicePdf(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        var result = await mediator.Send(new GetInvoicePdfQuery(id, userId.Value), ct);
+        if (!result.IsSuccess || result.Data is null)
+            return result.ToActionResult();
+        return File(result.Data.Content, "application/pdf", result.Data.FileName);
+    }
+
+    [HttpGet("mine/{id:int}/payments/{paymentId:int}/receipt.pdf")]
+    [Authorize(Roles = RoleNames.Student)]
+    public async Task<IActionResult> MyReceiptPdf(int id, int paymentId, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        var result = await mediator.Send(new GetPaymentReceiptPdfQuery(id, paymentId, userId.Value), ct);
+        if (!result.IsSuccess || result.Data is null)
+            return result.ToActionResult();
+        return File(result.Data.Content, "application/pdf", result.Data.FileName);
+    }
+
     [HttpGet]
     [Authorize(Roles = StaffRoles)]
     public async Task<IActionResult> List(

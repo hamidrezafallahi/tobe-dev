@@ -53,6 +53,34 @@ public class GetClassAssignmentsQueryHandler(IUnitOfWork db)
             .Select(a => AssignmentMap.ToDto(a))
             .ToListAsync(cancellationToken);
 
+        // Teachers/staff also get hand-in progress per assignment (submitted / waiting for grading / students).
+        if (manageError is null && items.Count > 0)
+        {
+            var ids = items.Select(i => i.Id).ToList();
+            var stats = await db.AssignmentSubmissions.AsNoTracking()
+                .Where(s => ids.Contains(s.AssignmentId) && s.Status != SubmissionStatus.Draft)
+                .GroupBy(s => s.AssignmentId)
+                .Select(g => new
+                {
+                    AssignmentId = g.Key,
+                    Submitted = g.Count(),
+                    Ungraded = g.Count(s => s.Score == null
+                        && (s.Status == SubmissionStatus.Submitted || s.Status == SubmissionStatus.Resubmitted))
+                })
+                .ToListAsync(cancellationToken);
+            var students = await db.ClassEnrollments.CountAsync(e =>
+                e.ClassId == request.ClassId
+                && (e.Status == EnrollmentStatus.Active
+                    || e.Status == EnrollmentStatus.PendingPayment
+                    || e.Status == EnrollmentStatus.Suspended),
+                cancellationToken);
+            items = items.Select(i =>
+            {
+                var st = stats.FirstOrDefault(x => x.AssignmentId == i.Id);
+                return i with { SubmittedCount = st?.Submitted ?? 0, UngradedCount = st?.Ungraded ?? 0, StudentCount = students };
+            }).ToList();
+        }
+
         return ServiceResult<List<ClassAssignmentDto>>.Ok(items);
     }
 }

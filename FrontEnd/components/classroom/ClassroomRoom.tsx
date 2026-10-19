@@ -1,0 +1,1255 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import Board from "@components/classroom/Board";
+import { ChatTab, FilesTab, PeopleTab, REACTION_FA, SidePanel, WordsTab, toLibraryItems, type PanelKind, type PersonRow } from "@components/classroom/Panels";
+import PreJoin, { type PreJoinReady } from "@components/classroom/PreJoin";
+import Stage, { type StageLayout } from "@components/classroom/Stage";
+import SyncedMedia from "@components/classroom/SyncedMedia";
+import Tile, { type TileModel } from "@components/classroom/Tile";
+import {
+  AgendaEditor,
+  BreakoutSetup,
+  BreakoutStudentBanner,
+  BreakoutTask,
+  BreakoutTeacherBar,
+  CaptionBar,
+  PinWordModal,
+  PollCard,
+  PollCreator,
+  ReactionsFeed,
+  TimerChip,
+  TimerPicker,
+  useGroupsOf,
+} from "@components/classroom/Tools";
+import WaitingRoom from "@components/classroom/WaitingRoom";
+import { Icon, cx } from "@components/ui/kit";
+import { Modal, Sheet, useToast } from "@components/ui/overlay";
+import { captionsSupported, useCaptionBroadcast } from "@hooks/useCaptionBroadcast";
+import { useClassroomHub, type RoomPeer, type RoomState, type SignalEnvelope } from "@hooks/useClassroomHub";
+import { useClassroomTools, type ReactionKind } from "@hooks/useClassroomTools";
+import { useSpeaking } from "@hooks/useSpeaking";
+import { useWebRtcMesh } from "@hooks/useWebRtcMesh";
+import type { AudioOutputMode } from "@lib/audioOutputRoute";
+import { unlockClassroomAudio } from "@lib/classroomAudio";
+import { leaveClassroomAfterKick } from "@lib/classroomKick";
+import { sameUserId, studentCanPublish } from "@lib/classroomMediaPermission";
+import { isClassroomModerator } from "@lib/classroomModerator";
+import { patchRemotesFromRoster } from "@lib/classroomRoster";
+import { clockFa, fa, timeFa } from "@lib/fa";
+import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
+import { useAction, useApi } from "@lib/useApi";
+import type { LibraryItem } from "@models/index";
+import type { SessionAgenda, SessionLobby } from "@models/redesign";
+import { useAppSelector } from "@store/index";
+
+type IconName = Parameters<typeof Icon>[0]["name"];
+type NetQuality = "good" | "fair" | "poor" | null;
+type ModalKind = null | "agenda" | "poll" | "timer" | "word" | "breakout" | "leave";
+
+const OUTPUT_MODES: AudioOutputMode[] = ["headset", "smallSpeaker", "largeSpeaker", "muted"];
+const OUTPUT_FA: Record<AudioOutputMode, string> = {
+  headset: "هندزفری / خروجی سیستم",
+  smallSpeaker: "اسپیکر کوچک",
+  largeSpeaker: "اسپیکر بزرگ",
+  muted: "قطع کامل صدا",
+};
+const OUTPUT_ICON: Record<AudioOutputMode, IconName> = { headset: "headset", smallSpeaker: "vol", largeSpeaker: "vol", muted: "volOff" };
+const REACTIONS: ReactionKind[] = ["got", "repeat", "slower", "question", "bravo"];
+
+function useMedia(query: string) {
+  const [match, setMatch] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setMatch(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [query]);
+  return match;
+}
+
+function hubError(e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e ?? "");
+  const clean = msg.replace(/^.*HubException:\s*/, "").trim();
+  return clean || "انجام نشد. دوباره تلاش کنید.";
+}
+
+function inferMediaType(name: string, mime?: string): LibraryItem["mediaType"] {
+  const v = `${mime || ""} ${name}`.toLowerCase();
+  if (v.includes("pdf")) return "pdf";
+  if (v.includes("audio") || /\.(mp3|wav|m4a|ogg)$/.test(v)) return "audio";
+  if (v.includes("video") || /\.(mp4|webm|mov|mkv)$/.test(v)) return "video";
+  return "other";
+}
+
+/** Control-bar button (Meet-style round key with a label under it). */
+function CB({
+  icon,
+  label,
+  text,
+  tone,
+  badge,
+  pressed,
+  disabled,
+  onClick,
+}: {
+  icon: IconName;
+  label: string;
+  text: string;
+  tone?: "off" | "act" | "hand";
+  badge?: ReactNode;
+  pressed?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className={cx("cb", tone)} onClick={onClick} aria-label={label} title={label} aria-pressed={pressed} disabled={disabled}>
+      <span className="k">
+        <Icon name={icon} />
+      </span>
+      <span className="lb">{text}</span>
+      {badge ? <span className="bd">{badge}</span> : null}
+    </button>
+  );
+}
+
+/** Live session clock (own ticking so the whole room does not re-render every second). */
+function Elapsed({ since }: { since: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const s = Math.max(0, Math.floor((now - new Date(since).getTime()) / 1000));
+  return (
+    <span className="rchip" title="مدت کلاس">
+      <span className="lv" />
+      <span className="num">{clockFa(s)}</span>
+    </span>
+  );
+}
+
+function WallClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 15000);
+    return () => window.clearInterval(t);
+  }, []);
+  return <>{timeFa(now)}</>;
+}
+
+/** Lesson agenda in the top bar; the teacher can move between steps or edit the plan. */
+function AgendaBar({ agenda, canControl, onStep, onEdit }: { agenda: SessionAgenda | null; canControl: boolean; onStep: (i: number | null) => void; onEdit: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 10000);
+    return () => window.clearInterval(t);
+  }, []);
+  const steps = agenda?.steps ?? [];
+  if (!steps.length) {
+    return canControl ? (
+      <button type="button" className="rchip" onClick={onEdit}>
+        <Icon name="list" />
+        برنامهٔ جلسه
+      </button>
+    ) : null;
+  }
+  const cur = agenda?.currentIndex ?? null;
+  const step = cur != null ? steps[cur] : null;
+  const started = agenda?.stepStartedAt ? new Date(agenda.stepStartedAt).getTime() : null;
+  const total = step ? step.minutes * 60_000 : 0;
+  const elapsed = started ? now - started : 0;
+  const p = total ? Math.min(100, Math.round((elapsed / total) * 100)) : 0;
+  const left = total ? Math.max(0, Math.ceil((total - elapsed) / 60_000)) : 0;
+  const content = (
+    <>
+      <span className="segs">
+        {steps.map((s, i) => (
+          <i key={s.id} className={cur != null && i < cur ? "d" : i === cur ? "c" : ""} style={i === cur ? { ["--p" as string]: `${p}%` } : undefined} title={s.title} />
+        ))}
+      </span>
+      <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        {step ? (
+          <>
+            <b>{step.title}</b> · {total && elapsed > total ? "زمان این بخش گذشت" : `${fa(left)} دقیقه مانده`}
+          </>
+        ) : (
+          <b>{agenda?.topic || "برنامهٔ جلسه"}</b>
+        )}
+      </span>
+    </>
+  );
+  if (!canControl)
+    return (
+      <div className="agenda" title="برنامهٔ جلسه">
+        {content}
+      </div>
+    );
+  return (
+    <div style={{ position: "relative", minWidth: 0 }}>
+      <button type="button" className="agenda" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="مرحله‌های برنامهٔ جلسه">
+        {content}
+        <Icon name="chevD" size="s" />
+      </button>
+      {open ? (
+        <div className="pop" role="menu" style={{ top: "calc(100% + 8px)", bottom: "auto", insetInlineStart: 0, translate: "none", flexDirection: "column", alignItems: "stretch", zIndex: 40 }}>
+          {steps.map((s, i) => (
+            <button key={s.id} type="button" role="menuitem" style={i === cur ? { background: "var(--teal-1)", color: "var(--teal-7)" } : undefined} onClick={() => { setOpen(false); onStep(i); }}>
+              <span className="num">{fa(i + 1)}.</span>
+              <span className="grow" style={{ textAlign: "start" }}>{s.title}</span>
+              <span className="xs mut num">{fa(s.minutes)} دقیقه</span>
+            </button>
+          ))}
+          {cur != null ? (
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); onStep(null); }}>
+              <Icon name="check" size="s" />
+              پایان برنامه
+            </button>
+          ) : null}
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onEdit(); }}>
+            <Icon name="edit" size="s" />
+            ویرایش برنامه
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Entry point: device check first, then the live room. */
+export default function ClassroomRoom({ sessionId }: { sessionId: string }) {
+  const [ready, setReady] = useState<PreJoinReady | null>(null);
+  if (!ready) return <PreJoin sessionId={sessionId} onReady={setReady} />;
+  return <LiveRoom sessionId={sessionId} ready={ready} onRecheck={() => setReady(null)} />;
+}
+
+function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: PreJoinReady; onRecheck: () => void }) {
+  const router = useRouter();
+  const toast = useToast();
+  const { run } = useAction();
+  const { user, role } = useAppSelector((s) => s.auth);
+  const isPhone = useMedia("(max-width: 639px)");
+  const { data: lobby } = useApi<SessionLobby>(`LiveSessions/${sessionId}/lobby`, { id: `lobby-${sessionId}` });
+
+  /* ── WebRTC mesh + hub (signalling) ───────────────────────────────── */
+  const [selfConnectionId, setSelfConnectionId] = useState<string | null>(null);
+  const sendSignalRef = useRef<(target: string, payload: SignalEnvelope["payload"]) => Promise<void>>(async () => undefined);
+  const stableSendSignal = useCallback(async (target: string, payload: SignalEnvelope["payload"]) => {
+    await sendSignalRef.current(target, payload);
+  }, []);
+  const webrtc = useWebRtcMesh({ selfConnectionId, sendSignal: stableSendSignal, iceServers: ready.iceServers });
+  const webrtcRef = useRef(webrtc);
+  webrtcRef.current = webrtc;
+
+  const onPeerJoined = useCallback((peer: RoomPeer) => void webrtc.callPeer(peer), [webrtc]);
+  const onPeerLeft = useCallback((connectionId: string, userId?: number) => webrtc.removePeer(connectionId, userId), [webrtc]);
+  const onRoomState = useCallback(
+    (state: RoomState) => {
+      webrtc.setSelfId(state.selfConnectionId);
+      setSelfConnectionId(state.selfConnectionId);
+      if (state.awaitingAdmission) return;
+      webrtc.syncPeers(state.peers);
+    },
+    [webrtc]
+  );
+  const onMediaPermissionChanged = useCallback(
+    (userId: number, hasAudio: boolean, hasVideo: boolean) => {
+      if (sameUserId(user?.id, userId)) webrtc.setPublishPermission(hasAudio, hasVideo);
+      webrtc.setPeerMediaByUserId(userId, hasAudio, hasVideo);
+    },
+    [user?.id, webrtc]
+  );
+
+  const hub = useClassroomHub({
+    sessionId,
+    enabled: true,
+    onSignal: (msg) => void webrtc.handleSignal(msg),
+    onPeerJoined,
+    onPeerLeft,
+    onRoomState,
+    onMediaPermissionChanged,
+    onKicked: () => {
+      webrtc.stopAll();
+      leaveClassroomAfterKick();
+    },
+    onJoinDenied: () => {
+      webrtc.stopAll();
+      router.push("/dashboard");
+    },
+  });
+  const tools = useClassroomTools({ sessionId, connection: hub.hubConnection, invoke: hub.invoke, roomState: hub.roomState });
+
+  const rs = hub.roomState;
+  const admitted = Boolean(rs && !rs.awaitingAdmission);
+  const canModerate = isClassroomModerator({ role, userId: user?.id, roomState: rs });
+  const canPublishAudio = studentCanPublish(canModerate, rs?.selfHasAudio);
+  const canPublishVideo = studentCanPublish(canModerate, rs?.selfHasVideo);
+  const avRequested = Boolean(rs?.selfRequestedAudio || rs?.selfRequestedVideo);
+  const needsAv = !canModerate && admitted && !(canPublishAudio && canPublishVideo);
+  const selfUserId = rs?.selfUserId || (user?.id != null ? Number(user.id) : 0);
+  const teacherUserId = rs?.teacherUserId || lobby?.teacherUserId || 0;
+  const myName = user?.fullName || "شما";
+
+  const act = useCallback(
+    (p: Promise<unknown>, ok?: string) => {
+      void p.then(() => ok && toast(ok)).catch((e) => toast(hubError(e), true));
+    },
+    [toast]
+  );
+
+  useEffect(() => {
+    webrtc.setPublishPermission(canPublishAudio, canPublishVideo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canPublishAudio, canPublishVideo]);
+
+  // Adopt the pre-join tracks before peers/offers arrive so the first answer already has sendrecv m-lines.
+  useEffect(() => {
+    if (ready.mediaStream) void webrtc.startLocalMedia(ready.mediaStream);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const firstMediaRun = useRef(true);
+  useEffect(() => {
+    if (hub.status !== "connected" || rs?.awaitingAdmission) return;
+    let cancelled = false;
+    void (async () => {
+      const stream = await webrtc.startLocalMedia(ready.mediaStream);
+      if (cancelled || !stream) return;
+      webrtc.setPublishPermission(canPublishAudio, canPublishVideo);
+      if (canModerate) {
+        webrtc.setMicEnabled(firstMediaRun.current ? !ready.startMuted : webrtcRef.current.micOn);
+        webrtc.setCamEnabled(true);
+      }
+      firstMediaRun.current = false;
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hub.status, rs?.awaitingAdmission, canModerate, canPublishAudio, canPublishVideo]);
+
+  useEffect(() => {
+    void unlockClassroomAudio(webrtc.audioOutputMode);
+    function onGesture() {
+      void unlockClassroomAudio(webrtc.audioOutputMode);
+      if (hub.classroomMediaPlayback?.action === "play") {
+        document.querySelectorAll<HTMLMediaElement>('[data-classroom-media="true"]').forEach((m) => void m.play().catch(() => undefined));
+      }
+    }
+    document.addEventListener("pointerdown", onGesture);
+    document.addEventListener("keydown", onGesture);
+    return () => {
+      document.removeEventListener("pointerdown", onGesture);
+      document.removeEventListener("keydown", onGesture);
+    };
+  }, [hub.classroomMediaPlayback?.action, webrtc.audioOutputMode]);
+
+  useEffect(() => {
+    sendSignalRef.current = async (target, payload) => {
+      await hub.sendSignal(target, payload);
+    };
+  }, [hub.sendSignal]);
+
+  useEffect(() => {
+    if (rs?.selfConnectionId) setSelfConnectionId(rs.selfConnectionId);
+  }, [rs?.selfConnectionId]);
+
+  useEffect(() => () => webrtcRef.current.stopAll(), []);
+
+  // Link quality: report to the server (session-quality page) and show it in the top bar.
+  const [net, setNet] = useState<NetQuality>(null);
+  useEffect(() => {
+    if (hub.status !== "connected" || rs?.awaitingAdmission) return;
+    const timer = window.setInterval(() => {
+      void (async () => {
+        const samples = await webrtc.collectQualitySamples();
+        let loss = 0;
+        let rtt = 0;
+        for (const s of samples) {
+          loss = Math.max(loss, s.packetLossPercent);
+          rtt = Math.max(rtt, s.rttMs ?? 0);
+          void hub.reportSessionQuality(s.peerConnectionId, s.peerUserId, s.packetLossPercent, s.packetsLost, s.packetsReceived, s.rttMs);
+        }
+        setNet(samples.length === 0 ? null : loss < 2 && rtt < 250 ? "good" : loss < 8 && rtt < 500 ? "fair" : "poor");
+      })();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [hub.status, rs?.awaitingAdmission, hub.reportSessionQuality, webrtc.collectQualitySamples]);
+
+  /* ── Leave / end ──────────────────────────────────────────────────── */
+  const leaving = useRef(false);
+  const leave = useCallback(
+    async (endForAll = false) => {
+      if (leaving.current) return;
+      leaving.current = true;
+      if (endForAll) await run(`LiveSessions/${sessionId}/close`, "POST", {}, "کلاس برای همه پایان یافت");
+      await hub.leaveRoom();
+      webrtcRef.current.stopAll();
+      router.push(canModerate ? "/dashboard" : `/classroom/${sessionId}/summary`);
+    },
+    [canModerate, hub, router, run, sessionId]
+  );
+  useEffect(() => {
+    if (tools.sessionEnded && !canModerate) void leave();
+  }, [tools.sessionEnded, canModerate, leave]);
+
+  /* ── Library ──────────────────────────────────────────────────────── */
+  const { data: libraryRaw, refetch: refetchLibrary } = useApi<unknown>(admitted ? "Library" : null, { id: "library-room" });
+  const libraryItems = useMemo(() => toLibraryItems(libraryRaw), [libraryRaw]);
+  const [uploading, setUploading] = useState(false);
+  async function upload(file: File) {
+    setUploading(true);
+    const form = new FormData();
+    form.append("title", file.name.replace(/\.[^.]+$/, ""));
+    form.append("description", "");
+    form.append("mediaType", inferMediaType(file.name, file.type));
+    form.append("file", file);
+    const r = await run<{ id?: number; Id?: number }>("Library/upload", "POST", form);
+    if (r.ok) {
+      const id = Number(r.data?.id ?? r.data?.Id);
+      if (lobby?.classId && id > 0) await run(`Classes/${lobby.classId}/materials`, "POST", { libraryItemId: id }, undefined, { silent: true });
+      toast("فایل برای این کلاس بارگذاری شد");
+      void refetchLibrary();
+    }
+    setUploading(false);
+  }
+
+  /* ── Roster → tiles ───────────────────────────────────────────────── */
+  const peersByUser = useMemo(() => new Map((rs?.peers ?? []).map((p) => [p.userId, p] as const)), [rs?.peers]);
+  const displayRemotes = useMemo(() => patchRemotesFromRoster(webrtc.remotes, rs?.peers ?? []), [rs?.peers, webrtc.remotes]);
+  const permission = useMemo(() => {
+    const audio: Record<number, boolean> = {};
+    const video: Record<number, boolean> = {};
+    const requested: Record<number, boolean> = {};
+    for (const p of rs?.peers ?? []) {
+      audio[p.userId] = p.hasAudio === true;
+      video[p.userId] = p.hasVideo === true;
+      if (p.requestedAudio || p.requestedVideo) requested[p.userId] = true;
+    }
+    for (const [id, req] of Object.entries(hub.avRequestByUserId ?? {})) if (req.audio || req.video) requested[Number(id)] = true;
+    return { audio, video, requested };
+  }, [rs?.peers, hub.avRequestByUserId]);
+
+  const handUp = Boolean(rs?.selfHandRaised || hub.handRaisedByUserId[selfUserId]);
+  const localTile: TileModel = {
+    key: "local",
+    connectionId: rs?.selfConnectionId,
+    userId: selfUserId,
+    name: myName,
+    stream: webrtc.localStream ?? undefined,
+    isLocal: true,
+    isTeacher: canModerate,
+    micOff: !(webrtc.micOn && canPublishAudio),
+    hasAudio: canPublishAudio,
+    hasVideo: canPublishVideo,
+    handRaised: handUp,
+  };
+  const remoteTiles: TileModel[] = displayRemotes.map((r) => {
+    const peer = peersByUser.get(r.userId);
+    const isTeacher = r.userId === teacherUserId;
+    return {
+      key: r.connectionId,
+      connectionId: r.connectionId,
+      userId: r.userId,
+      name: r.userName || peer?.fullName || "—",
+      stream: r.stream,
+      isLocal: false,
+      isTeacher,
+      micOff: !r.audioEnabled,
+      hasAudio: isTeacher || Boolean(permission.audio[r.userId]),
+      hasVideo: isTeacher || Boolean(permission.video[r.userId]),
+      linkState: r.linkState,
+      handRaised: Boolean(hub.handRaisedByUserId[r.userId] || peer?.handRaised),
+      requestedAv: Boolean(permission.requested[r.userId]),
+    };
+  });
+  const teacherTile = remoteTiles.find((t) => t.isTeacher);
+  const tiles: TileModel[] = canModerate ? [localTile, ...remoteTiles] : [...(teacherTile ? [teacherTile] : []), localTile, ...remoteTiles.filter((t) => !t.isTeacher)];
+  const nameOf = useMemo(() => Object.fromEntries(tiles.map((t) => [t.userId, t.name])) as Record<number, string>, [tiles.map((t) => `${t.userId}:${t.name}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ── Speaking + talk-time ─────────────────────────────────────────── */
+  const sourceSig = tiles.map((t) => `${t.key}:${t.stream?.id ?? ""}`).join("|");
+  const sources = useMemo(() => tiles.map((t) => ({ key: t.key, stream: t.stream })), [sourceSig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { speaking } = useSpeaking(sources, {
+    selfKey: "local",
+    selfMicOn: webrtc.micOn && canPublishAudio,
+    onSelfTalk: (s) => void tools.reportTalkTime(s).catch(() => undefined),
+  });
+  const [lastSpeaker, setLastSpeaker] = useState<number | null>(null);
+  useEffect(() => {
+    const t = remoteTiles.find((x) => speaking[x.key]);
+    if (t) setLastSpeaker(t.userId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speaking]);
+  const talkTotal = Object.values(tools.talkSeconds).reduce((a, b) => a + b, 0);
+  const talkPct: Record<number, number> = {};
+  const lowTalk: Record<number, boolean> = {};
+  for (const [id, s] of Object.entries(tools.talkSeconds)) talkPct[Number(id)] = talkTotal ? Math.round((s / talkTotal) * 100) : 0;
+  for (const t of remoteTiles) if (!t.isTeacher) lowTalk[t.userId] = talkTotal > 120 && (talkPct[t.userId] ?? 0) < 5;
+
+  /* ── Breakouts ────────────────────────────────────────────────────── */
+  const breakout = tools.breakout?.active ? tools.breakout : null;
+  const groupOf = useGroupsOf(breakout);
+  const myGroup = breakout ? rs?.selfBreakoutGroup ?? groupOf[selfUserId] ?? null : null;
+  // Audio isolation is local: each browser only plays the people it should hear.
+  const mutedUserIds = new Set<number>();
+  if (breakout) {
+    for (const t of remoteTiles) {
+      if (canModerate) {
+        if (breakout.teacherFocusGroup != null && groupOf[t.userId] !== breakout.teacherFocusGroup) mutedUserIds.add(t.userId);
+      } else if (t.isTeacher) {
+        if (breakout.teacherFocusGroup == null || breakout.teacherFocusGroup !== myGroup) mutedUserIds.add(t.userId);
+      } else if (groupOf[t.userId] !== myGroup) mutedUserIds.add(t.userId);
+    }
+  }
+
+  /* ── UI state ─────────────────────────────────────────────────────── */
+  const [panel, setPanel] = useState<PanelKind | null>(null);
+  useEffect(() => {
+    if (window.matchMedia("(min-width: 1200px)").matches) setPanel("chat");
+  }, []);
+  const [view, setView] = useState<"stage" | "board">("stage");
+  const [layout, setLayout] = useState<StageLayout>("grid");
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const [reactOpen, setReactOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [ccOn, setCcOn] = useState(false);
+  const [modal, setModal] = useState<ModalKind>(null);
+  const [agendaSaving, setAgendaSaving] = useState(false);
+  const [hiddenSharedId, setHiddenSharedId] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const reactRef = useRef<HTMLSpanElement>(null);
+  const moreRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!reactOpen && !moreOpen) return;
+    function onDown(e: MouseEvent) {
+      const t = e.target as Node;
+      if (reactOpen && reactRef.current && !reactRef.current.contains(t)) setReactOpen(false);
+      if (moreOpen && !isPhone && moreRef.current && !moreRef.current.contains(t)) setMoreOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setReactOpen(false);
+        setMoreOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [reactOpen, moreOpen, isPhone]);
+
+  // New synced media takes the stage.
+  useEffect(() => {
+    if (hub.classroomMediaItem || hub.sharedLibraryItem) setView("stage");
+  }, [hub.classroomMediaItem?.id, hub.sharedLibraryItem?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Unread chat (history loaded on join does not count).
+  const msgCount = hub.messages.length;
+  const msgCountRef = useRef(msgCount);
+  msgCountRef.current = msgCount;
+  const [chatSeen, setChatSeen] = useState<number | null>(null);
+  useEffect(() => {
+    if (!admitted || chatSeen !== null) return;
+    const t = window.setTimeout(() => setChatSeen(msgCountRef.current), 1500);
+    return () => window.clearTimeout(t);
+  }, [admitted, chatSeen]);
+  useEffect(() => {
+    if (panel === "chat") setChatSeen(msgCount);
+  }, [panel, msgCount]);
+  const unreadChat = panel === "chat" || chatSeen === null ? 0 : Math.max(0, msgCount - chatSeen);
+
+  // Board activity while someone else draws.
+  const opsCount = hub.whiteboardOps.length;
+  const [opsSeen, setOpsSeen] = useState(0);
+  useEffect(() => {
+    if (view === "board") setOpsSeen(opsCount);
+  }, [view, opsCount]);
+  const boardBadge = view !== "board" && opsCount > opsSeen ? "•" : undefined;
+
+  // Live captions: the teacher's speech is recognised in the browser and sent to everyone.
+  const captions = useCaptionBroadcast(canModerate && ccOn && admitted, (text, isFinal) => void tools.sendCaption(text, isFinal).catch(() => undefined));
+
+  // Screen share ended from the browser's own "Stop sharing" button.
+  const wasSharing = useRef(false);
+  useEffect(() => {
+    if (wasSharing.current && !webrtc.screenSharing && tools.screenShareUserId === selfUserId) act(tools.setScreenShare(false));
+    wasSharing.current = webrtc.screenSharing;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [webrtc.screenSharing]);
+
+  /* ── Actions ──────────────────────────────────────────────────────── */
+  async function toggleMic() {
+    if (!canPublishAudio) return;
+    const stream = webrtc.localStream ?? (await webrtc.startLocalMedia());
+    if (!stream?.getAudioTracks().length) return;
+    webrtc.setMicEnabled(!webrtc.micOn);
+  }
+  async function toggleCam() {
+    if (!canPublishVideo) return;
+    const stream = webrtc.localStream ?? (await webrtc.startLocalMedia());
+    if (!stream?.getVideoTracks().length) return;
+    webrtc.setCamEnabled(!webrtc.camOn);
+  }
+  function cycleOutput() {
+    const i = OUTPUT_MODES.indexOf(webrtc.audioOutputMode);
+    const next = OUTPUT_MODES[(i + 1) % OUTPUT_MODES.length];
+    webrtc.setSpeakerMode(next);
+    toast(`خروجی صدا: ${OUTPUT_FA[next]}`);
+  }
+  const requestAv = () => act(hub.requestMedia(true, true), "درخواست برای استاد فرستاده شد");
+  const togglePeerAudio = (userId: number) => act(hub.setMediaPermission(userId, !permission.audio[userId], Boolean(permission.video[userId])));
+  const togglePeerVideo = (userId: number) => act(hub.setMediaPermission(userId, Boolean(permission.audio[userId]), !permission.video[userId]));
+  function kickPeer(userId: number, connectionId?: string) {
+    if (!window.confirm("این نفر از کلاس اخراج شود؟ تا باز کردن قفل ورود نمی‌تواند برگردد.")) return;
+    webrtc.removePeer(connectionId ?? "", userId);
+    act(hub.kick(userId));
+  }
+  const spotlight = (userId: number) => act(tools.setSpotlight(tools.spotlightUserId === userId ? null : userId));
+  function invite(userId: number) {
+    act(hub.setMediaPermission(userId, true, Boolean(permission.video[userId])));
+    act(tools.setSpotlight(userId));
+    if (hub.handRaisedByUserId[userId]) act(hub.acknowledgeHand(userId));
+  }
+  async function saveWord(id: number) {
+    const r = await run(`LiveSessions/${sessionId}/vocabulary/save?vocabularyItemId=${id}`, "POST", {}, "در واژه‌های من ذخیره شد");
+    if (r.ok) tools.markWordSaved([id]);
+  }
+  async function saveAllWords() {
+    const r = await run(`LiveSessions/${sessionId}/vocabulary/save`, "POST", {}, "همهٔ واژه‌ها در واژه‌های من ذخیره شد");
+    if (r.ok) tools.markWordSaved(tools.words.map((w) => w.id));
+  }
+  async function saveAgenda(topic: string, steps: Array<{ title: string; minutes: number }>) {
+    setAgendaSaving(true);
+    const r = await run<SessionAgenda>(`LiveSessions/${sessionId}/agenda`, "PUT", { topic, steps }, "برنامهٔ جلسه ذخیره شد");
+    setAgendaSaving(false);
+    if (r.ok) {
+      if (r.data) tools.setAgendaLocal(r.data);
+      setModal(null);
+    }
+  }
+  async function toggleScreen() {
+    if (webrtc.screenSharing) {
+      await webrtc.stopScreenShare();
+      act(tools.setScreenShare(false));
+      return;
+    }
+    if (await webrtc.startScreenShare()) act(tools.setScreenShare(true));
+  }
+  const recStatus = rs?.recordingStatus ?? "None";
+  const recording = recStatus === "Pending";
+  const toggleRecording = () => act(recording ? hub.stopRecording(false) : hub.startRecording(), recording ? "ضبط متوقف شد" : "ضبط شروع شد");
+  function toggleCaptions() {
+    if (!ccOn && canModerate && !captionsSupported()) {
+      toast("مرورگر شما زیرنویس زنده را پشتیبانی نمی‌کند (Chrome یا Edge را امتحان کنید).", true);
+      return;
+    }
+    if (!ccOn && canModerate) toast("زیرنویس روشن شد؛ صحبت شما به متن انگلیسی برای کلاس نمایش داده می‌شود.");
+    setCcOn((v) => !v);
+  }
+  function endBreakout() {
+    if (window.confirm("گروه‌ها تمام شوند و همه به کلاس اصلی برگردند؟")) act(tools.endBreakout());
+  }
+  const togglePanel = (k: PanelKind) => setPanel((p) => (p === k ? null : k));
+
+  /* ── Derived labels ───────────────────────────────────────────────── */
+  const participantCount = rs?.participantCount ?? displayRemotes.length + 1;
+  const maxParticipants = rs?.maxParticipants ?? 10;
+  const roomFull = isRoomFull(participantCount, maxParticipants);
+  const occupancy = formatRoomOccupancyFa(participantCount, maxParticipants);
+  const waiting = rs?.waitingParticipants ?? [];
+  const pendingAv = Object.values(hub.avRequestByUserId ?? {}).filter((r) => (r.audio || r.video) && r.userId > 0 && !sameUserId(r.userId, selfUserId));
+  const peopleBadge = canModerate ? waiting.length + pendingAv.length + remoteTiles.filter((t) => t.handRaised).length : 0;
+  const title = lobby ? `${lobby.classTitle}${lobby.level ? ` · ${lobby.level}` : ""}` : "کلاس زنده";
+  const sub = lobby
+    ? [lobby.courseName, lobby.sequenceNo ? (lobby.totalSessions ? `جلسهٔ ${fa(lobby.sequenceNo)} از ${fa(lobby.totalSessions)}` : `جلسهٔ ${fa(lobby.sequenceNo)}`) : null].filter(Boolean).join(" · ")
+    : rs?.roomCode
+      ? `کد ${rs.roomCode}`
+      : "";
+  const agenda = tools.agenda ?? lobby?.agenda ?? null;
+  const connText =
+    hub.status === "connected"
+      ? webrtc.hasIceFailure
+        ? "متصل · اتصال ضعیف"
+        : net === "good"
+          ? "متصل · اتصال عالی"
+          : net === "fair"
+            ? "متصل · اتصال متوسط"
+            : net === "poor"
+              ? "متصل · اتصال ضعیف"
+              : "متصل"
+      : hub.status === "connecting"
+        ? "در حال اتصال…"
+        : hub.status === "reconnecting"
+          ? "اتصال دوباره…"
+          : hub.status === "error"
+            ? "خطا در اتصال"
+            : "قطع";
+  const connTone = hub.status === "error" || hub.status === "disconnected" ? "bad" : hub.status !== "connected" || webrtc.hasIceFailure || net === "poor" ? "warn" : "";
+
+  if (rs?.awaitingAdmission) {
+    return <WaitingRoom title={title} sub={sub} name={myName} micReady={Boolean(ready.mediaStream)} onRecheck={onRecheck} onLeave={() => void leave()} />;
+  }
+
+  /* ── Notices on top of the stage ──────────────────────────────────── */
+  const notices: Array<{ id: string; tone: "bad" | "warn" | "info"; text: string; action?: ReactNode }> = [];
+  if (hub.errorMessage) notices.push({ id: "hub", tone: "bad", text: hub.errorMessage });
+  if (webrtc.mediaError)
+    notices.push({
+      id: "media",
+      tone: "bad",
+      text: webrtc.mediaError,
+      action:
+        canPublishAudio || canPublishVideo ? (
+          <button type="button" className="lnk xs" onClick={() => void webrtc.startLocalMedia()}>
+            تلاش دوباره
+          </button>
+        ) : null,
+    });
+  if (webrtc.hasIceFailure) notices.push({ id: "ice", tone: "bad", text: "اتصال صدا و تصویر با یک یا چند نفر قطع ماند. اینترنت یا VPN را بررسی کنید." });
+  else if (webrtc.isRecoveringAv) notices.push({ id: "recover", tone: "warn", text: "قطع کوتاه شبکه — در حال بازیابی صدا و تصویر…" });
+  if (webrtc.usingSimulatedMedia) notices.push({ id: "sim", tone: "warn", text: "بدون دستگاه واقعی وارد شده‌اید؛ دیگران تصویر آزمایشی شما را می‌بینند." });
+  if (recStatus === "Failed") notices.push({ id: "recfail", tone: "warn", text: `ضبط ناموفق بود${rs?.recordingFailureReason ? `: ${rs.recordingFailureReason}` : "."}` });
+  if (roomFull && canModerate) notices.push({ id: "full", tone: "warn", text: `ظرفیت اتاق تکمیل است (${occupancy}). نفر جدید نمی‌تواند وارد شود.` });
+  if (needsAv && !breakout)
+    notices.push({
+      id: avRequested ? "av-wait" : "av-ask",
+      tone: "info",
+      text: avRequested ? "درخواست صدا و تصویر فرستاده شد — منتظر تأیید استاد بمانید." : "برای صحبت کردن، از استاد اجازهٔ میکروفون و دوربین بگیرید.",
+      action: avRequested ? null : (
+        <button type="button" className="lnk xs" onClick={requestAv}>
+          درخواست اجازه
+        </button>
+      ),
+    });
+  if (webrtc.speakerHint) notices.push({ id: "spk", tone: "info", text: webrtc.speakerHint });
+  if (captions.error) notices.push({ id: "cc", tone: "warn", text: captions.error });
+  const visibleNotices = notices.filter((n) => !dismissed.has(n.id));
+
+  /* ── Stage ────────────────────────────────────────────────────────── */
+  const localSharing = webrtc.screenSharing && Boolean(webrtc.screenStream);
+  const sharer = !localSharing && tools.screenShareUserId ? remoteTiles.find((t) => t.userId === tools.screenShareUserId) : null;
+  const screenTile: TileModel | null = localSharing
+    ? { ...localTile, key: "screen-local", stream: webrtc.screenStream ?? undefined, screen: true }
+    : sharer
+      ? { ...sharer, key: `screen-${sharer.key}`, screen: true }
+      : null;
+
+  let focus: ReactNode = null;
+  if (view === "board") {
+    focus = (
+      <Board
+        canEdit={admitted}
+        canClear={canModerate}
+        remoteOps={hub.whiteboardOps}
+        onBroadcast={(payload) => void hub.broadcastWhiteboard(payload)}
+        onClear={() => void hub.clearWhiteboard()}
+        toolbarEnd={
+          <button type="button" className="btn sec sm" onClick={() => setView("stage")}>
+            <Icon name="x" size="s" />
+            بستن وایت‌برد
+          </button>
+        }
+      />
+    );
+  } else if (hub.classroomMediaItem) {
+    focus = (
+      <SyncedMedia
+        item={hub.classroomMediaItem}
+        canControl={canModerate}
+        synchronized
+        playback={hub.classroomMediaPlayback}
+        audioSinkId={webrtc.audioSinkId}
+        audioOutputMode={webrtc.audioOutputMode}
+        onPlaybackChange={(a, pos) => void hub.setClassroomMediaPlaybackState(a, pos)}
+        onClose={canModerate ? () => void hub.stopClassroomMedia() : undefined}
+        closeLabel="توقف برای همه"
+      />
+    );
+  } else if (hub.sharedLibraryItem && hiddenSharedId !== hub.sharedLibraryItem.id) {
+    const item = hub.sharedLibraryItem;
+    focus = (
+      <SyncedMedia
+        item={item}
+        canControl={canModerate}
+        synchronized={item.mediaType === "audio" || item.mediaType === "video"}
+        playback={hub.libraryPlayback}
+        audioSinkId={webrtc.audioSinkId}
+        audioOutputMode={webrtc.audioOutputMode}
+        onPlaybackChange={(a, pos) => void hub.setLibraryPlaybackState(a, pos)}
+        onClose={canModerate ? () => void hub.clearSharedLibrary() : () => setHiddenSharedId(item.id)}
+        closeLabel={canModerate ? "پایان نمایش" : "بستن"}
+      />
+    );
+  }
+
+  const tileProps = {
+    speaking,
+    talkPct,
+    lowTalk,
+    canModerate,
+    selectedUserId,
+    mutedUserIds,
+    audioSinkId: webrtc.audioSinkId,
+    audioOutputMode: webrtc.audioOutputMode,
+    onSelect: (id: number) => setSelectedUserId((c) => (c === id ? null : id)),
+    onToggleAudio: togglePeerAudio,
+    onToggleVideo: togglePeerVideo,
+    onKick: kickPeer,
+    onAckHand: (id: number) => act(hub.acknowledgeHand(id)),
+    onSpotlight: canModerate ? spotlight : undefined,
+  };
+
+  let stage: ReactNode;
+  if (breakout && canModerate) {
+    const focusGroup = breakout.teacherFocusGroup ?? null;
+    stage = (
+      <div className="col gap-s" style={{ flex: 1, minHeight: 0 }}>
+        <BreakoutTeacherBar breakout={breakout} onExtend={() => act(tools.extendBreakout(2), "۲ دقیقه اضافه شد")} onBroadcast={(t) => act(tools.broadcastToBreakouts(t), "پیام برای همهٔ گروه‌ها رفت")} onEnd={endBreakout} />
+        {focusGroup != null ? (
+          <div className="row gap-s wrap-r" style={{ background: "var(--teal-l)", color: "#05211D", borderRadius: 12, padding: "8px 14px" }}>
+            <b>شما در گروه {fa(focusGroup)} هستید</b>
+            <span className="sm">فقط صدای این گروه را می‌شنوید و فقط آن‌ها صدای شما را می‌شنوند.</span>
+            <button type="button" className="btn sm sec ms-auto" onClick={() => act(tools.setTeacherBreakoutFocus(null))}>
+              بازگشت به همهٔ گروه‌ها
+            </button>
+          </div>
+        ) : null}
+        <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1, flex: 1, minHeight: 0, overflow: "auto", gap: 12, alignContent: "start" }}>
+          {breakout.groups.map((g) => {
+            const help = breakout.helpGroups.includes(g.group);
+            const focused = focusGroup === g.group;
+            const members = remoteTiles.filter((t) => g.userIds.includes(t.userId));
+            const talking = members.find((t) => speaking[t.key]);
+            return (
+              <div key={g.group} className="col gap-s" style={{ background: "var(--tile)", borderRadius: 16, padding: 12, border: `2px solid ${help ? "var(--hand)" : focused ? "var(--teal-l)" : "transparent"}` }}>
+                <div className="row between">
+                  <b>گروه {fa(g.group)}</b>
+                  {help ? (
+                    <span className="pill" style={{ background: "var(--hand)", color: "#2A1E00" }}>
+                      <Icon name="hand" size="s" />
+                      کمک می‌خواهند
+                    </span>
+                  ) : talking ? (
+                    <span className="xs row gap-xs" style={{ color: "var(--smuted)" }}>
+                      <Icon name="vol" size="s" />
+                      {talking.name.split(" ")[0]} در حال صحبت
+                    </span>
+                  ) : (
+                    <span className="xs" style={{ color: "var(--smuted)" }}>{fa(g.userIds.length)} نفر</span>
+                  )}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: `repeat(${members.length > 2 ? 3 : 2},minmax(0,1fr))`, gap: 6 }}>
+                  {members.map((t) => (
+                    <Tile key={t.key} p={t} small speaking={speaking[t.key]} audioMuted={mutedUserIds.has(t.userId)} audioSinkId={webrtc.audioSinkId} audioOutputMode={webrtc.audioOutputMode} style={{ aspectRatio: "1" }} />
+                  ))}
+                  {members.length === 0 ? <span className="xs" style={{ color: "var(--smuted)" }}>هنوز کسی از این گروه وصل نیست.</span> : null}
+                </div>
+                <button
+                  type="button"
+                  className="btn sm onnavy block"
+                  onClick={() => {
+                    act(tools.setTeacherBreakoutFocus(focused ? null : g.group));
+                    if (help && !focused) act(tools.clearBreakoutHelp(g.group));
+                  }}
+                >
+                  <Icon name="door" size="s" />
+                  {focused ? "خروج از گروه" : "ورود به گروه"}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <div className="d-only" style={{ maxWidth: 520 }}>
+          <BreakoutTask breakout={breakout} />
+        </div>
+      </div>
+    );
+  } else if (breakout) {
+    const groupTiles = [
+      ...(teacherTile && breakout.teacherFocusGroup != null && breakout.teacherFocusGroup === myGroup ? [teacherTile] : []),
+      localTile,
+      ...remoteTiles.filter((t) => !t.isTeacher && myGroup != null && groupOf[t.userId] === myGroup),
+    ];
+    const mates = groupTiles.filter((t) => !t.isLocal && !t.isTeacher).map((t) => t.name);
+    stage = (
+      <div className="col gap-s" style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+        <BreakoutStudentBanner breakout={breakout} group={myGroup} mates={mates} teacherName={teacherTile?.name ?? lobby?.teacherName ?? "استاد"} onCallTeacher={() => act(tools.callTeacher())} />
+        <div className="gal" style={{ ["--gc" as string]: groupTiles.length <= 1 ? 1 : 2, minHeight: isPhone ? 320 : 0 }}>
+          {groupTiles.map((t) => (
+            <Tile key={t.key} p={t} speaking={speaking[t.key]} audioMuted={mutedUserIds.has(t.userId)} audioSinkId={webrtc.audioSinkId} audioOutputMode={webrtc.audioOutputMode} />
+          ))}
+        </div>
+      </div>
+    );
+  } else {
+    stage = (
+      <Stage
+        {...tileProps}
+        tiles={tiles}
+        layout={tools.spotlightUserId ? "speaker" : layout}
+        isPhone={isPhone}
+        focus={focus}
+        focusUserId={selectedUserId ?? tools.spotlightUserId ?? lastSpeaker}
+        screenTile={screenTile}
+      />
+    );
+  }
+
+  /* ── Side panel ───────────────────────────────────────────────────── */
+  const people: PersonRow[] = tiles.map((t) => ({
+    userId: t.userId,
+    connectionId: t.connectionId,
+    name: t.name,
+    isTeacher: t.isTeacher,
+    isSelf: t.isLocal,
+    handRaised: Boolean(t.handRaised),
+    hasAudio: t.hasAudio,
+    hasVideo: t.hasVideo,
+    micOn: !t.micOff,
+    requested: Boolean(t.requestedAv),
+    group: breakout ? groupOf[t.userId] ?? null : null,
+  }));
+  const panelBody =
+    panel === "chat" ? (
+      <ChatTab
+        messages={hub.messages}
+        words={tools.words}
+        reactions={tools.reactions}
+        teacherUserId={teacherUserId}
+        selfUserId={selfUserId}
+        canModerate={canModerate}
+        disabled={hub.status !== "connected" || !admitted}
+        onSend={hub.sendChat}
+        onHide={(id) => void hub.hideChatMessage(id)}
+        onDelete={(id) => void hub.deleteChatMessage(id)}
+        onSaveWord={(id) => void saveWord(id)}
+        onPinWord={() => setModal("word")}
+      />
+    ) : panel === "people" ? (
+      <PeopleTab
+        people={people}
+        canModerate={canModerate}
+        roomState={rs}
+        talkSeconds={tools.talkSeconds}
+        waiting={waiting}
+        avRequests={pendingAv}
+        onMuteAll={() => act(hub.muteAll(), "میکروفون همه بسته شد")}
+        onLock={(locked) => act(locked ? hub.setLockJoin(true) : hub.unlockJoin())}
+        onWaitingRoom={(on) => act(hub.setWaitingRoom(on))}
+        onAdmit={(id) => act(hub.admitWaiting(id))}
+        onDeny={(id) => act(hub.denyWaiting(id))}
+        onAdmitAll={() => waiting.forEach((w) => act(hub.admitWaiting(w.userId)))}
+        onAckHand={(id) => act(hub.acknowledgeHand(id))}
+        onToggleAudio={togglePeerAudio}
+        onToggleVideo={togglePeerVideo}
+        onGrant={(id, ok) => act(hub.setMediaPermission(id, ok, ok))}
+        onKick={kickPeer}
+        onInvite={invite}
+        onSpotlight={spotlight}
+        onRequestAv={requestAv}
+        avRequested={avRequested}
+        needsAv={needsAv}
+      />
+    ) : panel === "words" ? (
+      <WordsTab words={tools.words} canModerate={canModerate} onSave={(id) => void saveWord(id)} onSaveAll={() => void saveAllWords()} onUnpin={(id) => act(tools.unpinWord(id))} onAdd={() => setModal("word")} />
+    ) : panel === "files" ? (
+      <FilesTab
+        items={libraryItems}
+        canModerate={canModerate}
+        activeId={hub.classroomMediaItem?.id ?? hub.sharedLibraryItem?.id ?? null}
+        onPlayForAll={(item) => act(hub.startClassroomMedia(item))}
+        onShow={(item) => act(hub.shareLibrary(item))}
+        onStop={() => act(hub.classroomMediaItem ? hub.stopClassroomMedia() : hub.clearSharedLibrary())}
+        onUpload={(f) => void upload(f)}
+        uploading={uploading}
+      />
+    ) : null;
+  const sidePanel = panel ? (
+    <SidePanel kind={panel} onKind={setPanel} onClose={() => setPanel(null)} counts={{ chat: unreadChat || undefined, people: participantCount, words: tools.words.length || undefined }}>
+      {panelBody}
+    </SidePanel>
+  ) : null;
+
+  /* ── More menu ────────────────────────────────────────────────────── */
+  type MoreItem = { icon: IconName; text: string; onClick: () => void; active?: boolean; danger?: boolean };
+  const more: MoreItem[] = [];
+  if (isPhone) {
+    more.push({ icon: "users", text: "افراد", onClick: () => setPanel("people"), active: panel === "people" });
+    more.push({ icon: "words", text: "واژه‌ها", onClick: () => setPanel("words"), active: panel === "words" });
+    more.push({ icon: "board", text: view === "board" ? "بستن وایت‌برد" : "وایت‌برد", onClick: () => setView((v) => (v === "board" ? "stage" : "board")), active: view === "board" });
+    more.push({ icon: "cc", text: ccOn ? "زیرنویس روشن" : "زیرنویس", onClick: toggleCaptions, active: ccOn });
+    more.push({ icon: OUTPUT_ICON[webrtc.audioOutputMode], text: "خروجی صدا", onClick: cycleOutput });
+  }
+  more.push({ icon: "folder", text: "فایل‌ها", onClick: () => setPanel("files"), active: panel === "files" });
+  if (!isPhone && !breakout) more.push({ icon: layout === "grid" ? "spk" : "grid", text: layout === "grid" ? "نمای سخنران" : "نمای گالری", onClick: () => setLayout((l) => (l === "grid" ? "speaker" : "grid")) });
+  if (canModerate) {
+    more.push({ icon: "list", text: "برنامهٔ جلسه", onClick: () => setModal("agenda") });
+    more.push({ icon: "poll", text: tools.poll?.open ? "نظرسنجی در جریان است" : "نظرسنجی سریع", onClick: () => setModal("poll"), active: Boolean(tools.poll?.open) });
+    more.push({ icon: "timer", text: tools.timer ? "توقف زمان‌سنج" : "زمان‌سنج", onClick: () => (tools.timer ? act(tools.stopTimer()) : setModal("timer")), active: Boolean(tools.timer) });
+    more.push({ icon: "bookmark", text: "سنجاق واژه", onClick: () => setModal("word") });
+    if (!isPhone) more.push({ icon: "share", text: webrtc.screenSharing ? "توقف اشتراک صفحه" : "اشتراک صفحه", onClick: () => void toggleScreen(), active: webrtc.screenSharing });
+    if (tools.spotlightUserId) more.push({ icon: "spotlight", text: "لغو نمایش برای همه", onClick: () => act(tools.setSpotlight(null)), active: true });
+    more.push({ icon: "rec", text: recording ? "توقف ضبط" : "ضبط جلسه", onClick: toggleRecording, active: recording });
+    more.push({ icon: "micOff", text: "بی‌صدا کردن همه", onClick: () => act(hub.muteAll(), "میکروفون همه بسته شد") });
+    more.push({ icon: "door", text: rs?.waitingRoomEnabled ? "اتاق انتظار روشن" : "اتاق انتظار", onClick: () => act(hub.setWaitingRoom(!rs?.waitingRoomEnabled)), active: Boolean(rs?.waitingRoomEnabled) });
+    more.push({ icon: rs?.lockJoin ? "lock" : "unlock", text: rs?.lockJoin ? "ورود قفل است" : "قفل ورود", onClick: () => act(rs?.lockJoin ? hub.unlockJoin() : hub.setLockJoin(true)), active: Boolean(rs?.lockJoin) });
+  }
+  const runMore = (fn: () => void) => () => {
+    setMoreOpen(false);
+    fn();
+  };
+
+  /* ── Control bar pieces ───────────────────────────────────────────── */
+  const micBtn = canPublishAudio ? (
+    <CB icon={webrtc.micOn ? "mic" : "micOff"} label={webrtc.micOn ? "قطع میکروفون" : "وصل میکروفون"} text={webrtc.micOn ? "میکروفون" : "میکروفون بسته"} tone={webrtc.micOn ? undefined : "off"} pressed={!webrtc.micOn} onClick={() => void toggleMic()} />
+  ) : (
+    <CB icon="micOff" label={avRequested ? "منتظر تأیید استاد" : "درخواست صدا و تصویر"} text={avRequested ? "در انتظار" : "اجازهٔ صحبت"} tone="off" disabled={avRequested || !admitted} onClick={requestAv} />
+  );
+  const camBtn = canPublishVideo ? (
+    <CB icon={webrtc.camOn ? "video" : "videoOff"} label={webrtc.camOn ? "قطع دوربین" : "وصل دوربین"} text="دوربین" tone={webrtc.camOn ? undefined : "off"} pressed={!webrtc.camOn} onClick={() => void toggleCam()} />
+  ) : (
+    <CB icon="videoOff" label="ابتدا از استاد اجازهٔ تصویر بگیرید" text="دوربین" tone="off" disabled onClick={() => undefined} />
+  );
+  const outputBtn = <CB icon={OUTPUT_ICON[webrtc.audioOutputMode]} label={`خروجی صدا: ${OUTPUT_FA[webrtc.audioOutputMode]}. برای تغییر بزنید`} text="بلندگو" tone={webrtc.audioOutputMode === "muted" ? "off" : undefined} onClick={cycleOutput} />;
+  const handBtn = <CB icon="hand" label={handUp ? "پایین آوردن دست" : "بالا بردن دست"} text="دست" tone={handUp ? "hand" : undefined} pressed={handUp} disabled={!admitted} onClick={() => act(handUp ? hub.lowerHand() : hub.raiseHand())} />;
+  const groupsBtn = canModerate ? (
+    <CB icon="split" label={breakout ? "پایان گروه‌های کوچک" : "گروه‌های کوچک"} text="گروه‌ها" tone={breakout ? "act" : undefined} pressed={Boolean(breakout)} onClick={() => (breakout ? endBreakout() : setModal("breakout"))} />
+  ) : null;
+  const chatBtn = <CB icon="chat" label="گفتگو" text="گفتگو" tone={panel === "chat" ? "act" : undefined} pressed={panel === "chat"} badge={unreadChat ? fa(unreadChat) : undefined} onClick={() => togglePanel("chat")} />;
+  const reactBtn = (
+    <span ref={reactRef} style={{ position: "relative" }}>
+      <CB icon="smile" label="واکنش" text="واکنش" tone={reactOpen ? "act" : undefined} pressed={reactOpen} disabled={!admitted} onClick={() => setReactOpen((o) => !o)} />
+      {reactOpen ? (
+        <div className="pop" role="menu" aria-label="واکنش‌ها">
+          {REACTIONS.map((k) => (
+            <button key={k} type="button" role="menuitem" onClick={() => { setReactOpen(false); act(tools.sendReaction(k)); }}>
+              <Icon name={REACTION_FA[k][1]} size="s" />
+              {REACTION_FA[k][0]}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </span>
+  );
+  const moreBtn = (
+    <span ref={moreRef} style={{ position: "relative" }}>
+      <CB icon="more" label={moreOpen ? "بستن منو" : "ابزارهای بیشتر"} text="بیشتر" tone={moreOpen ? "act" : undefined} pressed={moreOpen} onClick={() => setMoreOpen((o) => !o)} />
+      {moreOpen && !isPhone ? (
+        <div className="pop" role="menu" aria-label="ابزارهای بیشتر" style={{ flexDirection: "column", alignItems: "stretch", maxHeight: "60dvh", overflow: "auto", minWidth: 220 }}>
+          {more.map((m) => (
+            <button key={m.text} type="button" role="menuitem" onClick={runMore(m.onClick)} style={m.active ? { background: "var(--teal-1)", color: "var(--teal-7)" } : undefined}>
+              <Icon name={m.icon} size="s" />
+              {m.text}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </span>
+  );
+  const leaveBtn = isPhone ? (
+    <button type="button" className="cb" aria-label="ترک کلاس" onClick={() => (canModerate ? setModal("leave") : void leave())}>
+      <span className="k" style={{ background: "var(--live)", color: "#fff" }}>
+        <Icon name="phone" />
+      </span>
+      <span className="lb">خروج</span>
+    </button>
+  ) : (
+    <button type="button" className="leave" aria-label="ترک کلاس" onClick={() => (canModerate ? setModal("leave") : void leave())}>
+      <Icon name="phone" />
+      <span className="dt-only">ترک کلاس</span>
+    </button>
+  );
+
+  return (
+    <div className="room">
+      <header className="rtop">
+        <div className="rtitle">
+          <b>{title}</b>
+          {sub ? <span>{sub}</span> : null}
+        </div>
+        {lobby?.startedAt ? <Elapsed since={lobby.startedAt} /> : null}
+        {!isPhone ? <AgendaBar agenda={agenda} canControl={canModerate} onStep={(i) => act(tools.setAgendaStep(i))} onEdit={() => setModal("agenda")} /> : null}
+        <span className="ms-auto" />
+        {recording ? (
+          <span className="rchip bad">
+            <Icon name="rec" />
+            <span className="dt-only">در حال ضبط</span>
+          </span>
+        ) : null}
+        {!isPhone || hub.status !== "connected" ? (
+          <span className={cx("rchip", connTone)} role="status">
+            <Icon name="signal" />
+            {connText}
+          </span>
+        ) : null}
+        {canModerate && waiting.length ? (
+          <button type="button" className="rchip warn" onClick={() => setPanel("people")}>
+            <Icon name="door" />
+            {fa(waiting.length)} در انتظار
+          </button>
+        ) : null}
+        {!isPhone ? (
+          <span className={cx("rchip", roomFull && "warn")} title={roomFull ? "ظرفیت اتاق تکمیل است" : `ظرفیت اتاق: حداکثر ${fa(maxParticipants)} نفر`}>
+            <Icon name="users" />
+            <span className="num">{occupancy}</span>
+          </span>
+        ) : (
+          <button type="button" className="cb" aria-label={`خروجی صدا: ${OUTPUT_FA[webrtc.audioOutputMode]}`} onClick={cycleOutput}>
+            <span className="k" style={{ width: 40, height: 40 }}>
+              <Icon name={OUTPUT_ICON[webrtc.audioOutputMode]} size="s" />
+            </span>
+          </button>
+        )}
+      </header>
+
+      <div className="rmain">
+        <div className="stage">
+          {stage}
+          {tools.timer ? <TimerChip timer={tools.timer} canControl={canModerate} onStop={() => act(tools.stopTimer())} /> : null}
+          {visibleNotices.length ? (
+            <div style={{ position: "absolute", top: tools.timer ? 56 : 8, insetInline: 8, zIndex: 7, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, pointerEvents: "none" }}>
+              {visibleNotices.map((n) => (
+                <div key={n.id} className={cx("rchip", n.tone === "bad" && "bad", n.tone === "warn" && "warn")} role={n.tone === "bad" ? "alert" : "status"} style={{ pointerEvents: "auto", height: "auto", minHeight: 34, whiteSpace: "normal", padding: "6px 10px 6px 12px", maxWidth: "min(640px,100%)", background: n.tone === "info" ? "rgba(5,12,20,.82)" : undefined }}>
+                  <Icon name={n.tone === "info" ? "info" : "alert"} />
+                  <span className="sm" style={{ fontWeight: 600 }}>{n.text}</span>
+                  {n.action}
+                  <button type="button" aria-label="بستن پیام" onClick={() => setDismissed((d) => new Set(d).add(n.id))} style={{ display: "grid", placeItems: "center", opacity: 0.8 }}>
+                    <Icon name="x" size="s" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {canModerate && pendingAv.length && panel !== "people" ? (
+            <div className="card s col gap-s" data-testid="av-request-float" style={{ position: "absolute", top: 8, insetInlineEnd: 8, zIndex: 8, width: "min(340px,calc(100% - 16px))", color: "var(--text)" }}>
+              <b className="sm">درخواست صدا و تصویر ({fa(pendingAv.length)})</b>
+              {pendingAv.slice(0, 3).map((req) => (
+                <div key={req.userId} className="row gap-s">
+                  <span className="sm grow" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {req.fullName || nameOf[req.userId] || `کاربر ${fa(req.userId)}`}
+                  </span>
+                  <button type="button" className="btn pri xs" onClick={() => act(hub.setMediaPermission(req.userId, true, true))}>
+                    اجازه صدا و تصویر
+                  </button>
+                  <button type="button" className="btn ghost xs" onClick={() => act(hub.setMediaPermission(req.userId, false, false))}>
+                    رد
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {ccOn ? <CaptionBar caption={tools.caption} /> : null}
+          <ReactionsFeed reactions={tools.reactions} />
+          {tools.poll ? (
+            <PollCard poll={tools.poll} isTeacher={canModerate} people={nameOf} onVote={(i) => act(tools.votePoll(i))} onEnd={(reveal) => act(tools.endPoll(reveal))} onClear={() => act(tools.clearPoll())} />
+          ) : null}
+        </div>
+        {!isPhone && sidePanel ? <aside className="rpanel">{sidePanel}</aside> : null}
+      </div>
+
+      <footer className="rbar">
+        <div className="rtitle d-only" style={{ minWidth: 150 }}>
+          <b className="num">
+            <WallClock />
+          </b>
+          <span>{rs?.roomCode ? `کد کلاس ${rs.roomCode}` : lobby?.teacherName ?? ""}</span>
+        </div>
+        <div className="mid">
+          {micBtn}
+          {camBtn}
+          {!isPhone ? outputBtn : null}
+          {!canModerate ? handBtn : isPhone ? groupsBtn : null}
+          {!isPhone ? reactBtn : null}
+          {!isPhone ? <CB icon="cc" label={ccOn ? "خاموش کردن زیرنویس" : "روشن کردن زیرنویس"} text="زیرنویس" tone={ccOn ? "act" : undefined} pressed={ccOn} onClick={toggleCaptions} /> : null}
+          {!isPhone ? <CB icon="board" label={view === "board" ? "بستن وایت‌برد" : "وایت‌برد"} text="وایت‌برد" tone={view === "board" ? "act" : undefined} pressed={view === "board"} badge={boardBadge} onClick={() => setView((v) => (v === "board" ? "stage" : "board"))} /> : null}
+          {!isPhone ? groupsBtn : null}
+          {isPhone ? chatBtn : null}
+          {moreBtn}
+          {leaveBtn}
+        </div>
+        {!isPhone ? (
+          <div className="row gap-xs">
+            <CB icon="users" label="افراد" text="افراد" tone={panel === "people" ? "act" : undefined} pressed={panel === "people"} badge={peopleBadge ? fa(peopleBadge) : undefined} onClick={() => togglePanel("people")} />
+            {chatBtn}
+            <CB icon="words" label="واژه‌ها" text="واژه‌ها" tone={panel === "words" ? "act" : undefined} pressed={panel === "words"} badge={tools.autoSavedWordIds.size && panel !== "words" ? fa(tools.words.length) : undefined} onClick={() => togglePanel("words")} />
+          </div>
+        ) : null}
+      </footer>
+
+      {/* Phone: panels and "More" as bottom sheets */}
+      <Sheet open={isPhone && Boolean(sidePanel)} onClose={() => setPanel(null)} label="پنل کلاس" style={{ padding: 0, display: "flex", flexDirection: "column", height: "78%" }}>
+        <div style={{ paddingTop: 10 }} />
+        <div className="rpanel" style={{ display: "flex", position: "static", boxShadow: "none", width: "100%", maxWidth: "none", flex: 1, borderRadius: 0, minHeight: 0 }}>
+          {sidePanel}
+        </div>
+      </Sheet>
+      <Sheet open={isPhone && moreOpen} onClose={() => setMoreOpen(false)} label="ابزارهای بیشتر">
+        <div className="g" style={{ ["--cm" as string]: 3, gap: 8 }}>
+          {more.map((m) => (
+            <button key={m.text} type="button" className="col gap-xs" onClick={runMore(m.onClick)} style={{ alignItems: "center", padding: "14px 6px", borderRadius: 14, background: m.active ? "var(--teal-1)" : "var(--paper)", color: m.active ? "var(--teal-7)" : undefined, fontSize: 12.5, fontWeight: 600, textAlign: "center" }}>
+              <Icon name={m.icon} />
+              {m.text}
+            </button>
+          ))}
+        </div>
+        {admitted ? (
+          <div className="col gap-s" style={{ marginTop: 14 }}>
+            <span className="xs mut">واکنش سریع</span>
+            <div className="row wrap-r gap-xs">
+              {REACTIONS.map((k) => (
+                <button key={k} type="button" className="btn sec sm" onClick={runMore(() => act(tools.sendReaction(k)))}>
+                  <Icon name={REACTION_FA[k][1]} size="s" />
+                  {REACTION_FA[k][0]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </Sheet>
+
+      {/* Teacher tools */}
+      <AgendaEditor open={modal === "agenda"} agenda={agenda} onClose={() => setModal(null)} onSave={(topic, steps) => void saveAgenda(topic, steps)} saving={agendaSaving} />
+      <PollCreator open={modal === "poll"} onClose={() => setModal(null)} onStart={(q, options, anonymous) => { setModal(null); act(tools.startPoll(q, options, anonymous)); }} />
+      <TimerPicker open={modal === "timer"} onClose={() => setModal(null)} onStart={(seconds, label) => { setModal(null); act(tools.startTimer(seconds, label)); }} />
+      <PinWordModal open={modal === "word"} onClose={() => setModal(null)} onPin={(w) => { setModal(null); act(tools.pinWord(w), "واژه برای همه سنجاق شد"); }} />
+      <BreakoutSetup
+        open={modal === "breakout"}
+        studentCount={remoteTiles.filter((t) => !t.isTeacher).length}
+        words={tools.words.map((w) => w.word)}
+        onClose={() => setModal(null)}
+        onStart={(groups, minutes, task, words) => {
+          setModal(null);
+          act(tools.startBreakoutGroups(groups, minutes, task.trim() || null, words));
+        }}
+      />
+      <Modal
+        open={modal === "leave"}
+        onClose={() => setModal(null)}
+        title="ترک کلاس"
+        footer={
+          <>
+            <button type="button" className="btn ghost" onClick={() => setModal(null)}>
+              انصراف
+            </button>
+            <button type="button" className="btn sec" onClick={() => void leave(false)}>
+              فقط خودم خارج شوم
+            </button>
+            <button type="button" className="btn bad" onClick={() => void leave(true)}>
+              پایان کلاس برای همه
+            </button>
+          </>
+        }
+      >
+        <p className="sm">با «پایان کلاس برای همه» جلسه بسته می‌شود و زبان‌آموزان به صفحهٔ خلاصهٔ جلسه می‌روند. اگر فقط خودتان خارج شوید، کلاس باز می‌ماند و می‌توانید برگردید.</p>
+      </Modal>
+    </div>
+  );
+}

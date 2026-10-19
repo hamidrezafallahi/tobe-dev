@@ -377,7 +377,10 @@ public record ClassAssignmentDto(
     bool AllowLate,
     SubmissionType SubmissionType,
     int CreatedByTeacherUserId,
-    string CreatedByTeacherName);
+    string CreatedByTeacherName,
+    int? SubmittedCount = null,
+    int? UngradedCount = null,
+    int? StudentCount = null);
 
 public record HomeworkInboxItemDto(
     int Id,
@@ -523,7 +526,9 @@ public record ClassQuizSummaryDto(
     string Title,
     int MaxScore,
     bool IsPublished,
-    int QuestionCount);
+    int QuestionCount,
+    int? AttemptCount = null,
+    double? AveragePercent = null);
 
 public record QuizChoiceDto(
     int Id,

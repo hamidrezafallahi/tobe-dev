@@ -9,7 +9,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { libraryDownloadUrl, type LibraryItem } from "@models/index";
-import type { WhiteboardOp } from "@components/organisms/Whiteboard";
+import type { WhiteboardOp } from "@lib/whiteboard";
 import {
   readMediaPermissionPayload,
   readMediaRequestPayload,
@@ -143,6 +143,7 @@ export function useClassroomHub({
     Record<number, MediaAvRequest>
   >({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [hubConnection, setHubConnection] = useState<HubConnection | null>(null);
   const connectionRef = useRef<HubConnection | null>(null);
   const kickedRef = useRef(false);
   const departedUsersRef = useRef(new Set<number>());
@@ -231,6 +232,7 @@ export function useClassroomHub({
         .build();
 
       connectionRef.current = connection;
+      setHubConnection(connection);
 
       connection.on("Signal", (msg: SignalEnvelope) => {
         onSignalRef.current(normalizeSignalEnvelope(msg));
@@ -748,6 +750,7 @@ export function useClassroomHub({
       if (connectionRef.current === conn) {
         connectionRef.current = null;
       }
+      setHubConnection(null);
       if (conn) {
         void conn.stop().catch(() => undefined);
       }
@@ -945,6 +948,8 @@ export function useClassroomHub({
   return {
     status,
     errorMessage,
+    hubConnection,
+    invoke: invokeSafe,
     messages,
     whiteboardOps,
     sharedLibraryItem,

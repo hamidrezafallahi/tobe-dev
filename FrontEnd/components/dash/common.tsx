@@ -1,0 +1,51 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+/** Greeting header used on every role's home. */
+export function Greet({ name, line, actions }: { name?: string | null; line: ReactNode; actions?: ReactNode }) {
+  const first = (name ?? "").trim().split(/\s+/)[0];
+  const h = new Date().getHours();
+  const hello = h < 12 ? "صبح بخیر" : h < 17 ? "روز بخیر" : "عصر بخیر";
+  return (
+    <div className="phd">
+      <div className="col gap-xs grow" style={{ minWidth: "min(100%,300px)" }}>
+        <h1 className="h1">
+          {hello}
+          {first ? `، ${first}` : ""}
+        </h1>
+        <p className="mut">{line}</p>
+      </div>
+      {actions ? <div className="acts">{actions}</div> : null}
+    </div>
+  );
+}
+
+export type MyClass = {
+  id: number;
+  title: string;
+  level?: string;
+  courseName?: string | null;
+  teacherName?: string;
+  enrollmentCount?: number;
+  capacity?: number;
+  isLive?: boolean;
+  sessionId?: number | null;
+  termId?: number;
+  termName?: string;
+};
+
+/** "1|18:00|19:30" → ClassSlot */
+export function parseSlot(s: string) {
+  const [d, start, end] = s.split("|");
+  return { dayOfWeek: Number(d), start, end };
+}
+
+export function windowUtc(daysBack: number, daysAhead: number) {
+  const from = new Date();
+  from.setHours(0, 0, 0, 0);
+  from.setDate(from.getDate() - daysBack);
+  const to = new Date(from);
+  to.setDate(to.getDate() + daysBack + daysAhead);
+  return { fromUtc: from.toISOString(), toUtc: to.toISOString() };
+}

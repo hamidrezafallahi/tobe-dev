@@ -52,10 +52,13 @@ const MAX_PEERS = 12; // teacher + students; room cap is typically 10
  */
 async function attachLocalTracks(
   pc: RTCPeerConnection,
-  local: MediaStream | null
+  local: MediaStream | null,
+  screenTrack?: MediaStreamTrack | null
 ) {
   if (!local) return;
-  for (const track of local.getTracks()) {
+  for (const localTrack of local.getTracks()) {
+    // While screen sharing, the video sender carries the screen instead of the camera.
+    const track = localTrack.kind === "video" && screenTrack && screenTrack.readyState === "live" ? screenTrack : localTrack;
     const sender = findSenderForKind(pc, track.kind);
     if (sender) {
       if (sender.track?.id !== track.id) {
@@ -234,6 +237,8 @@ export function useWebRtcMesh({
   const micOnRef = useRef(false);
   const camOnRef = useRef(false);
   const boundTracksRef = useRef(new WeakSet<MediaStreamTrack>());
+  const screenTrackRef = useRef<MediaStreamTrack | null>(null);
+  const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
 
   useEffect(() => {
     selfIdRef.current = selfConnectionId;
@@ -407,7 +412,7 @@ export function useWebRtcMesh({
         // Mark + renegotiate so both sides gather fresh ICE (TURN/STUN) candidates.
         pc.restartIce();
         makingOfferRef.current.set(peerConnectionId, true);
-        await attachLocalTracks(pc, localStreamRef.current);
+        await attachLocalTracks(pc, localStreamRef.current, screenTrackRef.current);
         const offer = await pc.createOffer({ iceRestart: true });
         await pc.setLocalDescription(offer);
         await sendSignalRef.current(peerConnectionId, {
@@ -444,7 +449,7 @@ export function useWebRtcMesh({
 
     const local = localStreamRef.current;
     if (local) {
-      void attachLocalTracks(pc, local);
+      void attachLocalTracks(pc, local, screenTrackRef.current);
     }
 
     pc.onicecandidate = (ev) => {
@@ -538,7 +543,7 @@ export function useWebRtcMesh({
   }, [clearIceRestartTimer, upsertRemote]);
 
   const addLocalTracksToPeer = useCallback(async (pc: RTCPeerConnection) => {
-    await attachLocalTracks(pc, localStreamRef.current);
+    await attachLocalTracks(pc, localStreamRef.current, screenTrackRef.current);
   }, []);
 
   const flushPendingIce = useCallback(async (peerId: string, pc: RTCPeerConnection) => {
@@ -650,7 +655,7 @@ export function useWebRtcMesh({
       );
       bindLocalTrackLocks(existing);
       for (const [peerId, pc] of peersRef.current) {
-        await attachLocalTracks(pc, existing);
+        await attachLocalTracks(pc, existing, screenTrackRef.current);
         if (!pc.getSenders().some((s) => s.track)) {
           try {
             await sendOffer(peerId, pc);
@@ -1004,7 +1009,7 @@ export function useWebRtcMesh({
     if (enabled && localStreamRef.current) {
       for (const [peerId, pc] of peersRef.current) {
         const hadTrack = Boolean(findSenderForKind(pc, "audio")?.track);
-        void attachLocalTracks(pc, localStreamRef.current).then(() => {
+        void attachLocalTracks(pc, localStreamRef.current, screenTrackRef.current).then(() => {
           if (!hadTrack && shouldInitiateOffer(peerId)) void sendOffer(peerId, pc);
         });
       }
@@ -1021,7 +1026,7 @@ export function useWebRtcMesh({
     if (enabled && localStreamRef.current) {
       for (const [peerId, pc] of peersRef.current) {
         const hadTrack = Boolean(findSenderForKind(pc, "video")?.track);
-        void attachLocalTracks(pc, localStreamRef.current).then(() => {
+        void attachLocalTracks(pc, localStreamRef.current, screenTrackRef.current).then(() => {
           if (!hadTrack && shouldInitiateOffer(peerId)) void sendOffer(peerId, pc);
         });
       }
@@ -1058,7 +1063,7 @@ export function useWebRtcMesh({
         const peerId = [...peersRef.current.entries()].find(([, peer]) => peer === pc)?.[0];
         const hadAudioTrack = Boolean(findSenderForKind(pc, "audio")?.track);
         const hadVideoTrack = Boolean(findSenderForKind(pc, "video")?.track);
-        void attachLocalTracks(pc, localStreamRef.current).then(() => {
+        void attachLocalTracks(pc, localStreamRef.current, screenTrackRef.current).then(() => {
           if (peerId && ((!hadAudioTrack && audio) || (!hadVideoTrack && video))) {
             void sendOffer(peerId, pc, true);
           }
@@ -1076,7 +1081,67 @@ export function useWebRtcMesh({
     setCamEnabled(!camOn);
   }, [camOn, setCamEnabled]);
 
+  /** Swap the camera track for the screen on every peer link (no renegotiation when a video sender exists). */
+  const stopScreenShare = useCallback(async () => {
+    const track = screenTrackRef.current;
+    screenTrackRef.current = null;
+    setScreenStream(null);
+    if (track && track.readyState === "live") track.stop();
+    const camera = localStreamRef.current?.getVideoTracks()[0] ?? null;
+    for (const pc of peersRef.current.values()) {
+      const sender = findSenderForKind(pc, "video");
+      if (sender) {
+        try {
+          await sender.replaceTrack(camera);
+        } catch (err) {
+          console.warn("restore camera after screen share failed", err);
+        }
+      }
+    }
+  }, []);
+
+  const startScreenShare = useCallback(async (): Promise<boolean> => {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) {
+      setMediaError("مرورگر شما اشتراک صفحه را پشتیبانی نمی‌کند.");
+      return false;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 24 } }, audio: false });
+    } catch {
+      return false;
+    }
+    const track = stream.getVideoTracks()[0];
+    if (!track) return false;
+    try {
+      (track as MediaStreamTrack & { contentHint?: string }).contentHint = "detail";
+    } catch {
+      /* optional */
+    }
+    screenTrackRef.current = track;
+    setScreenStream(stream);
+    track.addEventListener("ended", () => {
+      if (screenTrackRef.current === track) void stopScreenShare();
+    });
+    for (const [peerId, pc] of peersRef.current) {
+      const sender = findSenderForKind(pc, "video");
+      try {
+        if (sender) await sender.replaceTrack(track);
+        else {
+          pc.addTrack(track, stream);
+          await sendOfferRef.current(peerId, pc);
+        }
+      } catch (err) {
+        console.warn("screen share attach failed", err);
+      }
+    }
+    return true;
+  }, [stopScreenShare]);
+
   const stopAll = useCallback(() => {
+    screenTrackRef.current?.stop();
+    screenTrackRef.current = null;
+    setScreenStream(null);
     for (const peerId of iceRestartTimersRef.current.keys()) {
       clearIceRestartTimer(peerId);
     }
@@ -1186,5 +1251,9 @@ export function useWebRtcMesh({
     upsertRemote,
     setSelfId,
     collectQualitySamples,
+    screenStream,
+    screenSharing: Boolean(screenStream),
+    startScreenShare,
+    stopScreenShare,
   };
 }

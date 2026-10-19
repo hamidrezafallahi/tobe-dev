@@ -1,33 +1,35 @@
-"use client";
+import type { Metadata } from "next";
+import Link from "next/link";
 
-import { useParams } from "next/navigation";
+import ClassroomRoom from "@components/classroom/ClassroomRoom";
+import { Icon } from "@components/ui/kit";
 
-import ClassroomShell from "@components/organisms/ClassroomShell";
+export const metadata: Metadata = {
+  title: "کلاس زنده",
+  robots: { index: false, follow: false },
+};
 
-export default function ClassroomPage() {
-  const params = useParams<{ sessionId: string }>();
-  const sessionId = String(params?.sessionId ?? "").trim();
+export default async function ClassroomPage({ params }: { params: Promise<{ sessionId: string }> }) {
+  const sessionId = String((await params).sessionId ?? "").trim();
 
   if (!/^\d+$/.test(sessionId)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0b0f14] px-4 text-center text-slate-100">
-        <div className="max-w-md space-y-3">
-          <h1 className="text-xl font-semibold">شناسه جلسه نامعتبر است</h1>
-          <p className="text-sm text-slate-400">
-            از داشبورد → کلاس‌ها، روی «ورود به کلاس» یا «شروع کلاس آنلاین» بزنید.
-            آدرس باید شبیه{" "}
-            <code className="rounded bg-white/10 px-1">/classroom/1</code> باشد.
+      <main className="room" style={{ display: "grid", placeItems: "center", padding: 20, gridTemplateRows: "1fr" }}>
+        <div className="card col gap-m" style={{ maxWidth: 440, width: "100%", alignItems: "center", textAlign: "center", color: "var(--text)" }}>
+          <span className="ico l warn" style={{ width: 56, height: 56, borderRadius: "50%" }}>
+            <Icon name="alert" size="l" />
+          </span>
+          <h1 className="h2">شناسهٔ جلسه نامعتبر است</h1>
+          <p className="sm mut">
+            از داشبورد، روی «ورود به کلاس» یا «شروع کلاس آنلاین» بزنید. نشانی باید شبیه <code className="lat ltr">/classroom/1</code> باشد.
           </p>
-          <a
-            href="/dashboard/classes"
-            className="inline-block rounded-lg bg-teal-600 px-4 py-2 text-sm hover:bg-teal-500"
-          >
-            بازگشت به کلاس‌ها
-          </a>
+          <Link className="btn pri block" href="/dashboard">
+            بازگشت به داشبورد
+          </Link>
         </div>
-      </div>
+      </main>
     );
   }
 
-  return <ClassroomShell sessionId={sessionId} />;
+  return <ClassroomRoom sessionId={sessionId} />;
 }

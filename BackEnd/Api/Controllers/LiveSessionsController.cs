@@ -1,3 +1,4 @@
+using Api.Hubs;
 using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.SessionQuality;
@@ -6,6 +7,7 @@ using LanguageInstitute.Application.Features.LiveSessions;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 
 namespace Api.Controllers;
 
@@ -15,7 +17,8 @@ namespace Api.Controllers;
 public class LiveSessionsController(
     IMediator mediator,
     IConfiguration configuration,
-    ISessionQualityStore qualityStore) : ControllerBase
+    ISessionQualityStore qualityStore,
+    IHubContext<ClassroomHub> hub) : ControllerBase
 {
     [HttpGet("active")]
     public async Task<IActionResult> ListActive(CancellationToken ct)
@@ -67,7 +70,11 @@ public class LiveSessionsController(
     {
         var teacherId = User.GetUserId();
         if (teacherId is null) return Unauthorized();
-        return (await mediator.Send(new CloseLiveSessionCommand(id, teacherId.Value), ct)).ToActionResult();
+        var result = await mediator.Send(new CloseLiveSessionCommand(id, teacherId.Value), ct);
+        // Everyone still in the room moves to the after-class summary.
+        if (result.IsSuccess && result.Data is { RoomCode.Length: > 0 } closed)
+            await ClassroomHub.BroadcastSessionEndedAsync(hub, closed.RoomCode, closed.Id);
+        return result.ToActionResult();
     }
 
     [HttpPost("{id:int}/join")]

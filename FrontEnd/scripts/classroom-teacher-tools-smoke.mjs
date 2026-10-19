@@ -8,11 +8,29 @@ import { chromium } from "playwright";
 
 const SITE = process.env.SITE_URL || "http://localhost:8088";
 
-function luminance(color) {
-  const m = String(color).match(/\d+/g);
-  if (!m || m.length < 3) return 0;
-  const [r, g, b] = m.map(Number);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** WCAG contrast of an element's text against the first opaque background behind it. */
+async function contrastOf(locator) {
+  return locator.evaluate((el) => {
+    const parse = (c) => (String(c).match(/[\d.]+/g) || []).map(Number);
+    const lin = (v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    let node = el;
+    let bg = [255, 255, 255];
+    while (node && node instanceof Element) {
+      const c = parse(getComputedStyle(node).backgroundColor);
+      if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) {
+        bg = c.slice(0, 3);
+        break;
+      }
+      node = node.parentElement;
+    }
+    const fg = parse(getComputedStyle(el).color).slice(0, 3);
+    const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+    return { ratio: (a + 0.05) / (b + 0.05), fg: getComputedStyle(el).color, bg: `rgb(${bg.join(",")})` };
+  });
 }
 
 async function countPaintedPixels(canvas) {
@@ -41,9 +59,9 @@ async function main() {
   const videoBtn = page.getByRole("button", { name: "اجازه تصویر" });
   await audioBtn.waitFor({ state: "visible" });
   await videoBtn.waitFor({ state: "visible" });
-  const avColor = await audioBtn.evaluate((el) => getComputedStyle(el).color);
-  if (luminance(avColor) < 140) {
-    throw new Error(`AV control text too dark: ${avColor}`);
+  const av = await contrastOf(audioBtn);
+  if (av.ratio < 3) {
+    throw new Error(`AV control contrast too low: ${JSON.stringify(av)}`);
   }
   console.log("AV_CONTROLS_OK");
 
@@ -52,15 +70,12 @@ async function main() {
   const clearBtn = page.getByTestId("wb-clear");
   await textBtn.waitFor({ state: "visible" });
 
-  const colors = await Promise.all(
-    [textBtn, undoBtn, clearBtn].map((btn) =>
-      btn.evaluate((el) => getComputedStyle(el).color)
-    )
-  );
-  for (const [i, color] of colors.entries()) {
-    const lum = luminance(color);
-    if (lum < 140) {
-      throw new Error(`Whiteboard button ${i} too dark: ${color} lum=${lum}`);
+  const colors = await Promise.all([textBtn, undoBtn, clearBtn].map((btn) => contrastOf(btn)));
+  for (const [i, c] of colors.entries()) {
+    // Undo starts disabled (nothing to undo) and is dimmed on purpose; only enabled tools must pass.
+    if (i === 1) continue;
+    if (c.ratio < 3) {
+      throw new Error(`Whiteboard button ${i} contrast too low: ${JSON.stringify(c)}`);
     }
   }
   console.log("WB_CONTRAST_OK", colors);

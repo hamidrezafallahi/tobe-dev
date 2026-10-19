@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect } from "react";
 
+import { contactPhone } from "@components/site/contact";
+import { Icon } from "@components/ui/kit";
 import { clearAllClassroomKickedFlags } from "@lib/classroomKick";
 
 export default function ClassroomRemovedPage() {
@@ -11,20 +13,20 @@ export default function ClassroomRemovedPage() {
   }, []);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0b0f14] px-4 text-center text-slate-100">
-      <div className="max-w-md space-y-4">
-        <h1 className="text-xl font-semibold">از کلاس خارج شدید</h1>
-        <p className="text-sm text-slate-400">
-          استاد شما را از جلسه حذف کرد. دیگر به صدا، تصویر و محتوای در حال پخش
-          دسترسی ندارید.
-        </p>
-        <Link
-          href="/dashboard/classes"
-          className="inline-block rounded-lg bg-teal-600 px-4 py-2 text-sm hover:bg-teal-500"
-        >
+    <main style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: "var(--paper)", padding: 20 }}>
+      <div className="card col gap-m" style={{ maxWidth: 480, width: "100%", alignItems: "center", textAlign: "center", padding: "36px 28px" }}>
+        <span className="ico l bad" style={{ width: 64, height: 64, borderRadius: "50%" }}>
+          <Icon name="door" size="l" />
+        </span>
+        <h1 className="h2">از کلاس خارج شدید</h1>
+        <p className="mut">استاد شما را از جلسه حذف کرد. دیگر به صدا، تصویر و محتوای در حال پخش دسترسی ندارید.</p>
+        <Link className="btn pri block" href="/dashboard/classes">
           بازگشت به کلاس‌ها
         </Link>
+        <p className="xs mut">
+          اگر فکر می‌کنید اشتباهی رخ داده، با پذیرش تماس بگیرید: <b className="num">{contactPhone}</b>
+        </p>
       </div>
-    </div>
+    </main>
   );
 }

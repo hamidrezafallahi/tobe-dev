@@ -11,7 +11,7 @@ import { hasStaffAccess } from "@lib/utils";
 import type { ClassSlot } from "@models/redesign";
 import { useAppSelector } from "@store/index";
 
-export type ClassTab = "modules" | "assignments" | "quizzes" | "gradebook" | "attendance-report" | "enrollments";
+export type ClassTab = "learn" | "modules" | "assignments" | "quizzes" | "gradebook" | "attendance-report" | "enrollments";
 
 type ClassInfo = {
   id: number;
@@ -36,7 +36,7 @@ export function scheduleToSlots(rows: ScheduleRow[] | undefined): ClassSlot[] {
   }));
 }
 
-/** Class workspace header — the same tabs on every class page (teacher & staff). */
+/** Class workspace header — the same tabs on every class page (students get learn / homework / quizzes). */
 export default function ClassHead({ classId, active }: { classId: number; active: ClassTab }) {
   const pathname = usePathname();
   const role = useAppSelector((s) => s.auth.role);
@@ -46,14 +46,21 @@ export default function ClassHead({ classId, active }: { classId: number; active
   const { open, busy } = useOpenLiveSession();
 
   const base = `/dashboard/classes/${classId}`;
-  const tabs: Array<[ClassTab, string]> = [
+  const student = role === "Student";
+  const tabs: Array<[ClassTab, string]> = student
+    ? [
+        ["learn", "مسیر یادگیری"],
+        ["assignments", "تکالیف"],
+        ["quizzes", "آزمون‌ها"],
+      ]
+    : [
     ["modules", "ماژول‌ها"],
     ["assignments", "تکالیف"],
     ["quizzes", "آزمون‌ها"],
     ["gradebook", "دفتر نمره"],
     ["attendance-report", "حضور و غیاب"],
     ...(staff || role === "Teacher" ? ([["enrollments", "ثبت‌نام‌ها"]] as Array<[ClassTab, string]>) : []),
-  ];
+      ];
   const fill = cls ? Math.round((cls.enrollmentCount / Math.max(1, cls.capacity)) * 100) : 0;
   const when = slotsFa(scheduleToSlots(schedules));
 
@@ -67,6 +74,7 @@ export default function ClassHead({ classId, active }: { classId: number; active
             {[cls?.courseName, cls?.teacherName, when || null, cls?.termName].filter(Boolean).join(" · ")}
           </div>
         </div>
+        {student ? null : (
         <div className="col gap-xs" style={{ minWidth: 150 }}>
           <div className="row between xs mut">
             <span>ظرفیت</span>
@@ -76,15 +84,16 @@ export default function ClassHead({ classId, active }: { classId: number; active
           </div>
           <Bar value={fill} tone={fill >= 100 ? "warn" : ""} />
         </div>
+        )}
         {staff ? (
           <Link className="btn pri" href={`${base}/enrollments`}>
             <Icon name="plus" />
             ثبت‌نام زبان‌آموز
           </Link>
-        ) : (
+        ) : student ? null : (
           <button type="button" className="btn pri" disabled={busy === classId} onClick={() => void open(classId)}>
             <Icon name="video" />
-            شروع جلسهٔ زنده
+            شروع کلاس آنلاین
           </button>
         )}
       </div>

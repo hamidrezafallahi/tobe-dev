@@ -350,3 +350,15 @@ export const MEDIA_LABEL: Record<ReturnType<typeof mediaKind>, string> = {
   doc: "سند",
   sheet: "کاربرگ",
 };
+
+export interface QuizResults {
+  quizId: number;
+  title: string;
+  maxScore: number;
+  isPublished: boolean;
+  studentCount: number;
+  completedCount: number;
+  averagePercent?: number | null;
+  rows: Array<{ studentUserId: number; studentName: string; score?: number | null; correctCount?: number | null; totalQuestions?: number | null; completedAt?: string | null }>;
+  notTaken: Array<{ studentUserId: number; studentName: string }>;
+}
