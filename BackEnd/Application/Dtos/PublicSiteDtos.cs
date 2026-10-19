@@ -16,7 +16,8 @@ public record PublicCourseCardDto(
     int Capacity,
     decimal? FeeAmount,
     string? FeeCurrency,
-    int OpenClassCount);
+    int OpenClassCount,
+    IReadOnlyList<string>? TeacherNames = null);
 
 public record PublicCourseTeacherDto(int TeacherProfileId, string FullName, string? Headline, string? PhotoUrl);
 
@@ -27,7 +28,13 @@ public record PublicCourseClassDto(
     string TermName,
     string? TeacherName,
     int Capacity,
-    int SeatsLeft);
+    int SeatsLeft,
+    IReadOnlyList<ClassSlotDto>? Slots = null,
+    int? CourseId = null,
+    string? CourseName = null);
+
+/// <summary>Weekly slot of a class (DayOfWeek: 0 = Sunday … 6 = Saturday; times HH:mm, Tehran local).</summary>
+public record ClassSlotDto(int DayOfWeek, string Start, string End);
 
 public record PublicCourseDetailDto(
     int Id,
@@ -49,7 +56,9 @@ public record PublicCourseDetailDto(
     decimal? FeeAmount,
     string? FeeCurrency,
     IReadOnlyList<PublicCourseTeacherDto> Teachers,
-    IReadOnlyList<PublicCourseClassDto> OpenClasses);
+    IReadOnlyList<PublicCourseClassDto> OpenClasses,
+    RatingSummaryDto? Rating = null,
+    IReadOnlyList<PublicReviewDto>? Reviews = null);
 
 /// <summary>Staff view: every catalog course + its public profile (if any).</summary>
 public record CoursePublicProfileAdminDto(
@@ -107,7 +116,10 @@ public record PublicTeacherDetailDto(
     IReadOnlyList<TeacherLanguageDto> Languages,
     IReadOnlyList<TeacherCourseDto> Courses,
     RatingSummaryDto Rating,
-    IReadOnlyList<PublicReviewDto> Reviews);
+    IReadOnlyList<PublicReviewDto> Reviews,
+    string? IntroVideoUrl = null,
+    IReadOnlyList<PublicCourseClassDto>? OpenClasses = null,
+    IReadOnlyList<int>? RatingBreakdown = null);
 
 /// <summary>Staff view: every Teacher user + profile (if any).</summary>
 public record TeacherProfileAdminDto(
@@ -124,7 +136,8 @@ public record TeacherProfileAdminDto(
     IReadOnlyList<string> TeachingModes,
     IReadOnlyList<TeacherLanguageDto> Languages,
     bool IsPublished,
-    int SortOrder);
+    int SortOrder,
+    string? IntroVideoUrl = null);
 
 // ---------- Reviews ----------
 
@@ -179,7 +192,9 @@ public record PlacementRequestDto(
     string SmsStatus,
     string? SmsError,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    int? RequestedClassId = null,
+    string? RequestedClassTitle = null);
 
 public record PlacementRequestListDto(
     int Total,

@@ -164,6 +164,7 @@ public class LiveSessionConfiguration : IEntityTypeConfiguration<LiveSession>
         builder.Property(x => x.MaxParticipants).HasDefaultValue(10);
         builder.Property(x => x.RecordingPath).HasMaxLength(500);
         builder.Property(x => x.RecordingFailureReason).HasMaxLength(500);
+        builder.Property(x => x.Topic).HasMaxLength(LiveSession.TopicMaxLength);
         builder.HasOne(x => x.Class).WithMany(c => c.LiveSessions).HasForeignKey(x => x.ClassId)
             .OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(x => x.Teacher).WithMany().HasForeignKey(x => x.TeacherUserId)
@@ -192,6 +193,7 @@ public class LibraryItemConfiguration : IEntityTypeConfiguration<LibraryItem>
         builder.Property(x => x.Description).HasMaxLength(2000);
         builder.Property(x => x.FilePath).HasMaxLength(500).IsRequired();
         builder.Property(x => x.MimeType).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.Level).HasMaxLength(20);
         builder.HasOne(x => x.UploadedBy).WithMany().HasForeignKey(x => x.UploadedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
@@ -208,6 +210,8 @@ public class GrammarLessonConfiguration : IEntityTypeConfiguration<GrammarLesson
         builder.Property(x => x.Summary).HasMaxLength(1000).IsRequired();
         builder.Property(x => x.Level).HasMaxLength(50).IsRequired();
         builder.Property(x => x.PdfPath).HasMaxLength(500);
+        builder.HasOne(x => x.RelatedCourse).WithMany().HasForeignKey(x => x.RelatedCourseId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 

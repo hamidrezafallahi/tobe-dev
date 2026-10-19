@@ -58,3 +58,9 @@ public sealed class InvoiceVoidChangeRepository(AppDbContext context) : Reposito
 public sealed class OnlinePaymentIntentRepository(AppDbContext context) : Repository<OnlinePaymentIntent>(context), IOnlinePaymentIntentRepository { }
 public sealed class AuditLogRepository(AppDbContext context) : Repository<AuditLog>(context), IAuditLogRepository { }
 public sealed class CertificateRepository(AppDbContext context) : Repository<Certificate>(context), ICertificateRepository { }
+public sealed class LiveSessionAgendaItemRepository(AppDbContext context) : Repository<LiveSessionAgendaItem>(context), ILiveSessionAgendaItemRepository { }
+public sealed class SessionVocabularyItemRepository(AppDbContext context) : Repository<SessionVocabularyItem>(context), ISessionVocabularyItemRepository { }
+public sealed class StudentWordRepository(AppDbContext context) : Repository<StudentWord>(context), IStudentWordRepository { }
+public sealed class SessionFeedbackRepository(AppDbContext context) : Repository<SessionFeedback>(context), ISessionFeedbackRepository { }
+public sealed class ModuleItemCompletionRepository(AppDbContext context) : Repository<ModuleItemCompletion>(context), IModuleItemCompletionRepository { }
+public sealed class GrammarPracticeQuestionRepository(AppDbContext context) : Repository<GrammarPracticeQuestion>(context), IGrammarPracticeQuestionRepository { }

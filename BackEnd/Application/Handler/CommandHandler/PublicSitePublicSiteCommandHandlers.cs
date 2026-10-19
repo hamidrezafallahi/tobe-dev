@@ -43,6 +43,7 @@ public class UpsertTeacherProfileCommandHandler(IUnitOfWork db)
                     user.Id, request.Headline, request.Bio, request.TeachingStyle, request.PhotoUrl,
                     request.YearsOfExperience, modes, request.IsPublished, request.SortOrder, request.CurrentUserId);
                 profile.ReplaceLanguages(languages, request.CurrentUserId);
+                profile.SetIntroVideo(request.IntroVideoUrl, request.CurrentUserId);
                 db.TeacherProfiles.Add(profile);
             }
             else
@@ -51,6 +52,7 @@ public class UpsertTeacherProfileCommandHandler(IUnitOfWork db)
                     request.Headline, request.Bio, request.TeachingStyle, request.PhotoUrl,
                     request.YearsOfExperience, modes, request.IsPublished, request.SortOrder, request.CurrentUserId);
                 profile.ReplaceLanguages(languages, request.CurrentUserId);
+                profile.SetIntroVideo(request.IntroVideoUrl, request.CurrentUserId);
             }
         }
         catch (DomainException ex)
@@ -200,6 +202,12 @@ public class CreatePlacementRequestCommandHandler(
             entity = PlacementRequest.Create(
                 request.FirstName, request.LastName, request.Phone, request.Age, request.Language,
                 request.CurrentLevel, mode, request.PreferredTime, request.Notes, request.Email);
+            if (request.RequestedClassId is int requestedClassId)
+            {
+                var classExists = await db.CourseClasses.AnyAsync(
+                    c => c.Id == requestedClassId && c.IsActive, cancellationToken);
+                entity.SetRequestedClass(classExists ? requestedClassId : null);
+            }
         }
         catch (DomainException ex)
         {

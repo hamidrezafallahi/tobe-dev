@@ -56,3 +56,9 @@ public interface IInvoiceVoidChangeRepository : IRepository<InvoiceVoidChange> {
 public interface IOnlinePaymentIntentRepository : IRepository<OnlinePaymentIntent> { }
 public interface IAuditLogRepository : IRepository<AuditLog> { }
 public interface ICertificateRepository : IRepository<Certificate> { }
+public interface ILiveSessionAgendaItemRepository : IRepository<LiveSessionAgendaItem> { }
+public interface ISessionVocabularyItemRepository : IRepository<SessionVocabularyItem> { }
+public interface IStudentWordRepository : IRepository<StudentWord> { }
+public interface ISessionFeedbackRepository : IRepository<SessionFeedback> { }
+public interface IModuleItemCompletionRepository : IRepository<ModuleItemCompletion> { }
+public interface IGrammarPracticeQuestionRepository : IRepository<GrammarPracticeQuestion> { }

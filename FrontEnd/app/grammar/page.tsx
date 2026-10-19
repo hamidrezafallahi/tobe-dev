@@ -1,66 +1,45 @@
-"use client";
+import type { Metadata } from "next";
 
-import Link from "next/link";
+import PublicShell from "@components/shell/PublicShell";
+import { JsonLd } from "@components/site/blocks";
+import { Crumbs } from "@components/ui/kit";
+import { siteBaseUrl } from "@lib/api";
+import { serverGet } from "@lib/serverApi";
+import type { GrammarListItem } from "@models/redesign";
 
-import Badge from "@components/atoms/Badge";
-import PublicLayout from "@components/templates/PublicLayout";
-import { useI18n } from "@lib/i18n/useI18n";
-import type { GrammarItem } from "@models/index";
-import { useGetData } from "@services/apiService";
+import GrammarListClient from "./GrammarListClient";
 
-const fallback: GrammarItem[] = [
-  {
-    id: "1",
-    slug: "present-perfect",
-    title: "Present Perfect",
-    summary: "کاربرد have/has + past participle",
-    level: "B1",
-  },
-  {
-    id: "2",
-    slug: "conditionals",
-    title: "شرطی‌ها",
-    summary: "Zero تا Third Conditional",
-    level: "B2",
-  },
-];
+export const revalidate = 300;
 
-export default function GrammarListPage() {
-  const { t } = useI18n();
-  const { data, isError } = useGetData<GrammarItem[]>({ url: "Grammar" });
-  const items =
-    Array.isArray(data?.data) && data.data.length > 0 ? data.data : fallback;
+export const metadata: Metadata = {
+  title: "آموزش گرامر انگلیسی",
+  description: "درس‌های کوتاه گرامر با توضیح فارسی ساده، ساختار، مثال، اشتباه‌های رایج و تمرین با جواب؛ به ترتیب سطح CEFR.",
+  alternates: { canonical: "/grammar" },
+};
 
+export default async function GrammarListPage() {
+  const lessons = (await serverGet<GrammarListItem[]>("Grammar")) ?? [];
   return (
-    <PublicLayout>
-      <div className="mx-auto max-w-6xl px-4 py-10">
-        <h1 className="mb-2 font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--color-navy)]">
-          {t("public.grammarTitle")}
-        </h1>
-        <p className="mb-6 text-sm text-[var(--color-ink-muted)]">
-          {t("public.grammarSub")}
-          {isError ? ` · ${t("public.grammarSample")}` : ""}
-        </p>
-        <div className="grid gap-4 md:grid-cols-2">
-          {items.map((item) => (
-            <Link
-              key={item.id}
-              href={`/grammar/${item.slug}`}
-              className="rounded-2xl border border-[var(--color-border)] bg-white p-5 transition hover:border-[var(--color-teal)]"
-            >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <h2 className="font-semibold text-[var(--color-ink)]">
-                  {item.title}
-                </h2>
-                {item.level ? <Badge>{item.level}</Badge> : null}
-              </div>
-              <p className="text-sm text-[var(--color-ink-muted)]">
-                {item.summary}
-              </p>
-            </Link>
-          ))}
+    <PublicShell active="grammar">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: "درس‌های گرامر",
+          url: `${siteBaseUrl}/grammar`,
+          hasPart: lessons.map((l) => ({ "@type": "LearningResource", name: l.title, url: `${siteBaseUrl}/grammar/${l.slug}`, educationalLevel: l.level })),
+        }}
+      />
+      <section className="phead">
+        <div className="wrap col gap-m">
+          <Crumbs items={[["خانه", "/"], ["گرامر"]]} />
+          <div className="col gap-s">
+            <h1 className="h1">درس‌های گرامر</h1>
+            <p className="lead">درس‌های کوتاه با مثال، تمرین و نسخهٔ PDF برای دانلود.</p>
+          </div>
         </div>
-      </div>
-    </PublicLayout>
+      </section>
+      <GrammarListClient lessons={lessons} />
+    </PublicShell>
   );
 }

@@ -56,5 +56,11 @@ public interface IUnitOfWork
     ICoursePublicProfileRepository CoursePublicProfiles { get; }
     IReviewRepository Reviews { get; }
     IPlacementRequestRepository PlacementRequests { get; }
+    ILiveSessionAgendaItemRepository LiveSessionAgendaItems { get; }
+    ISessionVocabularyItemRepository SessionVocabularyItems { get; }
+    IStudentWordRepository StudentWords { get; }
+    ISessionFeedbackRepository SessionFeedbacks { get; }
+    IModuleItemCompletionRepository ModuleItemCompletions { get; }
+    IGrammarPracticeQuestionRepository GrammarPracticeQuestions { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

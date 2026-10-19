@@ -30,8 +30,15 @@ public class LiveSession : BaseEntity
     public string? RecordingPath { get; private set; }
     public string? RecordingFailureReason { get; private set; }
 
+    /// <summary>Lesson topic shown on the pre-join card and in the classroom top bar.</summary>
+    public string? Topic { get; private set; }
+    /// <summary>Index into <see cref="AgendaItems"/> (by sort order) of the step running now; null before the lesson starts.</summary>
+    public int? CurrentAgendaIndex { get; private set; }
+    public DateTime? AgendaStepStartedAt { get; private set; }
+
     public ICollection<LiveSessionParticipant> Participants { get; private set; } = new List<LiveSessionParticipant>();
     public ICollection<ChatMessage> ChatMessages { get; private set; } = new List<ChatMessage>();
+    public ICollection<LiveSessionAgendaItem> AgendaItems { get; private set; } = new List<LiveSessionAgendaItem>();
 
     public static LiveSession Create(int classId, int teacherUserId, int? currentUserId = null)
     {
@@ -133,6 +140,45 @@ public class LiveSession : BaseEntity
         RecordingEndedAt = DateTime.UtcNow;
         RecordingPath = null;
         RecordingFailureReason = NormalizeOptional(reason) ?? "Recording failed.";
+        MarkUpdated(currentUserId);
+    }
+
+    public const int TopicMaxLength = 200;
+    public const int MaxAgendaSteps = 12;
+
+    /// <summary>Replace the lesson plan. Steps keep their order; the running step is reset when it no longer exists.</summary>
+    public void SetAgenda(string? topic, IReadOnlyList<(string Title, int Minutes)> steps, int? currentUserId = null)
+    {
+        if (Status == LiveSessionStatus.Closed)
+            throw new DomainException("Session is closed.");
+        if (steps.Count > MaxAgendaSteps)
+            throw new DomainException($"An agenda can have at most {MaxAgendaSteps} steps.");
+
+        Topic = TeacherProfile.Limit(topic, TopicMaxLength, "Topic");
+        foreach (var existing in AgendaItems.Where(a => !a.IsDeleted).ToList())
+            existing.Delete(currentUserId);
+
+        for (var i = 0; i < steps.Count; i++)
+            AgendaItems.Add(LiveSessionAgendaItem.Create(Id, i, steps[i].Title, steps[i].Minutes, currentUserId));
+
+        if (CurrentAgendaIndex is int idx && idx >= steps.Count)
+        {
+            CurrentAgendaIndex = steps.Count == 0 ? null : steps.Count - 1;
+            AgendaStepStartedAt = steps.Count == 0 ? null : DateTime.UtcNow;
+        }
+        MarkUpdated(currentUserId);
+    }
+
+    /// <summary>Move the lesson to a step (null = not started). Restarting the same step resets its clock.</summary>
+    public void SetAgendaStep(int? index, int? currentUserId = null)
+    {
+        if (Status == LiveSessionStatus.Closed)
+            throw new DomainException("Session is closed.");
+        var count = AgendaItems.Count(a => !a.IsDeleted);
+        if (index is int i && (i < 0 || i >= count))
+            throw new DomainException("Agenda step is out of range.");
+        CurrentAgendaIndex = index;
+        AgendaStepStartedAt = index is null ? null : DateTime.UtcNow;
         MarkUpdated(currentUserId);
     }
 

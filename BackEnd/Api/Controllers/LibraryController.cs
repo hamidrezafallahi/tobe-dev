@@ -21,7 +21,61 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env) : Co
         return (await mediator.Send(new GetLibraryItemsQuery(userId.Value, classId), ct)).ToActionResult();
     }
 
+    /// <summary>Site library: public items plus class-only items (locked unless the viewer belongs to the class).</summary>
+    [HttpGet("catalog")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Catalog(CancellationToken ct)
+    {
+        var result = await mediator.Send(new LanguageInstitute.Application.Features.Classroom.GetLibraryCatalogQuery(User.GetUserId()), ct);
+        if (result.IsSuccess && result.Data is not null)
+        {
+            result.Data = result.Data
+                .Select(i => i with { SizeBytes = FileSize(i.FilePath) })
+                .ToList();
+        }
+        return result.ToActionResult();
+    }
+
+    [HttpGet("admin")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
+    public async Task<IActionResult> Admin(CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        var result = await mediator.Send(new LanguageInstitute.Application.Features.Classroom.GetLibraryAdminQuery(userId.Value), ct);
+        if (result.IsSuccess && result.Data is not null)
+            result.Data = result.Data.Select(i => i with { SizeBytes = FileSize(i.FilePath) }).ToList();
+        return result.ToActionResult();
+    }
+
+    [HttpPut("{id:int}/visibility")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
+    public async Task<IActionResult> SetVisibility(int id, [FromBody] LibraryVisibilityRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new LanguageInstitute.Application.Features.Classroom.SetLibraryVisibilityCommand(
+            userId.Value, id, request.IsPublic, request.Level), ct)).ToActionResult();
+    }
+
+    /// <summary>Best-effort file size from wwwroot (null when the file is missing or remote).</summary>
+    private long? FileSize(string? filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            return null;
+        var relativePath = filePath.TrimStart('/', '\\');
+        if (Uri.TryCreate(filePath, UriKind.Absolute, out var parsedUri))
+            relativePath = parsedUri.AbsolutePath.TrimStart('/');
+        var segments = relativePath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Any(segment => segment is "." or ".."))
+            return null;
+        var webRoot = env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot");
+        var fullPath = Path.GetFullPath(Path.Combine([webRoot, ..segments]));
+        return System.IO.File.Exists(fullPath) ? new FileInfo(fullPath).Length : null;
+    }
+
     [HttpGet("{id:int}/download")]
+    [AllowAnonymous]
     public async Task<IActionResult> Download(int id, CancellationToken ct)
     {
         var result = await mediator.Send(
@@ -174,3 +228,5 @@ public class UploadLibraryFileRequest
     public string? MediaType { get; init; }
     public IFormFile? File { get; init; }
 }
+
+public record LibraryVisibilityRequest(bool IsPublic, string? Level);

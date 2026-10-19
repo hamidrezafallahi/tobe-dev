@@ -17,7 +17,9 @@ public record CreateGrammarLessonCommand(
     string? ContentMd,
     string? PdfPath,
     bool IsPublished,
-    int? CurrentUserId) : IRequest<ServiceResult<GrammarLessonDto>>;
+    int? CurrentUserId,
+    int? RelatedCourseId = null,
+    IReadOnlyList<GrammarPracticeInput>? Practice = null) : IRequest<ServiceResult<GrammarLessonDto>>;
 
 public record UpdateGrammarLessonCommand(
     int Id,
@@ -29,7 +31,9 @@ public record UpdateGrammarLessonCommand(
     string? ContentMd,
     string? PdfPath,
     bool IsPublished,
-    int? CurrentUserId) : IRequest<ServiceResult<GrammarLessonDto>>;
+    int? CurrentUserId,
+    int? RelatedCourseId = null,
+    IReadOnlyList<GrammarPracticeInput>? Practice = null) : IRequest<ServiceResult<GrammarLessonDto>>;
 
 public record DeleteGrammarLessonCommand(int Id, int? CurrentUserId) : IRequest<ServiceResult<object>>;
 

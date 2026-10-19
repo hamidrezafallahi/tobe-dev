@@ -1,0 +1,41 @@
+"use client";
+
+import { useState } from "react";
+
+import { Icon } from "@components/ui/kit";
+import { fa } from "@lib/fa";
+
+/** Syllabus as an accordion by unit (catalog syllabus summary, one unit per line). */
+export default function CourseSyllabus({ units, sessionCount }: { units: Array<{ title: string; detail?: string }>; sessionCount: number | null }) {
+  const [open, setOpen] = useState<number | null>(0);
+  const perUnit = sessionCount && units.length ? Math.max(1, Math.round(sessionCount / units.length)) : null;
+  return (
+    <div className="col gap-m">
+      <div className="row between">
+        <h2 className="h2">سرفصل‌ها</h2>
+        <span className="sm mut">
+          {fa(units.length)} واحد{perUnit ? ` · حدود ${fa(perUnit)} جلسه برای هر واحد` : ""}
+        </span>
+      </div>
+      <div className="acc card" style={{ paddingBlock: 4 }}>
+        {units.map((u, i) => {
+          const isOpen = open === i;
+          return (
+            <div key={`${u.title}-${i}`}>
+              <button type="button" className="acc-h" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i)}>
+                <span className="lat" style={{ color: "var(--faint)", fontSize: 15 }}>
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <span className="grow" style={{ textAlign: "start" }}>
+                  {u.title}
+                </span>
+                <Icon name={isOpen ? "chevU" : "chevD"} size="s" />
+              </button>
+              {isOpen && u.detail ? <div className="acc-b">{u.detail}</div> : null}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

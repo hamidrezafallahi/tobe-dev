@@ -14,3 +14,6 @@ public record GetGrammarLessonBySlugQuery(string Slug) : IRequest<ServiceResult<
 
 public record GetAllGrammarLessonsQuery(int CurrentUserId) : IRequest<ServiceResult<List<GrammarLessonListDto>>>;
 
+/// <summary>Author view of one lesson (drafts included) with practice questions.</summary>
+public record GetGrammarLessonForEditQuery(int Id, int CurrentUserId) : IRequest<ServiceResult<GrammarLessonDto>>;
+

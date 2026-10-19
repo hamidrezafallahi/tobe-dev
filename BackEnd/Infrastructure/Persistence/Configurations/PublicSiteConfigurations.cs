@@ -14,6 +14,7 @@ public class TeacherProfileConfiguration : IEntityTypeConfiguration<TeacherProfi
         builder.Property(x => x.Bio).HasMaxLength(TeacherProfile.BioMaxLength);
         builder.Property(x => x.TeachingStyle).HasMaxLength(TeacherProfile.TeachingStyleMaxLength);
         builder.Property(x => x.PhotoUrl).HasMaxLength(TeacherProfile.PhotoUrlMaxLength);
+        builder.Property(x => x.IntroVideoUrl).HasMaxLength(TeacherProfile.IntroVideoUrlMaxLength);
         builder.Property(x => x.TeachingModes).HasConversion<int>().IsRequired();
         builder.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -99,6 +100,8 @@ public class PlacementRequestConfiguration : IEntityTypeConfiguration<PlacementR
         builder.Property(x => x.SmsStatus).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(x => x.SmsError).HasMaxLength(PlacementRequest.SmsErrorMaxLength);
         builder.Ignore(x => x.FullName);
+        builder.HasOne<CourseClass>().WithMany().HasForeignKey(x => x.RequestedClassId)
+            .OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(x => x.CreatedAt);
         builder.HasIndex(x => x.Status);
         builder.HasIndex(x => x.Phone);

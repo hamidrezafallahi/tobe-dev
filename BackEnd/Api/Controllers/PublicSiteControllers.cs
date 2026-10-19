@@ -91,7 +91,8 @@ public class TeachersController(IMediator mediator) : ControllerBase
             request.Languages?.Select(l => new TeacherLanguageInput(l.Language, l.Levels)).ToList(),
             request.IsPublished,
             request.SortOrder,
-            userId.Value), ct)).ToActionResult();
+            userId.Value,
+            request.IntroVideoUrl), ct)).ToActionResult();
     }
 }
 
@@ -167,7 +168,8 @@ public class PlacementRequestsController(IMediator mediator) : ControllerBase
             request.PreferredMode,
             request.PreferredTime,
             request.Notes,
-            request.Email), ct)).ToActionResult();
+            request.Email,
+            request.RequestedClassId), ct)).ToActionResult();
 
     [HttpGet]
     [Authorize(Roles = PublicSiteRoles.Staff)]
@@ -211,7 +213,8 @@ public record UpsertTeacherProfileRequest(
     List<string>? TeachingModes,
     List<TeacherLanguageRequest>? Languages,
     bool IsPublished,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? IntroVideoUrl = null);
 
 public record SubmitReviewRequest(int? TeacherProfileId, int Rating, string? Comment);
 
@@ -227,6 +230,7 @@ public record CreatePlacementRequestRequest(
     string? PreferredMode,
     string? PreferredTime,
     string? Notes,
-    string? Email);
+    string? Email,
+    int? RequestedClassId = null);
 
 public record UpdatePlacementRequestStatusRequest(string? Status, string? StaffNote);

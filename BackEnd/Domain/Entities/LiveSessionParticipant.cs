@@ -20,6 +20,18 @@ public class LiveSessionParticipant : BaseEntity
     public bool IsHandRaised { get; private set; }
     /// <summary>P074 — false while in waiting room; true after teacher admit (or when waiting room off).</summary>
     public bool IsAdmitted { get; private set; }
+    /// <summary>Seconds this participant spoke (self-measured from the local mic level and reported by the client).</summary>
+    public int TalkSeconds { get; private set; }
+
+    public const int MaxTalkReportSeconds = 30;
+
+    /// <summary>Adds a client talk-time report. Each report is capped so one bad client cannot inflate the total.</summary>
+    public void AddTalkSeconds(int seconds)
+    {
+        if (seconds <= 0 || !IsPresent || !IsAdmitted)
+            return;
+        TalkSeconds += Math.Min(seconds, MaxTalkReportSeconds);
+    }
 
     public static LiveSessionParticipant Create(
         int liveSessionId,

@@ -15,6 +15,11 @@ public class LibraryItem : BaseEntity
     public int UploadedByUserId { get; private set; }
     public User UploadedBy { get; private set; } = null!;
 
+    /// <summary>Public items can be opened by anyone from the site library; others stay class-only.</summary>
+    public bool IsPublic { get; private set; }
+    /// <summary>Optional CEFR level label shown on the library card.</summary>
+    public string? Level { get; private set; }
+
     public ICollection<ClassMaterial> ClassMaterials { get; private set; } = new List<ClassMaterial>();
 
     public static LibraryItem Create(
@@ -46,5 +51,12 @@ public class LibraryItem : BaseEntity
         };
         item.MarkCreated(currentUserId ?? uploadedByUserId);
         return item;
+    }
+
+    public void SetVisibility(bool isPublic, string? level, int? currentUserId = null)
+    {
+        IsPublic = isPublic;
+        Level = string.IsNullOrWhiteSpace(level) ? null : CefrLevels.Normalize(level);
+        MarkUpdated(currentUserId);
     }
 }

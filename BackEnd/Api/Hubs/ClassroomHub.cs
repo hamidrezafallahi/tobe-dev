@@ -13,12 +13,15 @@ using Microsoft.EntityFrameworkCore;
 namespace Api.Hubs;
 
 [Authorize]
-public class ClassroomHub(
+public partial class ClassroomHub(
     IMediator mediator,
     IUnitOfWork db,
     ISessionQualityStore qualityStore,
     ILogger<ClassroomHub> logger) : Hub
 {
+    private IMediator Mediator => mediator;
+    private IUnitOfWork Db => db;
+
     private static readonly ConcurrentDictionary<string, RoomConnection> Connections = new();
     private static readonly ConcurrentDictionary<string, WhiteboardRoomState> Whiteboards = new();
     private static readonly ConcurrentDictionary<string, SharedLibraryState> SharedLibraries = new();
@@ -154,6 +157,8 @@ public class ClassroomHub(
 
         await Clients.Caller.SendAsync("RoomState", await BuildRoomStateAsync(
             session, userId, admitted: true));
+        if (Breakouts.TryGetValue(roomCode, out var joinedBo) && joinedBo.Active)
+            await Clients.Caller.SendAsync("BreakoutChanged", BuildBreakoutPayload(joinedBo));
 
         var board = Whiteboards.GetOrAdd(roomCode, _ => new WhiteboardRoomState());
         await Clients.Caller.SendAsync("WhiteboardState", board.ToSnapshot());
@@ -325,7 +330,13 @@ public class ClassroomHub(
     }
 
     /// <summary>P080 — teacher starts 2-group breakout (round-robin students).</summary>
-    public async Task StartBreakout()
+    public Task StartBreakout() => StartBreakoutGroups(2, 0, null, null);
+
+    /// <summary>
+    /// Breakouts v2 — N groups (2–5), optional timer (minutes, 0 = none), task card text and target words.
+    /// Students are spread round-robin; the teacher stays ungrouped and can hop between groups.
+    /// </summary>
+    public async Task StartBreakoutGroups(int groupCount, int minutes, string? task, string[]? words)
     {
         var conn = RequireAdmitted();
         await EnsureTeacherAsync(conn.SessionId, conn.UserId);
@@ -353,9 +364,23 @@ public class ClassroomHub(
             if (studentUserIds.Count < 2)
                 throw new HubException("Need at least 2 students for breakout.");
 
+            var groups = Math.Clamp(groupCount, 2, Math.Min(5, studentUserIds.Count));
             state.Assignments.Clear();
             for (var i = 0; i < studentUserIds.Count; i++)
-                state.Assignments[studentUserIds[i]] = (i % 2) + 1;
+                state.Assignments[studentUserIds[i]] = (i % groups) + 1;
+            state.GroupCount = groups;
+            state.EndsAtUtc = minutes > 0 ? DateTime.UtcNow.AddMinutes(Math.Min(minutes, 60)) : null;
+            state.Task = string.IsNullOrWhiteSpace(task) ? null : task.Trim()[..Math.Min(task.Trim().Length, 600)];
+            state.Words = (words ?? [])
+                .Where(w => !string.IsNullOrWhiteSpace(w))
+                .Select(w => w.Trim())
+                .Where(w => w.Length <= 60)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(12)
+                .ToList();
+            state.HelpGroups.Clear();
+            state.TeacherFocusGroup = null;
+            state.LastMessage = null;
             state.Active = true;
         }
 
@@ -390,6 +415,10 @@ public class ClassroomHub(
         {
             state.Active = false;
             state.Assignments.Clear();
+            state.HelpGroups.Clear();
+            state.EndsAtUtc = null;
+            state.TeacherFocusGroup = null;
+            state.LastMessage = null;
         }
 
         foreach (var kv in Connections.Where(kv => kv.Value.RoomCode == conn.RoomCode).ToList())
@@ -1089,7 +1118,8 @@ public class ClassroomHub(
             recordingStartedAt = session.RecordingStartedAt,
             recordingEndedAt = session.RecordingEndedAt,
             recordingPath = session.RecordingPath,
-            recordingFailureReason = session.RecordingFailureReason
+            recordingFailureReason = session.RecordingFailureReason,
+            tools = await BuildToolsStateAsync(session, userId, admitted)
         };
     }
 
@@ -1129,6 +1159,7 @@ public class ClassroomHub(
             ClassroomMediaShares.TryRemove(roomCode, out _);
             Breakouts.TryRemove(roomCode, out _);
             ClearRoomMediaRequests(roomCode);
+            DropToolsState(roomCode);
         }
     }
 
@@ -1184,6 +1215,13 @@ public class ClassroomHub(
             return new
             {
                 active = state.Active,
+                groupCount = state.GroupCount,
+                endsAtUtc = state.EndsAtUtc,
+                task = state.Task,
+                words = state.Words.ToArray(),
+                helpGroups = state.HelpGroups.OrderBy(g => g).ToArray(),
+                teacherFocusGroup = state.TeacherFocusGroup,
+                lastMessage = state.LastMessage,
                 groups = state.Assignments
                     .GroupBy(kv => kv.Value)
                     .OrderBy(g => g.Key)
@@ -1204,9 +1242,11 @@ public class ClassroomHub(
             if (state.Assignments.TryGetValue(userId, out var existing))
                 return existing;
 
-            var count1 = state.Assignments.Count(kv => kv.Value == 1);
-            var count2 = state.Assignments.Count(kv => kv.Value == 2);
-            var group = count1 <= count2 ? 1 : 2;
+            // Late joiners go to the smallest group.
+            var group = Enumerable.Range(1, Math.Max(2, state.GroupCount))
+                .OrderBy(g => state.Assignments.Count(kv => kv.Value == g))
+                .ThenBy(g => g)
+                .First();
             state.Assignments[userId] = group;
             return group;
         }
@@ -1251,7 +1291,7 @@ public class ClassroomHub(
         return null;
     }
 
-    private static string GroupName(string roomCode) => $"room-{roomCode}";
+    internal static string GroupName(string roomCode) => $"room-{roomCode}";
     private static string WaitingGroupName(string roomCode) => $"room-{roomCode}-waiting";
 
     private sealed record RoomConnection(
@@ -1263,12 +1303,19 @@ public class ClassroomHub(
 
     private sealed record MediaRequest(bool Audio, bool Video);
 
-    /// <summary>P080 — two student groups; teacher stays ungrouped (sees all).</summary>
+    /// <summary>P080 — student groups; teacher stays ungrouped (sees all). v2 adds timer, task card, help flags and focus.</summary>
     private sealed class BreakoutRoomState
     {
         public object Gate { get; } = new();
         public bool Active { get; set; }
         public Dictionary<int, int> Assignments { get; } = new();
+        public int GroupCount { get; set; } = 2;
+        public DateTime? EndsAtUtc { get; set; }
+        public string? Task { get; set; }
+        public List<string> Words { get; set; } = [];
+        public HashSet<int> HelpGroups { get; } = [];
+        public int? TeacherFocusGroup { get; set; }
+        public object? LastMessage { get; set; }
     }
 
     /// <summary>P076 — in-memory shared library item for the live room.</summary>

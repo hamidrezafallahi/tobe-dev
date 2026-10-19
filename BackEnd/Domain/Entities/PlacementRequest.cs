@@ -38,6 +38,8 @@ public class PlacementRequest : BaseEntity
     public string? StaffNote { get; private set; }
     public SmsNotifyStatus SmsStatus { get; private set; } = SmsNotifyStatus.NotSent;
     public string? SmsError { get; private set; }
+    /// <summary>Set when the visitor asked from a course page for one specific open class.</summary>
+    public int? RequestedClassId { get; private set; }
 
     public string FullName => $"{FirstName} {LastName}";
 
@@ -71,6 +73,11 @@ public class PlacementRequest : BaseEntity
         };
         request.MarkCreated();
         return request;
+    }
+
+    public void SetRequestedClass(int? classId)
+    {
+        RequestedClassId = classId is > 0 ? classId : null;
     }
 
     public void ChangeStatus(PlacementRequestStatus status, string? staffNote, int currentUserId)

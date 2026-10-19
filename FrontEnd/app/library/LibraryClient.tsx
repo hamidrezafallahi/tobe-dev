@@ -1,0 +1,111 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+import AudioCard from "@components/site/AudioCard";
+import { Empty, ErrorNote, Icon, LoadingCards, Lvl, Pill, SearchBox, Tabs } from "@components/ui/kit";
+import { dateFa, sizeFa } from "@lib/fa";
+import { useApi } from "@lib/useApi";
+import { libraryDownloadUrl } from "@models/index";
+import { MEDIA_LABEL, mediaKind, type LibraryCatalogItem } from "@models/redesign";
+
+type Kind = "all" | ReturnType<typeof mediaKind>;
+const ICON: Record<ReturnType<typeof mediaKind>, Parameters<typeof Icon>[0]["name"]> = {
+  audio: "audio",
+  pdf: "file",
+  video: "play",
+  doc: "file",
+  sheet: "note",
+};
+
+export default function LibraryClient() {
+  const { data, isLoading, error, refetch } = useApi<LibraryCatalogItem[]>("Library/catalog", { id: "catalog" });
+  const [kind, setKind] = useState<Kind>("all");
+  const [q, setQ] = useState("");
+  const [playing, setPlaying] = useState<number | null>(null);
+  const items = useMemo(() => data ?? [], [data]);
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: items.length };
+    items.forEach((i) => {
+      const k = mediaKind(i.mediaType);
+      c[k] = (c[k] ?? 0) + 1;
+    });
+    return c;
+  }, [items]);
+  const term = q.trim().toLowerCase();
+  const list = items.filter((i) => (kind === "all" || mediaKind(i.mediaType) === kind) && (!term || `${i.title} ${i.description ?? ""}`.toLowerCase().includes(term)));
+  const tabs = (["all", "audio", "pdf", "video", "sheet", "doc"] as Kind[])
+    .filter((k) => k === "all" || counts[k])
+    .map((k) => ({ value: k, label: k === "all" ? "همه" : MEDIA_LABEL[k as Exclude<Kind, "all">], count: counts[k] ?? 0 }));
+
+  return (
+    <section className="sect s">
+      <div className="wrap col gap-l">
+        <div className="row between wrap-r gap-m">
+          <div className="grow" style={{ minWidth: 0 }}>
+            <Tabs items={tabs} value={kind} onChange={setKind} label="نوع منبع" />
+          </div>
+          <SearchBox value={q} onChange={setQ} placeholder="جستجوی منبع" />
+        </div>
+        {isLoading ? (
+          <LoadingCards n={3} />
+        ) : error && error !== "network" ? (
+          <ErrorNote onRetry={() => void refetch()} />
+        ) : list.length === 0 ? (
+          <Empty icon="folder" title="منبعی پیدا نشد" text="منابع عمومی به‌زودی اضافه می‌شوند؛ منابع کلاس‌ها بعد از ورود در دسترس‌اند." />
+        ) : (
+          <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+            {list.map((i) => {
+              const k = mediaKind(i.mediaType);
+              const url = libraryDownloadUrl(i.id);
+              const meta = [MEDIA_LABEL[k], sizeFa(i.sizeBytes)].filter(Boolean).join(" · ");
+              return (
+                <div key={i.id} className="card col gap-m">
+                  <div className="row gap-m">
+                    <span className={`ico ${k === "audio" ? "" : "navy"}`}>
+                      <Icon name={ICON[k]} />
+                    </span>
+                    <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                      <b className={/[A-Za-z]/.test(i.title) && !/[؀-ۿ]/.test(i.title) ? "lat ltr" : undefined} style={{ textAlign: "start" }}>
+                        {i.title}
+                      </b>
+                      <span className="xs mut">{meta}</span>
+                    </div>
+                    <Lvl level={i.level} />
+                  </div>
+                  {i.description ? <p className="sm mut">{i.description}</p> : null}
+                  {k === "audio" && i.canOpen && playing === i.id ? <AudioCard src={url} autoPlay /> : null}
+                  <div className="row between">
+                    {i.canOpen ? (
+                      <span className="xs mut">{i.isPublic ? "عمومی" : `کلاس: ${i.classTitles.join("، ") || "—"}`} · {dateFa(i.createdAt, false)}</span>
+                    ) : (
+                      <Pill tone="out" icon="lock">
+                        فقط زبان‌آموزان {i.classTitles[0] ? `کلاس ${i.classTitles[0]}` : "کلاس"}
+                      </Pill>
+                    )}
+                    {!i.canOpen ? (
+                      <Link className="lnk sm" href="/login?next=/library">
+                        ورود
+                      </Link>
+                    ) : k === "audio" ? (
+                      <button type="button" className="btn ghost sm" onClick={() => setPlaying(playing === i.id ? null : i.id)}>
+                        <Icon name={playing === i.id ? "x" : "play"} size="s" />
+                        {playing === i.id ? "بستن" : "پخش"}
+                      </button>
+                    ) : (
+                      <a className="btn ghost sm" href={url} target="_blank" rel="noopener noreferrer">
+                        <Icon name={k === "video" ? "play" : "download"} size="s" />
+                        {k === "video" ? "پخش" : "دانلود"}
+                      </a>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

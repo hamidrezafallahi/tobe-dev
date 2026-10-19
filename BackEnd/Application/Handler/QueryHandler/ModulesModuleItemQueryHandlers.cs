@@ -59,6 +59,16 @@ public class GetClassLearningPathQueryHandler(IUnitOfWork db)
                 .ThenInclude(i => i.GrammarLesson)
             .ToListAsync(cancellationToken);
 
+        var completed = new HashSet<int>();
+        if (studentView)
+        {
+            var itemIds = modules.SelectMany(m => m.Items).Select(i => i.Id).ToList();
+            completed = (await db.ModuleItemCompletions.AsNoTracking()
+                .Where(c => c.UserId == request.CurrentUserId && itemIds.Contains(c.ModuleItemId))
+                .Select(c => c.ModuleItemId)
+                .ToListAsync(cancellationToken)).ToHashSet();
+        }
+
         var result = modules.Select(m =>
         {
             var items = m.Items.OrderBy(i => i.SortOrder).AsEnumerable();
@@ -75,7 +85,7 @@ public class GetClassLearningPathQueryHandler(IUnitOfWork db)
                 m.Title,
                 m.SortOrder,
                 m.IsPublished,
-                items.Select(ModuleItemMap.ToDto).ToList());
+                items.Select(i => ModuleItemMap.ToDto(i) with { IsCompleted = completed.Contains(i.Id) }).ToList());
         }).ToList();
 
         return ServiceResult<List<ClassLearningPathModuleDto>>.Ok(result);

@@ -43,6 +43,12 @@ public static class DependencyInjection
         services.AddScoped<ICoursePublicProfileRepository, CoursePublicProfileRepository>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<IPlacementRequestRepository, PlacementRequestRepository>();
+        services.AddScoped<ILiveSessionAgendaItemRepository, LiveSessionAgendaItemRepository>();
+        services.AddScoped<ISessionVocabularyItemRepository, SessionVocabularyItemRepository>();
+        services.AddScoped<IStudentWordRepository, StudentWordRepository>();
+        services.AddScoped<ISessionFeedbackRepository, SessionFeedbackRepository>();
+        services.AddScoped<IModuleItemCompletionRepository, ModuleItemCompletionRepository>();
+        services.AddScoped<IGrammarPracticeQuestionRepository, GrammarPracticeQuestionRepository>();
         services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
         services.AddScoped<IClassMaterialRepository, ClassMaterialRepository>();
         services.AddScoped<IClassModuleRepository, ClassModuleRepository>();

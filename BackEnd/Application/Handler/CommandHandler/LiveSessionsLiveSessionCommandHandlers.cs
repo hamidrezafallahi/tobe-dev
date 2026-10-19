@@ -72,6 +72,21 @@ public class OpenLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Ope
 
         await db.SaveChangesAsync(cancellationToken);
 
+        var previousPlan = await db.LiveSessions.AsNoTracking()
+            .Where(s => s.ClassId == request.ClassId && s.Id != session.Id)
+            .OrderByDescending(s => s.StartedAt)
+            .Select(s => s.AgendaItems
+                .Where(a => !a.IsDeleted)
+                .OrderBy(a => a.SortOrder)
+                .Select(a => new { a.Title, a.Minutes })
+                .ToList())
+            .FirstOrDefaultAsync(cancellationToken);
+        var steps = previousPlan is { Count: > 0 }
+            ? previousPlan.Select(a => (a.Title, a.Minutes)).ToList()
+            : LanguageInstitute.Application.Features.Classroom.ClassroomMaps.DefaultAgenda.ToList();
+        session.SetAgenda(null, steps, request.TeacherUserId);
+        await db.SaveChangesAsync(cancellationToken);
+
         return ServiceResult<LiveSessionDto>.Ok(new LiveSessionDto(
             session.Id, session.ClassId, courseClass.Title, session.TeacherUserId, teacher.FullName,
             session.Status.ToString(), session.StartedAt, session.EndedAt, session.MaxParticipants,

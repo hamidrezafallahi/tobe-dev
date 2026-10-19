@@ -39,6 +39,12 @@ public class CreateGrammarLessonCommandHandler(IUnitOfWork db)
 
         db.GrammarLessons.Add(lesson);
         await db.SaveChangesAsync(cancellationToken);
+
+        var extrasError = await GrammarExtras.ApplyAsync(db, lesson, request.RelatedCourseId, request.Practice,
+            request.CurrentUserId, cancellationToken);
+        if (extrasError is not null)
+            return ServiceResult<GrammarLessonDto>.Failed(extrasError);
+        await db.SaveChangesAsync(cancellationToken);
         return ServiceResult<GrammarLessonDto>.Ok(GetGrammarLessonBySlugQueryHandler.Map(lesson));
     }
 }
@@ -48,7 +54,10 @@ public class UpdateGrammarLessonCommandHandler(IUnitOfWork db)
 {
     public async Task<ServiceResult<GrammarLessonDto>> Handle(UpdateGrammarLessonCommand request, CancellationToken cancellationToken)
     {
-        var lesson = await db.GrammarLessons.FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
+        var lesson = await db.GrammarLessons
+            .Include(l => l.PracticeQuestions)
+            .Include(l => l.RelatedCourse)
+            .FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
         if (lesson is null)
             return ServiceResult<GrammarLessonDto>.Failed("Lesson not found.");
 
@@ -67,8 +76,53 @@ public class UpdateGrammarLessonCommandHandler(IUnitOfWork db)
         if (await db.GrammarLessons.AnyAsync(l => l.Slug == lesson.Slug && l.Id != lesson.Id, cancellationToken))
             return ServiceResult<GrammarLessonDto>.Failed("Slug already exists.");
 
+        var extrasError = await GrammarExtras.ApplyAsync(db, lesson, request.RelatedCourseId, request.Practice,
+            request.CurrentUserId, cancellationToken);
+        if (extrasError is not null)
+            return ServiceResult<GrammarLessonDto>.Failed(extrasError);
+
         await db.SaveChangesAsync(cancellationToken);
         return ServiceResult<GrammarLessonDto>.Ok(GetGrammarLessonBySlugQueryHandler.Map(lesson));
+    }
+}
+
+internal static class GrammarExtras
+{
+    /// <summary>Related course + practice questions. Practice is replaced only when the request sends a list.</summary>
+    public static async Task<string?> ApplyAsync(
+        IUnitOfWork db,
+        GrammarLesson lesson,
+        int? relatedCourseId,
+        IReadOnlyList<GrammarPracticeInput>? practice,
+        int? currentUserId,
+        CancellationToken ct)
+    {
+        try
+        {
+            if (relatedCourseId is int courseId && courseId > 0)
+            {
+                var exists = await db.Courses.AnyAsync(c => c.Id == courseId, ct);
+                if (!exists)
+                    return "Related course not found.";
+                lesson.SetRelatedCourse(courseId, currentUserId);
+            }
+            else
+            {
+                lesson.SetRelatedCourse(null, currentUserId);
+            }
+
+            if (practice is not null)
+            {
+                lesson.ReplacePractice(
+                    practice.Select(p => (p.Prompt, p.Options ?? (IReadOnlyList<string>)[], p.CorrectIndex, p.Explanation)).ToList(),
+                    currentUserId);
+            }
+        }
+        catch (LanguageInstitute.Domain.Common.DomainException ex)
+        {
+            return ex.Message;
+        }
+        return null;
     }
 }
 

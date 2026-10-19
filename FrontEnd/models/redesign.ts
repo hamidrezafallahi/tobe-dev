@@ -1,0 +1,352 @@
+/** Types for the endpoints added with the redesign (see BackEnd/Application/Dtos/ClassroomDtos.cs). */
+
+import type { HomeworkInboxItem, ClassAssignmentItem, PlacementRequestItem, PublicReview, RatingSummary } from "@models/index";
+
+export interface ClassSlot {
+  dayOfWeek: number;
+  start: string;
+  end: string;
+}
+
+export interface AgendaStep {
+  id: number;
+  sortOrder: number;
+  title: string;
+  minutes: number;
+}
+
+export interface SessionAgenda {
+  sessionId: number;
+  topic?: string | null;
+  steps: AgendaStep[];
+  currentIndex?: number | null;
+  stepStartedAt?: string | null;
+}
+
+export interface SessionVocabulary {
+  id: number;
+  liveSessionId: number;
+  word: string;
+  ipa?: string | null;
+  partOfSpeech?: string | null;
+  meaning?: string | null;
+  example?: string | null;
+  createdAt: string;
+  savedByMe: boolean;
+}
+
+export interface LobbyPerson {
+  userId: number;
+  fullName: string;
+  isTeacher: boolean;
+}
+
+export interface SessionLobby {
+  sessionId: number;
+  classId: number;
+  classTitle: string;
+  level: string;
+  courseName?: string | null;
+  teacherUserId: number;
+  teacherName: string;
+  status: string;
+  startedAt: string;
+  occurrenceStartsAtUtc?: string | null;
+  occurrenceEndsAtUtc?: string | null;
+  sequenceNo?: number | null;
+  totalSessions?: number | null;
+  waitingRoomEnabled: boolean;
+  lockJoin: boolean;
+  agenda: SessionAgenda;
+  inside: LobbyPerson[];
+  homeworkDue: HomeworkInboxItem[];
+  wordsDue: number;
+}
+
+export interface SessionFeedback {
+  rating: number;
+  tags: string[];
+  comment?: string | null;
+  createdAt: string;
+}
+
+export interface SessionSummary {
+  sessionId: number;
+  classId: number;
+  classTitle: string;
+  level: string;
+  teacherName: string;
+  status: string;
+  startedAt: string;
+  endedAt?: string | null;
+  sequenceNo?: number | null;
+  totalSessions?: number | null;
+  topic?: string | null;
+  presentMinutes: number;
+  sessionMinutes: number;
+  suggestedAttendance?: string | null;
+  talkMinutes: number;
+  previousTalkMinutes?: number | null;
+  words: SessionVocabulary[];
+  wordsSaved: number;
+  homework: ClassAssignmentItem[];
+  nextSessionStartsAtUtc?: string | null;
+  myFeedback?: SessionFeedback | null;
+}
+
+export interface StudentWord {
+  id: number;
+  word: string;
+  ipa?: string | null;
+  meaning?: string | null;
+  example?: string | null;
+  box: number;
+  dueAt: string;
+  isDue: boolean;
+  reviewCount: number;
+  lastReviewedAt?: string | null;
+  sourceSessionId?: number | null;
+  createdAt: string;
+}
+
+export interface WordBankStats {
+  total: number;
+  dueCount: number;
+  masteredCount: number;
+  addedThisWeek: number;
+}
+
+export interface WordBank {
+  stats: WordBankStats;
+  items: StudentWord[];
+}
+
+export interface SearchHit {
+  kind: string;
+  id: number;
+  title: string;
+  subtitle?: string | null;
+  url: string;
+}
+
+export interface StaffSessionRow {
+  occurrenceId: number;
+  classId: number;
+  classTitle: string;
+  level: string;
+  teacherName?: string | null;
+  startsAtUtc: string;
+  endsAtUtc: string;
+  status: string;
+  liveSessionId?: number | null;
+  isLive: boolean;
+  online: number;
+  enrolled: number;
+}
+
+export interface StaffDashboard {
+  currency: string;
+  activeEnrollments: number;
+  activatedThisWeek: number;
+  openClasses: number;
+  avgFillPercent: number;
+  newPlacementRequests: number;
+  oldestNewPlacementAt?: string | null;
+  overdueInvoices: number;
+  overdueAmount: number;
+  todaySessions: StaffSessionRow[];
+  newRequests: PlacementRequestItem[];
+  almostFull: Array<{ classId: number; title: string; level: string; capacity: number; active: number; waitlist: number }>;
+  topDebtors: Array<{
+    studentUserId: number;
+    studentName: string;
+    phone?: string | null;
+    remaining: number;
+    daysOverdue: number;
+    invoiceId: number;
+    classTitle?: string | null;
+  }>;
+}
+
+export interface TeacherSession {
+  occurrenceId: number;
+  classId: number;
+  classTitle: string;
+  level: string;
+  startsAtUtc: string;
+  endsAtUtc: string;
+  sequenceNo: number;
+  totalSessions: number;
+  status: string;
+  liveSessionId?: number | null;
+  isLive: boolean;
+  studentCount: number;
+  waitlistCount: number;
+  topic?: string | null;
+  attendancePending: boolean;
+  isMakeup: boolean;
+}
+
+export interface TeacherDashboard {
+  today: TeacherSession[];
+  next?: TeacherSession | null;
+  todo: Array<{ kind: "grade" | "attendance" | "quiz" | string; title: string; subtitle: string; classId: number; targetId?: number | null; count: number }>;
+  classes: Array<{
+    classId: number;
+    title: string;
+    level: string;
+    courseName?: string | null;
+    termName?: string | null;
+    capacity: number;
+    activeCount: number;
+    avgAttendancePercent?: number | null;
+    /** "dayOfWeek|HH:mm|HH:mm" */
+    slots: string[];
+    ungradedCount: number;
+    isLive: boolean;
+    liveSessionId?: number | null;
+  }>;
+}
+
+export interface PublicScheduleItem {
+  occurrenceId: number;
+  classId: number;
+  classTitle: string;
+  level: string;
+  courseId?: number | null;
+  courseName?: string | null;
+  teacherName?: string | null;
+  startsAtUtc: string;
+  endsAtUtc: string;
+  capacity: number;
+  seatsLeft: number;
+  isLive: boolean;
+}
+
+export interface PublicSchedule {
+  fromUtc: string;
+  toUtc: string;
+  termName?: string | null;
+  items: PublicScheduleItem[];
+}
+
+export interface LibraryCatalogItem {
+  id: number;
+  title: string;
+  description?: string | null;
+  mediaType: number | string;
+  mimeType: string;
+  level?: string | null;
+  isPublic: boolean;
+  canOpen: boolean;
+  classTitles: string[];
+  uploadedByName: string;
+  createdAt: string;
+  filePath?: string | null;
+  sizeBytes?: number | null;
+}
+
+export interface LibraryAdminItem {
+  id: number;
+  title: string;
+  description?: string | null;
+  mediaType: number | string;
+  mimeType: string;
+  filePath: string;
+  level?: string | null;
+  isPublic: boolean;
+  classes: Array<{ classId: number; title: string }>;
+  uploadedByName: string;
+  createdAt: string;
+  sizeBytes?: number | null;
+}
+
+export interface GrammarPractice {
+  id: number;
+  sortOrder: number;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation?: string | null;
+}
+
+export interface GrammarListItem {
+  id: number;
+  title: string;
+  slug: string;
+  summary: string;
+  level: string;
+  isPublished: boolean;
+  contentMd?: string | null;
+  readMinutes: number;
+  hasPdf: boolean;
+  practiceCount: number;
+}
+
+export interface GrammarLessonFull {
+  id: number;
+  title: string;
+  slug: string;
+  summary: string;
+  contentHtml?: string | null;
+  contentMd?: string | null;
+  pdfPath?: string | null;
+  level: string;
+  isPublished: boolean;
+  readMinutes: number;
+  relatedCourseId?: number | null;
+  relatedCourseName?: string | null;
+  relatedCourseLevel?: string | null;
+  practice?: GrammarPractice[] | null;
+  previous?: { slug: string; title: string; level: string } | null;
+  next?: { slug: string; title: string; level: string } | null;
+}
+
+export interface PublicCourseClassFull {
+  id: number;
+  title: string;
+  level: string;
+  termName: string;
+  teacherName?: string | null;
+  capacity: number;
+  seatsLeft: number;
+  slots?: ClassSlot[] | null;
+  courseId?: number | null;
+  courseName?: string | null;
+}
+
+export interface PublicTeacherDetailFull {
+  id: number;
+  userId: number;
+  fullName: string;
+  headline?: string | null;
+  bio?: string | null;
+  teachingStyle?: string | null;
+  photoUrl?: string | null;
+  yearsOfExperience?: number | null;
+  teachingModes: string[];
+  languages: Array<{ language: string; levels: string[] }>;
+  courses: Array<{ courseId?: number | null; name: string; level: string; isPublicCourse: boolean }>;
+  rating: RatingSummary;
+  reviews: PublicReview[];
+  introVideoUrl?: string | null;
+  openClasses?: PublicCourseClassFull[] | null;
+  ratingBreakdown?: number[] | null;
+}
+
+/** Media type enum from the API (0 Pdf, 1 Audio, 2 Video, 3 Document, 4 Worksheet) or its name. */
+export function mediaKind(mediaType: number | string): "pdf" | "audio" | "video" | "doc" | "sheet" {
+  if (typeof mediaType === "number") return (["pdf", "audio", "video", "doc", "sheet"] as const)[mediaType] ?? "doc";
+  const m = String(mediaType).toLowerCase();
+  if (m === "pdf" || m === "audio" || m === "video") return m;
+  if (m === "worksheet") return "sheet";
+  return "doc";
+}
+
+export const MEDIA_LABEL: Record<ReturnType<typeof mediaKind>, string> = {
+  pdf: "PDF",
+  audio: "صوت",
+  video: "ویدیو",
+  doc: "سند",
+  sheet: "کاربرگ",
+};

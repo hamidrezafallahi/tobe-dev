@@ -15,6 +15,11 @@ public class GrammarLesson : BaseEntity
     public string? PdfPath { get; private set; }
     public string Level { get; private set; } = string.Empty;
     public bool IsPublished { get; private set; }
+    /// <summary>Catalog course whose classes teach this structure ("practise it in class").</summary>
+    public int? RelatedCourseId { get; private set; }
+    public Course? RelatedCourse { get; private set; }
+
+    public ICollection<GrammarPracticeQuestion> PracticeQuestions { get; private set; } = new List<GrammarPracticeQuestion>();
 
     public static GrammarLesson Create(
         string title,
@@ -76,6 +81,40 @@ public class GrammarLesson : BaseEntity
         PdfPath = string.IsNullOrWhiteSpace(pdfPath) ? null : pdfPath.Trim();
         IsPublished = isPublished;
         MarkUpdated(currentUserId);
+    }
+
+    public void SetRelatedCourse(int? courseId, int? currentUserId = null)
+    {
+        RelatedCourseId = courseId is > 0 ? courseId : null;
+        MarkUpdated(currentUserId);
+    }
+
+    public const int MaxPracticeQuestions = 10;
+
+    /// <summary>Replace the inline practice questions shown at the end of the lesson.</summary>
+    public void ReplacePractice(
+        IReadOnlyList<(string Prompt, IReadOnlyList<string> Options, int CorrectIndex, string? Explanation)> questions,
+        int? currentUserId = null)
+    {
+        if (questions.Count > MaxPracticeQuestions)
+            throw new DomainException($"A lesson can have at most {MaxPracticeQuestions} practice questions.");
+        foreach (var existing in PracticeQuestions.Where(q => !q.IsDeleted).ToList())
+            existing.Delete(currentUserId);
+        for (var i = 0; i < questions.Count; i++)
+        {
+            var q = questions[i];
+            PracticeQuestions.Add(GrammarPracticeQuestion.Create(
+                Id, i, q.Prompt, q.Options, q.CorrectIndex, q.Explanation, currentUserId));
+        }
+        MarkUpdated(currentUserId);
+    }
+
+    /// <summary>Approximate reading time (≈ 180 words per minute, minimum one minute).</summary>
+    public int ReadMinutes()
+    {
+        var text = ContentMd ?? ContentHtml ?? Summary;
+        var words = Regex.Matches(text ?? string.Empty, @"\S+").Count;
+        return Math.Max(1, (int)Math.Ceiling(words / 180.0));
     }
 
     public void Publish(int? currentUserId = null)

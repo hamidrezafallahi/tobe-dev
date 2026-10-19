@@ -46,6 +46,18 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
             .Select(g => new { CourseId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.CourseId, x => x.Count, cancellationToken);
 
+        var teacherRows = await db.CourseClasses
+            .Where(c => c.CourseId != null && courseIds.Contains(c.CourseId.Value)
+                && c.IsActive
+                && c.TeacherUserId != null
+                && c.Term.Status == AcademicTermStatus.Open
+                && c.Term.EndDate >= today)
+            .Select(c => new { CourseId = c.CourseId!.Value, Name = c.Teacher!.FullName })
+            .ToListAsync(cancellationToken);
+        var teacherNames = teacherRows
+            .GroupBy(r => r.CourseId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(r => r.Name).Distinct().ToList());
+
         var fees = await db.FeePlans
             .Where(f => f.CourseId != null && courseIds.Contains(f.CourseId.Value) && f.ClassId == null && f.IsActive)
             .Select(f => new { CourseId = f.CourseId!.Value, f.Amount, f.Currency, f.CreatedAt })
@@ -75,7 +87,8 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
                     p.Course.DefaultCapacity,
                     fee?.Amount,
                     fee?.Currency,
-                    openClassCounts.GetValueOrDefault(p.CourseId));
+                    openClassCounts.GetValueOrDefault(p.CourseId),
+                    teacherNames.GetValueOrDefault(p.CourseId) ?? []);
             })
             .ToList();
 
@@ -120,10 +133,12 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
             })
             .ToListAsync(cancellationToken);
 
+        var slots = await PublicSiteMap.SlotsAsync(db, classes.Select(c => c.Id).ToList(), cancellationToken);
         var openClasses = classes
             .OrderBy(c => c.TermStart).ThenBy(c => c.Title)
             .Select(c => new PublicCourseClassDto(
-                c.Id, c.Title, c.Level, c.TermName, c.TeacherName, c.Capacity, Math.Max(0, c.Capacity - c.Active)))
+                c.Id, c.Title, c.Level, c.TermName, c.TeacherName, c.Capacity, Math.Max(0, c.Capacity - c.Active),
+                slots.GetValueOrDefault(c.Id) ?? [], course.Id, course.Name))
             .ToList();
 
         // Teachers of this course (any term) who have a published profile.
@@ -141,6 +156,15 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
             .ToListAsync(cancellationToken);
 
         var fee = await PublicSiteMap.LatestCourseFeeAsync(db, course.Id, cancellationToken);
+
+        // Learners review teachers, not courses: show approved reviews of the teachers of this course.
+        var courseReviews = await db.Reviews.AsNoTracking()
+            .Where(r => r.TargetType == ReviewTargetType.Teacher
+                && r.Status == ReviewStatus.Approved
+                && r.TeacherUserId != null
+                && teacherUserIds.Contains(r.TeacherUserId.Value))
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync(cancellationToken);
 
         return ServiceResult<PublicCourseDetailDto>.Ok(new PublicCourseDetailDto(
             course.Id,
@@ -162,7 +186,9 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
             fee?.Amount,
             fee?.Currency,
             teachers,
-            openClasses));
+            openClasses,
+            PublicSiteMap.Rating(courseReviews.Select(r => r.Rating).ToList()),
+            courseReviews.Take(6).Select(PublicSiteMap.ToPublic).ToList()));
     }
 }
 
@@ -298,6 +324,34 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync(cancellationToken);
 
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var open = await db.CourseClasses
+            .AsNoTracking()
+            .Where(c => c.TeacherUserId == profile.UserId
+                && c.IsActive
+                && c.Term.Status == AcademicTermStatus.Open
+                && c.Term.EndDate >= today)
+            .Select(c => new
+            {
+                c.Id,
+                c.Title,
+                c.Level,
+                TermName = c.Term.Name,
+                c.Capacity,
+                c.CourseId,
+                CourseName = c.Course != null ? c.Course.Name : null,
+                Active = c.Enrollments.Count(e => e.Status == EnrollmentStatus.Active)
+            })
+            .ToListAsync(cancellationToken);
+        var openSlots = await PublicSiteMap.SlotsAsync(db, open.Select(c => c.Id).ToList(), cancellationToken);
+        var openClasses = open
+            .OrderBy(c => CefrLevels.Codes.ToList().IndexOf(c.Level)).ThenBy(c => c.Title)
+            .Select(c => new PublicCourseClassDto(
+                c.Id, c.Title, c.Level, c.TermName, profile.User.FullName, c.Capacity,
+                Math.Max(0, c.Capacity - c.Active), openSlots.GetValueOrDefault(c.Id) ?? [], c.CourseId, c.CourseName))
+            .ToList();
+        var ratingValues = reviews.Select(r => r.Rating).ToList();
+
         return ServiceResult<PublicTeacherDetailDto>.Ok(new PublicTeacherDetailDto(
             profile.Id,
             profile.UserId,
@@ -310,8 +364,11 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
             TeachingModeNames.ToNames(profile.TeachingModes),
             PublicSiteMap.Languages(profile),
             courses,
-            PublicSiteMap.Rating(reviews.Select(r => r.Rating).ToList()),
-            reviews.Take(50).Select(PublicSiteMap.ToPublic).ToList()));
+            PublicSiteMap.Rating(ratingValues),
+            reviews.Take(50).Select(PublicSiteMap.ToPublic).ToList(),
+            profile.IntroVideoUrl,
+            openClasses,
+            PublicSiteMap.Breakdown(ratingValues)));
     }
 }
 
@@ -447,7 +504,15 @@ public class GetPlacementRequestsQueryHandler(IUnitOfWork db)
             .Take(Math.Clamp(request.Take, 1, 500))
             .ToListAsync(cancellationToken);
 
+        var classIds = items.Where(p => p.RequestedClassId != null).Select(p => p.RequestedClassId!.Value).Distinct().ToList();
+        var classTitles = classIds.Count == 0
+            ? new Dictionary<int, string>()
+            : await db.CourseClasses.AsNoTracking()
+                .Where(c => classIds.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.Title, cancellationToken);
+
         return ServiceResult<PlacementRequestListDto>.Ok(new PlacementRequestListDto(
-            total, newCount, items.Select(PublicSiteMap.ToDto).ToList()));
+            total, newCount, items.Select(p => PublicSiteMap.ToDto(p,
+                p.RequestedClassId is int cid ? classTitles.GetValueOrDefault(cid) : null)).ToList()));
     }
 }

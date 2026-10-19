@@ -18,7 +18,8 @@ public record UpsertTeacherProfileCommand(
     IReadOnlyList<TeacherLanguageInput>? Languages,
     bool IsPublished,
     int SortOrder,
-    int CurrentUserId) : IRequest<ServiceResult<TeacherProfileAdminDto>>;
+    int CurrentUserId,
+    string? IntroVideoUrl = null) : IRequest<ServiceResult<TeacherProfileAdminDto>>;
 
 /// <summary>Staff creates or updates the public marketing info of a catalog Course.</summary>
 public record UpsertCoursePublicProfileCommand(
@@ -55,7 +56,8 @@ public record CreatePlacementRequestCommand(
     string? PreferredMode,
     string? PreferredTime,
     string? Notes,
-    string? Email) : IRequest<ServiceResult<PlacementRequestCreatedDto>>;
+    string? Email,
+    int? RequestedClassId = null) : IRequest<ServiceResult<PlacementRequestCreatedDto>>;
 
 public record UpdatePlacementRequestStatusCommand(int Id, string Status, string? StaffNote, int CurrentUserId)
     : IRequest<ServiceResult<PlacementRequestDto>>;

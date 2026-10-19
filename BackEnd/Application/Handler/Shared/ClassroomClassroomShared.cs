@@ -1,0 +1,131 @@
+using LanguageInstitute.Application.Common.Authorization;
+using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace LanguageInstitute.Application.Features.Classroom;
+
+internal sealed record ViewerAccess(User User, bool IsTeacher, bool IsStaff, bool IsStudent);
+
+internal static class ClassroomAccess
+{
+    public static async Task<User?> UserWithRoleAsync(IUnitOfWork db, int userId, CancellationToken ct) =>
+        await db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == userId, ct);
+
+    /// <summary>
+    /// Session teacher (or class teacher), staff/director/developer, an enrolled student or anyone who joined the room.
+    /// Returns null when the user may not see the session.
+    /// </summary>
+    public static async Task<ViewerAccess?> ForSessionAsync(IUnitOfWork db, LiveSession session, int userId, CancellationToken ct)
+    {
+        var user = await UserWithRoleAsync(db, userId, ct);
+        if (user is null)
+            return null;
+
+        var role = user.Role.Name;
+        var isTeacher = session.TeacherUserId == userId || session.Class?.TeacherUserId == userId;
+        var isStaff = RoleNames.HasStaffAccess(role);
+        var isStudent = role.Equals(RoleNames.Student, StringComparison.OrdinalIgnoreCase);
+
+        if (isTeacher || isStaff)
+            return new ViewerAccess(user, isTeacher, isStaff, isStudent);
+
+        if (isStudent)
+        {
+            var classIds = await ClassContentAccess.GetStudentViewerClassIdsAsync(db, userId, ct);
+            if (classIds.Contains(session.ClassId))
+                return new ViewerAccess(user, false, false, true);
+        }
+
+        var joined = await db.LiveSessionParticipants.AnyAsync(
+            p => p.LiveSessionId == session.Id && p.UserId == userId, ct);
+        return joined ? new ViewerAccess(user, false, false, isStudent) : null;
+    }
+
+    public static async Task<LiveSession?> LoadSessionAsync(IUnitOfWork db, int sessionId, CancellationToken ct) =>
+        await db.LiveSessions
+            .Include(s => s.Class).ThenInclude(c => c.Course)
+            .Include(s => s.Teacher)
+            .Include(s => s.AgendaItems)
+            .FirstOrDefaultAsync(s => s.Id == sessionId, ct);
+}
+
+internal static class ClassroomMaps
+{
+    public static SessionAgendaDto Agenda(LiveSession session) => new(
+        session.Id,
+        session.Topic,
+        session.AgendaItems
+            .Where(a => !a.IsDeleted)
+            .OrderBy(a => a.SortOrder)
+            .Select(a => new AgendaStepDto(a.Id, a.SortOrder, a.Title, a.Minutes))
+            .ToList(),
+        session.CurrentAgendaIndex,
+        session.AgendaStepStartedAt);
+
+    public static SessionVocabularyDto Vocabulary(SessionVocabularyItem v, bool savedByMe) => new(
+        v.Id, v.LiveSessionId, v.Word, v.Ipa, v.PartOfSpeech, v.Meaning, v.Example, v.CreatedAt, savedByMe);
+
+    public static StudentWordDto Word(StudentWord w, DateTime nowUtc) => new(
+        w.Id, w.Word, w.Ipa, w.Meaning, w.Example, w.Box, w.DueAt, w.IsDue(nowUtc), w.ReviewCount,
+        w.LastReviewedAt, w.SourceSessionId, w.CreatedAt);
+
+    public static SessionFeedbackDto Feedback(SessionFeedback f) => new(f.Rating, f.TagList, f.Comment, f.CreatedAt);
+
+    /// <summary>Lesson rhythm used when a class has never had a plan (matches the public "how a lesson runs" section).</summary>
+    public static readonly IReadOnlyList<(string Title, int Minutes)> DefaultAgenda =
+    [
+        ("گرم‌کردن", 10),
+        ("ورودی تازه", 20),
+        ("تمرین", 25),
+        ("گروه‌های کوچک", 20),
+        ("جمع‌بندی", 15)
+    ];
+
+    public static async Task<(int? Sequence, int? Total)> SequenceAsync(IUnitOfWork db, LiveSession session, CancellationToken ct)
+    {
+        var occurrence = await db.ClassSessionOccurrences.AsNoTracking()
+            .FirstOrDefaultAsync(o => o.LiveSessionId == session.Id, ct);
+        var total = await db.ClassSessionOccurrences
+            .CountAsync(o => o.ClassId == session.ClassId && o.Status != OccurrenceStatus.Cancelled, ct);
+        var fallbackTotal = session.Class?.Course?.DefaultSessionCount;
+        return (occurrence?.SequenceNo, total > 0 ? Math.Max(total, fallbackTotal ?? 0) : fallbackTotal);
+    }
+}
+
+internal static class WordBank
+{
+    /// <summary>Adds a word or merges details into the existing card. Returns (card, added).</summary>
+    public static async Task<(StudentWord Word, bool Added)> UpsertAsync(
+        IUnitOfWork db,
+        int userId,
+        string word,
+        string? ipa,
+        string? meaning,
+        string? example,
+        int? sourceSessionId,
+        int? sourceVocabularyItemId,
+        CancellationToken ct,
+        IDictionary<string, StudentWord>? pending = null)
+    {
+        var normalized = StudentWord.Normalize(word);
+        if (pending is not null && pending.TryGetValue($"{userId}:{normalized}", out var queued))
+            return (queued, false);
+
+        var existing = await db.StudentWords
+            .FirstOrDefaultAsync(w => w.UserId == userId && w.NormalizedWord == normalized, ct);
+        if (existing is not null)
+        {
+            existing.MergeDetails(ipa, meaning, example);
+            return (existing, false);
+        }
+
+        var created = StudentWord.Create(userId, word, ipa, meaning, example, sourceSessionId, sourceVocabularyItemId);
+        db.StudentWords.Add(created);
+        if (pending is not null)
+            pending[$"{userId}:{normalized}"] = created;
+        return (created, true);
+    }
+}

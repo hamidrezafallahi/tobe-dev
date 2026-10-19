@@ -98,6 +98,13 @@ public class GetLibraryItemForDownloadQueryHandler(IUnitOfWork db)
         GetLibraryItemForDownloadQuery request,
         CancellationToken cancellationToken)
     {
+        // Items marked public in the site library open for everyone, signed in or not.
+        var publicItem = await db.LibraryItems
+            .FirstOrDefaultAsync(i => i.Id == request.Id && i.IsPublic, cancellationToken);
+        if (publicItem is not null)
+            return ServiceResult<LibraryItemDownloadDto>.Ok(
+                new LibraryItemDownloadDto(publicItem.FilePath, publicItem.MimeType));
+
         if (request.CurrentUserId is null)
             return ServiceResult<LibraryItemDownloadDto>.Failed("Unauthorized.");
 

@@ -1,12 +1,18 @@
-import LoginForm from "@components/organisms/LoginForm";
-import PublicLayout from "@components/templates/PublicLayout";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import LoginForm from "@components/site/LoginForm";
+
+export const metadata: Metadata = {
+  title: "ورود به سامانه",
+  description: "ورود زبان‌آموزان، اساتید و کارکنان به پنل آموزشگاه.",
+  robots: { index: false, follow: true },
+};
 
 export default function LoginPage() {
   return (
-    <PublicLayout>
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
-        <LoginForm />
-      </div>
-    </PublicLayout>
+    <Suspense fallback={<div className="login" />}>
+      <LoginForm />
+    </Suspense>
   );
 }

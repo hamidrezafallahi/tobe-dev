@@ -23,6 +23,12 @@ public sealed class UnitOfWork(IServiceProvider services) : IUnitOfWork
     public ICoursePublicProfileRepository CoursePublicProfiles => services.GetRequiredService<ICoursePublicProfileRepository>();
     public IReviewRepository Reviews => services.GetRequiredService<IReviewRepository>();
     public IPlacementRequestRepository PlacementRequests => services.GetRequiredService<IPlacementRequestRepository>();
+    public ILiveSessionAgendaItemRepository LiveSessionAgendaItems => services.GetRequiredService<ILiveSessionAgendaItemRepository>();
+    public ISessionVocabularyItemRepository SessionVocabularyItems => services.GetRequiredService<ISessionVocabularyItemRepository>();
+    public IStudentWordRepository StudentWords => services.GetRequiredService<IStudentWordRepository>();
+    public ISessionFeedbackRepository SessionFeedbacks => services.GetRequiredService<ISessionFeedbackRepository>();
+    public IModuleItemCompletionRepository ModuleItemCompletions => services.GetRequiredService<IModuleItemCompletionRepository>();
+    public IGrammarPracticeQuestionRepository GrammarPracticeQuestions => services.GetRequiredService<IGrammarPracticeQuestionRepository>();
     public IChatMessageRepository ChatMessages => services.GetRequiredService<IChatMessageRepository>();
     public IClassMaterialRepository ClassMaterials => services.GetRequiredService<IClassMaterialRepository>();
     public IClassModuleRepository ClassModules => services.GetRequiredService<IClassModuleRepository>();

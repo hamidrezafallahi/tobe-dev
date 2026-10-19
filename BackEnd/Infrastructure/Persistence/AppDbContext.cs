@@ -59,6 +59,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CoursePublicProfile> CoursePublicProfiles => Set<CoursePublicProfile>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<PlacementRequest> PlacementRequests => Set<PlacementRequest>();
+    public DbSet<LiveSessionAgendaItem> LiveSessionAgendaItems => Set<LiveSessionAgendaItem>();
+    public DbSet<SessionVocabularyItem> SessionVocabularyItems => Set<SessionVocabularyItem>();
+    public DbSet<StudentWord> StudentWords => Set<StudentWord>();
+    public DbSet<SessionFeedback> SessionFeedbacks => Set<SessionFeedback>();
+    public DbSet<ModuleItemCompletion> ModuleItemCompletions => Set<ModuleItemCompletion>();
+    public DbSet<GrammarPracticeQuestion> GrammarPracticeQuestions => Set<GrammarPracticeQuestion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -118,6 +124,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<CoursePublicProfile>(modelBuilder);
         ApplySoftDeleteFilter<Review>(modelBuilder);
         ApplySoftDeleteFilter<PlacementRequest>(modelBuilder);
+        ApplySoftDeleteFilter<LiveSessionAgendaItem>(modelBuilder);
+        ApplySoftDeleteFilter<SessionVocabularyItem>(modelBuilder);
+        ApplySoftDeleteFilter<StudentWord>(modelBuilder);
+        ApplySoftDeleteFilter<SessionFeedback>(modelBuilder);
+        ApplySoftDeleteFilter<ModuleItemCompletion>(modelBuilder);
+        ApplySoftDeleteFilter<GrammarPracticeQuestion>(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
     }

@@ -10,6 +10,7 @@ public class TeacherProfile : BaseEntity
     public const int BioMaxLength = 4000;
     public const int PhotoUrlMaxLength = 500;
     public const int TeachingStyleMaxLength = 2000;
+    public const int IntroVideoUrlMaxLength = 500;
 
     private TeacherProfile() { }
 
@@ -23,6 +24,8 @@ public class TeacherProfile : BaseEntity
     public TeachingModes TeachingModes { get; private set; }
     public bool IsPublished { get; private set; }
     public int SortOrder { get; private set; }
+    /// <summary>Optional one-minute intro video (absolute URL or /uploads path).</summary>
+    public string? IntroVideoUrl { get; private set; }
 
     public ICollection<TeacherProfileLanguage> Languages { get; private set; } = new List<TeacherProfileLanguage>();
 
@@ -59,6 +62,12 @@ public class TeacherProfile : BaseEntity
         int? currentUserId = null)
     {
         Apply(headline, bio, teachingStyle, photoUrl, yearsOfExperience, teachingModes, isPublished, sortOrder);
+        MarkUpdated(currentUserId);
+    }
+
+    public void SetIntroVideo(string? url, int? currentUserId = null)
+    {
+        IntroVideoUrl = PublicUrl.Normalize(url, IntroVideoUrlMaxLength);
         MarkUpdated(currentUserId);
     }
 

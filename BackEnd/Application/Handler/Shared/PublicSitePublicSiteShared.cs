@@ -68,7 +68,8 @@ internal static class PublicSiteMap
         TeachingModeNames.ToNames(profile?.TeachingModes ?? TeachingModes.None),
         Languages(profile),
         profile?.IsPublished ?? false,
-        profile?.SortOrder ?? 0);
+        profile?.SortOrder ?? 0,
+        profile?.IntroVideoUrl);
 
     public static CoursePublicProfileAdminDto ToAdminDto(Course course, CoursePublicProfile? profile) => new(
         course.Id,
@@ -109,7 +110,7 @@ internal static class PublicSiteMap
         r.CreatedAt,
         r.ModeratedAt);
 
-    public static PlacementRequestDto ToDto(PlacementRequest p) => new(
+    public static PlacementRequestDto ToDto(PlacementRequest p, string? requestedClassTitle = null) => new(
         p.Id,
         p.FirstName,
         p.LastName,
@@ -126,7 +127,32 @@ internal static class PublicSiteMap
         p.SmsStatus.ToString(),
         p.SmsError,
         p.CreatedAt,
-        p.UpdatedAt);
+        p.UpdatedAt,
+        p.RequestedClassId,
+        requestedClassTitle);
+
+    /// <summary>Weekly slots of classes, keyed by class id, ordered Saturday-first (Iranian week).</summary>
+    public static async Task<Dictionary<int, List<ClassSlotDto>>> SlotsAsync(
+        IUnitOfWork db, IReadOnlyCollection<int> classIds, CancellationToken ct)
+    {
+        if (classIds.Count == 0)
+            return new Dictionary<int, List<ClassSlotDto>>();
+        var rows = await db.ClassSchedules.AsNoTracking()
+            .Where(s => classIds.Contains(s.ClassId))
+            .Select(s => new { s.ClassId, s.DayOfWeek, s.StartTime, s.EndTime })
+            .ToListAsync(ct);
+        return rows
+            .GroupBy(r => r.ClassId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderBy(r => ((int)r.DayOfWeek + 1) % 7).ThenBy(r => r.StartTime)
+                    .Select(r => new ClassSlotDto((int)r.DayOfWeek, r.StartTime.ToString("HH:mm"), r.EndTime.ToString("HH:mm")))
+                    .ToList());
+    }
+
+    /// <summary>Counts of approved ratings per star (index 0 = one star … 4 = five stars).</summary>
+    public static IReadOnlyList<int> Breakdown(IReadOnlyCollection<int> ratings) =>
+        Enumerable.Range(1, 5).Select(star => ratings.Count(r => r == star)).ToList();
 
     /// <summary>Latest course-level tuition (not class-specific).</summary>
     public static async Task<FeePlan?> LatestCourseFeeAsync(IUnitOfWork db, int courseId, CancellationToken ct) =>

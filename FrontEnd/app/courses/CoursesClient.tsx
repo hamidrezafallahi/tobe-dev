@@ -1,121 +1,199 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import CourseCard from "@components/molecules/CourseCard";
-import PublicLayout from "@components/templates/PublicLayout";
-import { useI18n } from "@lib/i18n/useI18n";
-import { CEFR_LEVELS, type PublicCourseCard } from "@models/index";
-import { useGetData } from "@services/apiService";
+import { CourseCard, MODE_FA } from "@components/site/blocks";
+import { Chips, Empty, Icon, SearchBox, Switch, cx } from "@components/ui/kit";
+import { Sheet } from "@components/ui/overlay";
+import { fa } from "@lib/fa";
+import type { PublicCourseCard } from "@models/index";
 
-export default function CoursesClient() {
-  const { t } = useI18n();
-  const { data, isLoading, isError } = useGetData<PublicCourseCard[]>({
-    url: "PublicCourses",
-    id: "public-courses",
-  });
-  const courses = useMemo(
-    () => (data?.isSuccess && Array.isArray(data.data) ? data.data : []),
-    [data]
-  );
-  const [language, setLanguage] = useState("");
-  const [level, setLevel] = useState("");
+type Band = "all" | "Pre" | "A" | "B" | "C";
+type Sort = "suggested" | "fee" | "level" | "open";
 
-  const languages = useMemo(
-    () => Array.from(new Set(courses.map((c) => c.language))).sort(),
-    [courses]
-  );
-  const levels = useMemo(
-    () => CEFR_LEVELS.filter((l) => courses.some((c) => c.levelCode === l)),
-    [courses]
-  );
-  const visible = courses.filter(
-    (c) => (!language || c.language === language) && (!level || c.levelCode === level)
-  );
-
-  return (
-    <PublicLayout>
-      <div className="mx-auto max-w-6xl px-4 py-10">
-        <header className="mb-6">
-          <h1 className="mb-2 font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--color-navy)]">
-            {t("site.coursesTitle")}
-          </h1>
-          <p className="text-sm text-[var(--color-ink-muted)]">{t("site.coursesSub")}</p>
-        </header>
-
-        {courses.length > 0 ? (
-          <div className="mb-6 flex flex-wrap gap-3">
-            <FilterSelect
-              label={t("site.language")}
-              value={language}
-              onChange={setLanguage}
-              options={languages}
-              allLabel={t("site.all")}
-            />
-            <FilterSelect
-              label={t("site.level")}
-              value={level}
-              onChange={setLevel}
-              options={[...levels]}
-              allLabel={t("site.all")}
-            />
-          </div>
-        ) : null}
-
-        {isLoading ? (
-          <p role="status" className="text-sm text-[var(--color-ink-muted)]">
-            {t("site.loading")}
-          </p>
-        ) : isError ? (
-          <p role="alert" className="text-sm text-[var(--color-danger)]">
-            {t("site.loadError")}
-          </p>
-        ) : visible.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-[var(--color-border)] bg-white p-6 text-center text-sm text-[var(--color-ink-muted)]">
-            {courses.length === 0 ? t("site.coursesEmpty") : t("site.notFound")}
-          </p>
-        ) : (
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {visible.map((course) => (
-              <li key={course.id} className="min-w-0">
-                <CourseCard course={course} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </PublicLayout>
-  );
+function bandOf(level: string): Band {
+  if (/^Pre/i.test(level)) return "Pre";
+  return (level[0] as Band) ?? "all";
 }
 
-function FilterSelect({
-  label,
-  value,
-  onChange,
-  options,
-  allLabel,
+const LEVEL_ORDER = ["Pre-A1", "A1", "A1+", "A2", "A2+", "B1", "B1+", "B2", "B2+", "C1", "C2"];
+
+export default function CoursesClient({
+  courses,
+  initialLevel,
+  initialLanguage,
 }: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  options: string[];
-  allLabel: string;
+  courses: Array<PublicCourseCard & { teacherNames?: string[] | null }>;
+  initialLevel: string | null;
+  initialLanguage: string | null;
 }) {
+  const languages = useMemo(() => [...new Set(courses.map((c) => c.language).filter(Boolean))], [courses]);
+  const [lang, setLang] = useState<string>(initialLanguage && languages.includes(initialLanguage) ? initialLanguage : "all");
+  const [band, setBand] = useState<Band>(initialLevel ? bandOf(initialLevel) : "all");
+  const [mode, setMode] = useState<string>("all");
+  const [openOnly, setOpenOnly] = useState(false);
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<Sort>("suggested");
+  const [sheet, setSheet] = useState(false);
+
+  const modes = useMemo(() => [...new Set(courses.flatMap((c) => c.teachingModes))], [courses]);
+
+  const list = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    const filtered = courses.filter(
+      (c) =>
+        (lang === "all" || c.language === lang) &&
+        (band === "all" || bandOf(c.levelCode) === band) &&
+        (mode === "all" || c.teachingModes.includes(mode as never)) &&
+        (!openOnly || c.openClassCount > 0) &&
+        (!term || `${c.name} ${c.programName} ${c.levelCode} ${c.shortDescription ?? ""}`.toLowerCase().includes(term))
+    );
+    const sorted = [...filtered];
+    if (sort === "fee") sorted.sort((a, b) => (a.feeAmount ?? Infinity) - (b.feeAmount ?? Infinity));
+    if (sort === "level") sorted.sort((a, b) => LEVEL_ORDER.indexOf(a.levelCode) - LEVEL_ORDER.indexOf(b.levelCode));
+    if (sort === "open") sorted.sort((a, b) => b.openClassCount - a.openClassCount);
+    return sorted;
+  }, [courses, lang, band, mode, openOnly, q, sort]);
+
+  const activeFilters = [lang !== "all", band !== "all", mode !== "all", openOnly].filter(Boolean).length;
+
+  const filters = (
+    <div className="col gap-l">
+      {languages.length > 1 ? (
+        <div className="col gap-s">
+          <b className="sm">زبان</b>
+          <Chips
+            items={[{ value: "all", label: "همه", count: courses.length }, ...languages.map((l) => ({ value: l, label: l, count: courses.filter((c) => c.language === l).length }))]}
+            value={lang}
+            onChange={setLang}
+          />
+        </div>
+      ) : null}
+      <div className="col gap-s">
+        <b className="sm">سطح</b>
+        <Chips<Band>
+          items={[
+            { value: "all", label: "همه" },
+            { value: "Pre", label: "Pre-A1" },
+            { value: "A", label: "A1–A2" },
+            { value: "B", label: "B1–B2" },
+            { value: "C", label: "C1–C2" },
+          ]}
+          value={band}
+          onChange={setBand}
+        />
+      </div>
+      {modes.length > 0 ? (
+        <div className="col gap-s">
+          <b className="sm">نوع کلاس</b>
+          <Chips items={[{ value: "all", label: "همه" }, ...modes.map((m) => ({ value: m, label: MODE_FA[m] ?? m }))]} value={mode} onChange={setMode} />
+        </div>
+      ) : null}
+      <label className="row between sm m6" style={{ cursor: "pointer" }}>
+        فقط کلاس‌های در حال ثبت‌نام
+        <Switch on={openOnly} onChange={setOpenOnly} label="فقط کلاس‌های در حال ثبت‌نام" />
+      </label>
+    </div>
+  );
+
+  const cards = list.map((c) => <CourseCard key={c.id} c={c} />);
+  cards.splice(
+    Math.min(3, cards.length),
+    0,
+    <div key="placement" className="card navy col gap-m" style={{ justifyContent: "center" }}>
+      <span className="ico" style={{ background: "rgba(255,255,255,.08)", color: "var(--teal-l)" }}>
+        <Icon name="target" />
+      </span>
+      <h3 className="h2">سطح‌تان را نمی‌دانید؟</h3>
+      <p className="sm">تعیین سطح رایگان است و کمتر از ۲۰ دقیقه طول می‌کشد.</p>
+      <Link className="btn pri" href="/placement-request">
+        درخواست تعیین سطح
+      </Link>
+    </div>
+  );
+
   return (
-    <label className="flex min-w-[10rem] flex-col gap-1 text-sm">
-      <span className="font-medium text-[var(--color-ink)]">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-[var(--color-ink)]"
-      >
-        <option value="">{allLabel}</option>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-    </label>
+    <section className="sect s">
+      <div className="wrap split rev" style={{ ["--aside" as string]: "268px" }}>
+        <aside className="card col gap-l d-only sticky">
+          <b className="h3">فیلترها</b>
+          {filters}
+        </aside>
+        <div className="col gap-l">
+          <div className="t-only col gap-s">
+            <Chips<Band>
+              scroll
+              items={[
+                { value: "all", label: "همهٔ سطح‌ها" },
+                { value: "A", label: "A1–A2" },
+                { value: "B", label: "B1–B2" },
+                { value: "C", label: "C1–C2" },
+                { value: "Pre", label: "کودکان و Pre-A1" },
+              ]}
+              value={band}
+              onChange={setBand}
+            />
+            {languages.length > 1 ? (
+              <Chips scroll items={[{ value: "all", label: "همهٔ زبان‌ها" }, ...languages.map((l) => ({ value: l, label: l }))]} value={lang} onChange={setLang} />
+            ) : null}
+          </div>
+          <div className="row between gap-s wrap-r">
+            <span className="sm mut">
+              <b className="num" style={{ color: "var(--ink)" }}>
+                {fa(list.length)}
+              </b>{" "}
+              دوره
+            </span>
+            <span className="row gap-s grow" style={{ justifyContent: "flex-end", minWidth: 0 }}>
+              <SearchBox value={q} onChange={setQ} placeholder="جستجوی دوره، مثلاً آیلتس" className="dt-only" />
+              <button type="button" className="btn sec sm m-only" onClick={() => setSheet(true)}>
+                <Icon name="filter" size="s" />
+                فیلترها{activeFilters ? ` (${fa(activeFilters)})` : ""}
+              </button>
+              <label className="inpw">
+                <span className="sr">مرتب‌سازی</span>
+                <select className="inp" style={{ height: 36, fontSize: 13.5, width: "auto" }} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+                  <option value="suggested">پیشنهادی</option>
+                  <option value="open">بیشترین کلاس باز</option>
+                  <option value="fee">کمترین شهریه</option>
+                  <option value="level">سطح</option>
+                </select>
+              </label>
+            </span>
+          </div>
+          {list.length === 0 ? (
+            <Empty icon="book" title="دوره‌ای با این فیلترها نیست" text="فیلترها را تغییر دهید یا درخواست تعیین سطح بدهید تا پذیرش کمکتان کند." />
+          ) : (
+            <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+              {cards}
+            </div>
+          )}
+        </div>
+      </div>
+      <Sheet open={sheet} onClose={() => setSheet(false)} label="فیلترها">
+        <div className="row between" style={{ marginBottom: 14 }}>
+          <b className="h3">فیلترها</b>
+          <button
+            type="button"
+            className={cx("btn ghost sm")}
+            onClick={() => {
+              setLang("all");
+              setBand("all");
+              setMode("all");
+              setOpenOnly(false);
+            }}
+          >
+            پاک کردن
+          </button>
+        </div>
+        <SearchBox value={q} onChange={setQ} placeholder="جستجوی دوره" />
+        <div style={{ height: 14 }} />
+        {filters}
+        <button type="button" className="btn pri lg block" style={{ marginTop: 20 }} onClick={() => setSheet(false)}>
+          نمایش {fa(list.length)} دوره
+        </button>
+      </Sheet>
+    </section>
   );
 }

@@ -278,7 +278,10 @@ public record GrammarLessonListDto(
     string Summary,
     string Level,
     bool IsPublished,
-    string? ContentMd);
+    string? ContentMd,
+    int ReadMinutes = 1,
+    bool HasPdf = false,
+    int PracticeCount = 0);
 
 public record GrammarLessonDto(
     int Id,
@@ -289,7 +292,14 @@ public record GrammarLessonDto(
     string? ContentMd,
     string? PdfPath,
     string Level,
-    bool IsPublished);
+    bool IsPublished,
+    int ReadMinutes = 1,
+    int? RelatedCourseId = null,
+    string? RelatedCourseName = null,
+    string? RelatedCourseLevel = null,
+    IReadOnlyList<GrammarPracticeDto>? Practice = null,
+    GrammarNeighborDto? Previous = null,
+    GrammarNeighborDto? Next = null);
 
 public record ChatMessageDto(
     int Id,
@@ -320,7 +330,8 @@ public record ClassModuleContentItemDto(
     string? FilePath,
     MediaType? MediaType,
     bool? IsPublished,
-    string? ExternalUrl = null);
+    string? ExternalUrl = null,
+    bool IsCompleted = false);
 
 public record ClassLearningPathModuleDto(
     int Id,

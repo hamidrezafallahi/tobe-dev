@@ -1,287 +1,309 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
-import Button from "@components/atoms/Button";
-import Input from "@components/atoms/Input";
-import PublicLayout from "@components/templates/PublicLayout";
-import { useI18n } from "@lib/i18n/useI18n";
-import { apiErrorOf, normalizeIranMobile, teachingModeKey } from "@lib/publicSite";
-import { CEFR_LEVELS, TEACHING_MODES, type TeachingMode } from "@models/index";
+import { CANDO, MODE_FA } from "@components/site/blocks";
+import { Chips, Field, Icon, Steps, cx } from "@components/ui/kit";
+import { fa, faT, toLatinDigits } from "@lib/fa";
+import { apiErrorOf, normalizeIranMobile } from "@lib/publicSite";
 import { useCUDDataMutation } from "@services/apiService";
 
-const LANGUAGE_SUGGESTIONS = ["انگلیسی", "آلمانی", "فرانسوی", "ترکی استانبولی", "اسپانیایی", "ایتالیایی", "عربی", "چینی"];
+const FALLBACK_LANGUAGES = ["انگلیسی", "آلمانی", "فرانسوی", "ترکی استانبولی"];
+const TIMES: Array<[string, string]> = [
+  ["صبح", "صبح"],
+  ["ظهر", "ظهر"],
+  ["عصر", "عصر"],
+  ["شب", "شب"],
+];
+const MODES: Array<[string, string, string]> = [
+  ["Group", "گروهی آنلاین", "تا ۱۰ نفر"],
+  ["SemiPrivate", "نیمه‌خصوصی", "۲ تا ۴ نفر"],
+  ["Private", "خصوصی", "یک‌به‌یک"],
+  ["Any", "فرقی ندارد", ""],
+];
 
-const emptyForm = {
-  firstName: "",
-  lastName: "",
-  phone: "",
-  email: "",
-  age: "",
-  language: "",
-  currentLevel: "",
-  preferredMode: "Any" as TeachingMode | "Any",
-  preferredTime: "",
-  notes: "",
+type Form = {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  age: string;
+  email: string;
+  language: string;
+  level: string;
+  mode: string;
+  times: string[];
+  notes: string;
 };
 
-type FormState = typeof emptyForm;
-type FieldErrors = Partial<Record<keyof FormState, string>>;
-
-export default function PlacementRequestClient() {
-  const { t } = useI18n();
-  const [form, setForm] = useState<FormState>(emptyForm);
-  const [errors, setErrors] = useState<FieldErrors>({});
+export default function PlacementRequestClient({ languages }: { languages: Array<{ language: string; count: number }> }) {
+  const sp = useSearchParams();
+  const langOptions = useMemo(
+    () => (languages.length ? languages : FALLBACK_LANGUAGES.map((l) => ({ language: l, count: 0 }))),
+    [languages]
+  );
+  const [step, setStep] = useState(1);
+  const [done, setDone] = useState<null | { phone: string }>(null);
+  const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [serverError, setServerError] = useState("");
-  const [done, setDone] = useState(false);
   const [cud, { isLoading }] = useCUDDataMutation();
+  const [f, setF] = useState<Form>({
+    firstName: "",
+    lastName: "",
+    phone: "",
+    age: "",
+    email: "",
+    language: langOptions[0]?.language ?? "انگلیسی",
+    level: "?",
+    mode: "Group",
+    times: [],
+    notes: "",
+  });
 
-  function set<K extends keyof FormState>(key: K, value: FormState[K]) {
-    setForm((f) => ({ ...f, [key]: value }));
-    setErrors((e) => ({ ...e, [key]: undefined }));
+  const classId = Number(sp.get("classId")) || null;
+
+  useEffect(() => {
+    const level = sp.get("level");
+    const mode = sp.get("mode");
+    const teacher = sp.get("teacher");
+    setF((prev) => ({
+      ...prev,
+      level: level ? level.replace("+", "") : prev.level,
+      mode: mode && MODES.some((m) => m[0] === mode) ? mode : prev.mode,
+      notes: teacher ? `درخواست کلاس با ${teacher}` : prev.notes,
+    }));
+  }, [sp]);
+
+  function set<K extends keyof Form>(k: K, v: Form[K]) {
+    setF((p) => ({ ...p, [k]: v }));
+    setErrors((e) => ({ ...e, [k]: undefined }));
   }
 
-  function validate(): { ok: boolean; phone: string | null; age: number } {
-    const next: FieldErrors = {};
-    if (!form.firstName.trim()) next.firstName = t("site.required");
-    if (!form.lastName.trim()) next.lastName = t("site.required");
-    if (!form.language.trim()) next.language = t("site.required");
-    const phone = normalizeIranMobile(form.phone);
-    if (!form.phone.trim()) next.phone = t("site.required");
-    else if (!phone) next.phone = t("site.invalidPhone");
-    const age = Number(
-      Array.from(form.age.trim())
-        .map((ch) => {
-          const c = ch.charCodeAt(0);
-          return c >= 0x06f0 && c <= 0x06f9 ? String(c - 0x06f0) : ch;
-        })
-        .join("")
-    );
-    if (!form.age.trim()) next.age = t("site.required");
-    else if (!Number.isInteger(age) || age < 4 || age > 100) next.age = t("site.invalidAge");
+  function validateStep(s: number): boolean {
+    const next: Partial<Record<keyof Form, string>> = {};
+    if (s === 1) {
+      if (!f.firstName.trim()) next.firstName = "نام را بنویسید.";
+      if (!f.lastName.trim()) next.lastName = "نام خانوادگی را بنویسید.";
+      if (!f.phone.trim()) next.phone = "شماره موبایل لازم است.";
+      else if (!normalizeIranMobile(f.phone)) next.phone = "شماره باید شبیه ۰۹۱۲۱۲۳۴۵۶۷ باشد.";
+      const age = Number(toLatinDigits(f.age.trim()));
+      if (!f.age.trim()) next.age = "سن را بنویسید.";
+      else if (!Number.isInteger(age) || age < 4 || age > 100) next.age = "سن باید بین ۴ تا ۱۰۰ باشد.";
+      if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) next.email = "ایمیل درست نیست.";
+    }
+    if (s === 2 && !f.language.trim()) next.language = "زبان را انتخاب کنید.";
     setErrors(next);
-    return { ok: Object.keys(next).length === 0, phone, age };
+    return Object.keys(next).length === 0;
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function submit() {
     setServerError("");
-    const { ok, phone, age } = validate();
-    if (!ok) return;
-
+    if (!validateStep(1)) {
+      setStep(1);
+      return;
+    }
+    const phone = normalizeIranMobile(f.phone)!;
     const result = await cud({
       url: "PlacementRequests",
       method: "POST",
       body: {
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
+        firstName: f.firstName.trim(),
+        lastName: f.lastName.trim(),
         phone,
-        email: form.email.trim() || null,
-        age,
-        language: form.language.trim(),
-        currentLevel: form.currentLevel || null,
-        preferredMode: form.preferredMode,
-        preferredTime: form.preferredTime.trim() || null,
-        notes: form.notes.trim() || null,
+        email: f.email.trim() || null,
+        age: Number(toLatinDigits(f.age.trim())),
+        language: f.language,
+        currentLevel: f.level === "?" ? null : f.level,
+        preferredMode: f.mode,
+        preferredTime: f.times.length ? f.times.join("، ") : null,
+        notes: f.notes.trim() || null,
+        requestedClassId: classId,
       },
       id: "placement-request",
     });
-    const error = apiErrorOf(result);
-    if (!error) {
-      setDone(true);
-      setForm(emptyForm);
+    const err = apiErrorOf(result);
+    if (!err) {
+      setDone({ phone });
       return;
     }
-    setServerError(
-      error.status === 429 ? t("site.tooMany") : error.message || t("site.submitError")
+    setServerError(err.status === 429 ? "تعداد درخواست‌ها زیاد است؛ چند دقیقه بعد دوباره تلاش کنید." : err.message || "ثبت درخواست ممکن نشد. دوباره تلاش کنید.");
+  }
+
+  if (done) {
+    return (
+      <div className="card raise col gap-l" style={{ alignItems: "center", textAlign: "center", paddingBlock: 36 }} role="status">
+        <span className="ico l ok" style={{ width: 72, height: 72, borderRadius: "50%" }}>
+          <Icon name="check" size="xl" />
+        </span>
+        <h2 className="h1">درخواست شما ثبت شد</h2>
+        <p className="lead" style={{ textAlign: "center" }}>
+          همکاران ما تا پایان یک روز کاری با شمارهٔ <b className="num ltr">{faT(done.phone)}</b> تماس می‌گیرند تا زمان آزمون را هماهنگ کنند.
+        </p>
+        <div className="well col gap-xs" style={{ width: "100%", maxWidth: 420, textAlign: "start" }}>
+          <dl className="kv">
+            <dt>زبان</dt>
+            <dd>{f.language}</dd>
+            <dt>سطح فعلی</dt>
+            <dd>{f.level === "?" ? "نمی‌دانم" : f.level}</dd>
+            <dt>نوع کلاس</dt>
+            <dd>
+              {MODE_FA[f.mode] ?? f.mode}
+              {f.times.length ? ` · ${f.times.join("، ")}` : ""}
+            </dd>
+          </dl>
+        </div>
+        <div className="row wrap-r gap-s" style={{ justifyContent: "center" }}>
+          <Link className="btn pri" href="/courses">
+            دیدن دوره‌ها
+          </Link>
+          <button
+            type="button"
+            className="btn sec"
+            onClick={() => {
+              setDone(null);
+              setStep(1);
+              setF((p) => ({ ...p, firstName: "", lastName: "", phone: "", age: "", email: "", notes: "" }));
+            }}
+          >
+            ثبت درخواست دیگر
+          </button>
+        </div>
+      </div>
     );
   }
 
   return (
-    <PublicLayout>
-      <div className="mx-auto max-w-3xl px-4 py-10">
-        <header className="mb-6">
-          <h1 className="mb-2 font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--color-navy)]">
-            {t("site.placementTitle")}
-          </h1>
-          <p className="text-sm text-[var(--color-ink-muted)]">{t("site.placementSub")}</p>
-        </header>
+    <form
+      className="card raise col gap-l"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (step < 3) {
+          if (validateStep(step)) setStep(step + 1);
+        } else void submit();
+      }}
+    >
+      <Steps labels={["مشخصات", "زبان و سطح", "نوع کلاس"]} current={step} />
+      <div className="hr" />
+      {classId ? (
+        <div className="note">
+          <Icon name="info" />
+          <span className="sm">این درخواست برای کلاسی است که در صفحهٔ دوره انتخاب کردید؛ پذیرش همان را بررسی می‌کند.</span>
+        </div>
+      ) : null}
 
-        {done ? (
-          <div
-            role="status"
-            className="flex flex-col items-start gap-4 rounded-2xl border border-[var(--color-teal)] bg-white p-6"
-          >
-            <p className="text-base font-medium text-[var(--color-teal-dark)]">{t("site.placementSuccess")}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => setDone(false)}>
-                {t("site.placementAgain")}
-              </Button>
-              <Link
-                href="/courses"
-                className="inline-flex items-center rounded-lg px-4 py-2 text-sm font-medium text-[var(--color-teal-dark)] hover:bg-black/5"
-              >
-                {t("site.coursesTitle")}
-              </Link>
+      {step === 1 ? (
+        <div className="fgrid">
+          <Field label="نام" error={errors.firstName}>
+            <input className={cx("inp", errors.firstName && "err")} value={f.firstName} onChange={(e) => set("firstName", e.target.value)} autoComplete="given-name" name="firstName" />
+          </Field>
+          <Field label="نام خانوادگی" error={errors.lastName}>
+            <input className={cx("inp", errors.lastName && "err")} value={f.lastName} onChange={(e) => set("lastName", e.target.value)} autoComplete="family-name" name="lastName" />
+          </Field>
+          <Field label="شماره موبایل" hint="با همین شماره برای هماهنگی تماس می‌گیریم." error={errors.phone}>
+            <input className={cx("inp ltr", errors.phone && "err")} type="tel" inputMode="tel" placeholder="۰۹۱۲۱۲۳۴۵۶۷" value={f.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel" name="phone" />
+          </Field>
+          <Field label="سن" error={errors.age}>
+            <input className={cx("inp", errors.age && "err")} inputMode="numeric" placeholder="مثلاً ۲۵" value={f.age} onChange={(e) => set("age", e.target.value)} name="age" />
+          </Field>
+          <div className="full">
+            <Field label="ایمیل" optional error={errors.email}>
+              <input className={cx("inp ltr", errors.email && "err")} type="email" placeholder="name@example.com" value={f.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" name="email" />
+            </Field>
+          </div>
+        </div>
+      ) : null}
+
+      {step === 2 ? (
+        <div className="col gap-l">
+          <div className="col gap-s">
+            <span className="lbl">زبان مورد نظر</span>
+            <div className="opts" role="radiogroup" aria-label="زبان مورد نظر">
+              {langOptions.map((l) => (
+                <button key={l.language} type="button" role="radio" aria-checked={f.language === l.language} className={cx("opt-c", f.language === l.language && "on")} onClick={() => set("language", l.language)}>
+                  <span className="rad" />
+                  <span className="grow">{l.language}</span>
+                  {l.count ? <span className="xs mut">{fa(l.count)} دوره</span> : null}
+                </button>
+              ))}
             </div>
           </div>
+          <div className="col gap-s">
+            <span className="lbl">
+              سطح فعلی <span className="opt">(اختیاری)</span>
+            </span>
+            <Chips
+              items={[{ value: "?", label: "نمی‌دانم" }, ...CANDO.map(([l]) => ({ value: l, label: l }))]}
+              value={f.level}
+              onChange={(v) => set("level", v)}
+              label="سطح فعلی"
+            />
+            <p className="hint">{f.level === "?" ? "اشکالی ندارد؛ آزمون تعیین سطح دقیقاً برای همین است." : CANDO.find(([l]) => l === f.level)?.[2] ?? ""}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {step === 3 ? (
+        <div className="col gap-l">
+          <div className="col gap-s">
+            <span className="lbl">نوع کلاس مورد نظر</span>
+            <div className="opts" role="radiogroup" aria-label="نوع کلاس">
+              {MODES.map(([k, t, x]) => (
+                <button key={k} type="button" role="radio" aria-checked={f.mode === k} className={cx("opt-c", f.mode === k && "on")} onClick={() => set("mode", k)}>
+                  <span className="rad" />
+                  <span className="grow">{t}</span>
+                  {x ? <span className="xs mut">{x}</span> : null}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="col gap-s">
+            <span className="lbl">
+              زمان مناسب <span className="opt">(اختیاری، چند انتخاب)</span>
+            </span>
+            <Chips
+              items={TIMES.map(([v, l]) => ({ value: v, label: l }))}
+              value={f.times}
+              onChange={(v) => set("times", f.times.includes(v) ? f.times.filter((t) => t !== v) : [...f.times, v])}
+              label="زمان مناسب"
+            />
+          </div>
+          <Field label="توضیحات" optional>
+            <textarea className="inp" rows={3} placeholder="مثلاً برای مهاجرت کاری به آیلتس نیاز دارم" value={f.notes} onChange={(e) => set("notes", e.target.value)} maxLength={1000} />
+          </Field>
+        </div>
+      ) : null}
+
+      {serverError ? (
+        <div className="note bad" role="alert">
+          <Icon name="alert" />
+          <span className="sm">{serverError}</span>
+        </div>
+      ) : null}
+
+      <div className="row between gap-s" style={{ marginTop: 8 }}>
+        {step > 1 ? (
+          <button type="button" className="btn sec" onClick={() => setStep(step - 1)}>
+            <Icon name="arrowR" />
+            قبلی
+          </button>
         ) : (
-          <form
-            onSubmit={onSubmit}
-            noValidate
-            className="flex flex-col gap-5 rounded-2xl border border-[var(--color-border)] bg-white p-5 sm:p-6"
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input
-                name="firstName"
-                label={t("site.firstName")}
-                value={form.firstName}
-                onChange={(e) => set("firstName", e.target.value)}
-                error={errors.firstName}
-                autoComplete="given-name"
-                maxLength={80}
-                required
-              />
-              <Input
-                name="lastName"
-                label={t("site.lastName")}
-                value={form.lastName}
-                onChange={(e) => set("lastName", e.target.value)}
-                error={errors.lastName}
-                autoComplete="family-name"
-                maxLength={80}
-                required
-              />
-              <Input
-                name="phone"
-                label={t("site.phone")}
-                placeholder={t("site.phoneHint")}
-                value={form.phone}
-                onChange={(e) => set("phone", e.target.value)}
-                error={errors.phone}
-                inputMode="tel"
-                autoComplete="tel"
-                dir="ltr"
-                maxLength={20}
-                required
-              />
-              <Input
-                name="age"
-                label={t("site.age")}
-                value={form.age}
-                onChange={(e) => set("age", e.target.value)}
-                error={errors.age}
-                inputMode="numeric"
-                dir="ltr"
-                maxLength={3}
-                required
-              />
-              <div className="flex flex-col gap-1.5">
-                <Input
-                  name="language"
-                  label={t("site.targetLanguage")}
-                  value={form.language}
-                  onChange={(e) => set("language", e.target.value)}
-                  error={errors.language}
-                  list="placement-languages"
-                  maxLength={60}
-                  required
-                />
-                <datalist id="placement-languages">
-                  {LANGUAGE_SUGGESTIONS.map((l) => (
-                    <option key={l} value={l} />
-                  ))}
-                </datalist>
-              </div>
-              <label className="flex flex-col gap-1.5 text-sm">
-                <span className="font-medium text-[var(--color-ink)]">{t("site.currentLevel")}</span>
-                <select
-                  name="currentLevel"
-                  value={form.currentLevel}
-                  onChange={(e) => set("currentLevel", e.target.value)}
-                  className="w-full rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-[var(--color-ink)]"
-                >
-                  <option value="">{t("site.levelUnknown")}</option>
-                  {CEFR_LEVELS.map((level) => (
-                    <option key={level} value={level}>
-                      {level}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Input
-                name="email"
-                type="email"
-                label={t("site.email")}
-                value={form.email}
-                onChange={(e) => set("email", e.target.value)}
-                autoComplete="email"
-                dir="ltr"
-                maxLength={200}
-              />
-              <Input
-                name="preferredTime"
-                label={t("site.preferredTime")}
-                placeholder={t("site.preferredTimePlaceholder")}
-                value={form.preferredTime}
-                onChange={(e) => set("preferredTime", e.target.value)}
-                maxLength={120}
-              />
-            </div>
-
-            <fieldset className="flex flex-col gap-2 text-sm">
-              <legend className="mb-1 font-medium text-[var(--color-ink)]">{t("site.preferredMode")}</legend>
-              <div className="flex flex-wrap gap-2">
-                {(["Any", ...TEACHING_MODES] as const).map((mode) => (
-                  <label
-                    key={mode}
-                    className={`cursor-pointer rounded-lg border px-3 py-2 transition focus-within:ring-2 focus-within:ring-[var(--color-teal)]/30 ${
-                      form.preferredMode === mode
-                        ? "border-[var(--color-teal)] bg-[var(--color-teal-soft)] text-[var(--color-teal-dark)]"
-                        : "border-[var(--color-border)] hover:bg-black/5"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="preferredMode"
-                      value={mode}
-                      checked={form.preferredMode === mode}
-                      onChange={() => set("preferredMode", mode)}
-                      className="sr-only"
-                    />
-                    {t(teachingModeKey(mode))}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="font-medium text-[var(--color-ink)]">{t("site.notes")}</span>
-              <textarea
-                name="notes"
-                value={form.notes}
-                onChange={(e) => set("notes", e.target.value)}
-                rows={3}
-                maxLength={1000}
-                className="w-full rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-[var(--color-ink)] outline-none transition focus:border-[var(--color-teal)] focus:ring-2 focus:ring-[var(--color-teal)]/20"
-              />
-            </label>
-
-            {serverError ? (
-              <p role="alert" className="text-sm text-[var(--color-danger)]">
-                {serverError}
-              </p>
-            ) : null}
-
-            <div>
-              <Button type="submit" size="lg" disabled={isLoading}>
-                {isLoading ? t("site.submitting") : t("site.submitPlacement")}
-              </Button>
-            </div>
-          </form>
+          <span />
         )}
+        <button type="submit" className="btn pri" disabled={isLoading}>
+          {step < 3 ? (
+            <>
+              بعدی
+              <Icon name="arrowL" />
+            </>
+          ) : isLoading ? (
+            "در حال ثبت…"
+          ) : (
+            "ثبت درخواست"
+          )}
+        </button>
       </div>
-    </PublicLayout>
+    </form>
   );
 }

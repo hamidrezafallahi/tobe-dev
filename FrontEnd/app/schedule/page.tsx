@@ -1,48 +1,32 @@
-"use client";
+import type { Metadata } from "next";
 
-import ScheduleRow from "@components/molecules/ScheduleRow";
-import PublicLayout from "@components/templates/PublicLayout";
-import { useI18n } from "@lib/i18n/useI18n";
-import type { ScheduleItem } from "@models/index";
-import { useGetData } from "@services/apiService";
+import PublicShell from "@components/shell/PublicShell";
+import { Crumbs } from "@components/ui/kit";
+import { serverGet } from "@lib/serverApi";
+import type { PublicSchedule } from "@models/redesign";
 
-const fallback: ScheduleItem[] = [
-  {
-    id: "1",
-    classId: "c1",
-    classTitle: "انگلیسی عمومی — سطح B1",
-    teacherName: "مدرس نمونه",
-    startAt: new Date().toISOString(),
-    endAt: new Date(Date.now() + 90 * 60 * 1000).toISOString(),
-    room: "کلاس آنلاین",
-  },
-];
+import ScheduleClient from "./ScheduleClient";
 
-export default function SchedulePage() {
-  const { t } = useI18n();
-  const { data, isError, isLoading } = useGetData<ScheduleItem[]>({
-    url: "Schedules",
-  });
-  const items =
-    Array.isArray(data?.data) && data.data.length > 0 ? data.data : fallback;
+export const revalidate = 120;
 
+export const metadata: Metadata = {
+  title: "برنامهٔ کلاس‌های آنلاین",
+  description: "برنامهٔ هفتگی کلاس‌های زبان آنلاین با سطح، استاد، ساعت و تعداد جای خالی هر کلاس.",
+  alternates: { canonical: "/schedule" },
+};
+
+export default async function SchedulePage() {
+  const initial = await serverGet<PublicSchedule>("PublicSchedule");
   return (
-    <PublicLayout>
-      <div className="mx-auto max-w-6xl px-4 py-10">
-        <h1 className="mb-2 font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--color-navy)]">
-          {t("public.scheduleTitle")}
-        </h1>
-        <p className="mb-6 text-sm text-[var(--color-ink-muted)]">
-          {t("public.scheduleSub")}
-          {isLoading ? ` · ${t("public.loading")}` : ""}
-          {isError ? ` · ${t("public.sampleFallback")}` : ""}
-        </p>
-        <div className="rounded-2xl border border-[var(--color-border)] bg-white px-4">
-          {items.map((item) => (
-            <ScheduleRow key={item.id} item={item} />
-          ))}
+    <PublicShell active="schedule">
+      <section className="phead">
+        <div className="wrap col gap-s">
+          <Crumbs items={[["خانه", "/"], ["برنامهٔ کلاس‌ها"]]} />
+          <h1 className="h1">برنامهٔ کلاس‌ها</h1>
+          <p className="lead">{initial?.termName ? `ترم ${initial.termName} · ` : ""}زمان‌ها به وقت دستگاه شما نمایش داده می‌شوند.</p>
         </div>
-      </div>
-    </PublicLayout>
+      </section>
+      <ScheduleClient initial={initial} />
+    </PublicShell>
   );
 }
