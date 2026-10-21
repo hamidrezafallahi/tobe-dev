@@ -913,6 +913,13 @@ export interface TermRevenueReport {
   creditNoteCount: number;
   netTotal: number;
   byMethod: TermRevenueMethodBreakdown[];
+  invoicedTotal?: number;
+  invoiceCount?: number;
+  outstandingTotal?: number;
+  overdueTotal?: number;
+  discountTotal?: number;
+  discountCount?: number;
+  byCourse?: Array<{ courseName: string; invoiced: number; collected: number; outstanding: number; invoiceCount: number }> | null;
 }
 
 // ─── Public site: courses, teachers, reviews, placement requests ────────────

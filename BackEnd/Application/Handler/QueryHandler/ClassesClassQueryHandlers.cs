@@ -39,6 +39,30 @@ public class GetClassesQueryHandler(IUnitOfWork db) : IRequestHandler<GetClasses
                 c.Course != null ? c.Course.Name : null))
             .ToListAsync(cancellationToken);
 
+        // Redesign: waitlist, unpaid seats and next session on every class row.
+        var now = DateTime.UtcNow;
+        var waitlist = await db.WaitlistEntries.AsNoTracking()
+            .Where(w => w.Status == WaitlistStatus.Waiting || w.Status == WaitlistStatus.Offered)
+            .GroupBy(w => w.ClassId)
+            .Select(g => new { ClassId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.ClassId, x => x.Count, cancellationToken);
+        var pending = await db.ClassEnrollments.AsNoTracking()
+            .Where(e => e.Status == EnrollmentStatus.PendingPayment)
+            .GroupBy(e => e.ClassId)
+            .Select(g => new { ClassId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.ClassId, x => x.Count, cancellationToken);
+        var next = await db.ClassSessionOccurrences.AsNoTracking()
+            .Where(o => o.Status != OccurrenceStatus.Cancelled && o.EndsAtUtc > now)
+            .GroupBy(o => o.ClassId)
+            .Select(g => new { ClassId = g.Key, At = g.Min(o => o.StartsAtUtc) })
+            .ToDictionaryAsync(x => x.ClassId, x => x.At, cancellationToken);
+        items = items.Select(i => i with
+        {
+            WaitlistCount = waitlist.GetValueOrDefault(i.Id),
+            PendingPaymentCount = pending.GetValueOrDefault(i.Id),
+            NextSessionAtUtc = next.TryGetValue(i.Id, out var at) ? at : null
+        }).ToList();
+
         return ServiceResult<List<CourseClassDto>>.Ok(items);
     }
 }

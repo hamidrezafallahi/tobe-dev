@@ -34,3 +34,7 @@ backups/
 # Misc
 *.log
 coverage/
+
+# Local SSH keys (never commit)
+tobe-ssh-keygen
+tobe-ssh-keygen.pub

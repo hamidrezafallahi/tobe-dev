@@ -223,6 +223,29 @@ public class GetTermRevenueQueryHandler(IUnitOfWork db)
             .FirstOrDefault(c => !string.IsNullOrWhiteSpace(c))
             ?? FeePlan.DefaultCurrency;
 
+        // Term invoices (not void): invoiced vs collected vs outstanding, discounts kept apart from income.
+        var invoices = await db.Invoices.AsNoTracking()
+            .Include(i => i.Payments)
+            .Include(i => i.Enrollment)
+                .ThenInclude(e => e!.Class)
+                    .ThenInclude(c => c.Course)
+            .Where(i => i.Enrollment != null
+                && i.Enrollment.Class.TermId == term.Id
+                && i.Status != InvoiceStatus.Void
+                && i.Status != InvoiceStatus.Draft)
+            .ToListAsync(cancellationToken);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var byCourse = invoices
+            .GroupBy(i => i.Enrollment!.Class.Course?.Name ?? i.Enrollment!.Class.Title)
+            .Select(g => new TermRevenueCourseDto(
+                g.Key,
+                g.Sum(i => i.NetAmount),
+                g.Sum(i => i.PaidAmount),
+                g.Sum(i => Math.Max(0, i.RemainingAmount)),
+                g.Count()))
+            .OrderByDescending(c => c.Invoiced)
+            .ToList();
+
         return ServiceResult<TermRevenueReportDto>.Ok(new TermRevenueReportDto(
             term.Id,
             term.Name,
@@ -235,7 +258,14 @@ public class GetTermRevenueQueryHandler(IUnitOfWork db)
             creditTotal,
             creditNotes.Count,
             paidTotal - creditTotal,
-            byMethod));
+            byMethod,
+            invoices.Sum(i => i.NetAmount),
+            invoices.Count,
+            invoices.Sum(i => Math.Max(0, i.RemainingAmount)),
+            invoices.Where(i => i.RemainingAmount > 0 && (i.Status == InvoiceStatus.Overdue || i.DueDate < today)).Sum(i => i.RemainingAmount),
+            invoices.Sum(i => i.DiscountAmount),
+            invoices.Count(i => i.DiscountAmount > 0),
+            byCourse));
     }
 }
 

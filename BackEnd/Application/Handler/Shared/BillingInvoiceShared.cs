@@ -106,7 +106,8 @@ internal static class InvoiceMapper
             payments,
             discounts,
             creditNotes,
-            voids);
+            voids,
+            invoice.Student?.Phone);
     }
 }
 

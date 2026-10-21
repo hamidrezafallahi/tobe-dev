@@ -1,210 +1,271 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
-import Button from "@components/atoms/Button";
-import DashboardLayout from "@components/templates/DashboardLayout";
-import type { ClassItem } from "@models/index";
+import DashShell from "@components/shell/DashShell";
+import DataTable from "@components/ui/DataTable";
+import WeekGrid, { levelTone, type WeekEvent } from "@components/ui/WeekGrid";
+import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill } from "@components/ui/kit";
+import { Modal } from "@components/ui/overlay";
+import { fa, faT, WEEKDAYS_FA } from "@lib/fa";
+import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
-import { useCUDDataMutation, useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
-type ApiSchedule = {
-  id: number;
-  classId: number;
-  dayOfWeek: number | string;
-  startTime: string;
-  endTime: string;
-  roomOrOnlineNote?: string | null;
+type Schedule = { id: number; classId: number; dayOfWeek: number | string; startTime: string; endTime: string; roomOrOnlineNote?: string | null };
+type ClassRow = { id: number; title: string; level: string; teacherUserId?: number | null; teacherName?: string | null };
+type Slot = { id?: number; day: string; start: string; end: string; note: string };
+
+const DOW: Record<string, number> = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
+const jsDay = (d: number | string) => (typeof d === "number" ? d : DOW[d] ?? Number(d));
+const satIdx = (d: number | string) => (jsDay(d) + 1) % 7;
+const hm = (t: string) => String(t).slice(0, 5);
+const toH = (t: string) => {
+  const [h, m] = hm(t).split(":").map(Number);
+  return h + m / 60;
 };
+// Saturday-first select options with the .NET DayOfWeek value.
+const DAY_OPTIONS = WEEKDAYS_FA.map((name, i) => ({ name, value: (i + 6) % 7 }));
 
-const DAY_LABELS = [
-  "یکشنبه",
-  "دوشنبه",
-  "سه‌شنبه",
-  "چهارشنبه",
-  "پنجشنبه",
-  "جمعه",
-  "شنبه",
-];
-
-function dayLabel(value: number | string) {
-  if (typeof value === "number" && value >= 0 && value <= 6) return DAY_LABELS[value];
-  const named: Record<string, string> = {
-    Sunday: DAY_LABELS[0],
-    Monday: DAY_LABELS[1],
-    Tuesday: DAY_LABELS[2],
-    Wednesday: DAY_LABELS[3],
-    Thursday: DAY_LABELS[4],
-    Friday: DAY_LABELS[5],
-    Saturday: DAY_LABELS[6],
-  };
-  return named[String(value)] ?? String(value);
-}
-
-function extractError(err: unknown): string {
-  if (err && typeof err === "object" && "data" in err) {
-    const data = (err as { data?: { error?: string } }).data;
-    if (data?.error) return data.error;
-  }
-  return "ذخیره برنامه ناموفق بود.";
-}
-
-export default function DashboardSchedulesPage() {
+/** Weekly slots per class, teacher conflicts, and generating real sessions for 1–12 weeks. */
+export default function SchedulesPage() {
   const role = useAppSelector((s) => s.auth.role);
-  const canSave = role === "Teacher" || hasStaffAccess(role);
-
-  const { data: schedData, refetch } = useGetData<ApiSchedule[]>({
-    url: "Schedules",
-  });
-  const { data: classData } = useGetData<ClassItem[]>({
-    url: "Classes",
-    skip: !canSave,
-  });
-  const [cud, { isLoading }] = useCUDDataMutation();
-
-  const items = Array.isArray(schedData?.data) ? schedData.data : [];
-  const classes = Array.isArray(classData?.data) ? classData.data : [];
-  const titles = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const cls of classes) {
-      map.set(Number(cls.id), cls.title);
-    }
-    return map;
-  }, [classes]);
-
+  const staff = hasStaffAccess(role);
+  const schedules = useApi<Schedule[]>("Schedules", { id: "schedules-all" });
+  const classes = useApi<ClassRow[]>(staff ? "Classes" : "Classes/mine", { id: staff ? "classes-all" : "mine" });
+  const { run, busy } = useAction();
   const [classId, setClassId] = useState("");
-  const [dayOfWeek, setDayOfWeek] = useState("1");
-  const [startTime, setStartTime] = useState("10:00");
-  const [endTime, setEndTime] = useState("11:30");
-  const [message, setMessage] = useState("");
+  const [slot, setSlot] = useState<Slot>({ day: "6", start: "18:00", end: "19:30", note: "آنلاین" });
+  const [editing, setEditing] = useState<Slot | null>(null);
+  const [weeks, setWeeks] = useState(8);
 
-  async function onSubmit(e: FormEvent) {
+  const classList = useMemo(() => [...(classes.data ?? [])].sort((a, b) => a.title.localeCompare(b.title)), [classes.data]);
+  useEffect(() => {
+    if (!classId && classList.length) setClassId(String(classList[0].id));
+  }, [classList, classId]);
+  const cls = classList.find((c) => String(c.id) === classId);
+  const classOf = new Map(classList.map((c) => [c.id, c]));
+  const all = schedules.data ?? [];
+  const mine = all.filter((s) => String(s.classId) === classId).sort((a, b) => satIdx(a.dayOfWeek) - satIdx(b.dayOfWeek) || hm(a.startTime).localeCompare(hm(b.startTime)));
+
+  // Same teacher, same day, overlapping times across different classes.
+  const conflicts = useMemo(() => {
+    if (!cls?.teacherUserId) return [] as Array<{ a: Schedule; b: Schedule }>;
+    const teacherSlots = all.filter((s) => classOf.get(s.classId)?.teacherUserId === cls.teacherUserId);
+    const out: Array<{ a: Schedule; b: Schedule }> = [];
+    for (const a of mine)
+      for (const b of teacherSlots)
+        if (b.classId !== a.classId && jsDay(b.dayOfWeek) === jsDay(a.dayOfWeek) && toH(a.startTime) < toH(b.endTime) && toH(b.startTime) < toH(a.endTime)) out.push({ a, b });
+    return out;
+  }, [all, mine, cls, classOf]);
+  const conflictIds = new Set(conflicts.map((c) => c.a.id));
+
+  const teacherWeek: WeekEvent[] = cls?.teacherUserId
+    ? all
+        .filter((s) => classOf.get(s.classId)?.teacherUserId === cls.teacherUserId)
+        .map((s) => ({
+          key: s.id,
+          day: satIdx(s.dayOfWeek),
+          start: toH(s.startTime),
+          end: toH(s.endTime),
+          title: classOf.get(s.classId)?.title ?? "",
+          line: `${faT(hm(s.startTime))}–${faT(hm(s.endTime))}`,
+          tone: String(s.classId) === classId ? "live" : levelTone(classOf.get(s.classId)?.level),
+          onClick: () => setClassId(String(s.classId)),
+          label: classOf.get(s.classId)?.title,
+        }))
+    : [];
+
+  async function add(e: FormEvent) {
     e.preventDefault();
-    if (!canSave) return;
-    setMessage("");
-    try {
-      const res = await cud({
-        url: "Schedules",
-        method: "POST",
-        body: {
-          classId: Number(classId),
-          dayOfWeek: Number(dayOfWeek),
-          startTime: `${startTime}:00`,
-          endTime: `${endTime}:00`,
-        },
-      }).unwrap();
-      if (res.isSuccess) {
-        setMessage("برنامه ذخیره شد.");
-        await refetch();
-        return;
-      }
-      setMessage(res.error || "ذخیره برنامه ناموفق بود.");
-    } catch (err) {
-      setMessage(extractError(err));
+    if (!classId || slot.end <= slot.start) return;
+    const r = await run("Schedules", "POST", { classId: Number(classId), dayOfWeek: Number(slot.day), startTime: `${slot.start}:00`, endTime: `${slot.end}:00`, roomOrOnlineNote: slot.note.trim() || null, recurringDescription: null }, "زمان هفتگی اضافه شد");
+    if (r.ok) void schedules.refetch();
+  }
+  async function saveEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!editing?.id || editing.end <= editing.start) return;
+    const r = await run(`Schedules/${editing.id}`, "PUT", { dayOfWeek: Number(editing.day), startTime: `${editing.start}:00`, endTime: `${editing.end}:00`, roomOrOnlineNote: editing.note.trim() || null, recurringDescription: null }, "زمان به‌روز شد");
+    if (r.ok) {
+      setEditing(null);
+      void schedules.refetch();
+    }
+  }
+  async function remove(s: Schedule) {
+    if (!window.confirm("این زمان هفتگی حذف شود؟ جلسه‌هایی که قبلاً ساخته شده‌اند باقی می‌مانند.")) return;
+    const r = await run(`Schedules/${s.id}`, "DELETE", undefined, "حذف شد");
+    if (r.ok) void schedules.refetch();
+  }
+  async function generate() {
+    if (!classId) return;
+    const r = await run<{ createdCount?: number }>("Occurrences/generate", "POST", { classId: Number(classId), weeksAhead: weeks });
+    if (r.ok) {
+      const n = Number(r.data?.createdCount ?? 0);
+      window.alert(n ? `${fa(n)} جلسهٔ تازه ساخته شد.` : "جلسهٔ تازه‌ای لازم نبود؛ تقویم به‌روز است.");
     }
   }
 
   return (
-    <DashboardLayout title="برنامه زمانی">
-      <p className="mb-4 text-sm text-[var(--color-ink-muted)]">
-        ذخیرهٔ جلسهٔ هفتگی. اگر مدرس در همان روز/ساعت کلاس دیگری داشته باشد،
-        هشدار تداخل نمایش داده می‌شود و ذخیره انجام نمی‌شود.
-      </p>
-
-      {canSave ? (
-        <form
-          onSubmit={onSubmit}
-          className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
-        >
-          <label className="text-sm">
-            <span className="mb-1 block text-[var(--color-ink-muted)]">کلاس</span>
-            <select
-              className="box-border w-full min-w-0 max-w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-              value={classId}
-              onChange={(e) => setClassId(e.target.value)}
-              required
-            >
-              <option value="">انتخاب…</option>
-              {classes.map((cls) => (
-                <option key={cls.id} value={cls.id}>
-                  {cls.title}
+    <DashShell title="برنامهٔ هفتگی">
+      <PageHead
+        title="برنامهٔ هفتگی"
+        sub="زمان‌بندی هفتگی هر کلاس و ساخت جلسه‌های تقویم"
+        actions={
+          <label className="inpw" style={{ minWidth: 240 }}>
+            <span className="sr">کلاس</span>
+            <select className="inp" value={classId} onChange={(e) => setClassId(e.target.value)}>
+              {classList.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                  {c.teacherName ? ` · ${c.teacherName}` : ""}
                 </option>
               ))}
             </select>
           </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-[var(--color-ink-muted)]">روز</span>
-            <select
-              className="box-border w-full min-w-0 max-w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-              value={dayOfWeek}
-              onChange={(e) => setDayOfWeek(e.target.value)}
-            >
-              {DAY_LABELS.map((label, i) => (
-                <option key={label} value={i}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-[var(--color-ink-muted)]">شروع</span>
-            <input
-              type="time"
-              className="box-border w-full min-w-0 max-w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              required
-            />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-[var(--color-ink-muted)]">پایان</span>
-            <input
-              type="time"
-              className="box-border w-full min-w-0 max-w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-              value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
-              required
-            />
-          </label>
-          <div className="flex items-end">
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              ثبت
-            </Button>
-          </div>
-        </form>
-      ) : null}
-
-      {message ? (
-        <p className="mb-4 text-sm text-[var(--color-navy)]">{message}</p>
-      ) : null}
-
-      <div className="rounded-2xl border border-[var(--color-border)] bg-white px-4">
-        {items.length === 0 ? (
-          <p className="py-6 text-sm text-[var(--color-ink-muted)]">
-            برنامه‌ای موجود نیست.
-          </p>
-        ) : (
-          items.map((item) => (
-            <div
-              key={item.id}
-              className="grid gap-2 border-b border-[var(--color-border)] py-4 last:border-b-0 md:grid-cols-[1.4fr_1fr_1fr] md:items-center"
-            >
-              <p className="font-medium text-[var(--color-ink)]">
-                {titles.get(Number(item.classId)) ?? `کلاس ${item.classId}`}
-              </p>
-              <p className="text-sm text-[var(--color-ink-muted)]">
-                {dayLabel(item.dayOfWeek)}
-              </p>
-              <p className="text-sm text-[var(--color-ink-muted)]">
-                {String(item.startTime).slice(0, 5)} –{" "}
-                {String(item.endTime).slice(0, 5)}
-                {item.roomOrOnlineNote ? ` · ${item.roomOrOnlineNote}` : ""}
-              </p>
+        }
+      />
+      {schedules.isLoading || classes.isLoading ? (
+        <LoadingCards n={2} />
+      ) : schedules.error ? (
+        <ErrorNote onRetry={() => void schedules.refetch()} />
+      ) : !cls ? (
+        <Empty icon="grid" title="کلاسی برای زمان‌بندی نیست" />
+      ) : (
+        <>
+          {conflicts.map(({ a, b }) => (
+            <div key={`${a.id}-${b.id}`} className="note bad">
+              <Icon name="alert" />
+              <span className="sm">
+                <b>تداخل:</b> {cls.teacherName} {WEEKDAYS_FA[satIdx(a.dayOfWeek)]} {faT(hm(a.startTime))} تا {faT(hm(a.endTime))} در {cls.title} و «{classOf.get(b.classId)?.title}» هم‌زمان کلاس دارد.
+              </span>
             </div>
-          ))
-        )}
-      </div>
-    </DashboardLayout>
+          ))}
+          <div className="split t-stack" style={{ ["--aside" as string]: "360px" }}>
+            <section className="card col gap-m">
+              <b className="h3">جلسات هفتگی {cls.title}</b>
+              <DataTable
+                rows={mine}
+                rowKey={(s) => s.id}
+                empty={<p className="sm mut">هنوز زمانی ثبت نشده است.</p>}
+                columns={[
+                  { header: "روز", cell: (s) => <b>{WEEKDAYS_FA[satIdx(s.dayOfWeek)]}</b> },
+                  { header: "شروع", cell: (s) => <span className="num">{faT(hm(s.startTime))}</span> },
+                  { header: "پایان", cell: (s) => <span className="num">{faT(hm(s.endTime))}</span> },
+                  { header: "مکان", cell: (s) => s.roomOrOnlineNote || "آنلاین" },
+                  {
+                    header: "",
+                    end: true,
+                    cell: (s) => (
+                      <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                        {conflictIds.has(s.id) ? <Pill tone="bad">تداخل</Pill> : null}
+                        <button type="button" className="btn ghost xs ic" aria-label="ویرایش" onClick={() => setEditing({ id: s.id, day: String(jsDay(s.dayOfWeek)), start: hm(s.startTime), end: hm(s.endTime), note: s.roomOrOnlineNote ?? "" })}>
+                          <Icon name="edit" size="s" />
+                        </button>
+                        <button type="button" className="btn ghost xs ic" aria-label="حذف" onClick={() => void remove(s)}>
+                          <Icon name="trash" size="s" />
+                        </button>
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+              <form className="row wrap-r gap-s" style={{ alignItems: "flex-end" }} onSubmit={(e) => void add(e)}>
+                <div style={{ flex: "1 1 120px" }}>
+                  <Field label="روز">
+                    <select className="inp" value={slot.day} onChange={(e) => setSlot({ ...slot, day: e.target.value })}>
+                      {DAY_OPTIONS.map((d) => (
+                        <option key={d.value} value={d.value}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+                <div style={{ flex: "1 1 100px" }}>
+                  <Field label="شروع">
+                    <input className="inp ltr" type="time" value={slot.start} onChange={(e) => setSlot({ ...slot, start: e.target.value })} required />
+                  </Field>
+                </div>
+                <div style={{ flex: "1 1 100px" }}>
+                  <Field label="پایان">
+                    <input className="inp ltr" type="time" value={slot.end} onChange={(e) => setSlot({ ...slot, end: e.target.value })} required />
+                  </Field>
+                </div>
+                <button type="submit" className="btn soft" style={{ height: 46 }} disabled={busy || slot.end <= slot.start}>
+                  <Icon name="plus" size="s" />
+                  افزودن
+                </button>
+              </form>
+            </section>
+            <section className="card col gap-m">
+              <b className="h3">ساخت جلسات</b>
+              <span className="sm mut">از روی برنامهٔ هفتگی، جلسه‌های واقعی در تقویم ساخته می‌شود.</span>
+              <div className="row gap-s">
+                <button type="button" className="btn sec ic" onClick={() => setWeeks((w) => Math.max(1, w - 1))} aria-label="کمتر">
+                  <Icon name="chevR" size="s" />
+                </button>
+                <b className="h2 num grow" style={{ textAlign: "center" }}>
+                  {fa(weeks)} هفته
+                </b>
+                <button type="button" className="btn sec ic" onClick={() => setWeeks((w) => Math.min(12, w + 1))} aria-label="بیشتر">
+                  <Icon name="chevL" size="s" />
+                </button>
+              </div>
+              <div className="well sm">
+                {mine.length ? `حداکثر ${fa(mine.length * weeks)} جلسه برای ${fa(weeks)} هفتهٔ آینده ساخته می‌شود. جلسه‌های موجود تکرار نمی‌شوند.` : "اول یک زمان هفتگی اضافه کنید."}
+              </div>
+              <button type="button" className="btn pri block" disabled={busy || !mine.length} onClick={() => void generate()}>
+                ساخت جلسه‌ها
+              </button>
+            </section>
+          </div>
+          {teacherWeek.length ? (
+            <section className="col gap-s d-only">
+              <b className="h3">هفتهٔ {cls.teacherName}</b>
+              <WeekGrid days={WEEKDAYS_FA.map(() => "")} events={teacherWeek} label={`برنامهٔ هفتگی ${cls.teacherName}`} />
+            </section>
+          ) : null}
+        </>
+      )}
+
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title="ویرایش زمان هفتگی"
+        footer={
+          <>
+            <button type="button" className="btn ghost" onClick={() => setEditing(null)}>
+              انصراف
+            </button>
+            <button type="submit" form="slot-form" className="btn pri" disabled={busy}>
+              ذخیره
+            </button>
+          </>
+        }
+      >
+        {editing ? (
+          <form id="slot-form" className="fgrid" onSubmit={(e) => void saveEdit(e)}>
+            <Field label="روز">
+              <select className="inp" value={editing.day} onChange={(e) => setEditing({ ...editing, day: e.target.value })}>
+                {DAY_OPTIONS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="مکان" optional>
+              <input className="inp" value={editing.note} onChange={(e) => setEditing({ ...editing, note: e.target.value })} maxLength={120} />
+            </Field>
+            <Field label="شروع">
+              <input className="inp ltr" type="time" value={editing.start} onChange={(e) => setEditing({ ...editing, start: e.target.value })} required />
+            </Field>
+            <Field label="پایان" error={editing.end <= editing.start ? "پایان باید بعد از شروع باشد" : undefined}>
+              <input className="inp ltr" type="time" value={editing.end} onChange={(e) => setEditing({ ...editing, end: e.target.value })} required />
+            </Field>
+          </form>
+        ) : null}
+      </Modal>
+    </DashShell>
   );
 }

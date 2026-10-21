@@ -1,203 +1,159 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 
-import Button from "@components/atoms/Button";
-import CefrLevelSelect from "@components/molecules/CefrLevelSelect";
-import DashboardLayout from "@components/templates/DashboardLayout";
-import type { QuestionBankItem, QuizQuestionType } from "@models/index";
-import { isTrueFalseType } from "@models/index";
-import { hasStaffAccess } from "@lib/utils";
-import { useCUDDataMutation, useGetData } from "@services/apiService";
+import QuestionEditor, { emptyMcq, questionBody, questionError, type DraftQuestion } from "@components/learn/QuestionEditor";
+import DashShell from "@components/shell/DashShell";
+import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, SearchBox, cx } from "@components/ui/kit";
+import { Drawer } from "@components/ui/overlay";
+import { fa } from "@lib/fa";
+import { useAction, useApi } from "@lib/useApi";
+import { CEFR_LEVELS, isTrueFalseType, type QuestionBankItem } from "@models/index";
 import { useAppSelector } from "@store/index";
 
-type DraftChoice = { text: string; isCorrect: boolean };
+type Edit = { id?: number; level: string; q: DraftQuestion };
+const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 
-function emptyMcqChoices(): DraftChoice[] {
-  return [
-    { text: "", isCorrect: true },
-    { text: "", isCorrect: false },
-    { text: "", isCorrect: false },
-  ];
-}
-
-function emptyTfChoices(): DraftChoice[] {
-  return [
-    { text: "درست", isCorrect: true },
-    { text: "نادرست", isCorrect: false },
-  ];
-}
-
+/** Shared, CEFR-tagged questions reused by class quizzes. */
 export default function QuestionBankPage() {
+  const user = useAppSelector((s) => s.auth.user);
   const role = useAppSelector((s) => s.auth.role);
-  const canManage = hasStaffAccess(role) || role === "Teacher";
-  const [filterLevel, setFilterLevel] = useState("B1");
-  const [levelCode, setLevelCode] = useState("B1");
-  const [prompt, setPrompt] = useState("");
-  const [type, setType] = useState<0 | 1>(0);
-  const [choices, setChoices] = useState<DraftChoice[]>(() => emptyMcqChoices());
-  const [message, setMessage] = useState("");
+  const staff = role === "Director" || role === "Staff" || role === "Developer";
+  const { data, isLoading, error, refetch } = useApi<Array<QuestionBankItem & { usageCount?: number }>>("QuestionBank", { id: "bank-all" });
+  const { run, busy } = useAction();
+  const [level, setLevel] = useState("all");
+  const [q, setQ] = useState("");
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const [err, setErr] = useState("");
 
-  const { data, refetch, isLoading } = useGetData<QuestionBankItem[]>({
-    url: `QuestionBank?level=${encodeURIComponent(filterLevel)}`,
-    id: `bank-${filterLevel}`,
-    skip: !canManage,
-  });
-  const [cud, { isLoading: saving }] = useCUDDataMutation();
-  const items = Array.isArray(data?.data) ? data.data : [];
+  const items = data ?? [];
+  const counts = useMemo(() => items.reduce<Record<string, number>>((m, i) => ({ ...m, [i.levelCode]: (m[i.levelCode] ?? 0) + 1 }), {}), [items]);
+  const levels = CEFR_LEVELS.filter((l) => counts[l]);
+  const rows = items.filter((i) => (level === "all" || i.levelCode === level) && (!q.trim() || i.prompt.toLowerCase().includes(q.trim().toLowerCase())));
 
-  function setTypeAndChoices(next: 0 | 1) {
-    setType(next);
-    setChoices(next === 1 ? emptyTfChoices() : emptyMcqChoices());
-  }
-
-  async function onCreate(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault();
-    setMessage("");
-    if (!prompt.trim()) {
-      setMessage("متن پرسش را وارد کنید.");
-      return;
+    if (!edit) return;
+    const message = questionError(edit.q);
+    if (message) return setErr(message);
+    const body = { ...questionBody(edit.q), levelCode: edit.level };
+    const r = edit.id ? await run(`QuestionBank/${edit.id}`, "PUT", body, "سؤال به‌روز شد") : await run("QuestionBank", "POST", body, "سؤال به بانک اضافه شد");
+    if (r.ok) {
+      setEdit(null);
+      setErr("");
+      void refetch();
     }
-    if (choices.filter((c) => c.text.trim()).length < 2) {
-      setMessage("هر پرسش حداقل دو گزینه نیاز دارد.");
-      return;
+  }
+  async function remove() {
+    if (!edit?.id || !window.confirm("این سؤال از بانک حذف شود؟ آزمون‌هایی که قبلاً از آن استفاده کرده‌اند تغییری نمی‌کنند.")) return;
+    const r = await run(`QuestionBank/${edit.id}`, "DELETE", undefined, "سؤال حذف شد");
+    if (r.ok) {
+      setEdit(null);
+      void refetch();
     }
-    const result = await cud({
-      url: "QuestionBank",
-      method: "POST",
-      body: {
-        prompt: prompt.trim(),
-        type,
-        levelCode,
-        choices: choices
-          .filter((c) => c.text.trim())
-          .map((c, i) => ({
-            text: c.text.trim(),
-            isCorrect: c.isCorrect,
-            sortOrder: i,
-          })),
-      },
+  }
+  const open = (i: QuestionBankItem) =>
+    setEdit({
+      id: i.id,
+      level: i.levelCode,
+      q: { type: isTrueFalseType(i.type) ? 1 : 0, prompt: i.prompt, choices: i.choices.map((c) => ({ text: c.text, isCorrect: c.isCorrect })) },
     });
-    if ("data" in result && result.data?.isSuccess) {
-      setPrompt("");
-      setChoices(type === 1 ? emptyTfChoices() : emptyMcqChoices());
-      await refetch();
-    } else {
-      const err = "data" in result ? result.data?.error : null;
-      setMessage(err || "ثبت در بانک ناموفق بود.");
-    }
-  }
-
-  if (!canManage) {
-    return (
-      <DashboardLayout title="بانک سؤال">
-        <p className="text-sm text-[var(--color-ink-muted)]">
-          فقط معلم و Staff به بانک سؤال دسترسی دارند.
-        </p>
-      </DashboardLayout>
-    );
-  }
+  const canEdit = (i: QuestionBankItem) => staff || Number(user?.id) === i.createdByUserId;
 
   return (
-    <DashboardLayout title="بانک سؤال سطح‌دار">
-      <p className="mb-4 text-sm text-[var(--color-ink-muted)]">
-        سؤال‌ها با سطح CEFR ذخیره می‌شوند و می‌توان همان سؤال را در آزمون چند کلاس
-        استفاده کرد.
-      </p>
-      {message ? (
-        <p className="mb-4 text-sm text-[var(--color-navy)]">{message}</p>
-      ) : null}
-
-      <form
-        onSubmit={onCreate}
-        className="mb-6 space-y-3 rounded-2xl border border-[var(--color-border)] bg-white p-4"
-      >
-        <h2 className="font-semibold text-[var(--color-ink)]">سؤال جدید</h2>
-        <CefrLevelSelect value={levelCode} onChange={setLevelCode} required />
-        <label className="text-sm">
-          نوع
-          <select
-            className="mt-1 w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-            value={type}
-            onChange={(e) => setTypeAndChoices(Number(e.target.value) as 0 | 1)}
-          >
-            <option value={0}>چندگزینه‌ای</option>
-            <option value={1}>درست/نادرست</option>
-          </select>
-        </label>
-        <label className="text-sm">
-          متن پرسش
-          <input
-            className="mt-1 w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-          />
-        </label>
-        <div className="space-y-2">
-          {choices.map((c, ci) => (
-            <label key={ci} className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="bank-correct"
-                checked={c.isCorrect}
-                onChange={() =>
-                  setChoices((prev) =>
-                    prev.map((ch, idx) => ({ ...ch, isCorrect: idx === ci })),
-                  )
-                }
-              />
-              {type === 1 ? (
-                <span>{c.text}</span>
-              ) : (
-                <input
-                  className="w-full rounded-lg border border-[var(--color-border)] px-3 py-1"
-                  placeholder={`گزینه ${ci + 1}`}
-                  value={c.text}
-                  onChange={(e) =>
-                    setChoices((prev) =>
-                      prev.map((ch, idx) =>
-                        idx === ci ? { ...ch, text: e.target.value } : ch,
-                      ),
-                    )
-                  }
-                />
-              )}
-              <span className="text-[var(--color-ink-muted)]">درست</span>
-            </label>
-          ))}
-        </div>
-        <Button type="submit" disabled={saving}>
-          افزودن به بانک
-        </Button>
-      </form>
-
-      <div className="mb-3 max-w-xs">
-        <CefrLevelSelect value={filterLevel} onChange={setFilterLevel} required />
-      </div>
+    <DashShell title="بانک سؤال">
+      <PageHead
+        title="بانک سؤال"
+        sub="سؤال‌های مشترک آموزشگاه برای آزمون‌های کلاس"
+        actions={
+          <button type="button" className="btn pri" onClick={() => { setErr(""); setEdit({ level: level === "all" ? "B1" : level, q: emptyMcq() }); }}>
+            <Icon name="plus" size="s" />
+            سؤال تازه
+          </button>
+        }
+      />
       {isLoading ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">در حال بارگذاری…</p>
-      ) : items.length === 0 ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">
-          برای این سطح سؤالی در بانک نیست.
-        </p>
+        <LoadingCards n={3} h={110} />
+      ) : error ? (
+        <ErrorNote onRetry={() => void refetch()} />
       ) : (
-        <ul className="space-y-2">
-          {items.map((item) => (
-            <li
-              key={item.id}
-              className="rounded-xl border border-[var(--color-border)] bg-white p-4 text-sm"
-            >
-              <p className="font-medium text-[var(--color-ink)]">{item.prompt}</p>
-              <p className="mt-1 text-[var(--color-ink-muted)]">
-                {item.levelCode} ·{" "}
-                {isTrueFalseType(item.type as QuizQuestionType)
-                  ? "درست/نادرست"
-                  : "چندگزینه‌ای"}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="toolbar">
+            <SearchBox value={q} onChange={setQ} placeholder="جستجو در صورت سؤال" className="search" />
+            <Chips<string> items={[{ value: "all", label: "همه", count: items.length }, ...levels.map((l) => ({ value: l, label: l, count: counts[l] }))]} value={level} onChange={setLevel} scroll label="سطح" />
+          </div>
+          {rows.length === 0 ? (
+            <Empty icon="layers" title={items.length ? "سؤالی با این فیلتر نیست" : "بانک سؤال خالی است"} text="سؤال‌های چندگزینه‌ای و درست/نادرست را با سطح CEFR ذخیره کنید تا در آزمون‌های همه کلاس‌ها استفاده شوند." />
+          ) : (
+            <div className="col gap-s">
+              {rows.map((i) => (
+                <div key={i.id} className="card s row top gap-m wrap-r">
+                  <div className="col gap-s grow" style={{ minWidth: 240 }}>
+                    <span className="row gap-s">
+                      <Lvl level={i.levelCode} />
+                      <span className="xs mut">
+                        {isTrueFalseType(i.type) ? "درست / نادرست" : "چندگزینه‌ای"} · {i.usageCount ? `در ${fa(i.usageCount)} آزمون` : "هنوز استفاده نشده"}
+                      </span>
+                    </span>
+                    <p className={cx(isLatin(i.prompt) && "lat ltr")} style={{ textAlign: isLatin(i.prompt) ? "left" : "start" }}>
+                      {i.prompt}
+                    </p>
+                    <div className="row wrap-r gap-xs">
+                      {i.choices.map((c) => (
+                        <span key={c.id} className={cx("pill", c.isCorrect ? "ok" : "out")}>
+                          {c.isCorrect ? <Icon name="check" size="s" /> : null}
+                          <span className={cx(isLatin(c.text) && "lat")}>{c.text}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  {canEdit(i) ? (
+                    <button type="button" className="btn ghost sm" onClick={() => { setErr(""); open(i); }}>
+                      <Icon name="edit" size="s" />
+                      ویرایش
+                    </button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
-    </DashboardLayout>
+
+      <Drawer
+        open={edit !== null}
+        onClose={() => setEdit(null)}
+        title={edit?.id ? "ویرایش سؤال" : "سؤال تازه"}
+        footer={
+          <>
+            {edit?.id ? (
+              <button type="button" className="btn bad-o" disabled={busy} onClick={() => void remove()}>
+                حذف
+              </button>
+            ) : null}
+            <button type="submit" form="bank-form" className="btn pri grow" disabled={busy}>
+              ذخیره
+            </button>
+          </>
+        }
+      >
+        {edit ? (
+          <form id="bank-form" className="col gap-m" onSubmit={(e) => void save(e)}>
+            <Field label="سطح">
+              <select className="inp" value={edit.level} onChange={(e) => setEdit({ ...edit, level: e.target.value })}>
+                {CEFR_LEVELS.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <QuestionEditor value={edit.q} onChange={(qq) => setEdit({ ...edit, q: qq })} />
+            {err ? <span className="errmsg">{err}</span> : null}
+            {edit.id ? <p className="xs mut">آزمون‌هایی که قبلاً این سؤال را برداشته‌اند نسخهٔ خودشان را نگه می‌دارند.</p> : null}
+          </form>
+        ) : null}
+      </Drawer>
+    </DashShell>
   );
 }

@@ -39,7 +39,16 @@ public class GetQuestionBankQueryHandler(IUnitOfWork db)
             .ThenBy(i => i.Id)
             .ToListAsync(cancellationToken);
 
-        return ServiceResult<List<QuestionBankItemDto>>.Ok(items.Select(QuestionBankMap.ToDto).ToList());
+        var ids = items.Select(i => i.Id).ToList();
+        var usage = await db.QuizQuestions.AsNoTracking()
+            .Where(q => q.BankItemId != null && ids.Contains(q.BankItemId.Value))
+            .GroupBy(q => q.BankItemId!.Value)
+            .Select(g => new { Id = g.Key, Quizzes = g.Select(q => q.QuizId).Distinct().Count() })
+            .ToDictionaryAsync(x => x.Id, x => x.Quizzes, cancellationToken);
+
+        return ServiceResult<List<QuestionBankItemDto>>.Ok(items
+            .Select(i => QuestionBankMap.ToDto(i) with { UsageCount = usage.GetValueOrDefault(i.Id) })
+            .ToList());
     }
 }
 

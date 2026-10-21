@@ -33,6 +33,26 @@ public class QuestionBankController(IMediator mediator) : ControllerBase
             choices,
             userId.Value), ct)).ToActionResult();
     }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, [FromBody] CreateQuestionBankItemRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        var choices = (request.Choices ?? [])
+            .Select(c => new CreateQuestionBankChoiceInput(c.Text ?? "", c.IsCorrect, c.SortOrder))
+            .ToList();
+        return (await mediator.Send(new UpdateQuestionBankItemCommand(
+            id, request.Prompt ?? "", request.Type, request.LevelCode ?? "", choices, userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new DeleteQuestionBankItemCommand(id, userId.Value), ct)).ToActionResult();
+    }
 }
 
 public record CreateQuestionBankChoiceRequest(string? Text, bool IsCorrect, int SortOrder);

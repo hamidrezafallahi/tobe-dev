@@ -51,6 +51,21 @@ public class QuestionBankItem : BaseEntity
         return choice;
     }
 
+    /// <summary>Edit the bank copy. Quizzes keep their own copies, so existing quizzes and scores do not change.</summary>
+    public void Update(string prompt, QuizQuestionType type, string levelCode, int? currentUserId = null)
+    {
+        if (string.IsNullOrWhiteSpace(prompt))
+            throw new DomainException("Question prompt is required.");
+        if (prompt.Trim().Length > PromptMaxLength)
+            throw new DomainException("Question prompt is too long.");
+        Prompt = prompt.Trim();
+        Type = type;
+        LevelCode = CefrLevels.Normalize(levelCode);
+        foreach (var c in Choices.Where(c => !c.IsDeleted))
+            c.Delete(currentUserId);
+        MarkUpdated(currentUserId);
+    }
+
     public void EnsureValidChoices()
     {
         var live = Choices.Where(c => !c.IsDeleted).ToList();

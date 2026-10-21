@@ -63,7 +63,10 @@ public record CourseClassDto(
     string? TermName,
     string? TermCode,
     int? CourseId = null,
-    string? CourseName = null);
+    string? CourseName = null,
+    int WaitlistCount = 0,
+    int PendingPaymentCount = 0,
+    DateTime? NextSessionAtUtc = null);
 
 public record MyClassDto(
     int Id,
@@ -578,7 +581,8 @@ public record QuestionBankItemDto(
     QuizQuestionType Type,
     string LevelCode,
     int CreatedByUserId,
-    List<QuestionBankChoiceDto> Choices);
+    List<QuestionBankChoiceDto> Choices,
+    int UsageCount = 0);
 
 public record GradebookWeightsDto(
     int AttendancePercent,
@@ -690,7 +694,8 @@ public record InvoiceDto(
     List<PaymentRecordDto> Payments,
     List<InvoiceDiscountChangeDto> DiscountChanges,
     List<CreditNoteDto> CreditNotes,
-    List<InvoiceVoidChangeDto> VoidChanges);
+    List<InvoiceVoidChangeDto> VoidChanges,
+    string? StudentPhone = null);
 
 public record PaymentRecordDto(
     int Id,
@@ -749,9 +754,19 @@ public record TermRevenueReportDto(
     decimal CreditNoteTotal,
     int CreditNoteCount,
     decimal NetTotal,
-    List<TermRevenueMethodBreakdownDto> ByMethod);
+    List<TermRevenueMethodBreakdownDto> ByMethod,
+    decimal InvoicedTotal = 0,
+    int InvoiceCount = 0,
+    decimal OutstandingTotal = 0,
+    decimal OverdueTotal = 0,
+    decimal DiscountTotal = 0,
+    int DiscountCount = 0,
+    List<TermRevenueCourseDto>? ByCourse = null);
 
 public record TermRevenueMethodBreakdownDto(string Method, decimal Amount, int Count);
+
+/// <summary>Per course for the term's (non-void) invoices: invoiced, collected and still outstanding.</summary>
+public record TermRevenueCourseDto(string CourseName, decimal Invoiced, decimal Collected, decimal Outstanding, int InvoiceCount);
 
 public record OverdueSweepResultDto(int MarkedCount);
 

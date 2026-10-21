@@ -1,369 +1,279 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { useState, type FormEvent } from "react";
 
-import Button from "@components/atoms/Button";
-import Input from "@components/atoms/Input";
-import CefrLevelSelect from "@components/molecules/CefrLevelSelect";
-import DashboardLayout from "@components/templates/DashboardLayout";
-import { useCUDDataMutation, useGetData } from "@services/apiService";
+import DashShell from "@components/shell/DashShell";
+import DataTable from "@components/ui/DataTable";
+import { Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, Pill, Switch } from "@components/ui/kit";
+import { Drawer } from "@components/ui/overlay";
+import { fa } from "@lib/fa";
+import { useAction, useApi } from "@lib/useApi";
+import { CEFR_LEVELS, type CoursePublicProfileAdmin } from "@models/index";
 
-type ProgramItem = {
-  id: number;
-  name: string;
-  code: string;
-  description?: string | null;
-  isActive: boolean;
-  courseCount: number;
-};
+type Program = { id: number; name: string; code: string; description?: string | null; isActive: boolean; courseCount: number };
+type Course = { id: number; programId: number; programName: string; programCode: string; name: string; levelCode: string; defaultCapacity: number; defaultSessionCount?: number | null; defaultDurationMinutes: number; syllabusSummary?: string | null; isActive: boolean };
+type ProgramForm = { id?: number; name: string; code: string; description: string; isActive: boolean };
+type CourseForm = { id?: number; programId: string; name: string; levelCode: string; capacity: string; sessions: string; minutes: string; syllabus: string; isActive: boolean };
 
-type CourseItem = {
-  id: number;
-  programId: number;
-  programName: string;
-  name: string;
-  levelCode: string;
-  defaultCapacity: number;
-  defaultDurationMinutes: number;
-  isActive: boolean;
-};
+/** Programs and their courses (level, default capacity, sessions, length) with public page status. */
+export default function ProgramsPage() {
+  const programs = useApi<Program[]>("Programs", { id: "programs" });
+  const courses = useApi<Course[]>("Courses", { id: "courses" });
+  const pages = useApi<CoursePublicProfileAdmin[]>("PublicCourses/admin", { id: "course-pages-admin" });
+  const { run, busy } = useAction();
+  const [pf, setPf] = useState<ProgramForm | null>(null);
+  const [cf, setCf] = useState<CourseForm | null>(null);
+  const pageOf = new Map((pages.data ?? []).map((p) => [p.courseId, p]));
 
-export default function DashboardProgramsPage() {
-  const { data: programsData, refetch: refetchPrograms, isLoading } = useGetData<
-    ProgramItem[]
-  >({ url: "Programs" });
-  const { data: coursesData, refetch: refetchCourses } = useGetData<CourseItem[]>(
-    { url: "Courses" }
-  );
-  const [cud, { isLoading: saving }] = useCUDDataMutation();
-  const programs = Array.isArray(programsData?.data) ? programsData.data : [];
-  const courses = Array.isArray(coursesData?.data) ? coursesData.data : [];
-
-  const [programName, setProgramName] = useState("");
-  const [programCode, setProgramCode] = useState("");
-  const [programDescription, setProgramDescription] = useState("");
-  const [courseProgramId, setCourseProgramId] = useState("");
-  const [courseName, setCourseName] = useState("");
-  const [levelCode, setLevelCode] = useState("B1");
-  const [capacity, setCapacity] = useState("10");
-  const [message, setMessage] = useState("");
-  const [editingProgramId, setEditingProgramId] = useState<number | null>(null);
-  const [editingCourseId, setEditingCourseId] = useState<number | null>(null);
-  const [editingProgramActive, setEditingProgramActive] = useState(true);
-  const [editingCourseActive, setEditingCourseActive] = useState(true);
-
-  const defaultProgramId = String(programs[0]?.id ?? "");
-  const selectedProgramId = courseProgramId || defaultProgramId;
-
-  async function onCreateProgram(e: FormEvent) {
+  const refresh = () => {
+    void programs.refetch();
+    void courses.refetch();
+  };
+  async function saveProgram(e: FormEvent) {
     e.preventDefault();
-    setMessage("");
-    const result = await cud({
-      url: "Programs",
-      method: editingProgramId == null ? "POST" : "PUT",
-      body: {
-        name: programName,
-        code: programCode,
-        description: programDescription || null,
-        ...(editingProgramId == null ? {} : { isActive: editingProgramActive }),
-      },
-      ...(editingProgramId == null ? {} : { id: editingProgramId }),
-    });
-    if ("data" in result && result.data?.isSuccess) {
-      setProgramName("");
-      setProgramCode("");
-      setProgramDescription("");
-      setEditingProgramId(null);
-      setMessage("برنامه ذخیره شد");
-      refetchPrograms();
-    } else {
-      const err = "data" in result ? result.data?.error : "ذخیره ناموفق بود";
-      setMessage(err || "ذخیره ناموفق بود");
+    if (!pf) return;
+    const body = { name: pf.name.trim(), code: pf.code.trim(), description: pf.description.trim() || null, ...(pf.id ? { isActive: pf.isActive } : {}) };
+    const r = pf.id ? await run(`Programs/${pf.id}`, "PUT", body, "برنامه به‌روز شد") : await run("Programs", "POST", body, "برنامه ساخته شد");
+    if (r.ok) {
+      setPf(null);
+      refresh();
     }
   }
-
-  async function onCreateCourse(e: FormEvent) {
+  async function saveCourse(e: FormEvent) {
     e.preventDefault();
-    setMessage("");
-    if (!selectedProgramId) {
-      setMessage("ابتدا یک برنامه بسازید");
-      return;
-    }
-    const result = await cud({
-      url: "Courses",
-      method: editingCourseId == null ? "POST" : "PUT",
-      body: {
-        programId: Number(selectedProgramId),
-        name: courseName,
-        levelCode,
-        defaultCapacity: Number(capacity) || 10,
-        defaultDurationMinutes: 90,
-        ...(editingCourseId == null ? {} : { isActive: editingCourseActive }),
-      },
-      id: editingCourseId ?? "All",
-    });
-    if ("data" in result && result.data?.isSuccess) {
-      setCourseName("");
-      setEditingCourseId(null);
-      setMessage("دوره ذخیره شد");
-      refetchPrograms();
-      refetchCourses();
-    } else {
-      const err = "data" in result ? result.data?.error : "ذخیره ناموفق بود";
-      setMessage(err || "ذخیره ناموفق بود");
+    if (!cf) return;
+    const base = {
+      name: cf.name.trim(),
+      levelCode: cf.levelCode,
+      defaultCapacity: Number(cf.capacity) || 10,
+      defaultSessionCount: cf.sessions ? Number(cf.sessions) : null,
+      defaultDurationMinutes: Number(cf.minutes) || 90,
+      syllabusSummary: cf.syllabus.trim() || null,
+    };
+    const r = cf.id ? await run(`Courses/${cf.id}`, "PUT", { ...base, isActive: cf.isActive }, "دوره به‌روز شد") : await run("Courses", "POST", { ...base, programId: Number(cf.programId) }, "دوره ساخته شد");
+    if (r.ok) {
+      setCf(null);
+      refresh();
     }
   }
-
-  function editProgram(program: ProgramItem) {
-    setEditingProgramId(program.id);
-    setProgramName(program.name);
-    setProgramCode(program.code);
-    setProgramDescription(program.description ?? "");
-    setEditingProgramActive(program.isActive);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  async function removeProgram() {
+    if (!pf?.id || !window.confirm(`برنامهٔ «${pf.name}» حذف شود؟ فقط برنامهٔ بدون دوره حذف می‌شود.`)) return;
+    const r = await run(`Programs/${pf.id}`, "DELETE", undefined, "برنامه حذف شد");
+    if (r.ok) {
+      setPf(null);
+      refresh();
+    }
   }
-
-  function editCourse(course: CourseItem) {
-    setEditingCourseId(course.id);
-    setCourseProgramId(String(course.programId));
-    setCourseName(course.name);
-    setLevelCode(course.levelCode);
-    setCapacity(String(course.defaultCapacity));
-    setEditingCourseActive(course.isActive);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  async function deleteProgram(id: number) {
-    if (!window.confirm("این برنامه حذف شود؟")) return;
-    try {
-      const result = await cud({ url: `Programs/${id}`, method: "DELETE", id: "All" }).unwrap();
-      if (result.isSuccess) {
-        setMessage("برنامه حذف شد");
-        await refetchPrograms();
-      } else setMessage(result.error || "حذف برنامه ناموفق بود");
-    } catch {
-      setMessage("حذف برنامه ناموفق بود؛ ابتدا دوره‌های آن را حذف کنید.");
+  async function removeCourse() {
+    if (!cf?.id || !window.confirm(`دورهٔ «${cf.name}» حذف شود؟ دوره‌ای که کلاس دارد حذف نمی‌شود؛ آن را غیرفعال کنید.`)) return;
+    const r = await run(`Courses/${cf.id}`, "DELETE", undefined, "دوره حذف شد");
+    if (r.ok) {
+      setCf(null);
+      refresh();
     }
   }
 
-  async function deleteCourse(id: number) {
-    if (!window.confirm("این دوره حذف شود؟")) return;
-    try {
-      const result = await cud({ url: `Courses/${id}`, method: "DELETE", id: "All" }).unwrap();
-      if (result.isSuccess) {
-        setMessage("دوره حذف شد");
-        await refetchCourses();
-        await refetchPrograms();
-      } else setMessage(result.error || "حذف دوره ناموفق بود");
-    } catch {
-      setMessage("حذف دوره ناموفق بود؛ این دوره احتمالاً کلاس دارد.");
-    }
-  }
+  const list = programs.data ?? [];
+  const blankCourse = (programId?: number): CourseForm => ({ programId: String(programId ?? list[0]?.id ?? ""), name: "", levelCode: "B1", capacity: "10", sessions: "24", minutes: "90", syllabus: "", isActive: true });
 
   return (
-    <DashboardLayout title="کاتالوگ برنامه و دوره">
-      <form
-        onSubmit={onCreateProgram}
-        className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        <Input
-          label="نام برنامه"
-          value={programName}
-          onChange={(e) => setProgramName(e.target.value)}
-          placeholder="مثلاً General English"
-          required
-        />
-        <Input
-          label="کد"
-          value={programCode}
-          onChange={(e) => setProgramCode(e.target.value)}
-          placeholder="مثلاً GE"
-          required
-        />
-        <Input
-          label="توضیح (اختیاری)"
-          value={programDescription}
-          onChange={(e) => setProgramDescription(e.target.value)}
-        />
-        <div className="flex items-end">
-          <Button type="submit" className="w-full" disabled={saving}>
-            {editingProgramId == null ? "ایجاد برنامه" : "ذخیره برنامه"}
-          </Button>
-          {editingProgramId != null ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={() => {
-                setEditingProgramId(null);
-                setProgramName("");
-                setProgramCode("");
-                setProgramDescription("");
-              }}
-            >
-              انصراف
-            </Button>
-          ) : null}
-        </div>
-      </form>
-
-      <form
-        onSubmit={onCreateCourse}
-        className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
-      >
-        <label className="flex w-full flex-col gap-1.5 text-sm">
-          <span className="font-medium text-[var(--color-ink)]">برنامه</span>
-          <select
-            className="w-full rounded-lg border border-[var(--color-border)] bg-white px-3 py-2"
-            value={selectedProgramId}
-            onChange={(e) => setCourseProgramId(e.target.value)}
-            required
-          >
-            {programs.length === 0 ? (
-              <option value="">برنامه‌ای نیست</option>
-            ) : (
-              programs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.code})
-                </option>
-              ))
-            )}
-          </select>
-        </label>
-        <Input
-          label="نام دوره"
-          value={courseName}
-          onChange={(e) => setCourseName(e.target.value)}
-          placeholder="مثلاً General English B1"
-          required
-        />
-        <CefrLevelSelect value={levelCode} onChange={setLevelCode} required />
-        <Input
-          label="ظرفیت پیش‌فرض"
-          type="number"
-          min={1}
-          max={10}
-          value={capacity}
-          onChange={(e) => setCapacity(e.target.value)}
-          required
-        />
-        <div className="flex items-end">
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={saving || !selectedProgramId}
-          >
-            {editingCourseId == null ? "ایجاد دوره" : "ذخیره دوره"}
-          </Button>
-          {editingCourseId != null ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={() => {
-                setEditingCourseId(null);
-                setCourseName("");
-              }}
-            >
-              انصراف
-            </Button>
-          ) : null}
-        </div>
-      </form>
-
-      {message ? (
-        <p className="mb-3 text-sm text-[var(--color-ink-muted)]">{message}</p>
-      ) : null}
-
-      {isLoading ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">در حال بارگذاری…</p>
-      ) : programs.length === 0 ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">
-          هنوز برنامه‌ای در کاتالوگ نیست.
-        </p>
+    <DashShell title="کاتالوگ">
+      <PageHead
+        title="کاتالوگ دوره‌ها"
+        sub="برنامه‌ها و دوره‌های زیرمجموعه؛ کلاس‌ها از روی دوره ساخته می‌شوند."
+        actions={
+          <>
+            <button type="button" className="btn sec" onClick={() => setPf({ name: "", code: "", description: "", isActive: true })}>
+              <Icon name="plus" size="s" />
+              برنامهٔ تازه
+            </button>
+            <button type="button" className="btn pri" disabled={!list.length} onClick={() => setCf(blankCourse())}>
+              <Icon name="plus" size="s" />
+              دورهٔ تازه
+            </button>
+          </>
+        }
+      />
+      {programs.isLoading || courses.isLoading ? (
+        <LoadingCards n={3} />
+      ) : programs.error ? (
+        <ErrorNote onRetry={refresh} />
+      ) : list.length === 0 ? (
+        <Empty icon="layers" title="هنوز برنامه‌ای نساخته‌اید" text="مثلاً «انگلیسی عمومی» یا «آمادگی آیلتس»؛ سپس دوره‌های هر سطح را داخلش بسازید." />
       ) : (
-        <div className="space-y-4">
-          {programs.map((program) => {
-            const programCourses = courses.filter(
-              (c) => c.programId === program.id
-            );
-            return (
-              <div
-                key={program.id}
-                className="rounded-xl border border-[var(--color-border)] bg-white p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-medium">
-                    {program.name}{" "}
-                    <span className="text-sm font-normal text-[var(--color-ink-muted)]">
-                      ({program.code})
-                      {program.isActive ? "" : " — غیرفعال"}
-                    </span>
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={() => editProgram(program)}>
-                      ویرایش برنامه
-                    </Button>
-                    <Button size="sm" variant="danger" onClick={() => void deleteProgram(program.id)}>
-                      حذف برنامه
-                    </Button>
-                  </div>
-                </div>
-                {program.description ? (
-                  <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
-                    {program.description}
-                  </p>
-                ) : null}
-                {programCourses.length === 0 ? (
-                  <p className="mt-3 text-sm text-[var(--color-ink-muted)]">
-                    هنوز دوره‌ای در این برنامه نیست.
-                  </p>
-                ) : (
-                  <ul className="mt-3 space-y-2">
-                    {programCourses.map((course) => (
-                      <li
-                        key={course.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--color-surface)] px-3 py-2"
-                      >
-                        <span className="text-sm">
-                          {course.name} · {course.levelCode} · ظرفیت{" "}
-                          {course.defaultCapacity}
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                          {course.isActive ? (
-                            <>
-                            <Link href={`/dashboard/fees?courseId=${course.id}`}>
-                              <Button size="sm" variant="outline">
-                                شهریه
-                              </Button>
-                            </Link>
-                            <Link href={`/dashboard/classes?courseId=${course.id}`}>
-                              <Button size="sm" variant="outline">
-                                ساخت کلاس از این دوره
-                              </Button>
-                            </Link>
-                            </>
-                          ) : null}
-                          <Button size="sm" variant="outline" onClick={() => editCourse(course)}>
-                            ویرایش دوره
-                          </Button>
-                          <Button size="sm" variant="danger" onClick={() => void deleteCourse(course.id)}>
-                            حذف دوره
-                          </Button>
-                          {!course.isActive ? (
-                            <span className="self-center text-xs text-[var(--color-ink-muted)]">غیرفعال</span>
-                          ) : null}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+        list.map((p) => {
+          const rows = (courses.data ?? []).filter((c) => c.programId === p.id).sort((a, b) => a.levelCode.localeCompare(b.levelCode));
+          return (
+            <section key={p.id} className="col gap-s">
+              <div className="row gap-s wrap-r">
+                <b className="h3">{p.name}</b>
+                <span className="xs mut ltr">{p.code}</span>
+                {p.isActive ? null : <Pill tone="out">غیرفعال</Pill>}
+                <button type="button" className="btn ghost xs" onClick={() => setPf({ id: p.id, name: p.name, code: p.code, description: p.description ?? "", isActive: p.isActive })}>
+                  ویرایش
+                </button>
+                <span className="ms-auto xs mut">{fa(rows.length)} دوره</span>
+                <button type="button" className="btn ghost xs" onClick={() => setCf(blankCourse(p.id))}>
+                  <Icon name="plus" size="s" />
+                  دوره
+                </button>
               </div>
-            );
-          })}
-        </div>
+              <DataTable
+                rows={rows}
+                rowKey={(c) => c.id}
+                empty={<div className="card s sm mut">هنوز دوره‌ای در این برنامه نیست.</div>}
+                columns={[
+                  {
+                    header: "دوره",
+                    cell: (c) => (
+                      <span className="col" style={{ gap: 0 }}>
+                        <b className="sm">{c.name}</b>
+                        {c.isActive ? null : <span className="xs mut">غیرفعال</span>}
+                      </span>
+                    ),
+                  },
+                  { header: "سطح", cell: (c) => <Lvl level={c.levelCode} /> },
+                  { header: "ظرفیت پیش‌فرض", end: true, cell: (c) => <span className="num">{fa(c.defaultCapacity)}</span> },
+                  { header: "جلسات", end: true, cell: (c) => <span className="num">{c.defaultSessionCount ? fa(c.defaultSessionCount) : "—"}</span> },
+                  { header: "مدت", end: true, cell: (c) => <span className="num">{fa(c.defaultDurationMinutes)} دقیقه</span> },
+                  {
+                    header: "صفحهٔ عمومی",
+                    cell: (c) => {
+                      const pg = pageOf.get(c.id);
+                      return pg?.isPublished ? <Pill tone="ok">منتشرشده</Pill> : pg?.hasProfile ? <Pill>پیش‌نویس</Pill> : <Pill tone="out">ندارد</Pill>;
+                    },
+                  },
+                  {
+                    header: "",
+                    end: true,
+                    cell: (c) => (
+                      <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                        <Link className="btn ghost xs" href={`/dashboard/course-pages?course=${c.id}`}>
+                          صفحه
+                        </Link>
+                        <button
+                          type="button"
+                          className="btn ghost xs"
+                          onClick={() => setCf({ id: c.id, programId: String(c.programId), name: c.name, levelCode: c.levelCode, capacity: String(c.defaultCapacity), sessions: c.defaultSessionCount ? String(c.defaultSessionCount) : "", minutes: String(c.defaultDurationMinutes), syllabus: c.syllabusSummary ?? "", isActive: c.isActive })}
+                        >
+                          ویرایش
+                        </button>
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            </section>
+          );
+        })
       )}
-    </DashboardLayout>
+
+      <Drawer
+        open={pf !== null}
+        onClose={() => setPf(null)}
+        title={pf?.id ? "ویرایش برنامه" : "برنامهٔ تازه"}
+        footer={
+          <>
+            {pf?.id ? (
+              <button type="button" className="btn bad-o" disabled={busy} onClick={() => void removeProgram()}>
+                حذف
+              </button>
+            ) : null}
+            <button type="submit" form="program-form" className="btn pri grow" disabled={busy}>
+              ذخیره
+            </button>
+          </>
+        }
+      >
+        {pf ? (
+          <form id="program-form" className="col gap-m" onSubmit={(e) => void saveProgram(e)}>
+            <div className="fgrid">
+              <Field label="نام">
+                <input className="inp" value={pf.name} onChange={(e) => setPf({ ...pf, name: e.target.value })} maxLength={150} required />
+              </Field>
+              <Field label="کد">
+                <input className="inp ltr" value={pf.code} onChange={(e) => setPf({ ...pf, code: e.target.value.toUpperCase() })} placeholder="EN-GEN" maxLength={30} required />
+              </Field>
+            </div>
+            <Field label="توضیح" optional>
+              <textarea className="inp" rows={3} value={pf.description} onChange={(e) => setPf({ ...pf, description: e.target.value })} maxLength={1000} />
+            </Field>
+            {pf.id ? (
+              <div className="row between sm m6">
+                <span>فعال</span>
+                <Switch on={pf.isActive} onChange={(v) => setPf({ ...pf, isActive: v })} label="فعال بودن برنامه" />
+              </div>
+            ) : null}
+          </form>
+        ) : null}
+      </Drawer>
+
+      <Drawer
+        open={cf !== null}
+        onClose={() => setCf(null)}
+        title={cf?.id ? "ویرایش دوره" : "دورهٔ تازه"}
+        footer={
+          <>
+            {cf?.id ? (
+              <button type="button" className="btn bad-o" disabled={busy} onClick={() => void removeCourse()}>
+                حذف
+              </button>
+            ) : null}
+            <button type="submit" form="course-form" className="btn pri grow" disabled={busy}>
+              ذخیره
+            </button>
+          </>
+        }
+      >
+        {cf ? (
+          <form id="course-form" className="col gap-m" onSubmit={(e) => void saveCourse(e)}>
+            {!cf.id ? (
+              <Field label="برنامه">
+                <select className="inp" value={cf.programId} onChange={(e) => setCf({ ...cf, programId: e.target.value })} required>
+                  {list.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : null}
+            <Field label="نام دوره">
+              <input className="inp" value={cf.name} onChange={(e) => setCf({ ...cf, name: e.target.value })} placeholder="انگلیسی عمومی ۳" maxLength={150} required />
+            </Field>
+            <div className="fgrid">
+              <Field label="سطح">
+                <select className="inp" value={cf.levelCode} onChange={(e) => setCf({ ...cf, levelCode: e.target.value })}>
+                  {CEFR_LEVELS.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="ظرفیت پیش‌فرض" hint="۱ تا ۱۰">
+                <input className="inp num" type="number" min={1} max={10} value={cf.capacity} onChange={(e) => setCf({ ...cf, capacity: e.target.value })} required />
+              </Field>
+              <Field label="تعداد جلسات" optional>
+                <input className="inp num" type="number" min={1} max={200} value={cf.sessions} onChange={(e) => setCf({ ...cf, sessions: e.target.value })} />
+              </Field>
+              <Field label="مدت هر جلسه (دقیقه)" hint="۱۵ تا ۲۴۰">
+                <input className="inp num" type="number" min={15} max={240} step={5} value={cf.minutes} onChange={(e) => setCf({ ...cf, minutes: e.target.value })} required />
+              </Field>
+            </div>
+            <Field label="خلاصهٔ سرفصل" optional>
+              <textarea className="inp" rows={4} value={cf.syllabus} onChange={(e) => setCf({ ...cf, syllabus: e.target.value })} maxLength={4000} />
+            </Field>
+            {cf.id ? (
+              <div className="row between sm m6">
+                <span>فعال (در ساخت کلاس قابل انتخاب)</span>
+                <Switch on={cf.isActive} onChange={(v) => setCf({ ...cf, isActive: v })} label="فعال بودن دوره" />
+              </div>
+            ) : null}
+          </form>
+        ) : null}
+      </Drawer>
+    </DashShell>
   );
 }
