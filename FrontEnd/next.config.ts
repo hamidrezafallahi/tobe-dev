@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 
+// Redeploy trigger 2026-10-24: comment only, no behaviour change.
 const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,

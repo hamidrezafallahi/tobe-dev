@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
+// Redeploy trigger 2026-10-24: comment only, no behaviour change.
 namespace Api;
 
 public class Program
