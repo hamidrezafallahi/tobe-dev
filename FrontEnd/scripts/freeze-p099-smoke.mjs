@@ -13,8 +13,11 @@ const users = readFileSync(join(root, "app/dashboard/users/page.tsx"), "utf8");
 
 assert.doesNotMatch(users, /sampleUsers/);
 assert.match(users, /password/);
-assert.match(users, /body:\s*\{\s*fullName,\s*email,\s*password,\s*role\s*\}/);
-assert.match(users, /minLength=\{8\}/);
-assert.match(users, /setMessage/);
+// Create sends the initial password with the account fields.
+assert.match(users, /run\("Users", "POST", \{[^}]*email:[^}]*password: form\.password,[^}]*role: form\.role/);
+assert.match(users, /minLength=\{[^}]*8\}/);
+assert.match(users, /required=\{!form\.id\}/);
+// Success and failure are reported to staff (useAction toasts).
+assert.match(users, /"کاربر ساخته شد"/);
 
 console.log("P099_FREEZE_UI_OK");

@@ -1,167 +1,240 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
-import Badge from "@components/atoms/Badge";
-import Button from "@components/atoms/Button";
-import RatingStars from "@components/atoms/RatingStars";
-import DashboardLayout from "@components/templates/DashboardLayout";
-import { formatJalaliDateTime } from "@lib/jalali";
-import { apiErrorOf } from "@lib/publicSite";
+import DashShell from "@components/shell/DashShell";
+import { Av, Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Stars, StatusPill, Tabs, type Tone } from "@components/ui/kit";
+import { agoFa, dayDateFa, fa, fullDateFa, timeFa, toLatinDigits } from "@lib/fa";
+import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import type { ReviewAdmin, ReviewStatus } from "@models/index";
-import { useCUDDataMutation, useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
-const statusLabel: Record<ReviewStatus, string> = {
-  Pending: "در انتظار تأیید",
-  Approved: "تأیید شده",
-  Rejected: "رد شده",
-};
+type TabKey = ReviewStatus | "all";
+type Target = "all" | "Teacher" | "Institute";
+type Act = "approve" | "reject";
 
-const statusTone: Record<ReviewStatus, "amber" | "teal" | "danger"> = {
-  Pending: "amber",
-  Approved: "teal",
-  Rejected: "danger",
+/** Backend clamps `take` to 500; each status list is fetched separately so the tabs can show counts. */
+const TAKE = 500;
+const STATUSES: ReviewStatus[] = ["Pending", "Approved", "Rejected"];
+const STATUS_TONE: Record<string, [string, Tone]> = {
+  Pending: ["در انتظار", "warn"],
+  Approved: ["تأییدشده", "ok"],
+  Rejected: ["ردشده", "bad"],
 };
+const ORDER: Record<ReviewStatus, number> = { Pending: 0, Approved: 1, Rejected: 2 };
 
-export default function ReviewsDashboardPage() {
+/** Search key: Latin digits, Persian ی/ک, ZWNJ as space, lower case. */
+const norm = (s: string | null | undefined) =>
+  toLatinDigits(s ?? "")
+    .replace(/ي/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/‌/g, " ")
+    .toLowerCase();
+
+/** Moderation queue: reviews of the institute and of teachers go public only after approval. */
+export default function ReviewsPage() {
   const role = useAppSelector((s) => s.auth.role);
-  const allowed = hasStaffAccess(role);
-  const [status, setStatus] = useState<"" | ReviewStatus>("Pending");
+  const staff = hasStaffAccess(role);
+  const pending = useApi<ReviewAdmin[]>(staff ? `Reviews/admin?status=Pending&take=${TAKE}` : null, { id: "reviews-admin-Pending" });
+  const approved = useApi<ReviewAdmin[]>(staff ? `Reviews/admin?status=Approved&take=${TAKE}` : null, { id: "reviews-admin-Approved" });
+  const rejected = useApi<ReviewAdmin[]>(staff ? `Reviews/admin?status=Rejected&take=${TAKE}` : null, { id: "reviews-admin-Rejected" });
+  // Same query (url + id) as the sidebar badge in DashShell, so refetching it keeps the badge in sync.
+  const badge = useApi<ReviewAdmin[]>(staff ? "Reviews/admin?status=Pending&take=50" : null, { id: "shell-reviews" });
+  const { run } = useAction();
+  const [tab, setTab] = useState<TabKey>("Pending");
+  const [target, setTarget] = useState<Target>("all");
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState<{ id: number; act: Act } | null>(null);
 
-  const { data, isLoading, isError, refetch, isFetching } = useGetData<ReviewAdmin[]>({
-    url: status ? `Reviews/admin?status=${status}` : "Reviews/admin",
-    id: "reviews-admin",
-    skip: !allowed,
-  });
-  const items = data?.isSuccess && Array.isArray(data.data) ? data.data : [];
+  const lists = useMemo<Record<ReviewStatus, ReviewAdmin[]>>(
+    () => ({ Pending: pending.data ?? [], Approved: approved.data ?? [], Rejected: rejected.data ?? [] }),
+    [pending.data, approved.data, rejected.data]
+  );
+  const sources = tab === "all" ? [pending, approved, rejected] : [{ Pending: pending, Approved: approved, Rejected: rejected }[tab]];
+  const isLoading = sources.some((s) => s.isLoading);
+  const error = sources.find((s) => s.error)?.error ?? null;
+  const fetching = pending.isFetching || approved.isFetching || rejected.isFetching;
 
-  if (!allowed) {
-    return (
-      <DashboardLayout title="نظرات">
-        <p className="text-sm text-[var(--color-danger)]">این صفحه فقط برای مدیر و کارمندان مؤسسه است.</p>
-      </DashboardLayout>
+  const inTab = useMemo(
+    () =>
+      tab === "all"
+        ? [...lists.Pending, ...lists.Approved, ...lists.Rejected].sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.createdAt.localeCompare(a.createdAt))
+        : lists[tab],
+    [lists, tab]
+  );
+  const term = norm(q.trim());
+  const rows = inTab
+    .filter((r) => target === "all" || r.targetType === target)
+    .filter(
+      (r) =>
+        !term ||
+        norm(r.authorFullName).includes(term) ||
+        norm(r.authorDisplayName).includes(term) ||
+        norm(r.teacherName).includes(term) ||
+        norm(r.comment).includes(term)
     );
+  const capped = STATUSES.some((s) => (tab === "all" || tab === s) && lists[s].length >= TAKE);
+  // Counts stay hidden until each list has loaded, so a tab never shows a misleading ۰.
+  const allLoaded = pending.data !== undefined && approved.data !== undefined && rejected.data !== undefined;
+
+  function refreshAll() {
+    return Promise.allSettled([pending.refetch(), approved.refetch(), rejected.refetch(), badge.refetch()]);
+  }
+
+  async function moderate(r: ReviewAdmin, act: Act, note: string) {
+    if (busy) return;
+    setBusy({ id: r.id, act });
+    const res = await run(
+      `Reviews/${r.id}/${act}`,
+      "POST",
+      { note: note.trim() || null },
+      act === "approve" ? "نظر تأیید شد و در سایت نمایش داده می‌شود." : "نظر رد شد و در سایت نمایش داده نمی‌شود."
+    );
+    // Keep the buttons locked until the lists are fresh, so the moved card cannot be moderated twice.
+    if (res.ok) await refreshAll();
+    setBusy(null);
   }
 
   return (
-    <DashboardLayout title="نظرات">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--color-navy)]">
-            نظرات زبان‌آموزان
-          </h1>
-          <p className="text-sm text-[var(--color-ink-muted)]">
-            نظرات درباره مؤسسه و اساتید فقط پس از تأیید در سایت نمایش داده می‌شوند. نام کامل نویسنده فقط اینجا دیده می‌شود.
-          </p>
-        </div>
-        <div className="flex items-end gap-2">
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium">وضعیت</span>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as "" | ReviewStatus)}
-              className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2"
-            >
-              <option value="Pending">{statusLabel.Pending}</option>
-              <option value="Approved">{statusLabel.Approved}</option>
-              <option value="Rejected">{statusLabel.Rejected}</option>
-              <option value="">همه</option>
-            </select>
-          </label>
-          <Button variant="outline" size="md" onClick={() => refetch()} disabled={isFetching}>
-            به‌روزرسانی
-          </Button>
-        </div>
-      </div>
-
-      {isLoading ? (
-        <p role="status" className="text-sm text-[var(--color-ink-muted)]">در حال بارگذاری…</p>
-      ) : isError ? (
-        <p role="alert" className="text-sm text-[var(--color-danger)]">دریافت نظرات ناموفق بود.</p>
-      ) : items.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-[var(--color-border)] bg-white p-6 text-center text-sm text-[var(--color-ink-muted)]">
-          نظری در این وضعیت نیست.
-        </p>
+    <DashShell title="نظرات">
+      <PageHead
+        title="نظرات"
+        sub="نظرها فقط پس از تأیید در سایت نمایش داده می‌شوند. نام کامل نویسنده فقط اینجا دیده می‌شود؛ سایت نام کوتاه را نشان می‌دهد."
+        actions={
+          staff ? (
+            <button type="button" className="btn sec" disabled={fetching} onClick={() => void refreshAll()}>
+              <Icon name="rotate" size="s" />
+              به‌روزرسانی
+            </button>
+          ) : null
+        }
+      />
+      {!staff ? (
+        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" text="این صفحه فقط برای مدیر و کارمندان مؤسسه است." />
       ) : (
-        <ul className="flex flex-col gap-3">
-          {items.map((review) => (
-            <ReviewRow key={review.id} review={review} />
-          ))}
-        </ul>
+        <>
+          <Tabs<TabKey>
+            items={[
+              { value: "Pending", label: "در انتظار", count: pending.data?.length },
+              { value: "Approved", label: "تأییدشده", count: approved.data?.length },
+              { value: "Rejected", label: "ردشده", count: rejected.data?.length },
+              { value: "all", label: "همه", count: allLoaded ? lists.Pending.length + lists.Approved.length + lists.Rejected.length : undefined },
+            ]}
+            value={tab}
+            onChange={setTab}
+            label="وضعیت نظر"
+          />
+          <div className="toolbar">
+            <SearchBox value={q} onChange={setQ} placeholder="نویسنده، استاد یا متن نظر" className="search" />
+            <Chips<Target>
+              items={[
+                { value: "all", label: "همه", count: inTab.length },
+                { value: "Teacher", label: "دربارهٔ استاد", count: inTab.filter((r) => r.targetType === "Teacher").length },
+                { value: "Institute", label: "دربارهٔ مؤسسه", count: inTab.filter((r) => r.targetType === "Institute").length },
+              ]}
+              value={target}
+              onChange={setTarget}
+              scroll
+              label="موضوع نظر"
+            />
+          </div>
+          {isLoading ? (
+            <LoadingCards n={3} h={150} />
+          ) : error ? (
+            <ErrorNote text="دریافت نظرات ممکن نشد. دوباره تلاش کنید." onRetry={() => void refreshAll()} />
+          ) : rows.length === 0 ? (
+            inTab.length === 0 && tab === "Pending" ? (
+              <Empty icon="checkC" title="صف بررسی خالی است" text="نظر تازه‌ای در انتظار تأیید نیست." />
+            ) : (
+              <Empty icon="chat" title={inTab.length ? "نظری با این فیلتر نیست" : "نظری در این وضعیت نیست"} />
+            )
+          ) : (
+            <div className="col gap-m">
+              {rows.map((r) => (
+                <ReviewCard
+                  key={r.id}
+                  review={r}
+                  showStatus={tab === "all"}
+                  busyAct={busy?.id === r.id ? busy.act : null}
+                  disabled={busy !== null}
+                  onModerate={moderate}
+                />
+              ))}
+              {capped ? <p className="xs faint">فقط {fa(TAKE)} نظر آخر هر وضعیت نمایش داده می‌شود.</p> : null}
+            </div>
+          )}
+        </>
       )}
-    </DashboardLayout>
+    </DashShell>
   );
 }
 
-function ReviewRow({ review }: { review: ReviewAdmin }) {
-  const [cud, { isLoading }] = useCUDDataMutation();
-  const [note, setNote] = useState(review.moderationNote ?? "");
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-
-  async function moderate(action: "approve" | "reject") {
-    setMessage(null);
-    const result = await cud({
-      url: `Reviews/${review.id}/${action}`,
-      method: "POST",
-      body: { note: note.trim() || null },
-      id: "reviews-admin",
-    });
-    const error = apiErrorOf(result);
-    setMessage(error ? { ok: false, text: error.message || "انجام نشد." } : { ok: true, text: "ثبت شد." });
-  }
+function ReviewCard({
+  review: r,
+  showStatus,
+  busyAct,
+  disabled,
+  onModerate,
+}: {
+  review: ReviewAdmin;
+  showStatus: boolean;
+  busyAct: Act | null;
+  disabled: boolean;
+  onModerate: (r: ReviewAdmin, act: Act, note: string) => Promise<void>;
+}) {
+  const [note, setNote] = useState(r.moderationNote ?? "");
+  const [open, setOpen] = useState(Boolean(r.moderationNote));
+  const aboutTeacher = r.targetType === "Teacher";
 
   return (
-    <li className="min-w-0 rounded-xl border border-[var(--color-border)] bg-white p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-semibold text-[var(--color-ink)]">
-            {review.targetType === "Teacher" ? `استاد: ${review.teacherName ?? "—"}` : "مؤسسه"}
-          </p>
-          <p className="text-xs text-[var(--color-ink-muted)]">
-            نویسنده: {review.authorFullName} (نمایش عمومی: {review.authorDisplayName})
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <RatingStars value={review.rating} label={`${review.rating} ستاره`} size="sm" />
-          <Badge tone={statusTone[review.status]}>{statusLabel[review.status]}</Badge>
-          <time dateTime={review.createdAt} className="text-xs text-[var(--color-ink-muted)]">
-            {formatJalaliDateTime(review.createdAt)}
-          </time>
-        </div>
+    <article className="card col gap-m" aria-label={`نظر ${r.authorFullName}`}>
+      <div className="row wrap-r gap-s">
+        <Av name={r.authorFullName} size="s" />
+        <b className="sm">{r.authorFullName}</b>
+        <span className="xs mut">نام عمومی: {r.authorDisplayName}</span>
+        <span className="ms-auto">
+          <Stars value={r.rating} />
+        </span>
       </div>
-      <p className="mt-3 whitespace-pre-line break-words text-sm text-[var(--color-ink)]">{review.comment}</p>
-      <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-[var(--color-border)] pt-3">
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs">
-          <span className="text-[var(--color-ink-muted)]">یادداشت (اختیاری؛ برای نویسنده قابل مشاهده است)</span>
-          <input
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={500}
-            className="rounded-lg border border-[var(--color-border)] bg-white px-2 py-1.5 text-sm"
-          />
-        </label>
-        <Button size="sm" onClick={() => moderate("approve")} disabled={isLoading || review.status === "Approved"}>
-          تأیید و نمایش
-        </Button>
-        <Button
-          size="sm"
-          variant="danger"
-          onClick={() => moderate("reject")}
-          disabled={isLoading || review.status === "Rejected"}
-        >
-          رد
-        </Button>
-        {message ? (
-          <span
-            role={message.ok ? "status" : "alert"}
-            className={message.ok ? "text-xs text-[var(--color-teal-dark)]" : "text-xs text-[var(--color-danger)]"}
-          >
-            {message.text}
+      <blockquote style={{ fontSize: 15, lineHeight: 1.95, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>«{r.comment}»</blockquote>
+      <div className="row wrap-r gap-s">
+        <Pill tone="navy" icon={aboutTeacher ? "user" : "award"}>
+          {aboutTeacher ? `دربارهٔ ${r.teacherName ?? "استاد"}` : "دربارهٔ مؤسسه"}
+        </Pill>
+        {showStatus ? <StatusPill map={STATUS_TONE} status={r.status} /> : null}
+        <time className="xs faint" dateTime={r.createdAt} title={fullDateFa(r.createdAt)}>
+          {dayDateFa(r.createdAt)} · {timeFa(r.createdAt)}
+        </time>
+        {r.moderatedAt && r.status !== "Pending" ? (
+          <span className="xs faint">
+            {r.status === "Approved" ? "تأیید" : "رد"} {agoFa(r.moderatedAt)}
           </span>
         ) : null}
       </div>
-    </li>
+      {open ? (
+        <Field label="یادداشت برای نویسنده" optional hint="نویسنده این یادداشت را کنار نظرش می‌بیند. با تأیید یا رد ذخیره می‌شود.">
+          <input className="inp" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="مثلاً لطفاً نام افراد دیگر را از متن حذف کنید" />
+        </Field>
+      ) : null}
+      <div className="row wrap-r gap-s">
+        <button type="button" className="btn ghost sm" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <Icon name="note" size="s" />
+          {open ? "بستن یادداشت" : note.trim() ? "ویرایش یادداشت" : "افزودن یادداشت"}
+        </button>
+        <span className="ms-auto row gap-s">
+          {r.status !== "Rejected" ? (
+            <button type="button" className="btn bad-o sm" disabled={disabled} onClick={() => void onModerate(r, "reject", note)}>
+              {busyAct === "reject" ? "در حال ثبت…" : r.status === "Approved" ? "رد و پنهان‌کردن" : "رد"}
+            </button>
+          ) : null}
+          {r.status !== "Approved" ? (
+            <button type="button" className="btn pri sm" disabled={disabled} onClick={() => void onModerate(r, "approve", note)}>
+              {busyAct === "approve" ? "در حال ثبت…" : r.status === "Rejected" ? "تأیید و نمایش" : "تأیید"}
+            </button>
+          ) : null}
+        </span>
+      </div>
+    </article>
   );
 }

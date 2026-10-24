@@ -1,338 +1,573 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 
-import Badge from "@components/atoms/Badge";
-import Button from "@components/atoms/Button";
-import Input from "@components/atoms/Input";
-import TeachingModesPicker from "@components/molecules/TeachingModesPicker";
-import DashboardLayout from "@components/templates/DashboardLayout";
-import { apiErrorOf } from "@lib/publicSite";
+import DashShell from "@components/shell/DashShell";
+import { MODE_FA, TeacherCard } from "@components/site/blocks";
+import DataTable from "@components/ui/DataTable";
+import { Av, Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Ph, Pill, SearchBox, Switch, cx } from "@components/ui/kit";
+import { Drawer, useToast } from "@components/ui/overlay";
+import { fa, toLatinDigits } from "@lib/fa";
+import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
-import {
-  CEFR_LEVELS,
-  type TeacherLanguage,
-  type TeacherProfileAdmin,
-  type TeachingMode,
-} from "@models/index";
-import { useCUDDataMutation, useGetData } from "@services/apiService";
+import { CEFR_LEVELS, TEACHING_MODES, type PublicTeacherCard, type TeacherLanguage, type TeacherProfileAdmin, type TeachingMode } from "@models/index";
 import { useAppSelector } from "@store/index";
 
-type FormState = {
+/** Admin DTO also carries the intro video link (not yet in the shared model). */
+type Teacher = TeacherProfileAdmin;
+type Form = {
   headline: string;
   bio: string;
   teachingStyle: string;
   photoUrl: string;
+  introVideoUrl: string;
   yearsOfExperience: string;
+  sortOrder: string;
   teachingModes: TeachingMode[];
   languages: TeacherLanguage[];
   isPublished: boolean;
-  sortOrder: string;
 };
+type Errors = Partial<Record<"years" | "photo" | "video" | "sort" | "lang", string>>;
+type ListFilter = "all" | "published" | "draft" | "none";
+type Edit = { userId: number; form: Form };
 
-function toForm(t: TeacherProfileAdmin): FormState {
+const FORM_ID = "teacher-profile-form";
+const MAX_LANGS = 10;
+const LANG_SUGGEST = ["انگلیسی", "آلمانی", "فرانسوی", "اسپانیایی", "ایتالیایی", "ترکی استانبولی", "عربی", "روسی", "چینی", "ژاپنی", "کره‌ای"];
+const EMPTY_LANG: TeacherLanguage = { language: "", levels: [] };
+
+function toForm(t: Teacher): Form {
   return {
     headline: t.headline ?? "",
     bio: t.bio ?? "",
     teachingStyle: t.teachingStyle ?? "",
     photoUrl: t.photoUrl ?? "",
+    introVideoUrl: t.introVideoUrl ?? "",
     yearsOfExperience: t.yearsOfExperience != null ? String(t.yearsOfExperience) : "",
-    teachingModes: t.teachingModes ?? [],
-    languages: t.languages.length > 0 ? t.languages : [{ language: "", levels: [] }],
-    isPublished: t.isPublished,
     sortOrder: String(t.sortOrder ?? 0),
+    teachingModes: t.teachingModes ?? [],
+    languages: t.languages.length > 0 ? t.languages.map((l) => ({ language: l.language, levels: [...l.levels] })) : [EMPTY_LANG],
+    isPublished: t.isPublished,
   };
 }
 
-export default function TeacherProfilesDashboardPage() {
-  const role = useAppSelector((s) => s.auth.role);
-  const allowed = hasStaffAccess(role);
-  const { data, isLoading, isError } = useGetData<TeacherProfileAdmin[]>({
-    url: "Teachers/admin",
-    id: "teacher-profiles-admin",
-    skip: !allowed,
-  });
-  const teachers = data?.isSuccess && Array.isArray(data.data) ? data.data : [];
-  const [editingUserId, setEditingUserId] = useState<number | null>(null);
-  const editing = teachers.find((t) => t.userId === editingUserId) ?? null;
-
-  if (!allowed) {
-    return (
-      <DashboardLayout title="صفحه اساتید">
-        <p className="text-sm text-[var(--color-danger)]">این صفحه فقط برای مدیر و کارمندان مؤسسه است.</p>
-      </DashboardLayout>
-    );
+/** Same rule as the backend (PublicUrl): http(s) link or a site path starting with a single "/". */
+function validUrl(raw: string) {
+  const u = raw.trim();
+  if (u.startsWith("/")) return !u.startsWith("//");
+  try {
+    const p = new URL(u).protocol;
+    return p === "https:" || p === "http:";
+  } catch {
+    return false;
   }
+}
 
-  return (
-    <DashboardLayout title="صفحه اساتید">
-      <div className="mb-4">
-        <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--color-navy)]">
-          پروفایل عمومی اساتید
-        </h1>
-        <p className="text-sm text-[var(--color-ink-muted)]">
-          برای هر کاربر با نقش «معلم» یک صفحه معرفی بسازید. فقط پروفایل‌های «منتشرشده» در صفحه{" "}
-          <Link href="/teachers" className="text-[var(--color-teal-dark)] underline">
-            اساتید
-          </Link>{" "}
-          نمایش داده می‌شوند. دوره‌های هر استاد به‌صورت خودکار از کلاس‌هایش خوانده می‌شود.
-        </p>
-      </div>
+function errorsOf(f: Form): Errors {
+  const e: Errors = {};
+  const years = toLatinDigits(f.yearsOfExperience.trim());
+  if (years && (!/^\d+$/.test(years) || Number(years) > 70)) e.years = "عددی بین ۰ تا ۷۰ بنویسید.";
+  if (f.photoUrl.trim() && !validUrl(f.photoUrl)) e.photo = "باید با https:// یا / شروع شود.";
+  if (f.introVideoUrl.trim() && !validUrl(f.introVideoUrl)) e.video = "باید با https:// یا / شروع شود.";
+  const sort = toLatinDigits(f.sortOrder.trim());
+  if (sort && !/^-?\d+$/.test(sort)) e.sort = "یک عدد صحیح بنویسید.";
+  if (f.languages.some((l) => !l.language.trim() && l.levels.length > 0)) e.lang = "برای ردیف‌هایی که سطح دارند نام زبان را بنویسید.";
+  return e;
+}
 
-      {isLoading ? (
-        <p role="status" className="text-sm text-[var(--color-ink-muted)]">در حال بارگذاری…</p>
-      ) : isError ? (
-        <p role="alert" className="text-sm text-[var(--color-danger)]">دریافت فهرست ناموفق بود.</p>
-      ) : teachers.length === 0 ? (
-        <p className="text-sm text-[var(--color-ink-muted)]">
-          هیچ کاربری با نقش معلم وجود ندارد. ابتدا از بخش کاربران، معلم بسازید.
-        </p>
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-          <ul className="flex flex-col gap-2">
-            {teachers.map((t) => (
-              <li key={t.userId}>
-                <button
-                  type="button"
-                  onClick={() => setEditingUserId(t.userId)}
-                  className={`flex w-full items-center justify-between gap-2 rounded-xl border p-3 text-start text-sm transition ${
-                    editingUserId === t.userId
-                      ? "border-[var(--color-teal)] bg-[var(--color-teal-soft)]/40"
-                      : "border-[var(--color-border)] bg-white hover:border-[var(--color-teal)]"
-                  }`}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{t.fullName}</span>
-                    <span className="block truncate text-xs text-[var(--color-ink-muted)]" dir="ltr">
-                      {t.email}
-                    </span>
-                  </span>
-                  {t.isPublished ? (
-                    <Badge>منتشرشده</Badge>
-                  ) : t.profileId ? (
-                    <Badge tone="amber">پیش‌نویس</Badge>
-                  ) : (
-                    <Badge tone="muted">بدون پروفایل</Badge>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
+function previewOf(t: Teacher, f: Form): PublicTeacherCard {
+  const years = Number(toLatinDigits(f.yearsOfExperience.trim()));
+  return {
+    id: t.profileId ?? 0,
+    fullName: t.fullName,
+    headline: f.headline.trim() || null,
+    photoUrl: f.photoUrl.trim() && validUrl(f.photoUrl) ? f.photoUrl.trim() : null,
+    yearsOfExperience: Number.isInteger(years) && years > 0 ? years : null,
+    teachingModes: f.teachingModes,
+    languages: f.languages.filter((l) => l.language.trim()).map((l) => ({ language: l.language.trim(), levels: l.levels })),
+    rating: { average: 0, count: 0 },
+  };
+}
 
-          <div className="min-w-0">
-            {editing ? (
-              <TeacherProfileForm key={editing.userId} teacher={editing} />
-            ) : (
-              <p className="rounded-xl border border-dashed border-[var(--color-border)] bg-white p-6 text-sm text-[var(--color-ink-muted)]">
-                یک استاد را از فهرست انتخاب کنید.
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-    </DashboardLayout>
+const stateOf = (t: Teacher): Exclude<ListFilter, "all"> => (t.isPublished ? "published" : t.profileId ? "draft" : "none");
+
+function StatePill({ t }: { t: Teacher }) {
+  const s = stateOf(t);
+  if (s === "published")
+    return (
+      <Pill tone="ok" dot>
+        منتشرشده
+      </Pill>
+    );
+  return s === "draft" ? <Pill>پیش‌نویس</Pill> : <Pill tone="out">بدون پروفایل</Pill>;
+}
+
+function useMedia(query: string) {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(query);
+      m.addEventListener("change", cb);
+      return () => m.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(query).matches,
+    () => false
   );
 }
 
-function TeacherProfileForm({ teacher }: { teacher: TeacherProfileAdmin }) {
-  const [form, setForm] = useState<FormState>(() => toForm(teacher));
-  const [cud, { isLoading }] = useCUDDataMutation();
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+/** One public profile per teacher: list with publish state beside the editor (drawer on narrow screens). */
+export default function TeacherProfilesPage() {
+  const role = useAppSelector((s) => s.auth.role);
+  const staff = hasStaffAccess(role);
+  const toast = useToast();
+  const { data, isLoading, error, refetch } = useApi<Teacher[]>(staff ? "Teachers/admin" : null, { id: "teacher-profiles-admin" });
+  const { run, busy } = useAction();
+  const narrow = useMedia("(max-width: 899px)");
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<ListFilter>("all");
+  const [selId, setSelId] = useState<number | null>(null);
+  const [drawer, setDrawer] = useState(false);
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const [tried, setTried] = useState(false);
 
-  function set<K extends keyof FormState>(key: K, value: FormState[K]) {
-    setForm((f) => ({ ...f, [key]: value }));
+  const teachers = useMemo(() => data ?? [], [data]);
+  const count = (s: ListFilter) => (s === "all" ? teachers.length : teachers.filter((t) => stateOf(t) === s).length);
+  const term = toLatinDigits(q.trim()).toLowerCase();
+  const list = teachers
+    .filter((t) => filter === "all" || stateOf(t) === filter)
+    .filter((t) => !term || t.fullName.toLowerCase().includes(term) || t.email.toLowerCase().includes(term) || (t.headline ?? "").toLowerCase().includes(term));
+
+  // Desktop shows the first teacher until one is picked; narrow screens open the editor in a drawer.
+  const activeId = selId ?? (narrow ? null : teachers[0]?.userId ?? null);
+  const active = teachers.find((t) => t.userId === activeId) ?? null;
+  const baseline = useMemo(() => (active ? toForm(active) : null), [active]);
+  const form = active ? (edit?.userId === active.userId ? edit.form : baseline) : null;
+  const dirty = Boolean(form && baseline && JSON.stringify(form) !== JSON.stringify(baseline));
+  const errors = form ? errorsOf(form) : {};
+  const shownErrors: Errors = tried ? errors : {};
+  const suggestions = useMemo(() => [...new Set([...LANG_SUGGEST, ...teachers.flatMap((t) => t.languages.map((l) => l.language))])], [teachers]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function setForm(next: Form) {
+    if (active) setEdit({ userId: active.userId, form: next });
+  }
+  function confirmDiscard() {
+    return !dirty || window.confirm("تغییرات ذخیره‌نشدهٔ این استاد از بین می‌رود. ادامه می‌دهید؟");
+  }
+  function pick(t: Teacher) {
+    if (t.userId === activeId) {
+      if (narrow) setDrawer(true);
+      return;
+    }
+    if (!confirmDiscard()) return;
+    setEdit(null);
+    setTried(false);
+    setSelId(t.userId);
+    if (narrow) setDrawer(true);
+  }
+  function closeDrawer() {
+    if (!confirmDiscard()) return;
+    setEdit(null);
+    setTried(false);
+    setDrawer(false);
   }
 
-  function setLanguage(index: number, next: TeacherLanguage) {
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!active || !form) return;
+    setTried(true);
+    if (Object.keys(errors).length) {
+      toast("خطاهای فرم را برطرف کنید.", true);
+      return;
+    }
+    const years = toLatinDigits(form.yearsOfExperience.trim());
+    const r = await run<Teacher>(
+      `Teachers/admin/${active.userId}`,
+      "PUT",
+      {
+        headline: form.headline.trim() || null,
+        bio: form.bio.trim() || null,
+        teachingStyle: form.teachingStyle.trim() || null,
+        photoUrl: form.photoUrl.trim() || null,
+        yearsOfExperience: years === "" ? null : Number(years),
+        teachingModes: form.teachingModes,
+        languages: form.languages.filter((l) => l.language.trim()).map((l) => ({ language: l.language.trim(), levels: l.levels })),
+        isPublished: form.isPublished,
+        sortOrder: Number(toLatinDigits(form.sortOrder.trim())) || 0,
+        introVideoUrl: form.introVideoUrl.trim() || null,
+      },
+      form.isPublished ? "پروفایل ذخیره شد و در سایت دیده می‌شود" : "پروفایل ذخیره شد"
+    );
+    if (!r.ok) return;
+    setTried(false);
+    setEdit(r.data ? { userId: active.userId, form: toForm(r.data) } : null);
+    void refetch();
+    if (narrow) setDrawer(false);
+  }
+
+  const actions = active ? (
+    <>
+      <button type="submit" form={FORM_ID} className={cx("btn pri", narrow && "grow")} disabled={busy}>
+        {busy ? "در حال ذخیره…" : "ذخیره"}
+      </button>
+      {dirty ? (
+        <button type="button" className={cx("btn ghost", narrow && "grow")} onClick={() => setEdit(null)}>
+          <Icon name="undo" size="s" />
+          بازگردانی
+        </button>
+      ) : null}
+      {!narrow && active.profileId && active.isPublished ? (
+        <Link className="btn ghost" href={`/teachers/${active.profileId}`} target="_blank" rel="noopener noreferrer">
+          <Icon name="ext" size="s" />
+          مشاهده در سایت
+        </Link>
+      ) : null}
+      {!narrow && dirty ? <span className="xs ms-auto" style={{ color: "var(--warn)" }}>تغییرات ذخیره نشده</span> : null}
+    </>
+  ) : null;
+
+  const preview =
+    active && form ? (
+      <div className="col gap-s">
+        <div className="row between wrap-r gap-s">
+          <span className="lbl">پیش‌نمایش کارت</span>
+          {!form.isPublished ? <span className="xs faint">فعلاً در سایت دیده نمی‌شود</span> : null}
+        </div>
+        <div inert style={{ maxWidth: 320 }}>
+          <TeacherCard t={previewOf(active, form)} />
+        </div>
+      </div>
+    ) : null;
+
+  const listCard = (
+    <aside className="card s col gap-s" aria-label="فهرست اساتید">
+      <SearchBox value={q} onChange={setQ} placeholder="جستجوی استاد" />
+      <Chips<ListFilter>
+        items={[
+          { value: "all", label: "همه", count: count("all") },
+          { value: "published", label: "منتشرشده", count: count("published") },
+          { value: "draft", label: "پیش‌نویس", count: count("draft") },
+          { value: "none", label: "بدون پروفایل", count: count("none") },
+        ]}
+        value={filter}
+        onChange={setFilter}
+        scroll
+        label="وضعیت پروفایل"
+      />
+      <div className="col gap-xs" style={narrow ? undefined : { maxHeight: "min(60vh, 560px)", overflowY: "auto" }}>
+        {list.length === 0 ? (
+          <p className="xs faint" style={{ padding: 8 }}>
+            استادی با این فیلتر نیست.
+          </p>
+        ) : (
+          list.map((t) => {
+            const on = !narrow && t.userId === activeId;
+            return (
+              <button
+                key={t.userId}
+                type="button"
+                className="row gap-s"
+                aria-current={on ? "true" : undefined}
+                onClick={() => pick(t)}
+                style={{ padding: 8, borderRadius: 10, textAlign: "start", width: "100%", background: on ? "var(--teal-1)" : undefined }}
+              >
+                <Av name={t.fullName} size="s" src={t.photoUrl} />
+                <span className="col grow" style={{ gap: 0 }}>
+                  <span className="sm m6" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {t.fullName}
+                  </span>
+                  <span className="xs faint ltr" style={{ textAlign: "start", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {t.email}
+                  </span>
+                </span>
+                <StatePill t={t} />
+                {narrow ? <Icon name="chevL" size="s" /> : null}
+              </button>
+            );
+          })
+        )}
+      </div>
+    </aside>
+  );
+
+  const editor =
+    active && form ? (
+      <ProfileForm
+        teacher={active}
+        form={form}
+        onChange={setForm}
+        onSubmit={(e) => void save(e)}
+        errors={shownErrors}
+        suggestions={suggestions}
+        showName={!narrow}
+      />
+    ) : null;
+
+  return (
+    <DashShell title="صفحهٔ اساتید">
+      <PageHead
+        title="صفحهٔ اساتید"
+        sub="فقط پروفایل‌های منتشرشده در سایت دیده می‌شوند. دوره‌های هر استاد خودکار از کلاس‌هایش خوانده می‌شود."
+        actions={
+          <Link className="btn sec" href="/teachers" target="_blank" rel="noopener noreferrer">
+            <Icon name="ext" size="s" />
+            صفحهٔ اساتید سایت
+          </Link>
+        }
+      />
+      {!staff ? (
+        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" text="این صفحه فقط برای مدیر و کارمندان مؤسسه است." />
+      ) : isLoading ? (
+        <LoadingCards n={2} h={200} />
+      ) : error ? (
+        <ErrorNote text="دریافت فهرست اساتید ممکن نشد. دوباره تلاش کنید." onRetry={() => void refetch()} />
+      ) : teachers.length === 0 ? (
+        <Empty
+          icon="users"
+          title="هنوز استادی ثبت نشده است"
+          text="ابتدا از بخش کاربران، حسابی با نقش «استاد» بسازید."
+          action={
+            <Link className="btn sec sm" href="/dashboard/users">
+              رفتن به کاربران
+            </Link>
+          }
+        />
+      ) : narrow ? (
+        <>
+          {listCard}
+          <Drawer
+            open={drawer && active !== null}
+            onClose={closeDrawer}
+            title={active?.fullName ?? ""}
+            sub="صفحهٔ عمومی استاد"
+            footer={actions}
+          >
+            {editor}
+            {preview}
+            {active?.profileId && active.isPublished ? (
+              <Link className="lnk sm" href={`/teachers/${active.profileId}`} target="_blank" rel="noopener noreferrer">
+                <Icon name="ext" size="s" />
+                مشاهدهٔ صفحه در سایت
+              </Link>
+            ) : null}
+          </Drawer>
+        </>
+      ) : (
+        <div className="split rev" style={{ ["--aside" as string]: "280px", ["--aside-t" as string]: "240px" }}>
+          <div className="col gap-m">
+            {listCard}
+            {preview ? <div className="card s">{preview}</div> : null}
+          </div>
+          <section className="card col gap-l" aria-label="ویرایش پروفایل">
+            {editor}
+            <div className="row wrap-r gap-s">{actions}</div>
+          </section>
+        </div>
+      )}
+    </DashShell>
+  );
+}
+
+function ProfileForm({
+  teacher,
+  form,
+  onChange,
+  onSubmit,
+  errors,
+  suggestions,
+  showName,
+}: {
+  teacher: Teacher;
+  form: Form;
+  onChange: (f: Form) => void;
+  onSubmit: (e: FormEvent) => void;
+  errors: Errors;
+  suggestions: string[];
+  showName: boolean;
+}) {
+  const set = <K extends keyof Form>(key: K, value: Form[K]) => onChange({ ...form, [key]: value });
+  const photo = form.photoUrl.trim() && validUrl(form.photoUrl) ? form.photoUrl.trim() : null;
+  const video = form.introVideoUrl.trim() && validUrl(form.introVideoUrl) ? form.introVideoUrl.trim() : null;
+  const rows = form.languages.map((lang, index) => ({ lang, index }));
+
+  function setLang(index: number, next: TeacherLanguage) {
     set(
       "languages",
       form.languages.map((l, i) => (i === index ? next : l))
     );
   }
-
   function toggleLevel(index: number, level: string) {
     const lang = form.languages[index];
-    const levels = lang.levels.includes(level)
-      ? lang.levels.filter((l) => l !== level)
-      : CEFR_LEVELS.filter((l) => l === level || lang.levels.includes(l));
-    setLanguage(index, { ...lang, levels: [...levels] });
+    const levels = lang.levels.includes(level) ? lang.levels.filter((l) => l !== level) : CEFR_LEVELS.filter((l) => l === level || lang.levels.includes(l));
+    setLang(index, { ...lang, levels: [...levels] });
   }
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setMessage(null);
-    const years = form.yearsOfExperience.trim() === "" ? null : Number(form.yearsOfExperience);
-    if (years != null && (!Number.isInteger(years) || years < 0 || years > 70)) {
-      setMessage({ ok: false, text: "سابقه باید عددی بین ۰ تا ۷۰ باشد." });
-      return;
-    }
-    const result = await cud({
-      url: `Teachers/admin/${teacher.userId}`,
-      method: "PUT",
-      body: {
-        headline: form.headline.trim() || null,
-        bio: form.bio.trim() || null,
-        teachingStyle: form.teachingStyle.trim() || null,
-        photoUrl: form.photoUrl.trim() || null,
-        yearsOfExperience: years,
-        teachingModes: form.teachingModes,
-        languages: form.languages
-          .filter((l) => l.language.trim())
-          .map((l) => ({ language: l.language.trim(), levels: l.levels })),
-        isPublished: form.isPublished,
-        sortOrder: Number(form.sortOrder) || 0,
-      },
-      id: "teacher-profiles-admin",
-    });
-    const error = apiErrorOf(result);
-    setMessage(error ? { ok: false, text: error.message || "ذخیره ناموفق بود." } : { ok: true, text: "ذخیره شد." });
+  function removeLang(index: number) {
+    set("languages", form.languages.length > 1 ? form.languages.filter((_, i) => i !== index) : [EMPTY_LANG]);
   }
+  function toggleMode(mode: TeachingMode) {
+    set("teachingModes", form.teachingModes.includes(mode) ? form.teachingModes.filter((m) => m !== mode) : TEACHING_MODES.filter((m) => m === mode || form.teachingModes.includes(m)));
+  }
+  const missing = [!photo && "عکس", !form.headline.trim() && "عنوان کوتاه", !form.bio.trim() && "دربارهٔ استاد"].filter(Boolean) as string[];
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-xl border border-[var(--color-border)] bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-[var(--color-navy)]">{teacher.fullName}</h2>
-        {teacher.profileId && teacher.isPublished ? (
-          <Link href={`/teachers/${teacher.profileId}`} className="text-sm text-[var(--color-teal-dark)] underline" target="_blank">
-            مشاهده صفحه عمومی
-          </Link>
-        ) : null}
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-2">
-        <Input
-          name="headline"
-          label="عنوان کوتاه (مثلاً مدرس IELTS)"
-          value={form.headline}
-          onChange={(e) => set("headline", e.target.value)}
-          maxLength={200}
-        />
-        <Input
-          name="photoUrl"
-          label="آدرس عکس (https://… یا /uploads/…)"
-          value={form.photoUrl}
-          onChange={(e) => set("photoUrl", e.target.value)}
-          dir="ltr"
-          maxLength={500}
-        />
-        <Input
-          name="yearsOfExperience"
-          label="سابقه تدریس (سال)"
-          value={form.yearsOfExperience}
-          onChange={(e) => set("yearsOfExperience", e.target.value)}
-          inputMode="numeric"
-          dir="ltr"
-        />
-        <Input
-          name="sortOrder"
-          label="ترتیب نمایش (کوچک‌تر = بالاتر)"
-          value={form.sortOrder}
-          onChange={(e) => set("sortOrder", e.target.value)}
-          inputMode="numeric"
-          dir="ltr"
-        />
-      </div>
-
-      <label className="flex flex-col gap-1.5 text-sm">
-        <span className="font-medium">درباره استاد</span>
-        <textarea
-          value={form.bio}
-          onChange={(e) => set("bio", e.target.value)}
-          rows={4}
-          maxLength={4000}
-          className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm">
-        <span className="font-medium">روش تدریس</span>
-        <textarea
-          value={form.teachingStyle}
-          onChange={(e) => set("teachingStyle", e.target.value)}
-          rows={3}
-          maxLength={2000}
-          className="w-full rounded-lg border border-[var(--color-border)] px-3 py-2"
-        />
-      </label>
-
-      <TeachingModesPicker value={form.teachingModes} onChange={(v) => set("teachingModes", v)} />
-
-      <fieldset className="flex flex-col gap-3 text-sm">
-        <legend className="mb-1 font-medium">زبان‌ها و سطح‌ها</legend>
-        {form.languages.map((lang, index) => (
-          <div key={index} className="rounded-lg border border-[var(--color-border)] p-3">
-            <div className="mb-2 flex flex-wrap items-end gap-2">
-              <Input
-                name={`language-${index}`}
-                label="زبان"
-                value={lang.language}
-                onChange={(e) => setLanguage(index, { ...lang, language: e.target.value })}
-                maxLength={60}
-                className="max-w-xs"
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  set(
-                    "languages",
-                    form.languages.length > 1
-                      ? form.languages.filter((_, i) => i !== index)
-                      : [{ language: "", levels: [] }]
-                  )
-                }
-              >
-                حذف
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {CEFR_LEVELS.map((level) => (
-                <label
-                  key={level}
-                  className={`flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs focus-within:ring-2 focus-within:ring-[var(--color-teal)]/40 ${
-                    lang.levels.includes(level)
-                      ? "border-[var(--color-teal)] bg-[var(--color-teal-soft)]"
-                      : "border-[var(--color-border)]"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={lang.levels.includes(level)}
-                    onChange={() => toggleLevel(index, level)}
-                    className="sr-only"
-                  />
-                  {level}
-                </label>
-              ))}
-            </div>
-          </div>
-        ))}
-        <div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => set("languages", [...form.languages, { language: "", levels: [] }])}
-          >
-            افزودن زبان
-          </Button>
+    <form id={FORM_ID} className="col gap-l" onSubmit={onSubmit} noValidate>
+      <div className="row gap-l wrap-r">
+        <Ph src={photo} alt={`عکس ${teacher.fullName}`} icon="user" style={{ width: 96, height: 96, borderRadius: "50%", flex: "none" }} />
+        <div className="col gap-xs grow" style={{ minWidth: 160 }}>
+          {showName ? <b className="h2">{teacher.fullName}</b> : null}
+          <span className="xs mut ltr" style={{ textAlign: "start", overflowWrap: "anywhere" }}>
+            {teacher.email}
+          </span>
+          <span className="row wrap-r gap-xs">
+            <StatePill t={teacher} />
+            {!teacher.userIsActive ? <Pill tone="bad">حساب کاربری غیرفعال</Pill> : null}
+          </span>
         </div>
-      </fieldset>
+        <span className="row gap-s sm m6">
+          منتشرشده
+          <Switch on={form.isPublished} onChange={(v) => set("isPublished", v)} label="انتشار در صفحهٔ اساتید سایت" />
+        </span>
+      </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={form.isPublished} onChange={(e) => set("isPublished", e.target.checked)} />
-        نمایش در سایت (منتشرشده)
-      </label>
-
-      {message ? (
-        <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-[var(--color-teal-dark)]" : "text-sm text-[var(--color-danger)]"}>
-          {message.text}
-        </p>
+      {form.isPublished && missing.length ? (
+        <div className="note warn">
+          <Icon name="info" />
+          <span className="sm">برای کارت کامل‌تر در سایت، {missing.join("، ")} را هم پر کنید.</span>
+        </div>
       ) : null}
 
-      <div>
-        <Button type="submit" disabled={isLoading}>
-          {isLoading ? "در حال ذخیره…" : "ذخیره پروفایل"}
-        </Button>
+      <div className="fgrid">
+        <Field label="عنوان کوتاه" optional hint="زیر نام روی کارت؛ مثلاً «مدرس آیلتس و مکالمه»">
+          <input className="inp" value={form.headline} onChange={(e) => set("headline", e.target.value)} maxLength={200} />
+        </Field>
+        <Field label="سال سابقه" optional error={errors.years}>
+          <input
+            className={cx("inp ltr num", errors.years && "err")}
+            value={form.yearsOfExperience}
+            onChange={(e) => set("yearsOfExperience", e.target.value)}
+            inputMode="numeric"
+            placeholder="9"
+            maxLength={2}
+          />
+        </Field>
+        <Field label="آدرس عکس" optional error={errors.photo} hint="https://… یا /uploads/…؛ عکس مربعی بهتر دیده می‌شود">
+          <input className={cx("inp ltr", errors.photo && "err")} value={form.photoUrl} onChange={(e) => set("photoUrl", e.target.value)} maxLength={500} placeholder="https://" inputMode="url" />
+        </Field>
+        <Field label="ترتیب نمایش" error={errors.sort} hint="عدد کوچک‌تر بالاتر نمایش داده می‌شود">
+          <input className={cx("inp ltr num", errors.sort && "err")} value={form.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} inputMode="numeric" maxLength={6} />
+        </Field>
+        <div className="col gap-xs full">
+          <Field label="ویدیوی معرفی" optional error={errors.video} hint="لینک یوتیوب یا آپارات، یا فایل ویدیو (https://… یا /uploads/…)؛ حدود یک دقیقه">
+            <input
+              className={cx("inp ltr", errors.video && "err")}
+              value={form.introVideoUrl}
+              onChange={(e) => set("introVideoUrl", e.target.value)}
+              maxLength={500}
+              placeholder="https://www.aparat.com/v/…"
+              inputMode="url"
+            />
+          </Field>
+          {video ? (
+            <a className="lnk sm" href={video} target="_blank" rel="noopener noreferrer" style={{ alignSelf: "flex-start" }}>
+              <Icon name="play" size="s" />
+              پیش‌نمایش ویدیو
+            </a>
+          ) : null}
+        </div>
+      </div>
+
+      <Field label="دربارهٔ استاد" optional hint={`${fa(form.bio.length)} از ${fa(4000)} نویسه`}>
+        <textarea className="inp" rows={5} value={form.bio} onChange={(e) => set("bio", e.target.value)} maxLength={4000} placeholder="تحصیلات، مدرک‌ها، تجربهٔ تدریس…" />
+      </Field>
+      <Field label="روش تدریس" optional hint={`${fa(form.teachingStyle.length)} از ${fa(2000)} نویسه`}>
+        <textarea className="inp" rows={3} value={form.teachingStyle} onChange={(e) => set("teachingStyle", e.target.value)} maxLength={2000} />
+      </Field>
+
+      <div className="col gap-s">
+        <span className="lbl">زبان‌ها و سطح‌ها</span>
+        <datalist id="teacher-lang-suggest">
+          {suggestions.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+        <DataTable
+          rows={rows}
+          rowKey={(r) => r.index}
+          scroll={820}
+          caption="زبان‌ها و سطح‌های تدریس"
+          columns={[
+            {
+              header: "زبان",
+              cell: ({ lang, index }) => (
+                <input
+                  className={cx("inp", errors.lang && !lang.language.trim() && lang.levels.length > 0 && "err")}
+                  style={{ height: 38, minWidth: 130 }}
+                  value={lang.language}
+                  onChange={(e) => setLang(index, { ...lang, language: e.target.value })}
+                  maxLength={60}
+                  list="teacher-lang-suggest"
+                  placeholder="مثلاً انگلیسی"
+                  aria-label={`نام زبان ${fa(index + 1)}`}
+                />
+              ),
+            },
+            ...CEFR_LEVELS.map((level) => ({
+              header: <span className="lat">{level}</span>,
+              cell: ({ lang, index }: { lang: TeacherLanguage; index: number }) => (
+                <input
+                  type="checkbox"
+                  checked={lang.levels.includes(level)}
+                  onChange={() => toggleLevel(index, level)}
+                  aria-label={`${lang.language.trim() || `زبان ${fa(index + 1)}`} ${level}`}
+                  style={{ width: 18, height: 18, accentColor: "var(--teal)", margin: 0 }}
+                />
+              ),
+            })),
+            {
+              header: "",
+              end: true,
+              cell: ({ lang, index }) => (
+                <button type="button" className="btn ghost xs ic" aria-label={`حذف ${lang.language.trim() || `زبان ${fa(index + 1)}`}`} onClick={() => removeLang(index)}>
+                  <Icon name="x" size="s" />
+                </button>
+              ),
+            },
+          ]}
+        />
+        {errors.lang ? (
+          <span className="errmsg">
+            <Icon name="alert" size="s" />
+            {errors.lang}
+          </span>
+        ) : null}
+        <div className="row wrap-r gap-s">
+          <button
+            type="button"
+            className="btn ghost sm"
+            disabled={form.languages.length >= MAX_LANGS}
+            onClick={() => set("languages", [...form.languages, EMPTY_LANG])}
+          >
+            <Icon name="plus" size="s" />
+            افزودن زبان
+          </button>
+          <span className="xs mut">حداکثر {fa(MAX_LANGS)} زبان؛ ردیف‌های بدون نام ذخیره نمی‌شوند.</span>
+        </div>
+      </div>
+
+      <div className="col gap-s">
+        <span className="lbl">نحوهٔ تدریس</span>
+        <Chips<TeachingMode>
+          items={TEACHING_MODES.map((m) => ({ value: m, label: MODE_FA[m] ?? m, icon: form.teachingModes.includes(m) ? "check" : undefined }))}
+          value={form.teachingModes}
+          onChange={toggleMode}
+          label="نحوهٔ تدریس"
+        />
       </div>
     </form>
   );

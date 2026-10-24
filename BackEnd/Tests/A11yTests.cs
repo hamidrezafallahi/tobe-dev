@@ -22,8 +22,10 @@ public class A11yTests
             WorkingDirectory = Path.GetDirectoryName(script)!
         };
         using var proc = System.Diagnostics.Process.Start(psi)!;
+        // Read stderr concurrently: a large stderr write would otherwise block the child and hang the test.
+        var stderrTask = proc.StandardError.ReadToEndAsync();
         var stdout = proc.StandardOutput.ReadToEnd();
-        var stderr = proc.StandardError.ReadToEnd();
+        var stderr = stderrTask.GetAwaiter().GetResult();
         proc.WaitForExit(60_000);
         Assert.True(proc.ExitCode == 0, $"smoke failed: {stderr}\n{stdout}");
         Assert.Contains("P094_A11Y_OK", stdout);

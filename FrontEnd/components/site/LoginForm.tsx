@@ -93,9 +93,11 @@ export default function LoginForm() {
                 required
               />
             </Field>
-            <label className="fld">
+            <div className="fld">
               <span className="row between">
-                <span className="lbl">رمز عبور</span>
+                <label className="lbl" htmlFor="login-password">
+                  رمز عبور
+                </label>
                 <button type="button" className="lnk xs" onClick={() => setHelp((h) => !h)}>
                   رمز را فراموش کرده‌ام
                 </button>
@@ -103,6 +105,7 @@ export default function LoginForm() {
               <span className="inpw">
                 <Icon name="key" size="s" />
                 <input
+                  id="login-password"
                   className={cx("inp ltr", error && "err")}
                   type={show ? "text" : "password"}
                   name="password"
@@ -115,7 +118,7 @@ export default function LoginForm() {
                   <Icon name={show ? "eyeOff" : "eye"} size="s" />
                 </button>
               </span>
-            </label>
+            </div>
             {help ? (
               <div className="note navy">
                 <Icon name="phone" />

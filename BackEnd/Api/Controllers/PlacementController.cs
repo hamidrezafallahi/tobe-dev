@@ -24,6 +24,11 @@ public class PlacementController(IMediator mediator) : ControllerBase
         return (await mediator.Send(new GetPlacementAdmissionQuery(studentUserId), ct)).ToActionResult();
     }
 
+    [HttpGet("attempts/recent")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
+    public async Task<IActionResult> RecentAttempts([FromQuery] int take = 10, CancellationToken ct = default)
+        => (await mediator.Send(new GetRecentPlacementAttemptsQuery(take), ct)).ToActionResult();
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id, CancellationToken ct)
         => (await mediator.Send(new GetPlacementTestQuery(id), ct)).ToActionResult();

@@ -104,8 +104,10 @@ public class BackupRestoreTests
         };
 
         using var proc = System.Diagnostics.Process.Start(psi)!;
+        // Read stderr concurrently: a large stderr write would otherwise block the child and hang the test.
+        var stderrTask = proc.StandardError.ReadToEndAsync();
         var stdout = proc.StandardOutput.ReadToEnd();
-        var stderr = proc.StandardError.ReadToEnd();
+        var stderr = stderrTask.GetAwaiter().GetResult();
         if (!proc.WaitForExit(300_000))
         {
             try { proc.Kill(entireProcessTree: true); } catch { /* ignore */ }

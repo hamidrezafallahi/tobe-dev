@@ -9,27 +9,30 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const jalaliSrc = readFileSync(join(root, "lib/jalali.ts"), "utf8");
+const faSrc = readFileSync(join(root, "lib/fa.ts"), "utf8");
 
-assert.match(jalaliSrc, /fa-IR-u-ca-persian/);
-assert.match(jalaliSrc, /export function formatJalaliDate/);
-assert.match(jalaliSrc, /export function formatJalaliDateLatn/);
-assert.match(jalaliSrc, /export function parseOperationalDate/);
+// All dashboard dates go through lib/fa.ts: Persian calendar, Persian digits.
+assert.match(faSrc, /fa-IR-u-ca-persian/);
+assert.match(faSrc, /export function dateFa/);
+assert.match(faSrc, /export function dayDateFa/);
+assert.match(faSrc, /export function fullDateFa/);
+// Date-only values ("2026-08-15") are read as local noon so no time zone can shift the day.
+assert.match(faSrc, /\/\^\(\\d\{4\}\)-\(\\d\{2\}\)-\(\\d\{2\}\)\$\//);
+assert.match(faSrc, /12, 0, 0\)/);
 
-const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})/;
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-function parseOperationalDate(value) {
+/** Same rule as parse() in lib/fa.ts. */
+function parse(value) {
   if (!value) return null;
   const m = DATE_ONLY.exec(value.trim());
-  if (m && (value.length === 10 || value[10] === "T" || value[10] === " ")) {
-    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
-  }
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function formatJalaliDateLatn(value) {
-  const date = parseOperationalDate(value);
+function jalaliLatn(value) {
+  const date = parse(value);
   if (!date) return value;
   return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
     year: "numeric",
@@ -39,32 +42,27 @@ function formatJalaliDateLatn(value) {
   }).format(date);
 }
 
-function formatJalaliDate(value) {
-  const date = parseOperationalDate(value);
-  if (!date) return value;
-  return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
+function dateFa(value) {
+  const date = parse(value);
+  if (!date) return "—";
+  return new Intl.DateTimeFormat("fa-IR-u-ca-persian-nu-arabext", { day: "numeric", month: "long", year: "numeric" }).format(date);
 }
 
 // Known Gregorian → Jalali (ICU)
-assert.equal(formatJalaliDateLatn("2026-08-15"), "1405/05/24");
-assert.equal(formatJalaliDateLatn("2026-03-21"), "1405/01/01");
-assert.match(formatJalaliDate("2026-08-15"), /۱۴۰۵/);
+assert.equal(jalaliLatn("2026-08-15"), "1405/05/24");
+assert.equal(jalaliLatn("2026-03-21"), "1405/01/01");
+assert.match(dateFa("2026-08-15"), /۱۴۰۵/);
+assert.match(dateFa("2026-08-15"), /مرداد/);
 
-// Date-only must not shift day vs UTC midnight tricks
-assert.equal(formatJalaliDateLatn("2026-08-15T00:00:00Z"), "1405/05/24");
+// Offset-less backend timestamps are local wall time, so the day never moves.
+assert.equal(jalaliLatn("2026-08-15T00:00:00"), "1405/05/24");
+assert.equal(jalaliLatn("2026-08-15T23:30:00"), "1405/05/24");
 
 const termsSrc = readFileSync(join(root, "app/dashboard/terms/page.tsx"), "utf8");
-const debtorsSrc = readFileSync(
-  join(root, "app/dashboard/debtors/page.tsx"),
-  "utf8"
-);
-assert.match(termsSrc, /formatJalaliDate/);
-assert.match(debtorsSrc, /formatJalaliDate/);
-assert.match(debtorsSrc, /issueDate/);
-assert.match(debtorsSrc, /dueDate/);
+const debtorsSrc = readFileSync(join(root, "app/dashboard/debtors/page.tsx"), "utf8");
+assert.match(termsSrc, /from "@lib\/fa"/);
+assert.match(termsSrc, /dayDateFa\(t\.startDate\)/);
+assert.match(debtorsSrc, /from "@lib\/fa"/);
+assert.match(debtorsSrc, /dayDateFa\(i\.dueDate\)/);
 
 console.log("P090_JALALI_DATE_OK");

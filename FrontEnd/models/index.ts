@@ -1069,6 +1069,7 @@ export interface TeacherProfileAdmin {
   languages: TeacherLanguage[];
   isPublished: boolean;
   sortOrder: number;
+  introVideoUrl?: string | null;
 }
 
 export type ReviewStatus = "Pending" | "Approved" | "Rejected";
@@ -1139,6 +1140,8 @@ export interface PlacementRequestItem {
   smsError?: string | null;
   createdAt: string;
   updatedAt?: string | null;
+  requestedClassId?: number | null;
+  requestedClassTitle?: string | null;
 }
 
 export interface PlacementRequestList {

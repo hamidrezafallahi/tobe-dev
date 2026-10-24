@@ -1,255 +1,424 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 
-import Badge from "@components/atoms/Badge";
-import Button from "@components/atoms/Button";
-import DashboardLayout from "@components/templates/DashboardLayout";
-import { formatJalaliDateTime } from "@lib/jalali";
-import { apiErrorOf, placementStatusLabel } from "@lib/publicSite";
+import DashShell from "@components/shell/DashShell";
+import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Seg, cx, type IconName, type Tone } from "@components/ui/kit";
+import { Drawer } from "@components/ui/overlay";
+import { agoFa, dayDateFa, fa, timeFa, toLatinDigits } from "@lib/fa";
+import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
-import {
-  PLACEMENT_REQUEST_STATUSES,
-  type PlacementRequestItem,
-  type PlacementRequestList,
-  type PlacementRequestStatus,
-} from "@models/index";
-import { useCUDDataMutation, useGetData } from "@services/apiService";
+import { PLACEMENT_REQUEST_STATUSES, type PlacementRequestItem, type PlacementRequestList, type PlacementRequestStatus } from "@models/index";
 import { useAppSelector } from "@store/index";
 
-const modeLabel: Record<PlacementRequestItem["preferredMode"], string> = {
-  Any: "فرقی ندارد",
-  Online: "آنلاین",
-  Private: "خصوصی",
-  SemiPrivate: "نیمه‌خصوصی",
-  Group: "گروهی",
+type Status = PlacementRequestStatus;
+type Filter = "all" | Status;
+type Req = PlacementRequestItem;
+type List = Omit<PlacementRequestList, "items"> & { items: Req[] };
+type Draft = { status: Status; note: string };
+
+const STATUS: Record<Status, { label: string; short: string; tone: Tone }> = {
+  New: { label: "جدید", short: "جدید", tone: "warn" },
+  Contacted: { label: "تماس گرفته شد", short: "تماس", tone: "navy" },
+  Scheduled: { label: "زمان‌بندی شد", short: "زمان‌بندی", tone: "teal" },
+  Done: { label: "انجام شد", short: "انجام شد", tone: "ok" },
+  Cancelled: { label: "لغو", short: "لغو", tone: "out" },
+};
+/** Steps of the follow-up pipeline (cancel is a separate toggle in the drawer). */
+const PIPELINE: Status[] = ["New", "Contacted", "Scheduled", "Done"];
+const MODE_FA: Record<string, string> = { Any: "فرقی ندارد", Online: "آنلاین", Private: "خصوصی", SemiPrivate: "نیمه‌خصوصی", Group: "گروهی" };
+const SMS: Record<string, { text: string; icon: IconName; color: string }> = {
+  Sent: { text: "پیامک به پذیرش رفت", icon: "check", color: "var(--muted)" },
+  Failed: { text: "پیامک ناموفق؛ درخواست ذخیره شد", icon: "alert", color: "var(--bad)" },
+  Disabled: { text: "پیامک غیرفعال است؛ درخواست ذخیره شد", icon: "info", color: "var(--muted)" },
+  NotSent: { text: "پیامک ارسال نشد؛ درخواست ذخیره شد", icon: "info", color: "var(--muted)" },
 };
 
-const smsLabel: Record<PlacementRequestItem["smsStatus"], { text: string; tone: "teal" | "danger" | "muted" }> = {
-  Sent: { text: "پیامک ارسال شد", tone: "teal" },
-  Failed: { text: "خطای پیامک", tone: "danger" },
-  Disabled: { text: "پیامک غیرفعال", tone: "muted" },
-  NotSent: { text: "ارسال نشده", tone: "muted" },
-};
+const nameOf = (r: Req) => `${r.firstName} ${r.lastName}`.trim();
+const smsOf = (r: Req) => SMS[r.smsStatus] ?? SMS.NotSent;
+const isStatus = (v: string | null): v is Status => Boolean(v) && (PLACEMENT_REQUEST_STATUSES as readonly string[]).includes(v as string);
 
-const statusTone: Record<PlacementRequestStatus, "amber" | "navy" | "teal" | "muted" | "danger"> = {
-  New: "amber",
-  Contacted: "navy",
-  Scheduled: "navy",
-  Done: "teal",
-  Cancelled: "muted",
-};
+/** Same query params as before: newest 100, optional status and search. */
+function listUrl(filter: Filter, search: string) {
+  const p = new URLSearchParams({ take: "100" });
+  if (filter !== "all") p.set("status", filter);
+  if (search) p.set("search", search);
+  return `PlacementRequests?${p.toString()}`;
+}
 
-export default function PlacementRequestsDashboardPage() {
-  const role = useAppSelector((s) => s.auth.role);
-  const allowed = hasStaffAccess(role);
-  const [status, setStatus] = useState<"" | PlacementRequestStatus>("");
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+/** Pill text that never pushes the card wider than its column. */
+function Clip({ children }: { children: ReactNode }) {
+  return <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{children}</span>;
+}
 
-  const params = new URLSearchParams({ take: "100" });
-  if (status) params.set("status", status);
-  if (query) params.set("search", query);
-  const { data, isLoading, isFetching, refetch, isError } = useGetData<PlacementRequestList>({
-    url: `PlacementRequests?${params.toString()}`,
-    id: "placement-requests",
-    skip: !allowed,
-  });
-  const list = data?.isSuccess ? data.data : undefined;
-
-  if (!allowed) {
-    return (
-      <DashboardLayout title="درخواست‌های تعیین سطح">
-        <p className="text-sm text-[var(--color-danger)]">این صفحه فقط برای مدیر و کارمندان مؤسسه است.</p>
-      </DashboardLayout>
-    );
-  }
-
+function ReqCard({ r, onOpen, showStatus }: { r: Req; onOpen: (r: Req) => void; showStatus?: boolean }) {
+  const name = nameOf(r);
+  const sms = smsOf(r);
+  const stop = (e: MouseEvent) => e.stopPropagation();
+  const mode = `${MODE_FA[r.preferredMode] ?? r.preferredMode}${r.preferredTime ? ` · ${r.preferredTime}` : ""}`;
   return (
-    <DashboardLayout title="درخواست‌های تعیین سطح">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--color-navy)]">
-            درخواست‌های تعیین سطح
-          </h1>
-          <p className="text-sm text-[var(--color-ink-muted)]">
-            آخرین فرم‌های ثبت‌شده از صفحه عمومی «تعیین سطح» (جدیدترین بالا).
-            {list ? ` · ${list.newCount} درخواست جدید` : ""}
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-          {isFetching ? "در حال به‌روزرسانی…" : "به‌روزرسانی"}
-        </Button>
+    <article className="card s col gap-s hov" style={{ cursor: "pointer", minWidth: 0 }} onClick={() => onOpen(r)}>
+      <div className="row between top gap-s">
+        <button
+          type="button"
+          className="b sm"
+          style={{ textAlign: "start", minWidth: 0, overflowWrap: "anywhere" }}
+          aria-label={`${name}، جزئیات درخواست`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen(r);
+          }}
+        >
+          {name}
+        </button>
+        <span className="xs faint" style={{ whiteSpace: "nowrap" }}>
+          {agoFa(r.createdAt)}
+        </span>
       </div>
-
-      <form
-        className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-[var(--color-border)] bg-white p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setQuery(search.trim());
-        }}
-      >
-        <label className="flex min-w-[9rem] flex-col gap-1 text-sm">
-          <span className="font-medium">وضعیت</span>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as "" | PlacementRequestStatus)}
-            className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2"
-          >
-            <option value="">همه</option>
-            {PLACEMENT_REQUEST_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {placementStatusLabel[s]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-          <span className="font-medium">جستجو (نام، موبایل، زبان)</span>
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2"
-          />
-        </label>
-        <Button type="submit" size="md">
-          جستجو
-        </Button>
-      </form>
-
-      {isLoading ? (
-        <p role="status" className="text-sm text-[var(--color-ink-muted)]">در حال بارگذاری…</p>
-      ) : isError || !list ? (
-        <p role="alert" className="text-sm text-[var(--color-danger)]">دریافت فهرست ناموفق بود.</p>
-      ) : list.items.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-[var(--color-border)] bg-white p-6 text-center text-sm text-[var(--color-ink-muted)]">
-          درخواستی یافت نشد.
-        </p>
-      ) : (
-        <>
-          <p className="mb-2 text-xs text-[var(--color-ink-muted)]">
-            {list.items.length} مورد از {list.total}
-          </p>
-          <ul className="flex flex-col gap-3">
-            {list.items.map((item) => (
-              <PlacementRequestRow key={item.id} item={item} />
-            ))}
-          </ul>
-        </>
-      )}
-    </DashboardLayout>
+      <div className="row gap-xs">
+        <span className="xs num ltr grow" style={{ userSelect: "all", textAlign: "right", cursor: "text" }} onClick={stop}>
+          {r.phone}
+        </span>
+        <a className="btn soft xs ic" href={`tel:${r.phone}`} aria-label={`تماس با ${name}`} onClick={stop}>
+          <Icon name="phone" size="s" />
+        </a>
+      </div>
+      <div className="row wrap-r gap-xs">
+        {showStatus ? <Pill tone={STATUS[r.status]?.tone ?? ""}>{STATUS[r.status]?.label ?? r.status}</Pill> : null}
+        <Pill tone="navy" style={{ maxWidth: "100%" }}>
+          <Clip>
+            {r.language} · {r.currentLevel || "نمی‌دانم"}
+          </Clip>
+        </Pill>
+        <Pill tone="out" style={{ maxWidth: "100%" }} title={mode}>
+          <Clip>{mode}</Clip>
+        </Pill>
+        {r.requestedClassTitle ? (
+          <Pill tone="teal" icon="cap" style={{ maxWidth: "100%" }} title={r.requestedClassTitle}>
+            <Clip>{r.requestedClassTitle}</Clip>
+          </Pill>
+        ) : null}
+      </div>
+      <span className="xs row gap-xs" style={{ color: sms.color }} title={r.smsError ?? undefined}>
+        <Icon name={sms.icon} size="s" />
+        {sms.text}
+      </span>
+      {r.staffNote ? (
+        <span className="xs faint" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          یادداشت: {r.staffNote}
+        </span>
+      ) : null}
+    </article>
   );
 }
 
-function PlacementRequestRow({ item }: { item: PlacementRequestItem }) {
-  const [cud, { isLoading }] = useCUDDataMutation();
-  const [status, setStatus] = useState<PlacementRequestStatus>(item.status);
-  const [note, setNote] = useState(item.staffNote ?? "");
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const dirty = status !== item.status || note !== (item.staffNote ?? "");
+/** Follow up public placement-test requests: call, schedule, finish (kanban on desktop/tablet, chips + list on phones). */
+export default function PlacementRequestsDashboardPage() {
+  const role = useAppSelector((s) => s.auth.role);
+  const staff = hasStaffAccess(role);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [form, setForm] = useState<Draft | null>(null);
 
+  const all = useApi<List>(staff ? listUrl("all", query) : null, { id: "placement-requests" });
+  const filtered = useApi<List>(staff && filter !== "all" ? listUrl(filter, query) : null, { id: "placement-requests-status" });
+  const { run, busy } = useAction();
+
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const st = p.get("status");
+    if (isStatus(st)) setFilter(st);
+    const id = Number(p.get("id"));
+    if (id) setOpenId(id);
+  }, []);
+
+  const list = all.data;
+  const items = useMemo(() => all.data?.items ?? [], [all.data]);
+  const byStatus = useMemo(() => {
+    const m = Object.fromEntries(PLACEMENT_REQUEST_STATUSES.map((s) => [s, [] as Req[]])) as Record<Status, Req[]>;
+    for (const r of items) (m[r.status] ??= []).push(r);
+    return m;
+  }, [items]);
+  const shown = filter === "all" ? items : filtered.data?.items ?? [];
+  const shownTotal = filter === "all" ? list?.total ?? 0 : filtered.data?.total ?? 0;
+  const truncated = Boolean(list && list.total > items.length);
+  const selected = openId === null ? null : [...items, ...(filtered.data?.items ?? [])].find((r) => r.id === openId) ?? null;
+  const draft: Draft | null = form ?? (selected ? { status: selected.status, note: selected.staffNote ?? "" } : null);
+  const dirty = Boolean(selected && draft && (draft.status !== selected.status || draft.note !== (selected.staffNote ?? "")));
+
+  function refresh() {
+    void all.refetch();
+    if (filter !== "all") void filtered.refetch();
+  }
+  function openItem(r: Req) {
+    setOpenId(r.id);
+    setForm(null);
+  }
+  function close() {
+    setOpenId(null);
+    setForm(null);
+  }
+  function applySearch(e: FormEvent) {
+    e.preventDefault();
+    setQuery(toLatinDigits(search.trim()));
+  }
   async function save() {
-    setMessage(null);
-    const result = await cud({
-      url: `PlacementRequests/${item.id}/status`,
-      method: "PUT",
-      body: { status, staffNote: note.trim() || null },
-      id: "placement-requests",
-    });
-    const error = apiErrorOf(result);
-    setMessage(error ? { ok: false, text: error.message || "ذخیره ناموفق بود." } : { ok: true, text: "ذخیره شد." });
+    if (!selected || !draft) return;
+    const r = await run(`PlacementRequests/${selected.id}/status`, "PUT", { status: draft.status, staffNote: draft.note.trim() || null }, "درخواست به‌روز شد");
+    if (r.ok) {
+      close();
+      refresh();
+    }
   }
 
-  const sms = smsLabel[item.smsStatus];
+  const empty = (
+    <div className="card">
+      <Empty
+        icon="phone"
+        title="درخواستی یافت نشد"
+        text={query ? "عبارت دیگری را جستجو کنید یا جستجو را پاک کنید." : filter !== "all" ? "وضعیت دیگری را انتخاب کنید." : "درخواست‌های فرم عمومی «تعیین سطح» اینجا نمایش داده می‌شود."}
+      />
+    </div>
+  );
 
   return (
-    <li className="min-w-0 rounded-xl border border-[var(--color-border)] bg-white p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="break-words text-base font-semibold text-[var(--color-ink)]">
-            {item.firstName} {item.lastName}
-            <span className="ms-2 text-sm font-normal text-[var(--color-ink-muted)]">({item.age} سال)</span>
-          </p>
-          <p className="text-sm">
-            <a href={`tel:${item.phone}`} dir="ltr" className="font-medium text-[var(--color-teal-dark)] hover:underline">
-              {item.phone}
-            </a>
-            {item.email ? (
-              <a href={`mailto:${item.email}`} dir="ltr" className="ms-3 text-[var(--color-ink-muted)] hover:underline">
-                {item.email}
-              </a>
+    <DashShell title="درخواست‌های تعیین سطح">
+      <PageHead
+        title="درخواست‌های تعیین سطح"
+        sub={`جدیدترین‌ها اول · از فرم عمومی سایت${list ? ` · ${fa(list.newCount)} درخواست جدید` : ""}`}
+        actions={
+          staff ? (
+            <button type="button" className="btn sec" disabled={all.isFetching} onClick={refresh}>
+              <Icon name="rotate" size="s" />
+              {all.isFetching ? "در حال به‌روزرسانی…" : "به‌روزرسانی"}
+            </button>
+          ) : null
+        }
+      />
+      {!staff ? (
+        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" text="این صفحه فقط برای مدیر و کارمندان مؤسسه است." />
+      ) : all.isLoading ? (
+        <LoadingCards n={3} />
+      ) : all.error || !list ? (
+        <ErrorNote text="دریافت فهرست درخواست‌ها ممکن نشد." onRetry={() => void all.refetch()} />
+      ) : (
+        <>
+          <form className="toolbar" role="search" onSubmit={applySearch}>
+            <SearchBox
+              value={search}
+              onChange={(v) => {
+                setSearch(v);
+                if (!v.trim()) setQuery("");
+              }}
+              placeholder="نام، موبایل یا زبان"
+              className="search"
+            />
+            <button type="submit" className="btn sec">
+              جستجو
+            </button>
+            {query ? (
+              <button
+                type="button"
+                className="btn ghost sm"
+                onClick={() => {
+                  setSearch("");
+                  setQuery("");
+                }}
+              >
+                پاک کردن جستجو
+              </button>
             ) : null}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={statusTone[item.status]}>{placementStatusLabel[item.status]}</Badge>
-          <Badge tone={sms.tone}>
-            <span title={item.smsError ?? undefined}>{sms.text}</span>
-          </Badge>
-          <time dateTime={item.createdAt} className="text-xs text-[var(--color-ink-muted)]">
-            {formatJalaliDateTime(item.createdAt)}
-          </time>
-        </div>
-      </div>
-
-      <dl className="mt-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <dt className="inline text-[var(--color-ink-muted)]">زبان: </dt>
-          <dd className="inline font-medium">{item.language}</dd>
-        </div>
-        <div>
-          <dt className="inline text-[var(--color-ink-muted)]">سطح فعلی: </dt>
-          <dd className="inline font-medium">{item.currentLevel || "نامشخص"}</dd>
-        </div>
-        <div>
-          <dt className="inline text-[var(--color-ink-muted)]">نوع کلاس: </dt>
-          <dd className="inline font-medium">{modeLabel[item.preferredMode] ?? item.preferredMode}</dd>
-        </div>
-        <div>
-          <dt className="inline text-[var(--color-ink-muted)]">زمان مناسب: </dt>
-          <dd className="inline font-medium">{item.preferredTime || "—"}</dd>
-        </div>
-      </dl>
-      {item.notes ? (
-        <p className="mt-2 whitespace-pre-line break-words rounded-lg bg-[var(--color-surface)] p-2 text-sm">{item.notes}</p>
-      ) : null}
-
-      <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-[var(--color-border)] pt-3">
-        <label className="flex flex-col gap-1 text-xs">
-          <span className="text-[var(--color-ink-muted)]">پیگیری</span>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as PlacementRequestStatus)}
-            className="rounded-lg border border-[var(--color-border)] bg-white px-2 py-1.5 text-sm"
-          >
-            {PLACEMENT_REQUEST_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {placementStatusLabel[s]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs">
-          <span className="text-[var(--color-ink-muted)]">یادداشت کارمند</span>
-          <input
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={1000}
-            className="rounded-lg border border-[var(--color-border)] bg-white px-2 py-1.5 text-sm"
+          </form>
+          <Chips<Filter>
+            items={[{ value: "all", label: "همه", count: list.total }, ...PLACEMENT_REQUEST_STATUSES.map((s) => ({ value: s, label: STATUS[s].label, count: byStatus[s].length }))]}
+            value={filter}
+            onChange={setFilter}
+            scroll
+            label="وضعیت"
           />
-        </label>
-        <Button size="sm" onClick={save} disabled={!dirty || isLoading}>
-          {isLoading ? "…" : "ذخیره"}
-        </Button>
-        {message ? (
-          <span
-            role={message.ok ? "status" : "alert"}
-            className={message.ok ? "text-xs text-[var(--color-teal-dark)]" : "text-xs text-[var(--color-danger)]"}
-          >
-            {message.text}
-          </span>
+          <div className="row between wrap-r gap-s">
+            <span className="xs mut">
+              {fa(shown.length)} مورد از {fa(shownTotal)}
+              {query ? ` · جستجو: «${query}»` : ""}
+            </span>
+            {truncated && filter === "all" ? <span className="xs mut">فقط ۱۰۰ درخواست جدیدتر نمایش داده می‌شود؛ با جستجو یا انتخاب وضعیت محدود کنید.</span> : null}
+          </div>
+
+          {filter !== "all" ? (
+            filtered.isLoading ? (
+              <LoadingCards n={3} />
+            ) : filtered.error ? (
+              <ErrorNote onRetry={() => void filtered.refetch()} />
+            ) : shown.length === 0 ? (
+              empty
+            ) : (
+              <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1, alignItems: "start" }}>
+                {shown.map((r) => (
+                  <ReqCard key={r.id} r={r} onOpen={openItem} />
+                ))}
+              </div>
+            )
+          ) : items.length === 0 ? (
+            empty
+          ) : (
+            <>
+              <div className="dt-only" role="region" aria-label="بورد درخواست‌ها بر اساس وضعیت" style={{ overflowX: "auto", paddingBottom: 6 }}>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: `repeat(${PLACEMENT_REQUEST_STATUSES.length}, minmax(220px, 1fr))`,
+                    gap: 14,
+                    minWidth: PLACEMENT_REQUEST_STATUSES.length * 234,
+                    alignItems: "start",
+                  }}
+                >
+                  {PLACEMENT_REQUEST_STATUSES.map((s) => (
+                    <section key={s} className="col gap-s" aria-label={`${STATUS[s].label}، ${fa(byStatus[s].length)} مورد`} style={{ background: "var(--line-2)", borderRadius: 16, padding: 10, minWidth: 0 }}>
+                      <div className="row between" style={{ padding: "4px 6px" }}>
+                        <b className="sm">{STATUS[s].label}</b>
+                        <Pill tone={STATUS[s].tone}>{fa(byStatus[s].length)}</Pill>
+                      </div>
+                      {byStatus[s].length ? (
+                        byStatus[s].map((r) => <ReqCard key={r.id} r={r} onOpen={openItem} />)
+                      ) : (
+                        <p className="xs faint" style={{ padding: 8 }}>
+                          موردی نیست
+                        </p>
+                      )}
+                    </section>
+                  ))}
+                </div>
+              </div>
+              <div className="m-only col gap-s">
+                {items.map((r) => (
+                  <ReqCard key={r.id} r={r} onOpen={openItem} showStatus />
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      <Drawer
+        open={selected !== null}
+        onClose={close}
+        title={selected ? nameOf(selected) : ""}
+        sub={selected ? `درخواست تعیین سطح · ${agoFa(selected.createdAt)}` : undefined}
+        footer={
+          <>
+            <Link className="btn sec grow" href="/dashboard/users">
+              <Icon name="user" size="s" />
+              ساخت حساب زبان‌آموز
+            </Link>
+            <button type="button" className="btn pri grow" disabled={busy || !dirty} onClick={() => void save()}>
+              ذخیره
+            </button>
+          </>
+        }
+      >
+        {selected && draft ? (
+          <>
+            <div className="row wrap-r gap-s">
+              <Pill tone={STATUS[selected.status]?.tone ?? ""} dot>
+                {STATUS[selected.status]?.label ?? selected.status}
+              </Pill>
+              <span className="xs row gap-xs" style={{ color: smsOf(selected).color }}>
+                <Icon name={smsOf(selected).icon} size="s" />
+                {smsOf(selected).text}
+              </span>
+            </div>
+            <dl className="kv">
+              <dt>موبایل</dt>
+              <dd>
+                <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                  <span className="num ltr" style={{ userSelect: "all" }}>
+                    {selected.phone}
+                  </span>
+                  <a className="btn soft xs ic" href={`tel:${selected.phone}`} aria-label={`تماس با ${nameOf(selected)}`}>
+                    <Icon name="phone" size="s" />
+                  </a>
+                </span>
+              </dd>
+              {selected.email ? (
+                <>
+                  <dt>ایمیل</dt>
+                  <dd>
+                    <a className="lnk ltr" href={`mailto:${selected.email}`} style={{ overflowWrap: "anywhere" }}>
+                      {selected.email}
+                    </a>
+                  </dd>
+                </>
+              ) : null}
+              <dt>سن</dt>
+              <dd>{fa(selected.age)} سال</dd>
+              <dt>زبان و سطح</dt>
+              <dd>
+                {selected.language} · {selected.currentLevel || "نمی‌دانم"}
+              </dd>
+              <dt>نوع کلاس</dt>
+              <dd>{MODE_FA[selected.preferredMode] ?? selected.preferredMode}</dd>
+              <dt>زمان مناسب</dt>
+              <dd>{selected.preferredTime || "—"}</dd>
+              {selected.requestedClassTitle ? (
+                <>
+                  <dt>کلاس درخواستی</dt>
+                  <dd>{selected.requestedClassTitle}</dd>
+                </>
+              ) : null}
+              <dt>ثبت</dt>
+              <dd>
+                {dayDateFa(selected.createdAt)} {timeFa(selected.createdAt)}
+              </dd>
+              {selected.updatedAt ? (
+                <>
+                  <dt>آخرین تغییر</dt>
+                  <dd>
+                    {dayDateFa(selected.updatedAt)} {timeFa(selected.updatedAt)}
+                  </dd>
+                </>
+              ) : null}
+              {selected.smsError ? (
+                <>
+                  <dt>خطای پیامک</dt>
+                  <dd className="xs ltr" style={{ fontWeight: 400, overflowWrap: "anywhere" }}>
+                    {selected.smsError}
+                  </dd>
+                </>
+              ) : null}
+            </dl>
+            {selected.notes ? (
+              <div className="col gap-xs">
+                <span className="lbl">توضیحات متقاضی</span>
+                <div className="well sm" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
+                  «{selected.notes}»
+                </div>
+              </div>
+            ) : null}
+            <div className="col gap-s">
+              <span className="lbl">وضعیت</span>
+              <div className="row wrap-r gap-s">
+                <Seg<Status> items={PIPELINE.map((s) => ({ value: s, label: STATUS[s].short }))} value={draft.status} onChange={(v) => setForm({ ...draft, status: v })} label="وضعیت درخواست" />
+                <button
+                  type="button"
+                  className={cx("btn sm", draft.status === "Cancelled" ? "bad" : "bad-o")}
+                  aria-pressed={draft.status === "Cancelled"}
+                  onClick={() => setForm({ ...draft, status: draft.status === "Cancelled" ? (selected.status === "Cancelled" ? "New" : selected.status) : "Cancelled" })}
+                >
+                  <Icon name="x" size="s" />
+                  لغو درخواست
+                </button>
+              </div>
+              {draft.status === "Cancelled" ? <span className="xs mut">درخواست لغو می‌شود؛ برای بازگرداندن، یکی از مراحل را انتخاب کنید.</span> : null}
+            </div>
+            <Field label="یادداشت پذیرش" optional hint={`${fa(draft.note.length)} از ۱۰۰۰ نویسه`}>
+              <textarea className="inp" rows={3} maxLength={1000} value={draft.note} onChange={(e) => setForm({ ...draft, note: e.target.value })} placeholder="مثلاً تماس گرفتم، جواب نداد" />
+            </Field>
+          </>
         ) : null}
-      </div>
-    </li>
+      </Drawer>
+    </DashShell>
   );
 }

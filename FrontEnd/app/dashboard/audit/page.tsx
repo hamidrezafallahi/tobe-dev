@@ -1,15 +1,17 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import Button from "@components/atoms/Button";
-import Input from "@components/atoms/Input";
-import DashboardLayout from "@components/templates/DashboardLayout";
+import DashShell from "@components/shell/DashShell";
+import DataTable from "@components/ui/DataTable";
+import { Av, ENROLL_TONE, Empty, ErrorNote, Field, INVOICE_TONE, Icon, LoadingCards, PageHead, Pill, SearchBox, cx, type Tone } from "@components/ui/kit";
+import { Drawer } from "@components/ui/overlay";
+import { ROLE_FA, dateFa, fa, faT, fullDateFa, grp, relDayFa, timeFa, toLatinDigits } from "@lib/fa";
+import { useApi } from "@lib/useApi";
 import { hasDirectorAccess } from "@lib/utils";
-import { useGetData } from "@services/apiService";
 import { useAppSelector } from "@store/index";
 
-type AuditLogItem = {
+type AuditRow = {
   id: number;
   actorUserId: number | null;
   actorName: string | null;
@@ -20,200 +22,501 @@ type AuditLogItem = {
   afterJson: string | null;
   at: string;
 };
+type AuditSearch = { items: AuditRow[] };
+type UserLite = { id: number; fullName: string; role: string };
+type Obj = Record<string, unknown>;
+type Filters = { q: string; actor: string; action: string; entityType: string; entityId: string; from: string; to: string };
 
-type AuditSearchResponse = {
-  items: AuditLogItem[];
+const EMPTY: Filters = { q: "", actor: "", action: "", entityType: "", entityId: "", from: "", to: "" };
+const PAGE = 100;
+const MAX_TAKE = 500;
+
+/** Actions written by the backend (Domain AuditActions). */
+const ACTION_FA: Record<string, [string, Tone]> = {
+  PaymentRecorded: ["پرداخت", "ok"],
+  EnrollmentCreated: ["ثبت‌نام", "navy"],
+  RoleChanged: ["تغییر نقش", "warn"],
+  GradeChanged: ["تغییر نمره", ""],
+  SessionKick: ["اخراج از جلسه", "bad"],
+  CertificateIssue: ["صدور گواهی", "teal"],
 };
+/** Entity types written by the backend (Domain AuditEntityTypes). */
+const ENTITY_FA: Record<string, string> = {
+  Invoice: "فاکتور",
+  ClassEnrollment: "ثبت‌نام",
+  User: "کاربر",
+  AssignmentSubmission: "پاسخ تکلیف",
+  LiveSession: "جلسهٔ زنده",
+  Certificate: "گواهی",
+};
+const KEY_FA: Record<string, string> = {
+  status: "وضعیت",
+  remainingAmount: "مانده",
+  amount: "مبلغ",
+  method: "روش پرداخت",
+  referenceCode: "کد پیگیری",
+  classId: "کلاس",
+  studentUserId: "زبان‌آموز",
+  role: "نقش",
+  score: "نمره",
+  feedback: "بازخورد",
+  assignmentId: "تکلیف",
+  targetUserId: "کاربر",
+  isKicked: "اخراج‌شده",
+  enrollmentId: "ثبت‌نام",
+  type: "نوع",
+  serialNumber: "شمارهٔ گواهی",
+  attendancePercent: "درصد حضور",
+  requiredAttendancePercent: "حداقل حضور لازم",
+  finalPercent: "نمرهٔ نهایی",
+  requiredFinalPercent: "حداقل نمرهٔ لازم",
+};
+const VALUE_FA: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(INVOICE_TONE).map(([k, [l]]) => [k, l])),
+  ...Object.fromEntries(Object.entries(ENROLL_TONE).map(([k, [l]]) => [k, l])),
+  ...ROLE_FA,
+  Submitted: "ارسال‌شده",
+  Returned: "تصحیح‌شده",
+  Resubmitted: "ارسال دوباره",
+  Cash: "نقد",
+  Card: "کارت",
+  Transfer: "واریز",
+  OnlineGateway: "درگاه آنلاین",
+  Attendance: "حضور",
+  Completion: "پایان دوره",
+  Achievement: "موفقیت",
+};
+const MONEY_KEYS = new Set(["amount", "remainingAmount"]);
 
-const ACTION_OPTIONS = [
-  "",
-  "EnrollmentCreated",
-  "PaymentRecorded",
-  "RoleChanged",
-  "GradeChanged",
-  "SessionKick",
-] as const;
+function parseObj(json: string | null): Obj | null {
+  if (!json) return null;
+  try {
+    const v: unknown = JSON.parse(json);
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : null;
+  } catch {
+    return null;
+  }
+}
+function prettyJson(json: string | null): string {
+  if (!json) return "";
+  try {
+    return JSON.stringify(JSON.parse(json), null, 2);
+  } catch {
+    return json;
+  }
+}
+function valFa(key: string, v: unknown): string {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? "بله" : "خیر";
+  if (typeof v === "number") {
+    if (MONEY_KEYS.has(key)) return grp(v);
+    if (/Percent$/.test(key)) return `${fa(Math.round(v * 10) / 10)}٪`;
+    if (/Id$/.test(key)) return `#${fa(v)}`;
+    return fa(v);
+  }
+  if (typeof v === "string") return VALUE_FA[v] ?? v;
+  return JSON.stringify(v);
+}
+const labelOf = (key: string) => KEY_FA[key] ?? key;
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 
-function formatTime(value: string) {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return new Intl.DateTimeFormat("fa-IR", {
-    dateStyle: "short",
-    timeStyle: "medium",
-  }).format(d);
+/** One readable line per event: what happened, with before ← after. */
+function sentence(r: AuditRow, b: Obj | null, a: Obj | null): string {
+  const v = (k: string, o: Obj | null) => valFa(k, o?.[k]);
+  switch (r.action) {
+    case "PaymentRecorded":
+      return `پرداخت ${v("amount", a)}${a?.method ? ` (${v("method", a)})` : ""} · ${v("status", b)} ← ${v("status", a)}`;
+    case "EnrollmentCreated":
+      return `زبان‌آموز ${v("studentUserId", a)} در کلاس ${v("classId", a)} · ${v("status", a)}`;
+    case "RoleChanged":
+      return `نقش: ${v("role", b)} ← ${v("role", a)}`;
+    case "GradeChanged":
+      return `نمره: ${v("score", b)} ← ${v("score", a)}`;
+    case "SessionKick":
+      return `کاربر ${v("targetUserId", a ?? b)} از جلسه اخراج شد`;
+    case "CertificateIssue":
+      return `گواهی ${v("type", a)}${a?.serialNumber ? ` · ${String(a.serialNumber)}` : ""}`;
+  }
+  const keys = [...new Set([...Object.keys(b ?? {}), ...Object.keys(a ?? {})])];
+  const parts = b
+    ? keys.filter((k) => !same(b[k], a?.[k])).map((k) => `${labelOf(k)}: ${v(k, b)} ← ${v(k, a)}`)
+    : keys.map((k) => `${labelOf(k)}: ${v(k, a)}`);
+  return parts.slice(0, 2).join(" · ") || "—";
+}
+function whenFa(at: string) {
+  const d = relDayFa(at);
+  return d === "امروز" || d === "دیروز" ? d : dateFa(at);
+}
+function timeSecFa(at: string) {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return "—";
+  return faT([d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":"));
+}
+/**
+ * AuditLog.At is written as DateTime.UtcNow but stored in a "timestamp without time zone" column,
+ * so the API returns it without an offset ("2026-10-24T09:30:00.123"). Browsers read that as local
+ * time, which shifts every event by the local offset (3:30 in Iran). Mark offset-less values as UTC.
+ */
+function utcIso(at: string) {
+  const s = (at ?? "").trim();
+  if (!s.includes("T") || /(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) return s;
+  return `${s}Z`;
+}
+/** yyyy-mm-dd (local day) → UTC ISO at the start / end of that day. */
+function dayIso(day: string, end: boolean) {
+  const d = new Date(`${day}T${end ? "23:59:59.999" : "00:00:00"}`);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString();
 }
 
-function previewJson(value: string | null) {
-  if (!value) return "—";
-  return value.length > 120 ? `${value.slice(0, 117)}…` : value;
-}
-
+/** Director audit trail: who changed what, when (enrollment, payment, role, grade, kick, certificate). */
 export default function DashboardAuditPage() {
   const role = useAppSelector((s) => s.auth.role);
   const canView = hasDirectorAccess(role);
+  const [filters, setFilters] = useState<Filters>(EMPTY);
+  const [qInput, setQInput] = useState("");
+  const [idInput, setIdInput] = useState("");
+  const [take, setTake] = useState(PAGE);
+  const [more, setMore] = useState(false);
+  const [open, setOpen] = useState<AuditRow | null>(null);
 
-  const [action, setAction] = useState("");
-  const [entityType, setEntityType] = useState("");
-  const [entityId, setEntityId] = useState("");
-  const [q, setQ] = useState("");
-  const [applied, setApplied] = useState({
-    action: "",
-    entityType: "",
-    entityId: "",
-    q: "",
-  });
+  const patch = (p: Partial<Filters>) => {
+    setFilters((f) => ({ ...f, ...p }));
+    setTake(PAGE);
+  };
+  // Free-text and entity id apply after a short pause in typing.
+  useEffect(() => {
+    const q = qInput.trim();
+    const entityId = toLatinDigits(idInput).replace(/[^\d]/g, "");
+    if (q === filters.q && entityId === filters.entityId) return;
+    const t = window.setTimeout(() => {
+      setFilters((f) => ({ ...f, q, entityId }));
+      setTake(PAGE);
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [qInput, idInput, filters.q, filters.entityId]);
 
-  const listUrl = useMemo(() => {
-    const params = new URLSearchParams();
-    params.set("take", "100");
-    if (applied.action) params.set("action", applied.action);
-    if (applied.entityType) params.set("entityType", applied.entityType);
-    if (applied.entityId) params.set("entityId", applied.entityId);
-    if (applied.q) params.set("q", applied.q);
-    return `AuditLogs?${params.toString()}`;
-  }, [applied]);
+  const url = useMemo(() => {
+    const p = new URLSearchParams();
+    p.set("take", String(take));
+    if (filters.action) p.set("action", filters.action);
+    if (filters.entityType) p.set("entityType", filters.entityType);
+    if (filters.entityId) p.set("entityId", filters.entityId);
+    if (filters.actor) p.set("actorUserId", filters.actor);
+    if (filters.q) p.set("q", filters.q);
+    if (filters.from && dayIso(filters.from, false)) p.set("fromUtc", dayIso(filters.from, false));
+    if (filters.to && dayIso(filters.to, true)) p.set("toUtc", dayIso(filters.to, true));
+    return `AuditLogs?${p.toString()}`;
+  }, [filters, take]);
 
-  const { data, isLoading, isError, refetch } = useGetData<AuditSearchResponse>({
-    url: listUrl,
-    id: `audit-${listUrl}`,
-    skip: !canView,
-  });
+  const { data, isLoading, isFetching, error, refetch } = useApi<AuditSearch>(canView ? url : null, { id: `audit-${url}` });
+  const users = useApi<UserLite[]>(canView ? "Users" : null, { id: "users-all" });
+  const rows = useMemo(() => (data?.items ?? []).map((r) => ({ ...r, at: utcIso(r.at) })), [data]);
 
-  const items = Array.isArray(data?.data?.items) ? data.data.items : [];
+  const actorOptions = useMemo(() => {
+    const m = new Map<number, string>();
+    for (const u of users.data ?? []) if (u.role !== "Student") m.set(u.id, u.fullName);
+    for (const r of rows) if (r.actorUserId != null && !m.has(r.actorUserId)) m.set(r.actorUserId, r.actorName ?? `#${fa(r.actorUserId)}`);
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], "fa"));
+  }, [users.data, rows]);
 
-  function onSearch(e: FormEvent) {
-    e.preventDefault();
-    setApplied({
-      action: action.trim(),
-      entityType: entityType.trim(),
-      entityId: entityId.trim(),
-      q: q.trim(),
-    });
+  const extraCount = [filters.entityType, filters.entityId, filters.from, filters.to].filter(Boolean).length;
+  const anyFilter = Object.values(filters).some(Boolean) || Boolean(qInput.trim() || idInput.trim());
+
+  function clearAll() {
+    setQInput("");
+    setIdInput("");
+    setFilters(EMPTY);
+    setTake(PAGE);
   }
 
-  if (!canView) {
-    return (
-      <DashboardLayout title="گزارش حسابرسی">
-        <p className="text-sm text-[var(--color-ink-muted)]">
-          فقط Director به جستجوی AuditLog دسترسی دارد.
-        </p>
-      </DashboardLayout>
-    );
+  function exportCsv() {
+    const head = ["Id", "AtUtc", "Actor", "ActorUserId", "Action", "EntityType", "EntityId", "Before", "After"];
+    const esc = (v: string | number | null) => {
+      let s = v === null ? "" : String(v);
+      // Spreadsheet formula injection guard (names and JSON are user-influenced).
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [head.join(","), ...rows.map((r) => [r.id, r.at, r.actorName, r.actorUserId, r.action, r.entityType, r.entityId, r.beforeJson, r.afterJson].map(esc).join(","))];
+    const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = "audit-log.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
+
+  const actionPill = (action: string) => {
+    const [label, tone] = ACTION_FA[action] ?? [action, "" as Tone];
+    return <Pill tone={tone}>{label}</Pill>;
+  };
+  const entityCell = (r: AuditRow): ReactNode => (
+    <span className="sm">
+      {ENTITY_FA[r.entityType] ?? <span className="lat">{r.entityType}</span>} <span className="num ltr" style={{ display: "inline-block" }}>#{fa(r.entityId)}</span>
+    </span>
+  );
+
+  const detail = open
+    ? (() => {
+        const b = parseObj(open.beforeJson);
+        const a = parseObj(open.afterJson);
+        const keys = [...new Set([...Object.keys(b ?? {}), ...Object.keys(a ?? {})])];
+        return { b, a, keys };
+      })()
+    : null;
 
   return (
-    <DashboardLayout title="گزارش حسابرسی">
-      <div className="space-y-4">
-        <p className="text-sm text-[var(--color-ink-muted)]">
-          ثبت رویدادهای حساس: ثبت‌نام، پرداخت، تغییر نقش، نمره، اخراج از جلسه.
-        </p>
-
-        <form
-          onSubmit={onSearch}
-          className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--color-border)] bg-white p-4"
-        >
-          <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm sm:min-w-[10rem] sm:flex-none">
-            <span className="font-medium text-[var(--color-ink)]">Action</span>
-            <select
-              className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2"
-              value={action}
-              onChange={(e) => setAction(e.target.value)}
-            >
-              {ACTION_OPTIONS.map((opt) => (
-                <option key={opt || "all"} value={opt}>
-                  {opt || "همه"}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Input
-            className="min-w-0 w-full sm:min-w-[10rem]"
-            label="Entity type"
-            value={entityType}
-            onChange={(e) => setEntityType(e.target.value)}
-            placeholder="مثلاً Invoice"
-          />
-          <Input
-            className="min-w-0 w-full sm:min-w-[8rem]"
-            label="Entity id"
-            value={entityId}
-            onChange={(e) => setEntityId(e.target.value)}
-            placeholder="123"
-            inputMode="numeric"
-          />
-          <Input
-            className="min-w-0 w-full flex-1 sm:min-w-[12rem]"
-            label="جستجو"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="متن در action / JSON"
-          />
-          <Button type="submit">جستجو</Button>
-          <button
-            type="button"
-            className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm hover:bg-black/5"
-            onClick={() => void refetch?.()}
-          >
-            تازه‌سازی
-          </button>
-        </form>
-
-        {isLoading ? (
-          <p className="text-sm text-[var(--color-ink-muted)]">در حال بارگذاری…</p>
-        ) : null}
-        {isError ? (
-          <p className="text-sm text-red-600">خطا در دریافت AuditLog.</p>
-        ) : null}
-
-        {items.length === 0 && !isLoading ? (
-          <p className="rounded-xl border border-dashed border-[var(--color-border)] bg-white p-6 text-sm text-[var(--color-ink-muted)]">
-            ردیفی یافت نشد. فیلتر را تغییر دهید یا یک عملیات حساس انجام دهید.
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-[var(--color-border)] bg-white">
-            <table className="min-w-full text-left text-sm">
-              <thead className="border-b border-[var(--color-border)] bg-black/[0.02] text-[var(--color-ink-muted)]">
-                <tr>
-                  <th className="px-3 py-2 font-medium">زمان</th>
-                  <th className="px-3 py-2 font-medium">Actor</th>
-                  <th className="px-3 py-2 font-medium">Action</th>
-                  <th className="px-3 py-2 font-medium">Entity</th>
-                  <th className="px-3 py-2 font-medium">Before</th>
-                  <th className="px-3 py-2 font-medium">After</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="border-b border-[var(--color-border)] last:border-0 align-top"
-                  >
-                    <td className="px-3 py-2 whitespace-nowrap">{formatTime(row.at)}</td>
-                    <td className="px-3 py-2">
-                      {row.actorName ?? "—"}
-                      {row.actorUserId != null ? (
-                        <span className="block text-xs text-[var(--color-ink-muted)]">
-                          #{row.actorUserId}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-2 font-medium">{row.action}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      {row.entityType} #{row.entityId}
-                    </td>
-                    <td className="px-3 py-2 max-w-[14rem] break-all font-mono text-xs text-[var(--color-ink-muted)]">
-                      {previewJson(row.beforeJson)}
-                    </td>
-                    <td className="px-3 py-2 max-w-[14rem] break-all font-mono text-xs">
-                      {previewJson(row.afterJson)}
-                    </td>
-                  </tr>
+    <DashShell title="حسابرسی">
+      <PageHead
+        title="حسابرسی"
+        sub="رویدادهای حساس: ثبت‌نام، پرداخت، تغییر نقش، نمره، اخراج از جلسه و صدور گواهی"
+        actions={
+          canView ? (
+            <>
+              <button type="button" className="btn sec" disabled={!rows.length} onClick={exportCsv}>
+                <Icon name="download" size="s" />
+                CSV
+              </button>
+              <button type="button" className="btn ghost ic" aria-label="تازه‌سازی" disabled={isFetching} onClick={() => void refetch()}>
+                <Icon name="rotate" size="s" />
+              </button>
+            </>
+          ) : undefined
+        }
+      />
+      {!canView ? (
+        <Empty icon="lock" title="این بخش فقط برای مدیر است" />
+      ) : (
+        <>
+          <div className="toolbar">
+            <SearchBox value={qInput} onChange={setQInput} placeholder="جستجو در رویدادها" className="search" />
+            <label style={{ display: "block", flex: "1 1 140px", maxWidth: 220, minWidth: 0 }}>
+              <span className="sr">کاربر</span>
+              <select className="inp" value={filters.actor} onChange={(e) => patch({ actor: e.target.value })}>
+                <option value="">همهٔ کاربران</option>
+                {actorOptions.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
                 ))}
-              </tbody>
-            </table>
+              </select>
+            </label>
+            <label style={{ display: "block", flex: "1 1 140px", maxWidth: 200, minWidth: 0 }}>
+              <span className="sr">عملیات</span>
+              <select className="inp" value={filters.action} onChange={(e) => patch({ action: e.target.value })}>
+                <option value="">همهٔ عملیات</option>
+                {Object.entries(ACTION_FA).map(([k, [label]]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className={cx("btn", more || extraCount ? "soft" : "ghost")} aria-expanded={more} aria-controls="audit-more" onClick={() => setMore((m) => !m)}>
+              <Icon name="filter" size="s" />
+              فیلتر بیشتر{extraCount ? ` (${fa(extraCount)})` : ""}
+            </button>
+            {anyFilter ? (
+              <button type="button" className="btn ghost sm" onClick={clearAll}>
+                <Icon name="x" size="s" />
+                پاک کردن فیلترها
+              </button>
+            ) : null}
           </div>
-        )}
-      </div>
-    </DashboardLayout>
+
+          {more ? (
+            <div id="audit-more" className="card s g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1, gap: 16 }}>
+              <Field label="نوع موجودیت">
+                <select className="inp" value={filters.entityType} onChange={(e) => patch({ entityType: e.target.value })}>
+                  <option value="">همه</option>
+                  {Object.entries(ENTITY_FA).map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="شناسهٔ موجودیت" optional>
+                <input className="inp ltr num" inputMode="numeric" value={idInput} onChange={(e) => setIdInput(e.target.value)} placeholder="123" maxLength={10} />
+              </Field>
+              <Field label="از تاریخ" hint={filters.from ? dateFa(filters.from) : undefined}>
+                <input className="inp ltr" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => patch({ from: e.target.value })} />
+              </Field>
+              <Field label="تا تاریخ" hint={filters.to ? dateFa(filters.to) : undefined}>
+                <input className="inp ltr" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => patch({ to: e.target.value })} />
+              </Field>
+            </div>
+          ) : null}
+
+          {isLoading ? (
+            <LoadingCards n={4} h={64} />
+          ) : error ? (
+            <ErrorNote onRetry={() => void refetch()} />
+          ) : (
+            <div className="col gap-m" aria-busy={isFetching} style={{ opacity: isFetching ? 0.6 : undefined, transition: "opacity .15s" }}>
+              <DataTable
+                rows={rows}
+                rowKey={(r) => r.id}
+                caption="رویدادهای حسابرسی"
+                empty={<Empty icon="hist" title="رویدادی پیدا نشد" text={anyFilter ? "فیلترها را تغییر دهید یا پاک کنید." : "هنوز رویداد حساسی ثبت نشده است."} />}
+                columns={[
+                  {
+                    header: "زمان",
+                    cell: (r) => (
+                      <span className="sm num" style={{ whiteSpace: "nowrap" }} title={`${fullDateFa(r.at)} ${timeSecFa(r.at)}`}>
+                        {whenFa(r.at)} · {timeFa(r.at)}
+                      </span>
+                    ),
+                  },
+                  {
+                    header: "کاربر",
+                    cell: (r) =>
+                      r.actorName || r.actorUserId != null ? (
+                        <span className="row gap-s">
+                          <Av name={r.actorName ?? "?"} size="s" />
+                          <span className="sm">{r.actorName ?? `#${fa(r.actorUserId)}`}</span>
+                        </span>
+                      ) : (
+                        <span className="xs mut">سیستم</span>
+                      ),
+                  },
+                  { header: "عملیات", cell: (r) => actionPill(r.action) },
+                  { header: "موجودیت", cell: entityCell },
+                  { header: "جزئیات", cell: (r) => <span className="sm">{sentence(r, parseObj(r.beforeJson), parseObj(r.afterJson))}</span> },
+                  {
+                    header: "",
+                    end: true,
+                    cell: (r) => (
+                      <button type="button" className="btn ghost xs" onClick={() => setOpen(r)}>
+                        <Icon name="eye" size="s" />
+                        جزئیات
+                      </button>
+                    ),
+                  },
+                ]}
+              />
+              {rows.length ? (
+                <div className="row between wrap-r gap-s">
+                  <span className="xs mut">
+                    {fa(rows.length)} رویداد{rows.length >= take ? " اخیر" : ""}
+                    {rows.length >= MAX_TAKE ? " · حداکثر نمایش؛ برای دیدن رویدادهای قدیمی‌تر بازهٔ تاریخ را محدود کنید." : ""}
+                  </span>
+                  {rows.length >= take && take < MAX_TAKE ? (
+                    <button type="button" className="btn sec sm" disabled={isFetching} onClick={() => setTake((t) => Math.min(MAX_TAKE, t + PAGE))}>
+                      {isFetching ? "در حال دریافت…" : "نمایش بیشتر"}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          )}
+        </>
+      )}
+
+      <Drawer
+        open={open !== null}
+        onClose={() => setOpen(null)}
+        sub={open ? ACTION_FA[open.action]?.[0] ?? open.action : undefined}
+        title={open ? `${ENTITY_FA[open.entityType] ?? open.entityType} #${fa(open.entityId)}` : ""}
+        label="جزئیات رویداد"
+      >
+        {open && detail ? (
+          <div className="col gap-l">
+            <dl className="kv">
+              <dt>زمان</dt>
+              <dd>
+                {fullDateFa(open.at)} · <span className="num">{timeSecFa(open.at)}</span>
+              </dd>
+              <dt>کاربر</dt>
+              <dd>
+                {open.actorName ?? "سیستم"}
+                {open.actorUserId != null ? <span className="xs mut num"> #{fa(open.actorUserId)}</span> : null}
+              </dd>
+              <dt>عملیات</dt>
+              <dd className="row gap-s" style={{ justifyContent: "flex-end" }}>
+                {actionPill(open.action)}
+                <span className="xs mut mono ltr">{open.action}</span>
+              </dd>
+              <dt>موجودیت</dt>
+              <dd>
+                {ENTITY_FA[open.entityType] ?? open.entityType} <span className="xs mut mono ltr">{open.entityType}</span> <span className="num">#{fa(open.entityId)}</span>
+              </dd>
+              <dt>شناسهٔ رویداد</dt>
+              <dd className="num">#{fa(open.id)}</dd>
+            </dl>
+
+            <p className="sm well">{sentence(open, detail.b, detail.a)}</p>
+
+            {detail.keys.length ? (
+              <div className="col gap-s">
+                <b className="h4">{detail.b ? "قبل و بعد" : "داده‌های ثبت‌شده"}</b>
+                <div className="tbl-w">
+                  <table className="tbl">
+                    <caption className="sr">مقادیر رویداد</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">فیلد</th>
+                        {detail.b ? <th scope="col">قبل</th> : null}
+                        <th scope="col">{detail.b ? "بعد" : "مقدار"}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {detail.keys.map((k) => {
+                        const changed = detail.b ? !same(detail.b[k], detail.a?.[k]) : false;
+                        const bv = valFa(k, detail.b?.[k]);
+                        const av = valFa(k, detail.a?.[k]);
+                        return (
+                          <tr key={k}>
+                            <td className="sm mut">{labelOf(k)}</td>
+                            {detail.b ? (
+                              <td className={cx("sm", isLatin(bv) && "ltr")} style={{ wordBreak: "break-word" }}>
+                                {bv}
+                              </td>
+                            ) : null}
+                            <td className={cx("sm", isLatin(av) && "ltr")} style={{ wordBreak: "break-word", fontWeight: changed ? 700 : undefined, color: changed ? "var(--teal-7)" : undefined }}>
+                              {av}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : null}
+
+            {open.beforeJson || open.afterJson ? (
+              <details>
+                <summary className="sm m6" style={{ cursor: "pointer" }}>
+                  دادهٔ خام (JSON)
+                </summary>
+                {open.beforeJson ? (
+                  <div className="col gap-xs" style={{ marginTop: 10 }}>
+                    <span className="xs mut">قبل</span>
+                    <pre className="mono ltr well xs" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                      {prettyJson(open.beforeJson)}
+                    </pre>
+                  </div>
+                ) : null}
+                {open.afterJson ? (
+                  <div className="col gap-xs" style={{ marginTop: 10 }}>
+                    <span className="xs mut">بعد</span>
+                    <pre className="mono ltr well xs" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                      {prettyJson(open.afterJson)}
+                    </pre>
+                  </div>
+                ) : null}
+              </details>
+            ) : (
+              <p className="xs mut">این رویداد دادهٔ قبل/بعد ندارد.</p>
+            )}
+          </div>
+        ) : null}
+      </Drawer>
+    </DashShell>
   );
 }

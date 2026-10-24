@@ -50,8 +50,10 @@ public class FreezeP099Tests : IClassFixture<InstituteApiFactory>
             WorkingDirectory = Path.GetDirectoryName(script)!
         };
         using var proc = System.Diagnostics.Process.Start(psi)!;
+        // Read stderr concurrently: a large stderr write would otherwise block the child and hang the test.
+        var stderrTask = proc.StandardError.ReadToEndAsync();
         var stdout = proc.StandardOutput.ReadToEnd();
-        var stderr = proc.StandardError.ReadToEnd();
+        var stderr = stderrTask.GetAwaiter().GetResult();
         proc.WaitForExit(60_000);
         Assert.True(proc.ExitCode == 0, $"smoke failed: {stderr}\n{stdout}");
         Assert.Contains("P099_FREEZE_UI_OK", stdout, StringComparison.Ordinal);
