@@ -13,12 +13,14 @@ tobe — redesign: wireframes and prototype
    screens/prototype/tablet    834 px wide, exported at 2x
    screens/prototype/mobile    390 px wide, exported at 2x
    screens/wireframe/...       the same three sizes in wireframe style
-   59 screens x 3 sizes x 2 styles = 354 images.
-   File names are numbered in site order: 01-home, 02-courses, ... 59-features.
+   67 screens x 3 sizes x 2 styles = 402 images.
+   File names are numbered in site order: 01-home, 02-courses, ... 67-features.
 
 3) source/  — editable source
    shell.html, screens.css (design system), core.js, p-public.js, p-class.js,
    p-learn.js, p-staff.js.
    node build.js   -> rebuilds index.html
-   node export.js  -> re-exports all PNGs (needs Edge or Chrome, and Playwright
-                      from FrontEnd/node_modules when run inside the repo)
+   node export.js <outDir> [screenId ...]
+                   -> re-exports the PNGs (all, or only the listed screens; needs
+                      Edge or Chrome, and Playwright from FrontEnd/node_modules
+                      when run inside the repo)

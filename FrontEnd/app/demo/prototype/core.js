@@ -104,6 +104,9 @@ const I = {
   clap:'<path d="M7 11 4.5 8.5a1.5 1.5 0 0 1 2-2L11 11"/><path d="m9 9-2-2a1.5 1.5 0 0 1 2-2l5.5 5.5"/><path d="M12 7.5 11 6.5a1.5 1.5 0 0 1 2-2l5 5a6 6 0 0 1-8.5 8.5L4 12.5a1.5 1.5 0 0 1 2-2l3 3"/>',
   sparkle:'<path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z"/>',
   monitor:'<rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8 20.5h8M12 16.5v4"/>',
+  megaphone:'<path d="M3.5 10v4a1 1 0 0 0 1 1h2.5l8.5 5V4L7 9H4.5a1 1 0 0 0-1 1z"/><path d="M7 15v4.5a1.5 1.5 0 0 0 3 0v-2.9"/><path d="M19 9.5a3.5 3.5 0 0 1 0 5"/>',
+  palette:'<path d="M12 3a9 9 0 0 0 0 18c1 0 1.7-.7 1.7-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.2"/><circle cx="10" cy="7.5" r="1.2"/><circle cx="14.5" cy="7.5" r="1.2"/>',
+  faq:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M10 9.6a2.1 2.1 0 1 1 3 1.9c-.6.3-1 .8-1 1.4v.3M12 15.6v.01"/>',
   camSwap:'<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><path d="M9 12.5a3 3 0 0 1 5.2-2M15 13.5a3 3 0 0 1-5.2 2"/>'
 };
 const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n] || ''}</svg>`;
@@ -192,7 +195,23 @@ const D = {
     staff: { n: 'لیلا مرادی', r: 'کارمند پذیرش', ctx: 'پنل کارمند' },
     director: { n: 'فرهاد کاظمی', r: 'مدیر آموزشگاه', ctx: 'پنل مدیر' },
     dev: { n: 'توسعه‌دهنده', r: 'Developer', ctx: 'ابزار فنی' }
-  }
+  },
+  /* site content managed from the panel: FAQ rows (question, answer, published) */
+  faqs: [
+    ['کلاس‌ها حضوری است یا آنلاین؟', 'همهٔ کلاس‌ها آنلاین و زنده‌اند: استاد و هم‌کلاسی‌ها را می‌بینید، با هم حرف می‌زنید و روی وایت‌برد کار می‌کنید. با کامپیوتر، تبلت یا گوشی می‌توانید وارد کلاس شوید.', 1],
+    ['هر کلاس چند نفر است؟', 'حداکثر ۱۰ نفر. کلاس‌ها را کوچک نگه می‌داریم تا هر زبان‌آموز در هر جلسه فرصت صحبت کردن داشته باشد.', 1],
+    ['سطح زبانم را نمی‌دانم؛ از کجا شروع کنم؟', 'درخواست تعیین سطح رایگان بدهید. همکاران ما تماس می‌گیرند و یک آزمون کوتاه شفاهی و کتبی هماهنگ می‌کنند؛ بعد کلاس هم‌سطح با ساعت مناسب شما پیشنهاد می‌شود.', 1],
+    ['گواهی پایان دوره می‌دهید؟', 'بله. هر گواهی کد سریال دارد و هر کسی، مثلاً کارفرمای شما، می‌تواند آن را در صفحهٔ «استعلام گواهی» بررسی کند.', 1],
+    ['برای کلاس آنلاین چه چیزهایی لازم است؟', 'اینترنت پایدار، یک مرورگر به‌روز (Chrome، Edge، Firefox یا Safari)، میکروفون و ترجیحاً هدفون. نصب برنامهٔ جداگانه لازم نیست.', 1],
+    ['شهریه را چطور پرداخت کنم؟', 'پس از ثبت‌نام، فاکتور در پنل زبان‌آموز صادر می‌شود و همکاران پذیرش راه‌های پرداخت را اعلام می‌کنند.', 0],
+    ['چه زبان‌هایی آموزش داده می‌شود؟', 'فهرست به‌روز دوره‌ها و سطح‌ها در صفحهٔ «دوره‌ها» است؛ کلاس‌های باز این ترم را هم در «برنامهٔ کلاس‌ها» ببینید.', 1]
+  ],
+  /* theme palettes: pr primary · se secondary (ink) · hi highlight · ne neutral (page) · su surface (cards) · sm muted surface · bo border · tx text · tm muted text · ok/er/wa/in status */
+  themes: [
+    { id: 1, n: 'tobe · پیش‌فرض', live: 1, p: { pr: '#0E7A70', se: '#0B2340', hi: '#3CC0AF', ne: '#F4F6F6', su: '#FFFFFF', sm: '#E8EEEF', bo: '#DAE2E4', tx: '#13202C', tm: '#526372', ok: '#067647', er: '#B42318', wa: '#A04A05', in: '#16395F' } },
+    { id: 2, n: 'اقیانوسی', live: 0, p: { pr: '#1F6AA5', se: '#0E2A47', hi: '#5DB7E8', ne: '#F3F6F9', su: '#FFFFFF', sm: '#E6EDF3', bo: '#D6E0E8', tx: '#14212E', tm: '#4F6170', ok: '#16794C', er: '#B42318', wa: '#9A5000', in: '#2A4D7C' } },
+    { id: 3, n: 'گرم و صمیمی', live: 0, p: { pr: '#A8492A', se: '#2A1B14', hi: '#E59A62', ne: '#F7F4F1', su: '#FFFFFF', sm: '#EFE8E2', bo: '#E3DAD2', tx: '#231915', tm: '#66574D', ok: '#2E7346', er: '#B42318', wa: '#94560B', in: '#36557A' } }
+  ]
 };
 const course = id => D.courses.find(c => c.id === id) || D.courses[2];
 
@@ -221,7 +240,7 @@ function pubFoot() {
   return `<footer class="foot" data-wf="Footer"><div class="wrap"><div class="fcols">
     <div class="col gap-m">${logo('کالج زبان')}<p style="max-width:34ch">کلاس‌های زندهٔ زبان در گروه‌های حداکثر ۱۰ نفره، با تعیین سطح رایگان و گواهی قابل استعلام.</p></div>
     ${col('یادگیری', [['دوره‌ها', 'courses'], ['برنامهٔ کلاس‌ها', 'schedule'], ['گرامر', 'grammar'], ['کتابخانه', 'library']])}
-    ${col('مؤسسه', [['دربارهٔ ما', 'about'], ['اساتید', 'teachers'], ['استعلام گواهی', 'verify'], ['درخواست تعیین سطح', 'placement']])}
+    ${col('مؤسسه', [['دربارهٔ ما', 'about'], ['اساتید', 'teachers'], ['پرسش‌های پرتکرار', 'faq'], ['تماس با ما', 'contact'], ['استعلام گواهی', 'verify'], ['درخواست تعیین سطح', 'placement']])}
     ${col('تماس', [['[نشانی مؤسسه]'], ['[شمارهٔ تماس]'], ['[ایمیل پشتیبانی]']])}
   </div><div class="fbot"><span>© ۱۴۰۵ کالج زبان tobe</span><span>فارسی · English</span></div></div></footer>`;
 }
@@ -229,12 +248,15 @@ function pubMenu() {
   if (ui('menu') !== '1') return '';
   return `<div class="ov" role="dialog" aria-label="منو"><div class="scrim" ${setA('menu=')}></div><div class="sheet">
     <div class="row between" style="margin-bottom:8px">${logo()}<button type="button" class="btn ghost sm ic" ${setA('menu=')} aria-label="بستن">${ic('x')}</button></div>
-    <nav class="col gap-xs" aria-label="منوی موبایل">${[['home', 'خانه', 'home'], ['courses', 'دوره‌ها', 'book'], ['teachers', 'اساتید', 'users'], ['schedule', 'برنامهٔ کلاس‌ها', 'cal'], ['grammar', 'گرامر', 'note'], ['library', 'کتابخانه', 'folder'], ['about', 'دربارهٔ ما', 'info'], ['verify', 'استعلام گواهی', 'shield']].map(([id, t, i]) => `<a ${go(id)} class="row" style="height:50px;padding-inline:8px;border-radius:12px;font-weight:600">${ic(i)}${t}</a>`).join('')}</nav>
+    <nav class="col gap-xs" aria-label="منوی موبایل">${[['home', 'خانه', 'home'], ['courses', 'دوره‌ها', 'book'], ['teachers', 'اساتید', 'users'], ['schedule', 'برنامهٔ کلاس‌ها', 'cal'], ['grammar', 'گرامر', 'note'], ['library', 'کتابخانه', 'folder'], ['about', 'دربارهٔ ما', 'info'], ['faq', 'پرسش‌های پرتکرار', 'faq'], ['contact', 'تماس با ما', 'mail'], ['verify', 'استعلام گواهی', 'shield']].map(([id, t, i]) => `<a ${go(id)} class="row" style="height:50px;padding-inline:8px;border-radius:12px;font-weight:600">${ic(i)}${t}</a>`).join('')}</nav>
     <div class="col gap-s" style="margin-top:14px"><a class="btn pri lg block" ${go('placement')}>تعیین سطح رایگان</a><a class="btn sec lg block" ${go('login')}>ورود به حساب</a></div>
   </div></div>`;
 }
+/* announcement bar above the public header (admin-managed: text, link, colours, height, schedule) */
+const ABAR = { fa: 'ثبت‌نام ترم زمستان ۱۴۰۵ آغاز شد · تعیین سطح رایگان است', link: 'placement', bg: '#0B2340', fg: '#FFFFFF', h: 40 };
+const abar = (b = ABAR, wf = 'Announcement bar · admin text, link, colours & schedule; scrolls away') => `<div class="abar" style="--abar-h:${b.h}px;background-color:${b.bg};color:${b.fg}${b.img ? `;background-image:linear-gradient(90deg,rgba(11,35,64,.82),rgba(14,122,112,.62)),repeating-linear-gradient(45deg,rgba(255,255,255,.08) 0 12px,transparent 12px 24px)` : ''}"${wf ? ` data-wf="${wf}"` : ''}><span>${b.fa}</span>${b.link ? `<a class="go" ${go(b.link)}>اطلاعات بیشتر${ic('arrowL', 's')}</a>` : ''}</div>`;
 function pub(active, body, o = {}) {
-  return `<div class="app pub"><div class="pscroll" data-scroll="pub">${pubTop(active)}<main id="main">${body}</main>${o.nofoot ? '' : pubFoot()}</div>${o.mcta ? `<div class="mcta m-only" data-wf="Mobile sticky CTA">${o.mcta}</div>` : ''}${pubMenu()}${o.over || ''}</div>`;
+  return `<div class="app pub"><div class="pscroll" data-scroll="pub">${o.bar ? abar() : ''}${pubTop(active)}<main id="main">${body}</main>${o.nofoot ? '' : pubFoot()}</div>${o.mcta ? `<div class="mcta m-only" data-wf="Mobile sticky CTA">${o.mcta}</div>` : ''}${pubMenu()}${o.over || ''}</div>`;
 }
 
 /* ---------- dashboard shell ---------- */
@@ -245,10 +267,10 @@ const NAV = {
     ['عملیات', [['dash-staff', 'نمای کلی', 'home'], ['director', 'نمای مدیر', 'chart', 0, 'dir'], ['users', 'کاربران', 'users'], ['classes', 'کلاس‌ها', 'grid'], ['calendar', 'تقویم', 'cal'], ['terms', 'ترم‌ها', 'flag'], ['programs', 'کاتالوگ دوره‌ها', 'layers'], ['schedules', 'برنامهٔ هفتگی', 'clock']]],
     ['مالی', [['fees', 'شهریه', 'card'], ['debtors', 'بدهکاران', 'alert', 12], ['revenue', 'درآمد ترم', 'trend', 0, 'dir']]],
     ['تدریس', [['library-admin', 'کتابخانه', 'folder'], ['grammar-admin', 'گرامر', 'note'], ['admit', 'پذیرش از تعیین سطح', 'target'], ['question-bank', 'بانک سؤال', 'quiz']]],
-    ['سایت عمومی', [['placement-requests', 'درخواست‌های تعیین سطح', 'phone', 5], ['reviews', 'نظرات', 'star', 3], ['teacher-profiles', 'صفحهٔ اساتید', 'user'], ['course-pages', 'صفحهٔ دوره‌ها', 'file']]],
-    ['ابزار', [['audit', 'حسابرسی', 'hist', 0, 'dir']]]
+    ['سایت عمومی', [['placement-requests', 'درخواست‌های تعیین سطح', 'phone', 5], ['contact-requests', 'درخواست‌های تماس', 'mail', 4], ['reviews', 'نظرات', 'star', 3], ['faqs-admin', 'پرسش‌های پرتکرار', 'faq'], ['announcement-bar', 'نوار اعلان', 'megaphone'], ['teacher-profiles', 'صفحهٔ اساتید', 'user'], ['course-pages', 'صفحهٔ دوره‌ها', 'file'], ['theme-settings', 'تم سایت', 'palette', 0, 'dir']]],
+    ['ابزار', [['audit', 'حسابرسی', 'hist', 0, 'dir'], ['backup', 'بک‌آپ و بازیابی', 'db', 0, 'dir']]]
   ],
-  dev: [['ابزار فنی', [['session-quality', 'کیفیت جلسه', 'signal'], ['features', 'پرچم‌ها و تنظیمات', 'toggle']]]]
+  dev: [['ابزار فنی', [['session-quality', 'کیفیت جلسه', 'signal'], ['features', 'پرچم‌ها و تنظیمات', 'toggle'], ['backup', 'بک‌آپ و بازیابی', 'db']]]]
 };
 const TABS = {
   student: [['dash-student', 'خانه', 'home'], ['calendar', 'تقویم', 'cal'], ['homework', 'تکالیف', 'inbox'], ['learn', 'یادگیری', 'route']],
@@ -314,6 +336,22 @@ function cols(series, max, o = {}) {
   <div style="position:relative;height:${h}px;display:flex;align-items:flex-end;gap:${o.gap || 14}px;border-bottom:1px solid var(--line);background:linear-gradient(var(--line-2) 1px,transparent 1px) 0 0/100% ${h / 2}px">${series.map(s => `<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0" title="${s.l}"><div style="height:${(s.v2 || 0) / max * 100}%;background:var(--line);border-radius:6px 6px 0 0"></div><div style="height:${s.v / max * 100}%;background:${s.c || 'var(--teal)'};border-radius:${s.v2 ? '0' : '6px 6px 0 0'}"></div></div>`).join('')}</div></div>
   <div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px"><span style="width:44px"></span><div style="display:flex;gap:${o.gap || 14}px">${series.map(s => `<span class="xs mut" style="flex:1;text-align:center;min-width:0;white-space:nowrap;overflow:hidden">${s.l}</span>`).join('')}</div></div></div>`;
 }
+
+/* miniature of the public site painted with a theme palette (theme gallery + editor).
+   data-c tags each element with the colours it uses so the editor can outline them. */
+function tpv(p, o = {}) {
+  const v = `--tp:${p.pr};--ts:${p.se};--th:${p.hi};--tn:${p.ne};--tc:${p.su};--tm:${p.sm};--tb:${p.bo};--tt:${p.tx};--tx:${p.tm};--tok:${p.ok};--ter:${p.er};--twa:${p.wa};--tin:${p.in}`;
+  const card = (l, t, w, s, tone) => `<div class="tp-card" data-c="surfaceColor borderColor"><span class="row between"><span class="tp-lv" data-c="infoColor">${l}</span><span class="tp-pill ${tone}" data-c="${tone === 'ok' ? 'successColor' : 'warningColor'}">${s}</span></span><b data-c="secondaryColor">${t}</b><span class="tp-mut" data-c="textMutedColor">${w}</span><span class="tp-bar" data-c="surfaceMutedColor"><i data-c="primaryColor"></i></span><span class="tp-link" data-c="primaryColor">جزئیات دوره${ic('arrowL', 's')}</span></div>`;
+  return `<div class="tpv${o.m ? ' m' : ''}${o.thumb ? ' thumb' : ''}" style="${v}"${o.focus ? ` data-focus="${o.focus}"` : ''} aria-hidden="true">
+    <div class="tp-top" data-c="surfaceColor borderColor"><span class="tp-logo"><i data-c="secondaryColor highlightColor">t</i><b data-c="secondaryColor">tobe</b></span><span class="tp-nav" data-c="textColor"><span>دوره‌ها</span><span>اساتید</span><span>برنامهٔ کلاس‌ها</span></span><span class="tp-btn" data-c="primaryColor">تعیین سطح رایگان</span>${o.m ? `<span class="tp-menu" data-c="textColor">${ic('menu', 's')}</span>` : ''}</div>
+    <div class="tp-hero" data-c="surfaceColor"><span class="tp-eye" data-c="primaryColor">کلاس زندهٔ آنلاین</span><b class="tp-h" data-c="secondaryColor">زبان را در گروه‌های کوچک یاد بگیرید</b><span class="tp-lead" data-c="textMutedColor">کلاس‌های حداکثر ۱۰ نفره، با تعیین سطح رایگان</span><span class="row gap-xs"><span class="tp-btn" data-c="primaryColor">درخواست تعیین سطح</span><span class="tp-btn o" data-c="secondaryColor borderColor">دوره‌ها</span></span></div>
+    <div class="tp-body" data-c="neutralColor">${card('B1', 'انگلیسی عمومی ۳', 'شنبه و دوشنبه · ۱۸:۰۰', '۲ جای خالی', 'ok')}${o.m ? '' : card('A2', 'انگلیسی عمومی ۲', 'یکشنبه و سه‌شنبه · ۱۰:۰۰', '۱ جای خالی', 'wa')}
+      <div class="tp-note" data-c="infoColor">${ic('info', 's')}ثبت‌نام ترم زمستان آغاز شد</div>
+      <div class="tp-alerts"><span class="tp-pill ok" data-c="successColor">پرداخت شد</span><span class="tp-pill er" data-c="errorColor">معوق</span><span class="tp-pill wa" data-c="warningColor">در انتظار</span><span class="tp-pill in" data-c="infoColor">اطلاع</span></div></div>
+    <div class="tp-foot" data-c="secondaryColor"><span class="tp-dot" data-c="highlightColor"></span>tobe · کالج زبان<span class="ms-auto">© ۱۴۰۵</span></div>
+  </div>`;
+}
+const swDots = (p, keys = ['pr', 'se', 'hi', 'ne']) => `<span class="row" style="gap:4px" aria-hidden="true">${keys.map(k => `<span class="swatch" style="background:${p[k]};box-shadow:0 0 0 1px rgba(11,35,64,.15) inset"></span>`).join('')}</span>`;
 
 /* ================= viewer ================= */
 const V = { route: 'overview', dev: 'desktop', mode: 'proto', orient: 'p', zoom: 'fit', notes: false, ui: {}, role: 'student' };

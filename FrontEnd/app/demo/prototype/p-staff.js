@@ -226,6 +226,183 @@ page('course-pages', {
     </section>
   </div>`, { mtitle: 'صفحهٔ دوره‌ها' }));
 
+/* ================= SITE CONTENT & SETTINGS ================= */
+const CR = [
+  ['نیلوفر رحیمی', '۰۹۱۲۳۳۴۴۵۵۶', 'nilo.rahimi@example.com', 'تهران', 'عصرها بعد از ۱۷', 'برای دخترم که ۱۲ سال دارد دنبال کلاس مکالمهٔ انگلیسی هستم. کلاس کودکان آنلاین هم دارید؟', '۲۰ دقیقه پیش', 0, ''],
+  ['محمد کاظمی', '۰۹۳۵۴۴۴۳۳۲۲', '', 'شیراز', 'صبح‌ها', 'تا سه ماه دیگر آزمون آیلتس دارم؛ کلاس فشرده یا خصوصی دارید؟', '۲ ساعت پیش', 0, ''],
+  ['شیما مرادی', '۰۹۱۹۲۲۲۱۱۰۰', 'shima.m@example.com', '', '', 'هزینهٔ کلاس خصوصی آلمانی چقدر است؟', 'دیروز', 0, ''],
+  ['رضا نیک‌نام', '۰۹۱۲۷۷۷۶۶۵۵', '', 'مشهد', 'پنج‌شنبه‌ها', '', 'دیروز', 0, ''],
+  ['الناز شجاعی', '۰۹۳۰۱۲۱۲۱۲۱', 'elnaz@example.com', 'کرج', 'شب‌ها', 'ترم بعد کی شروع می‌شود؟', '۳ روز پیش', 1, 'تماس گرفتم؛ لینک برنامهٔ کلاس‌ها را فرستادم.']
+];
+const clamp2 = 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden';
+
+page('contact-requests', {
+  g: 'Staff & Director', en: 'Contact requests', fa: 'درخواست‌های تماس', path: '/dashboard/contact-requests', role: 'staff',
+  n: { goal: 'Work the «تماس با ما» inbox: call back, note the outcome, mark reviewed.', pts: ['Tabs split new and reviewed messages with counts; newest first; search by name, mobile or email.', 'Each row shows the message preview, mobile, preferred time and age; new rows carry a dot.', 'Drawer holds the full message, a call button, a reviewed switch and the staff note; delete asks first.', 'Sidebar badge counts unreviewed messages.'], add: ['New screen for the ContactRequests table (GET/PUT/DELETE /api/ContactRequests).'] }
+}, () => {
+  const tab = ui('ct', 'new'); const sel = ui('cr', '');
+  const rows = CR.map((r, i) => [i, ...r]).filter(r => tab === 'all' || (tab === 'new' ? !r[8] : r[8]));
+  const row = ([i, n, p, e, c, t, m, ago, rev, note]) => `<button type="button" class="card s hov col gap-s" style="text-align:start;width:100%" ${setA('cr=' + i)}>
+      <span class="row gap-s">${av(n, 's')}<b class="sm grow">${n}</b>${rev ? pill('بررسی شد', 'ok') : pill('جدید', 'warn', true)}<span class="xs faint" style="white-space:nowrap">${ago}</span></span>
+      <span class="sm mut" style="${clamp2}">${m || '<span class="faint">بدون پیام · فقط درخواست تماس</span>'}</span>
+      <span class="row wrap-r gap-s xs mut"><span class="num ltr">${p}</span>${t ? `<span class="row gap-xs">${ic('clock', 's')}${t}</span>` : ''}${c ? `<span class="row gap-xs">${ic('pin', 's')}${c}</span>` : ''}${note ? `<span class="row gap-xs">${ic('note', 's')}یادداشت دارد</span>` : ''}</span></button>`;
+  const cur = sel !== '' ? CR[+sel] : null;
+  const drawer = cur ? `<div class="ov"><div class="scrim" ${setA('cr=')}></div><div class="drawer" data-wf="Request detail · call, reviewed switch, staff note">
+    <div class="row between top"><div class="col" style="gap:0"><span class="xs mut">درخواست تماس · ${cur[6]}</span><b class="h2">${cur[0]}</b></div><button type="button" class="btn ghost ic" ${setA('cr=')} aria-label="بستن">${ic('x')}</button></div>
+    <dl class="kv"><dt>موبایل</dt><dd><span class="row gap-xs" style="justify-content:flex-end"><span class="num ltr" style="user-select:all">${cur[1]}</span><a class="btn soft xs ic" aria-label="تماس با ${cur[0]}">${ic('phone', 's')}</a></span></dd>${cur[2] ? `<dt>ایمیل</dt><dd class="ltr" style="text-align:left">${cur[2]}</dd>` : ''}<dt>شهر یا نشانی</dt><dd>${cur[3] || '—'}</dd><dt>زمان مناسب تماس</dt><dd>${cur[4] || '—'}</dd><dt>ثبت</dt><dd>شنبه ۲۵ مهر · ۱۴:۱۲</dd></dl>
+    ${cur[5] ? `<div class="col gap-xs"><span class="lbl">پیام</span><div class="well sm" style="white-space:pre-line">«${cur[5]}»</div></div>` : ''}
+    <div class="card s row between gap-m"><span class="col" style="gap:0"><b class="sm">بررسی شد</b><span class="xs mut">پس از تماس یا پاسخ روشن کنید تا از صف «جدید» خارج شود.</span></span>${sw(!!cur[7], 'بررسی شد')}</div>
+    ${fld('یادداشت پذیرش', area('مثلاً تماس گرفتم، کلاس عصر B1 را پیشنهاد دادم', cur[8], 3), 'فقط همکاران می‌بینند · حداکثر ۱۰۰۰ نویسه', true)}
+    <div class="row gap-s" style="margin-top:auto"><button type="button" class="btn bad-o ic" aria-label="حذف">${ic('trash', 's')}</button><a class="btn sec grow" ${go('placement-requests')}>درخواست تعیین سطح</a><button type="button" class="btn pri grow" ${setA('cr=')}>ذخیره</button></div>
+  </div></div>` : '';
+  return dash(S_ROLE(), 'contact-requests', `
+    ${head('درخواست‌های تماس', 'پیام‌های فرم «تماس با ما» · جدیدترین‌ها اول', `<a class="btn ghost" ${go('contact')}>${ic('ext', 's')}فرم در سایت</a><button type="button" class="btn sec">${ic('rotate', 's')}به‌روزرسانی</button>`)}
+    ${tabs([['new', 'جدید', 4], ['done', 'بررسی‌شده', 1], ['all', 'همه', 5]], tab, 'ct')}
+    <div class="toolbar">${search('نام، موبایل یا ایمیل')}<button type="button" class="btn sec">جستجو</button></div>
+    <div class="col gap-s" data-wf="Inbox · newest first, new ones marked">${rows.map(row).join('') || empty('mail', 'پیامی نیست', 'پیام‌های تازهٔ فرم «تماس با ما» اینجا می‌آیند.')}</div>
+    <span class="xs mut">${fa(rows.length)} مورد</span>`, { mtitle: 'درخواست‌های تماس', over: drawer });
+});
+
+page('faqs-admin', {
+  g: 'Staff & Director', en: 'FAQ editor', fa: 'پرسش‌های پرتکرار', path: '/dashboard/faqs', role: 'staff',
+  n: { goal: 'Write, publish and order the questions shown on /faq and the home page.', pts: ['Rows in display order; the arrows move a question up or down and save at once.', 'Publish switch on every row; drafts never reach the site.', 'Editor drawer with live character counts (question 500, answer 4000) and a preview of the site accordion.'], add: ['New screen for the Faqs table (CRUD, publish, reorder).'] }
+}, () => {
+  const f = ui('ff', 'all'); const ed = ui('fe', '');
+  const list = D.faqs.map((x, i) => [i, ...x]).filter(x => f === 'all' || (f === 'pub' ? x[3] : !x[3]));
+  const pubN = D.faqs.filter(x => x[2]).length;
+  const cur = ed === '' ? null : ed === 'new' ? ['', '', 1] : D.faqs[+ed];
+  const order = i => `<span class="row gap-xs"><button type="button" class="btn ghost xs ic" aria-label="بالاتر"${i === 0 ? ' disabled' : ''}>${ic('chevU', 's')}</button><b class="num sm" style="min-width:18px;text-align:center">${fa(i + 1)}</b><button type="button" class="btn ghost xs ic" aria-label="پایین‌تر"${i === D.faqs.length - 1 ? ' disabled' : ''}>${ic('chevD', 's')}</button></span>`;
+  const drawer = cur ? `<div class="ov"><div class="scrim" ${setA('fe=')}></div><div class="drawer" data-wf="Question editor · counts + site preview">
+    <div class="row between top"><div class="col" style="gap:0"><span class="xs mut">پرسش‌های پرتکرار</span><b class="h2">${ed === 'new' ? 'پرسش تازه' : 'ویرایش پرسش'}</b></div><button type="button" class="btn ghost ic" ${setA('fe=')} aria-label="بستن">${ic('x')}</button></div>
+    ${fld('پرسش', inp('مثلاً کلاس‌ها حضوری است یا آنلاین؟', cur[0]), `${fa(cur[0].length)} از ۵۰۰ نویسه`)}
+    ${fld('پاسخ', area('پاسخ کامل و کوتاه؛ خط‌های جدید در سایت حفظ می‌شوند.', cur[1], 6), `${fa(cur[1].length)} از ۴۰۰۰ نویسه`)}
+    <div class="fgrid">${fld('ترتیب نمایش', inp('', ed === 'new' ? fa(D.faqs.length + 1) : fa(+ed + 1)), 'عدد کوچک‌تر بالاتر می‌آید.')}<div class="fld"><span class="lbl">وضعیت</span><span class="row gap-s" style="height:46px">${sw(!!cur[2], 'انتشار')}<span class="sm m6">${cur[2] ? 'منتشرشده در سایت' : 'پیش‌نویس'}</span></span></div></div>
+    ${cur[0] ? `<div class="col gap-xs"><span class="lbl">پیش‌نمایش در سایت</span><div class="faq"><details open><summary>${cur[0]}<span class="pm">${ic('plus', 's')}</span></summary><p class="ans">${cur[1]}</p></details></div></div>` : ''}
+    <div class="row gap-s" style="margin-top:auto"><button type="button" class="btn sec grow" ${setA('fe=')}>انصراف</button><button type="button" class="btn pri grow" ${setA('fe=')}>ذخیره</button></div>
+  </div></div>` : '';
+  return dash(S_ROLE(), 'faqs-admin', `
+    ${head('پرسش‌های پرتکرار', 'فقط پرسش‌های منتشرشده در صفحهٔ «پرسش‌های پرتکرار» و صفحهٔ اصلی دیده می‌شوند.', `<a class="btn ghost" ${go('faq')}>${ic('ext', 's')}دیدن در سایت</a><button type="button" class="btn pri" ${setA('fe=new')}>${ic('plus', 's')}پرسش تازه</button>`)}
+    <div class="toolbar">${chips([['all', 'همه', D.faqs.length], ['pub', 'منتشرشده', pubN], ['draft', 'پیش‌نویس', D.faqs.length - pubN]], f, 'ff')}${search('جستجو در پرسش و پاسخ')}</div>
+    ${tbl(['پرسش و پاسخ', 'ترتیب', 'وضعیت', ''], list.map(([i, q, a, on_]) => [`<div class="col gap-xs" style="min-width:0"><b class="sm">${q}</b><span class="xs mut" style="${clamp2}">${a}</span></div>`, order(i), `<span class="row gap-s" style="white-space:nowrap">${sw(!!on_, 'انتشار')}<span class="xs m6">${on_ ? 'منتشرشده' : 'پیش‌نویس'}</span></span>`, `<span class="row gap-xs" style="justify-content:flex-end"><button type="button" class="btn sec xs" ${setA('fe=' + i)}>${ic('edit', 's')}ویرایش</button><button type="button" class="btn ghost xs ic" aria-label="حذف" style="color:var(--bad)">${ic('trash', 's')}</button></span>`]), { wf: 'Questions in display order · arrows, publish switch, edit' })}`, { mtitle: 'پرسش‌ها', over: drawer });
+});
+
+const BARS = [
+  { fa: 'ثبت‌نام ترم زمستان ۱۴۰۵ آغاز شد · تعیین سطح رایگان است', en: 'Winter 1405 enrolment is open · free placement test', link: '/placement-request', bg: '#0B2340', fg: '#FFFFFF', h: 40, from: '۲۵ مهر ۱۴۰۵ · ۰۸:۰۰', to: '۳۰ آذر ۱۴۰۵ · ۲۳:۵۹', ord: 0, on: 1, st: 'live' },
+  { fa: 'کلوپ مکالمهٔ رایگان این پنج‌شنبه ساعت ۱۸ · ظرفیت محدود', en: '', link: '/schedule', bg: '#0E7A70', fg: '#FFFFFF', h: 36, from: '۱ آبان ۱۴۰۵ · ۰۰:۰۰', to: '۱ آبان ۱۴۰۵ · ۲۰:۰۰', ord: 1, on: 1, st: 'scheduled', img: 1 },
+  { fa: 'مهلت ثبت‌نام ترم پاییز به پایان رسید', en: '', link: '', bg: '#F2B13A', fg: '#2A1E00', h: 36, from: '۱ شهریور ۱۴۰۵', to: '۳۱ شهریور ۱۴۰۵', ord: 2, on: 1, st: 'ended' },
+  { fa: 'کلاس‌های ۱۴ آبان برگزار نمی‌شود', en: '', link: '', bg: '#B42318', fg: '#FFFFFF', h: 36, from: '', to: '', ord: 3, on: 0, st: 'hidden' }
+];
+const BAR_ST = { live: ['الان روی سایت', 'ok', true], scheduled: ['زمان‌بندی‌شده', 'navy'], ended: ['پایان‌یافته', 'out'], hidden: ['پنهان', ''] };
+
+page('announcement-bar', {
+  g: 'Staff & Director', en: 'Announcement bar', fa: 'نوار اعلان سایت', path: '/dashboard/announcement-bars', role: 'staff',
+  n: { goal: 'Put one short message above every public page, for a set time.', pts: ['Each bar is shown as it will look on the site, with its state: live now, scheduled, ended or hidden.', 'If several bars are valid at once, the lowest display order wins; the top note says which one is live.', 'Editor drawer: Persian and English text, link, background and text colour with a contrast check, height (24–160 px), optional background image, start and end time.'], add: ['New screen for the AnnouncementBars table (CRUD, show/hide, image upload).'] }
+}, () => {
+  const ed = ui('be', '');
+  const b = ed === '' ? null : ed === 'new' ? { fa: '', en: '', link: '', bg: '#0B2340', fg: '#FFFFFF', h: 36, from: '', to: '', ord: 4, on: 1 } : BARS[+ed];
+  const drawer = b ? `<div class="ov"><div class="scrim" ${setA('be=')}></div><div class="drawer" data-wf="Bar editor · live preview on top">
+    <div class="row between top"><div class="col" style="gap:0"><span class="xs mut">نوار اعلان</span><b class="h2">${ed === 'new' ? 'نوار تازه' : 'ویرایش نوار'}</b></div><button type="button" class="btn ghost ic" ${setA('be=')} aria-label="بستن">${ic('x')}</button></div>
+    <div class="col gap-xs"><span class="lbl">پیش‌نمایش</span><div style="border-radius:12px;overflow:hidden;border:1px solid var(--line)">${abar(Object.assign({}, b, { fa: b.fa || 'متن نوار اینجا دیده می‌شود' }), '')}</div></div>
+    ${fld('متن فارسی', inp('مثلاً ثبت‌نام ترم زمستان آغاز شد', b.fa), `${fa(b.fa.length)} از ۳۰۰ نویسه`)}
+    ${fld('متن انگلیسی', inp('English message', b.en, 'text', 'ltr'), 'برای نسخهٔ انگلیسی سایت؛ اگر خالی باشد متن فارسی نشان داده می‌شود.', true)}
+    ${fld('لینک', inp('/placement-request یا https://…', b.link, 'text', 'ltr'), 'کلیک روی نوار به این نشانی می‌رود؛ خالی یعنی بدون لینک.', true)}
+    <div class="fgrid"><div class="fld"><span class="lbl">رنگ پس‌زمینه</span><span class="clr"><label class="sw" style="background:${b.bg}"><input type="color" value="${b.bg.toLowerCase()}" aria-label="رنگ پس‌زمینه"></label><input class="inp" value="${b.bg}" aria-label="کد رنگ پس‌زمینه"></span></div><div class="fld"><span class="lbl">رنگ متن</span><span class="clr"><label class="sw" style="background:${b.fg}"><input type="color" value="${b.fg.toLowerCase()}" aria-label="رنگ متن"></label><input class="inp" value="${b.fg}" aria-label="کد رنگ متن"></span></div></div>
+    <span class="xs row gap-xs" style="color:var(--ok)">${ic('checkC', 's')}خوانایی متن روی پس‌زمینه: ${fa(Math.round(ratio(b.fg, b.bg) * 10) / 10)} به ۱ (حداقل ۴٫۵)</span>
+    <div class="fld"><span class="row between"><span class="lbl">ارتفاع نوار</span><b class="num sm">${fa(b.h)} پیکسل</b></span><input type="range" min="24" max="160" value="${b.h}" aria-label="ارتفاع نوار"><span class="hint">بین ۲۴ تا ۱۶۰ پیکسل؛ متن بلند در گوشی دو خط می‌شود.</span></div>
+    <div class="fld"><span class="lbl">تصویر پس‌زمینه <span class="opt">(اختیاری)</span></span>${b.img ? `<div class="row gap-m well">${ph('', 'width:96px;height:40px;border-radius:8px;flex:none', 'image')}<span class="xs mut grow">bar-autumn.webp · ۴۲ کیلوبایت</span><button type="button" class="btn bad-o xs">حذف تصویر</button></div>` : `<div class="drop" style="padding:16px">${ic('upload')}<span class="sm">تصویر افقی و کم‌حجم (JPG، PNG یا WebP، تا ۲ مگابایت)</span><button type="button" class="btn sec xs">انتخاب تصویر</button></div>`}</div>
+    <div class="fgrid">${fld('شروع نمایش', `<span class="inpw">${ic('cal', 's')}<input class="inp" placeholder="خالی = از همین حالا" value="${b.from}"></span>`, '', true)}${fld('پایان نمایش', `<span class="inpw">${ic('cal', 's')}<input class="inp" placeholder="خالی = بدون پایان" value="${b.to}"></span>`, '', true)}${fld('ترتیب', inp('', fa(b.ord)), 'کوچک‌تر = اولویت بیشتر')}<div class="fld"><span class="lbl">نمایش</span><span class="row gap-s" style="height:46px">${sw(!!b.on, 'نمایش')}<span class="sm m6">${b.on ? 'روشن' : 'خاموش'}</span></span></div></div>
+    <div class="row gap-s" style="margin-top:auto"><button type="button" class="btn sec grow" ${setA('be=')}>انصراف</button><button type="button" class="btn pri grow" ${setA('be=')}>ذخیره</button></div>
+  </div></div>` : '';
+  return dash(S_ROLE(), 'announcement-bar', `
+    ${head('نوار اعلان سایت', 'یک پیام کوتاه بالای همهٔ صفحه‌های سایت عمومی، برای زمانی که تعیین می‌کنید.', `<a class="btn ghost" ${go('home')}>${ic('ext', 's')}دیدن در سایت</a><button type="button" class="btn pri" ${setA('be=new')}>${ic('plus', 's')}نوار تازه</button>`)}
+    <div class="note ok" data-wf="Which bar is live now">${ic('checkC')}<span class="sm">الان روی سایت: «${BARS[0].fa}» · تا ۳۰ آذر. اگر چند نوار هم‌زمان معتبر باشند، نوار با ترتیب کوچک‌تر نمایش داده می‌شود.</span></div>
+    <div class="col gap-m" data-wf="Bars · real preview, state, schedule">${BARS.map((x, i) => `<div class="card col gap-m"><div style="border-radius:12px;overflow:hidden;border:1px solid var(--line)">${abar(x, '')}</div>
+      <div class="row wrap-r gap-s">${pill(...BAR_ST[x.st])}<span class="xs mut row gap-xs">${ic('cal', 's')}${x.from ? `${x.from} تا ${x.to || 'بدون پایان'}` : 'بدون زمان‌بندی'}</span>${x.link ? `<span class="xs mut row gap-xs">${ic('link', 's')}<span class="ltr">${x.link}</span></span>` : ''}<span class="xs mut">ترتیب ${fa(x.ord)}</span>
+      <span class="ms-auto row gap-s"><span class="row gap-xs xs m6">نمایش ${sw(!!x.on, 'نمایش')}</span><button type="button" class="btn sec xs" ${setA('be=' + i)}>${ic('edit', 's')}ویرایش</button><button type="button" class="btn ghost xs ic" aria-label="حذف" style="color:var(--bad)">${ic('trash', 's')}</button></span></div></div>`).join('')}</div>`, { mtitle: 'نوار اعلان', over: drawer });
+});
+
+/* WCAG contrast for the theme editor and the announcement bar editor */
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lumOf = h => { const [r, g, b] = hexRgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+const ratio = (a, b) => { const [x, y] = [lumOf(a), lumOf(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+const mixHex = (a, b, w) => '#' + hexRgb(a).map((v, i) => Math.round(v * w + hexRgb(b)[i] * (1 - w)).toString(16).padStart(2, '0')).join('').toUpperCase();
+
+page('theme-settings', {
+  g: 'Staff & Director', en: 'Site theme', fa: 'تم سایت', path: '/dashboard/theme-settings', role: 'director',
+  n: { goal: 'See which palette the site wears, switch to another one, or start a new one.', pts: ['The live theme comes first: a miniature of the site in its colours plus its six key colours with hex codes.', 'All themes as preview cards with swatches; activate, edit, duplicate and delete under each one.', 'Only one theme is live; the live theme cannot be deleted.'], add: ['New screen for the ThemeSettings table. Colours reach the site as CSS variables (no rebuild).'] }
+}, () => {
+  const live = D.themes.find(t => t.live);
+  const KEY6 = [['pr', 'رنگ اصلی'], ['se', 'رنگ تیره'], ['tx', 'رنگ متن'], ['su', 'زمینهٔ کارت‌ها'], ['ne', 'زمینهٔ صفحه'], ['bo', 'خط و حاشیه']];
+  return dash('director', 'theme-settings', `
+    ${head('تم سایت', 'رنگ‌های سایت و پنل را تعریف کنید، روی پیش‌نمایش ببینید و یکی را روی سایت فعال کنید.', `<a class="btn sec" ${go('home')}>${ic('ext', 's')}مشاهدهٔ سایت</a><a class="btn pri" ${go('theme-editor')}>${ic('plus', 's')}تم تازه</a>`)}
+    <section class="card split t-stack" style="--aside:400px;padding:0;overflow:hidden;gap:0" data-wf="Live theme · site miniature + key colours">
+      <div style="padding:22px;background:var(--paper)">${tpv(live.p)}</div>
+      <div class="col gap-m" style="padding:22px">
+        <div class="row wrap-r gap-s">${pill('روی سایت', 'ok', true)}<span class="xs mut">تمی که بازدیدکنندگان اکنون می‌بینند</span></div>
+        <h2 class="h2">${live.n}</h2>
+        <p class="sm mut">این رنگ‌ها در سایت عمومی و همین پنل استفاده می‌شوند. تغییرها پس از ذخیره حداکثر ظرف یک دقیقه روی سایت می‌نشینند.</p>
+        <dl class="g" style="--c:2;--ct:2;--cm:2;gap:0 18px">${KEY6.map(([k, l]) => `<div style="padding:10px 0;border-top:1px solid var(--line-2);min-width:0"><dt class="xs mut">${l}</dt><dd class="row gap-s"><span class="swatch" style="background:${live.p[k]};box-shadow:0 0 0 1px rgba(11,35,64,.15) inset"></span><span class="mono xs ltr">${live.p[k]}</span></dd></div>`).join('')}</dl>
+        <div class="row wrap-r gap-s"><a class="btn pri" ${go('theme-editor')}>${ic('edit', 's')}ویرایش</a><a class="btn sec" ${go('theme-editor')}>${ic('copy', 's')}تکثیر</a></div>
+      </div>
+    </section>
+    <div class="row between"><h2 class="h2">همهٔ تم‌ها</h2><span class="sm mut">${fa(D.themes.length)} تم</span></div>
+    <div class="g" style="--c:3;--ct:2;--cm:1" data-wf="Theme cards · activate, edit, duplicate, delete">
+      ${D.themes.map(t => `<div class="col gap-s"><a class="thumb-box${t.live ? ' on' : ''}" ${go('theme-editor')} aria-label="ویرایش تم ${t.n}">${tpv(t.p, { thumb: 1 })}</a>
+        <div class="row between gap-s"><div class="col" style="gap:0;min-width:0"><span class="xs mut">تم شمارهٔ ${fa(t.id)}</span><b class="h4">${t.n}</b></div>${swDots(t.p)}</div>
+        <div class="row wrap-r gap-xs" style="border-top:1px solid var(--line-2);padding-top:8px">${t.live ? `<span class="row gap-xs sm m6" style="color:var(--ok)">${ic('checkC', 's')}روی سایت است</span>` : `<button type="button" class="btn soft xs">فعال‌سازی روی سایت</button>`}<span class="ms-auto row gap-xs"><a class="btn ghost xs" ${go('theme-editor')}>ویرایش</a><a class="btn ghost xs" ${go('theme-editor')}>تکثیر</a><button type="button" class="btn ghost xs" style="color:var(--bad)"${t.live ? ' disabled title="تم فعال را نمی‌توان حذف کرد"' : ''}>حذف</button></span></div></div>`).join('')}
+      <a class="thumb-box" style="display:flex;flex-direction:column;gap:8px;border-style:dashed;align-items:center;justify-content:center;text-align:center;background:var(--card)" ${go('theme-editor')}><span class="ico l">${ic('plus', 'l')}</span><b class="h4">تم تازه</b><span class="xs mut" style="max-width:26ch">از پالت پیش‌فرض یا یکی از پیشنهادها شروع کنید و رنگ‌ها را روی پیش‌نمایش تنظیم کنید.</span></a>
+    </div>`, { mtitle: 'تم سایت' });
+});
+
+const TKEYS = {
+  pr: ['primaryColor', 'رنگ اصلی', 'دکمه‌های اصلی، لینک‌ها، منوی فعال و حلقهٔ فوکوس'],
+  se: ['secondaryColor', 'رنگ تیره (جوهری)', 'تیترها، دکمهٔ تیره، فوتر و نشان tobe'],
+  hi: ['highlightColor', 'رنگ تأکید', 'جزئیات روشن روی زمینهٔ تیره، مثل نقطهٔ نشان'],
+  ne: ['neutralColor', 'زمینهٔ صفحه', 'پس‌زمینهٔ کلی سایت و پنل'],
+  su: ['surfaceColor', 'زمینهٔ کارت‌ها', 'کارت‌ها، سربرگ، منوی کناری و فیلدها'],
+  sm: ['surfaceMutedColor', 'زمینهٔ ملایم', 'نوار پیشرفت، دکمه‌های تکه‌ای و جداکننده‌ها'],
+  bo: ['borderColor', 'خط و حاشیه', 'حاشیهٔ کارت‌ها، فیلدها و جدول‌ها'],
+  tx: ['textColor', 'رنگ متن', 'متن اصلی صفحه‌ها'],
+  tm: ['textMutedColor', 'متن کم‌رنگ', 'توضیحات، برچسب‌ها و متن‌های فرعی'],
+  ok: ['successColor', 'موفقیت', 'پرداخت موفق و وضعیت فعال'],
+  er: ['errorColor', 'خطا', 'خطاها، بدهی معوق و دکمه‌های حذف'],
+  wa: ['warningColor', 'هشدار', 'هشدارها و موارد در انتظار'],
+  in: ['infoColor', 'اطلاع‌رسانی', 'پیام‌های اطلاعاتی و نشان سطح‌های B و C']
+};
+page('theme-editor', {
+  g: 'Staff & Director', en: 'Theme editor', fa: 'ویرایش تم', path: '/dashboard/theme-settings/1', role: 'director',
+  n: { goal: 'Change a palette with confidence: see every change on a site miniature and check readability before saving.', pts: ['Colours grouped as brand, page & text, and status; each row has a swatch picker, a hex field and a revert button once edited.', 'Pointing at a colour outlines where it is used in the preview; the preview switches between desktop and mobile widths.', 'Readability checks the pairs the site really uses against WCAG AA (4.5 : 1).', 'Presets replace all colours at once; Reset returns to the saved values. Ctrl+S saves; leaving with unsaved changes asks first.', 'Tablet and phone show the colours and the preview as two tabs.'], add: [] }
+}, () => {
+  const t = D.themes[0];
+  const pre = ui('pre', '');
+  const p = Object.assign({}, t.p, pre ? D.themes[+pre].p : {});
+  const tab = ui('tt', 'colors'); const dev = ui('dv', 'desktop'); const focus = ui('fk', '');
+  const dirty = !!pre;
+  const groups = [['۱', 'برند', 'رنگ دکمه‌ها و لینک‌ها، رنگ تیرهٔ تیترها و فوتر، و رنگ تأکید.', ['pr', 'se', 'hi']], ['۲', 'صفحه و متن', 'زمینه‌ها، خط‌ها و رنگ متن؛ پنل مدیریت هم از همین‌ها استفاده می‌کند.', ['ne', 'su', 'sm', 'bo', 'tx', 'tm']], ['۳', 'پیام‌های وضعیت', 'موفقیت، خطا، هشدار و اطلاع‌رسانی.', ['ok', 'er', 'wa', 'in']]];
+  const crow = k => { const changed = p[k] !== t.p[k]; return `<div class="crow" ${setA('fk=' + TKEYS[k][0])}><div class="col grow" style="gap:0;min-width:0"><b class="sm">${TKEYS[k][1]}${changed ? ' <span class="xs mut" style="font-weight:500">· تغییر کرده</span>' : ''}</b><span class="xs mut">${TKEYS[k][2]}</span></div><span class="clr"><label class="sw" style="background:${p[k]}"><input type="color" value="${p[k].toLowerCase()}" aria-label="${TKEYS[k][1]}"></label><input class="inp" value="${p[k]}" aria-label="کد رنگ ${TKEYS[k][1]}">${changed ? `<button type="button" class="btn ghost sm ic" aria-label="بازگرداندن این رنگ">${ic('undo', 's')}</button>` : '<span style="width:36px"></span>'}</span></div>`; };
+  const link = mixHex(p.pr, '#000000', .78);
+  const checks = [['متن روی کارت', p.tx, p.su], ['متن کم‌رنگ روی کارت', p.tm, p.su], ['متن روی زمینهٔ صفحه', p.tx, p.ne], ['نوشتهٔ سفید دکمهٔ اصلی', '#FFFFFF', p.pr], ['نوشتهٔ سفید دکمهٔ تیره و فوتر', '#FFFFFF', p.se], ['لینک روی کارت', link, p.su], ['پیام خطا روی کارت', p.er, p.su]].map(([l, fg, bg]) => [l, fg, bg, ratio(fg, bg)]);
+  const passed = checks.filter(c => c[3] >= 4.5).length;
+  return dash('director', 'theme-settings', `
+    ${head(t.n, 'رنگ‌ها را تغییر دهید؛ پیش‌نمایش هم‌زمان به‌روز می‌شود.', `${pill('روی سایت', 'ok', true)}<a class="btn sec" ${go('theme-settings')}>بازگشت</a>`, { crumbs: [['تم سایت', 'theme-settings'], ['ویرایش تم']] })}
+    <div class="tm-only" data-wf="Tablet & phone · colours / preview tabs">${segc([['colors', 'رنگ‌ها'], ['preview', 'پیش‌نمایش']], tab, 'tt')}</div>
+    <div class="studio">
+      <div class="col gap-s sticky${tab === 'preview' ? '' : ' d-only'}" data-wf="Live preview · hovered colour outlined">
+        <div class="row between"><span class="sm mut">پیش‌نمایش زنده</span>${segc([['desktop', 'دسکتاپ'], ['mobile', 'موبایل']], dev, 'dv')}</div>
+        <div class="card" style="padding:0;overflow:hidden"><div class="devbar"><span>tobe.ir</span><span>${dev === 'desktop' ? '1440' : '390'}</span></div><div style="padding:14px;background:var(--paper)">${tpv(p, { m: dev === 'mobile', focus })}</div></div>
+        <p class="xs mut">نشانگر را روی یک رنگ نگه دارید تا جاهایی که به کار رفته در پیش‌نمایش مشخص شود.</p>
+      </div>
+      <div class="col gap-l${tab === 'colors' ? '' : ' d-only'}" data-wf="Name · presets · colour groups · readability">
+        <div class="card col gap-m">${fld('نام تم', inp('مثلاً پاییز گرم', t.n), 'فقط برای شناسایی در پنل؛ به بازدیدکننده نشان داده نمی‌شود.')}
+          <div class="col gap-s"><span class="lbl">نقطهٔ شروع</span>${chips(D.themes.map((x, i) => [String(i), `<span class="row" style="gap:2px">${['pr', 'su', 'se'].map(k => `<span class="swatch" style="width:12px;height:12px;background:${x.p[k]};box-shadow:0 0 0 1px rgba(11,35,64,.2) inset"></span>`).join('')}</span>${x.n}`]), pre, 'pre')}<span class="hint">همهٔ رنگ‌ها با پالت انتخابی جایگزین می‌شوند؛ با «بازنشانی» به مقدارهای ذخیره‌شده برمی‌گردید.</span></div></div>
+        ${groups.map(([n, g, h, keys]) => `<section class="card col gap-s"><div class="col" style="gap:0"><b class="h3"><span class="lat faint" style="font-weight:500">${n}</span> ${g}</b><span class="xs mut">${h}</span></div><div>${keys.map(crow).join('')}</div></section>`).join('')}
+        <section class="card col gap-s"><div class="row between wrap-r gap-s"><div class="col" style="gap:0"><b class="h3"><span class="lat faint" style="font-weight:500">۴</span> خوانایی</b><span class="xs mut">کنتراست جفت‌رنگ‌هایی که در سایت کنار هم می‌آیند (WCAG AA).</span></div>${pill(`${fa(passed)} از ${fa(checks.length)} قبول`, passed === checks.length ? 'ok' : 'warn')}</div>
+          <div>${checks.map(([l, fg, bg, r]) => `<div class="crow"><span style="width:36px;height:36px;border-radius:9px;display:grid;place-items:center;background:${bg};color:${fg};font-weight:800;box-shadow:0 0 0 1px rgba(11,35,64,.1) inset;flex:none" aria-hidden="true">آب</span><span class="sm grow">${l}</span><span class="xs mut num">${fa(Math.round(r * 10) / 10)} به ۱</span>${pill(r >= 4.5 ? 'قبول' : 'ضعیف', r >= 4.5 ? 'ok' : 'bad')}</div>`).join('')}</div></section>
+      </div>
+    </div>
+    <div class="savebar" data-wf="Sticky save bar · unsaved state, reset, save (Ctrl+S)"><span class="row gap-s sm mut grow"><span style="width:8px;height:8px;border-radius:50%;background:${dirty ? 'var(--warn)' : 'var(--line)'}"></span>${dirty ? 'تغییرات ذخیره نشده‌اند' : 'تغییری ایجاد نشده'}</span><button type="button" class="btn sec" ${setA('pre=')}${dirty ? '' : ' disabled'}>بازنشانی</button><button type="button" class="btn pri">ذخیره</button></div>`, { mtitle: 'ویرایش تم', back: 'theme-settings' });
+});
+
 page('audit', {
   g: 'Staff & Director', en: 'Audit log', fa: 'حسابرسی', path: '/dashboard/audit', role: 'director',
   n: { goal: 'Answer “who changed what, when” for money, enrollment and term actions.', pts: ['Filter by person, action type and date range.', 'Each entry reads as a sentence with before → after values.'], add: [] }
@@ -233,6 +410,38 @@ page('audit', {
   ${head('حسابرسی', 'رویدادهای مالی، ثبت‌نام و ترم', `<button type="button" class="btn sec">${ic('download', 's')}CSV</button>`)}
   <div class="toolbar">${search('جستجو در رویدادها')}${sel(['همهٔ کاربران', 'لیلا مرادی', 'فرهاد کاظمی'])}${sel(['همهٔ عملیات', 'پرداخت', 'ثبت‌نام', 'فاکتور', 'ترم'])}</div>
   ${tbl(['زمان', 'کاربر', 'عملیات', 'جزئیات'], [['امروز ۱۷:۰۲', 'لیلا مرادی', pill('پرداخت', 'ok'), `پرداخت <b class="num">۱۸٬۰۰۰٬۰۰۰ ریال</b> برای <span class="ltr num">INV-1405-0143</span> (کارت · ۸۸۲۱۴۵)`], ['امروز ۱۲:۴۰', 'لیلا مرادی', pill('ثبت‌نام', 'navy'), 'آرش محمدی · B1-پاییز-۰۲: در انتظار پرداخت ← فعال'], ['دیروز ۱۸:۱۵', 'فرهاد کاظمی', pill('تخفیف', 'warn'), 'تخفیف ۱۰٪ روی <span class="ltr num">INV-1405-0157</span> · دلیل: خواهر و برادر'], ['دیروز ۰۹:۰۵', 'فرهاد کاظمی', pill('فاکتور', 'bad'), 'ابطال <span class="ltr num">INV-1405-0121</span> · سند بستانکار صادر شد'], ['۲۰ مهر', 'لیلا مرادی', pill('ترم'), 'ترم تابستان ۱۴۰۵ بسته شد']].map(([t, u, a, d]) => [`<span class="xs num">${t}</span>`, `<span class="row gap-s">${av(u, 's')}<span class="sm">${u}</span></span>`, a, `<span class="sm">${d}</span>`]), { wf: 'Audit entries · sentence with before → after' })}`, { mtitle: 'حسابرسی' }));
+
+page('backup', {
+  g: 'Staff & Director', en: 'Backup & restore', fa: 'بک‌آپ و بازیابی', path: '/dashboard/backup', role: 'director',
+  n: { goal: 'Keep a safe copy of the database and uploaded files, and bring the site back from one.', pts: ['Two actions up top: a full backup (database + uploaded files in one zip) and a quick database-only dump.', 'A warning appears when nobody has downloaded a full backup for 7 days: copies kept only on the server die with the server.', 'Files are listed newest first with their kind (full, automatic, pre-restore safety copy, database only), size and download/delete.', 'Daily automatic backup with the run time shown in Tehran time and how many copies to keep.', 'Restore is a danger zone: pick a full backup zip, type RESTORE, watch the upload progress; a safety backup of the current state is taken first.'], add: ['New screen. Director and Developer only (Developer also sees it under technical tools).'] }
+}, () => {
+  const BK = [['full_20261024_200005_auto.zip', 'auto', 'دیشب ۲۳:۳۰', '۳۸٫۲ مگابایت'], ['full_20261023_200004_auto.zip', 'auto', 'پریشب ۲۳:۳۰', '۳۷٫۹ مگابایت'], ['full_20261021_093012.zip', 'full', '۲۹ مهر · ۱۳:۰۰', '۳۷٫۱ مگابایت'], ['full_20261019_101544_pre.zip', 'pre-restore', '۲۷ مهر · ۱۳:۴۵', '۳۶٫۸ مگابایت'], ['full_20261018_200003_auto.zip', 'auto', '۲۶ مهر · ۲۳:۳۰', '۳۶٫۵ مگابایت'], ['backup_20261015_080011.sql', 'database', '۲۳ مهر · ۱۱:۳۰', '۴٫۶ مگابایت']];
+  const KIND = { full: ['کامل', 'teal'], auto: ['خودکار', 'ok'], 'pre-restore': ['پیش از بازیابی', 'warn'], database: ['فقط دیتابیس', 'out'] };
+  const rs = ui('rs', '');
+  return dash('director', 'backup', `
+    ${head('بک‌آپ و بازیابی', 'بک‌آپ کامل (دیتابیس + فایل‌های آپلودشده)، بازیابی از فایل و بک‌آپ خودکار روزانه', `<button type="button" class="btn sec">${ic('db', 's')}فقط دیتابیس</button><button type="button" class="btn pri">${ic('download', 's')}بک‌آپ کامل</button>`)}
+    <div class="note warn" role="alert" data-wf="Off-server copy reminder · after 7 days">${ic('alert')}<span class="sm">آخرین دانلود بک‌آپ کامل ۹ روز پیش بوده است. بک‌آپ‌هایی که فقط روی همین سرور بمانند با خرابی سرور از بین می‌روند؛ یک نسخهٔ تازه را روی سیستم خودتان ذخیره کنید.</span></div>
+    <div class="g" style="--c:4;--ct:2;--cm:2" data-wf="Backup health at a glance">${kpi('تعداد بک‌آپ‌ها', '۶', 'روی همین سرور', 'db')}${kpi('آخرین بک‌آپ خودکار', 'دیشب', '۲۳:۳۰ · موفق', 'clock', 'ok')}${kpi('آخرین دانلود', '۹ <small>روز پیش</small>', 'یک نسخه بیرون از سرور نگه دارید', 'download', 'warn')}${kpi('حجم بک‌آپ‌ها', '۱۹۱ <small>مگابایت</small>', 'خودکار: ۷ نسخهٔ آخر', 'layers', 'navy')}</div>
+    <section class="col gap-s"><div class="row between"><h2 class="h2">فایل‌های بک‌آپ</h2><button type="button" class="btn ghost sm">${ic('rotate', 's')}به‌روزرسانی</button></div>
+      ${tbl(['فایل', 'نوع', 'زمان ایجاد', { h: 'حجم', e: 1 }, ''], BK.map(([f, k, t, s]) => [`<span class="mono xs ltr" style="text-align:right;overflow-wrap:anywhere">${f}</span>`, pill(KIND[k][0], KIND[k][1]), `<span class="sm">${t}</span>`, `<span class="num sm">${s}</span>`, `<span class="row gap-xs" style="justify-content:flex-end"><button type="button" class="btn sec xs">${ic('download', 's')}دانلود</button><button type="button" class="btn ghost xs ic" aria-label="حذف" style="color:var(--bad)">${ic('trash', 's')}</button></span>`]), { wf: 'Backup files · newest first, kind, size, download/delete' })}
+    </section>
+    <div class="g" style="--c:2;--ct:1;--cm:1;align-items:start">
+      <section class="card col gap-m" data-wf="Daily automatic backup">
+        <div class="row between top gap-m"><div class="col" style="gap:0"><b class="h3">بک‌آپ خودکار روزانه</b><span class="xs mut">هر روز یک بک‌آپ کامل ساخته و نسخه‌های قدیمی‌تر حذف می‌شوند.</span></div>${sw(true, 'بک‌آپ خودکار')}</div>
+        <div class="fgrid">${fld('ساعت اجرا (به وقت تهران)', sel(['۰۱:۳۰ بامداد', '۰۲:۳۰ بامداد', '۰۳:۳۰ بامداد', '۰۴:۳۰ بامداد'], '۰۲:۳۰ بامداد'), 'ساعت ۲۳:۰۰ به وقت جهانی (UTC)')}${fld('تعداد نسخه‌های نگه‌داری‌شده', inp('', '۷'), 'بین ۱ تا ۶۰')}</div>
+        <dl class="kv"><dt>آخرین اجرا</dt><dd>دیشب ۲۳:۳۰</dd><dt>آخرین دانلود بک‌آپ کامل</dt><dd>۱۶ مهر ۱۴۰۵</dd></dl>
+        <button type="button" class="btn pri" style="align-self:flex-start">ذخیرهٔ تنظیمات</button>
+      </section>
+      <section class="card col gap-m" style="border-color:#F1C4C0" data-wf="Restore · danger zone; safety backup first">
+        <div class="col" style="gap:0"><b class="h3">بازیابی از فایل</b><span class="xs mut">دیتابیس و فایل‌ها به وضعیت یک بک‌آپ کامل (zip) برمی‌گردند؛ برای انتقال به سرور تازه هم از همین بخش استفاده کنید.</span></div>
+        <div class="note bad">${ic('alert')}<span class="sm">همهٔ داده‌های فعلی با محتوای فایل جایگزین می‌شود. پیش از شروع، یک نسخهٔ ایمنی خودکار از وضعیت فعلی ساخته می‌شود.</span></div>
+        <div class="drop">${ic('upload', 'l')}<b class="sm">فایل بک‌آپ کامل (.zip) را اینجا رها کنید</b><span class="xs mut">یا <button type="button" class="lnk">فایل را انتخاب کنید</button> · فقط فایل‌های full_…zip</span></div>
+        ${fld('برای تأیید، عبارت RESTORE را تایپ کنید', inp('RESTORE', '', 'text', 'ltr'))}
+        ${rs === 'up' ? `<div class="col gap-xs">${bar(46)}<span class="xs mut">در حال ارسال فایل… ۴۶٪ · صفحه را نبندید</span></div>` : ''}
+        <button type="button" class="btn bad" style="align-self:flex-start" ${setA('rs=up')}>${ic('rotate', 's')}بازیابی</button>
+      </section>
+    </div>`, { mtitle: 'بک‌آپ و بازیابی' });
+});
 
 /* ================= DEVELOPER ================= */
 page('session-quality', {

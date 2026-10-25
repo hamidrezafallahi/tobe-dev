@@ -150,7 +150,7 @@ page('home', {
   n: {
     goal: 'Turn a visitor into a placement request or a course view in one scroll.',
     pts: ['Hero states the offer (live classes of ≤10) and shows it: a live-class window replaces the old abstract panels.', 'Primary CTA is the free placement test; “See courses” is secondary. On phones a sticky bottom bar keeps both reachable.', 'CEFR ladder explains levels as can-do statements and links straight to filtered courses.', '“How it works” is a real four-step sequence, so it is numbered.'],
-    add: ['New hero (the UI audit said the hero changes only on request; this redesign is that request).', 'This-week classes strip with seats left (data already exists in the schedule API).']
+    add: ['New hero (the UI audit said the hero changes only on request; this redesign is that request).', 'This-week classes strip with seats left (data already exists in the schedule API).', 'Announcement bar above the header when staff schedule one (/dashboard/announcement-bars); it scrolls away and the header stays sticky.', 'FAQ preview: first five published questions, linking to /faq and /contact; hidden when none are published.']
   }
 }, () => pub('home', `
   <section class="hero" data-wf="Hero · offer + placement CTA + live-class proof">
@@ -227,10 +227,15 @@ page('home', {
     <div class="g" style="--c:3;--ct:3;--cm:1">${[['Present perfect continuous', 'حال کامل استمراری', 'B1'], ['Conditionals 0–3', 'جمله‌های شرطی', 'B1'], ['Articles: a, an, the', 'حروف تعریف', 'A1']].map(([e, f, l]) => `<a class="card s hov col gap-xs" ${go('grammar-article')}><div class="row between">${lvl(l)}<span class="xs mut">۸ دقیقه مطالعه</span></div><b class="lat ltr" style="font-size:17px">${e}</b><span class="sm mut">${f}</span></a>`).join('')}</div></div>
   </section>
 
+  <section class="sect s" style="background:var(--card);border-block:1px solid var(--line)" data-wf="FAQ preview · first five published questions"><div class="wrap split rev t-stack" style="--aside:340px">
+    <div class="col gap-m"><span class="eyebrow">پیش از ثبت‌نام</span><h2 class="h1">پرسش‌های پرتکرار</h2><p class="mut">اگر پاسخ‌تان اینجا نیست، پیام بگذارید تا با شما تماس بگیریم.</p><div class="row wrap-r gap-s"><a class="btn sec" ${go('faq')}>همهٔ پرسش‌ها</a><a class="btn ghost" ${go('contact')}>تماس با ما${ic('arrowL', 's')}</a></div></div>
+    <div class="faq">${D.faqs.filter(f => f[2]).slice(0, 5).map(([q, a], i) => `<details${i === 0 ? ' open' : ''}><summary>${q}<span class="pm">${ic('plus', 's')}</span></summary><p class="ans">${a}</p></details>`).join('')}</div>
+  </div></section>
+
   <section class="sect s"><div class="wrap"><div class="card navy row between wrap-r gap-l" style="padding:36px 40px" data-wf="Closing CTA">
     <div class="col gap-s"><h2 class="h1">هنوز سطح‌تان را نمی‌دانید؟</h2><p style="max-width:52ch">فرم ۲ دقیقه‌ای را پر کنید؛ برای آزمون شفاهی و کتبی ۲۰ دقیقه‌ای با شما تماس می‌گیریم. رایگان است.</p></div>
     <div class="row wrap-r gap-s"><a class="btn pri lg" ${go('placement')}>درخواست تعیین سطح</a><a class="btn onnavy lg" ${go('schedule')}>برنامهٔ کلاس‌ها</a></div></div></div></section>
-`, { mcta: `<a class="btn pri block" ${go('placement')}>تعیین سطح رایگان</a><a class="btn sec" ${go('courses')}>دوره‌ها</a>` }));
+`, { bar: true, mcta: `<a class="btn pri block" ${go('placement')}>تعیین سطح رایگان</a><a class="btn sec" ${go('courses')}>دوره‌ها</a>` }));
 
 /* ---------- courses ---------- */
 page('courses', {
@@ -377,6 +382,44 @@ page('about', {
     <div class="col gap-m"><h2 class="h1">تماس با ما</h2><div class="col gap-m">${[['pin', 'نشانی', '[نشانی مؤسسه]'], ['phone', 'تلفن پذیرش', '[شمارهٔ تماس]'], ['mail', 'ایمیل', '[ایمیل پشتیبانی]'], ['clock', 'ساعت پاسخ‌گویی', '[روزها و ساعت کاری]']].map(([i, t, v]) => `<div class="row gap-m"><span class="ico">${ic(i)}</span><div class="col" style="gap:0"><span class="xs mut">${t}</span><b>${v}</b></div></div>`).join('')}</div><div class="row wrap-r gap-s"><a class="btn pri" ${go('placement')}>درخواست تعیین سطح</a></div></div>
     ${ph('نقشه (لینک به نقشه، نه iframe)', 'aspect-ratio:4/3;border-radius:22px', 'pin')}
   </div></section>`));
+
+/* ---------- FAQ ---------- */
+page('faq', {
+  g: 'Public site', en: 'FAQ', fa: 'پرسش‌های پرتکرار', path: '/faq', role: 'public',
+  n: { goal: 'Answer what people ask before enrolling, then hand off to a contact request or placement.', pts: ['One accordion of published questions in the order staff set; the first one starts open.', 'Native details/summary, so it works without JavaScript and every answer is in the server HTML (FAQPage JSON-LD on this page only).', '“Didn’t find your answer?” sits beside the list on desktop and drops below it on tablet and phone.'], add: ['New page. Questions and their order come from the FAQ admin (/dashboard/faqs); drafts never show here.'] }
+}, () => {
+  const open = +ui('fq', '0');
+  const list = D.faqs.filter(f => f[2]);
+  return pub('', `
+  <section class="phead"><div class="wrap col gap-s">${crumbs([['خانه', 'home'], ['پرسش‌های پرتکرار']])}<h1 class="h1">پرسش‌های پرتکرار</h1><p class="lead">پاسخ کوتاه پرسش‌هایی که پیش از ثبت‌نام زیاد می‌شنویم.</p></div></section>
+  <section class="sect s"><div class="wrap split t-stack" style="--aside:340px">
+    <div class="faq" data-wf="Accordion · published questions in staff order">${list.map(([q, a], i) => `<details${i === open ? ' open' : ''}><summary ${setA('fq=' + (i === open ? '-1' : i))}>${q}<span class="pm">${ic('plus', 's')}</span></summary><p class="ans">${a}</p></details>`).join('')}</div>
+    <aside class="col gap-m" data-wf="Hand-off · contact form or placement">
+      <div class="card flat col gap-m"><span class="ico" style="background:var(--card)">${ic('chat')}</span><b class="h3">پاسخ‌تان را پیدا نکردید؟</b><p class="sm mut">پیام بگذارید تا همکاران ما در ساعت کاری با شما تماس بگیرند.</p><a class="btn pri block" ${go('contact')}>ارسال پیام</a><a class="btn sec block" ${go('placement')}>درخواست تعیین سطح رایگان</a></div>
+      <div class="note navy">${ic('phone')}<span class="sm">تلفن پذیرش: <b class="num ltr">[شمارهٔ تماس]</b></span></div>
+    </aside>
+  </div></section>`, { bar: true });
+});
+
+/* ---------- contact ---------- */
+page('contact', {
+  g: 'Public site', en: 'Contact us', fa: 'تماس با ما', path: '/contact', role: 'public',
+  n: { goal: 'Let anyone leave a message or ask for a call back without signing in.', pts: ['Name and mobile are required; email, city, a good time to call and the message are optional and say so.', 'Mobile accepts Persian digits and spaces; it is checked on blur and again on the server.', 'A hidden honeypot field and a per-IP rate limit stop bots without a captcha.', 'Contact details and the FAQ link sit beside the form (below it on phones).', 'Success state confirms the number we will call and offers another message.'], add: ['New page. Messages land in /dashboard/contact-requests, newest first, until staff mark them reviewed.'] }
+}, () => {
+  const done = ui('done') === '1';
+  const form = done ? `<div class="col gap-l" style="align-items:center;text-align:center;padding-block:20px" role="status"><span class="ico l ok" style="width:72px;height:72px;border-radius:50%">${ic('check', 'xl')}</span><h2 class="h1">پیام شما رسید</h2><p class="lead" style="text-align:center">همکاران ما در اولین فرصت با شمارهٔ <b class="num ltr">۰۹۱۲۴۵۶۷۸۹۰</b> تماس می‌گیرند.</p><div class="row wrap-r gap-s" style="justify-content:center"><a class="btn pri" ${go('faq')}>پرسش‌های پرتکرار</a><button type="button" class="btn sec" ${setA('done=')}>ارسال پیام دیگر</button></div></div>`
+    : `<div class="fgrid">${fld('نام', inp('', 'نیما'))}${fld('نام خانوادگی', inp('', 'احمدی'))}${fld('شماره موبایل', inp('۰۹۱۲۱۲۳۴۵۶۷', '۰۹۱۲۴۵۶۷۸۹۰', 'tel', 'ltr'), 'برای تماس از همین شماره استفاده می‌کنیم.')}${fld('ایمیل', inp('name@example.com', '', 'email', 'ltr'), '', true)}${fld('شهر یا نشانی', inp('مثلاً تهران', ''), '', true)}${fld('زمان مناسب برای تماس', inp('مثلاً شنبه تا چهارشنبه، ۱۰ تا ۱۳', ''), '', true)}<div class="full">${fld('پیام شما', area('دربارهٔ چه دوره یا موضوعی سؤال دارید؟', 'برای کار به مکالمهٔ انگلیسی نیاز دارم؛ کلاس عصرها دارید؟', 4), 'حداکثر ۲۰۰۰ نویسه', true)}</div></div>
+    <div class="row between wrap-r gap-m"><span class="xs mut row gap-xs">${ic('shield', 's')}اطلاعات شما فقط برای پاسخ و هماهنگی استفاده می‌شود.</span><button type="button" class="btn pri lg m-block" ${setA('done=1')}>ارسال پیام</button></div>`;
+  return pub('', `
+  <section class="phead"><div class="wrap col gap-s">${crumbs([['خانه', 'home'], ['تماس با ما']])}<h1 class="h1">تماس با ما</h1><p class="lead">سؤال، پیشنهاد یا درخواست مشاوره دارید؟ پیام بگذارید تا با شما تماس بگیریم.</p></div></section>
+  <section class="sect s"><div class="wrap split" style="--aside:340px;--aside-t:280px">
+    <form class="card raise col gap-l" data-wf="Contact form · name + mobile required; hidden honeypot">${form}</form>
+    <aside class="col gap-m" data-wf="Contact details + FAQ link">
+      <div class="card col gap-m">${[['pin', 'نشانی', '[نشانی مؤسسه]'], ['phone', 'تلفن پذیرش', '[شمارهٔ تماس]'], ['mail', 'ایمیل', '[ایمیل پشتیبانی]'], ['clock', 'ساعت پاسخ‌گویی', '[روزها و ساعت کاری]']].map(([i, t, v]) => `<div class="row gap-m"><span class="ico">${ic(i)}</span><div class="col" style="gap:0"><span class="xs mut">${t}</span><b class="sm">${v}</b></div></div>`).join('')}</div>
+      <a class="card flat row gap-m hov" ${go('faq')}><span class="ico" style="background:var(--card)">${ic('faq')}</span><span class="col grow" style="gap:0"><b class="sm">پرسش‌های پرتکرار</b><span class="xs mut">شاید پاسخ‌تان همین‌جا باشد</span></span>${ic('chevL', 's')}</a>
+    </aside>
+  </div></section>`, { bar: true });
+});
 
 /* ---------- grammar list ---------- */
 const GRAM = [['Articles: a, an, the', 'حروف تعریف', 'A1', 6], ['Present simple vs continuous', 'حال ساده و استمراری', 'A1', 7], ['Present perfect vs past simple', 'حال کامل و گذشتهٔ ساده', 'A2', 9], ['Present perfect continuous', 'حال کامل استمراری', 'B1', 8], ['Conditionals 0–3', 'جمله‌های شرطی', 'B1', 12], ['Passive voice', 'جملهٔ مجهول', 'B1', 10], ['Relative clauses', 'جمله‌واره‌های موصولی', 'B1', 9], ['Reported speech', 'نقل قول غیرمستقیم', 'B2', 11], ['Modals of deduction', 'فعل‌های وجهی استنتاج', 'B2', 8]];
