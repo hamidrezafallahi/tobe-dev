@@ -214,17 +214,14 @@ public class JoinLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Joi
     }
 
     /// <summary>
-    /// Staff never joins AV (R06). While a session is Open, any other authenticated role may join
-    /// (open house / demo). Otherwise: class teacher, enrolled student, or Director/Developer.
+    /// Staff never joins AV (R06). Teacher of this class, the session opener, an actively enrolled
+    /// student, or Director/Developer may join.
     /// </summary>
     internal static bool CanJoinAv(User user, LiveSession session, bool enrolled)
     {
         var role = user.Role?.Name ?? string.Empty;
         if (role.Equals(RoleNames.Staff, StringComparison.OrdinalIgnoreCase))
             return false;
-
-        if (session.Status == LiveSessionStatus.Open)
-            return true;
 
         if (session.TeacherUserId == user.Id)
             return true;
