@@ -31,8 +31,11 @@ services:
       - "${BACKEND_PORT:-8080}:8080"
     env_file:
       - .env
+    environment:
+      Backup__Directory: /src/Api/backups
     volumes:
       - uploads:/src/Api/wwwroot/uploads
+      - backups:/src/Api/backups
     depends_on:
       postgres:
         condition: service_healthy
@@ -136,4 +139,5 @@ networks:
 volumes:
   postgres_data:
   uploads:
+  backups:
   pgadmin_data:

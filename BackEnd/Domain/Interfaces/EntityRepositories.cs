@@ -62,3 +62,7 @@ public interface IStudentWordRepository : IRepository<StudentWord> { }
 public interface ISessionFeedbackRepository : IRepository<SessionFeedback> { }
 public interface IModuleItemCompletionRepository : IRepository<ModuleItemCompletion> { }
 public interface IGrammarPracticeQuestionRepository : IRepository<GrammarPracticeQuestion> { }
+public interface IAnnouncementBarRepository : IRepository<AnnouncementBar> { }
+public interface IThemeSettingRepository : IRepository<ThemeSetting> { }
+public interface IFaqRepository : IRepository<Faq> { }
+public interface IContactRequestRepository : IRepository<ContactRequest> { }

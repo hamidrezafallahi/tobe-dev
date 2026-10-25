@@ -64,3 +64,7 @@ public sealed class StudentWordRepository(AppDbContext context) : Repository<Stu
 public sealed class SessionFeedbackRepository(AppDbContext context) : Repository<SessionFeedback>(context), ISessionFeedbackRepository { }
 public sealed class ModuleItemCompletionRepository(AppDbContext context) : Repository<ModuleItemCompletion>(context), IModuleItemCompletionRepository { }
 public sealed class GrammarPracticeQuestionRepository(AppDbContext context) : Repository<GrammarPracticeQuestion>(context), IGrammarPracticeQuestionRepository { }
+public sealed class AnnouncementBarRepository(AppDbContext context) : Repository<AnnouncementBar>(context), IAnnouncementBarRepository { }
+public sealed class ThemeSettingRepository(AppDbContext context) : Repository<ThemeSetting>(context), IThemeSettingRepository { }
+public sealed class FaqRepository(AppDbContext context) : Repository<Faq>(context), IFaqRepository { }
+public sealed class ContactRequestRepository(AppDbContext context) : Repository<ContactRequest>(context), IContactRequestRepository { }

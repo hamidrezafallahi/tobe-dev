@@ -67,6 +67,9 @@ public static class AuditActions
     public const string GradeChanged = "GradeChanged";
     public const string SessionKick = "SessionKick";
     public const string CertificateIssue = "CertificateIssue";
+    public const string ThemeActivated = "ThemeActivated";
+    public const string BackupRestored = "BackupRestored";
+    public const string BackupDeleted = "BackupDeleted";
 }
 
 public static class AuditEntityTypes
@@ -77,4 +80,6 @@ public static class AuditEntityTypes
     public const string AssignmentSubmission = "AssignmentSubmission";
     public const string LiveSession = "LiveSession";
     public const string Certificate = "Certificate";
+    public const string ThemeSetting = "ThemeSetting";
+    public const string Backup = "Backup";
 }

@@ -65,6 +65,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<SessionFeedback> SessionFeedbacks => Set<SessionFeedback>();
     public DbSet<ModuleItemCompletion> ModuleItemCompletions => Set<ModuleItemCompletion>();
     public DbSet<GrammarPracticeQuestion> GrammarPracticeQuestions => Set<GrammarPracticeQuestion>();
+    public DbSet<AnnouncementBar> AnnouncementBars => Set<AnnouncementBar>();
+    public DbSet<ThemeSetting> ThemeSettings => Set<ThemeSetting>();
+    public DbSet<Faq> Faqs => Set<Faq>();
+    public DbSet<ContactRequest> ContactRequests => Set<ContactRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -130,6 +134,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<SessionFeedback>(modelBuilder);
         ApplySoftDeleteFilter<ModuleItemCompletion>(modelBuilder);
         ApplySoftDeleteFilter<GrammarPracticeQuestion>(modelBuilder);
+        ApplySoftDeleteFilter<AnnouncementBar>(modelBuilder);
+        ApplySoftDeleteFilter<ThemeSetting>(modelBuilder);
+        ApplySoftDeleteFilter<Faq>(modelBuilder);
+        ApplySoftDeleteFilter<ContactRequest>(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
     }
