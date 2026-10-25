@@ -291,6 +291,10 @@ public class PostgresBackupService : IBackupService
             await using (var target = new FileStream(uploadedZip, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
                 await zipStream.CopyToAsync(target, cancellationToken);
 
+            // From here on the work must finish even if the browser or a proxy gives up waiting: stopping halfway
+            // could leave the database restored but the files not.
+            cancellationToken = CancellationToken.None;
+
             // 1) Validate and unpack everything into the work dir. Nothing live is touched yet.
             var dumpPath = Path.Combine(workDir, "database.dump");
             var newUploads = Path.Combine(workDir, "uploads-new");

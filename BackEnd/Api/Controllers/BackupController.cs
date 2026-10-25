@@ -26,18 +26,19 @@ public class BackupController(
     public async Task<IActionResult> List(CancellationToken ct)
         => (await mediator.Send(new GetBackupsQuery(), ct)).ToActionResult();
 
-    /// <summary>Database-only plain SQL dump.</summary>
+    /// <summary>Database-only plain SQL dump (finishes even if the browser stops waiting).</summary>
     [HttpPost]
-    public async Task<IActionResult> Create(CancellationToken ct)
-        => (await mediator.Send(new CreateBackupCommand(), ct)).ToActionResult();
+    public async Task<IActionResult> Create()
+        => (await mediator.Send(new CreateBackupCommand(), CancellationToken.None)).ToActionResult();
 
     /// <summary>Full backup: database + uploaded files in one zip.</summary>
+    /// <remarks>Not tied to the request: if the browser stops waiting, the backup still finishes and shows up in the list.</remarks>
     [HttpPost("full")]
-    public async Task<IActionResult> CreateFull(CancellationToken ct)
+    public async Task<IActionResult> CreateFull()
     {
         try
         {
-            return ServiceResult<BackupFileDto>.Ok(await backups.CreateFullAsync(ct)).ToActionResult();
+            return ServiceResult<BackupFileDto>.Ok(await backups.CreateFullAsync(CancellationToken.None)).ToActionResult();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
