@@ -209,7 +209,7 @@ const D = {
   /* theme palettes: pr primary · se secondary (ink) · hi highlight · ne neutral (page) · su surface (cards) · sm muted surface · bo border · tx text · tm muted text · ok/er/wa/in status */
   themes: [
     { id: 1, n: 'tobe · پیش‌فرض', live: 1, p: { pr: '#0E7A70', se: '#0B2340', hi: '#3CC0AF', ne: '#F4F6F6', su: '#FFFFFF', sm: '#E8EEEF', bo: '#DAE2E4', tx: '#13202C', tm: '#526372', ok: '#067647', er: '#B42318', wa: '#A04A05', in: '#16395F' } },
-    { id: 2, n: 'اقیانوسی', live: 0, p: { pr: '#1F6AA5', se: '#0E2A47', hi: '#5DB7E8', ne: '#F3F6F9', su: '#FFFFFF', sm: '#E6EDF3', bo: '#D6E0E8', tx: '#14212E', tm: '#4F6170', ok: '#16794C', er: '#B42318', wa: '#9A5000', in: '#2A4D7C' } },
+    { id: 2, n: 'اقیانوسی', live: 0, p: { pr: '#1F6AA5', se: '#0E2A47', hi: '#5DB7E8', ne: '#F3F6F9', su: '#FFFFFF', sm: '#E6EDF3', bo: '#D6E0E8', tx: '#14212E', tm: '#4F6170', ok: '#126B43', er: '#B42318', wa: '#9A5000', in: '#2A4D7C' } },
     { id: 3, n: 'گرم و صمیمی', live: 0, p: { pr: '#A8492A', se: '#2A1B14', hi: '#E59A62', ne: '#F7F4F1', su: '#FFFFFF', sm: '#EFE8E2', bo: '#E3DAD2', tx: '#231915', tm: '#66574D', ok: '#2E7346', er: '#B42318', wa: '#94560B', in: '#36557A' } }
   ]
 };

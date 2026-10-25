@@ -544,6 +544,8 @@
 .scr .tpv .tp-dot{width:8px;height:8px;border-radius:50%;background:var(--th)}
 .scr .tpv.m{max-width:340px;margin-inline:auto}
 .scr .tpv.m .tp-nav,.scr .tpv.m .tp-top > .tp-btn{display:none}
+.scr .tpv{container-type:inline-size}
+@container (max-width:480px){.scr .tpv .tp-nav{display:none}}
 .scr .tpv.m .tp-body{grid-template-columns:minmax(0,1fr)}
 .scr .tpv.thumb{font-size:10px;pointer-events:none}
 .scr .tpv.thumb .tp-hero{padding:12px}
