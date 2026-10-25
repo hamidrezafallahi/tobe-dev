@@ -13,6 +13,7 @@ import { fa, ROLE_FA } from "@lib/fa";
 import { useApi } from "@lib/useApi";
 import type { HomeworkInbox, ReviewAdmin } from "@models/index";
 import type { StaffDashboard } from "@models/redesign";
+import type { ContactRequestList } from "@models/siteContent";
 import { clearSession } from "@store/authSlice";
 import { useAppDispatch, useAppSelector } from "@store/index";
 import { useAuthReady } from "@store/provider";
@@ -78,6 +79,7 @@ function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
         items: [
           { href: "/dashboard/session-quality", label: "کیفیت جلسه", icon: "signal" },
           { href: "/dashboard/features", label: "پرچم‌ها و تنظیمات", icon: "toggle" },
+          { href: "/dashboard/backup", label: "بک‌آپ و بازیابی", icon: "db" },
         ],
       },
     ];
@@ -116,12 +118,22 @@ function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
       title: "سایت عمومی",
       items: [
         { href: "/dashboard/placement-requests", label: "درخواست‌های تعیین سطح", icon: "phone", badge: badges.requests },
+        { href: "/dashboard/contact-requests", label: "درخواست‌های تماس", icon: "mail", badge: badges.contacts },
         { href: "/dashboard/reviews", label: "نظرات", icon: "star", badge: badges.reviews },
+        { href: "/dashboard/faqs", label: "پرسش‌های پرتکرار", icon: "faq" },
+        { href: "/dashboard/announcement-bars", label: "نوار اعلان", icon: "megaphone" },
         { href: "/dashboard/teacher-profiles", label: "صفحهٔ اساتید", icon: "user" },
         { href: "/dashboard/course-pages", label: "صفحهٔ دوره‌ها", icon: "file" },
+        { href: "/dashboard/theme-settings", label: "تم سایت", icon: "palette", directorOnly: true },
       ],
     },
-    { title: "ابزار", items: [{ href: "/dashboard/audit", label: "حسابرسی", icon: "hist", directorOnly: true }] },
+    {
+      title: "ابزار",
+      items: [
+        { href: "/dashboard/audit", label: "حسابرسی", icon: "hist", directorOnly: true },
+        { href: "/dashboard/backup", label: "بک‌آپ و بازیابی", icon: "db", directorOnly: true },
+      ],
+    },
   ];
   return groups
     .map((g) => ({ ...g, items: g.items.filter((i) => !i.directorOnly || role === "director") }))
@@ -151,12 +163,14 @@ function useBadges(role: ShellRole) {
   const words = useApi<{ dueCount: number }>(isStudent ? "WordBank/stats" : null, { id: "shell-words" });
   const staff = useApi<StaffDashboard>(isStaff ? "StaffDashboard" : null, { id: "shell-staff" });
   const reviews = useApi<ReviewAdmin[]>(isStaff ? "Reviews/admin?status=Pending&take=50" : null, { id: "shell-reviews" });
+  const contacts = useApi<ContactRequestList>(isStaff ? "ContactRequests?isReviewed=false&pageSize=1" : null, { id: "shell-contacts" });
   return {
     homework: inbox.data?.open.filter((h) => h.submissionStatus == null || h.submissionStatus === "Draft" || h.submissionStatus === 0).length ?? 0,
     words: words.data?.dueCount ?? 0,
     requests: staff.data?.newPlacementRequests ?? 0,
     debtors: staff.data?.overdueInvoices ?? 0,
     reviews: reviews.data?.length ?? 0,
+    contacts: contacts.data?.unreviewedCount ?? 0,
   };
 }
 

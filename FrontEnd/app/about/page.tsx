@@ -162,6 +162,10 @@ export default async function AboutPage() {
               <Link className="btn pri" href="/placement-request">
                 درخواست تعیین سطح
               </Link>
+              <Link className="btn sec" href="/contact">
+                <Icon name="mail" size="s" />
+                ارسال پیام
+              </Link>
               <Link className="btn sec" href="/verify">
                 استعلام گواهی
               </Link>
