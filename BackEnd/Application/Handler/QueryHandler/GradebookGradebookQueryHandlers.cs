@@ -26,11 +26,14 @@ public class GetClassGradebookQueryHandler(IUnitOfWork db)
         if (manageError is not null)
             return ServiceResult<ClassGradebookDto>.Forbidden(manageError);
 
+        // Completed enrollments stay in the book: their grades are final and they are the
+        // only rows that can receive a completion certificate.
         var students = await db.ClassEnrollments
             .Include(e => e.Student)
-            .Where(e => e.ClassId == request.ClassId && e.Status == EnrollmentStatus.Active)
+            .Where(e => e.ClassId == request.ClassId
+                && (e.Status == EnrollmentStatus.Active || e.Status == EnrollmentStatus.Completed))
             .OrderBy(e => e.Student.FullName)
-            .Select(e => new { e.StudentUserId, e.Student.FullName, e.Student.Email })
+            .Select(e => new { e.StudentUserId, e.Student.FullName, e.Student.Email, e.Status })
             .ToListAsync(cancellationToken);
 
         var occurrences = await db.ClassSessionOccurrences
@@ -141,7 +144,8 @@ public class GetClassGradebookQueryHandler(IUnitOfWork db)
                 gradedHw,
                 assignments.Count,
                 completedQuizzes,
-                quizzes.Count));
+                quizzes.Count,
+                student.Status.ToString()));
         }
 
         return ServiceResult<ClassGradebookDto>.Ok(new ClassGradebookDto(

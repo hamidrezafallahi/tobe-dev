@@ -102,7 +102,7 @@ public static class GradebookCsvBuilder
     {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine(
-            "ClassId,ClassTitle,WeightSource,AttendanceWeight,HomeworkWeight,QuizzesWeight,StudentUserId,StudentName,StudentEmail,AttendancePercent,HomeworkPercent,QuizPercent,FinalPercent,PresentOrExcusedCount,OccurrenceCount,GradedAssignmentCount,AssignmentCount,CompletedQuizCount,QuizCount");
+            "ClassId,ClassTitle,WeightSource,AttendanceWeight,HomeworkWeight,QuizzesWeight,StudentUserId,StudentName,StudentEmail,AttendancePercent,HomeworkPercent,QuizPercent,FinalPercent,PresentOrExcusedCount,OccurrenceCount,GradedAssignmentCount,AssignmentCount,CompletedQuizCount,QuizCount,EnrollmentStatus");
         foreach (var row in book.Rows)
         {
             sb.Append(Csv(book.ClassId.ToString()));
@@ -142,6 +142,8 @@ public static class GradebookCsvBuilder
             sb.Append(Csv(row.CompletedQuizCount.ToString()));
             sb.Append(',');
             sb.Append(Csv(row.QuizCount.ToString()));
+            sb.Append(',');
+            sb.Append(Csv(row.EnrollmentStatus));
             sb.AppendLine();
         }
         return sb.ToString();

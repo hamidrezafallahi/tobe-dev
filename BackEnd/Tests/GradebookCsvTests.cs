@@ -39,7 +39,8 @@ public class GradebookCsvTests : IClassFixture<InstituteApiFactory>
                     1,
                     1,
                     0,
-                    0)
+                    0,
+                    "Completed")
             ]));
 
         Assert.StartsWith(
@@ -50,6 +51,7 @@ public class GradebookCsvTests : IClassFixture<InstituteApiFactory>
         Assert.Contains("42", csv);
         Assert.Contains(",80,", csv);
         Assert.Contains(",32,", csv);
+        Assert.Contains(",Completed", csv);
         Assert.DoesNotContain(".xlsx", csv, StringComparison.OrdinalIgnoreCase);
     }
 

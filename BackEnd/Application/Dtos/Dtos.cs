@@ -610,7 +610,8 @@ public record GradebookRowDto(
     int GradedAssignmentCount,
     int AssignmentCount,
     int CompletedQuizCount,
-    int QuizCount);
+    int QuizCount,
+    string EnrollmentStatus);
 
 public record ClassGradebookDto(
     int ClassId,

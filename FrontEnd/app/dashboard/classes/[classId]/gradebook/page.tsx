@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -78,6 +79,13 @@ export default function ClassGradebookPage() {
       ) : (
         <Pill tone="ok">واجد شرایط</Pill>
       );
+    // Only a Completed enrollment can be certified; point staff to where that happens.
+    if (staff && e && !e.enrollmentCompleted && e.attendanceMet && e.finalGradeMet)
+      return (
+        <Link className="lnk sm" href={`/dashboard/classes/${classId}/enrollments`} title="گواهی پایان دوره بعد از «تکمیل دوره» در ثبت‌نام‌ها صادر می‌شود">
+          تکمیل دوره برای صدور
+        </Link>
+      );
     const attOk = (r.attendancePercent ?? 0) >= reqAtt;
     const finOk = r.finalPercent >= reqFinal;
     if (attOk && finOk) return <Pill tone="ok">واجد شرایط</Pill>;
@@ -131,6 +139,7 @@ export default function ClassGradebookPage() {
                   <span className="row gap-s">
                     <Av name={r.studentName} size="s" />
                     <b className="sm">{r.studentName}</b>
+                    {r.enrollmentStatus === "Completed" ? <Pill tone="navy">تکمیل‌شده</Pill> : null}
                   </span>
                 ),
               },

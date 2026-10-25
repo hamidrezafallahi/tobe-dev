@@ -35,6 +35,10 @@ public class CreateUserCommandHandler(
         if (roleName is null)
             return ServiceResult<UserDto>.Failed("Invalid role.");
 
+        var callerRole = await UserRoleGuard.CallerRoleAsync(db, request.CurrentUserId, cancellationToken);
+        if (!RoleNames.CanAssignRole(callerRole, roleName))
+            return ServiceResult<UserDto>.Forbidden("You cannot create an account with this role.");
+
         var email = request.Email.Trim().ToLowerInvariant();
         if (await db.Users.AnyAsync(u => u.Email == email, cancellationToken))
             return ServiceResult<UserDto>.Failed("Email is already registered.");
@@ -65,6 +69,11 @@ public class UpdateUserCommandHandler(
         if (user is null)
             return ServiceResult<UserDto>.Failed("User not found.");
 
+        // Editing covers password resets, so managing a higher account is as risky as creating one.
+        var callerRole = await UserRoleGuard.CallerRoleAsync(db, request.CurrentUserId, cancellationToken);
+        if (!RoleNames.CanAssignRole(callerRole, user.Role.Name))
+            return ServiceResult<UserDto>.Forbidden("You cannot change an account with this role.");
+
         user.UpdateProfile(request.FullName, request.Phone, request.CurrentUserId);
         user.SetActive(request.IsActive, request.CurrentUserId);
 
@@ -77,6 +86,8 @@ public class UpdateUserCommandHandler(
                 string.Equals(r, request.Role, StringComparison.OrdinalIgnoreCase));
             if (matched is null)
                 return ServiceResult<UserDto>.Failed("Invalid role.");
+            if (!RoleNames.CanAssignRole(callerRole, matched))
+                return ServiceResult<UserDto>.Forbidden("You cannot assign this role.");
 
             var role = await db.Roles.FirstAsync(r => r.Name == matched, cancellationToken);
             if (role.Id != user.RoleId)
@@ -114,14 +125,28 @@ public class DeleteUserCommandHandler(IUnitOfWork db) : IRequestHandler<DeleteUs
 {
     public async Task<ServiceResult<object>> Handle(DeleteUserCommand request, CancellationToken cancellationToken)
     {
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == request.Id, cancellationToken);
+        var user = await db.Users.Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == request.Id, cancellationToken);
         if (user is null)
             return ServiceResult<object>.Failed("User not found.");
+
+        var callerRole = await UserRoleGuard.CallerRoleAsync(db, request.CurrentUserId, cancellationToken);
+        if (!RoleNames.CanAssignRole(callerRole, user.Role.Name))
+            return ServiceResult<object>.Forbidden("You cannot delete an account with this role.");
 
         user.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
         return ServiceResult<object>.Ok(new { deleted = true });
     }
+}
+
+internal static class UserRoleGuard
+{
+    public static Task<string?> CallerRoleAsync(IUnitOfWork db, int? callerUserId, CancellationToken cancellationToken)
+        => db.Users
+            .Where(u => u.Id == callerUserId)
+            .Select(u => (string?)u.Role.Name)
+            .FirstOrDefaultAsync(cancellationToken);
 }
 
 

@@ -58,6 +58,23 @@ public static class RoleNames
             role.Equals(Director, StringComparison.OrdinalIgnoreCase)
             || role.Equals(Developer, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Whether <paramref name="callerRole"/> may give <paramref name="targetRole"/> to an account,
+    /// or edit/delete an account that holds it. Developer: any role. Director: any but Developer.
+    /// Staff: Student, Teacher and Staff only.
+    /// </summary>
+    public static bool CanAssignRole(string? callerRole, string? targetRole)
+    {
+        if (IsDeveloper(callerRole))
+            return true;
+        if (targetRole is null || IsDeveloper(targetRole))
+            return false;
+        if (HasDirectorAccess(callerRole))
+            return true;
+        return HasStaffAccess(callerRole)
+            && !targetRole.Equals(Director, StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool CanOpenLiveSession(string? role) =>
         role is not null && (
             role.Equals(Teacher, StringComparison.OrdinalIgnoreCase)

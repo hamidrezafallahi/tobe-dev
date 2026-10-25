@@ -17,6 +17,14 @@ export function hasDeveloperAccess(role?: string | null) {
   return role === "Developer";
 }
 
+/** May give `target` to an account, or edit an account holding it. Mirrors RoleNames.CanAssignRole. */
+export function canAssignRole(me?: string | null, target?: string | null) {
+  if (me === "Developer") return true;
+  if (!target || target === "Developer") return false;
+  if (hasDirectorAccess(me)) return true;
+  return me === "Staff" && target !== "Director";
+}
+
 /** Open/close live classroom sessions. */
 export function canOpenLiveSession(role?: string | null) {
   return (

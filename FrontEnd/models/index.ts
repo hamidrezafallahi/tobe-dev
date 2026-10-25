@@ -550,6 +550,7 @@ export interface GradebookRow {
   assignmentCount: number;
   completedQuizCount: number;
   quizCount: number;
+  enrollmentStatus: string;
 }
 
 export interface ClassGradebook {

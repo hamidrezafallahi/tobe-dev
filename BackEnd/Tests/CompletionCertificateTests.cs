@@ -68,6 +68,13 @@ public class CompletionCertificateTests : IClassFixture<InstituteApiFactory>
         Assert.True(row.GetProperty("finalGradeMet").GetBoolean());
         Assert.True(row.GetProperty("finalPercent").GetInt32() >= 70);
 
+        // The gradebook's certificate column (the only issue button in the UI) joins on its rows,
+        // so a completed enrollment has to stay listed there.
+        var book = await GetJsonAsync(director, $"/api/Gradebook?classId={classId}");
+        var bookRow = book.GetProperty("data").GetProperty("rows").EnumerateArray()
+            .Single(r => r.GetProperty("studentUserId").GetInt32() == student.Id);
+        Assert.Equal("Completed", bookRow.GetProperty("enrollmentStatus").GetString());
+
         using var issue = AuthedJson(director, HttpMethod.Post, "/api/Certificates/completion",
             new { enrollmentId });
         var issueRes = await _client.SendAsync(issue);

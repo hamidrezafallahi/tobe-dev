@@ -8,6 +8,7 @@ import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, Search
 import { Drawer } from "@components/ui/overlay";
 import { ROLE_FA, toLatinDigits } from "@lib/fa";
 import { useAction, useApi } from "@lib/useApi";
+import { canAssignRole } from "@lib/utils";
 import { useAppSelector } from "@store/index";
 
 type User = { id: number; email: string; fullName: string; phone?: string | null; role: string; isActive: boolean; mustChangePassword: boolean };
@@ -69,7 +70,7 @@ export default function UsersPage() {
         title="کاربران"
         sub="حساب‌های زبان‌آموز، استاد و کارمند"
         actions={
-          <button type="button" className="btn pri" onClick={() => setForm({ fullName: "", email: "", phone: "", role: tab !== "all" ? tab : "Student", password: genPassword(), isActive: true })}>
+          <button type="button" className="btn pri" onClick={() => setForm({ fullName: "", email: "", phone: "", role: tab !== "all" && canAssignRole(myRole, tab) ? tab : "Student", password: genPassword(), isActive: true })}>
             <Icon name="plus" size="s" />
             کاربر تازه
           </button>
@@ -134,18 +135,20 @@ export default function UsersPage() {
               {
                 header: "",
                 end: true,
-                cell: (u) => (
-                  <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
-                    <button type="button" className="btn ghost xs" onClick={() => setForm({ id: u.id, fullName: u.fullName, email: u.email, phone: u.phone ?? "", role: u.role, password: "", isActive: u.isActive })}>
-                      ویرایش
-                    </button>
-                    {Number(me?.id) !== u.id ? (
-                      <button type="button" className="btn ghost xs" style={u.isActive ? { color: "var(--bad)" } : undefined} disabled={busy} onClick={() => void toggleActive(u)}>
-                        {u.isActive ? "غیرفعال" : "فعال‌سازی"}
+                cell: (u) =>
+                  // The server refuses these for accounts above the caller's role.
+                  !canAssignRole(myRole, u.role) ? null : (
+                    <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                      <button type="button" className="btn ghost xs" onClick={() => setForm({ id: u.id, fullName: u.fullName, email: u.email, phone: u.phone ?? "", role: u.role, password: "", isActive: u.isActive })}>
+                        ویرایش
                       </button>
-                    ) : null}
-                  </span>
-                ),
+                      {Number(me?.id) !== u.id ? (
+                        <button type="button" className="btn ghost xs" style={u.isActive ? { color: "var(--bad)" } : undefined} disabled={busy} onClick={() => void toggleActive(u)}>
+                          {u.isActive ? "غیرفعال" : "فعال‌سازی"}
+                        </button>
+                      ) : null}
+                    </span>
+                  ),
               },
             ]}
           />
@@ -183,7 +186,7 @@ export default function UsersPage() {
             <div className="col gap-s">
               <span className="lbl">نقش</span>
               <Seg<string>
-                items={ROLES.filter((r) => r !== "Director" || myRole === "Director" || myRole === "Developer").map((r) => ({ value: r, label: ROLE_FA[r] ?? r }))}
+                items={ROLES.filter((r) => canAssignRole(myRole, r)).map((r) => ({ value: r, label: ROLE_FA[r] ?? r }))}
                 value={form.role}
                 onChange={(v) => setForm({ ...form, role: v })}
                 label="نقش"
