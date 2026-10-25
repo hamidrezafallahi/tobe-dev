@@ -14,6 +14,13 @@ import {
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
+/**
+ * Bodies above this size (backup restore zips) are streamed to the API instead of being held in memory.
+ * A streamed body cannot be replayed, so it skips the refresh-and-retry on 401; the panel refreshes the
+ * session with a small request right before it sends one.
+ */
+const STREAM_BODY_BYTES = 8 * 1024 * 1024;
+
 const REQUEST_HEADERS = [
   "content-type",
   "accept",
@@ -83,17 +90,20 @@ async function proxyToBackend(req: NextRequest, pathParts: string[]) {
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
 
   const method = req.method.toUpperCase();
-  const body =
-    method === "GET" || method === "HEAD" ? undefined : await req.arrayBuffer();
+  const hasBody = method !== "GET" && method !== "HEAD";
+  const stream = hasBody && Number(req.headers.get("content-length") ?? 0) > STREAM_BODY_BYTES;
+  const body = !hasBody ? undefined : stream ? req.body : await req.arrayBuffer();
 
   let upstream = await fetch(targetUrl, {
     method,
     headers,
     body,
     cache: "no-store",
-  });
+    // Node's fetch needs half-duplex to send a ReadableStream body.
+    ...(stream ? { duplex: "half" } : {}),
+  } as RequestInit);
 
-  if (upstream.status === 401 && refreshToken) {
+  if (upstream.status === 401 && refreshToken && !stream) {
     const refreshed = await refreshTokens(accessToken, refreshToken);
     if (refreshed.ok) {
       accessToken = refreshed.accessToken;

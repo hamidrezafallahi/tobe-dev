@@ -1,0 +1,225 @@
+using Common;
+using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Domain.Entities;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace LanguageInstitute.Application.Features.SiteContent;
+
+public class GetFaqsQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetFaqsQuery, ServiceResult<PagedListDto<FaqDto>>>
+{
+    public async Task<ServiceResult<PagedListDto<FaqDto>>> Handle(GetFaqsQuery request, CancellationToken cancellationToken)
+    {
+        var (page, size) = SiteContentMap.Paging(request.Page, request.PageSize);
+        IQueryable<Faq> query = db.Faqs;
+
+        if (!request.IncludeDrafts || request.OnlyActives == true)
+            query = query.Where(f => f.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(request.Q))
+        {
+            var q = request.Q.Trim();
+            query = query.Where(f => f.Question.Contains(q) || f.Answer.Contains(q));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var rows = await query
+            .OrderBy(f => f.DisplayOrder)
+            .ThenBy(f => f.Id)
+            .Skip((page - 1) * size)
+            .Take(size)
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<PagedListDto<FaqDto>>.Ok(
+            new PagedListDto<FaqDto>(rows.Select(SiteContentMap.ToDto).ToList(), total, page, size));
+    }
+}
+
+public class GetFaqByIdQueryHandler(IUnitOfWork db) : IRequestHandler<GetFaqByIdQuery, ServiceResult<FaqDto>>
+{
+    public async Task<ServiceResult<FaqDto>> Handle(GetFaqByIdQuery request, CancellationToken cancellationToken)
+    {
+        var faq = await db.Faqs.FirstOrDefaultAsync(f => f.Id == request.Id, cancellationToken);
+        if (faq is null || (!faq.IsActive && !request.IncludeDrafts))
+            return ServiceResult<FaqDto>.NotFound("پرسش پیدا نشد.");
+        return ServiceResult<FaqDto>.Ok(SiteContentMap.ToDto(faq));
+    }
+}
+
+public class GetContactRequestsQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetContactRequestsQuery, ServiceResult<ContactRequestListDto>>
+{
+    public async Task<ServiceResult<ContactRequestListDto>> Handle(GetContactRequestsQuery request, CancellationToken cancellationToken)
+    {
+        var (page, size) = SiteContentMap.Paging(request.Page, request.PageSize);
+        IQueryable<ContactRequest> query = db.ContactRequests;
+
+        if (request.IsReviewed is bool reviewed)
+            query = query.Where(c => c.IsReviewed == reviewed);
+
+        if (!string.IsNullOrWhiteSpace(request.Q))
+        {
+            var q = ToLatinDigits(request.Q.Trim());
+            query = query.Where(c =>
+                c.FirstName.Contains(q)
+                || c.LastName.Contains(q)
+                || (c.FirstName + " " + c.LastName).Contains(q)
+                || c.PhoneNumber.Contains(q)
+                || (c.Email != null && c.Email.Contains(q)));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var rows = await query
+            .OrderByDescending(c => c.CreatedAt)
+            .ThenByDescending(c => c.Id)
+            .Skip((page - 1) * size)
+            .Take(size)
+            .ToListAsync(cancellationToken);
+        var unreviewed = await db.ContactRequests.CountAsync(c => !c.IsReviewed, cancellationToken);
+
+        return ServiceResult<ContactRequestListDto>.Ok(new ContactRequestListDto(
+            rows.Select(SiteContentMap.ToDto).ToList(), total, page, size, unreviewed));
+    }
+
+    /// <summary>Persian/Arabic digits in a search box become Latin so phone numbers match.</summary>
+    private static string ToLatinDigits(string value) =>
+        string.Concat(value.Select(ch => ch switch
+        {
+            >= '۰' and <= '۹' => (char)('0' + (ch - '۰')),
+            >= '٠' and <= '٩' => (char)('0' + (ch - '٠')),
+            _ => ch,
+        }));
+}
+
+public class GetContactRequestByIdQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetContactRequestByIdQuery, ServiceResult<ContactRequestDto>>
+{
+    public async Task<ServiceResult<ContactRequestDto>> Handle(GetContactRequestByIdQuery request, CancellationToken cancellationToken)
+    {
+        var entity = await db.ContactRequests.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
+        return entity is null
+            ? ServiceResult<ContactRequestDto>.NotFound("درخواست پیدا نشد.")
+            : ServiceResult<ContactRequestDto>.Ok(SiteContentMap.ToDto(entity));
+    }
+}
+
+public class GetCurrentAnnouncementBarQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetCurrentAnnouncementBarQuery, ServiceResult<AnnouncementBarDto>>
+{
+    public async Task<ServiceResult<AnnouncementBarDto>> Handle(GetCurrentAnnouncementBarQuery request, CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var bar = await db.AnnouncementBars
+            .Where(b => b.IsActive
+                        && (b.StartsAt == null || b.StartsAt <= now)
+                        && (b.EndsAt == null || b.EndsAt >= now))
+            .OrderBy(b => b.DisplayOrder)
+            .ThenByDescending(b => b.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // Success with no data: "nothing to show right now" is not an error.
+        return ServiceResult<AnnouncementBarDto>.Ok(bar is null ? null! : SiteContentMap.ToDto(bar));
+    }
+}
+
+public class GetAnnouncementBarsQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetAnnouncementBarsQuery, ServiceResult<PagedListDto<AnnouncementBarDto>>>
+{
+    public async Task<ServiceResult<PagedListDto<AnnouncementBarDto>>> Handle(GetAnnouncementBarsQuery request, CancellationToken cancellationToken)
+    {
+        var (page, size) = SiteContentMap.Paging(request.Page, request.PageSize);
+        IQueryable<AnnouncementBar> query = db.AnnouncementBars;
+
+        if (request.OnlyActives == true)
+            query = query.Where(b => b.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(request.Q))
+        {
+            var q = request.Q.Trim();
+            query = query.Where(b => b.MessageFa.Contains(q) || b.MessageEn.Contains(q));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var rows = await query
+            .OrderBy(b => b.DisplayOrder)
+            .ThenByDescending(b => b.Id)
+            .Skip((page - 1) * size)
+            .Take(size)
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<PagedListDto<AnnouncementBarDto>>.Ok(
+            new PagedListDto<AnnouncementBarDto>(rows.Select(SiteContentMap.ToDto).ToList(), total, page, size));
+    }
+}
+
+public class GetAnnouncementBarByIdQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetAnnouncementBarByIdQuery, ServiceResult<AnnouncementBarDto>>
+{
+    public async Task<ServiceResult<AnnouncementBarDto>> Handle(GetAnnouncementBarByIdQuery request, CancellationToken cancellationToken)
+    {
+        var bar = await db.AnnouncementBars.FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
+        return bar is null
+            ? ServiceResult<AnnouncementBarDto>.NotFound("نوار اعلان پیدا نشد.")
+            : ServiceResult<AnnouncementBarDto>.Ok(SiteContentMap.ToDto(bar));
+    }
+}
+
+public class GetActiveThemeSettingQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetActiveThemeSettingQuery, ServiceResult<ThemeSettingDto>>
+{
+    public async Task<ServiceResult<ThemeSettingDto>> Handle(GetActiveThemeSettingQuery request, CancellationToken cancellationToken)
+    {
+        // Newest change wins if the one-active rule was ever bypassed.
+        var theme = await db.ThemeSettings
+            .Where(t => t.IsActive)
+            .OrderByDescending(t => t.UpdatedAt ?? t.CreatedAt)
+            .ThenByDescending(t => t.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        return theme is null
+            ? ServiceResult<ThemeSettingDto>.NotFound("هیچ تمی فعال نیست.")
+            : ServiceResult<ThemeSettingDto>.Ok(SiteContentMap.ToDto(theme));
+    }
+}
+
+public class GetThemeSettingsQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetThemeSettingsQuery, ServiceResult<PagedListDto<ThemeSettingDto>>>
+{
+    public async Task<ServiceResult<PagedListDto<ThemeSettingDto>>> Handle(GetThemeSettingsQuery request, CancellationToken cancellationToken)
+    {
+        var (page, size) = SiteContentMap.Paging(request.Page, request.PageSize);
+        IQueryable<ThemeSetting> query = db.ThemeSettings;
+
+        if (request.OnlyActives == true)
+            query = query.Where(t => t.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(request.Q))
+        {
+            var q = request.Q.Trim();
+            query = query.Where(t => t.Name.Contains(q));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var rows = await query
+            .OrderByDescending(t => t.IsActive)
+            .ThenByDescending(t => t.Id)
+            .Skip((page - 1) * size)
+            .Take(size)
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<PagedListDto<ThemeSettingDto>>.Ok(
+            new PagedListDto<ThemeSettingDto>(rows.Select(SiteContentMap.ToDto).ToList(), total, page, size));
+    }
+}
+
+public class GetThemeSettingByIdQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetThemeSettingByIdQuery, ServiceResult<ThemeSettingDto>>
+{
+    public async Task<ServiceResult<ThemeSettingDto>> Handle(GetThemeSettingByIdQuery request, CancellationToken cancellationToken)
+    {
+        var theme = await db.ThemeSettings.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
+        return theme is null
+            ? ServiceResult<ThemeSettingDto>.NotFound("تم پیدا نشد.")
+            : ServiceResult<ThemeSettingDto>.Ok(SiteContentMap.ToDto(theme));
+    }
+}

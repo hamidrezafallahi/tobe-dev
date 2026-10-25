@@ -41,7 +41,7 @@ export function PublicFooter() {
             <p style={{ maxWidth: "34ch" }}>کلاس‌های زندهٔ زبان در گروه‌های حداکثر ۱۰ نفره، با تعیین سطح رایگان و گواهی قابل استعلام.</p>
           </div>
           <FootCol title="یادگیری" items={[["دوره‌ها", "/courses"], ["برنامهٔ کلاس‌ها", "/schedule"], ["گرامر", "/grammar"], ["کتابخانه", "/library"]]} />
-          <FootCol title="مؤسسه" items={[["دربارهٔ ما", "/about"], ["اساتید", "/teachers"], ["استعلام گواهی", "/verify"], ["درخواست تعیین سطح", "/placement-request"]]} />
+          <FootCol title="مؤسسه" items={[["دربارهٔ ما", "/about"], ["اساتید", "/teachers"], ["پرسش‌های پرتکرار", "/faq"], ["تماس با ما", "/contact"], ["استعلام گواهی", "/verify"], ["درخواست تعیین سطح", "/placement-request"]]} />
           <FootCol title="تماس" items={[[CONTACT.address], [CONTACT.phone], [CONTACT.email]]} />
         </div>
         <div className="fbot">

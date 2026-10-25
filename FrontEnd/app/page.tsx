@@ -2,10 +2,12 @@ import Link from "next/link";
 
 import PublicShell from "@components/shell/PublicShell";
 import { CANDO, CourseCard, JsonLd, ReviewCard, TeacherCard } from "@components/site/blocks";
+import FaqList from "@components/site/FaqList";
 import { Bar, Icon, Lvl, Pill, Stars } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
 import { fa, timeFa, weekdayFa } from "@lib/fa";
 import { serverGet } from "@lib/serverApi";
+import { getPublishedFaqs } from "@lib/siteSettings";
 import type { InstituteReviews, PublicCourseCard, PublicTeacherCard } from "@models/index";
 import type { GrammarListItem, PublicSchedule, PublicScheduleItem } from "@models/redesign";
 
@@ -103,12 +105,13 @@ function HeroArt() {
 }
 
 export default async function HomePage() {
-  const [courses, teachers, reviews, schedule, grammar] = await Promise.all([
+  const [courses, teachers, reviews, schedule, grammar, faqs] = await Promise.all([
     serverGet<PublicCourseCard[]>("PublicCourses"),
     serverGet<PublicTeacherCard[]>("Teachers"),
     serverGet<InstituteReviews>("Reviews/institute?take=3"),
     serverGet<PublicSchedule>("PublicSchedule"),
     serverGet<GrammarListItem[]>("Grammar"),
+    getPublishedFaqs(5),
   ]);
 
   const topCourses = [...(courses ?? [])].sort((a, b) => b.openClassCount - a.openClassCount).slice(0, 4);
@@ -411,6 +414,28 @@ export default async function HomePage() {
                 </Link>
               ))}
             </div>
+          </div>
+        </section>
+      ) : null}
+
+      {faqs.length > 0 ? (
+        <section className="sect s" style={{ background: "var(--card)", borderBlock: "1px solid var(--line)" }}>
+          <div className="wrap split rev t-stack" style={{ ["--aside" as string]: "340px" }}>
+            <div className="col gap-m">
+              <span className="eyebrow">پیش از ثبت‌نام</span>
+              <h2 className="h1">پرسش‌های پرتکرار</h2>
+              <p className="mut">اگر پاسخ‌تان اینجا نیست، پیام بگذارید تا با شما تماس بگیریم.</p>
+              <div className="row wrap-r gap-s">
+                <Link className="btn sec" href="/faq">
+                  همهٔ پرسش‌ها
+                </Link>
+                <Link className="btn ghost" href="/contact">
+                  تماس با ما
+                  <Icon name="arrowL" size="s" />
+                </Link>
+              </div>
+            </div>
+            <FaqList items={faqs} />
           </div>
         </section>
       ) : null}

@@ -492,6 +492,77 @@
 .scr .login{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:100%;background:var(--card)}
 .scr .gradegrid{--gcols:240px minmax(0,1fr) 340px}
 
+/* ---------- site content & settings: announcement bar · FAQ · colour fields · theme preview ---------- */
+.scr .abar{display:flex;align-items:center;justify-content:center;gap:4px 14px;flex-wrap:wrap;min-height:var(--abar-h,36px);padding:6px 16px;background:var(--ink) center/cover no-repeat;color:#fff;font-size:13.5px;font-weight:500;line-height:1.6;text-align:center}
+.scr .abar .go{display:inline-flex;align-items:center;gap:4px;font-weight:700;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+.scr .abar .go svg.i{width:15px;height:15px}
+.scr .faq{border:1px solid var(--line);border-radius:var(--r-l);background:var(--card);overflow:hidden}
+.scr .faq details{border-bottom:1px solid var(--line-2)}
+.scr .faq details:last-child{border-bottom:0}
+.scr .faq summary{display:flex;align-items:center;gap:14px;padding:18px 22px;font-weight:700;font-size:15.5px;line-height:1.7;color:var(--ink);cursor:pointer;list-style:none}
+.scr .faq summary::-webkit-details-marker{display:none}
+.scr .faq summary .pm{margin-inline-start:auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--teal-0);color:var(--teal-7);flex:none;transition:transform .2s}
+.scr .faq details[open] summary .pm{transform:rotate(45deg)}
+.scr .faq .ans{padding:0 22px 20px;color:var(--muted);font-size:15px;line-height:2;white-space:pre-line}
+.scr .clr{display:flex;align-items:center;gap:10px}
+.scr .clr .sw{position:relative;width:38px;height:38px;border-radius:50%;border:1px solid rgba(11,35,64,.16);flex:none;overflow:hidden;cursor:pointer}
+.scr .clr .sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.scr .clr .inp{width:116px;height:40px;font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;direction:ltr;text-align:left;text-transform:uppercase}
+.scr .crow{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line-2)}
+.scr .crow:first-child{border-top:0}
+.scr input[type=range]{accent-color:var(--teal);width:100%}
+.scr .studio{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:32px;align-items:start}
+.scr .savebar{position:sticky;bottom:-56px;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 -32px -56px;padding:14px 32px;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(11,35,64,.06)}
+.scr .devbar{height:30px;display:flex;align-items:center;justify-content:space-between;padding-inline:12px;background:var(--paper);border-bottom:1px solid var(--line);font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--muted);direction:ltr}
+.scr .thumb-box{position:relative;display:block;aspect-ratio:4/3;overflow:hidden;border-radius:14px;border:1px solid var(--line);background:var(--paper);padding:12px}
+.scr .thumb-box.on{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal-1)}
+.scr .mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+.scr .dbody .sticky{top:4px}
+/* theme preview: --tp primary · --ts secondary · --th highlight · --tn page · --tc surface · --tm muted surface · --tb border · --tt text · --tx muted text · status */
+.scr .tpv{background:var(--tn);color:var(--tt);border-radius:12px;overflow:hidden;font-size:12px;line-height:1.6;border:1px solid var(--tb);text-align:start;user-select:none}
+.scr .tpv svg.i{width:13px;height:13px}
+.scr .tpv .tp-top{display:flex;align-items:center;gap:14px;height:46px;padding-inline:14px;background:var(--tc);border-bottom:1px solid var(--tb)}
+.scr .tpv .tp-logo{display:flex;align-items:center;gap:7px;flex:none}
+.scr .tpv .tp-logo i{position:relative;width:24px;height:24px;border-radius:8px 8px 8px 3px;background:var(--ts);color:#fff;display:grid;place-items:center;font-family:var(--fd);font-style:italic;font-weight:600;font-size:13px}
+.scr .tpv .tp-logo i::after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:var(--th);top:-2px;left:-2px;border:1.5px solid var(--tc)}
+.scr .tpv .tp-logo b{font-family:var(--fd);font-style:italic;font-weight:600;font-size:15px;color:var(--ts);direction:ltr}
+.scr .tpv .tp-nav{display:flex;gap:14px;color:var(--tt);font-weight:500;white-space:nowrap}
+.scr .tpv .tp-btn{display:inline-flex;align-items:center;height:26px;padding-inline:10px;border-radius:7px;background:var(--tp);color:#fff;font-weight:700;font-size:11px;white-space:nowrap}
+.scr .tpv .tp-btn.o{background:var(--tc);color:var(--ts);box-shadow:0 0 0 1px var(--tb) inset}
+.scr .tpv .tp-top .tp-btn{margin-inline-start:auto}
+.scr .tpv .tp-menu{margin-inline-start:auto;color:var(--tt);display:grid}
+.scr .tpv .tp-hero{display:flex;flex-direction:column;gap:6px;padding:18px 16px;background:var(--tc);border-bottom:1px solid var(--tb)}
+.scr .tpv .tp-eye{font-weight:700;font-size:11px;color:color-mix(in srgb,var(--tp) 78%,#000)}
+.scr .tpv .tp-h{font-size:17px;line-height:1.5;font-weight:800;color:var(--ts)}
+.scr .tpv .tp-lead{color:var(--tx)}
+.scr .tpv .tp-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px 16px;background:var(--tn)}
+.scr .tpv .tp-card{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:11px;background:var(--tc);border:1px solid var(--tb);min-width:0}
+.scr .tpv .tp-card b{color:var(--ts);font-size:12.5px}
+.scr .tpv .tp-lv{display:inline-grid;place-items:center;min-width:30px;height:20px;padding-inline:6px;border-radius:6px;font-family:var(--fd);font-weight:600;direction:ltr;background:color-mix(in srgb,var(--tin) 14%,var(--tc));color:var(--tin)}
+.scr .tpv .tp-pill{display:inline-flex;align-items:center;height:20px;padding-inline:8px;border-radius:99px;font-weight:700;font-size:10.5px;white-space:nowrap;background:var(--tm);color:var(--tx)}
+.scr .tpv .tp-pill.ok{background:color-mix(in srgb,var(--tok) 14%,var(--tc));color:var(--tok)}
+.scr .tpv .tp-pill.er{background:color-mix(in srgb,var(--ter) 12%,var(--tc));color:var(--ter)}
+.scr .tpv .tp-pill.wa{background:color-mix(in srgb,var(--twa) 14%,var(--tc));color:var(--twa)}
+.scr .tpv .tp-pill.in{background:color-mix(in srgb,var(--tin) 12%,var(--tc));color:var(--tin)}
+.scr .tpv .tp-mut{color:var(--tx)}
+.scr .tpv .tp-bar{display:block;height:6px;border-radius:99px;background:var(--tm);overflow:hidden}
+.scr .tpv .tp-bar i{display:block;height:100%;width:70%;background:var(--tp);border-radius:inherit}
+.scr .tpv .tp-link{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:color-mix(in srgb,var(--tp) 78%,#000)}
+.scr .tpv .tp-note{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:10px;font-weight:600;background:color-mix(in srgb,var(--tin) 12%,var(--tc));color:var(--tin)}
+.scr .tpv .tp-alerts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.scr .tpv .tp-foot{display:flex;align-items:center;gap:8px;padding:12px 16px;background:var(--ts);color:color-mix(in srgb,#fff 76%,var(--ts));font-size:11px}
+.scr .tpv .tp-dot{width:8px;height:8px;border-radius:50%;background:var(--th)}
+.scr .tpv.m{max-width:340px;margin-inline:auto}
+.scr .tpv.m .tp-nav,.scr .tpv.m .tp-top > .tp-btn{display:none}
+.scr .tpv{container-type:inline-size}
+@container (max-width:480px){.scr .tpv .tp-nav{display:none}}
+.scr .tpv.m .tp-body{grid-template-columns:minmax(0,1fr)}
+.scr .tpv.thumb{font-size:10px;pointer-events:none}
+.scr .tpv.thumb .tp-hero{padding:12px}
+.scr .tpv.thumb .tp-h{font-size:13px}
+.scr .tpv[data-focus="primaryColor"] [data-c~="primaryColor"],.scr .tpv[data-focus="secondaryColor"] [data-c~="secondaryColor"],.scr .tpv[data-focus="highlightColor"] [data-c~="highlightColor"],.scr .tpv[data-focus="neutralColor"] [data-c~="neutralColor"],.scr .tpv[data-focus="surfaceColor"] [data-c~="surfaceColor"],.scr .tpv[data-focus="surfaceMutedColor"] [data-c~="surfaceMutedColor"],.scr .tpv[data-focus="borderColor"] [data-c~="borderColor"],.scr .tpv[data-focus="textColor"] [data-c~="textColor"],.scr .tpv[data-focus="textMutedColor"] [data-c~="textMutedColor"],.scr .tpv[data-focus="successColor"] [data-c~="successColor"],.scr .tpv[data-focus="errorColor"] [data-c~="errorColor"],.scr .tpv[data-focus="warningColor"] [data-c~="warningColor"],.scr .tpv[data-focus="infoColor"] [data-c~="infoColor"]{outline:2px dashed var(--ink);outline-offset:2px}
+.scr.wf .abar,.scr.wf .tpv,.scr.wf .clr .sw,.scr.wf .swatch{filter:grayscale(1)}
+
 /* ---------- utilities by size ---------- */
 @container scr (min-width:1200px){
   .scr .t-only,.scr .m-only,.scr .tm-only{display:none!important}
@@ -525,6 +596,8 @@
   .scr .side .s-gsep{display:block;height:1px;background:var(--line-2);margin:8px 10px}
   .scr .dtop{padding-inline:24px}
   .scr .dbody{padding:24px 24px 48px}
+  .scr .studio{grid-template-columns:minmax(0,1fr);gap:20px}
+  .scr .savebar{bottom:-48px;margin:0 -24px -48px;padding:12px 24px}
   /* classroom */
   .scr .rpanel{position:absolute;inset-block:0 0;inset-inline-end:16px;z-index:10;box-shadow:0 20px 60px rgba(0,0,0,.45);width:360px}
   .scr .rmain{grid-template-columns:minmax(0,1fr)}
@@ -579,6 +652,12 @@
   .scr .mtitle span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .scr .dbody{padding:18px 16px 28px}
   .scr .inner{gap:18px}
+  .scr .savebar{bottom:-28px;margin:0 -16px -28px;padding:12px 16px}
+  .scr .savebar .btn{flex:1}
+  .scr .faq summary{padding:16px;font-size:15px}
+  .scr .faq .ans{padding:0 16px 18px}
+  .scr .crow{flex-wrap:wrap;gap:10px}
+  .scr .crow .clr{margin-inline-start:auto}
   .scr .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);background:var(--card);padding-bottom:8px}
   .scr .tabbar a,.scr .tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:9px;font-size:11px;font-weight:600;color:var(--faint);text-align:center;position:relative}
   .scr .tabbar .on{color:var(--teal-7)}
@@ -823,6 +902,9 @@ const I = {
   clap:'<path d="M7 11 4.5 8.5a1.5 1.5 0 0 1 2-2L11 11"/><path d="m9 9-2-2a1.5 1.5 0 0 1 2-2l5.5 5.5"/><path d="M12 7.5 11 6.5a1.5 1.5 0 0 1 2-2l5 5a6 6 0 0 1-8.5 8.5L4 12.5a1.5 1.5 0 0 1 2-2l3 3"/>',
   sparkle:'<path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z"/>',
   monitor:'<rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8 20.5h8M12 16.5v4"/>',
+  megaphone:'<path d="M3.5 10v4a1 1 0 0 0 1 1h2.5l8.5 5V4L7 9H4.5a1 1 0 0 0-1 1z"/><path d="M7 15v4.5a1.5 1.5 0 0 0 3 0v-2.9"/><path d="M19 9.5a3.5 3.5 0 0 1 0 5"/>',
+  palette:'<path d="M12 3a9 9 0 0 0 0 18c1 0 1.7-.7 1.7-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.2"/><circle cx="10" cy="7.5" r="1.2"/><circle cx="14.5" cy="7.5" r="1.2"/>',
+  faq:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M10 9.6a2.1 2.1 0 1 1 3 1.9c-.6.3-1 .8-1 1.4v.3M12 15.6v.01"/>',
   camSwap:'<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><path d="M9 12.5a3 3 0 0 1 5.2-2M15 13.5a3 3 0 0 1-5.2 2"/>'
 };
 const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n] || ''}</svg>`;
@@ -911,7 +993,23 @@ const D = {
     staff: { n: 'لیلا مرادی', r: 'کارمند پذیرش', ctx: 'پنل کارمند' },
     director: { n: 'فرهاد کاظمی', r: 'مدیر آموزشگاه', ctx: 'پنل مدیر' },
     dev: { n: 'توسعه‌دهنده', r: 'Developer', ctx: 'ابزار فنی' }
-  }
+  },
+  /* site content managed from the panel: FAQ rows (question, answer, published) */
+  faqs: [
+    ['کلاس‌ها حضوری است یا آنلاین؟', 'همهٔ کلاس‌ها آنلاین و زنده‌اند: استاد و هم‌کلاسی‌ها را می‌بینید، با هم حرف می‌زنید و روی وایت‌برد کار می‌کنید. با کامپیوتر، تبلت یا گوشی می‌توانید وارد کلاس شوید.', 1],
+    ['هر کلاس چند نفر است؟', 'حداکثر ۱۰ نفر. کلاس‌ها را کوچک نگه می‌داریم تا هر زبان‌آموز در هر جلسه فرصت صحبت کردن داشته باشد.', 1],
+    ['سطح زبانم را نمی‌دانم؛ از کجا شروع کنم؟', 'درخواست تعیین سطح رایگان بدهید. همکاران ما تماس می‌گیرند و یک آزمون کوتاه شفاهی و کتبی هماهنگ می‌کنند؛ بعد کلاس هم‌سطح با ساعت مناسب شما پیشنهاد می‌شود.', 1],
+    ['گواهی پایان دوره می‌دهید؟', 'بله. هر گواهی کد سریال دارد و هر کسی، مثلاً کارفرمای شما، می‌تواند آن را در صفحهٔ «استعلام گواهی» بررسی کند.', 1],
+    ['برای کلاس آنلاین چه چیزهایی لازم است؟', 'اینترنت پایدار، یک مرورگر به‌روز (Chrome، Edge، Firefox یا Safari)، میکروفون و ترجیحاً هدفون. نصب برنامهٔ جداگانه لازم نیست.', 1],
+    ['شهریه را چطور پرداخت کنم؟', 'پس از ثبت‌نام، فاکتور در پنل زبان‌آموز صادر می‌شود و همکاران پذیرش راه‌های پرداخت را اعلام می‌کنند.', 0],
+    ['چه زبان‌هایی آموزش داده می‌شود؟', 'فهرست به‌روز دوره‌ها و سطح‌ها در صفحهٔ «دوره‌ها» است؛ کلاس‌های باز این ترم را هم در «برنامهٔ کلاس‌ها» ببینید.', 1]
+  ],
+  /* theme palettes: pr primary · se secondary (ink) · hi highlight · ne neutral (page) · su surface (cards) · sm muted surface · bo border · tx text · tm muted text · ok/er/wa/in status */
+  themes: [
+    { id: 1, n: 'tobe · پیش‌فرض', live: 1, p: { pr: '#0E7A70', se: '#0B2340', hi: '#3CC0AF', ne: '#F4F6F6', su: '#FFFFFF', sm: '#E8EEEF', bo: '#DAE2E4', tx: '#13202C', tm: '#526372', ok: '#067647', er: '#B42318', wa: '#A04A05', in: '#16395F' } },
+    { id: 2, n: 'اقیانوسی', live: 0, p: { pr: '#1F6AA5', se: '#0E2A47', hi: '#5DB7E8', ne: '#F3F6F9', su: '#FFFFFF', sm: '#E6EDF3', bo: '#D6E0E8', tx: '#14212E', tm: '#4F6170', ok: '#126B43', er: '#B42318', wa: '#9A5000', in: '#2A4D7C' } },
+    { id: 3, n: 'گرم و صمیمی', live: 0, p: { pr: '#A8492A', se: '#2A1B14', hi: '#E59A62', ne: '#F7F4F1', su: '#FFFFFF', sm: '#EFE8E2', bo: '#E3DAD2', tx: '#231915', tm: '#66574D', ok: '#2E7346', er: '#B42318', wa: '#94560B', in: '#36557A' } }
+  ]
 };
 const course = id => D.courses.find(c => c.id === id) || D.courses[2];
 
@@ -940,7 +1038,7 @@ function pubFoot() {
   return `<footer class="foot" data-wf="Footer"><div class="wrap"><div class="fcols">
     <div class="col gap-m">${logo('کالج زبان')}<p style="max-width:34ch">کلاس‌های زندهٔ زبان در گروه‌های حداکثر ۱۰ نفره، با تعیین سطح رایگان و گواهی قابل استعلام.</p></div>
     ${col('یادگیری', [['دوره‌ها', 'courses'], ['برنامهٔ کلاس‌ها', 'schedule'], ['گرامر', 'grammar'], ['کتابخانه', 'library']])}
-    ${col('مؤسسه', [['دربارهٔ ما', 'about'], ['اساتید', 'teachers'], ['استعلام گواهی', 'verify'], ['درخواست تعیین سطح', 'placement']])}
+    ${col('مؤسسه', [['دربارهٔ ما', 'about'], ['اساتید', 'teachers'], ['پرسش‌های پرتکرار', 'faq'], ['تماس با ما', 'contact'], ['استعلام گواهی', 'verify'], ['درخواست تعیین سطح', 'placement']])}
     ${col('تماس', [['[نشانی مؤسسه]'], ['[شمارهٔ تماس]'], ['[ایمیل پشتیبانی]']])}
   </div><div class="fbot"><span>© ۱۴۰۵ کالج زبان tobe</span><span>فارسی · English</span></div></div></footer>`;
 }
@@ -948,12 +1046,15 @@ function pubMenu() {
   if (ui('menu') !== '1') return '';
   return `<div class="ov" role="dialog" aria-label="منو"><div class="scrim" ${setA('menu=')}></div><div class="sheet">
     <div class="row between" style="margin-bottom:8px">${logo()}<button type="button" class="btn ghost sm ic" ${setA('menu=')} aria-label="بستن">${ic('x')}</button></div>
-    <nav class="col gap-xs" aria-label="منوی موبایل">${[['home', 'خانه', 'home'], ['courses', 'دوره‌ها', 'book'], ['teachers', 'اساتید', 'users'], ['schedule', 'برنامهٔ کلاس‌ها', 'cal'], ['grammar', 'گرامر', 'note'], ['library', 'کتابخانه', 'folder'], ['about', 'دربارهٔ ما', 'info'], ['verify', 'استعلام گواهی', 'shield']].map(([id, t, i]) => `<a ${go(id)} class="row" style="height:50px;padding-inline:8px;border-radius:12px;font-weight:600">${ic(i)}${t}</a>`).join('')}</nav>
+    <nav class="col gap-xs" aria-label="منوی موبایل">${[['home', 'خانه', 'home'], ['courses', 'دوره‌ها', 'book'], ['teachers', 'اساتید', 'users'], ['schedule', 'برنامهٔ کلاس‌ها', 'cal'], ['grammar', 'گرامر', 'note'], ['library', 'کتابخانه', 'folder'], ['about', 'دربارهٔ ما', 'info'], ['faq', 'پرسش‌های پرتکرار', 'faq'], ['contact', 'تماس با ما', 'mail'], ['verify', 'استعلام گواهی', 'shield']].map(([id, t, i]) => `<a ${go(id)} class="row" style="height:50px;padding-inline:8px;border-radius:12px;font-weight:600">${ic(i)}${t}</a>`).join('')}</nav>
     <div class="col gap-s" style="margin-top:14px"><a class="btn pri lg block" ${go('placement')}>تعیین سطح رایگان</a><a class="btn sec lg block" ${go('login')}>ورود به حساب</a></div>
   </div></div>`;
 }
+/* announcement bar above the public header (admin-managed: text, link, colours, height, schedule) */
+const ABAR = { fa: 'ثبت‌نام ترم زمستان ۱۴۰۵ آغاز شد · تعیین سطح رایگان است', link: 'placement', bg: '#0B2340', fg: '#FFFFFF', h: 40 };
+const abar = (b = ABAR, wf = 'Announcement bar · admin text, link, colours & schedule; scrolls away') => `<div class="abar" style="--abar-h:${b.h}px;background-color:${b.bg};color:${b.fg}${b.img ? `;background-image:linear-gradient(90deg,rgba(11,35,64,.82),rgba(14,122,112,.62)),repeating-linear-gradient(45deg,rgba(255,255,255,.08) 0 12px,transparent 12px 24px)` : ''}"${wf ? ` data-wf="${wf}"` : ''}><span>${b.fa}</span>${b.link ? `<a class="go" ${go(b.link)}>اطلاعات بیشتر${ic('arrowL', 's')}</a>` : ''}</div>`;
 function pub(active, body, o = {}) {
-  return `<div class="app pub"><div class="pscroll" data-scroll="pub">${pubTop(active)}<main id="main">${body}</main>${o.nofoot ? '' : pubFoot()}</div>${o.mcta ? `<div class="mcta m-only" data-wf="Mobile sticky CTA">${o.mcta}</div>` : ''}${pubMenu()}${o.over || ''}</div>`;
+  return `<div class="app pub"><div class="pscroll" data-scroll="pub">${o.bar ? abar() : ''}${pubTop(active)}<main id="main">${body}</main>${o.nofoot ? '' : pubFoot()}</div>${o.mcta ? `<div class="mcta m-only" data-wf="Mobile sticky CTA">${o.mcta}</div>` : ''}${pubMenu()}${o.over || ''}</div>`;
 }
 
 /* ---------- dashboard shell ---------- */
@@ -964,10 +1065,10 @@ const NAV = {
     ['عملیات', [['dash-staff', 'نمای کلی', 'home'], ['director', 'نمای مدیر', 'chart', 0, 'dir'], ['users', 'کاربران', 'users'], ['classes', 'کلاس‌ها', 'grid'], ['calendar', 'تقویم', 'cal'], ['terms', 'ترم‌ها', 'flag'], ['programs', 'کاتالوگ دوره‌ها', 'layers'], ['schedules', 'برنامهٔ هفتگی', 'clock']]],
     ['مالی', [['fees', 'شهریه', 'card'], ['debtors', 'بدهکاران', 'alert', 12], ['revenue', 'درآمد ترم', 'trend', 0, 'dir']]],
     ['تدریس', [['library-admin', 'کتابخانه', 'folder'], ['grammar-admin', 'گرامر', 'note'], ['admit', 'پذیرش از تعیین سطح', 'target'], ['question-bank', 'بانک سؤال', 'quiz']]],
-    ['سایت عمومی', [['placement-requests', 'درخواست‌های تعیین سطح', 'phone', 5], ['reviews', 'نظرات', 'star', 3], ['teacher-profiles', 'صفحهٔ اساتید', 'user'], ['course-pages', 'صفحهٔ دوره‌ها', 'file']]],
-    ['ابزار', [['audit', 'حسابرسی', 'hist', 0, 'dir']]]
+    ['سایت عمومی', [['placement-requests', 'درخواست‌های تعیین سطح', 'phone', 5], ['contact-requests', 'درخواست‌های تماس', 'mail', 4], ['reviews', 'نظرات', 'star', 3], ['faqs-admin', 'پرسش‌های پرتکرار', 'faq'], ['announcement-bar', 'نوار اعلان', 'megaphone'], ['teacher-profiles', 'صفحهٔ اساتید', 'user'], ['course-pages', 'صفحهٔ دوره‌ها', 'file'], ['theme-settings', 'تم سایت', 'palette', 0, 'dir']]],
+    ['ابزار', [['audit', 'حسابرسی', 'hist', 0, 'dir'], ['backup', 'بک‌آپ و بازیابی', 'db', 0, 'dir']]]
   ],
-  dev: [['ابزار فنی', [['session-quality', 'کیفیت جلسه', 'signal'], ['features', 'پرچم‌ها و تنظیمات', 'toggle']]]]
+  dev: [['ابزار فنی', [['session-quality', 'کیفیت جلسه', 'signal'], ['features', 'پرچم‌ها و تنظیمات', 'toggle'], ['backup', 'بک‌آپ و بازیابی', 'db']]]]
 };
 const TABS = {
   student: [['dash-student', 'خانه', 'home'], ['calendar', 'تقویم', 'cal'], ['homework', 'تکالیف', 'inbox'], ['learn', 'یادگیری', 'route']],
@@ -1033,6 +1134,22 @@ function cols(series, max, o = {}) {
   <div style="position:relative;height:${h}px;display:flex;align-items:flex-end;gap:${o.gap || 14}px;border-bottom:1px solid var(--line);background:linear-gradient(var(--line-2) 1px,transparent 1px) 0 0/100% ${h / 2}px">${series.map(s => `<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0" title="${s.l}"><div style="height:${(s.v2 || 0) / max * 100}%;background:var(--line);border-radius:6px 6px 0 0"></div><div style="height:${s.v / max * 100}%;background:${s.c || 'var(--teal)'};border-radius:${s.v2 ? '0' : '6px 6px 0 0'}"></div></div>`).join('')}</div></div>
   <div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px"><span style="width:44px"></span><div style="display:flex;gap:${o.gap || 14}px">${series.map(s => `<span class="xs mut" style="flex:1;text-align:center;min-width:0;white-space:nowrap;overflow:hidden">${s.l}</span>`).join('')}</div></div></div>`;
 }
+
+/* miniature of the public site painted with a theme palette (theme gallery + editor).
+   data-c tags each element with the colours it uses so the editor can outline them. */
+function tpv(p, o = {}) {
+  const v = `--tp:${p.pr};--ts:${p.se};--th:${p.hi};--tn:${p.ne};--tc:${p.su};--tm:${p.sm};--tb:${p.bo};--tt:${p.tx};--tx:${p.tm};--tok:${p.ok};--ter:${p.er};--twa:${p.wa};--tin:${p.in}`;
+  const card = (l, t, w, s, tone) => `<div class="tp-card" data-c="surfaceColor borderColor"><span class="row between"><span class="tp-lv" data-c="infoColor">${l}</span><span class="tp-pill ${tone}" data-c="${tone === 'ok' ? 'successColor' : 'warningColor'}">${s}</span></span><b data-c="secondaryColor">${t}</b><span class="tp-mut" data-c="textMutedColor">${w}</span><span class="tp-bar" data-c="surfaceMutedColor"><i data-c="primaryColor"></i></span><span class="tp-link" data-c="primaryColor">جزئیات دوره${ic('arrowL', 's')}</span></div>`;
+  return `<div class="tpv${o.m ? ' m' : ''}${o.thumb ? ' thumb' : ''}" style="${v}"${o.focus ? ` data-focus="${o.focus}"` : ''} aria-hidden="true">
+    <div class="tp-top" data-c="surfaceColor borderColor"><span class="tp-logo"><i data-c="secondaryColor highlightColor">t</i><b data-c="secondaryColor">tobe</b></span><span class="tp-nav" data-c="textColor"><span>دوره‌ها</span><span>اساتید</span><span>برنامهٔ کلاس‌ها</span></span><span class="tp-btn" data-c="primaryColor">تعیین سطح رایگان</span>${o.m ? `<span class="tp-menu" data-c="textColor">${ic('menu', 's')}</span>` : ''}</div>
+    <div class="tp-hero" data-c="surfaceColor"><span class="tp-eye" data-c="primaryColor">کلاس زندهٔ آنلاین</span><b class="tp-h" data-c="secondaryColor">زبان را در گروه‌های کوچک یاد بگیرید</b><span class="tp-lead" data-c="textMutedColor">کلاس‌های حداکثر ۱۰ نفره، با تعیین سطح رایگان</span><span class="row gap-xs"><span class="tp-btn" data-c="primaryColor">درخواست تعیین سطح</span><span class="tp-btn o" data-c="secondaryColor borderColor">دوره‌ها</span></span></div>
+    <div class="tp-body" data-c="neutralColor">${card('B1', 'انگلیسی عمومی ۳', 'شنبه و دوشنبه · ۱۸:۰۰', '۲ جای خالی', 'ok')}${o.m ? '' : card('A2', 'انگلیسی عمومی ۲', 'یکشنبه و سه‌شنبه · ۱۰:۰۰', '۱ جای خالی', 'wa')}
+      <div class="tp-note" data-c="infoColor">${ic('info', 's')}ثبت‌نام ترم زمستان آغاز شد</div>
+      <div class="tp-alerts"><span class="tp-pill ok" data-c="successColor">پرداخت شد</span><span class="tp-pill er" data-c="errorColor">معوق</span><span class="tp-pill wa" data-c="warningColor">در انتظار</span><span class="tp-pill in" data-c="infoColor">اطلاع</span></div></div>
+    <div class="tp-foot" data-c="secondaryColor"><span class="tp-dot" data-c="highlightColor"></span>tobe · کالج زبان<span class="ms-auto">© ۱۴۰۵</span></div>
+  </div>`;
+}
+const swDots = (p, keys = ['pr', 'se', 'hi', 'ne']) => `<span class="row" style="gap:4px" aria-hidden="true">${keys.map(k => `<span class="swatch" style="background:${p[k]};box-shadow:0 0 0 1px rgba(11,35,64,.15) inset"></span>`).join('')}</span>`;
 
 /* ================= viewer ================= */
 const V = { route: 'overview', dev: 'desktop', mode: 'proto', orient: 'p', zoom: 'fit', notes: false, ui: {}, role: 'student' };
@@ -1321,7 +1438,7 @@ page('home', {
   n: {
     goal: 'Turn a visitor into a placement request or a course view in one scroll.',
     pts: ['Hero states the offer (live classes of ≤10) and shows it: a live-class window replaces the old abstract panels.', 'Primary CTA is the free placement test; “See courses” is secondary. On phones a sticky bottom bar keeps both reachable.', 'CEFR ladder explains levels as can-do statements and links straight to filtered courses.', '“How it works” is a real four-step sequence, so it is numbered.'],
-    add: ['New hero (the UI audit said the hero changes only on request; this redesign is that request).', 'This-week classes strip with seats left (data already exists in the schedule API).']
+    add: ['New hero (the UI audit said the hero changes only on request; this redesign is that request).', 'This-week classes strip with seats left (data already exists in the schedule API).', 'Announcement bar above the header when staff schedule one (/dashboard/announcement-bars); it scrolls away and the header stays sticky.', 'FAQ preview: first five published questions, linking to /faq and /contact; hidden when none are published.']
   }
 }, () => pub('home', `
   <section class="hero" data-wf="Hero · offer + placement CTA + live-class proof">
@@ -1398,10 +1515,15 @@ page('home', {
     <div class="g" style="--c:3;--ct:3;--cm:1">${[['Present perfect continuous', 'حال کامل استمراری', 'B1'], ['Conditionals 0–3', 'جمله‌های شرطی', 'B1'], ['Articles: a, an, the', 'حروف تعریف', 'A1']].map(([e, f, l]) => `<a class="card s hov col gap-xs" ${go('grammar-article')}><div class="row between">${lvl(l)}<span class="xs mut">۸ دقیقه مطالعه</span></div><b class="lat ltr" style="font-size:17px">${e}</b><span class="sm mut">${f}</span></a>`).join('')}</div></div>
   </section>
 
+  <section class="sect s" style="background:var(--card);border-block:1px solid var(--line)" data-wf="FAQ preview · first five published questions"><div class="wrap split rev t-stack" style="--aside:340px">
+    <div class="col gap-m"><span class="eyebrow">پیش از ثبت‌نام</span><h2 class="h1">پرسش‌های پرتکرار</h2><p class="mut">اگر پاسخ‌تان اینجا نیست، پیام بگذارید تا با شما تماس بگیریم.</p><div class="row wrap-r gap-s"><a class="btn sec" ${go('faq')}>همهٔ پرسش‌ها</a><a class="btn ghost" ${go('contact')}>تماس با ما${ic('arrowL', 's')}</a></div></div>
+    <div class="faq">${D.faqs.filter(f => f[2]).slice(0, 5).map(([q, a], i) => `<details${i === 0 ? ' open' : ''}><summary>${q}<span class="pm">${ic('plus', 's')}</span></summary><p class="ans">${a}</p></details>`).join('')}</div>
+  </div></section>
+
   <section class="sect s"><div class="wrap"><div class="card navy row between wrap-r gap-l" style="padding:36px 40px" data-wf="Closing CTA">
     <div class="col gap-s"><h2 class="h1">هنوز سطح‌تان را نمی‌دانید؟</h2><p style="max-width:52ch">فرم ۲ دقیقه‌ای را پر کنید؛ برای آزمون شفاهی و کتبی ۲۰ دقیقه‌ای با شما تماس می‌گیریم. رایگان است.</p></div>
     <div class="row wrap-r gap-s"><a class="btn pri lg" ${go('placement')}>درخواست تعیین سطح</a><a class="btn onnavy lg" ${go('schedule')}>برنامهٔ کلاس‌ها</a></div></div></div></section>
-`, { mcta: `<a class="btn pri block" ${go('placement')}>تعیین سطح رایگان</a><a class="btn sec" ${go('courses')}>دوره‌ها</a>` }));
+`, { bar: true, mcta: `<a class="btn pri block" ${go('placement')}>تعیین سطح رایگان</a><a class="btn sec" ${go('courses')}>دوره‌ها</a>` }));
 
 /* ---------- courses ---------- */
 page('courses', {
@@ -1548,6 +1670,44 @@ page('about', {
     <div class="col gap-m"><h2 class="h1">تماس با ما</h2><div class="col gap-m">${[['pin', 'نشانی', '[نشانی مؤسسه]'], ['phone', 'تلفن پذیرش', '[شمارهٔ تماس]'], ['mail', 'ایمیل', '[ایمیل پشتیبانی]'], ['clock', 'ساعت پاسخ‌گویی', '[روزها و ساعت کاری]']].map(([i, t, v]) => `<div class="row gap-m"><span class="ico">${ic(i)}</span><div class="col" style="gap:0"><span class="xs mut">${t}</span><b>${v}</b></div></div>`).join('')}</div><div class="row wrap-r gap-s"><a class="btn pri" ${go('placement')}>درخواست تعیین سطح</a></div></div>
     ${ph('نقشه (لینک به نقشه، نه iframe)', 'aspect-ratio:4/3;border-radius:22px', 'pin')}
   </div></section>`));
+
+/* ---------- FAQ ---------- */
+page('faq', {
+  g: 'Public site', en: 'FAQ', fa: 'پرسش‌های پرتکرار', path: '/faq', role: 'public',
+  n: { goal: 'Answer what people ask before enrolling, then hand off to a contact request or placement.', pts: ['One accordion of published questions in the order staff set; the first one starts open.', 'Native details/summary, so it works without JavaScript and every answer is in the server HTML (FAQPage JSON-LD on this page only).', '“Didn’t find your answer?” sits beside the list on desktop and drops below it on tablet and phone.'], add: ['New page. Questions and their order come from the FAQ admin (/dashboard/faqs); drafts never show here.'] }
+}, () => {
+  const open = +ui('fq', '0');
+  const list = D.faqs.filter(f => f[2]);
+  return pub('', `
+  <section class="phead"><div class="wrap col gap-s">${crumbs([['خانه', 'home'], ['پرسش‌های پرتکرار']])}<h1 class="h1">پرسش‌های پرتکرار</h1><p class="lead">پاسخ کوتاه پرسش‌هایی که پیش از ثبت‌نام زیاد می‌شنویم.</p></div></section>
+  <section class="sect s"><div class="wrap split t-stack" style="--aside:340px">
+    <div class="faq" data-wf="Accordion · published questions in staff order">${list.map(([q, a], i) => `<details${i === open ? ' open' : ''}><summary ${setA('fq=' + (i === open ? '-1' : i))}>${q}<span class="pm">${ic('plus', 's')}</span></summary><p class="ans">${a}</p></details>`).join('')}</div>
+    <aside class="col gap-m" data-wf="Hand-off · contact form or placement">
+      <div class="card flat col gap-m"><span class="ico" style="background:var(--card)">${ic('chat')}</span><b class="h3">پاسخ‌تان را پیدا نکردید؟</b><p class="sm mut">پیام بگذارید تا همکاران ما در ساعت کاری با شما تماس بگیرند.</p><a class="btn pri block" ${go('contact')}>ارسال پیام</a><a class="btn sec block" ${go('placement')}>درخواست تعیین سطح رایگان</a></div>
+      <div class="note navy">${ic('phone')}<span class="sm">تلفن پذیرش: <b class="num ltr">[شمارهٔ تماس]</b></span></div>
+    </aside>
+  </div></section>`, { bar: true });
+});
+
+/* ---------- contact ---------- */
+page('contact', {
+  g: 'Public site', en: 'Contact us', fa: 'تماس با ما', path: '/contact', role: 'public',
+  n: { goal: 'Let anyone leave a message or ask for a call back without signing in.', pts: ['Name and mobile are required; email, city, a good time to call and the message are optional and say so.', 'Mobile accepts Persian digits and spaces; it is checked on blur and again on the server.', 'A hidden honeypot field and a per-IP rate limit stop bots without a captcha.', 'Contact details and the FAQ link sit beside the form (below it on phones).', 'Success state confirms the number we will call and offers another message.'], add: ['New page. Messages land in /dashboard/contact-requests, newest first, until staff mark them reviewed.'] }
+}, () => {
+  const done = ui('done') === '1';
+  const form = done ? `<div class="col gap-l" style="align-items:center;text-align:center;padding-block:20px" role="status"><span class="ico l ok" style="width:72px;height:72px;border-radius:50%">${ic('check', 'xl')}</span><h2 class="h1">پیام شما رسید</h2><p class="lead" style="text-align:center">همکاران ما در اولین فرصت با شمارهٔ <b class="num ltr">۰۹۱۲۴۵۶۷۸۹۰</b> تماس می‌گیرند.</p><div class="row wrap-r gap-s" style="justify-content:center"><a class="btn pri" ${go('faq')}>پرسش‌های پرتکرار</a><button type="button" class="btn sec" ${setA('done=')}>ارسال پیام دیگر</button></div></div>`
+    : `<div class="fgrid">${fld('نام', inp('', 'نیما'))}${fld('نام خانوادگی', inp('', 'احمدی'))}${fld('شماره موبایل', inp('۰۹۱۲۱۲۳۴۵۶۷', '۰۹۱۲۴۵۶۷۸۹۰', 'tel', 'ltr'), 'برای تماس از همین شماره استفاده می‌کنیم.')}${fld('ایمیل', inp('name@example.com', '', 'email', 'ltr'), '', true)}${fld('شهر یا نشانی', inp('مثلاً تهران', ''), '', true)}${fld('زمان مناسب برای تماس', inp('مثلاً شنبه تا چهارشنبه، ۱۰ تا ۱۳', ''), '', true)}<div class="full">${fld('پیام شما', area('دربارهٔ چه دوره یا موضوعی سؤال دارید؟', 'برای کار به مکالمهٔ انگلیسی نیاز دارم؛ کلاس عصرها دارید؟', 4), 'حداکثر ۲۰۰۰ نویسه', true)}</div></div>
+    <div class="row between wrap-r gap-m"><span class="xs mut row gap-xs">${ic('shield', 's')}اطلاعات شما فقط برای پاسخ و هماهنگی استفاده می‌شود.</span><button type="button" class="btn pri lg m-block" ${setA('done=1')}>ارسال پیام</button></div>`;
+  return pub('', `
+  <section class="phead"><div class="wrap col gap-s">${crumbs([['خانه', 'home'], ['تماس با ما']])}<h1 class="h1">تماس با ما</h1><p class="lead">سؤال، پیشنهاد یا درخواست مشاوره دارید؟ پیام بگذارید تا با شما تماس بگیریم.</p></div></section>
+  <section class="sect s"><div class="wrap split" style="--aside:340px;--aside-t:280px">
+    <form class="card raise col gap-l" data-wf="Contact form · name + mobile required; hidden honeypot">${form}</form>
+    <aside class="col gap-m" data-wf="Contact details + FAQ link">
+      <div class="card col gap-m">${[['pin', 'نشانی', '[نشانی مؤسسه]'], ['phone', 'تلفن پذیرش', '[شمارهٔ تماس]'], ['mail', 'ایمیل', '[ایمیل پشتیبانی]'], ['clock', 'ساعت پاسخ‌گویی', '[روزها و ساعت کاری]']].map(([i, t, v]) => `<div class="row gap-m"><span class="ico">${ic(i)}</span><div class="col" style="gap:0"><span class="xs mut">${t}</span><b class="sm">${v}</b></div></div>`).join('')}</div>
+      <a class="card flat row gap-m hov" ${go('faq')}><span class="ico" style="background:var(--card)">${ic('faq')}</span><span class="col grow" style="gap:0"><b class="sm">پرسش‌های پرتکرار</b><span class="xs mut">شاید پاسخ‌تان همین‌جا باشد</span></span>${ic('chevL', 's')}</a>
+    </aside>
+  </div></section>`, { bar: true });
+});
 
 /* ---------- grammar list ---------- */
 const GRAM = [['Articles: a, an, the', 'حروف تعریف', 'A1', 6], ['Present simple vs continuous', 'حال ساده و استمراری', 'A1', 7], ['Present perfect vs past simple', 'حال کامل و گذشتهٔ ساده', 'A2', 9], ['Present perfect continuous', 'حال کامل استمراری', 'B1', 8], ['Conditionals 0–3', 'جمله‌های شرطی', 'B1', 12], ['Passive voice', 'جملهٔ مجهول', 'B1', 10], ['Relative clauses', 'جمله‌واره‌های موصولی', 'B1', 9], ['Reported speech', 'نقل قول غیرمستقیم', 'B2', 11], ['Modals of deduction', 'فعل‌های وجهی استنتاج', 'B2', 8]];
@@ -2519,6 +2679,183 @@ page('course-pages', {
     </section>
   </div>`, { mtitle: 'صفحهٔ دوره‌ها' }));
 
+/* ================= SITE CONTENT & SETTINGS ================= */
+const CR = [
+  ['نیلوفر رحیمی', '۰۹۱۲۳۳۴۴۵۵۶', 'nilo.rahimi@example.com', 'تهران', 'عصرها بعد از ۱۷', 'برای دخترم که ۱۲ سال دارد دنبال کلاس مکالمهٔ انگلیسی هستم. کلاس کودکان آنلاین هم دارید؟', '۲۰ دقیقه پیش', 0, ''],
+  ['محمد کاظمی', '۰۹۳۵۴۴۴۳۳۲۲', '', 'شیراز', 'صبح‌ها', 'تا سه ماه دیگر آزمون آیلتس دارم؛ کلاس فشرده یا خصوصی دارید؟', '۲ ساعت پیش', 0, ''],
+  ['شیما مرادی', '۰۹۱۹۲۲۲۱۱۰۰', 'shima.m@example.com', '', '', 'هزینهٔ کلاس خصوصی آلمانی چقدر است؟', 'دیروز', 0, ''],
+  ['رضا نیک‌نام', '۰۹۱۲۷۷۷۶۶۵۵', '', 'مشهد', 'پنج‌شنبه‌ها', '', 'دیروز', 0, ''],
+  ['الناز شجاعی', '۰۹۳۰۱۲۱۲۱۲۱', 'elnaz@example.com', 'کرج', 'شب‌ها', 'ترم بعد کی شروع می‌شود؟', '۳ روز پیش', 1, 'تماس گرفتم؛ لینک برنامهٔ کلاس‌ها را فرستادم.']
+];
+const clamp2 = 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden';
+
+page('contact-requests', {
+  g: 'Staff & Director', en: 'Contact requests', fa: 'درخواست‌های تماس', path: '/dashboard/contact-requests', role: 'staff',
+  n: { goal: 'Work the «تماس با ما» inbox: call back, note the outcome, mark reviewed.', pts: ['Tabs split new and reviewed messages with counts; newest first; search by name, mobile or email.', 'Each row shows the message preview, mobile, preferred time and age; new rows carry a dot.', 'Drawer holds the full message, a call button, a reviewed switch and the staff note; delete asks first.', 'Sidebar badge counts unreviewed messages.'], add: ['New screen for the ContactRequests table (GET/PUT/DELETE /api/ContactRequests).'] }
+}, () => {
+  const tab = ui('ct', 'new'); const sel = ui('cr', '');
+  const rows = CR.map((r, i) => [i, ...r]).filter(r => tab === 'all' || (tab === 'new' ? !r[8] : r[8]));
+  const row = ([i, n, p, e, c, t, m, ago, rev, note]) => `<button type="button" class="card s hov col gap-s" style="text-align:start;width:100%" ${setA('cr=' + i)}>
+      <span class="row gap-s">${av(n, 's')}<b class="sm grow">${n}</b>${rev ? pill('بررسی شد', 'ok') : pill('جدید', 'warn', true)}<span class="xs faint" style="white-space:nowrap">${ago}</span></span>
+      <span class="sm mut" style="${clamp2}">${m || '<span class="faint">بدون پیام · فقط درخواست تماس</span>'}</span>
+      <span class="row wrap-r gap-s xs mut"><span class="num ltr">${p}</span>${t ? `<span class="row gap-xs">${ic('clock', 's')}${t}</span>` : ''}${c ? `<span class="row gap-xs">${ic('pin', 's')}${c}</span>` : ''}${note ? `<span class="row gap-xs">${ic('note', 's')}یادداشت دارد</span>` : ''}</span></button>`;
+  const cur = sel !== '' ? CR[+sel] : null;
+  const drawer = cur ? `<div class="ov"><div class="scrim" ${setA('cr=')}></div><div class="drawer" data-wf="Request detail · call, reviewed switch, staff note">
+    <div class="row between top"><div class="col" style="gap:0"><span class="xs mut">درخواست تماس · ${cur[6]}</span><b class="h2">${cur[0]}</b></div><button type="button" class="btn ghost ic" ${setA('cr=')} aria-label="بستن">${ic('x')}</button></div>
+    <dl class="kv"><dt>موبایل</dt><dd><span class="row gap-xs" style="justify-content:flex-end"><span class="num ltr" style="user-select:all">${cur[1]}</span><a class="btn soft xs ic" aria-label="تماس با ${cur[0]}">${ic('phone', 's')}</a></span></dd>${cur[2] ? `<dt>ایمیل</dt><dd class="ltr" style="text-align:left">${cur[2]}</dd>` : ''}<dt>شهر یا نشانی</dt><dd>${cur[3] || '—'}</dd><dt>زمان مناسب تماس</dt><dd>${cur[4] || '—'}</dd><dt>ثبت</dt><dd>شنبه ۲۵ مهر · ۱۴:۱۲</dd></dl>
+    ${cur[5] ? `<div class="col gap-xs"><span class="lbl">پیام</span><div class="well sm" style="white-space:pre-line">«${cur[5]}»</div></div>` : ''}
+    <div class="card s row between gap-m"><span class="col" style="gap:0"><b class="sm">بررسی شد</b><span class="xs mut">پس از تماس یا پاسخ روشن کنید تا از صف «جدید» خارج شود.</span></span>${sw(!!cur[7], 'بررسی شد')}</div>
+    ${fld('یادداشت پذیرش', area('مثلاً تماس گرفتم، کلاس عصر B1 را پیشنهاد دادم', cur[8], 3), 'فقط همکاران می‌بینند · حداکثر ۱۰۰۰ نویسه', true)}
+    <div class="row gap-s" style="margin-top:auto"><button type="button" class="btn bad-o ic" aria-label="حذف">${ic('trash', 's')}</button><a class="btn sec grow" ${go('placement-requests')}>درخواست تعیین سطح</a><button type="button" class="btn pri grow" ${setA('cr=')}>ذخیره</button></div>
+  </div></div>` : '';
+  return dash(S_ROLE(), 'contact-requests', `
+    ${head('درخواست‌های تماس', 'پیام‌های فرم «تماس با ما» · جدیدترین‌ها اول', `<a class="btn ghost" ${go('contact')}>${ic('ext', 's')}فرم در سایت</a><button type="button" class="btn sec">${ic('rotate', 's')}به‌روزرسانی</button>`)}
+    ${tabs([['new', 'جدید', 4], ['done', 'بررسی‌شده', 1], ['all', 'همه', 5]], tab, 'ct')}
+    <div class="toolbar">${search('نام، موبایل یا ایمیل')}<button type="button" class="btn sec">جستجو</button></div>
+    <div class="col gap-s" data-wf="Inbox · newest first, new ones marked">${rows.map(row).join('') || empty('mail', 'پیامی نیست', 'پیام‌های تازهٔ فرم «تماس با ما» اینجا می‌آیند.')}</div>
+    <span class="xs mut">${fa(rows.length)} مورد</span>`, { mtitle: 'درخواست‌های تماس', over: drawer });
+});
+
+page('faqs-admin', {
+  g: 'Staff & Director', en: 'FAQ editor', fa: 'پرسش‌های پرتکرار', path: '/dashboard/faqs', role: 'staff',
+  n: { goal: 'Write, publish and order the questions shown on /faq and the home page.', pts: ['Rows in display order; the arrows move a question up or down and save at once.', 'Publish switch on every row; drafts never reach the site.', 'Editor drawer with live character counts (question 500, answer 4000) and a preview of the site accordion.'], add: ['New screen for the Faqs table (CRUD, publish, reorder).'] }
+}, () => {
+  const f = ui('ff', 'all'); const ed = ui('fe', '');
+  const list = D.faqs.map((x, i) => [i, ...x]).filter(x => f === 'all' || (f === 'pub' ? x[3] : !x[3]));
+  const pubN = D.faqs.filter(x => x[2]).length;
+  const cur = ed === '' ? null : ed === 'new' ? ['', '', 1] : D.faqs[+ed];
+  const order = i => `<span class="row gap-xs"><button type="button" class="btn ghost xs ic" aria-label="بالاتر"${i === 0 ? ' disabled' : ''}>${ic('chevU', 's')}</button><b class="num sm" style="min-width:18px;text-align:center">${fa(i + 1)}</b><button type="button" class="btn ghost xs ic" aria-label="پایین‌تر"${i === D.faqs.length - 1 ? ' disabled' : ''}>${ic('chevD', 's')}</button></span>`;
+  const drawer = cur ? `<div class="ov"><div class="scrim" ${setA('fe=')}></div><div class="drawer" data-wf="Question editor · counts + site preview">
+    <div class="row between top"><div class="col" style="gap:0"><span class="xs mut">پرسش‌های پرتکرار</span><b class="h2">${ed === 'new' ? 'پرسش تازه' : 'ویرایش پرسش'}</b></div><button type="button" class="btn ghost ic" ${setA('fe=')} aria-label="بستن">${ic('x')}</button></div>
+    ${fld('پرسش', inp('مثلاً کلاس‌ها حضوری است یا آنلاین؟', cur[0]), `${fa(cur[0].length)} از ۵۰۰ نویسه`)}
+    ${fld('پاسخ', area('پاسخ کامل و کوتاه؛ خط‌های جدید در سایت حفظ می‌شوند.', cur[1], 6), `${fa(cur[1].length)} از ۴۰۰۰ نویسه`)}
+    <div class="fgrid">${fld('ترتیب نمایش', inp('', ed === 'new' ? fa(D.faqs.length + 1) : fa(+ed + 1)), 'عدد کوچک‌تر بالاتر می‌آید.')}<div class="fld"><span class="lbl">وضعیت</span><span class="row gap-s" style="height:46px">${sw(!!cur[2], 'انتشار')}<span class="sm m6">${cur[2] ? 'منتشرشده در سایت' : 'پیش‌نویس'}</span></span></div></div>
+    ${cur[0] ? `<div class="col gap-xs"><span class="lbl">پیش‌نمایش در سایت</span><div class="faq"><details open><summary>${cur[0]}<span class="pm">${ic('plus', 's')}</span></summary><p class="ans">${cur[1]}</p></details></div></div>` : ''}
+    <div class="row gap-s" style="margin-top:auto"><button type="button" class="btn sec grow" ${setA('fe=')}>انصراف</button><button type="button" class="btn pri grow" ${setA('fe=')}>ذخیره</button></div>
+  </div></div>` : '';
+  return dash(S_ROLE(), 'faqs-admin', `
+    ${head('پرسش‌های پرتکرار', 'فقط پرسش‌های منتشرشده در صفحهٔ «پرسش‌های پرتکرار» و صفحهٔ اصلی دیده می‌شوند.', `<a class="btn ghost" ${go('faq')}>${ic('ext', 's')}دیدن در سایت</a><button type="button" class="btn pri" ${setA('fe=new')}>${ic('plus', 's')}پرسش تازه</button>`)}
+    <div class="toolbar">${chips([['all', 'همه', D.faqs.length], ['pub', 'منتشرشده', pubN], ['draft', 'پیش‌نویس', D.faqs.length - pubN]], f, 'ff')}${search('جستجو در پرسش و پاسخ')}</div>
+    ${tbl(['پرسش و پاسخ', 'ترتیب', 'وضعیت', ''], list.map(([i, q, a, on_]) => [`<div class="col gap-xs" style="min-width:0"><b class="sm">${q}</b><span class="xs mut" style="${clamp2}">${a}</span></div>`, order(i), `<span class="row gap-s" style="white-space:nowrap">${sw(!!on_, 'انتشار')}<span class="xs m6">${on_ ? 'منتشرشده' : 'پیش‌نویس'}</span></span>`, `<span class="row gap-xs" style="justify-content:flex-end"><button type="button" class="btn sec xs" ${setA('fe=' + i)}>${ic('edit', 's')}ویرایش</button><button type="button" class="btn ghost xs ic" aria-label="حذف" style="color:var(--bad)">${ic('trash', 's')}</button></span>`]), { wf: 'Questions in display order · arrows, publish switch, edit' })}`, { mtitle: 'پرسش‌ها', over: drawer });
+});
+
+const BARS = [
+  { fa: 'ثبت‌نام ترم زمستان ۱۴۰۵ آغاز شد · تعیین سطح رایگان است', en: 'Winter 1405 enrolment is open · free placement test', link: '/placement-request', bg: '#0B2340', fg: '#FFFFFF', h: 40, from: '۲۵ مهر ۱۴۰۵ · ۰۸:۰۰', to: '۳۰ آذر ۱۴۰۵ · ۲۳:۵۹', ord: 0, on: 1, st: 'live' },
+  { fa: 'کلوپ مکالمهٔ رایگان این پنج‌شنبه ساعت ۱۸ · ظرفیت محدود', en: '', link: '/schedule', bg: '#0E7A70', fg: '#FFFFFF', h: 36, from: '۱ آبان ۱۴۰۵ · ۰۰:۰۰', to: '۱ آبان ۱۴۰۵ · ۲۰:۰۰', ord: 1, on: 1, st: 'scheduled', img: 1 },
+  { fa: 'مهلت ثبت‌نام ترم پاییز به پایان رسید', en: '', link: '', bg: '#F2B13A', fg: '#2A1E00', h: 36, from: '۱ شهریور ۱۴۰۵', to: '۳۱ شهریور ۱۴۰۵', ord: 2, on: 1, st: 'ended' },
+  { fa: 'کلاس‌های ۱۴ آبان برگزار نمی‌شود', en: '', link: '', bg: '#B42318', fg: '#FFFFFF', h: 36, from: '', to: '', ord: 3, on: 0, st: 'hidden' }
+];
+const BAR_ST = { live: ['الان روی سایت', 'ok', true], scheduled: ['زمان‌بندی‌شده', 'navy'], ended: ['پایان‌یافته', 'out'], hidden: ['پنهان', ''] };
+
+page('announcement-bar', {
+  g: 'Staff & Director', en: 'Announcement bar', fa: 'نوار اعلان سایت', path: '/dashboard/announcement-bars', role: 'staff',
+  n: { goal: 'Put one short message above every public page, for a set time.', pts: ['Each bar is shown as it will look on the site, with its state: live now, scheduled, ended or hidden.', 'If several bars are valid at once, the lowest display order wins; the top note says which one is live.', 'Editor drawer: Persian and English text, link, background and text colour with a contrast check, height (24–160 px), optional background image, start and end time.'], add: ['New screen for the AnnouncementBars table (CRUD, show/hide, image upload).'] }
+}, () => {
+  const ed = ui('be', '');
+  const b = ed === '' ? null : ed === 'new' ? { fa: '', en: '', link: '', bg: '#0B2340', fg: '#FFFFFF', h: 36, from: '', to: '', ord: 4, on: 1 } : BARS[+ed];
+  const drawer = b ? `<div class="ov"><div class="scrim" ${setA('be=')}></div><div class="drawer" data-wf="Bar editor · live preview on top">
+    <div class="row between top"><div class="col" style="gap:0"><span class="xs mut">نوار اعلان</span><b class="h2">${ed === 'new' ? 'نوار تازه' : 'ویرایش نوار'}</b></div><button type="button" class="btn ghost ic" ${setA('be=')} aria-label="بستن">${ic('x')}</button></div>
+    <div class="col gap-xs"><span class="lbl">پیش‌نمایش</span><div style="border-radius:12px;overflow:hidden;border:1px solid var(--line)">${abar(Object.assign({}, b, { fa: b.fa || 'متن نوار اینجا دیده می‌شود' }), '')}</div></div>
+    ${fld('متن فارسی', inp('مثلاً ثبت‌نام ترم زمستان آغاز شد', b.fa), `${fa(b.fa.length)} از ۳۰۰ نویسه`)}
+    ${fld('متن انگلیسی', inp('English message', b.en, 'text', 'ltr'), 'برای نسخهٔ انگلیسی سایت؛ اگر خالی باشد متن فارسی نشان داده می‌شود.', true)}
+    ${fld('لینک', inp('/placement-request یا https://…', b.link, 'text', 'ltr'), 'کلیک روی نوار به این نشانی می‌رود؛ خالی یعنی بدون لینک.', true)}
+    <div class="fgrid"><div class="fld"><span class="lbl">رنگ پس‌زمینه</span><span class="clr"><label class="sw" style="background:${b.bg}"><input type="color" value="${b.bg.toLowerCase()}" aria-label="رنگ پس‌زمینه"></label><input class="inp" value="${b.bg}" aria-label="کد رنگ پس‌زمینه"></span></div><div class="fld"><span class="lbl">رنگ متن</span><span class="clr"><label class="sw" style="background:${b.fg}"><input type="color" value="${b.fg.toLowerCase()}" aria-label="رنگ متن"></label><input class="inp" value="${b.fg}" aria-label="کد رنگ متن"></span></div></div>
+    <span class="xs row gap-xs" style="color:var(--ok)">${ic('checkC', 's')}خوانایی متن روی پس‌زمینه: ${fa(Math.round(ratio(b.fg, b.bg) * 10) / 10)} به ۱ (حداقل ۴٫۵)</span>
+    <div class="fld"><span class="row between"><span class="lbl">ارتفاع نوار</span><b class="num sm">${fa(b.h)} پیکسل</b></span><input type="range" min="24" max="160" value="${b.h}" aria-label="ارتفاع نوار"><span class="hint">بین ۲۴ تا ۱۶۰ پیکسل؛ متن بلند در گوشی دو خط می‌شود.</span></div>
+    <div class="fld"><span class="lbl">تصویر پس‌زمینه <span class="opt">(اختیاری)</span></span>${b.img ? `<div class="row gap-m well">${ph('', 'width:96px;height:40px;border-radius:8px;flex:none', 'image')}<span class="xs mut grow">bar-autumn.webp · ۴۲ کیلوبایت</span><button type="button" class="btn bad-o xs">حذف تصویر</button></div>` : `<div class="drop" style="padding:16px">${ic('upload')}<span class="sm">تصویر افقی و کم‌حجم (JPG، PNG یا WebP، تا ۲ مگابایت)</span><button type="button" class="btn sec xs">انتخاب تصویر</button></div>`}</div>
+    <div class="fgrid">${fld('شروع نمایش', `<span class="inpw">${ic('cal', 's')}<input class="inp" placeholder="خالی = از همین حالا" value="${b.from}"></span>`, '', true)}${fld('پایان نمایش', `<span class="inpw">${ic('cal', 's')}<input class="inp" placeholder="خالی = بدون پایان" value="${b.to}"></span>`, '', true)}${fld('ترتیب', inp('', fa(b.ord)), 'کوچک‌تر = اولویت بیشتر')}<div class="fld"><span class="lbl">نمایش</span><span class="row gap-s" style="height:46px">${sw(!!b.on, 'نمایش')}<span class="sm m6">${b.on ? 'روشن' : 'خاموش'}</span></span></div></div>
+    <div class="row gap-s" style="margin-top:auto"><button type="button" class="btn sec grow" ${setA('be=')}>انصراف</button><button type="button" class="btn pri grow" ${setA('be=')}>ذخیره</button></div>
+  </div></div>` : '';
+  return dash(S_ROLE(), 'announcement-bar', `
+    ${head('نوار اعلان سایت', 'یک پیام کوتاه بالای همهٔ صفحه‌های سایت عمومی، برای زمانی که تعیین می‌کنید.', `<a class="btn ghost" ${go('home')}>${ic('ext', 's')}دیدن در سایت</a><button type="button" class="btn pri" ${setA('be=new')}>${ic('plus', 's')}نوار تازه</button>`)}
+    <div class="note ok" data-wf="Which bar is live now">${ic('checkC')}<span class="sm">الان روی سایت: «${BARS[0].fa}» · تا ۳۰ آذر. اگر چند نوار هم‌زمان معتبر باشند، نوار با ترتیب کوچک‌تر نمایش داده می‌شود.</span></div>
+    <div class="col gap-m" data-wf="Bars · real preview, state, schedule">${BARS.map((x, i) => `<div class="card col gap-m"><div style="border-radius:12px;overflow:hidden;border:1px solid var(--line)">${abar(x, '')}</div>
+      <div class="row wrap-r gap-s">${pill(...BAR_ST[x.st])}<span class="xs mut row gap-xs">${ic('cal', 's')}${x.from ? `${x.from} تا ${x.to || 'بدون پایان'}` : 'بدون زمان‌بندی'}</span>${x.link ? `<span class="xs mut row gap-xs">${ic('link', 's')}<span class="ltr">${x.link}</span></span>` : ''}<span class="xs mut">ترتیب ${fa(x.ord)}</span>
+      <span class="ms-auto row gap-s"><span class="row gap-xs xs m6">نمایش ${sw(!!x.on, 'نمایش')}</span><button type="button" class="btn sec xs" ${setA('be=' + i)}>${ic('edit', 's')}ویرایش</button><button type="button" class="btn ghost xs ic" aria-label="حذف" style="color:var(--bad)">${ic('trash', 's')}</button></span></div></div>`).join('')}</div>`, { mtitle: 'نوار اعلان', over: drawer });
+});
+
+/* WCAG contrast for the theme editor and the announcement bar editor */
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lumOf = h => { const [r, g, b] = hexRgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+const ratio = (a, b) => { const [x, y] = [lumOf(a), lumOf(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+const mixHex = (a, b, w) => '#' + hexRgb(a).map((v, i) => Math.round(v * w + hexRgb(b)[i] * (1 - w)).toString(16).padStart(2, '0')).join('').toUpperCase();
+
+page('theme-settings', {
+  g: 'Staff & Director', en: 'Site theme', fa: 'تم سایت', path: '/dashboard/theme-settings', role: 'director',
+  n: { goal: 'See which palette the site wears, switch to another one, or start a new one.', pts: ['The live theme comes first: a miniature of the site in its colours plus its six key colours with hex codes.', 'All themes as preview cards with swatches; activate, edit, duplicate and delete under each one.', 'Only one theme is live; the live theme cannot be deleted.'], add: ['New screen for the ThemeSettings table. Colours reach the site as CSS variables (no rebuild).'] }
+}, () => {
+  const live = D.themes.find(t => t.live);
+  const KEY6 = [['pr', 'رنگ اصلی'], ['se', 'رنگ تیره'], ['tx', 'رنگ متن'], ['su', 'زمینهٔ کارت‌ها'], ['ne', 'زمینهٔ صفحه'], ['bo', 'خط و حاشیه']];
+  return dash('director', 'theme-settings', `
+    ${head('تم سایت', 'رنگ‌های سایت و پنل را تعریف کنید، روی پیش‌نمایش ببینید و یکی را روی سایت فعال کنید.', `<a class="btn sec" ${go('home')}>${ic('ext', 's')}مشاهدهٔ سایت</a><a class="btn pri" ${go('theme-editor')}>${ic('plus', 's')}تم تازه</a>`)}
+    <section class="card split t-stack" style="--aside:400px;padding:0;overflow:hidden;gap:0" data-wf="Live theme · site miniature + key colours">
+      <div style="padding:22px;background:var(--paper)">${tpv(live.p)}</div>
+      <div class="col gap-m" style="padding:22px">
+        <div class="row wrap-r gap-s">${pill('روی سایت', 'ok', true)}<span class="xs mut">تمی که بازدیدکنندگان اکنون می‌بینند</span></div>
+        <h2 class="h2">${live.n}</h2>
+        <p class="sm mut">این رنگ‌ها در سایت عمومی و همین پنل استفاده می‌شوند. تغییرها پس از ذخیره حداکثر ظرف یک دقیقه روی سایت می‌نشینند.</p>
+        <dl class="g" style="--c:2;--ct:2;--cm:2;gap:0 18px">${KEY6.map(([k, l]) => `<div style="padding:10px 0;border-top:1px solid var(--line-2);min-width:0"><dt class="xs mut">${l}</dt><dd class="row gap-s"><span class="swatch" style="background:${live.p[k]};box-shadow:0 0 0 1px rgba(11,35,64,.15) inset"></span><span class="mono xs ltr">${live.p[k]}</span></dd></div>`).join('')}</dl>
+        <div class="row wrap-r gap-s"><a class="btn pri" ${go('theme-editor')}>${ic('edit', 's')}ویرایش</a><a class="btn sec" ${go('theme-editor')}>${ic('copy', 's')}تکثیر</a></div>
+      </div>
+    </section>
+    <div class="row between"><h2 class="h2">همهٔ تم‌ها</h2><span class="sm mut">${fa(D.themes.length)} تم</span></div>
+    <div class="g" style="--c:3;--ct:2;--cm:1" data-wf="Theme cards · activate, edit, duplicate, delete">
+      ${D.themes.map(t => `<div class="col gap-s"><a class="thumb-box${t.live ? ' on' : ''}" ${go('theme-editor')} aria-label="ویرایش تم ${t.n}">${tpv(t.p, { thumb: 1 })}</a>
+        <div class="row between gap-s"><div class="col" style="gap:0;min-width:0"><span class="xs mut">تم شمارهٔ ${fa(t.id)}</span><b class="h4">${t.n}</b></div>${swDots(t.p)}</div>
+        <div class="row wrap-r gap-xs" style="border-top:1px solid var(--line-2);padding-top:8px">${t.live ? `<span class="row gap-xs sm m6" style="color:var(--ok)">${ic('checkC', 's')}روی سایت است</span>` : `<button type="button" class="btn soft xs">فعال‌سازی روی سایت</button>`}<span class="ms-auto row gap-xs"><a class="btn ghost xs" ${go('theme-editor')}>ویرایش</a><a class="btn ghost xs" ${go('theme-editor')}>تکثیر</a><button type="button" class="btn ghost xs" style="color:var(--bad)"${t.live ? ' disabled title="تم فعال را نمی‌توان حذف کرد"' : ''}>حذف</button></span></div></div>`).join('')}
+      <a class="thumb-box" style="display:flex;flex-direction:column;gap:8px;border-style:dashed;align-items:center;justify-content:center;text-align:center;background:var(--card)" ${go('theme-editor')}><span class="ico l">${ic('plus', 'l')}</span><b class="h4">تم تازه</b><span class="xs mut" style="max-width:26ch">از پالت پیش‌فرض یا یکی از پیشنهادها شروع کنید و رنگ‌ها را روی پیش‌نمایش تنظیم کنید.</span></a>
+    </div>`, { mtitle: 'تم سایت' });
+});
+
+const TKEYS = {
+  pr: ['primaryColor', 'رنگ اصلی', 'دکمه‌های اصلی، لینک‌ها، منوی فعال و حلقهٔ فوکوس'],
+  se: ['secondaryColor', 'رنگ تیره (جوهری)', 'تیترها، دکمهٔ تیره، فوتر و نشان tobe'],
+  hi: ['highlightColor', 'رنگ تأکید', 'جزئیات روشن روی زمینهٔ تیره، مثل نقطهٔ نشان'],
+  ne: ['neutralColor', 'زمینهٔ صفحه', 'پس‌زمینهٔ کلی سایت و پنل'],
+  su: ['surfaceColor', 'زمینهٔ کارت‌ها', 'کارت‌ها، سربرگ، منوی کناری و فیلدها'],
+  sm: ['surfaceMutedColor', 'زمینهٔ ملایم', 'نوار پیشرفت، دکمه‌های تکه‌ای و جداکننده‌ها'],
+  bo: ['borderColor', 'خط و حاشیه', 'حاشیهٔ کارت‌ها، فیلدها و جدول‌ها'],
+  tx: ['textColor', 'رنگ متن', 'متن اصلی صفحه‌ها'],
+  tm: ['textMutedColor', 'متن کم‌رنگ', 'توضیحات، برچسب‌ها و متن‌های فرعی'],
+  ok: ['successColor', 'موفقیت', 'پرداخت موفق و وضعیت فعال'],
+  er: ['errorColor', 'خطا', 'خطاها، بدهی معوق و دکمه‌های حذف'],
+  wa: ['warningColor', 'هشدار', 'هشدارها و موارد در انتظار'],
+  in: ['infoColor', 'اطلاع‌رسانی', 'پیام‌های اطلاعاتی و نشان سطح‌های B و C']
+};
+page('theme-editor', {
+  g: 'Staff & Director', en: 'Theme editor', fa: 'ویرایش تم', path: '/dashboard/theme-settings/1', role: 'director',
+  n: { goal: 'Change a palette with confidence: see every change on a site miniature and check readability before saving.', pts: ['Colours grouped as brand, page & text, and status; each row has a swatch picker, a hex field and a revert button once edited.', 'Pointing at a colour outlines where it is used in the preview; the preview switches between desktop and mobile widths.', 'Readability checks the pairs the site really uses against WCAG AA (4.5 : 1).', 'Presets replace all colours at once; Reset returns to the saved values. Ctrl+S saves; leaving with unsaved changes asks first.', 'Tablet and phone show the colours and the preview as two tabs.'], add: [] }
+}, () => {
+  const t = D.themes[0];
+  const pre = ui('pre', '');
+  const p = Object.assign({}, t.p, pre ? D.themes[+pre].p : {});
+  const tab = ui('tt', 'colors'); const dev = ui('dv', 'desktop'); const focus = ui('fk', '');
+  const dirty = !!pre;
+  const groups = [['۱', 'برند', 'رنگ دکمه‌ها و لینک‌ها، رنگ تیرهٔ تیترها و فوتر، و رنگ تأکید.', ['pr', 'se', 'hi']], ['۲', 'صفحه و متن', 'زمینه‌ها، خط‌ها و رنگ متن؛ پنل مدیریت هم از همین‌ها استفاده می‌کند.', ['ne', 'su', 'sm', 'bo', 'tx', 'tm']], ['۳', 'پیام‌های وضعیت', 'موفقیت، خطا، هشدار و اطلاع‌رسانی.', ['ok', 'er', 'wa', 'in']]];
+  const crow = k => { const changed = p[k] !== t.p[k]; return `<div class="crow" ${setA('fk=' + TKEYS[k][0])}><div class="col grow" style="gap:0;min-width:0"><b class="sm">${TKEYS[k][1]}${changed ? ' <span class="xs mut" style="font-weight:500">· تغییر کرده</span>' : ''}</b><span class="xs mut">${TKEYS[k][2]}</span></div><span class="clr"><label class="sw" style="background:${p[k]}"><input type="color" value="${p[k].toLowerCase()}" aria-label="${TKEYS[k][1]}"></label><input class="inp" value="${p[k]}" aria-label="کد رنگ ${TKEYS[k][1]}">${changed ? `<button type="button" class="btn ghost sm ic" aria-label="بازگرداندن این رنگ">${ic('undo', 's')}</button>` : '<span style="width:36px"></span>'}</span></div>`; };
+  const link = mixHex(p.pr, '#000000', .78);
+  const checks = [['متن روی کارت', p.tx, p.su], ['متن کم‌رنگ روی کارت', p.tm, p.su], ['متن روی زمینهٔ صفحه', p.tx, p.ne], ['نوشتهٔ سفید دکمهٔ اصلی', '#FFFFFF', p.pr], ['نوشتهٔ سفید دکمهٔ تیره و فوتر', '#FFFFFF', p.se], ['لینک روی کارت', link, p.su], ['پیام خطا روی کارت', p.er, p.su]].map(([l, fg, bg]) => [l, fg, bg, ratio(fg, bg)]);
+  const passed = checks.filter(c => c[3] >= 4.5).length;
+  return dash('director', 'theme-settings', `
+    ${head(t.n, 'رنگ‌ها را تغییر دهید؛ پیش‌نمایش هم‌زمان به‌روز می‌شود.', `${pill('روی سایت', 'ok', true)}<a class="btn sec" ${go('theme-settings')}>بازگشت</a>`, { crumbs: [['تم سایت', 'theme-settings'], ['ویرایش تم']] })}
+    <div class="tm-only" data-wf="Tablet & phone · colours / preview tabs">${segc([['colors', 'رنگ‌ها'], ['preview', 'پیش‌نمایش']], tab, 'tt')}</div>
+    <div class="studio">
+      <div class="col gap-s sticky${tab === 'preview' ? '' : ' d-only'}" data-wf="Live preview · hovered colour outlined">
+        <div class="row between"><span class="sm mut">پیش‌نمایش زنده</span>${segc([['desktop', 'دسکتاپ'], ['mobile', 'موبایل']], dev, 'dv')}</div>
+        <div class="card" style="padding:0;overflow:hidden"><div class="devbar"><span>tobe.ir</span><span>${dev === 'desktop' ? '1440' : '390'}</span></div><div style="padding:14px;background:var(--paper)">${tpv(p, { m: dev === 'mobile', focus })}</div></div>
+        <p class="xs mut">نشانگر را روی یک رنگ نگه دارید تا جاهایی که به کار رفته در پیش‌نمایش مشخص شود.</p>
+      </div>
+      <div class="col gap-l${tab === 'colors' ? '' : ' d-only'}" data-wf="Name · presets · colour groups · readability">
+        <div class="card col gap-m">${fld('نام تم', inp('مثلاً پاییز گرم', t.n), 'فقط برای شناسایی در پنل؛ به بازدیدکننده نشان داده نمی‌شود.')}
+          <div class="col gap-s"><span class="lbl">نقطهٔ شروع</span>${chips(D.themes.map((x, i) => [String(i), `<span class="row" style="gap:2px">${['pr', 'su', 'se'].map(k => `<span class="swatch" style="width:12px;height:12px;background:${x.p[k]};box-shadow:0 0 0 1px rgba(11,35,64,.2) inset"></span>`).join('')}</span>${x.n}`]), pre, 'pre')}<span class="hint">همهٔ رنگ‌ها با پالت انتخابی جایگزین می‌شوند؛ با «بازنشانی» به مقدارهای ذخیره‌شده برمی‌گردید.</span></div></div>
+        ${groups.map(([n, g, h, keys]) => `<section class="card col gap-s"><div class="col" style="gap:0"><b class="h3"><span class="lat faint" style="font-weight:500">${n}</span> ${g}</b><span class="xs mut">${h}</span></div><div>${keys.map(crow).join('')}</div></section>`).join('')}
+        <section class="card col gap-s"><div class="row between wrap-r gap-s"><div class="col" style="gap:0"><b class="h3"><span class="lat faint" style="font-weight:500">۴</span> خوانایی</b><span class="xs mut">کنتراست جفت‌رنگ‌هایی که در سایت کنار هم می‌آیند (WCAG AA).</span></div>${pill(`${fa(passed)} از ${fa(checks.length)} قبول`, passed === checks.length ? 'ok' : 'warn')}</div>
+          <div>${checks.map(([l, fg, bg, r]) => `<div class="crow"><span style="width:36px;height:36px;border-radius:9px;display:grid;place-items:center;background:${bg};color:${fg};font-weight:800;box-shadow:0 0 0 1px rgba(11,35,64,.1) inset;flex:none" aria-hidden="true">آب</span><span class="sm grow">${l}</span><span class="xs mut num">${fa(Math.round(r * 10) / 10)} به ۱</span>${pill(r >= 4.5 ? 'قبول' : 'ضعیف', r >= 4.5 ? 'ok' : 'bad')}</div>`).join('')}</div></section>
+      </div>
+    </div>
+    <div class="savebar" data-wf="Sticky save bar · unsaved state, reset, save (Ctrl+S)"><span class="row gap-s sm mut grow"><span style="width:8px;height:8px;border-radius:50%;background:${dirty ? 'var(--warn)' : 'var(--line)'}"></span>${dirty ? 'تغییرات ذخیره نشده‌اند' : 'تغییری ایجاد نشده'}</span><button type="button" class="btn sec" ${setA('pre=')}${dirty ? '' : ' disabled'}>بازنشانی</button><button type="button" class="btn pri">ذخیره</button></div>`, { mtitle: 'ویرایش تم', back: 'theme-settings' });
+});
+
 page('audit', {
   g: 'Staff & Director', en: 'Audit log', fa: 'حسابرسی', path: '/dashboard/audit', role: 'director',
   n: { goal: 'Answer “who changed what, when” for money, enrollment and term actions.', pts: ['Filter by person, action type and date range.', 'Each entry reads as a sentence with before → after values.'], add: [] }
@@ -2526,6 +2863,38 @@ page('audit', {
   ${head('حسابرسی', 'رویدادهای مالی، ثبت‌نام و ترم', `<button type="button" class="btn sec">${ic('download', 's')}CSV</button>`)}
   <div class="toolbar">${search('جستجو در رویدادها')}${sel(['همهٔ کاربران', 'لیلا مرادی', 'فرهاد کاظمی'])}${sel(['همهٔ عملیات', 'پرداخت', 'ثبت‌نام', 'فاکتور', 'ترم'])}</div>
   ${tbl(['زمان', 'کاربر', 'عملیات', 'جزئیات'], [['امروز ۱۷:۰۲', 'لیلا مرادی', pill('پرداخت', 'ok'), `پرداخت <b class="num">۱۸٬۰۰۰٬۰۰۰ ریال</b> برای <span class="ltr num">INV-1405-0143</span> (کارت · ۸۸۲۱۴۵)`], ['امروز ۱۲:۴۰', 'لیلا مرادی', pill('ثبت‌نام', 'navy'), 'آرش محمدی · B1-پاییز-۰۲: در انتظار پرداخت ← فعال'], ['دیروز ۱۸:۱۵', 'فرهاد کاظمی', pill('تخفیف', 'warn'), 'تخفیف ۱۰٪ روی <span class="ltr num">INV-1405-0157</span> · دلیل: خواهر و برادر'], ['دیروز ۰۹:۰۵', 'فرهاد کاظمی', pill('فاکتور', 'bad'), 'ابطال <span class="ltr num">INV-1405-0121</span> · سند بستانکار صادر شد'], ['۲۰ مهر', 'لیلا مرادی', pill('ترم'), 'ترم تابستان ۱۴۰۵ بسته شد']].map(([t, u, a, d]) => [`<span class="xs num">${t}</span>`, `<span class="row gap-s">${av(u, 's')}<span class="sm">${u}</span></span>`, a, `<span class="sm">${d}</span>`]), { wf: 'Audit entries · sentence with before → after' })}`, { mtitle: 'حسابرسی' }));
+
+page('backup', {
+  g: 'Staff & Director', en: 'Backup & restore', fa: 'بک‌آپ و بازیابی', path: '/dashboard/backup', role: 'director',
+  n: { goal: 'Keep a safe copy of the database and uploaded files, and bring the site back from one.', pts: ['Two actions up top: a full backup (database + uploaded files in one zip) and a quick database-only dump.', 'A warning appears when nobody has downloaded a full backup for 7 days: copies kept only on the server die with the server.', 'Files are listed newest first with their kind (full, automatic, pre-restore safety copy, database only), size and download/delete.', 'Daily automatic backup with the run time shown in Tehran time and how many copies to keep.', 'Restore is a danger zone: pick a full backup zip, type RESTORE, watch the upload progress; a safety backup of the current state is taken first.'], add: ['New screen. Director and Developer only (Developer also sees it under technical tools).'] }
+}, () => {
+  const BK = [['full_20261024_200005_auto.zip', 'auto', 'دیشب ۲۳:۳۰', '۳۸٫۲ مگابایت'], ['full_20261023_200004_auto.zip', 'auto', 'پریشب ۲۳:۳۰', '۳۷٫۹ مگابایت'], ['full_20261021_093012.zip', 'full', '۲۹ مهر · ۱۳:۰۰', '۳۷٫۱ مگابایت'], ['full_20261019_101544_pre.zip', 'pre-restore', '۲۷ مهر · ۱۳:۴۵', '۳۶٫۸ مگابایت'], ['full_20261018_200003_auto.zip', 'auto', '۲۶ مهر · ۲۳:۳۰', '۳۶٫۵ مگابایت'], ['backup_20261015_080011.sql', 'database', '۲۳ مهر · ۱۱:۳۰', '۴٫۶ مگابایت']];
+  const KIND = { full: ['کامل', 'teal'], auto: ['خودکار', 'ok'], 'pre-restore': ['پیش از بازیابی', 'warn'], database: ['فقط دیتابیس', 'out'] };
+  const rs = ui('rs', '');
+  return dash('director', 'backup', `
+    ${head('بک‌آپ و بازیابی', 'بک‌آپ کامل (دیتابیس + فایل‌های آپلودشده)، بازیابی از فایل و بک‌آپ خودکار روزانه', `<button type="button" class="btn sec">${ic('db', 's')}فقط دیتابیس</button><button type="button" class="btn pri">${ic('download', 's')}بک‌آپ کامل</button>`)}
+    <div class="note warn" role="alert" data-wf="Off-server copy reminder · after 7 days">${ic('alert')}<span class="sm">آخرین دانلود بک‌آپ کامل ۹ روز پیش بوده است. بک‌آپ‌هایی که فقط روی همین سرور بمانند با خرابی سرور از بین می‌روند؛ یک نسخهٔ تازه را روی سیستم خودتان ذخیره کنید.</span></div>
+    <div class="g" style="--c:4;--ct:2;--cm:2" data-wf="Backup health at a glance">${kpi('تعداد بک‌آپ‌ها', '۶', 'روی همین سرور', 'db')}${kpi('آخرین بک‌آپ خودکار', 'دیشب', '۲۳:۳۰ · موفق', 'clock', 'ok')}${kpi('آخرین دانلود', '۹ <small>روز پیش</small>', 'یک نسخه بیرون از سرور نگه دارید', 'download', 'warn')}${kpi('حجم بک‌آپ‌ها', '۱۹۱ <small>مگابایت</small>', 'خودکار: ۷ نسخهٔ آخر', 'layers', 'navy')}</div>
+    <section class="col gap-s"><div class="row between"><h2 class="h2">فایل‌های بک‌آپ</h2><button type="button" class="btn ghost sm">${ic('rotate', 's')}به‌روزرسانی</button></div>
+      ${tbl(['فایل', 'نوع', 'زمان ایجاد', { h: 'حجم', e: 1 }, ''], BK.map(([f, k, t, s]) => [`<span class="mono xs ltr" style="text-align:right;overflow-wrap:anywhere">${f}</span>`, pill(KIND[k][0], KIND[k][1]), `<span class="sm">${t}</span>`, `<span class="num sm">${s}</span>`, `<span class="row gap-xs" style="justify-content:flex-end"><button type="button" class="btn sec xs">${ic('download', 's')}دانلود</button><button type="button" class="btn ghost xs ic" aria-label="حذف" style="color:var(--bad)">${ic('trash', 's')}</button></span>`]), { wf: 'Backup files · newest first, kind, size, download/delete' })}
+    </section>
+    <div class="g" style="--c:2;--ct:1;--cm:1;align-items:start">
+      <section class="card col gap-m" data-wf="Daily automatic backup">
+        <div class="row between top gap-m"><div class="col" style="gap:0"><b class="h3">بک‌آپ خودکار روزانه</b><span class="xs mut">هر روز یک بک‌آپ کامل ساخته و نسخه‌های قدیمی‌تر حذف می‌شوند.</span></div>${sw(true, 'بک‌آپ خودکار')}</div>
+        <div class="fgrid">${fld('ساعت اجرا (به وقت تهران)', sel(['۰۱:۳۰ بامداد', '۰۲:۳۰ بامداد', '۰۳:۳۰ بامداد', '۰۴:۳۰ بامداد'], '۰۲:۳۰ بامداد'), 'ساعت ۲۳:۰۰ به وقت جهانی (UTC)')}${fld('تعداد نسخه‌های نگه‌داری‌شده', inp('', '۷'), 'بین ۱ تا ۶۰')}</div>
+        <dl class="kv"><dt>آخرین اجرا</dt><dd>دیشب ۲۳:۳۰</dd><dt>آخرین دانلود بک‌آپ کامل</dt><dd>۱۶ مهر ۱۴۰۵</dd></dl>
+        <button type="button" class="btn pri" style="align-self:flex-start">ذخیرهٔ تنظیمات</button>
+      </section>
+      <section class="card col gap-m" style="border-color:#F1C4C0" data-wf="Restore · danger zone; safety backup first">
+        <div class="col" style="gap:0"><b class="h3">بازیابی از فایل</b><span class="xs mut">دیتابیس و فایل‌ها به وضعیت یک بک‌آپ کامل (zip) برمی‌گردند؛ برای انتقال به سرور تازه هم از همین بخش استفاده کنید.</span></div>
+        <div class="note bad">${ic('alert')}<span class="sm">همهٔ داده‌های فعلی با محتوای فایل جایگزین می‌شود. پیش از شروع، یک نسخهٔ ایمنی خودکار از وضعیت فعلی ساخته می‌شود.</span></div>
+        <div class="drop">${ic('upload', 'l')}<b class="sm">فایل بک‌آپ کامل (.zip) را اینجا رها کنید</b><span class="xs mut">یا <button type="button" class="lnk">فایل را انتخاب کنید</button> · فقط فایل‌های full_…zip</span></div>
+        ${fld('برای تأیید، عبارت RESTORE را تایپ کنید', inp('RESTORE', '', 'text', 'ltr'))}
+        ${rs === 'up' ? `<div class="col gap-xs">${bar(46)}<span class="xs mut">در حال ارسال فایل… ۴۶٪ · صفحه را نبندید</span></div>` : ''}
+        <button type="button" class="btn bad" style="align-self:flex-start" ${setA('rs=up')}>${ic('rotate', 's')}بازیابی</button>
+      </section>
+    </div>`, { mtitle: 'بک‌آپ و بازیابی' });
+});
 
 /* ================= DEVELOPER ================= */
 page('session-quality', {

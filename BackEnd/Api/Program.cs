@@ -46,6 +46,8 @@ public class Program
             builder.Services.AddInstituteRateLimiting(builder.Configuration);
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddHostedService<LanguageInstitute.Infrastructure.Services.InvoiceOverdueHostedService>();
+        if (!builder.Environment.IsEnvironment("Testing"))
+            builder.Services.AddHostedService<LanguageInstitute.Infrastructure.Services.AutoBackupHostedService>();
         builder.Services.AddSignalR();
         builder.Services.AddHealthChecks();
 

@@ -62,5 +62,9 @@ public interface IUnitOfWork
     ISessionFeedbackRepository SessionFeedbacks { get; }
     IModuleItemCompletionRepository ModuleItemCompletions { get; }
     IGrammarPracticeQuestionRepository GrammarPracticeQuestions { get; }
+    IAnnouncementBarRepository AnnouncementBars { get; }
+    IThemeSettingRepository ThemeSettings { get; }
+    IFaqRepository Faqs { get; }
+    IContactRequestRepository ContactRequests { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -1,8 +1,10 @@
 // Exports every screen as PNG in desktop, tablet and mobile sizes, prototype and wireframe.
-// Usage: node export.js <outDir>   (needs index.html from build.js; uses installed Edge or Chrome via Playwright)
+// Usage: node export.js <outDir> [screenId …]   (needs index.html from build.js; uses installed Edge or Chrome via Playwright)
+// With screen ids only those screens are exported; file numbers still follow the full site order.
 const path = require('path'), fs = require('fs');
 const { chromium } = require(require.resolve('playwright', { paths: [path.join(__dirname, '../../FrontEnd')] }));
 const out = path.resolve(process.argv[2] || path.join(__dirname, 'screens'));
+const only = new Set(process.argv.slice(3));
 const SIZES = { desktop: [1440, 900, 1], tablet: [834, 1112, 2], mobile: [390, 844, 2] };
 
 (async () => {
@@ -21,6 +23,7 @@ const SIZES = { desktop: [1440, 900, 1], tablet: [834, 1112, 2], mobile: [390, 8
       fs.mkdirSync(dirOut, { recursive: true });
       for (let i = 0; i < ids.length; i++) {
         const id = ids[i];
+        if (only.size && !only.has(id)) continue;
         await page.evaluate(({ id, dev, w, h, mode }) => {
           const p = P[id];
           V.ui = {}; V.mode = mode === 'wireframe' ? 'wf' : 'proto';

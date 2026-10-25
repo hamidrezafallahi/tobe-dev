@@ -32,4 +32,8 @@
     <EmbeddedResource Include="Fonts\Vazirmatn-Regular.ttf" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="LanguageInstitute.Tests" />
+  </ItemGroup>
+
 </Project>

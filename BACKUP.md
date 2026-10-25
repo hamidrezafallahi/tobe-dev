@@ -14,7 +14,24 @@
 
 پوشهٔ `backups/` در `.gitignore` است — dump را commit نکنید.
 
-**خارج از این فاز:** WAL/PITR، pgBackRest، S3، UI بکاپ داخل اپ، soft-delete restore، تعویض object storage.
+**خارج از این فاز:** WAL/PITR، pgBackRest، S3، soft-delete restore، تعویض object storage. (بک‌آپ از داخل پنل بعداً اضافه شد؛ بخش پایین.)
+
+## بک‌آپ از داخل پنل (/dashboard/backup)
+
+مدیر (و Developer) بدون دسترسی به سرور، از منوی «ابزار ← بک‌آپ و بازیابی» این کارها را انجام می‌دهد:
+
+| کار | API | توضیح |
+|-----|-----|-------|
+| بک‌آپ کامل | `POST /api/Backup/full` | `pg_dump -Fc` + کل `wwwroot/uploads` + `manifest.json` (checksum) در یک zip: `full_YYYYMMDD_HHMMSS.zip` |
+| فقط دیتابیس | `POST /api/Backup` | SQL ساده: `backup_YYYYMMDD_HHMMSS.sql` |
+| فهرست، دانلود، حذف | `GET /api/Backup`، `GET /api/Backup/{file}/download`، `DELETE /api/Backup/{file}` | فقط فایل‌هایی که خود سرویس ساخته (نام‌ها با regex کنترل می‌شوند) |
+| بک‌آپ خودکار روزانه | `GET/PUT /api/Backup/settings` | ساعت اجرا (UTC؛ ۲۳ = ۰۲:۳۰ تهران) و تعداد نسخه‌های نگه‌داری‌شده؛ فایل‌ها `_auto.zip` |
+| بازیابی | `POST /api/Backup/restore` (فایل zip + کلمهٔ `RESTORE`) | اول نسخهٔ ایمنی `_pre.zip` ساخته می‌شود، بعد دیتابیس در **یک تراکنش** جایگزین و فایل‌ها برگردانده می‌شوند و migrationها اجرا می‌شوند |
+
+- محل فایل‌ها: `Backup:Directory` (ایمیج prod: `/app/backups`؛ dev compose: volume به نام `backups`).
+- ایمیج backend ابزار `postgresql-client` (pg_dump / pg_restore / psql) را دارد (همان ایمیجی که luca با Postgres 16 استفاده می‌کند). اگر نسخهٔ client از سرور جدیدتر باشد، خط `SET transaction_timeout` که سرور 16 نمی‌شناسد هنگام بازیابی حذف می‌شود.
+- **روی VPS حتماً `/app/backups` را به دیسک host وصل کنید** (مثلاً `./data/backups:/app/backups` در `docker-compose.prod.yml` مخزن tobe-prod)؛ وگرنه با هر deploy بک‌آپ‌های داخل کانتینر پاک می‌شوند. پنل اگر ۷ روز بک‌آپ کامل دانلود نشده باشد هشدار می‌دهد.
+- nginx فعلی بدنهٔ درخواست را تا ۱۰۰ مگابایت می‌پذیرد؛ برای بازیابی فایل بزرگ‌تر `client_max_body_size` مسیر `/auth/` را بیشتر کنید.
 
 ## RPO / RTO واقع‌بینانه (آموزشگاه کوچک)
 

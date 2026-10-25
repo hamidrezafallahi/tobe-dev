@@ -50,12 +50,13 @@ RUN apt-get update \
 
 COPY --from=publish /app/publish .
 
-RUN mkdir -p /app/wwwroot/uploads \
+RUN mkdir -p /app/wwwroot/uploads /app/backups \
     && chown -R app:app /app
 
 ENV ASPNETCORE_URLS=http://+:8080 \
     ASPNETCORE_ENVIRONMENT=Production \
-    DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
+    DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false \
+    Backup__Directory=/app/backups
 
 EXPOSE 8080
 

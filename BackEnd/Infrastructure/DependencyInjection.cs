@@ -49,6 +49,10 @@ public static class DependencyInjection
         services.AddScoped<ISessionFeedbackRepository, SessionFeedbackRepository>();
         services.AddScoped<IModuleItemCompletionRepository, ModuleItemCompletionRepository>();
         services.AddScoped<IGrammarPracticeQuestionRepository, GrammarPracticeQuestionRepository>();
+        services.AddScoped<IAnnouncementBarRepository, AnnouncementBarRepository>();
+        services.AddScoped<IThemeSettingRepository, ThemeSettingRepository>();
+        services.AddScoped<IFaqRepository, FaqRepository>();
+        services.AddScoped<IContactRequestRepository, ContactRequestRepository>();
         services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
         services.AddScoped<IClassMaterialRepository, ClassMaterialRepository>();
         services.AddScoped<IClassModuleRepository, ClassModuleRepository>();
@@ -89,6 +93,9 @@ public static class DependencyInjection
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<IPasswordHasherService, PasswordHasherService>();
         services.AddScoped<ISubmissionFileStore, LocalSubmissionFileStore>();
+        services.AddScoped<ISiteMediaStore, LocalSiteMediaStore>();
+        // Singleton: backup, restore and the schedule share one lock, and the scheduler runs outside any request scope.
+        services.AddSingleton<IBackupService, PostgresBackupService>();
         services.AddSingleton<IReceiptPdfGenerator, QuestReceiptPdfGenerator>();
         services.AddSingleton<IInvoicePdfGenerator, QuestInvoicePdfGenerator>();
         services.AddSingleton<ICertificatePdfGenerator, QuestCertificatePdfGenerator>();

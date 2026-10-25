@@ -69,6 +69,9 @@ public static class DatabaseInitializer
 
         await db.SaveChangesAsync();
 
+        // Public-site content does not depend on the seed users, so it is seeded before any early return below.
+        await SiteContentSeed.SeedAsync(db, env, logger);
+
         var password = configuration["Seed:AdminPassword"]
             ?? configuration["Seed__AdminPassword"];
         var allowDefaultInProd = configuration.GetValue("Seed:AllowDefaultPasswordInProduction", false);

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import LangSwitch from "@components/shell/LangSwitch";
+import AnnouncementStrip from "@components/site/AnnouncementStrip";
 import { Icon, Logo, cx } from "@components/ui/kit";
 import { Sheet } from "@components/ui/overlay";
 import { useAppSelector } from "@store/index";
@@ -28,6 +29,8 @@ const MENU: Array<{ href: string; label: string; icon: Parameters<typeof Icon>[0
   { href: "/grammar", label: "گرامر", icon: "note" },
   { href: "/library", label: "کتابخانه", icon: "folder" },
   { href: "/about", label: "دربارهٔ ما", icon: "info" },
+  { href: "/faq", label: "پرسش‌های پرتکرار", icon: "faq" },
+  { href: "/contact", label: "تماس با ما", icon: "mail" },
   { href: "/verify", label: "استعلام گواهی", icon: "shield" },
 ];
 
@@ -44,6 +47,7 @@ export default function PublicHeader({ active }: { active: PublicNavKey }) {
 
   return (
     <>
+      <AnnouncementStrip />
       <header className="ptop">
         <div className="wrap">
           <Logo />

@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Literata, Vazirmatn } from "next/font/google";
 
+import { SiteChromeProvider } from "@components/site/SiteChrome";
 import ReduxProvider from "@store/provider";
 import { siteBaseUrl, siteName } from "@lib/api";
+import { getActiveTheme, getCurrentAnnouncement } from "@lib/siteSettings";
+import { themeToCss } from "@lib/theme";
 
 import "./globals.css";
 
@@ -38,15 +41,23 @@ export const viewport: Viewport = {
   themeColor: "#0B2340",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Colours come from the active ThemeSetting and the strip above the public header from the announcement bar
+  // the panel scheduled; both are cached fetches, so static pages stay static (ISR).
+  const [theme, announcement] = await Promise.all([getActiveTheme(), getCurrentAnnouncement()]);
+  const themeCss = themeToCss(theme);
+
   return (
     <html lang="fa" dir="rtl">
+      <head>{themeCss ? <style id="site-theme" dangerouslySetInnerHTML={{ __html: themeCss }} /> : null}</head>
       <body className={`${vazirmatn.variable} ${literata.variable}`}>
-        <ReduxProvider>{children}</ReduxProvider>
+        <ReduxProvider>
+          <SiteChromeProvider announcement={announcement}>{children}</SiteChromeProvider>
+        </ReduxProvider>
       </body>
     </html>
   );
