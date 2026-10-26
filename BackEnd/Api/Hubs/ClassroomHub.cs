@@ -488,10 +488,10 @@ public partial class ClassroomHub(
 
         SharedLibraries.AddOrUpdate(
             conn.RoomCode,
-            _ => new SharedLibraryState(payload),
+            _ => new SharedLibraryState(payload, item.Id),
             (_, existing) =>
             {
-                existing.Set(payload);
+                existing.Set(payload, item.Id);
                 return existing;
             });
 
@@ -523,7 +523,7 @@ public partial class ClassroomHub(
             position,
             revision
         };
-        shared.SetPlayback(playback);
+        shared.SetPlayback(action, position, revision);
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("LibraryPlaybackState", playback);
     }
 
@@ -564,8 +564,8 @@ public partial class ClassroomHub(
         });
         ClassroomMediaShares.AddOrUpdate(
             conn.RoomCode,
-            _ => new SharedLibraryState(payload),
-            (_, state) => { state.Set(payload); return state; });
+            _ => new SharedLibraryState(payload, item.Id),
+            (_, state) => { state.Set(payload, item.Id); return state; });
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaStarted", payload);
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaPlaybackState", new
         {
@@ -592,7 +592,7 @@ public partial class ClassroomHub(
         if (!ClassroomMediaShares.TryGetValue(conn.RoomCode, out var shared) || shared.Payload is null)
             throw new HubException("No classroom media is active.");
         var playback = new { action, position, revision };
-        shared.SetPlayback(playback);
+        shared.SetPlayback(action, position, revision);
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaPlaybackState", playback);
     }
 
@@ -1328,11 +1328,24 @@ public partial class ClassroomHub(
     }
 
     /// <summary>P076 — in-memory shared library item for the live room.</summary>
-    private sealed class SharedLibraryState(object? payload = null)
+    private sealed class SharedLibraryState(object? payload = null, int? itemId = null)
     {
         private readonly object _gate = new();
         private object? _payload = payload;
-        private object? _playback;
+        private int? _itemId = itemId;
+        private string? _action;
+        private double _position;
+        private long _revision;
+        private DateTime _setAtUtc;
+
+        /// <summary>Library item on screen, so removing the file can stop it.</summary>
+        public int? ItemId
+        {
+            get
+            {
+                lock (_gate) return _itemId;
+            }
+        }
 
         public object? Payload
         {
@@ -1342,12 +1355,13 @@ public partial class ClassroomHub(
             }
         }
 
-        public void Set(object payload)
+        public void Set(object payload, int itemId)
         {
             lock (_gate)
             {
                 _payload = payload;
-                _playback = null;
+                _itemId = itemId;
+                _action = null;
             }
         }
 
@@ -1356,21 +1370,40 @@ public partial class ClassroomHub(
             lock (_gate)
             {
                 _payload = null;
-                _playback = null;
+                _itemId = null;
+                _action = null;
             }
         }
 
+        /// <summary>
+        /// Last play/pause/seek. While playing, the position is advanced by the time since it was set,
+        /// so someone joining (or reconnecting) mid-play starts at the same moment as everyone else.
+        /// </summary>
         public object? Playback
         {
             get
             {
-                lock (_gate) return _playback;
+                lock (_gate)
+                {
+                    if (_action is null)
+                        return null;
+                    var position = _action == "play"
+                        ? _position + (DateTime.UtcNow - _setAtUtc).TotalSeconds
+                        : _position;
+                    return new { action = _action, position, revision = _revision };
+                }
             }
         }
 
-        public void SetPlayback(object playback)
+        public void SetPlayback(string action, double position, long revision)
         {
-            lock (_gate) _playback = playback;
+            lock (_gate)
+            {
+                _action = action;
+                _position = position;
+                _revision = revision;
+                _setAtUtc = DateTime.UtcNow;
+            }
         }
     }
 

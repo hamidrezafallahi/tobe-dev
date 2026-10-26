@@ -1,0 +1,99 @@
+using LanguageInstitute.Domain.Enums;
+
+namespace Api;
+
+/// <summary>Saves uploaded library files under wwwroot/uploads/library and guesses their media type.</summary>
+public static class LibraryFileStore
+{
+    /// <summary>Matches nginx client_max_body_size (100M); Kestrel's own default (30 MB) rejected class videos.</summary>
+    public const long MaxUploadBytes = 100L * 1024 * 1024;
+
+    private static readonly string[] AudioExtensions =
+        [".mp3", ".wav", ".m4a", ".ogg", ".oga", ".opus", ".aac", ".flac", ".wma", ".amr", ".weba"];
+
+    private static readonly string[] VideoExtensions =
+        [".mp4", ".m4v", ".webm", ".mov", ".mkv", ".avi", ".wmv", ".3gp", ".mpeg", ".mpg", ".ogv", ".flv"];
+
+    public static async Task<string> SaveAsync(IWebHostEnvironment env, IFormFile file, CancellationToken ct)
+    {
+        var uploadsRoot = Path.Combine(
+            env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"),
+            "uploads",
+            "library");
+        Directory.CreateDirectory(uploadsRoot);
+
+        var originalName = Path.GetFileName(file.FileName);
+        if (string.IsNullOrWhiteSpace(originalName))
+            originalName = "upload.bin";
+
+        foreach (var c in Path.GetInvalidFileNameChars())
+            originalName = originalName.Replace(c, '_');
+
+        var storedName = $"{Guid.NewGuid():N}_{originalName}";
+        var fullPath = Path.Combine(uploadsRoot, storedName);
+
+        await using var stream = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        await file.CopyToAsync(stream, ct);
+
+        return $"/uploads/library/{storedName}";
+    }
+
+    /// <summary>Best-effort removal of a file saved by <see cref="SaveAsync"/> whose upload was then refused.</summary>
+    public static void TryDelete(IWebHostEnvironment env, string filePath)
+    {
+        try
+        {
+            var webRoot = env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot");
+            var fullPath = Path.GetFullPath(Path.Combine(webRoot, filePath.TrimStart('/', '\\')));
+            if (fullPath.StartsWith(Path.GetFullPath(webRoot), StringComparison.OrdinalIgnoreCase))
+                File.Delete(fullPath);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    public static bool TryResolveMediaType(
+        string? rawMediaType,
+        string? fileName,
+        string? mimeType,
+        out MediaType mediaType)
+    {
+        if (!string.IsNullOrWhiteSpace(rawMediaType))
+        {
+            var normalized = rawMediaType.Trim();
+            if (normalized.Equals("other", StringComparison.OrdinalIgnoreCase))
+            {
+                mediaType = MediaType.Document;
+                return true;
+            }
+
+            if (Enum.TryParse<MediaType>(normalized, ignoreCase: true, out mediaType))
+                return true;
+        }
+
+        var mime = (mimeType ?? "").ToLowerInvariant();
+        var extension = Path.GetExtension(fileName ?? "").ToLowerInvariant();
+        if (mime.Contains("pdf") || extension == ".pdf")
+        {
+            mediaType = MediaType.Pdf;
+            return true;
+        }
+        if (mime.StartsWith("audio/") || AudioExtensions.Contains(extension))
+        {
+            mediaType = MediaType.Audio;
+            return true;
+        }
+        if (mime.StartsWith("video/") || VideoExtensions.Contains(extension))
+        {
+            mediaType = MediaType.Video;
+            return true;
+        }
+
+        mediaType = MediaType.Document;
+        return true;
+    }
+}

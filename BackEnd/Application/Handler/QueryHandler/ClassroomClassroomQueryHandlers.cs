@@ -9,6 +9,31 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Application.Features.Classroom;
 
+public class GetSessionFilesQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetSessionFilesQuery, ServiceResult<List<SessionFileDto>>>
+{
+    public async Task<ServiceResult<List<SessionFileDto>>> Handle(GetSessionFilesQuery request, CancellationToken cancellationToken)
+    {
+        var session = await ClassroomAccess.LoadSessionAsync(db, request.SessionId, cancellationToken);
+        if (session is null)
+            return ServiceResult<List<SessionFileDto>>.NotFound("Session not found.");
+        if (await ClassroomAccess.ForSessionAsync(db, session, request.CurrentUserId, cancellationToken) is null)
+            return ServiceResult<List<SessionFileDto>>.Forbidden("You are not part of this class.");
+
+        var rows = await db.ClassMaterials.AsNoTracking()
+            .Where(m => m.ClassId == session.ClassId)
+            .Select(m => m.LibraryItem)
+            .OrderByDescending(i => i.CreatedAt)
+            .Select(i => new { i.Id, i.Title, i.MediaType, i.MimeType, i.UploadedByUserId, i.UploadedBy.FullName, i.CreatedAt })
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<List<SessionFileDto>>.Ok(rows
+            .DistinctBy(r => r.Id)
+            .Select(r => new SessionFileDto(r.Id, r.Title, r.MediaType.ToString(), r.MimeType, r.UploadedByUserId, r.FullName, r.CreatedAt))
+            .ToList());
+    }
+}
+
 public class GetSessionAgendaQueryHandler(IUnitOfWork db)
     : IRequestHandler<GetSessionAgendaQuery, ServiceResult<SessionAgendaDto>>
 {

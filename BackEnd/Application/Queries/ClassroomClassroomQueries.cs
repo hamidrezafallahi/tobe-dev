@@ -31,3 +31,6 @@ public record GetPublicScheduleQuery(DateOnly? FromDate) : IRequest<ServiceResul
 public record GetLibraryCatalogQuery(int? CurrentUserId) : IRequest<ServiceResult<List<LibraryCatalogItemDto>>>;
 
 public record GetLibraryAdminQuery(int CurrentUserId) : IRequest<ServiceResult<List<LibraryAdminItemDto>>>;
+
+/// <summary>Files of the class this live session belongs to, for anyone allowed in the room.</summary>
+public record GetSessionFilesQuery(int SessionId, int CurrentUserId) : IRequest<ServiceResult<List<SessionFileDto>>>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@components/ui/kit";
 import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
@@ -8,9 +8,23 @@ import type { AudioOutputMode } from "@lib/audioOutputRoute";
 import { applyMediaSink, playMediaElement } from "@lib/classroomAudio";
 import type { LibraryItem } from "@models/index";
 
+/** Shown instead of a player when this browser cannot decode the file (e.g. some MKV/AVI/WMA). */
+function Unplayable({ item }: { item: LibraryItem }) {
+  return (
+    <div className="col gap-s" style={{ alignItems: "center", textAlign: "center", maxWidth: 420 }}>
+      <span className="sm">این قالب در مرورگر شما پخش نمی‌شود.</span>
+      <a className="btn pri sm" href={item.fileUrl} target="_blank" rel="noopener noreferrer">
+        <Icon name="download" size="s" />
+        دانلود و پخش در دستگاه
+      </a>
+    </div>
+  );
+}
+
 /**
  * Library media on the stage. With `synchronized`, the teacher's play/pause/seek is mirrored to everyone
- * (SetClassroomMediaPlayback); students cannot drive the shared timeline.
+ * (SetClassroomMediaPlayback); students cannot drive the shared timeline. Without it, everyone plays
+ * the file on their own device with their own controls.
  */
 export default function SyncedMedia({
   item,
@@ -35,6 +49,8 @@ export default function SyncedMedia({
 }) {
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const applyingRemote = useRef(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const failed = failedUrl === item.fileUrl;
 
   useEffect(() => {
     if (!mediaRef.current || audioSinkId == null) return;
@@ -43,7 +59,7 @@ export default function SyncedMedia({
 
   useEffect(() => {
     const media = mediaRef.current;
-    if (!media || !playback) return;
+    if (!media || !playback || !synchronized) return;
     applyingRemote.current = true;
     if (Math.abs(media.currentTime - playback.position) > 0.35) media.currentTime = playback.position;
     if (playback.action === "play") playMediaElement(media);
@@ -51,7 +67,7 @@ export default function SyncedMedia({
     window.setTimeout(() => {
       applyingRemote.current = false;
     }, 0);
-  }, [playback]);
+  }, [playback, synchronized]);
 
   function notify(action: LibraryPlaybackState["action"]) {
     if (canControl && !applyingRemote.current) onPlaybackChange?.(action, mediaRef.current?.currentTime ?? 0);
@@ -67,6 +83,7 @@ export default function SyncedMedia({
     onPlay: () => synchronized && notify("play"),
     onPause: () => synchronized && notify("pause"),
     onSeeking: () => synchronized && notify("seek"),
+    onError: () => setFailedUrl(item.fileUrl),
     style: locked ? { pointerEvents: "none" as const } : undefined,
   };
 
@@ -82,6 +99,10 @@ export default function SyncedMedia({
             <span className="lv" />
             {canControl ? "برای همه پخش می‌شود" : "استاد پخش می‌کند"}
           </span>
+        ) : item.mediaType === "audio" || item.mediaType === "video" ? (
+          <span className="rchip" style={{ background: "var(--tile-2)" }}>
+            هر کس برای خودش پخش می‌کند
+          </span>
         ) : null}
         {onClose ? (
           <button type="button" className="btn sm onnavy" onClick={onClose}>
@@ -90,7 +111,9 @@ export default function SyncedMedia({
         ) : null}
       </div>
       <div style={{ flex: 1, minHeight: 0, display: "grid", placeItems: "center", padding: 16 }}>
-        {item.mediaType === "audio" ? (
+        {failed ? (
+          <Unplayable item={item} />
+        ) : item.mediaType === "audio" ? (
           <div className="col gap-m" style={{ width: "min(560px,100%)", alignItems: "center" }}>
             <span className="ico l" style={{ width: 72, height: 72, borderRadius: "50%", background: "var(--tile-2)", color: "var(--teal-l)" }}>
               <Icon name="audio" size="l" />
@@ -109,6 +132,59 @@ export default function SyncedMedia({
           </a>
         )}
       </div>
+    </div>
+  );
+}
+
+/** A file someone plays only for themselves, from the Files panel: own controls, nothing is shared. */
+export function PersonalPlayer({
+  item,
+  audioSinkId,
+  muted,
+  onClose,
+}: {
+  item: LibraryItem;
+  audioSinkId?: string | null;
+  muted?: boolean;
+  onClose: () => void;
+}) {
+  const mediaRef = useRef<HTMLMediaElement | null>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const failed = failedUrl === item.fileUrl;
+
+  useEffect(() => {
+    if (!mediaRef.current || audioSinkId == null) return;
+    void applyMediaSink(mediaRef.current, audioSinkId);
+  }, [audioSinkId, item.fileUrl]);
+
+  const common = {
+    controls: true,
+    autoPlay: true,
+    src: item.fileUrl,
+    dir: "ltr" as const,
+    muted,
+    onError: () => setFailedUrl(item.fileUrl),
+  };
+
+  return (
+    <div className="card s col gap-s" style={{ background: "var(--tile)", color: "var(--stext)", borderColor: "transparent" }}>
+      <div className="row gap-s">
+        <Icon name={item.mediaType === "audio" ? "audio" : "play"} size="s" />
+        <b className="sm lat ltr grow" style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {item.title}
+        </b>
+        <span className="xs" style={{ color: "var(--smuted)" }}>فقط برای شما</span>
+        <button type="button" className="btn xs ic onnavy" onClick={onClose} aria-label="بستن پخش">
+          <Icon name="x" size="s" />
+        </button>
+      </div>
+      {failed ? (
+        <Unplayable item={item} />
+      ) : item.mediaType === "audio" ? (
+        <audio ref={mediaRef as React.RefObject<HTMLAudioElement>} {...common} style={{ width: "100%" }} />
+      ) : (
+        <video ref={mediaRef as React.RefObject<HTMLVideoElement>} playsInline {...common} style={{ width: "100%", maxHeight: 220, borderRadius: 10, background: "#000" }} />
+      )}
     </div>
   );
 }

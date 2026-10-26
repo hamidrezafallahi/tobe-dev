@@ -3,8 +3,46 @@
 import { useState } from "react";
 
 import Board from "@components/classroom/Board";
+import { FilesTab, type SessionFile } from "@components/classroom/Panels";
+import { PersonalPlayer } from "@components/classroom/SyncedMedia";
 import Tile from "@components/classroom/Tile";
 import type { WhiteboardOp } from "@lib/whiteboard";
+
+const PREVIEW_FILES: SessionFile[] = [
+  { id: "1", title: "Airport dialogue", mediaType: "audio", fileUrl: "", uploadedByName: "استاد نمونه" },
+  { id: "2", title: "Unit 4 video", mediaType: "video", fileUrl: "", uploadedByName: "دانشجوی نمونه" },
+  { id: "3", title: "Worksheet", mediaType: "pdf", fileUrl: "", uploadedByName: "استاد نمونه" },
+];
+
+/** Files panel as the teacher (left) and a student (right) see it, without a server. */
+function FilesPreview() {
+  const [active, setActive] = useState<{ id: string; synced: boolean } | null>(null);
+  const [personal, setPersonal] = useState<SessionFile | null>(null);
+  const panel = (canModerate: boolean) => (
+    <aside className="rpanel" style={{ height: 560 }}>
+      <FilesTab
+        items={PREVIEW_FILES}
+        canModerate={canModerate}
+        activeId={active?.id ?? null}
+        activeSynced={Boolean(active?.synced)}
+        personal={!canModerate && personal ? <PersonalPlayer item={personal} onClose={() => setPersonal(null)} /> : null}
+        onPlayForAll={(item) => setActive({ id: item.id, synced: true })}
+        onGiveToAll={(item) => setActive({ id: item.id, synced: false })}
+        onPlayForMe={(item) => setPersonal(item as SessionFile)}
+        onStop={() => setActive(null)}
+        onDelete={() => undefined}
+        onUpload={() => undefined}
+        uploading={false}
+      />
+    </aside>
+  );
+  return (
+    <div className="row wrap-r gap-m" style={{ alignItems: "flex-start" }}>
+      {panel(true)}
+      {panel(false)}
+    </div>
+  );
+}
 
 /** Local-only preview of the teacher's tile controls and the whiteboard (used by classroom-teacher-tools-smoke). */
 export default function ClassroomToolsPreview() {
@@ -34,6 +72,7 @@ export default function ClassroomToolsPreview() {
             onSpotlight={() => undefined}
           />
         </div>
+        <FilesPreview />
         <div style={{ height: 420, display: "flex" }}>
           <Board
             canEdit

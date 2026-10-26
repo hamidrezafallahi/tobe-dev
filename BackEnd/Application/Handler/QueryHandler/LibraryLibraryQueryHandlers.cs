@@ -117,8 +117,18 @@ public class GetLibraryItemForDownloadQueryHandler(IUnitOfWork db)
         {
             var classIds = await ClassContentAccess.GetStudentViewerClassIdsAsync(
                 db, request.CurrentUserId.Value, cancellationToken);
+            var userId = request.CurrentUserId.Value;
             var isAllowed = await db.ClassMaterials.AnyAsync(
                     m => classIds.Contains(m.ClassId) && m.LibraryItemId == request.Id,
+                    cancellationToken)
+                || await db.LibraryItems.AnyAsync(
+                    i => i.Id == request.Id && i.UploadedByUserId == userId,
+                    cancellationToken)
+                || await db.ClassMaterials.AnyAsync(
+                    m => m.LibraryItemId == request.Id
+                        && db.LiveSessionParticipants.Any(p => p.UserId == userId
+                            && p.LiveSession.ClassId == m.ClassId
+                            && p.LiveSession.Status == LiveSessionStatus.Open),
                     cancellationToken)
                 || await db.ClassModuleItems.AnyAsync(
                     i => classIds.Contains(i.ClassId)

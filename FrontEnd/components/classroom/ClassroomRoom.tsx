@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import Board from "@components/classroom/Board";
-import { ChatTab, FilesTab, PeopleTab, REACTION_FA, SidePanel, WordsTab, toLibraryItems, type PanelKind, type PersonRow } from "@components/classroom/Panels";
+import { ChatTab, FilesTab, MAX_SESSION_FILE_BYTES, PeopleTab, REACTION_FA, SidePanel, WordsTab, toSessionFiles, type PanelKind, type PersonRow, type SessionFile } from "@components/classroom/Panels";
 import PreJoin, { type PreJoinReady } from "@components/classroom/PreJoin";
 import { PublicLinkModal } from "@components/classroom/PublicLink";
 import Stage, { type StageLayout } from "@components/classroom/Stage";
-import SyncedMedia from "@components/classroom/SyncedMedia";
+import SyncedMedia, { PersonalPlayer } from "@components/classroom/SyncedMedia";
 import Tile, { type TileModel } from "@components/classroom/Tile";
 import {
   AgendaEditor,
@@ -42,13 +42,12 @@ import { patchRemotesFromRoster } from "@lib/classroomRoster";
 import { clockFa, fa, timeFa } from "@lib/fa";
 import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
 import { useAction, useApi } from "@lib/useApi";
-import type { LibraryItem } from "@models/index";
 import type { SessionAgenda, SessionLobby } from "@models/redesign";
 import { useAppSelector } from "@store/index";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
 type NetQuality = "good" | "fair" | "poor" | null;
-type ModalKind = null | "agenda" | "poll" | "timer" | "word" | "breakout" | "leave" | "link";
+type ModalKind = null | "agenda" | "poll" | "timer" | "word" | "breakout" | "leave" | "link" | "deleteFile";
 
 const OUTPUT_MODES: AudioOutputMode[] = ["headset", "smallSpeaker", "largeSpeaker", "muted"];
 const OUTPUT_FA: Record<AudioOutputMode, string> = {
@@ -76,14 +75,6 @@ function hubError(e: unknown) {
   const msg = e instanceof Error ? e.message : String(e ?? "");
   const clean = msg.replace(/^.*HubException:\s*/, "").trim();
   return clean || "انجام نشد. دوباره تلاش کنید.";
-}
-
-function inferMediaType(name: string, mime?: string): LibraryItem["mediaType"] {
-  const v = `${mime || ""} ${name}`.toLowerCase();
-  if (v.includes("pdf")) return "pdf";
-  if (v.includes("audio") || /\.(mp3|wav|m4a|ogg)$/.test(v)) return "audio";
-  if (v.includes("video") || /\.(mp4|webm|mov|mkv)$/.test(v)) return "video";
-  return "other";
 }
 
 /** Control-bar button (Meet-style round key with a label under it). */
@@ -398,26 +389,44 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     if (tools.sessionEnded && !canModerate) void leave();
   }, [tools.sessionEnded, canModerate, leave]);
 
-  /* ── Library ──────────────────────────────────────────────────────── */
-  const { data: libraryRaw, refetch: refetchLibrary } = useApi<unknown>(admitted ? "Library" : null, { id: "library-room" });
-  const libraryItems = useMemo(() => toLibraryItems(libraryRaw), [libraryRaw]);
+  /* ── Class files ──────────────────────────────────────────────────── */
+  const { data: filesRaw, refetch: refetchFiles } = useApi<unknown>(admitted ? `LiveSessions/${sessionId}/files` : null, { id: `files-${sessionId}` });
+  const sessionFiles = useMemo(() => toSessionFiles(filesRaw), [filesRaw]);
+  // Someone uploaded or the teacher removed a file: everyone's list follows.
+  useEffect(() => {
+    const conn = hub.hubConnection;
+    if (!conn) return;
+    const onChanged = () => void refetchFiles();
+    conn.on("ClassFilesChanged", onChanged);
+    return () => conn.off("ClassFilesChanged", onChanged);
+  }, [hub.hubConnection, refetchFiles]);
   const [uploading, setUploading] = useState(false);
   async function upload(file: File) {
+    if (file.size > MAX_SESSION_FILE_BYTES) {
+      toast("حجم فایل بیشتر از ۱۰۰ مگابایت است.", true);
+      return;
+    }
     setUploading(true);
     const form = new FormData();
     form.append("title", file.name.replace(/\.[^.]+$/, ""));
-    form.append("description", "");
-    form.append("mediaType", inferMediaType(file.name, file.type));
     form.append("file", file);
-    const r = await run<{ id?: number; Id?: number }>("Library/upload", "POST", form);
-    if (r.ok) {
-      const id = Number(r.data?.id ?? r.data?.Id);
-      if (lobby?.classId && id > 0) await run(`Classes/${lobby.classId}/materials`, "POST", { libraryItemId: id }, undefined, { silent: true });
-      toast("فایل برای این کلاس بارگذاری شد");
-      void refetchLibrary();
-    }
+    const r = await run(`LiveSessions/${sessionId}/files`, "POST", form, "فایل برای کلاس فرستاده شد");
+    if (r.ok) void refetchFiles();
     setUploading(false);
   }
+  // A file this person plays only for themselves (Files panel).
+  const [personalFile, setPersonalFile] = useState<SessionFile | null>(null);
+  const [fileToDelete, setFileToDelete] = useState<SessionFile | null>(null);
+  async function deleteFile(item: SessionFile) {
+    const r = await run(`LiveSessions/${sessionId}/files/${item.id}`, "DELETE", undefined, "فایل از کلاس حذف شد");
+    if (r.ok) {
+      if (personalFile?.id === item.id) setPersonalFile(null);
+      void refetchFiles();
+    }
+  }
+  // Everyone's file list drops a removed file, so a personal player for it closes too.
+  const personalGone = personalFile != null && filesRaw != null && !sessionFiles.some((f) => f.id === personalFile.id);
+  const personalShown = personalGone ? null : personalFile;
 
   /* ── Roster → tiles ───────────────────────────────────────────────── */
   const peersByUser = useMemo(() => new Map((rs?.peers ?? []).map((p) => [p.userId, p] as const)), [rs?.peers]);
@@ -547,9 +556,12 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     };
   }, [reactOpen, moreOpen, isPhone]);
 
-  // New synced media takes the stage.
+  // New synced media takes the stage; on a phone the side sheet would hide it, so it closes.
   useEffect(() => {
-    if (hub.classroomMediaItem || hub.sharedLibraryItem) setView("stage");
+    if (!hub.classroomMediaItem && !hub.sharedLibraryItem) return;
+    setView("stage");
+    if (isPhone) setPanel(null);
+    if (hub.classroomMediaItem) setPersonalFile(null);
   }, [hub.classroomMediaItem?.id, hub.sharedLibraryItem?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Unread chat (history loaded on join does not count).
@@ -787,7 +799,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       <SyncedMedia
         item={item}
         canControl={canModerate}
-        synchronized={item.mediaType === "audio" || item.mediaType === "video"}
+        synchronized={false}
         playback={hub.libraryPlayback}
         audioSinkId={webrtc.audioSinkId}
         audioOutputMode={webrtc.audioOutputMode}
@@ -970,12 +982,32 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       <WordsTab words={tools.words} canModerate={canModerate} onSave={(id) => void saveWord(id)} onSaveAll={() => void saveAllWords()} onUnpin={(id) => act(tools.unpinWord(id))} onAdd={() => setModal("word")} />
     ) : panel === "files" ? (
       <FilesTab
-        items={libraryItems}
+        items={sessionFiles}
         canModerate={canModerate}
         activeId={hub.classroomMediaItem?.id ?? hub.sharedLibraryItem?.id ?? null}
-        onPlayForAll={(item) => act(hub.startClassroomMedia(item))}
-        onShow={(item) => act(hub.shareLibrary(item))}
+        activeSynced={Boolean(hub.classroomMediaItem)}
+        personal={
+          personalShown ? (
+            <PersonalPlayer
+              key={personalShown.id}
+              item={personalShown}
+              audioSinkId={webrtc.audioSinkId}
+              muted={webrtc.audioOutputMode === "muted"}
+              onClose={() => setPersonalFile(null)}
+            />
+          ) : null
+        }
+        onPlayForAll={(item) => {
+          setPersonalFile(null);
+          act(hub.startClassroomMedia(item));
+        }}
+        onGiveToAll={(item) => act(hub.shareLibrary(item))}
+        onPlayForMe={(item) => setPersonalFile(item)}
         onStop={() => act(hub.classroomMediaItem ? hub.stopClassroomMedia() : hub.clearSharedLibrary())}
+        onDelete={(item) => {
+          setFileToDelete(item);
+          setModal("deleteFile");
+        }}
         onUpload={(f) => void upload(f)}
         uploading={uploading}
       />
@@ -1240,6 +1272,32 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
           act(tools.startBreakoutGroups(groups, minutes, task.trim() || null, words));
         }}
       />
+      <Modal
+        open={modal === "deleteFile" && fileToDelete != null}
+        onClose={() => setModal(null)}
+        title="حذف فایل از کلاس"
+        footer={
+          <>
+            <button type="button" className="btn ghost" onClick={() => setModal(null)}>
+              انصراف
+            </button>
+            <button
+              type="button"
+              className="btn bad"
+              onClick={() => {
+                setModal(null);
+                if (fileToDelete) void deleteFile(fileToDelete);
+              }}
+            >
+              حذف
+            </button>
+          </>
+        }
+      >
+        <p className="sm">
+          «<span className={/[A-Za-z]/.test(fileToDelete?.title ?? "") ? "lat" : undefined}>{fileToDelete?.title}</span>» از فایل‌های کلاس حذف می‌شود و اگر در حال پخش یا نمایش باشد، برای همه متوقف می‌شود.
+        </p>
+      </Modal>
       <Modal
         open={modal === "leave"}
         onClose={() => setModal(null)}

@@ -122,6 +122,8 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env) : Co
 
     [HttpPost("upload")]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
+    [RequestSizeLimit(LibraryFileStore.MaxUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = LibraryFileStore.MaxUploadBytes)]
     public async Task<IActionResult> UploadFile([FromForm] UploadLibraryFileRequest request, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -131,13 +133,13 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env) : Co
         return BadRequest(new { isSuccess = false, error = "Title is required." });
         if (request.File is null || request.File.Length <= 0)
             return BadRequest(new { isSuccess = false, error = "File is required." });
-    if (!TryResolveMediaType(request.MediaType, request.File.FileName, request.File.ContentType, out var mediaType))
+    if (!LibraryFileStore.TryResolveMediaType(request.MediaType, request.File.FileName, request.File.ContentType, out var mediaType))
         return BadRequest(new { isSuccess = false, error = "Media type is invalid." });
 
         var mimeType = string.IsNullOrWhiteSpace(request.File.ContentType)
             ? "application/octet-stream"
             : request.File.ContentType;
-        var filePath = await SaveLibraryFileAsync(request.File, ct);
+        var filePath = await LibraryFileStore.SaveAsync(env, request.File, ct);
 
         return (await mediator.Send(new UploadLibraryItemCommand(
         title, request.Description?.Trim(), mediaType, filePath, mimeType, userId.Value), ct))
@@ -148,70 +150,6 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env) : Co
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
         => (await mediator.Send(new DeleteLibraryItemCommand(id, User.GetUserId()), ct)).ToActionResult();
-
-    private async Task<string> SaveLibraryFileAsync(IFormFile file, CancellationToken ct)
-    {
-        var uploadsRoot = Path.Combine(
-            env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"),
-            "uploads",
-            "library");
-        Directory.CreateDirectory(uploadsRoot);
-
-        var originalName = Path.GetFileName(file.FileName);
-        if (string.IsNullOrWhiteSpace(originalName))
-            originalName = "upload.bin";
-
-        foreach (var c in Path.GetInvalidFileNameChars())
-            originalName = originalName.Replace(c, '_');
-
-        var storedName = $"{Guid.NewGuid():N}_{originalName}";
-        var fullPath = Path.Combine(uploadsRoot, storedName);
-
-        await using var stream = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        await file.CopyToAsync(stream, ct);
-
-        return $"/uploads/library/{storedName}";
-    }
-
-private static bool TryResolveMediaType(
-    string? rawMediaType,
-    string? fileName,
-    string? mimeType,
-    out MediaType mediaType)
-{
-    if (!string.IsNullOrWhiteSpace(rawMediaType))
-    {
-        var normalized = rawMediaType.Trim();
-        if (normalized.Equals("other", StringComparison.OrdinalIgnoreCase))
-        {
-            mediaType = MediaType.Document;
-            return true;
-        }
-
-        if (Enum.TryParse<MediaType>(normalized, ignoreCase: true, out mediaType))
-            return true;
-    }
-
-    var probe = $"{mimeType ?? ""} {fileName ?? ""}".ToLowerInvariant();
-    if (probe.Contains("pdf"))
-    {
-        mediaType = MediaType.Pdf;
-        return true;
-    }
-    if (probe.Contains("audio") || probe.EndsWith(".mp3") || probe.EndsWith(".wav") || probe.EndsWith(".m4a") || probe.EndsWith(".ogg"))
-    {
-        mediaType = MediaType.Audio;
-        return true;
-    }
-    if (probe.Contains("video") || probe.EndsWith(".mp4") || probe.EndsWith(".webm") || probe.EndsWith(".mov") || probe.EndsWith(".mkv"))
-    {
-        mediaType = MediaType.Video;
-        return true;
-    }
-
-    mediaType = MediaType.Document;
-    return true;
-}
 }
 
 public record UploadLibraryRequest(

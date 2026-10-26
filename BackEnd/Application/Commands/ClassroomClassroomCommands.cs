@@ -77,3 +77,15 @@ public record CancelOccurrenceCommand(int CurrentUserId, int OccurrenceId) : IRe
 
 public record SetLibraryVisibilityCommand(int CurrentUserId, int LibraryItemId, bool IsPublic, string? Level)
     : IRequest<ServiceResult<LibraryAdminItemDto>>;
+
+/// <summary>Anyone in the live room adds a file (already saved to disk) to the class files.</summary>
+public record AddSessionFileCommand(
+    int SessionId,
+    int CurrentUserId,
+    string Title,
+    LanguageInstitute.Domain.Enums.MediaType MediaType,
+    string FilePath,
+    string MimeType) : IRequest<ServiceResult<SessionFileDto>>;
+
+/// <summary>Teacher removes a file from the class files.</summary>
+public record RemoveSessionFileCommand(int SessionId, int CurrentUserId, int LibraryItemId) : IRequest<ServiceResult<object>>;

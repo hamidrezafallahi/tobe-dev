@@ -64,6 +64,69 @@ public class LiveSessionExtrasController(
         return result.ToActionResult();
     }
 
+    /// <summary>Files panel of the live room: the class files.</summary>
+    [HttpGet("files")]
+    public async Task<IActionResult> Files(int sessionId, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new GetSessionFilesQuery(sessionId, userId.Value), ct)).ToActionResult();
+    }
+
+    /// <summary>Anyone in the room uploads a file for the class; everyone's Files panel refreshes.</summary>
+    [HttpPost("files")]
+    [RequestSizeLimit(LibraryFileStore.MaxUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = LibraryFileStore.MaxUploadBytes)]
+    public async Task<IActionResult> UploadFile(
+        int sessionId,
+        [FromForm] UploadLibraryFileRequest request,
+        [FromServices] IWebHostEnvironment env,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        if (request.File is null || request.File.Length <= 0)
+            return BadRequest(new { isSuccess = false, error = "File is required." });
+
+        var title = request.Title?.Trim();
+        if (string.IsNullOrWhiteSpace(title))
+            title = Path.GetFileNameWithoutExtension(request.File.FileName);
+        if (string.IsNullOrWhiteSpace(title))
+            title = "File";
+        LibraryFileStore.TryResolveMediaType(request.MediaType, request.File.FileName, request.File.ContentType, out var mediaType);
+        var mimeType = string.IsNullOrWhiteSpace(request.File.ContentType) ? "application/octet-stream" : request.File.ContentType;
+
+        var filePath = await LibraryFileStore.SaveAsync(env, request.File, ct);
+        var result = await mediator.Send(new AddSessionFileCommand(
+            sessionId, userId.Value, title[..Math.Min(title.Length, 200)], mediaType, filePath, mimeType), ct);
+        if (!result.IsSuccess)
+            LibraryFileStore.TryDelete(env, filePath);
+        else if (await RoomCodeAsync(sessionId, ct) is { } roomCode)
+            await ClassroomHub.BroadcastFilesChangedAsync(hub, roomCode);
+        return result.ToActionResult();
+    }
+
+    /// <summary>Teacher removes a file from the class; it stops if it was playing or shown.</summary>
+    [HttpDelete("files/{libraryItemId:int}")]
+    public async Task<IActionResult> RemoveFile(int sessionId, int libraryItemId, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        var result = await mediator.Send(new RemoveSessionFileCommand(sessionId, userId.Value, libraryItemId), ct);
+        if (result.IsSuccess && await RoomCodeAsync(sessionId, ct) is { } roomCode)
+        {
+            await ClassroomHub.StopRemovedFileAsync(hub, roomCode, sessionId, libraryItemId);
+            await ClassroomHub.BroadcastFilesChangedAsync(hub, roomCode);
+        }
+        return result.ToActionResult();
+    }
+
+    private Task<string?> RoomCodeAsync(int sessionId, CancellationToken ct) =>
+        db.LiveSessions.AsNoTracking()
+            .Where(s => s.Id == sessionId)
+            .Select(s => s.RoomCode)
+            .FirstOrDefaultAsync(ct);
+
     [HttpGet("vocabulary")]
     public async Task<IActionResult> Vocabulary(int sessionId, CancellationToken ct)
     {

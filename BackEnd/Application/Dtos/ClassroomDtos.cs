@@ -252,3 +252,13 @@ public record GrammarPracticeDto(int Id, int SortOrder, string Prompt, List<stri
 public record GrammarNeighborDto(string Slug, string Title, string Level);
 
 public record GrammarPracticeInput(string Prompt, IReadOnlyList<string> Options, int CorrectIndex, string? Explanation);
+
+/// <summary>A file in the live room's Files panel (a library item linked to the class).</summary>
+public record SessionFileDto(
+    int Id,
+    string Title,
+    string MediaType,
+    string MimeType,
+    int UploadedByUserId,
+    string UploadedByName,
+    DateTime CreatedAt);

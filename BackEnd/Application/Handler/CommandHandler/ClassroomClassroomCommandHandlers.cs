@@ -10,6 +10,63 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Application.Features.Classroom;
 
+public class AddSessionFileCommandHandler(IUnitOfWork db)
+    : IRequestHandler<AddSessionFileCommand, ServiceResult<SessionFileDto>>
+{
+    public async Task<ServiceResult<SessionFileDto>> Handle(AddSessionFileCommand request, CancellationToken cancellationToken)
+    {
+        var session = await ClassroomAccess.LoadSessionAsync(db, request.SessionId, cancellationToken);
+        if (session is null)
+            return ServiceResult<SessionFileDto>.NotFound("Session not found.");
+        if (session.Status != LiveSessionStatus.Open)
+            return ServiceResult<SessionFileDto>.Conflict("Session is closed.");
+        var access = await ClassroomAccess.ForSessionAsync(db, session, request.CurrentUserId, cancellationToken);
+        if (access is null)
+            return ServiceResult<SessionFileDto>.Forbidden("You are not part of this class.");
+
+        LibraryItem item;
+        try
+        {
+            item = LibraryItem.Create(request.Title, request.MediaType, request.FilePath, request.MimeType, request.CurrentUserId);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<SessionFileDto>.Failed(ex.Message);
+        }
+        db.LibraryItems.Add(item);
+        await db.SaveChangesAsync(cancellationToken);
+        db.ClassMaterials.Add(ClassMaterial.Create(session.ClassId, item.Id, request.CurrentUserId));
+        await db.SaveChangesAsync(cancellationToken);
+
+        return ServiceResult<SessionFileDto>.Ok(new SessionFileDto(
+            item.Id, item.Title, item.MediaType.ToString(), item.MimeType, item.UploadedByUserId, access.User.FullName, item.CreatedAt));
+    }
+}
+
+public class RemoveSessionFileCommandHandler(IUnitOfWork db)
+    : IRequestHandler<RemoveSessionFileCommand, ServiceResult<object>>
+{
+    public async Task<ServiceResult<object>> Handle(RemoveSessionFileCommand request, CancellationToken cancellationToken)
+    {
+        var session = await ClassroomAccess.LoadSessionAsync(db, request.SessionId, cancellationToken);
+        if (session is null)
+            return ServiceResult<object>.NotFound("Session not found.");
+        var access = await ClassroomAccess.ForSessionAsync(db, session, request.CurrentUserId, cancellationToken);
+        if (access is null || !(access.IsTeacher || RoleNames.HasDirectorAccess(access.User.Role.Name)))
+            return ServiceResult<object>.Forbidden("Only the teacher can remove class files.");
+
+        var links = await db.ClassMaterials
+            .Where(m => m.ClassId == session.ClassId && m.LibraryItemId == request.LibraryItemId)
+            .ToListAsync(cancellationToken);
+        if (links.Count == 0)
+            return ServiceResult<object>.NotFound("File not found in this class.");
+        foreach (var link in links)
+            link.Delete(request.CurrentUserId);
+        await db.SaveChangesAsync(cancellationToken);
+        return ServiceResult<object>.Ok(new { removed = request.LibraryItemId });
+    }
+}
+
 public class SetSessionAgendaCommandHandler(IUnitOfWork db)
     : IRequestHandler<SetSessionAgendaCommand, ServiceResult<SessionAgendaDto>>
 {

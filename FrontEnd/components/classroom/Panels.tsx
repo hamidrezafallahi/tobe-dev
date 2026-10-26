@@ -493,81 +493,160 @@ export function WordsTab({
 }
 
 /* ─── Files ────────────────────────────────────────────────────────── */
+export type SessionFile = LibraryItem & { uploadedByName?: string };
+
+/** Upload limit of the API (nginx and Kestrel both stop at 100 MB). */
+export const MAX_SESSION_FILE_BYTES = 100 * 1024 * 1024;
+
+export function toSessionFiles(raw: unknown): SessionFile[] {
+  return Array.isArray(raw)
+    ? raw.map((r) => {
+        const row = r as Record<string, unknown>;
+        const name = row.uploadedByName ?? row.UploadedByName;
+        return { ...mapLibraryItem(row), uploadedByName: typeof name === "string" ? name : undefined };
+      })
+    : [];
+}
+
+const isPlayable = (item: LibraryItem) => item.mediaType === "audio" || item.mediaType === "video";
+
+/**
+ * Class files. Anyone uploads and plays a file for themselves; the teacher also plays it for everyone
+ * (synced, teacher-controlled), hands it to everyone to play on their own, or removes it.
+ */
 export function FilesTab({
   items,
   canModerate,
   activeId,
+  activeSynced,
+  personal,
   onPlayForAll,
-  onShow,
+  onGiveToAll,
+  onPlayForMe,
   onStop,
+  onDelete,
   onUpload,
   uploading,
 }: {
-  items: LibraryItem[];
+  items: SessionFile[];
   canModerate: boolean;
+  /** File currently on everyone's stage. */
   activeId?: string | null;
+  /** True when that file is the teacher-controlled synced playback. */
+  activeSynced: boolean;
+  /** Player for a file this person plays only for themselves. */
+  personal?: React.ReactNode;
   onPlayForAll: (item: LibraryItem) => void;
-  onShow: (item: LibraryItem) => void;
+  onGiveToAll: (item: LibraryItem) => void;
+  onPlayForMe: (item: LibraryItem) => void;
   onStop: () => void;
+  onDelete: (item: SessionFile) => void;
   onUpload: (file: File) => void;
   uploading: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const icon = (t: LibraryItem["mediaType"]) => (t === "audio" ? "audio" : t === "video" ? "play" : t === "pdf" ? "file" : "note");
+  const kind = (t: LibraryItem["mediaType"]) => (t === "audio" ? "شنیداری" : t === "video" ? "ویدیو" : t === "pdf" ? "PDF" : "فایل");
   return (
     <>
       <div className="rp-b">
-        {items.length === 0 ? <p className="sm mut">فایلی برای این کلاس نیست.</p> : null}
-        {items.map((item) => (
-          <div key={item.id} className="card s row gap-m" style={activeId === item.id ? { borderColor: "var(--teal)" } : undefined}>
-            <span className="ico">
-              <Icon name={icon(item.mediaType)} />
-            </span>
-            <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
-              <b className={cx("sm", isLatin(item.title) && "lat ltr")} style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {item.title}
-              </b>
-              <span className="xs mut">{item.mediaType === "audio" ? "شنیداری" : item.mediaType === "video" ? "ویدیو" : item.mediaType === "pdf" ? "PDF" : "فایل"}</span>
-            </span>
-            {canModerate && activeId === item.id ? (
-              <button type="button" className="btn bad-o xs" onClick={onStop}>
-                توقف
-              </button>
-            ) : canModerate && (item.mediaType === "audio" || item.mediaType === "video") ? (
-              <button type="button" className="btn pri xs" onClick={() => onPlayForAll(item)}>
-                پخش برای همه
-              </button>
-            ) : canModerate ? (
-              <button type="button" className="btn sec xs" onClick={() => onShow(item)}>
-                نمایش
-              </button>
-            ) : (
-              <a className="btn ghost xs ic" href={libraryDownloadUrl(item.id)} target="_blank" rel="noopener noreferrer" aria-label="باز کردن">
-                <Icon name="ext" size="s" />
-              </a>
-            )}
-          </div>
-        ))}
+        {personal}
+        {items.length === 0 ? <p className="sm mut">هنوز فایلی برای این کلاس نیست. هر کس می‌تواند فایل بفرستد.</p> : null}
+        {items.map((item) => {
+          const active = activeId === item.id;
+          return (
+            <div key={item.id} className="card s col gap-s" style={active ? { borderColor: "var(--teal)" } : undefined}>
+              <div className="row gap-m">
+                <span className="ico">
+                  <Icon name={icon(item.mediaType)} />
+                </span>
+                <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                  <b className={cx("sm", isLatin(item.title) && "lat ltr")} style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {item.title}
+                  </b>
+                  <span className="xs mut">
+                    {kind(item.mediaType)}
+                    {item.uploadedByName ? ` · ${item.uploadedByName}` : ""}
+                  </span>
+                </span>
+                {canModerate ? (
+                  <button type="button" className="btn ghost xs ic" onClick={() => onDelete(item)} aria-label={`حذف ${item.title}`}>
+                    <Icon name="trash" size="s" />
+                  </button>
+                ) : null}
+              </div>
+              {active ? (
+                <div className="row gap-s">
+                  <span className="xs grow" style={{ color: "var(--teal-7)" }}>
+                    {activeSynced ? "برای همه پخش می‌شود" : isPlayable(item) ? "در اختیار همه است" : "برای همه نمایش داده می‌شود"}
+                  </span>
+                  {canModerate ? (
+                    <button type="button" className="btn bad-o xs" onClick={onStop}>
+                      {activeSynced ? "توقف برای همه" : "پایان"}
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="row wrap-r gap-xs">
+                  {isPlayable(item) ? (
+                    <>
+                      <button type="button" className="btn sec xs" onClick={() => onPlayForMe(item)}>
+                        <Icon name="headset" size="s" />
+                        پخش برای خودم
+                      </button>
+                      {canModerate ? (
+                        <>
+                          <button type="button" className="btn pri xs" onClick={() => onPlayForAll(item)}>
+                            <Icon name="play" size="s" />
+                            پخش برای همه
+                          </button>
+                          <button type="button" className="btn soft xs" onClick={() => onGiveToAll(item)}>
+                            <Icon name="users" size="s" />
+                            در اختیار همه
+                          </button>
+                        </>
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      <a className="btn sec xs" href={libraryDownloadUrl(item.id)} target="_blank" rel="noopener noreferrer">
+                        <Icon name="ext" size="s" />
+                        باز کردن
+                      </a>
+                      {canModerate ? (
+                        <button type="button" className="btn pri xs" onClick={() => onGiveToAll(item)}>
+                          <Icon name="monitor" size="s" />
+                          نمایش برای همه
+                        </button>
+                      ) : null}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
-      {canModerate ? (
-        <div className="rp-f">
-          <input
-            ref={inputRef}
-            type="file"
-            hidden
-            accept=".pdf,.mp3,.m4a,.wav,.ogg,.mp4,.webm,.doc,.docx,.ppt,.pptx,audio/*,video/*,application/pdf"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) onUpload(f);
-              e.target.value = "";
-            }}
-          />
-          <button type="button" className="btn sec block" onClick={() => inputRef.current?.click()} disabled={uploading}>
-            <Icon name="upload" size="s" />
-            {uploading ? "در حال بارگذاری…" : "آپلود فایل برای این کلاس"}
-          </button>
-        </div>
-      ) : null}
+      <div className="rp-f col gap-xs" style={{ alignItems: "stretch" }}>
+        <input
+          ref={inputRef}
+          type="file"
+          hidden
+          accept="audio/*,video/*,application/pdf,.pdf,.mp3,.m4a,.wav,.ogg,.opus,.aac,.flac,.wma,.mp4,.m4v,.webm,.mov,.mkv,.avi,.wmv,.3gp,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) onUpload(f);
+            e.target.value = "";
+          }}
+        />
+        <button type="button" className="btn sec block" onClick={() => inputRef.current?.click()} disabled={uploading}>
+          <Icon name="upload" size="s" />
+          {uploading ? "در حال بارگذاری…" : "ارسال فایل برای کلاس"}
+        </button>
+        <span className="xs mut" style={{ textAlign: "center" }}>
+          صوت، ویدیو، PDF یا سند · تا {fa(100)} مگابایت
+        </span>
+      </div>
     </>
   );
 }

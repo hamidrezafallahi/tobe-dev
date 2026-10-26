@@ -37,6 +37,25 @@ public partial class ClassroomHub
             hub.Clients.Group(GroupName(roomCode)).SendAsync("SessionEnded", new { sessionId }),
             hub.Clients.Group(WaitingGroupName(roomCode)).SendAsync("SessionEnded", new { sessionId }));
 
+    /// <summary>The class files changed (REST upload or removal): everyone reloads the Files panel.</summary>
+    public static Task BroadcastFilesChangedAsync(IHubContext<ClassroomHub> hub, string roomCode)
+        => hub.Clients.Group(GroupName(roomCode)).SendAsync("ClassFilesChanged");
+
+    /// <summary>A removed file must not keep playing or showing for the room.</summary>
+    public static async Task StopRemovedFileAsync(IHubContext<ClassroomHub> hub, string roomCode, int sessionId, int libraryItemId)
+    {
+        if (ClassroomMediaShares.TryGetValue(roomCode, out var media) && media.ItemId == libraryItemId)
+        {
+            ClassroomMediaShares.TryRemove(roomCode, out _);
+            await hub.Clients.Group(GroupName(roomCode)).SendAsync("ClassroomMediaStopped");
+        }
+        if (SharedLibraries.TryGetValue(roomCode, out var shared) && shared.ItemId == libraryItemId)
+        {
+            shared.Clear();
+            await hub.Clients.Group(GroupName(roomCode)).SendAsync("LibraryShareCleared", new { sessionId });
+        }
+    }
+
     // ─── Classroom signals ─────────────────────────────────────────────────
 
     /// <summary>"Got it", "Repeat", "Slower", "Question", "Bravo" — one signal per person every 2 seconds.</summary>
