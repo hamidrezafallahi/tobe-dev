@@ -18,9 +18,9 @@ export async function refreshSite(...tags: SiteTag[]) {
 }
 
 /**
- * Full page load after the live theme changed. router.refresh() is not enough on panel pages: their first render
- * falls back to the client (the session only exists there), and React then keeps the server-rendered
- * <style id="site-theme"> next to its own copy without ever updating it, so the old colours would linger.
+ * Full page load after the live theme changed. router.refresh() is not enough: right after the revalidation it
+ * still gets the page as rendered before the change (on `next start` it kept showing the previously active
+ * theme), while a full page load gets the new colours.
  */
 export function reloadWithTheme(href?: string) {
   if (href) window.location.assign(href);

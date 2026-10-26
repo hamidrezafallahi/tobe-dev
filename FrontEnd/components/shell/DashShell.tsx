@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import LangSwitch from "@components/shell/LangSwitch";
 import NotificationsMenu from "@components/shell/NotificationsMenu";
 import SearchMenu from "@components/shell/SearchMenu";
-import { Av, Icon, Logo, cx, type IconName } from "@components/ui/kit";
+import { Av, Icon, LoadingCards, Logo, Skeleton, cx, type IconName } from "@components/ui/kit";
 import { Sheet } from "@components/ui/overlay";
 import { fa, ROLE_FA } from "@lib/fa";
 import { useApi } from "@lib/useApi";
@@ -156,7 +156,21 @@ function isActive(pathname: string, href: string, all: string[]) {
   return !all.some((h) => h !== href && h.startsWith(`${href}/`) && (pathname === h || pathname.startsWith(`${h}/`)));
 }
 
-function useBadges(role: ShellRole) {
+/** Grey rows in place of the nav while the role is unknown, sized like the real items so nothing jumps. */
+function NavSkeleton() {
+  return (
+    <div aria-hidden="true" style={{ pointerEvents: "none" }}>
+      {[70, 55, 62, 48, 66, 52].map((w, i) => (
+        <div key={i} className="s-i">
+          <Skeleton h={20} w={20} style={{ flex: "none", borderRadius: 6 }} />
+          <div className="skel lx" style={{ height: 12, width: `${w}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function useBadges(role: ShellRole | null) {
   const isStudent = role === "student";
   const isStaff = role === "staff" || role === "director";
   const inbox = useApi<HomeworkInbox>(isStudent ? "Assignments/inbox" : null, { id: "shell-inbox" });
@@ -172,6 +186,17 @@ function useBadges(role: ShellRole) {
     reviews: reviews.data?.length ?? 0,
     contacts: contacts.data?.unreviewedCount ?? 0,
   };
+}
+
+/**
+ * Holds dashboard pages back until the saved session is restored, because they pick endpoints and access notes
+ * from the role in their first render. Until then (on the server and while hydrating too) the neutral shell stands
+ * in, and for signed-out visitors it redirects to the login page.
+ */
+export function DashGate({ children }: { children: ReactNode }) {
+  const ready = useAuthReady();
+  const signedIn = useAppSelector((s) => s.auth.isAuthenticated);
+  return ready && signedIn ? <>{children}</> : <DashShell title="">{null}</DashShell>;
 }
 
 export default function DashShell({
@@ -190,7 +215,9 @@ export default function DashShell({
   const dispatch = useAppDispatch();
   const ready = useAuthReady();
   const { user, role: rawRole, isAuthenticated } = useAppSelector((s) => s.auth);
-  const role = shellRole(rawRole);
+  // Null until the saved session is restored (always on the server and while hydrating): the shell stays neutral
+  // instead of guessing, since a guess shows staff the student panel and fires the wrong role's badge queries.
+  const role = ready && isAuthenticated ? shellRole(rawRole) : null;
   const [more, setMore] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const badges = useBadges(role);
@@ -210,7 +237,7 @@ export default function DashShell({
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  const groups = useMemo(() => navFor(role, badges), [role, badges]);
+  const groups = useMemo(() => (role ? navFor(role, badges) : []), [role, badges]);
   const allHrefs = useMemo(() => groups.flatMap((g) => g.items.map((i) => i.href)), [groups]);
   const name = user?.fullName || ROLE_FA[rawRole ?? ""] || "کاربر";
 
@@ -238,16 +265,20 @@ export default function DashShell({
       </a>
       <aside className="side">
         <div className="s-brand">
-          <Logo sub={CTX[role]} />
+          <Logo sub={role ? CTX[role] : undefined} />
         </div>
         <nav aria-label="ناوبری داشبورد">
-          {groups.map((g, gi) => (
-            <div key={g.title ?? gi}>
-              {g.title ? <div className="s-g">{g.title}</div> : null}
-              {gi ? <div className="s-gsep" aria-hidden="true" /> : null}
-              {g.items.map(link)}
-            </div>
-          ))}
+          {role ? (
+            groups.map((g, gi) => (
+              <div key={g.title ?? gi}>
+                {g.title ? <div className="s-g">{g.title}</div> : null}
+                {gi ? <div className="s-gsep" aria-hidden="true" /> : null}
+                {g.items.map(link)}
+              </div>
+            ))
+          ) : (
+            <NavSkeleton />
+          )}
         </nav>
         <div className="s-user">
           <Av name={name} />
@@ -298,18 +329,25 @@ export default function DashShell({
         </header>
         <div className="dbody">
           <main className="inner" id="main">
-            {children}
+            {role ? children : <LoadingCards n={3} />}
           </main>
         </div>
       </div>
 
       <nav className="tabbar" aria-label="ناوبری پایین">
-        {TABS[role].map(([href, label, icon]) => (
-          <Link key={href} href={href} className={isActive(pathname, href, allHrefs) ? "on" : ""}>
-            <Icon name={icon} />
-            {label}
-          </Link>
-        ))}
+        {role
+          ? TABS[role].map(([href, label, icon]) => (
+              <Link key={href} href={href} className={isActive(pathname, href, allHrefs) ? "on" : ""}>
+                <Icon name={icon} />
+                {label}
+              </Link>
+            ))
+          : [0, 1, 2, 3].map((i) => (
+              <div key={i} className="col gap-xs" style={{ alignItems: "center", paddingTop: 9 }} aria-hidden="true">
+                <Skeleton h={23} w={23} style={{ borderRadius: 7 }} />
+                <Skeleton h={9} w={32} />
+              </div>
+            ))}
         <button type="button" onClick={() => setMore(true)}>
           <Icon name="menu" />
           بیشتر

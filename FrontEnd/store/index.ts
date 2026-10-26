@@ -68,7 +68,14 @@ export const store = configureStore({
     }).concat(apiService.middleware),
 });
 
-export const persistor = persistStore(store);
+/**
+ * The state the server renders with: nobody is signed in there. ReduxProvider hands it to react-redux as
+ * serverState, so the hydration render matches the server HTML even when the saved session was restored first.
+ */
+export const serverState = store.getState();
+
+// Only the browser has a saved session to restore; on the server the store stays signed out.
+export const persistor = typeof window !== "undefined" ? persistStore(store) : null;
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
