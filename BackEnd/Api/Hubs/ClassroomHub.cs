@@ -182,7 +182,8 @@ public partial class ClassroomHub(
         if (!Connections.TryRemove(Context.ConnectionId, out var conn))
             return;
 
-        await mediator.Send(new LeaveLiveSessionCommand(conn.SessionId, conn.UserId));
+        if (!HasOtherConnection(conn))
+            await mediator.Send(new LeaveLiveSessionCommand(conn.SessionId, conn.UserId));
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupName(conn.RoomCode));
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, WaitingGroupName(conn.RoomCode));
         logger.LogInformation(
@@ -910,7 +911,8 @@ public partial class ClassroomHub(
     {
         if (Connections.TryRemove(Context.ConnectionId, out var conn))
         {
-            await mediator.Send(new LeaveLiveSessionCommand(conn.SessionId, conn.UserId));
+            if (!HasOtherConnection(conn))
+                await mediator.Send(new LeaveLiveSessionCommand(conn.SessionId, conn.UserId));
             logger.LogInformation(
                 "Classroom disconnect SessionId={SessionId} UserId={UserId} ConnectionId={ConnectionId}",
                 conn.SessionId, conn.UserId, Context.ConnectionId);
@@ -1147,6 +1149,13 @@ public partial class ClassroomHub(
         if (session.TeacherUserId != userId && session.Class?.TeacherUserId != userId)
             throw new HubException("Teacher only.");
     }
+
+    /// <summary>
+    /// A newer connection of the same user (SignalR reconnect, reload, second device) keeps them
+    /// in the session; closing the old one must not mark their participant row as left.
+    /// </summary>
+    private static bool HasOtherConnection(RoomConnection conn) =>
+        Connections.Values.Any(c => c.RoomCode == conn.RoomCode && c.UserId == conn.UserId);
 
     private static void MaybeDropRoomState(string roomCode)
     {

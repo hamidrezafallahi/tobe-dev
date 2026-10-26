@@ -2526,6 +2526,10 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(10);
 
+                    b.Property<string>("PublicJoinToken")
+                        .HasMaxLength(22)
+                        .HasColumnType("character varying(22)");
+
                     b.Property<DateTime?>("RecordingEndedAt")
                         .HasColumnType("timestamp without time zone");
 
@@ -2575,6 +2579,9 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClassId");
 
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("PublicJoinToken")
+                        .IsUnique();
 
                     b.HasIndex("TeacherUserId");
 
@@ -2697,6 +2704,9 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("ViaPublicLink")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 

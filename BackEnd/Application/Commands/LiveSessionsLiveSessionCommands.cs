@@ -19,6 +19,14 @@ public record JoinLiveSessionCommand(int SessionId, int UserId) : IRequest<Servi
 
 public record LeaveLiveSessionCommand(int SessionId, int UserId) : IRequest<ServiceResult<object>>;
 
+/// <summary>Create (or return the existing) public link of an open session. Teacher or director.</summary>
+public record EnablePublicLinkCommand(int SessionId, int ActorUserId) : IRequest<ServiceResult<PublicLinkDto>>;
+
+public record DisablePublicLinkCommand(int SessionId, int ActorUserId) : IRequest<ServiceResult<PublicLinkDto>>;
+
+/// <summary>Visitor opened /join/{token}: give them a pass to the session it points to.</summary>
+public record JoinByPublicLinkCommand(string Token, int UserId) : IRequest<ServiceResult<PublicLinkJoinDto>>;
+
 public record SetParticipantMediaCommand(int SessionId, int TeacherUserId, int UserId, bool HasAudio, bool HasVideo)
     : IRequest<ServiceResult<LiveSessionParticipantDto>>;
 

@@ -20,6 +20,8 @@ public class LiveSessionParticipant : BaseEntity
     public bool IsHandRaised { get; private set; }
     /// <summary>P074 — false while in waiting room; true after teacher admit (or when waiting room off).</summary>
     public bool IsAdmitted { get; private set; }
+    /// <summary>Entered through the session's public link rather than as a class member.</summary>
+    public bool ViaPublicLink { get; private set; }
     /// <summary>Seconds this participant spoke (self-measured from the local mic level and reported by the client).</summary>
     public int TalkSeconds { get; private set; }
 
@@ -56,6 +58,18 @@ public class LiveSessionParticipant : BaseEntity
             JoinedAt = DateTime.UtcNow
         };
         participant.MarkCreated(currentUserId ?? userId);
+        return participant;
+    }
+
+    /// <summary>
+    /// Pass for someone who opened the public link: not in the room yet (LeftAt set), so the
+    /// normal join then takes the rejoin path and applies lock / waiting-room / capacity rules.
+    /// </summary>
+    public static LiveSessionParticipant CreateLinkPass(int liveSessionId, int userId)
+    {
+        var participant = Create(liveSessionId, userId, admitted: false, currentUserId: userId);
+        participant.ViaPublicLink = true;
+        participant.LeftAt = participant.JoinedAt;
         return participant;
     }
 

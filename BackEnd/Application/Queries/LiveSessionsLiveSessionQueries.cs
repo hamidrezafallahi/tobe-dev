@@ -12,3 +12,5 @@ namespace LanguageInstitute.Application.Features.LiveSessions;
 
 public record ListActiveLiveSessionsQuery : IRequest<ServiceResult<List<LiveSessionDto>>>;
 
+/// <summary>Current public link of a session, for its teacher or a director.</summary>
+public record GetPublicLinkQuery(int SessionId, int ActorUserId) : IRequest<ServiceResult<PublicLinkDto>>;

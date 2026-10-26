@@ -22,6 +22,11 @@ public class LiveSession : BaseEntity
     public bool LockJoin { get; private set; }
     /// <summary>P074 — when true, students wait for teacher admit before entering the room.</summary>
     public bool WaitingRoomEnabled { get; private set; }
+    /// <summary>
+    /// Secret of the shareable class link (/join/{token}). Anyone signed in who opens it may enter this
+    /// session under the usual lock / waiting-room rules. Null = no public link.
+    /// </summary>
+    public string? PublicJoinToken { get; private set; }
 
     /// <summary>P081 — recording metadata lifecycle.</summary>
     public RecordingStatus RecordingStatus { get; private set; } = RecordingStatus.None;
@@ -95,6 +100,34 @@ public class LiveSession : BaseEntity
         }
         MarkUpdated(currentUserId);
     }
+
+    /// <summary>Create the public link, or keep the current one so links already shared still work.</summary>
+    public string EnablePublicLink(int? currentUserId = null)
+    {
+        if (Status == LiveSessionStatus.Closed)
+            throw new DomainException("Session is closed.");
+        if (PublicJoinToken is null)
+        {
+            PublicJoinToken = NewPublicToken();
+            MarkUpdated(currentUserId);
+        }
+        return PublicJoinToken;
+    }
+
+    /// <summary>Turn the public link off; links already shared stop working.</summary>
+    public void DisablePublicLink(int? currentUserId = null)
+    {
+        if (PublicJoinToken is null)
+            return;
+        PublicJoinToken = null;
+        MarkUpdated(currentUserId);
+    }
+
+    public const int PublicTokenLength = 22;
+
+    private static string NewPublicToken() =>
+        Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>P081 — mark recording started (metadata Pending; no media capture here).</summary>
     public void StartRecording(int? currentUserId = null)
@@ -192,6 +225,7 @@ public class LiveSession : BaseEntity
 
         Status = LiveSessionStatus.Closed;
         EndedAt = DateTime.UtcNow;
+        PublicJoinToken = null;
         MarkUpdated(currentUserId);
     }
 

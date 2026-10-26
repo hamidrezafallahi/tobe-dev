@@ -165,6 +165,8 @@ public class LiveSessionConfiguration : IEntityTypeConfiguration<LiveSession>
         builder.Property(x => x.RecordingPath).HasMaxLength(500);
         builder.Property(x => x.RecordingFailureReason).HasMaxLength(500);
         builder.Property(x => x.Topic).HasMaxLength(LiveSession.TopicMaxLength);
+        builder.Property(x => x.PublicJoinToken).HasMaxLength(LiveSession.PublicTokenLength);
+        builder.HasIndex(x => x.PublicJoinToken).IsUnique();
         builder.HasOne(x => x.Class).WithMany(c => c.LiveSessions).HasForeignKey(x => x.ClassId)
             .OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(x => x.Teacher).WithMany().HasForeignKey(x => x.TeacherUserId)

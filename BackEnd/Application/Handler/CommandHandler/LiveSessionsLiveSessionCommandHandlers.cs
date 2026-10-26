@@ -159,8 +159,10 @@ public class JoinLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Joi
                  && e.StudentUserId == request.UserId
                  && e.Status == EnrollmentStatus.Active,
             cancellationToken);
+        var hasLinkPass = session.PublicJoinToken is not null
+            && session.Participants.Any(p => p.UserId == request.UserId && p.ViaPublicLink);
 
-        if (!CanJoinAv(user, session, enrolled))
+        if (!CanJoinAv(user, session, enrolled || hasLinkPass))
             return ServiceResult<LiveSessionParticipantDto>.Forbidden(
                 "Only the class teacher, an enrolled student, or the director can join this session.");
 
@@ -215,7 +217,7 @@ public class JoinLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Joi
 
     /// <summary>
     /// Staff never joins AV (R06). Teacher of this class, the session opener, an actively enrolled
-    /// student, or Director/Developer may join.
+    /// student (or a holder of a public-link pass), or Director/Developer may join.
     /// </summary>
     internal static bool CanJoinAv(User user, LiveSession session, bool enrolled)
     {
@@ -237,6 +239,97 @@ public class JoinLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Joi
 
     private static LiveSessionParticipantDto MapParticipant(LiveSessionParticipant p, string fullName) => new(
         p.Id, p.LiveSessionId, p.UserId, fullName, p.HasAudio, p.HasVideo, p.JoinedAt, p.LeftAt, p.IsAdmitted);
+}
+
+public class EnablePublicLinkCommandHandler(IUnitOfWork db)
+    : IRequestHandler<EnablePublicLinkCommand, ServiceResult<PublicLinkDto>>
+{
+    public async Task<ServiceResult<PublicLinkDto>> Handle(EnablePublicLinkCommand request, CancellationToken cancellationToken)
+    {
+        var session = await db.LiveSessions
+            .Include(s => s.Class)
+            .FirstOrDefaultAsync(s => s.Id == request.SessionId, cancellationToken);
+        if (session is null)
+            return ServiceResult<PublicLinkDto>.NotFound("Session not found.");
+        if (!await PublicLinkAccess.CanManageAsync(db, session, request.ActorUserId, cancellationToken))
+            return ServiceResult<PublicLinkDto>.Forbidden("Only the session teacher can share a public link.");
+
+        try
+        {
+            session.EnablePublicLink(request.ActorUserId);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<PublicLinkDto>.Conflict(ex.Message);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return ServiceResult<PublicLinkDto>.Ok(new PublicLinkDto(session.Id, session.PublicJoinToken));
+    }
+}
+
+public class DisablePublicLinkCommandHandler(IUnitOfWork db)
+    : IRequestHandler<DisablePublicLinkCommand, ServiceResult<PublicLinkDto>>
+{
+    public async Task<ServiceResult<PublicLinkDto>> Handle(DisablePublicLinkCommand request, CancellationToken cancellationToken)
+    {
+        var session = await db.LiveSessions
+            .Include(s => s.Class)
+            .FirstOrDefaultAsync(s => s.Id == request.SessionId, cancellationToken);
+        if (session is null)
+            return ServiceResult<PublicLinkDto>.NotFound("Session not found.");
+        if (!await PublicLinkAccess.CanManageAsync(db, session, request.ActorUserId, cancellationToken))
+            return ServiceResult<PublicLinkDto>.Forbidden("Only the session teacher can turn the public link off.");
+
+        session.DisablePublicLink(request.ActorUserId);
+        await db.SaveChangesAsync(cancellationToken);
+        return ServiceResult<PublicLinkDto>.Ok(new PublicLinkDto(session.Id, null));
+    }
+}
+
+public class JoinByPublicLinkCommandHandler(IUnitOfWork db)
+    : IRequestHandler<JoinByPublicLinkCommand, ServiceResult<PublicLinkJoinDto>>
+{
+    public async Task<ServiceResult<PublicLinkJoinDto>> Handle(JoinByPublicLinkCommand request, CancellationToken cancellationToken)
+    {
+        var token = request.Token?.Trim() ?? string.Empty;
+        if (token.Length != LiveSession.PublicTokenLength)
+            return ServiceResult<PublicLinkJoinDto>.NotFound("This class link is not valid.");
+
+        var session = await db.LiveSessions
+            .Include(s => s.Participants)
+            .FirstOrDefaultAsync(s => s.PublicJoinToken == token, cancellationToken);
+        if (session is null || session.Status != LiveSessionStatus.Open)
+            return ServiceResult<PublicLinkJoinDto>.NotFound("This class link has expired or was turned off.");
+
+        var user = await db.Users.Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == request.UserId, cancellationToken);
+        if (user is null)
+            return ServiceResult<PublicLinkJoinDto>.NotFound("User not found.");
+        if ((user.Role?.Name ?? string.Empty).Equals(RoleNames.Staff, StringComparison.OrdinalIgnoreCase))
+            return ServiceResult<PublicLinkJoinDto>.Forbidden("Staff accounts cannot join live classes.");
+
+        // Members (and anyone already in the room) need no pass; the normal join rules apply to them.
+        if (!session.Participants.Any(p => p.UserId == request.UserId))
+        {
+            db.LiveSessionParticipants.Add(LiveSessionParticipant.CreateLinkPass(session.Id, request.UserId));
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return ServiceResult<PublicLinkJoinDto>.Ok(new PublicLinkJoinDto(session.Id));
+    }
+}
+
+internal static class PublicLinkAccess
+{
+    /// <summary>Session or class teacher, or Director/Developer.</summary>
+    public static async Task<bool> CanManageAsync(IUnitOfWork db, LiveSession session, int userId, CancellationToken ct)
+    {
+        if (session.TeacherUserId == userId || session.Class?.TeacherUserId == userId)
+            return true;
+        var user = await db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == userId, ct);
+        return RoleNames.HasDirectorAccess(user?.Role?.Name);
+    }
 }
 
 public class LeaveLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<LeaveLiveSessionCommand, ServiceResult<object>>

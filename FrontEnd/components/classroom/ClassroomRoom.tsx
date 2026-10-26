@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Board from "@components/classroom/Board";
 import { ChatTab, FilesTab, PeopleTab, REACTION_FA, SidePanel, WordsTab, toLibraryItems, type PanelKind, type PersonRow } from "@components/classroom/Panels";
 import PreJoin, { type PreJoinReady } from "@components/classroom/PreJoin";
+import { PublicLinkModal } from "@components/classroom/PublicLink";
 import Stage, { type StageLayout } from "@components/classroom/Stage";
 import SyncedMedia from "@components/classroom/SyncedMedia";
 import Tile, { type TileModel } from "@components/classroom/Tile";
@@ -47,7 +48,7 @@ import { useAppSelector } from "@store/index";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
 type NetQuality = "good" | "fair" | "poor" | null;
-type ModalKind = null | "agenda" | "poll" | "timer" | "word" | "breakout" | "leave";
+type ModalKind = null | "agenda" | "poll" | "timer" | "word" | "breakout" | "leave" | "link";
 
 const OUTPUT_MODES: AudioOutputMode[] = ["headset", "smallSpeaker", "largeSpeaker", "muted"];
 const OUTPUT_FA: Record<AudioOutputMode, string> = {
@@ -700,7 +701,14 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
 
   /* ── Notices on top of the stage ──────────────────────────────────── */
   const notices: Array<{ id: string; tone: "bad" | "warn" | "info"; text: string; action?: ReactNode }> = [];
-  if (hub.errorMessage) notices.push({ id: "hub", tone: "bad", text: hub.errorMessage });
+  const reconnectBtn = (
+    <button type="button" className="lnk xs" onClick={hub.reconnect}>
+      اتصال دوباره
+    </button>
+  );
+  if (hub.errorMessage) notices.push({ id: "hub", tone: "bad", text: hub.errorMessage, action: reconnectBtn });
+  else if (hub.status === "disconnected")
+    notices.push({ id: "hub", tone: "bad", text: "اتصال به کلاس قطع شد؛ خودکار دوباره وصل می‌شویم.", action: reconnectBtn });
   if (webrtc.mediaError)
     notices.push({
       id: "media",
@@ -1001,6 +1009,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     more.push({ icon: "micOff", text: "بی‌صدا کردن همه", onClick: () => act(hub.muteAll(), "میکروفون همه بسته شد") });
     more.push({ icon: "door", text: rs?.waitingRoomEnabled ? "اتاق انتظار روشن" : "اتاق انتظار", onClick: () => act(hub.setWaitingRoom(!rs?.waitingRoomEnabled)), active: Boolean(rs?.waitingRoomEnabled) });
     more.push({ icon: rs?.lockJoin ? "lock" : "unlock", text: rs?.lockJoin ? "ورود قفل است" : "قفل ورود", onClick: () => act(rs?.lockJoin ? hub.unlockJoin() : hub.setLockJoin(true)), active: Boolean(rs?.lockJoin) });
+    more.push({ icon: "link", text: "لینک عمومی کلاس", onClick: () => setModal("link") });
   }
   const runMore = (fn: () => void) => () => {
     setMoreOpen(false);
@@ -1219,6 +1228,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       <AgendaEditor open={modal === "agenda"} agenda={agenda} onClose={() => setModal(null)} onSave={(topic, steps) => void saveAgenda(topic, steps)} saving={agendaSaving} />
       <PollCreator open={modal === "poll"} onClose={() => setModal(null)} onStart={(q, options, anonymous) => { setModal(null); act(tools.startPoll(q, options, anonymous)); }} />
       <TimerPicker open={modal === "timer"} onClose={() => setModal(null)} onStart={(seconds, label) => { setModal(null); act(tools.startTimer(seconds, label)); }} />
+      {canModerate ? <PublicLinkModal open={modal === "link"} sessionId={sessionId} onClose={() => setModal(null)} /> : null}
       <PinWordModal open={modal === "word"} onClose={() => setModal(null)} onPin={(w) => { setModal(null); act(tools.pinWord(w), "واژه برای همه سنجاق شد"); }} />
       <BreakoutSetup
         open={modal === "breakout"}

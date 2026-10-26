@@ -85,6 +85,44 @@ public class LiveSessionsController(
         return (await mediator.Send(new JoinLiveSessionCommand(id, userId.Value), ct)).ToActionResult();
     }
 
+    /// <summary>Public class link: current state (teacher/director).</summary>
+    [HttpGet("{id:int}/public-link")]
+    public async Task<IActionResult> GetPublicLink(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new GetPublicLinkQuery(id, userId.Value), ct)).ToActionResult();
+    }
+
+    /// <summary>Public class link: create it, or return the one already shared.</summary>
+    [HttpPost("{id:int}/public-link")]
+    [Authorize(Roles = $"{RoleNames.Teacher},{RoleNames.Director},{RoleNames.Developer}")]
+    public async Task<IActionResult> EnablePublicLink(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new EnablePublicLinkCommand(id, userId.Value), ct)).ToActionResult();
+    }
+
+    /// <summary>Public class link: turn it off so shared copies stop working.</summary>
+    [HttpDelete("{id:int}/public-link")]
+    [Authorize(Roles = $"{RoleNames.Teacher},{RoleNames.Director},{RoleNames.Developer}")]
+    public async Task<IActionResult> DisablePublicLink(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new DisablePublicLinkCommand(id, userId.Value), ct)).ToActionResult();
+    }
+
+    /// <summary>Anyone signed in who opened /join/{token} gets a pass to that session.</summary>
+    [HttpPost("public/{token}/join")]
+    public async Task<IActionResult> JoinByPublicLink(string token, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new JoinByPublicLinkCommand(token, userId.Value), ct)).ToActionResult();
+    }
+
     [HttpPost("{id:int}/leave")]
     public async Task<IActionResult> Leave(int id, CancellationToken ct)
     {

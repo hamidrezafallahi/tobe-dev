@@ -27,4 +27,18 @@ public class ListActiveLiveSessionsQueryHandler(IUnitOfWork db)
     }
 }
 
-
+public class GetPublicLinkQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetPublicLinkQuery, ServiceResult<PublicLinkDto>>
+{
+    public async Task<ServiceResult<PublicLinkDto>> Handle(GetPublicLinkQuery request, CancellationToken cancellationToken)
+    {
+        var session = await db.LiveSessions
+            .Include(s => s.Class)
+            .FirstOrDefaultAsync(s => s.Id == request.SessionId, cancellationToken);
+        if (session is null)
+            return ServiceResult<PublicLinkDto>.NotFound("Session not found.");
+        if (!await PublicLinkAccess.CanManageAsync(db, session, request.ActorUserId, cancellationToken))
+            return ServiceResult<PublicLinkDto>.Forbidden("Only the session teacher can see the public link.");
+        return ServiceResult<PublicLinkDto>.Ok(new PublicLinkDto(session.Id, session.PublicJoinToken));
+    }
+}

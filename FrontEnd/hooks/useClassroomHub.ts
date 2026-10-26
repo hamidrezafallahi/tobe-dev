@@ -111,6 +111,10 @@ type UseClassroomHubOptions = {
   onJoinDenied?: () => void;
 };
 
+/** SignalR's own reconnect: quick first tries, then every RETRY_CONNECT_MS for as long as the page is open. */
+const RECONNECT_DELAYS_MS = [0, 1000, 2000, 5000];
+const RETRY_CONNECT_MS = 5000;
+
 function resolveHubUrl() {
   const envUrl = process.env.NEXT_PUBLIC_SIGNALR_HUB_URL?.trim();
   if (envUrl) return envUrl;
@@ -130,7 +134,10 @@ export function useClassroomHub({
   onKicked,
   onJoinDenied,
 }: UseClassroomHubOptions) {
-  const [status, setStatus] = useState<ConnectionStatus>("disconnected");
+  const [status, setStatus] = useState<ConnectionStatus>(enabled ? "connecting" : "disconnected");
+  // Bumping this re-runs the connect effect: a fresh connection + JoinRoom, same as a page reload.
+  const [connectAttempt, setConnectAttempt] = useState(0);
+  const leftRef = useRef(false);
   const [messages, setMessages] = useState<ChatMessageDto[]>([]);
   const [whiteboardOps, setWhiteboardOps] = useState<WhiteboardOp[]>([]);
   const [sharedLibraryItem, setSharedLibraryItem] = useState<LibraryItem | null>(null);
@@ -201,6 +208,27 @@ export function useClassroomHub({
 
     let cancelled = false;
     let connection: HubConnection | null = null;
+    let retryTimer: number | undefined;
+    leftRef.current = false;
+
+    // The page stays open, so never give up: a dropped phone network or a
+    // backgrounded tab must not leave the user locked out of their class.
+    const scheduleRetry = () => {
+      if (cancelled || kickedRef.current || leftRef.current) return;
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => setConnectAttempt((n) => n + 1), RETRY_CONNECT_MS);
+    };
+    const retryNow = () => {
+      if (cancelled || kickedRef.current || leftRef.current) return;
+      if (connection && connection.state !== HubConnectionState.Disconnected) return;
+      window.clearTimeout(retryTimer);
+      setConnectAttempt((n) => n + 1);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") retryNow();
+    };
+    window.addEventListener("online", retryNow);
+    document.addEventListener("visibilitychange", onVisible);
 
     // Defer start so React Strict Mode's first mount cleanup cancels the timer
     // before negotiation begins (avoids "stopped during negotiation" noise).
@@ -227,7 +255,9 @@ export function useClassroomHub({
             return (data.token as string) || "";
           },
         })
-        .withAutomaticReconnect([0, 1000, 2000, 5000, 10000])
+        .withAutomaticReconnect({
+          nextRetryDelayInMilliseconds: (ctx) => RECONNECT_DELAYS_MS[ctx.previousRetryCount] ?? RETRY_CONNECT_MS,
+        })
         .configureLogging(quietLogger)
         .build();
 
@@ -691,9 +721,10 @@ export function useClassroomHub({
       connection.onreconnecting(() => setStatus("reconnecting"));
       connection.onreconnected(async () => {
         if (kickedRef.current) return;
-        setStatus("connected");
         try {
           await connection?.invoke("JoinRoom", numericId);
+          setErrorMessage(null);
+          setStatus("connected");
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           if (/removed from this session|removed/i.test(message)) {
@@ -707,23 +738,31 @@ export function useClassroomHub({
             return;
           }
           console.warn("rejoin failed", err);
+          setStatus("error");
+          setErrorMessage(mapClassroomJoinError(message || "خطا در اتصال به کلاس"));
         }
       });
       connection.onclose(() => {
-        if (!cancelled) setStatus("disconnected");
+        if (cancelled) return;
+        setStatus("disconnected");
+        scheduleRetry();
       });
 
       void (async () => {
+        let started = false;
         try {
           setStatus("connecting");
-          setErrorMessage(null);
           await connection!.start();
+          started = true;
           if (cancelled) {
             await connection!.stop().catch(() => undefined);
             return;
           }
           await connection!.invoke("JoinRoom", numericId);
-          if (!cancelled) setStatus("connected");
+          if (!cancelled) {
+            setErrorMessage(null);
+            setStatus("connected");
+          }
         } catch (err) {
           if (cancelled) return;
           const name = err instanceof Error ? err.name : "";
@@ -732,6 +771,12 @@ export function useClassroomHub({
             name === "AbortError" ||
             /stopped during negotiation|canceled|cancelled/i.test(msg)
           ) {
+            return;
+          }
+          if (!started) {
+            // Could not reach the server (offline, server restarting): keep trying.
+            setStatus("disconnected");
+            scheduleRetry();
             return;
           }
           console.warn("SignalR connect error", err);
@@ -746,6 +791,9 @@ export function useClassroomHub({
     return () => {
       cancelled = true;
       window.clearTimeout(startTimer);
+      window.clearTimeout(retryTimer);
+      window.removeEventListener("online", retryNow);
+      document.removeEventListener("visibilitychange", onVisible);
       const conn = connection ?? connectionRef.current;
       if (connectionRef.current === conn) {
         connectionRef.current = null;
@@ -755,7 +803,14 @@ export function useClassroomHub({
         void conn.stop().catch(() => undefined);
       }
     };
-  }, [sessionId, enabled]);
+  }, [sessionId, enabled, connectAttempt]);
+
+  /** Drop the current hub connection and join the room again on a fresh one. */
+  const reconnect = useCallback(() => {
+    if (kickedRef.current || leftRef.current) return;
+    setErrorMessage(null);
+    setConnectAttempt((n) => n + 1);
+  }, []);
 
   const invokeSafe = useCallback(
     async (method: string, ...args: unknown[]) => {
@@ -934,6 +989,7 @@ export function useClassroomHub({
   );
 
   const leaveRoom = useCallback(async () => {
+    leftRef.current = true;
     const conn = connectionRef.current;
     if (!conn) return;
     try {
@@ -989,6 +1045,7 @@ export function useClassroomHub({
     startRecording,
     stopRecording,
     leaveRoom,
+    reconnect,
   };
 }
 

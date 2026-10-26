@@ -261,6 +261,12 @@ public record LiveSessionParticipantDto(
     DateTime? LeftAt,
     bool IsAdmitted = true);
 
+/// <summary>Public class link state; Token is null while the link is off.</summary>
+public record PublicLinkDto(int SessionId, string? Token);
+
+/// <summary>Where a public link leads once the visitor has a pass.</summary>
+public record PublicLinkJoinDto(int SessionId);
+
 public record LibraryItemDto(
     int Id,
     string Title,
