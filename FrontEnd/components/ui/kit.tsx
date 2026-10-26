@@ -508,7 +508,7 @@ export function Logo({ sub = "کالج زبان", href = "/" }: { sub?: string; 
     <>
       <span className="mk">t</span>
       <span className="wm">
-        <b>tobe</b>
+        <b>To be</b>
         <span>{sub}</span>
       </span>
     </>
