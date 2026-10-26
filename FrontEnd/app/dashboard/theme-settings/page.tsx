@@ -7,7 +7,7 @@ import DashShell from "@components/shell/DashShell";
 import ThemePreview from "@components/settings/ThemePreview";
 import { Empty, ErrorNote, Icon, LoadingCards, PageHead, Pill } from "@components/ui/kit";
 import { fa } from "@lib/fa";
-import { refreshSite, reloadWithTheme } from "@lib/refreshSite";
+import { refreshSite, reloadThemeStylesheet } from "@lib/refreshSite";
 import { SITE_TAGS } from "@lib/siteTags";
 import { toPalette } from "@lib/theme";
 import { useAction, useApi } from "@lib/useApi";
@@ -52,7 +52,7 @@ export default function ThemeSettingsPage() {
     const r = await run("ThemeSettings/active", "PUT", { id: t.id, isActive: true }, `تم «${t.name}» روی سایت فعال شد`);
     if (!r.ok) return;
     await refreshSite(SITE_TAGS.theme);
-    reloadWithTheme();
+    await Promise.all([reloadThemeStylesheet(), list.refetch()]);
   }
 
   async function remove(t: ThemeSetting) {

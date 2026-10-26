@@ -4,8 +4,7 @@ import { Literata, Vazirmatn } from "next/font/google";
 import { SiteChromeProvider } from "@components/site/SiteChrome";
 import ReduxProvider from "@store/provider";
 import { siteBaseUrl, siteName } from "@lib/api";
-import { getActiveTheme, getCurrentAnnouncement } from "@lib/siteSettings";
-import { themeToCss } from "@lib/theme";
+import { getCurrentAnnouncement } from "@lib/siteSettings";
 
 import "./globals.css";
 
@@ -46,14 +45,16 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Colours come from the active ThemeSetting and the strip above the public header from the announcement bar
-  // the panel scheduled; both are cached fetches, so static pages stay static (ISR).
-  const [theme, announcement] = await Promise.all([getActiveTheme(), getCurrentAnnouncement()]);
-  const themeCss = themeToCss(theme);
+  // The strip above the public header comes from the announcement bar the panel scheduled; a cached fetch, so
+  // static pages stay static (ISR). Colours are not rendered here: /theme.css (app/theme.css/route.ts) serves the
+  // active ThemeSetting, so a static page never shows the palette it was built with.
+  const announcement = await getCurrentAnnouncement();
 
   return (
     <html lang="fa" dir="rtl">
-      <head>{themeCss ? <style id="site-theme" dangerouslySetInnerHTML={{ __html: themeCss }} /> : null}</head>
+      <head>
+        <link id="site-theme" rel="stylesheet" href="/theme.css" />
+      </head>
       <body className={`${vazirmatn.variable} ${literata.variable}`}>
         <ReduxProvider>
           <SiteChromeProvider announcement={announcement}>{children}</SiteChromeProvider>
