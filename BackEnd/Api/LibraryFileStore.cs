@@ -14,12 +14,38 @@ public static class LibraryFileStore
     private static readonly string[] VideoExtensions =
         [".mp4", ".m4v", ".webm", ".mov", ".mkv", ".avi", ".wmv", ".3gp", ".mpeg", ".mpg", ".ogv", ".flv"];
 
+    /// <summary>Folder uploaded library files go to (under wwwroot/uploads).</summary>
+    public static string UploadsRoot(IWebHostEnvironment env) => Path.Combine(
+        env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"),
+        "uploads",
+        "library");
+
+    /// <summary>Message returned when the disk refuses the file (e.g. a root-owned volume for the app user).</summary>
+    public const string SaveFailedError = "The server could not save the file. Check that the uploads folder is writable.";
+
+    /// <summary>
+    /// Startup check: in production the API runs as the non-root "app" user, so a mounted uploads
+    /// folder owned by root makes every upload fail. Say so loudly instead of failing per request.
+    /// </summary>
+    public static void CheckWritable(IWebHostEnvironment env, ILogger logger)
+    {
+        var root = UploadsRoot(env);
+        try
+        {
+            Directory.CreateDirectory(root);
+            var probe = Path.Combine(root, $".write-check-{Guid.NewGuid():N}");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(ex, "Uploads folder {UploadsRoot} is not writable; file uploads will fail", root);
+        }
+    }
+
     public static async Task<string> SaveAsync(IWebHostEnvironment env, IFormFile file, CancellationToken ct)
     {
-        var uploadsRoot = Path.Combine(
-            env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"),
-            "uploads",
-            "library");
+        var uploadsRoot = UploadsRoot(env);
         Directory.CreateDirectory(uploadsRoot);
 
         var originalName = Path.GetFileName(file.FileName);

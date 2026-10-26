@@ -39,6 +39,7 @@ import { leaveClassroomAfterKick } from "@lib/classroomKick";
 import { sameUserId, studentCanPublish } from "@lib/classroomMediaPermission";
 import { isClassroomModerator } from "@lib/classroomModerator";
 import { patchRemotesFromRoster } from "@lib/classroomRoster";
+import { uploadWithProgress } from "@lib/uploadWithProgress";
 import { clockFa, fa, timeFa } from "@lib/fa";
 import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
 import { useAction, useApi } from "@lib/useApi";
@@ -400,19 +401,29 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     conn.on("ClassFilesChanged", onChanged);
     return () => conn.off("ClassFilesChanged", onChanged);
   }, [hub.hubConnection, refetchFiles]);
-  const [uploading, setUploading] = useState(false);
+  // Upload in progress (name, bytes) and the last failure; both stay in the panel until replaced.
+  const [uploadState, setUploadState] = useState<{ name: string; sent: number; total: number } | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const abortUpload = useRef<(() => void) | null>(null);
   async function upload(file: File) {
+    setUploadError(null);
     if (file.size > MAX_SESSION_FILE_BYTES) {
-      toast("حجم فایل بیشتر از ۱۰۰ مگابایت است.", true);
+      setUploadError(`«${file.name}» بیشتر از ${fa(100)} مگابایت است؛ فایل کوچک‌تری بفرستید.`);
       return;
     }
-    setUploading(true);
+    setUploadState({ name: file.name, sent: 0, total: file.size });
     const form = new FormData();
     form.append("title", file.name.replace(/\.[^.]+$/, ""));
     form.append("file", file);
-    const r = await run(`LiveSessions/${sessionId}/files`, "POST", form, "فایل برای کلاس فرستاده شد");
-    if (r.ok) void refetchFiles();
-    setUploading(false);
+    const handle = uploadWithProgress(`LiveSessions/${sessionId}/files`, form, (sent, total) => setUploadState({ name: file.name, sent, total }));
+    abortUpload.current = handle.abort;
+    const r = await handle.done;
+    abortUpload.current = null;
+    setUploadState(null);
+    if (r.ok) {
+      toast(`«${file.name}» برای کلاس فرستاده شد`);
+      void refetchFiles();
+    } else if (!r.aborted) setUploadError(`«${file.name}»: ${r.error}`);
   }
   // A file this person plays only for themselves (Files panel).
   const [personalFile, setPersonalFile] = useState<SessionFile | null>(null);
@@ -1009,7 +1020,10 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
           setModal("deleteFile");
         }}
         onUpload={(f) => void upload(f)}
-        uploading={uploading}
+        upload={uploadState ? { name: uploadState.name, percent: uploadState.total ? (uploadState.sent / uploadState.total) * 100 : 0 } : null}
+        uploadError={uploadError}
+        onCancelUpload={() => abortUpload.current?.()}
+        onDismissError={() => setUploadError(null)}
       />
     ) : null;
   const sidePanel = panel ? (

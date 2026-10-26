@@ -90,7 +90,7 @@ export function Modal({
           </button>
         </div>
         {children}
-        {footer ? <div className="row gap-s">{footer}</div> : null}
+        {footer ? <div className="row gap-s mfoot">{footer}</div> : null}
       </div>
     </div>
   );

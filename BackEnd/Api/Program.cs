@@ -138,6 +138,7 @@ public class Program
         app.MapHealthChecks("/health");
 
         await DatabaseInitializer.InitializeAsync(app.Services);
+        LibraryFileStore.CheckWritable(app.Environment, app.Logger);
 
         await app.RunAsync();
     }

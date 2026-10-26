@@ -386,54 +386,62 @@ export function PeopleTab({
 
         <b className="sm">در کلاس ({fa(people.length)})</b>
         {ordered.map((p) => (
-          <div key={p.userId} className="person">
-            <Av name={p.name} size="s" />
-            <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
-              <span className="pn">
-                {p.name}
-                {p.isSelf ? " (شما)" : ""}
-              </span>
-              <span className="xs mut">
-                {p.isTeacher ? "استاد" : p.handRaised ? "دستش بالاست" : p.requested ? "اجازهٔ صدا می‌خواهد" : !p.micOn ? "میکروفون بسته" : "در حال گوش دادن"}
-                {p.group ? ` · گروه ${fa(p.group)}` : ""}
-              </span>
-            </span>
-            {p.handRaised && canModerate ? (
-              <button type="button" className="btn soft xs ic" aria-label={`تأیید دست ${p.name}`} title="تأیید دست" onClick={() => onAckHand(p.userId)}>
-                <Icon name="hand" size="s" />
-              </button>
-            ) : null}
-            {canModerate && !p.isTeacher ? (
-              <span className="pa">
-                <button type="button" className={p.hasAudio ? "" : "off"} onClick={() => onToggleAudio(p.userId)} aria-label={p.hasAudio ? "قطع صدای این نفر" : "اجازه صدا"}>
-                  <Icon name={p.hasAudio ? "mic" : "micOff"} />
-                </button>
-                <button type="button" className={p.hasVideo ? "" : "off"} onClick={() => onToggleVideo(p.userId)} aria-label={p.hasVideo ? "قطع تصویر این نفر" : "اجازه تصویر"}>
-                  <Icon name={p.hasVideo ? "video" : "videoOff"} />
-                </button>
-                <span style={{ position: "relative" }}>
-                  <button type="button" aria-label="گزینه‌های بیشتر" onClick={() => setMenuFor(menuFor === p.userId ? null : p.userId)} aria-expanded={menuFor === p.userId}>
-                    <Icon name="moreV" />
-                  </button>
-                  {menuFor === p.userId ? (
-                    <span className="pop" role="menu" style={{ bottom: "auto", top: "calc(100% + 4px)", insetInlineStart: "auto", insetInlineEnd: 0, translate: "0 0", flexDirection: "column", alignItems: "stretch" }}>
-                      <button type="button" role="menuitem" onClick={() => { setMenuFor(null); onSpotlight(p.userId); }}>
-                        <Icon name="spotlight" size="s" />
-                        نمایش برای همه
-                      </button>
-                      <button type="button" role="menuitem" style={{ color: "var(--bad)" }} onClick={() => { setMenuFor(null); onKick(p.userId, p.connectionId); }}>
-                        <Icon name="door" size="s" />
-                        اخراج از کلاس
-                      </button>
-                    </span>
-                  ) : null}
+          <div key={p.userId}>
+            <div className="person">
+              <Av name={p.name} size="s" />
+              <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                <span className="pn">
+                  {p.name}
+                  {p.isSelf ? " (شما)" : ""}
+                </span>
+                <span className="xs mut">
+                  {p.isTeacher ? "استاد" : p.handRaised ? "دستش بالاست" : p.requested ? "اجازهٔ صدا می‌خواهد" : !p.micOn ? "میکروفون بسته" : "در حال گوش دادن"}
+                  {p.group ? ` · گروه ${fa(p.group)}` : ""}
                 </span>
               </span>
-            ) : (
-              <span className="pa" style={{ color: "var(--faint)" }}>
-                <Icon name={p.micOn ? "mic" : "micOff"} size="s" />
-              </span>
-            )}
+              {p.handRaised && canModerate ? (
+                <button type="button" className="btn soft xs ic" aria-label={`تأیید دست ${p.name}`} title="تأیید دست" onClick={() => onAckHand(p.userId)}>
+                  <Icon name="hand" size="s" />
+                </button>
+              ) : null}
+              {canModerate && !p.isTeacher ? (
+                <span className="pa">
+                  <button type="button" className={p.hasAudio ? "" : "off"} onClick={() => onToggleAudio(p.userId)} aria-label={p.hasAudio ? "قطع صدای این نفر" : "اجازه صدا"}>
+                    <Icon name={p.hasAudio ? "mic" : "micOff"} />
+                  </button>
+                  <button type="button" className={p.hasVideo ? "" : "off"} onClick={() => onToggleVideo(p.userId)} aria-label={p.hasVideo ? "قطع تصویر این نفر" : "اجازه تصویر"}>
+                    <Icon name={p.hasVideo ? "video" : "videoOff"} />
+                  </button>
+                  <button
+                    type="button"
+                    className={menuFor === p.userId ? "on" : undefined}
+                    aria-label={`گزینه‌های بیشتر برای ${p.name}`}
+                    onClick={() => setMenuFor(menuFor === p.userId ? null : p.userId)}
+                    aria-expanded={menuFor === p.userId}
+                    aria-controls={`pmenu-${p.userId}`}
+                  >
+                    <Icon name="moreV" />
+                  </button>
+                </span>
+              ) : (
+                <span className="pa" style={{ color: "var(--faint)" }}>
+                  <Icon name={p.micOn ? "mic" : "micOff"} size="s" />
+                </span>
+              )}
+            </div>
+            {/* Opens under the row (not a floating popover) so it is never clipped by the panel or the phone sheet. */}
+            {canModerate && !p.isTeacher && menuFor === p.userId ? (
+              <div className="pmenu" id={`pmenu-${p.userId}`} role="menu">
+                <button type="button" role="menuitem" className="btn sec sm" onClick={() => { setMenuFor(null); onSpotlight(p.userId); }}>
+                  <Icon name="spotlight" size="s" />
+                  نمایش برای همه
+                </button>
+                <button type="button" role="menuitem" className="btn bad-o sm" onClick={() => { setMenuFor(null); onKick(p.userId, p.connectionId); }}>
+                  <Icon name="door" size="s" />
+                  اخراج از کلاس
+                </button>
+              </div>
+            ) : null}
           </div>
         ))}
       </div>
@@ -526,7 +534,10 @@ export function FilesTab({
   onStop,
   onDelete,
   onUpload,
-  uploading,
+  upload,
+  uploadError,
+  onCancelUpload,
+  onDismissError,
 }: {
   items: SessionFile[];
   canModerate: boolean;
@@ -542,7 +553,11 @@ export function FilesTab({
   onStop: () => void;
   onDelete: (item: SessionFile) => void;
   onUpload: (file: File) => void;
-  uploading: boolean;
+  /** File being sent: progress of the bytes leaving this device (the server then saves it). */
+  upload?: { name: string; percent: number } | null;
+  uploadError?: string | null;
+  onCancelUpload?: () => void;
+  onDismissError?: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const icon = (t: LibraryItem["mediaType"]) => (t === "audio" ? "audio" : t === "video" ? "play" : t === "pdf" ? "file" : "note");
@@ -639,10 +654,38 @@ export function FilesTab({
             e.target.value = "";
           }}
         />
-        <button type="button" className="btn sec block" onClick={() => inputRef.current?.click()} disabled={uploading}>
-          <Icon name="upload" size="s" />
-          {uploading ? "در حال بارگذاری…" : "ارسال فایل برای کلاس"}
-        </button>
+        {uploadError ? (
+          <div className="note bad row gap-s" role="alert" style={{ alignItems: "flex-start" }}>
+            <Icon name="alert" size="s" />
+            <span className="xs grow">{uploadError}</span>
+            {onDismissError ? (
+              <button type="button" className="btn ghost xs ic" onClick={onDismissError} aria-label="بستن پیام">
+                <Icon name="x" size="s" />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {upload ? (
+          <div className="col gap-xs" role="status" aria-live="polite">
+            <div className="row gap-s">
+              <span className={cx("xs grow", isLatin(upload.name) && "lat ltr")} style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {upload.name}
+              </span>
+              <b className="xs num">{upload.percent >= 100 ? "ذخیره روی سرور…" : `${fa(Math.round(upload.percent))}٪`}</b>
+            </div>
+            <Bar value={upload.percent} small label={`بارگذاری ${fa(Math.round(upload.percent))} درصد`} />
+            {onCancelUpload && upload.percent < 100 ? (
+              <button type="button" className="btn ghost xs" onClick={onCancelUpload}>
+                لغو ارسال
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <button type="button" className="btn sec block" onClick={() => inputRef.current?.click()}>
+            <Icon name="upload" size="s" />
+            ارسال فایل برای کلاس
+          </button>
+        )}
         <span className="xs mut" style={{ textAlign: "center" }}>
           صوت، ویدیو، PDF یا سند · تا {fa(100)} مگابایت
         </span>

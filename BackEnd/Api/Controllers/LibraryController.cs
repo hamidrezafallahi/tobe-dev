@@ -11,7 +11,7 @@ namespace Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class LibraryController(IMediator mediator, IWebHostEnvironment env) : ControllerBase
+public class LibraryController(IMediator mediator, IWebHostEnvironment env, ILogger<LibraryController> logger) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] int? classId, CancellationToken ct)
@@ -139,7 +139,17 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env) : Co
         var mimeType = string.IsNullOrWhiteSpace(request.File.ContentType)
             ? "application/octet-stream"
             : request.File.ContentType;
-        var filePath = await LibraryFileStore.SaveAsync(env, request.File, ct);
+        string filePath;
+        try
+        {
+            filePath = await LibraryFileStore.SaveAsync(env, request.File, ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(ex, "Library upload could not be saved to {UploadsRoot}", LibraryFileStore.UploadsRoot(env));
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                new { isSuccess = false, error = LibraryFileStore.SaveFailedError });
+        }
 
         return (await mediator.Send(new UploadLibraryItemCommand(
         title, request.Description?.Trim(), mediaType, filePath, mimeType, userId.Value), ct))

@@ -81,6 +81,7 @@ public class LiveSessionExtrasController(
         int sessionId,
         [FromForm] UploadLibraryFileRequest request,
         [FromServices] IWebHostEnvironment env,
+        [FromServices] ILogger<LiveSessionExtrasController> logger,
         CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -96,7 +97,18 @@ public class LiveSessionExtrasController(
         LibraryFileStore.TryResolveMediaType(request.MediaType, request.File.FileName, request.File.ContentType, out var mediaType);
         var mimeType = string.IsNullOrWhiteSpace(request.File.ContentType) ? "application/octet-stream" : request.File.ContentType;
 
-        var filePath = await LibraryFileStore.SaveAsync(env, request.File, ct);
+        string filePath;
+        try
+        {
+            filePath = await LibraryFileStore.SaveAsync(env, request.File, ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(ex, "Class file upload for session {SessionId} could not be saved to {UploadsRoot}",
+                sessionId, LibraryFileStore.UploadsRoot(env));
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                new { isSuccess = false, error = LibraryFileStore.SaveFailedError });
+        }
         var result = await mediator.Send(new AddSessionFileCommand(
             sessionId, userId.Value, title[..Math.Min(title.Length, 200)], mediaType, filePath, mimeType), ct);
         if (!result.IsSuccess)
