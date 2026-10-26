@@ -18,11 +18,29 @@ export async function refreshSite(...tags: SiteTag[]) {
 }
 
 /**
- * Full page load after the live theme changed. router.refresh() is not enough: right after the revalidation it
- * still gets the page as rendered before the change (on `next start` it kept showing the previously active
- * theme), while a full page load gets the new colours.
+ * Repaints the open page with the live theme after it changed, without a reload: loads /theme.css again next to
+ * the layout's copy (#site-theme) and, once it has loaded, turns the older copies off. The layout's element is
+ * only disabled, never moved or removed, since React owns it. Call it after refreshSite(SITE_TAGS.theme).
  */
-export function reloadWithTheme(href?: string) {
-  if (href) window.location.assign(href);
-  else window.location.reload();
+export function reloadThemeStylesheet(): Promise<void> {
+  const layoutCopy = document.getElementById("site-theme") as HTMLLinkElement | null;
+  const fresh = document.createElement("link");
+  fresh.rel = "stylesheet";
+  fresh.href = `/theme.css?v=${Date.now()}`;
+  fresh.dataset.siteTheme = "live";
+  return new Promise((resolve) => {
+    fresh.onload = () => {
+      document.querySelectorAll('link[data-site-theme="live"]').forEach((l) => {
+        if (l !== fresh) l.remove();
+      });
+      if (layoutCopy) layoutCopy.disabled = true;
+      resolve();
+    };
+    // A failed load keeps the colours already on the page; the next page load reads the stylesheet again.
+    fresh.onerror = () => {
+      fresh.remove();
+      resolve();
+    };
+    document.head.appendChild(fresh);
+  });
 }

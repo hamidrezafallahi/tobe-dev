@@ -7,7 +7,7 @@ import ColorField from "@components/settings/ColorField";
 import ThemePreview from "@components/settings/ThemePreview";
 import { Chips, Field, PageHead, Pill, Seg, cx } from "@components/ui/kit";
 import { fa } from "@lib/fa";
-import { refreshSite, reloadWithTheme } from "@lib/refreshSite";
+import { refreshSite, reloadThemeStylesheet } from "@lib/refreshSite";
 import { SITE_TAGS } from "@lib/siteTags";
 import { COLOR_GROUPS, COLOR_LABELS, CONTRAST_CHECKS, contrastRatio, PRESETS, samePalette } from "@lib/theme";
 import { useAction } from "@lib/useApi";
@@ -99,8 +99,7 @@ export default function ThemeStudio({
     leaving.current = true;
     if (isActive) {
       await refreshSite(SITE_TAGS.theme);
-      reloadWithTheme(BASE);
-      return;
+      await reloadThemeStylesheet();
     }
     router.push(BASE);
   }
