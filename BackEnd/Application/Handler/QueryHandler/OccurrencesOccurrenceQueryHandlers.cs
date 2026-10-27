@@ -90,12 +90,16 @@ public class GetMyOccurrencesQueryHandler(IUnitOfWork db)
             .GroupBy(s => s.ClassId)
             .ToDictionary(g => g.Key, g => g.First().Id);
 
+        var now = DateTime.UtcNow;
         return ServiceResult<List<ClassSessionOccurrenceDto>>.Ok(
             items.Select(o =>
             {
-                var liveId = o.LiveSessionId
-                    ?? (openByClass.TryGetValue(o.ClassId, out var openId) ? openId : null);
-                return OccurrenceMap.ToDto(o, titles.GetValueOrDefault(o.ClassId), liveId);
+                var hasOpen = openByClass.TryGetValue(o.ClassId, out var openId);
+                var liveId = o.LiveSessionId ?? (hasOpen ? openId : null);
+                // Live = the class's open room is this occurrence's own, or (unlinked) it is running right now.
+                var isLive = hasOpen && (o.LiveSessionId == openId
+                    || o.LiveSessionId is null && o.StartsAtUtc <= now && o.EndsAtUtc >= now);
+                return OccurrenceMap.ToDto(o, titles.GetValueOrDefault(o.ClassId), liveId, isLive);
             }).ToList());
     }
 }

@@ -8,6 +8,7 @@ import ColorField from "@components/settings/ColorField";
 import { AnnouncementView, resolveAnnouncementHref } from "@components/site/AnnouncementStrip";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, Switch, type Tone } from "@components/ui/kit";
 import { Drawer, Modal } from "@components/ui/overlay";
+import { DateTimeField } from "@components/ui/DateTime";
 import { dayDateFa, fa, timeFa } from "@lib/fa";
 import { refreshSite } from "@lib/refreshSite";
 import { SITE_TAGS } from "@lib/siteTags";
@@ -379,10 +380,10 @@ export default function AnnouncementBarsPage() {
             </div>
             <div className="fgrid">
               <Field label="شروع نمایش" optional hint={draft.startsAt ? whenFa(new Date(draft.startsAt).toISOString()) : "خالی = از همین حالا"}>
-                <input className="inp ltr" type="datetime-local" value={draft.startsAt} onChange={(e) => setDraft({ ...draft, startsAt: e.target.value })} />
+                <DateTimeField value={draft.startsAt} onChange={(v) => setDraft({ ...draft, startsAt: v })} />
               </Field>
               <Field label="پایان نمایش" optional hint={draft.endsAt ? whenFa(new Date(draft.endsAt).toISOString()) : "خالی = بدون پایان"}>
-                <input className="inp ltr" type="datetime-local" value={draft.endsAt} min={draft.startsAt || undefined} onChange={(e) => setDraft({ ...draft, endsAt: e.target.value })} />
+                <DateTimeField value={draft.endsAt} onChange={(v) => setDraft({ ...draft, endsAt: v })} />
               </Field>
               <Field label="ترتیب" hint="کوچک‌تر = اولویت بیشتر">
                 <input className="inp ltr" inputMode="numeric" value={draft.displayOrder} onChange={(e) => setDraft({ ...draft, displayOrder: e.target.value.replace(/[^\d-]/g, "") })} />

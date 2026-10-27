@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Bar, ColsChart, Empty, ErrorNote, Field, Icon, Kpi, LoadingCards, PageHead } from "@components/ui/kit";
+import { DateField } from "@components/ui/DateTime";
 import { currencyLabel, fa, millions, pct } from "@lib/fa";
 import { useApi } from "@lib/useApi";
 import { hasDirectorAccess } from "@lib/utils";
@@ -86,10 +87,10 @@ export default function DashboardRevenuePage() {
         <>
           <div className="row wrap-r gap-s" style={{ alignItems: "flex-end" }}>
             <Field label="از (پرداخت‌ها)">
-              <input className="inp ltr" type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={{ height: 40, width: 160 }} />
+              <DateField value={from} onChange={setFrom} style={{ height: 40, width: 160 }} />
             </Field>
             <Field label="تا">
-              <input className="inp ltr" type="date" value={to} onChange={(e) => setTo(e.target.value)} style={{ height: 40, width: 160 }} />
+              <DateField value={to} onChange={setTo} style={{ height: 40, width: 160 }} />
             </Field>
           </div>
           {isLoading || terms.isLoading ? (

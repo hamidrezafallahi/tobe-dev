@@ -127,7 +127,9 @@ public record ClassSessionOccurrenceDto(
     string Status,
     int? LiveSessionId,
     string? TitleOverride,
-    bool IsMakeup);
+    bool IsMakeup,
+    // True only while this occurrence's room is open — LiveSessionId stays set after the class ends.
+    bool IsLive = false);
 
 public record GenerateOccurrencesResultDto(
     int ClassId,

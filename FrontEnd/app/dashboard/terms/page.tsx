@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import DashShell from "@components/shell/DashShell";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
+import { DateField } from "@components/ui/DateTime";
 import { dayDateFa, fa } from "@lib/fa";
 import { useAction, useApi } from "@lib/useApi";
 
@@ -162,10 +163,10 @@ export default function TermsPage() {
                 <input className="inp ltr" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="FALL-1405" maxLength={30} required />
               </Field>
               <Field label="شروع">
-                <input className="inp ltr" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required />
+                <DateField value={form.startDate} onChange={(v) => setForm({ ...form, startDate: v })} required />
               </Field>
               <Field label="پایان" error={form.endDate && form.startDate && form.endDate < form.startDate ? "پایان باید بعد از شروع باشد" : undefined}>
-                <input className="inp ltr" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} required />
+                <DateField value={form.endDate} onChange={(v) => setForm({ ...form, endDate: v })} required />
               </Field>
             </div>
           </form>

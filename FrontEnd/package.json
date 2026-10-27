@@ -31,6 +31,7 @@
         "next": "16.4.1",
         "react": "19.2.9",
         "react-dom": "19.2.9",
+        "react-persian-range-picker": "^1.1.2",
         "react-redux": "^9.3.0",
         "redux-persist": "^6.0.0"
     },

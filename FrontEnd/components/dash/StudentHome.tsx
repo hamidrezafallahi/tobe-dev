@@ -29,12 +29,15 @@ export default function StudentHome() {
   const myClasses = classes.data ?? [];
   const liveClass = myClasses.find((c) => c.isLive && c.sessionId);
   const upcoming = (occ.data ?? [])
-    .filter((o) => o.status !== "Cancelled" && new Date(o.endsAtUtc).getTime() > Date.now())
+    // A class the teacher already ended keeps its liveSessionId but is no longer live — it is not "upcoming".
+    .filter((o) => o.status !== "Cancelled" && new Date(o.endsAtUtc).getTime() > Date.now() && (o.isLive || !o.liveSessionId))
     .sort((a, b) => a.startsAtUtc.localeCompare(b.startsAtUtc));
   const next = liveClass ? upcoming.find((o) => o.classId === liveClass.id) ?? null : upcoming[0] ?? null;
   const nextClass = myClasses.find((c) => c.id === (liveClass?.id ?? next?.classId));
-  const sessionId = liveClass?.sessionId ?? next?.liveSessionId ?? null;
-  const live = Boolean(liveClass || next?.liveSessionId);
+  // An occurrence keeps its liveSessionId after the class ends; only `isLive` means the room is open now.
+  const nextLiveId = next?.isLive ? next.liveSessionId ?? null : null;
+  const sessionId = liveClass?.sessionId ?? nextLiveId;
+  const live = Boolean(liveClass || nextLiveId);
   const lobby = useApi<SessionLobby>(live && sessionId ? `LiveSessions/${sessionId}/lobby` : null, { id: `lobby-${sessionId}` });
 
   const openHw = (inbox.data?.open ?? []).filter((h) => h.submissionStatus == null || h.submissionStatus === "Draft" || h.submissionStatus === 0);

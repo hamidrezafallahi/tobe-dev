@@ -8,6 +8,7 @@ import DashShell from "@components/shell/DashShell";
 import WeekGrid, { addDays, weekStart, type WeekEvent } from "@components/ui/WeekGrid";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, Seg, cx } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
+import { DateTimeField } from "@components/ui/DateTime";
 import { fa, relDayFa, satIndex, timeFa, timeRangeFa, WEEKDAYS_FA } from "@lib/fa";
 import { useOpenLiveSession } from "@lib/liveSession";
 import { isOccurrenceJoinDay } from "@lib/occurrenceJoin";
@@ -17,7 +18,6 @@ import type { OccurrenceItem } from "@models/index";
 import { useAppSelector } from "@store/index";
 
 type View = "week" | "list";
-type LiveLite = { id: number; classId: number; status: string };
 const dayLabel = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" });
 const rangeLabel = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long", year: "numeric" });
 const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
@@ -38,15 +38,16 @@ export default function DashboardCalendarPage() {
   const end = addDays(start, 7);
   const url = `Occurrences/mine?fromUtc=${encodeURIComponent(start.toISOString())}&toUtc=${encodeURIComponent(end.toISOString())}`;
   const occ = useApi<OccurrenceItem[]>(url, { id: url });
-  const lives = useApi<LiveLite[]>("LiveSessions/active", { id: "lives-active" });
   const classes = useApi<MyClass[]>(teaching ? "Classes/mine" : null, { id: "mine" });
   const { open, busy: opening } = useOpenLiveSession();
   const { run, busy } = useAction();
 
   const rows = useMemo(() => [...(occ.data ?? [])].sort((a, b) => a.startsAtUtc.localeCompare(b.startsAtUtc)), [occ.data]);
   const classIds = useMemo(() => [...new Set(rows.map((r) => r.classId))], [rows]);
-  const liveIdOf = (o: OccurrenceItem) => o.liveSessionId ?? (lives.data ?? []).find((s) => s.classId === o.classId)?.id ?? null;
-  const isLive = (o: OccurrenceItem) => o.status !== "Cancelled" && Boolean(liveIdOf(o)) && new Date(o.endsAtUtc).getTime() > Date.now() - 30 * 60_000 && isOccurrenceJoinDay(o.startsAtUtc, o.endsAtUtc);
+  // The server says whether a room is open now; a closed session's id stays on the occurrence for history.
+  const isLive = (o: OccurrenceItem) => o.status !== "Cancelled" && Boolean(o.isLive && o.liveSessionId);
+  const liveIdOf = (o: OccurrenceItem) => (isLive(o) ? o.liveSessionId ?? null : null);
+  const held = (o: OccurrenceItem) => !isLive(o) && (Boolean(o.liveSessionId) || new Date(o.endsAtUtc).getTime() < Date.now());
   const todayIdx = new Date() >= start && new Date() < end ? satIndex(new Date().getDay()) : null;
   const selected = rows.find((r) => r.id === selectedId) ?? rows.find((r) => isLive(r)) ?? rows.find((r) => new Date(r.endsAtUtc).getTime() > Date.now()) ?? null;
   const active = rows.filter((r) => r.status !== "Cancelled");
@@ -103,7 +104,7 @@ export default function DashboardCalendarPage() {
           </Pill>
         ) : selected.status === "Cancelled" ? (
           <Pill tone="bad">لغو شد</Pill>
-        ) : new Date(selected.endsAtUtc).getTime() < Date.now() ? (
+        ) : held(selected) ? (
           <Pill tone="out">برگزار شد</Pill>
         ) : (
           <Pill tone="navy">{relDayFa(selected.startsAtUtc)}</Pill>
@@ -124,7 +125,7 @@ export default function DashboardCalendarPage() {
       {selected.status === "Cancelled" ? null : (() => {
         const liveId = liveIdOf(selected);
         const joinDay = isOccurrenceJoinDay(selected.startsAtUtc, selected.endsAtUtc);
-        const past = new Date(selected.endsAtUtc).getTime() < Date.now();
+        const past = held(selected);
         return (
           <>
             {liveId && joinDay ? (
@@ -322,7 +323,7 @@ export default function DashboardCalendarPage() {
             </Field>
             <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1, gap: 12 }}>
               <Field label="شروع">
-                <input className="inp ltr" type="datetime-local" value={makeup.start} onChange={(e) => setMakeup({ ...makeup, start: e.target.value })} required />
+                <DateTimeField value={makeup.start} onChange={(v) => setMakeup({ ...makeup, start: v })} required />
               </Field>
               <Field label="مدت (دقیقه)">
                 <input className="inp num" type="number" min={15} max={240} step={15} value={makeup.minutes} onChange={(e) => setMakeup({ ...makeup, minutes: e.target.value })} required />

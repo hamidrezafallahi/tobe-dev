@@ -586,9 +586,12 @@ export interface OccurrenceItem {
   sequenceNo: number;
   sourceScheduleId?: number | null;
   status: OccurrenceStatus | string;
+  /** Kept after the class ends (history); use `isLive` to know whether the room is open now. */
   liveSessionId?: number | null;
   titleOverride?: string | null;
   isMakeup: boolean;
+  /** The room for this occurrence is open right now (false once the teacher ends it or its time is over). */
+  isLive?: boolean;
 }
 
 export interface GrammarItem {

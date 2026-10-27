@@ -111,7 +111,8 @@ internal static class OccurrenceMap
     public static ClassSessionOccurrenceDto ToDto(
         ClassSessionOccurrence o,
         string? classTitle,
-        int? liveSessionIdOverride = null) => new(
+        int? liveSessionIdOverride = null,
+        bool isLive = false) => new(
         o.Id,
         o.ClassId,
         classTitle,
@@ -122,7 +123,8 @@ internal static class OccurrenceMap
         o.Status.ToString(),
         liveSessionIdOverride ?? o.LiveSessionId,
         o.TitleOverride,
-        o.IsMakeup);
+        o.IsMakeup,
+        isLive);
 }
 
 

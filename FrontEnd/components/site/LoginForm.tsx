@@ -74,6 +74,12 @@ export default function LoginForm() {
             <h1 className="h1">ورود به سامانه</h1>
             <p className="mut">با ایمیلی که مؤسسه برایتان ثبت کرده وارد شوید.</p>
           </div>
+          {sp.get("expired") && !error ? (
+            <div className="note navy" role="status">
+              <Icon name="alert" />
+              <span className="sm">نشست شما به پایان رسیده است؛ برای ادامه دوباره وارد شوید.</span>
+            </div>
+          ) : null}
           {error ? (
             <div className="note bad" role="alert">
               <Icon name="alert" />

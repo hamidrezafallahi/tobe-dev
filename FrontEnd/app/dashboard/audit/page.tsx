@@ -6,6 +6,7 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, ENROLL_TONE, Empty, ErrorNote, Field, INVOICE_TONE, Icon, LoadingCards, PageHead, Pill, SearchBox, cx, type Tone } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
+import { DateField } from "@components/ui/DateTime";
 import { ROLE_FA, dateFa, fa, faT, fullDateFa, grp, relDayFa, timeFa, toLatinDigits } from "@lib/fa";
 import { useApi } from "@lib/useApi";
 import { hasDirectorAccess } from "@lib/utils";
@@ -344,10 +345,10 @@ export default function DashboardAuditPage() {
                 <input className="inp ltr num" inputMode="numeric" value={idInput} onChange={(e) => setIdInput(e.target.value)} placeholder="123" maxLength={10} />
               </Field>
               <Field label="از تاریخ" hint={filters.from ? dateFa(filters.from) : undefined}>
-                <input className="inp ltr" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => patch({ from: e.target.value })} />
+                <DateField value={filters.from} onChange={(v) => patch({ from: v })} />
               </Field>
               <Field label="تا تاریخ" hint={filters.to ? dateFa(filters.to) : undefined}>
-                <input className="inp ltr" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => patch({ to: e.target.value })} />
+                <DateField value={filters.to} onChange={(v) => patch({ to: v })} />
               </Field>
             </div>
           ) : null}

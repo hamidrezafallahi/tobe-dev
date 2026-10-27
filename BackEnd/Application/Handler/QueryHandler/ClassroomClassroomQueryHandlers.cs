@@ -659,7 +659,9 @@ public class GetTeacherDashboardQueryHandler(IUnitOfWork db)
         }
 
         var todayList = upcoming.Where(o => o.StartsAtUtc >= dayStart && o.StartsAtUtc < dayEnd).Select(ToSession).ToList();
-        var next = upcoming.Where(o => o.EndsAtUtc >= now).Select(ToSession).FirstOrDefault();
+        // Skip an occurrence the teacher already ended early: it keeps its LiveSessionId but is no longer live.
+        var next = upcoming.Where(o => o.EndsAtUtc >= now).Select(ToSession)
+            .FirstOrDefault(s => s.IsLive || s.LiveSessionId is null);
 
         // To-do queue: ungraded work, unconfirmed attendance, unpublished quizzes.
         var todo = new List<TeacherTodoDto>();

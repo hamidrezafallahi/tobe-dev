@@ -10,6 +10,7 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Bar, Empty, ErrorNote, Field, Icon, LoadingCards, Pill, Seg, Switch, cx } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
+import { DateTimeField } from "@components/ui/DateTime";
 import { dayDateFa, fa, leftFa, timeFa } from "@lib/fa";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
@@ -223,7 +224,7 @@ export default function ClassAssignmentsPage() {
             </Field>
             <div className="fgrid">
               <Field label="مهلت">
-                <input className="inp ltr" type="datetime-local" value={form.dueAt} onChange={(e) => setForm({ ...form, dueAt: e.target.value })} required />
+                <DateTimeField value={form.dueAt} onChange={(v) => setForm({ ...form, dueAt: v })} required />
               </Field>
               <Field label="نمرهٔ کل">
                 <input className="inp num" type="number" min={1} max={1000} value={form.maxScore} onChange={(e) => setForm({ ...form, maxScore: e.target.value })} required />

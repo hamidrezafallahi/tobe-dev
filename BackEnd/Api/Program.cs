@@ -48,6 +48,8 @@ public class Program
             builder.Services.AddHostedService<LanguageInstitute.Infrastructure.Services.InvoiceOverdueHostedService>();
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddHostedService<LanguageInstitute.Infrastructure.Services.AutoBackupHostedService>();
+        if (!builder.Environment.IsEnvironment("Testing"))
+            builder.Services.AddHostedService<LiveSessionAutoCloseHostedService>();
         builder.Services.AddSignalR();
         builder.Services.AddHealthChecks();
 

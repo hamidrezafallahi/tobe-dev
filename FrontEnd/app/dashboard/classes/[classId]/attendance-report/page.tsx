@@ -8,6 +8,7 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, Pill } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
+import { DateField } from "@components/ui/DateTime";
 import { dayDateFa, fa, pct } from "@lib/fa";
 import { downloadApiFile } from "@lib/download";
 import { apiGet } from "@lib/fetchJson";
@@ -114,10 +115,10 @@ export default function ClassAttendanceReportPage() {
           <div className="row between wrap-r gap-s" style={{ alignItems: "flex-end" }}>
             <div className="row wrap-r gap-s">
               <Field label="از">
-                <input className="inp ltr" type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={{ height: 40, width: 160 }} />
+                <DateField value={from} onChange={setFrom} style={{ height: 40, width: 160 }} />
               </Field>
               <Field label="تا">
-                <input className="inp ltr" type="date" value={to} onChange={(e) => setTo(e.target.value)} style={{ height: 40, width: 160 }} />
+                <DateField value={to} onChange={setTo} style={{ height: 40, width: 160 }} />
               </Field>
             </div>
             {staff ? (
