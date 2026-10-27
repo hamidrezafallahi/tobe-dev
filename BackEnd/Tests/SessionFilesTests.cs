@@ -49,6 +49,30 @@ public class SessionFilesTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
+    public async Task File_names_with_spaces_and_persian_letters_download()
+    {
+        var (_, teacher, _, sessionId) = await ArrangeSessionAsync();
+        var upload = await UploadAsync(teacher, sessionId, "Farhad - دیالوگ فرودگاه.mp3", "audio/mpeg", 4096);
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+        var fileId = (await JsonAsync(upload)).GetProperty("data").GetProperty("id").GetInt32();
+
+        var download = await SendAsync(teacher, HttpMethod.Get, $"/api/Library/{fileId}/download");
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal(4096, (await download.Content.ReadAsByteArrayAsync()).Length);
+    }
+
+    [Theory]
+    [InlineData("/uploads/library/a b - دیالوگ.mp3", "uploads|library|a b - دیالوگ.mp3")]
+    [InlineData("https://example.com/uploads/library/a%20b.mp3", "uploads|library|a b.mp3")]
+    [InlineData("/uploads/../appsettings.json", null)]
+    public void Stored_paths_map_to_the_file_on_disk(string filePath, string? expected)
+    {
+        // On Linux "/uploads/..." also parses as a file:// URI; its escaped AbsolutePath (%20) used to 404.
+        var segments = Api.LibraryFileStore.RelativeSegments(filePath);
+        Assert.Equal(expected, segments is null ? null : string.Join('|', segments));
+    }
+
+    [Fact]
     public async Task Public_link_guest_can_upload_and_open_class_files_but_strangers_cannot()
     {
         var (director, teacher, _, sessionId) = await ArrangeSessionAsync();
