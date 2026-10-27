@@ -13,7 +13,8 @@ import { useAppSelector } from "@store/index";
 function sessionState(s: StaffSessionRow): [string, "live" | "out" | "navy" | "bad"] {
   if (s.isLive) return ["زنده", "live"];
   if (s.status === "Cancelled") return ["لغو شد", "bad"];
-  if (new Date(s.endsAtUtc).getTime() < Date.now()) return ["برگزار شد", "out"];
+  // "Completed" = the room was closed (teacher ended it early, or its time ran out).
+  if (s.status === "Completed" || new Date(s.endsAtUtc).getTime() < Date.now()) return ["برگزار شد", "out"];
   return ["برنامه‌ریزی‌شده", "navy"];
 }
 

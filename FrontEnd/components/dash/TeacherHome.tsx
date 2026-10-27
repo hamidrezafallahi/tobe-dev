@@ -24,6 +24,11 @@ function todoHref(t: TeacherDashboard["todo"][number]) {
   return `/dashboard/classes/${t.classId}/modules`;
 }
 
+/** Over: its time has passed, or the teacher already ended it (the session id stays on the occurrence). */
+function isOver(s: TeacherSession) {
+  return !s.isLive && (Boolean(s.liveSessionId) || new Date(s.endsAtUtc).getTime() < Date.now());
+}
+
 function minutesTo(iso: string) {
   return Math.round((new Date(iso).getTime() - Date.now()) / 60_000);
 }
@@ -39,7 +44,7 @@ export default function TeacherHome() {
   if (isLoading) return <LoadingCards n={4} />;
   if (error || !data) return <ErrorNote onRetry={() => void refetch()} />;
 
-  const next = data.next ?? data.today.find((s) => new Date(s.endsAtUtc).getTime() > Date.now()) ?? null;
+  const next = data.next ?? data.today.find((s) => !isOver(s)) ?? null;
   const others = data.today.filter((s) => s.occurrenceId !== next?.occurrenceId);
   const mins = next ? minutesTo(next.startsAtUtc) : null;
   const line = data.today.length
@@ -122,7 +127,7 @@ export default function TeacherHome() {
             <Empty icon="cal" title="جلسه‌ای در پیش ندارید" text="جلسه‌های کلاس‌ها از روی برنامهٔ هفتگی در تقویم ساخته می‌شوند." action={<Link className="btn sec" href="/dashboard/calendar">تقویم</Link>} />
           )}
           {others.map((s) => {
-            const past = new Date(s.endsAtUtc).getTime() < Date.now();
+            const past = isOver(s);
             return (
               <div key={s.occurrenceId} className="row gap-m wrap-r" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
                 <span className="col" style={{ minWidth: 52, gap: 0 }}>
