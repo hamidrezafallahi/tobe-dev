@@ -64,6 +64,21 @@ public static class LibraryFileStore
         return $"/uploads/library/{storedName}";
     }
 
+    /// <summary>
+    /// wwwroot-relative segments of a stored FilePath ("/uploads/library/a b.mp3", or a full http(s) URL to it);
+    /// null when it would leave wwwroot. Only http(s) URLs are parsed: on Linux "/uploads/..." also parses as a
+    /// file:// URI whose AbsolutePath escapes spaces and Persian letters (%20), so such files were never found.
+    /// </summary>
+    public static string[]? RelativeSegments(string filePath)
+    {
+        var relativePath = filePath;
+        if (Uri.TryCreate(filePath, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            relativePath = Uri.UnescapeDataString(uri.AbsolutePath);
+        var segments = relativePath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+        return segments.Any(segment => segment is "." or "..") ? null : segments;
+    }
+
     /// <summary>Best-effort removal of a file saved by <see cref="SaveAsync"/> whose upload was then refused.</summary>
     public static void TryDelete(IWebHostEnvironment env, string filePath)
     {

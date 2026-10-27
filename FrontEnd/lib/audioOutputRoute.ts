@@ -1,6 +1,6 @@
 /** Android Chrome exposes speaker/earpiece as audioinput labels; selecting them also routes playback. */
 
-export type AudioRouteMode = "speaker" | "earpiece";
+export type AudioRouteMode = "speaker" | "earpiece" | "headset";
 export type AudioOutputMode =
   | "headset"
   | "smallSpeaker"
@@ -11,12 +11,16 @@ const SPEAKER_RE =
   /speakerphone|\bspeaker\b|loudspeaker|بلندگو|اسپیکر/i;
 const EARPIECE_RE =
   /earpiece|headset earpiece|ear piece|receiver|گوشی|هندزفری گوشی/i;
+/** Wired, USB and Bluetooth headphones (Android "Wired headset" / "Bluetooth headset", Windows "Headphones"). */
+const HEADSET_RE =
+  /headset|headphone|earphone|earbud|airpods|buds|bluetooth|\bwired\b|\busb\b|هدفون|هدست|هندزفری/i;
 
 export function classifyAudioInputLabel(label: string): AudioRouteMode | null {
   const t = label.trim();
   if (!t) return null;
   if (SPEAKER_RE.test(t) && !EARPIECE_RE.test(t)) return "speaker";
   if (EARPIECE_RE.test(t)) return "earpiece";
+  if (HEADSET_RE.test(t)) return "headset";
   return null;
 }
 

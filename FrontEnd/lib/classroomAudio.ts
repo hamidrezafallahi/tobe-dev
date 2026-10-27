@@ -72,26 +72,29 @@ export async function unlockClassroomAudio(mode: AudioOutputMode = "headset"): P
 export async function resolveAudioSinkId(
   mode: AudioOutputMode
 ): Promise<string | null> {
-  if (mode === "muted" || mode === "smallSpeaker" || mode === "headset") {
-    if (mode === "headset" || mode === "smallSpeaker") return "";
-    if (mode === "muted") return null;
-  }
-  const matched = await findAudioOutputDeviceId("speaker");
+  if (mode === "muted") return null;
+  if (mode === "smallSpeaker") return "";
+  // A connected headset is picked by name: the OS default may still be the speakers.
+  const matched = await findAudioOutputDeviceId(mode === "headset" ? "headset" : "speaker");
   if (matched) return matched;
-  // Empty string resets setSinkId to the OS default, including a connected headset.
+  // Empty string resets setSinkId to the OS default.
   return "";
 }
 
 /**
  * Samsung/Android Chrome: briefly opening the speakerphone *input* switches
  * the call audio route to the loudspeaker without replacing the real mic.
+ * The route sticks, so "headset" has to open the headset input (or, with
+ * none connected, the earpiece) to take the sound off the loudspeaker again.
  */
-export async function nudgeMobileSpeakerRoute(speaker: boolean): Promise<void> {
+export async function nudgeMobileAudioRoute(mode: "smallSpeaker" | "largeSpeaker" | "headset"): Promise<void> {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
     return;
   }
-  const mode: AudioRouteMode = speaker ? "speaker" : "earpiece";
-  const inputId = await findAudioInputDeviceId(mode);
+  const route: AudioRouteMode = mode === "largeSpeaker" ? "speaker" : mode === "smallSpeaker" ? "earpiece" : "headset";
+  const inputId =
+    (await findAudioInputDeviceId(route)) ??
+    (mode === "headset" ? await findAudioInputDeviceId("earpiece") : null);
   if (!inputId) return;
   try {
     const poke = await navigator.mediaDevices.getUserMedia({

@@ -63,11 +63,7 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env, ILog
     {
         if (string.IsNullOrWhiteSpace(filePath))
             return null;
-        var relativePath = filePath.TrimStart('/', '\\');
-        if (Uri.TryCreate(filePath, UriKind.Absolute, out var parsedUri))
-            relativePath = parsedUri.AbsolutePath.TrimStart('/');
-        var segments = relativePath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Any(segment => segment is "." or ".."))
+        if (LibraryFileStore.RelativeSegments(filePath) is not { } segments)
             return null;
         var webRoot = env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot");
         var fullPath = Path.GetFullPath(Path.Combine([webRoot, ..segments]));
@@ -83,12 +79,7 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env, ILog
         if (!result.IsSuccess || result.Data is null)
             return result.ToActionResult();
 
-        var relativePath = result.Data.FilePath.TrimStart('/', '\\');
-        if (Uri.TryCreate(result.Data.FilePath, UriKind.Absolute, out var parsedUri))
-            relativePath = parsedUri.AbsolutePath.TrimStart('/');
-
-        var segments = relativePath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Any(segment => segment is "." or ".."))
+        if (LibraryFileStore.RelativeSegments(result.Data.FilePath) is not { } segments)
             return NotFound();
 
         var webRoot = env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot");

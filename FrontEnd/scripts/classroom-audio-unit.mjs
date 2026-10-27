@@ -7,12 +7,15 @@ const SPEAKER_RE =
   /speakerphone|\bspeaker\b|loudspeaker|بلندگو|اسپیکر/i;
 const EARPIECE_RE =
   /earpiece|headset earpiece|ear piece|receiver|گوشی|هندزفری گوشی/i;
+const HEADSET_RE =
+  /headset|headphone|earphone|earbud|airpods|buds|bluetooth|wired|usb|هدفون|هدست|هندزفری/i;
 
 function classifyAudioInputLabel(label) {
   const t = String(label || "").trim();
   if (!t) return null;
   if (SPEAKER_RE.test(t) && !EARPIECE_RE.test(t)) return "speaker";
   if (EARPIECE_RE.test(t)) return "earpiece";
+  if (HEADSET_RE.test(t)) return "headset";
   return null;
 }
 
@@ -44,6 +47,11 @@ function assert(cond, msg) {
 assert(classifyAudioInputLabel("Speakerphone") === "speaker", "speakerphone");
 assert(classifyAudioInputLabel("Earpiece") === "earpiece", "earpiece");
 assert(classifyAudioInputLabel("Built-in Microphone") == null, "generic mic");
+assert(classifyAudioInputLabel("Headset earpiece") === "earpiece", "android earpiece");
+assert(classifyAudioInputLabel("Wired headset") === "headset", "wired headset");
+assert(classifyAudioInputLabel("Bluetooth headset") === "headset", "bluetooth headset");
+assert(classifyAudioInputLabel("Headphones (Realtek(R) Audio)") === "headset", "windows headphones");
+assert(classifyAudioInputLabel("Speakers (Realtek(R) Audio)") == null, "windows speakers");
 assert(offerReceiveOptions(false).offerToReceiveAudio === true, "recv audio");
 assert(offerReceiveOptions(true).iceRestart === true, "ice restart");
 

@@ -4,19 +4,82 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@components/ui/kit";
 import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
+import { browserAuthBaseUrl } from "@lib/api";
 import type { AudioOutputMode } from "@lib/audioOutputRoute";
 import { applyMediaSink, playMediaElement } from "@lib/classroomAudio";
+import { fa } from "@lib/fa";
 import type { LibraryItem } from "@models/index";
 
-/** Shown instead of a player when this browser cannot decode the file (e.g. some MKV/AVI/WMA). */
-function Unplayable({ item }: { item: LibraryItem }) {
+type LoadFailure = { kind: "format" | "auth" | "forbidden" | "missing" | "other"; status: number };
+
+/** HTTP status of the file's first byte; 0 when the request itself failed. */
+async function probeStatus(url: string): Promise<number> {
+  try {
+    const res = await fetch(url, { headers: { Range: "bytes=0-0" }, credentials: "include", cache: "no-store" });
+    void res.body?.cancel();
+    return res.status;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Media elements report every failed load as "format not supported", even a 401/403/404. On error,
+ * ask the server what happened, refresh an expired session and try once more; only a file the server
+ * did deliver is called an unsupported format.
+ */
+function useMediaSource(url: string) {
+  const [state, setState] = useState({ url, attempt: 0, failure: null as LoadFailure | null });
+  const current = state.url === url ? state : { url, attempt: 0, failure: null };
+  const src = current.attempt ? `${url}${url.includes("?") ? "&" : "?"}attempt=${current.attempt}` : url;
+
+  async function onError() {
+    const status = await probeStatus(url);
+    const delivered = status >= 200 && status < 300;
+    if (current.attempt === 0 && (delivered || status === 400 || status === 401)) {
+      if (!delivered) {
+        await fetch(`${browserAuthBaseUrl}/refresh`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(
+          () => undefined
+        );
+      }
+      setState({ url, attempt: 1, failure: null });
+      return;
+    }
+    const kind = delivered ? "format" : status === 401 ? "auth" : status === 403 ? "forbidden" : status === 404 ? "missing" : "other";
+    setState({ url, attempt: current.attempt, failure: { kind, status } });
+  }
+
+  const retry = () => setState({ url, attempt: current.attempt + 1, failure: null });
+  return { src, failure: current.failure, onError: () => void onError(), retry };
+}
+
+/** Shown instead of a player when the file could not be loaded or this browser cannot decode it. */
+function LoadProblem({ item, failure, onRetry }: { item: LibraryItem; failure: LoadFailure; onRetry: () => void }) {
+  const text =
+    failure.kind === "format"
+      ? "این قالب در مرورگر شما پخش نمی‌شود."
+      : failure.kind === "auth"
+        ? "نشست شما تمام شده است؛ صفحه را تازه کنید یا دوباره وارد شوید."
+        : failure.kind === "forbidden"
+          ? "اجازهٔ باز کردن این فایل را ندارید."
+          : failure.kind === "missing"
+            ? "فایل روی سرور پیدا نشد؛ ممکن است حذف شده باشد."
+            : failure.status
+              ? `فایل از سرور دریافت نشد (خطای ${fa(failure.status)}).`
+              : "فایل دریافت نشد؛ اتصال اینترنت را بررسی کنید.";
   return (
-    <div className="col gap-s" style={{ alignItems: "center", textAlign: "center", maxWidth: 420 }}>
-      <span className="sm">این قالب در مرورگر شما پخش نمی‌شود.</span>
-      <a className="btn pri sm" href={item.fileUrl} target="_blank" rel="noopener noreferrer">
-        <Icon name="download" size="s" />
-        دانلود و پخش در دستگاه
-      </a>
+    <div className="col gap-s" role="alert" style={{ alignItems: "center", textAlign: "center", maxWidth: 420 }}>
+      <span className="sm">{text}</span>
+      {failure.kind === "format" ? (
+        <a className="btn pri sm" href={item.fileUrl} target="_blank" rel="noopener noreferrer">
+          <Icon name="download" size="s" />
+          دانلود و پخش در دستگاه
+        </a>
+      ) : (
+        <button type="button" className="btn pri sm" onClick={onRetry}>
+          تلاش دوباره
+        </button>
+      )}
     </div>
   );
 }
@@ -49,13 +112,12 @@ export default function SyncedMedia({
 }) {
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const applyingRemote = useRef(false);
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const failed = failedUrl === item.fileUrl;
+  const source = useMediaSource(item.fileUrl);
 
   useEffect(() => {
     if (!mediaRef.current || audioSinkId == null) return;
     void applyMediaSink(mediaRef.current, audioSinkId);
-  }, [audioSinkId, item.fileUrl, audioOutputMode]);
+  }, [audioSinkId, source.src, source.failure, audioOutputMode]);
 
   useEffect(() => {
     const media = mediaRef.current;
@@ -77,13 +139,13 @@ export default function SyncedMedia({
   const common = {
     controls: !locked,
     "data-classroom-media": synchronized ? "true" : undefined,
-    src: item.fileUrl,
+    src: source.src,
     dir: "ltr" as const,
     muted: audioOutputMode === "muted",
     onPlay: () => synchronized && notify("play"),
     onPause: () => synchronized && notify("pause"),
     onSeeking: () => synchronized && notify("seek"),
-    onError: () => setFailedUrl(item.fileUrl),
+    onError: source.onError,
     style: locked ? { pointerEvents: "none" as const } : undefined,
   };
 
@@ -111,8 +173,8 @@ export default function SyncedMedia({
         ) : null}
       </div>
       <div style={{ flex: 1, minHeight: 0, display: "grid", placeItems: "center", padding: 16 }}>
-        {failed ? (
-          <Unplayable item={item} />
+        {source.failure ? (
+          <LoadProblem item={item} failure={source.failure} onRetry={source.retry} />
         ) : item.mediaType === "audio" ? (
           <div className="col gap-m" style={{ width: "min(560px,100%)", alignItems: "center" }}>
             <span className="ico l" style={{ width: 72, height: 72, borderRadius: "50%", background: "var(--tile-2)", color: "var(--teal-l)" }}>
@@ -149,21 +211,20 @@ export function PersonalPlayer({
   onClose: () => void;
 }) {
   const mediaRef = useRef<HTMLMediaElement | null>(null);
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const failed = failedUrl === item.fileUrl;
+  const source = useMediaSource(item.fileUrl);
 
   useEffect(() => {
     if (!mediaRef.current || audioSinkId == null) return;
     void applyMediaSink(mediaRef.current, audioSinkId);
-  }, [audioSinkId, item.fileUrl]);
+  }, [audioSinkId, source.src, source.failure]);
 
   const common = {
     controls: true,
     autoPlay: true,
-    src: item.fileUrl,
+    src: source.src,
     dir: "ltr" as const,
     muted,
-    onError: () => setFailedUrl(item.fileUrl),
+    onError: source.onError,
   };
 
   return (
@@ -178,8 +239,8 @@ export function PersonalPlayer({
           <Icon name="x" size="s" />
         </button>
       </div>
-      {failed ? (
-        <Unplayable item={item} />
+      {source.failure ? (
+        <LoadProblem item={item} failure={source.failure} onRetry={source.retry} />
       ) : item.mediaType === "audio" ? (
         <audio ref={mediaRef as React.RefObject<HTMLAudioElement>} {...common} style={{ width: "100%" }} />
       ) : (

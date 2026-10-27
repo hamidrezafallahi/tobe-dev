@@ -5,12 +5,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Avs, Field, Icon, Logo, Lvl, Pill, avatarColor, cx } from "@components/ui/kit";
 import { unlockClassroomAudio } from "@lib/classroomAudio";
+import { sameUserId } from "@lib/classroomMediaPermission";
 import { fa, leftFa, timeRangeFa } from "@lib/fa";
 import { useApi } from "@lib/useApi";
 import type { SessionLobby } from "@models/redesign";
 import { useAppSelector } from "@store/index";
 
-export type PreJoinReady = { iceServers: RTCIceServer[]; mediaStream: MediaStream | null; startMuted: boolean };
+export type PreJoinReady = { iceServers: RTCIceServer[]; mediaStream: MediaStream | null; startMuted: boolean; startCamOff: boolean };
 
 type IceServerConfig = { urls: string | string[]; username?: string; credential?: string };
 type NetState = "checking" | "direct" | "relay" | "limited" | "offline";
@@ -70,8 +71,10 @@ function errorText(err: unknown): string {
 }
 
 export default function PreJoin({ sessionId, onReady }: { sessionId: string; onReady: (r: PreJoinReady) => void }) {
-  const user = useAppSelector((s) => s.auth.user);
+  const { user, role } = useAppSelector((s) => s.auth);
   const { data: lobby, error: lobbyError } = useApi<SessionLobby>(`LiveSessions/${sessionId}/lobby`, { id: `lobby-${sessionId}` });
+  // The teacher enters with mic and camera off unless they untick it; students keep the old defaults.
+  const isTeacher = role === "Teacher" || (lobby != null && sameUserId(user?.id, lobby.teacherUserId));
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [mic, setMic] = useState(true);
   const [cam, setCam] = useState(true);
@@ -83,7 +86,10 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
   const [level, setLevel] = useState(0);
   const [net, setNet] = useState<NetState>("checking");
   const [serverOk, setServerOk] = useState<boolean | null>(null);
-  const [startMuted, setStartMuted] = useState(false);
+  const [startMutedChoice, setStartMuted] = useState<boolean | null>(null);
+  const [startCamOffChoice, setStartCamOff] = useState<boolean | null>(null);
+  const startMuted = startMutedChoice ?? isTeacher;
+  const startCamOff = startCamOffChoice ?? isTeacher;
   const [joining, setJoining] = useState(false);
   const iceRef = useRef<RTCIceServer[]>(mapIce());
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -194,7 +200,7 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
     await unlockClassroomAudio("headset");
     handedOff.current = withDevices && Boolean(streamRef.current);
     if (!withDevices) streamRef.current?.getTracks().forEach((t) => t.stop());
-    onReady({ iceServers: iceRef.current, mediaStream: withDevices ? streamRef.current : null, startMuted: startMuted || !mic });
+    onReady({ iceServers: iceRef.current, mediaStream: withDevices ? streamRef.current : null, startMuted: startMuted || !mic, startCamOff: startCamOff || !cam });
   }
 
   const name = user?.fullName || "شما";
@@ -412,6 +418,10 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
               <label className="check sm">
                 <input type="checkbox" checked={startMuted} onChange={(e) => setStartMuted(e.target.checked)} />
                 با میکروفون خاموش وارد شو
+              </label>
+              <label className="check sm">
+                <input type="checkbox" checked={startCamOff} onChange={(e) => setStartCamOff(e.target.checked)} />
+                با دوربین خاموش وارد شو
               </label>
               <div className="dt-only">{joinBtn}</div>
             </div>

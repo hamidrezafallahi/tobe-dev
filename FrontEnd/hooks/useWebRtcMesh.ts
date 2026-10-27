@@ -20,7 +20,7 @@ import {
   applyPreferredAudioSession,
   findSenderForKind,
   mergeIncomingTrack,
-  nudgeMobileSpeakerRoute,
+  nudgeMobileAudioRoute,
   resolveAudioSinkId,
   supportsAudioSession,
   unlockClassroomAudio,
@@ -298,8 +298,8 @@ export function useWebRtcMesh({
     writeStoredAudioMode(mode);
     applyPreferredAudioSession(mode);
     await unlockClassroomAudio(mode);
-    if (localStreamRef.current && (mode === "smallSpeaker" || mode === "largeSpeaker")) {
-      await nudgeMobileSpeakerRoute(mode === "largeSpeaker");
+    if (localStreamRef.current && mode !== "muted") {
+      await nudgeMobileAudioRoute(mode);
     }
 
     const sinkId = await resolveAudioSinkId(mode);
