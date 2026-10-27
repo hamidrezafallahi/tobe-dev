@@ -13,12 +13,13 @@ export const accessCookieOptions = {
   maxAge: 60 * 60,
 };
 
+// Matches the API's refresh-token lifetime (14 days), so the cookie never outlives the token it carries.
 export const refreshCookieOptions = {
   httpOnly: true,
   secure: isProd,
   sameSite: "lax" as const,
   path: "/",
-  maxAge: 60 * 60 * 24 * 30,
+  maxAge: 60 * 60 * 24 * 14,
 };
 
 export const sessionFlagCookieOptions = {
@@ -26,5 +27,5 @@ export const sessionFlagCookieOptions = {
   secure: isProd,
   sameSite: "lax" as const,
   path: "/",
-  maxAge: 60 * 60 * 24 * 30,
+  maxAge: 60 * 60 * 24 * 14,
 };

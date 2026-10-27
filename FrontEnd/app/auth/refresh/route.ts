@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { serverApiBaseUrl } from "@lib/api";
 import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
@@ -10,6 +9,7 @@ import {
   refreshCookieOptions,
   sessionFlagCookieOptions,
 } from "@lib/auth-cookies";
+import { refreshTokens } from "@lib/tokenRefresh";
 
 export async function POST() {
   try {
@@ -24,28 +24,16 @@ export async function POST() {
       );
     }
 
-    const response = await fetch(`${serverApiBaseUrl}/Identity/refresh-token`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accessToken, refreshToken }),
-      cache: "no-store",
-    });
+    const refreshed = await refreshTokens(accessToken, refreshToken);
 
-    let data: {
-      isSuccess?: boolean;
-      data?: { accessToken?: string; refreshToken?: string };
-    };
-
-    try {
-      data = await response.json();
-    } catch {
+    if (!refreshed.ok && refreshed.reason === "unavailable") {
       return NextResponse.json(
-        { isSuccess: false, message: "Invalid refresh response" },
-        { status: 502 }
+        { isSuccess: false, message: "Refresh unavailable" },
+        { status: 503 }
       );
     }
 
-    if (!response.ok || !data?.isSuccess || !data.data?.accessToken) {
+    if (!refreshed.ok) {
       const res = NextResponse.json(
         { isSuccess: false, message: "Refresh failed" },
         { status: 401 }
@@ -63,13 +51,13 @@ export async function POST() {
 
     res.cookies.set(
       ACCESS_COOKIE,
-      data.data.accessToken,
+      refreshed.accessToken,
       accessCookieOptions
     );
-    if (data.data.refreshToken) {
+    if (refreshed.refreshToken) {
       res.cookies.set(
         REFRESH_COOKIE,
-        data.data.refreshToken,
+        refreshed.refreshToken,
         refreshCookieOptions
       );
     }

@@ -10,6 +10,7 @@ import {
   refreshCookieOptions,
   sessionFlagCookieOptions,
 } from "@lib/auth-cookies";
+import { refreshTokens } from "@lib/tokenRefresh";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -51,31 +52,6 @@ function copyHeaders(source: Headers, names: readonly string[]) {
 type RouteContext = {
   params: Promise<{ path: string[] }>;
 };
-
-async function refreshTokens(
-  accessToken: string | undefined,
-  refreshToken: string
-) {
-  try {
-    const response = await fetch(`${serverApiBaseUrl}/Identity/refresh-token`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accessToken, refreshToken }),
-      cache: "no-store",
-    });
-    const data = await response.json();
-    if (!response.ok || !data?.isSuccess || !data.data?.accessToken) {
-      return { ok: false as const };
-    }
-    return {
-      ok: true as const,
-      accessToken: data.data.accessToken as string,
-      refreshToken: (data.data.refreshToken as string | undefined) ?? null,
-    };
-  } catch {
-    return { ok: false as const };
-  }
-}
 
 async function proxyToBackend(req: NextRequest, pathParts: string[]) {
   const path = pathParts.map(encodeURIComponent).join("/");

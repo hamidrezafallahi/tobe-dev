@@ -29,12 +29,10 @@ export async function customBaseQuery(
       const release = await mutex.acquire();
       try {
         const refreshed = await refreshAccessToken();
-        if (!refreshed) {
-          deleteClientCookie(SESSION_FLAG_COOKIE);
-          await fetch(`${browserAuthBaseUrl}/logout`, {
-            method: "POST",
-            credentials: "include",
-          }).catch(() => undefined);
+        // The API could not be reached: keep the session, the page offers a retry.
+        if (refreshed === "unavailable") return result;
+        if (refreshed === "ended") {
+          await endSession(api);
           return {
             error: {
               status: 401,
@@ -68,7 +66,8 @@ async function baseQueryWithAuth(
   return rawBaseQuery(args, api, extraOptions);
 }
 
-async function refreshAccessToken(): Promise<boolean> {
+/** "ended" only when the server refused the refresh (401); anything else is a temporary failure. */
+async function refreshAccessToken(): Promise<"ok" | "ended" | "unavailable"> {
   try {
     const response = await fetch(`${browserAuthBaseUrl}/refresh`, {
       method: "POST",
@@ -76,11 +75,32 @@ async function refreshAccessToken(): Promise<boolean> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({}),
     });
-    if (!response.ok) return false;
+    if (response.status === 401) return "ended";
+    if (!response.ok) return "unavailable";
     const data = await response.json();
-    return Boolean(data.isSuccess);
+    return data.isSuccess ? "ok" : "unavailable";
   } catch (err) {
     console.error("Refresh token error:", err);
-    return false;
+    return "unavailable";
   }
+}
+
+/**
+ * The refresh token is gone or expired. Someone who was signed in is sent to the login page (and back here
+ * afterwards) instead of being left on "couldn't load, try again".
+ */
+async function endSession(api: BaseQueryApi) {
+  deleteClientCookie(SESSION_FLAG_COOKIE);
+  await fetch(`${browserAuthBaseUrl}/logout`, {
+    method: "POST",
+    credentials: "include",
+  }).catch(() => undefined);
+  if (typeof window === "undefined") return;
+  const wasSignedIn = (api.getState() as { auth?: { isAuthenticated?: boolean } }).auth?.isAuthenticated;
+  if (!wasSignedIn || window.location.pathname === "/login") return;
+  // Wipe the saved session, then do a full navigation: the page reloads signed out, with no stale cache.
+  const { persistor } = await import("@store/index");
+  await persistor?.purge();
+  const here = window.location.pathname + window.location.search;
+  window.location.replace(`/login?next=${encodeURIComponent(here)}&expired=1`);
 }
