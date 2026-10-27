@@ -1,4 +1,4 @@
-/* tobe.css — product design system (ported from app/demo/prototype/screens.css).
+/* tobe.css — product design system.
    Breakpoints: desktop ≥1200 · tablet 640–1199 · mobile <640 (viewport media queries).
    Styles are unlayered on purpose so they win over Tailwind's layered utilities. */
 
