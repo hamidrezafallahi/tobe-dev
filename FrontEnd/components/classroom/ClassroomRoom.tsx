@@ -301,7 +301,12 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
 
   // Adopt the pre-join tracks before peers/offers arrive so the first answer already has sendrecv m-lines.
   useEffect(() => {
-    if (ready.mediaStream) void webrtc.startLocalMedia(ready.mediaStream);
+    if (!ready.mediaStream) return;
+    void webrtc.startLocalMedia(ready.mediaStream).then(() => {
+      // Apply the pre-join choices before any peer connects, so no audio or video leaks out first.
+      if (ready.startMuted) webrtc.setMicEnabled(false);
+      if (ready.startCamOff) webrtc.setCamEnabled(false);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -315,7 +320,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       webrtc.setPublishPermission(canPublishAudio, canPublishVideo);
       if (canModerate) {
         webrtc.setMicEnabled(firstMediaRun.current ? !ready.startMuted : webrtcRef.current.micOn);
-        webrtc.setCamEnabled(true);
+        webrtc.setCamEnabled(firstMediaRun.current ? !ready.startCamOff : webrtcRef.current.camOn);
       }
       firstMediaRun.current = false;
     })();

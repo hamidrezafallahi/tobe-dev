@@ -61,6 +61,18 @@ public class SessionFilesTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(stranger, HttpMethod.Get, $"/api/LiveSessions/{sessionId}/files")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await UploadAsync(stranger, sessionId, "x.mp3", "audio/mpeg", 10)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(stranger, HttpMethod.Get, $"/api/Library/{fileId}/download")).StatusCode);
+        // Signed out or expired token: 401 so the BFF refreshes the session and retries the player's request.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync($"/api/Library/{fileId}/download")).StatusCode);
+
+        // Players ask for byte ranges; the uploader gets the audio back as a partial response.
+        using (var range = new HttpRequestMessage(HttpMethod.Get, $"/api/Library/{fileId}/download"))
+        {
+            range.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacher);
+            range.Headers.Range = new RangeHeaderValue(0, null);
+            var partial = await _client.SendAsync(range);
+            Assert.Equal(HttpStatusCode.PartialContent, partial.StatusCode);
+            Assert.Equal("audio/mpeg", partial.Content.Headers.ContentType?.MediaType);
+        }
 
         var token = (await JsonAsync(await SendAsync(teacher, HttpMethod.Post, $"/api/LiveSessions/{sessionId}/public-link")))
             .GetProperty("data").GetProperty("token").GetString();

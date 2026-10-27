@@ -105,8 +105,10 @@ public class GetLibraryItemForDownloadQueryHandler(IUnitOfWork db)
             return ServiceResult<LibraryItemDownloadDto>.Ok(
                 new LibraryItemDownloadDto(publicItem.FilePath, publicItem.MimeType));
 
+        // 401 (not 400) so the BFF refreshes an expired session and retries; audio/video elements
+        // load the file directly and cannot refresh it themselves.
         if (request.CurrentUserId is null)
-            return ServiceResult<LibraryItemDownloadDto>.Failed("Unauthorized.");
+            return ServiceResult<LibraryItemDownloadDto>.Failed("Unauthorized.", 401);
 
         var user = await db.Users.Include(u => u.Role)
             .FirstOrDefaultAsync(u => u.Id == request.CurrentUserId, cancellationToken);
