@@ -7,6 +7,7 @@ import DataTable from "@components/ui/DataTable";
 import WeekGrid, { levelTone, type WeekEvent } from "@components/ui/WeekGrid";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
+import { TimeField } from "@components/ui/DateTime";
 import { fa, faT, WEEKDAYS_FA } from "@lib/fa";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
@@ -183,12 +184,12 @@ export default function SchedulesPage() {
                 </div>
                 <div style={{ flex: "1 1 100px" }}>
                   <Field label="شروع">
-                    <input className="inp ltr" type="time" value={slot.start} onChange={(e) => setSlot({ ...slot, start: e.target.value })} required />
+                    <TimeField value={slot.start} onChange={(v) => setSlot({ ...slot, start: v })} required />
                   </Field>
                 </div>
                 <div style={{ flex: "1 1 100px" }}>
                   <Field label="پایان">
-                    <input className="inp ltr" type="time" value={slot.end} onChange={(e) => setSlot({ ...slot, end: e.target.value })} required />
+                    <TimeField value={slot.end} onChange={(v) => setSlot({ ...slot, end: v })} required />
                   </Field>
                 </div>
                 <button type="submit" className="btn soft" style={{ height: 46 }} disabled={busy || slot.end <= slot.start}>
@@ -258,10 +259,10 @@ export default function SchedulesPage() {
               <input className="inp" value={editing.note} onChange={(e) => setEditing({ ...editing, note: e.target.value })} maxLength={120} />
             </Field>
             <Field label="شروع">
-              <input className="inp ltr" type="time" value={editing.start} onChange={(e) => setEditing({ ...editing, start: e.target.value })} required />
+              <TimeField value={editing.start} onChange={(v) => setEditing({ ...editing, start: v })} required />
             </Field>
             <Field label="پایان" error={editing.end <= editing.start ? "پایان باید بعد از شروع باشد" : undefined}>
-              <input className="inp ltr" type="time" value={editing.end} onChange={(e) => setEditing({ ...editing, end: e.target.value })} required />
+              <TimeField value={editing.end} onChange={(v) => setEditing({ ...editing, end: v })} required />
             </Field>
           </form>
         ) : null}

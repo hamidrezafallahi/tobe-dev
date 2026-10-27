@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { scheduleToSlots } from "@components/shell/ClassHead";
 import DashShell from "@components/shell/DashShell";
@@ -33,7 +33,7 @@ type ClassRow = {
 };
 type Term = { id: number; name: string; code: string; status: string; startDate: string; endDate: string };
 type Course = { id: number; name: string; levelCode: string; defaultCapacity: number; programName: string; isActive: boolean };
-type Teacher = { id: number; fullName: string };
+type Teacher = { id: number; fullName: string; isActive: boolean };
 type Schedule = { id: number; classId: number; dayOfWeek: number | string; startTime: string; endTime: string };
 type Live = { id: number; classId: number };
 type Form = { id?: number; source: "course" | "blank"; courseId: string; title: string; level: string; termId: string; teacherUserId: string; capacity: string; isActive: boolean };
@@ -55,9 +55,13 @@ export default function DashboardClassesPage() {
   const [form, setForm] = useState<Form | null>(null);
 
   const termList = useMemo(() => [...(terms.data ?? [])].sort((a, b) => b.startDate.localeCompare(a.startDate)), [terms.data]);
+  // Default to the open term once; afterwards "" is a real choice ("all terms"), not "unset".
+  const termDefaulted = useRef(false);
   useEffect(() => {
-    if (!termId && termList.length) setTermId(String((termList.find((t) => t.status === "Open") ?? termList[0]).id));
-  }, [termList, termId]);
+    if (termDefaulted.current || !termList.length) return;
+    termDefaulted.current = true;
+    setTermId(String((termList.find((t) => t.status === "Open") ?? termList[0]).id));
+  }, [termList]);
   const slotsOf = useMemo(() => {
     const m = new Map<number, Schedule[]>();
     for (const s of schedules.data ?? []) m.set(s.classId, [...(m.get(s.classId) ?? []), s]);
@@ -71,11 +75,14 @@ export default function DashboardClassesPage() {
     .filter((c) => !q.trim() || c.title.toLowerCase().includes(q.trim().toLowerCase()) || (c.courseName ?? "").includes(q.trim()) || (c.teacherName ?? "").includes(q.trim()));
   const term = termList.find((t) => String(t.id) === termId);
   const course = (courses.data ?? []).find((c) => String(c.id) === form?.courseId);
+  // Only active teachers can be assigned; an inactive one already on the class stays visible so editing doesn't silently drop them.
+  const teacherOptions = (teachers.data ?? []).filter((t) => t.isActive || String(t.id) === form?.teacherUserId);
 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form) return;
-    const teacher = form.teacherUserId ? Number(form.teacherUserId) : null;
+    if (!form.teacherUserId) return;
+    const teacher = Number(form.teacherUserId);
     const r = form.id
       ? await run(`Classes/${form.id}`, "PUT", { title: form.title.trim(), level: form.level, termId: Number(form.termId), teacherUserId: teacher, capacity: Number(form.capacity), isActive: form.isActive }, "کلاس به‌روز شد")
       : form.source === "course" && course
@@ -306,12 +313,13 @@ export default function DashboardClassesPage() {
                   ))}
                 </select>
               </Field>
-              <Field label="استاد" optional>
-                <select className="inp" value={form.teacherUserId} onChange={(e) => setForm({ ...form, teacherUserId: e.target.value })}>
-                  <option value="">بعداً تعیین می‌شود</option>
-                  {(teachers.data ?? []).map((t) => (
+              <Field label="استاد">
+                <select className="inp" value={form.teacherUserId} onChange={(e) => setForm({ ...form, teacherUserId: e.target.value })} required>
+                  <option value="">انتخاب استاد</option>
+                  {teacherOptions.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.fullName}
+                      {t.isActive ? "" : " (غیرفعال)"}
                     </option>
                   ))}
                 </select>

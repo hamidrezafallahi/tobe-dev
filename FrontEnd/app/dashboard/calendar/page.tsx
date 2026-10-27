@@ -8,6 +8,7 @@ import DashShell from "@components/shell/DashShell";
 import WeekGrid, { addDays, weekStart, type WeekEvent } from "@components/ui/WeekGrid";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, Seg, cx } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
+import { DateTimeField } from "@components/ui/DateTime";
 import { fa, relDayFa, satIndex, timeFa, timeRangeFa, WEEKDAYS_FA } from "@lib/fa";
 import { useOpenLiveSession } from "@lib/liveSession";
 import { isOccurrenceJoinDay } from "@lib/occurrenceJoin";
@@ -322,7 +323,7 @@ export default function DashboardCalendarPage() {
             </Field>
             <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1, gap: 12 }}>
               <Field label="شروع">
-                <input className="inp ltr" type="datetime-local" value={makeup.start} onChange={(e) => setMakeup({ ...makeup, start: e.target.value })} required />
+                <DateTimeField value={makeup.start} onChange={(v) => setMakeup({ ...makeup, start: v })} required />
               </Field>
               <Field label="مدت (دقیقه)">
                 <input className="inp num" type="number" min={15} max={240} step={15} value={makeup.minutes} onChange={(e) => setMakeup({ ...makeup, minutes: e.target.value })} required />

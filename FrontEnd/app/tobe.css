@@ -194,6 +194,15 @@ html[dir="ltr"] select.inp{background-position:right 12px center}
 .inpw > svg.i{position:absolute;inset-inline-start:13px;top:50%;translate:0 -50%;color:var(--faint);pointer-events:none}
 .inpw > .inp{padding-inline-start:42px}
 .inpw > .end{position:absolute;inset-inline-end:6px;top:50%;translate:0 -50%}
+.inp-act{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.inp-act > .inpw{flex:1 1 220px;min-width:0}
+.inp-act > .btn{flex:none}
+/* Jalali pickers (components/ui/DateTime): the .inp box frames the library's own trigger. */
+.dtp{position:relative;display:flex;align-items:center;padding-inline:6px}
+.dtp:focus-within{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-1)}
+.dtp > :first-child{width:100% !important;height:100% !important;background:transparent !important;font-size:inherit !important}
+.dtp > :first-child div{color:var(--text) !important}
+.dtp-req{position:absolute;bottom:0;inset-inline-start:50%;width:1px;height:1px;opacity:0;pointer-events:none}
 .fgrid{display:grid;gap:16px 18px;grid-template-columns:repeat(var(--c,2),minmax(0,1fr))}
 .fgrid .full{grid-column:1/-1}
 .check{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}

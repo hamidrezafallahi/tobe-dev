@@ -195,10 +195,12 @@ export default function UsersPage() {
             </div>
             <label className="fld">
               <span className="lbl">{form.id ? "رمز تازه (اختیاری)" : "رمز اولیه"}</span>
-              <span className="inpw">
-                <Icon name="key" size="s" />
-                <input className="inp ltr" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} minLength={form.id && !form.password ? 0 : 8} required={!form.id} autoComplete="new-password" />
-                <button type="button" className="btn ghost sm end" onClick={() => setForm({ ...form, password: genPassword() })}>
+              <span className="inp-act">
+                <span className="inpw">
+                  <Icon name="key" size="s" />
+                  <input className="inp ltr" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} minLength={form.id && !form.password ? 0 : 8} required={!form.id} autoComplete="new-password" />
+                </span>
+                <button type="button" className="btn sec" onClick={() => setForm({ ...form, password: genPassword() })}>
                   ساخت رمز
                 </button>
               </span>
