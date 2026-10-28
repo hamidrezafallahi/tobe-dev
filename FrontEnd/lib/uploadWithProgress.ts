@@ -1,7 +1,10 @@
-import { browserApiBaseUrl, browserAuthBaseUrl } from "@lib/api";
+import { browserApiBaseUrl } from "@lib/api";
 import { fa } from "@lib/fa";
+import { endSession, hasSessionFlag, refreshSession } from "@lib/session";
 
-export type UploadOutcome<T> = { ok: true; data: T } | { ok: false; error: string; status: number; aborted?: boolean };
+export type UploadOutcome<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; status: number; aborted?: boolean; tokenRejected?: boolean };
 
 export type UploadHandle<T> = { done: Promise<UploadOutcome<T>>; abort: () => void };
 
@@ -35,7 +38,13 @@ function send<T>(url: string, form: FormData, onProgress: (sent: number, total: 
       }
       if (xhr.status >= 200 && xhr.status < 300 && body?.isSuccess !== false)
         resolve({ ok: true, data: body?.data as T });
-      else resolve({ ok: false, status: xhr.status, error: uploadError(xhr.status, body?.error) });
+      else
+        resolve({
+          ok: false,
+          status: xhr.status,
+          error: uploadError(xhr.status, body?.error),
+          tokenRejected: xhr.status === 401 && xhr.getResponseHeader("www-authenticate") !== null,
+        });
     };
     xhr.onerror = () => resolve({ ok: false, status: 0, error: uploadError(0) });
     xhr.onabort = () => resolve({ ok: false, status: 0, error: "ارسال لغو شد.", aborted: true });
@@ -45,7 +54,8 @@ function send<T>(url: string, form: FormData, onProgress: (sent: number, total: 
 
 /**
  * Multipart POST through the BFF with upload progress (fetch cannot report it). On 401 the session is
- * refreshed once and the upload sent again, like the RTK base query does.
+ * refreshed once and the upload sent again, like the RTK base query does; a session that cannot be renewed
+ * sends the user to the login page.
  */
 export function uploadWithProgress<T>(path: string, form: FormData, onProgress: (sent: number, total: number) => void): UploadHandle<T> {
   const xhrRef: { current: XMLHttpRequest | null } = { current: null };
@@ -53,17 +63,14 @@ export function uploadWithProgress<T>(path: string, form: FormData, onProgress: 
   const url = `${browserApiBaseUrl}/${path}`;
   const done = (async (): Promise<UploadOutcome<T>> => {
     const first = await send<T>(url, form, onProgress, xhrRef);
-    if (first.ok || first.status !== 401 || aborted) return first;
-    const refreshed = await fetch(`${browserAuthBaseUrl}/refresh`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    })
-      .then((r) => r.ok)
-      .catch(() => false);
-    if (!refreshed || aborted) return first;
-    return send<T>(url, form, onProgress, xhrRef);
+    if (first.ok || !first.tokenRejected || aborted) return first;
+    const signedIn = hasSessionFlag();
+    const refreshed = await refreshSession();
+    if (refreshed === "ended") void endSession(signedIn);
+    if (refreshed !== "ok" || aborted) return first;
+    const second = await send<T>(url, form, onProgress, xhrRef);
+    if (!second.ok && second.tokenRejected) void endSession(signedIn);
+    return second;
   })();
   return {
     done,

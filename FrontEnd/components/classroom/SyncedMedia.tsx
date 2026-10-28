@@ -4,22 +4,22 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@components/ui/kit";
 import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
-import { browserAuthBaseUrl } from "@lib/api";
 import type { AudioOutputMode } from "@lib/audioOutputRoute";
 import { applyMediaSink, playMediaElement } from "@lib/classroomAudio";
 import { fa } from "@lib/fa";
+import { endSession, hasSessionFlag, isTokenRejected, refreshSession } from "@lib/session";
 import type { LibraryItem } from "@models/index";
 
 type LoadFailure = { kind: "format" | "auth" | "forbidden" | "missing" | "other"; status: number };
 
-/** HTTP status of the file's first byte; 0 when the request itself failed. */
-async function probeStatus(url: string): Promise<number> {
+/** HTTP status of the file's first byte (0 when the request itself failed) and whether the API refused the token. */
+async function probeStatus(url: string): Promise<{ status: number; tokenRejected: boolean }> {
   try {
     const res = await fetch(url, { headers: { Range: "bytes=0-0" }, credentials: "include", cache: "no-store" });
     void res.body?.cancel();
-    return res.status;
+    return { status: res.status, tokenRejected: isTokenRejected(res.status, res.headers) };
   } catch {
-    return 0;
+    return { status: 0, tokenRejected: false };
   }
 }
 
@@ -34,17 +34,19 @@ function useMediaSource(url: string) {
   const src = current.attempt ? `${url}${url.includes("?") ? "&" : "?"}attempt=${current.attempt}` : url;
 
   async function onError() {
-    const status = await probeStatus(url);
+    const { status, tokenRejected } = await probeStatus(url);
     const delivered = status >= 200 && status < 300;
+    // A session that can no longer be renewed goes to the login page, not to an "expired" note on the player.
+    const signedIn = hasSessionFlag();
     if (current.attempt === 0 && (delivered || status === 400 || status === 401)) {
-      if (!delivered) {
-        await fetch(`${browserAuthBaseUrl}/refresh`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(
-          () => undefined
-        );
+      if (!delivered && (await refreshSession()) === "ended") {
+        void endSession(signedIn);
+        return;
       }
       setState({ url, attempt: 1, failure: null });
       return;
     }
+    if (tokenRejected) void endSession(signedIn);
     const kind = delivered ? "format" : status === 401 ? "auth" : status === 403 ? "forbidden" : status === 404 ? "missing" : "other";
     setState({ url, attempt: current.attempt, failure: { kind, status } });
   }
