@@ -17,7 +17,7 @@ const pending = new Map<string, Promise<RefreshResult>>();
 
 async function callRefresh(accessToken: string | undefined, refreshToken: string): Promise<RefreshResult> {
   try {
-    const response = await fetch(`${serverApiBaseUrl}/Identity/refresh-token`, {
+    const response = await fetch(`${serverApiBaseUrl}/Identity/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ accessToken, refreshToken }),
