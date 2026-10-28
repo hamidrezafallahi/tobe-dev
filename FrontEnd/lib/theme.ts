@@ -30,6 +30,26 @@ export const DEFAULT_PALETTE: ThemePalette = {
 export const PRESETS: Array<{ id: string; label: string; palette: ThemePalette }> = [
   { id: "tobe", label: "tobe · پیش‌فرض", palette: DEFAULT_PALETTE },
   {
+    // The 2b landing prototype: Main #03439c, Dark #022a66, Text #1f2937, Page #f8fafc, Border #dbe4f0.
+    id: "2b",
+    label: "آبی 2b · طرح صفحهٔ اصلی",
+    palette: {
+      primaryColor: "#03439c",
+      secondaryColor: "#022a66",
+      highlightColor: "#5b9cf5",
+      neutralColor: "#f8fafc",
+      successColor: "#067647",
+      errorColor: "#b42318",
+      warningColor: "#a04a05",
+      infoColor: "#1d4f91",
+      surfaceColor: "#ffffff",
+      surfaceMutedColor: "#eaf0f8",
+      borderColor: "#dbe4f0",
+      textColor: "#1f2937",
+      textMutedColor: "#556274",
+    },
+  },
+  {
     id: "ocean",
     label: "اقیانوسی",
     palette: {

@@ -21,7 +21,7 @@ export default function ContactPage() {
   ];
 
   return (
-    <PublicShell>
+    <PublicShell active="contact">
       <section className="phead">
         <div className="wrap col gap-s">
           <Crumbs items={[["خانه", "/"], ["تماس با ما"]]} />
