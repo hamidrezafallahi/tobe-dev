@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -506,7 +507,7 @@ export function Steps({ labels, current }: { labels: string[]; current: number }
 export function Logo({ sub = "کالج زبان", href = "/" }: { sub?: string; href?: string | null }) {
   const inner = (
     <>
-      <span className="mk">t</span>
+      <Image className="mk" src="/logo.webp" alt="لوگوی Tobe & 2b" width={40} height={40} priority />
       <span className="wm">
         <b>To be</b>
         <span>{sub}</span>
