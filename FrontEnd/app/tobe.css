@@ -305,8 +305,7 @@ html[dir="ltr"] .toast{translate:-50% 0}
 
 /* logo */
 .logo{display:flex;align-items:center;gap:10px;flex:none}
-.logo .mk{width:36px;height:36px;border-radius:12px 12px 12px 4px;background:var(--ink);display:grid;place-items:center;color:#fff;font-family:var(--fd);font-style:italic;font-weight:600;font-size:19px;position:relative;line-height:1}
-.logo .mk::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:var(--teal-l);top:-2px;left:-2px;border:2px solid var(--card)}
+.logo .mk{width:40px;height:40px;border-radius:50%;background:#fff;object-fit:contain;flex:none}
 .logo .wm{display:flex;flex-direction:column;line-height:1.1}
 .logo .wm b{font-family:var(--fd);font-style:italic;font-weight:600;font-size:21px;color:var(--ink);direction:ltr}
 .logo .wm span{font-size:11px;color:var(--muted);font-weight:500}
@@ -327,7 +326,7 @@ html[dir="ltr"] .toast{translate:-50% 0}
 .foot .h4{color:#fff}
 .foot .logo .wm b{color:#fff}
 .foot .logo .wm span{color:var(--foot-fg)}
-.foot .logo .mk{background:var(--teal)} .foot .logo .mk::after{border-color:var(--foot)}
+
 .foot a:hover{color:#fff}
 .foot .fcols{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:32px}
 .foot .fbot{border-top:1px solid rgba(255,255,255,.12);margin-top:40px;padding-top:20px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px}
