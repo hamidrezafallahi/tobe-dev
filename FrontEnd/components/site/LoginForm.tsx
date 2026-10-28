@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 import { contactPhone } from "@components/site/contact";
 import { Field, Icon, Logo, cx } from "@components/ui/kit";
 import type { UserRole } from "@models/index";
-import { setSession } from "@store/authSlice";
+import { clearSession, setSession } from "@store/authSlice";
 import { useAppDispatch } from "@store/index";
 
 /** Sign-in with a calm brand panel on desktop; form only on tablet/phone. */
@@ -21,6 +21,12 @@ export default function LoginForm() {
   const [error, setError] = useState("");
   const [help, setHelp] = useState(false);
   const [loading, setLoading] = useState(false);
+  const expired = Boolean(sp.get("expired"));
+
+  // Arriving from an ended session (the proxy redirects without touching the saved state): forget the old user.
+  useEffect(() => {
+    if (expired) dispatch(clearSession());
+  }, [expired, dispatch]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();

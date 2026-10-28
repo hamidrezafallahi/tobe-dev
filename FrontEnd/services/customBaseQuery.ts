@@ -5,16 +5,33 @@ import {
   fetchBaseQuery,
 } from "@reduxjs/toolkit/query";
 
-import { browserApiBaseUrl, browserAuthBaseUrl } from "@lib/api";
-import { SESSION_FLAG_COOKIE } from "@lib/auth-cookies";
+import { browserApiBaseUrl } from "@lib/api";
+import { endSession, hasSessionFlag, isTokenRejected, refreshSession } from "@lib/session";
 
 const mutex = new Mutex();
 
-function deleteClientCookie(name: string) {
-  if (typeof document === "undefined") return;
-  document.cookie = `${name}=; path=/; max-age=0`;
+type QueryResult = Awaited<ReturnType<typeof baseQueryWithAuth>>;
+
+function tokenRejected(result: QueryResult) {
+  return isTokenRejected(result?.error?.status, result?.meta?.response?.headers);
 }
 
+function wasSignedIn(api: BaseQueryApi) {
+  return Boolean((api.getState() as { auth?: { isAuthenticated?: boolean } }).auth?.isAuthenticated) || hasSessionFlag();
+}
+
+const sessionEnded = {
+  error: {
+    status: 401,
+    data: "Unable to refresh token",
+  },
+} as const;
+
+/**
+ * The proxy renews an expired access token before the call reaches the API, so a token rejection here means
+ * that renewal was not enough. Refresh once more and retry; if the API still refuses, the session is over and
+ * the user goes to the login page from wherever they are.
+ */
 export async function customBaseQuery(
   args: string | FetchArgs,
   api: BaseQueryApi,
@@ -23,31 +40,32 @@ export async function customBaseQuery(
   await mutex.waitForUnlock();
 
   let result = await baseQueryWithAuth(args, api, extraOptions);
+  if (!tokenRejected(result)) return result;
 
-  if (result?.error?.status === 401) {
-    if (!mutex.isLocked()) {
-      const release = await mutex.acquire();
-      try {
-        const refreshed = await refreshAccessToken();
-        // The API could not be reached: keep the session, the page offers a retry.
-        if (refreshed === "unavailable") return result;
-        if (refreshed === "ended") {
-          await endSession(api);
-          return {
-            error: {
-              status: 401,
-              data: "Unable to refresh token",
-            },
-          };
-        }
-      } finally {
-        release();
+  // Read before refreshing: a refused refresh clears the session flag cookie.
+  const signedIn = wasSignedIn(api);
+
+  if (!mutex.isLocked()) {
+    const release = await mutex.acquire();
+    try {
+      const refreshed = await refreshSession();
+      // The API could not be reached: keep the session, the page offers a retry.
+      if (refreshed === "unavailable") return result;
+      if (refreshed === "ended") {
+        await endSession(signedIn);
+        return sessionEnded;
       }
-    } else {
-      await mutex.waitForUnlock();
+    } finally {
+      release();
     }
+  } else {
+    await mutex.waitForUnlock();
+  }
 
-    result = await baseQueryWithAuth(args, api, extraOptions);
+  result = await baseQueryWithAuth(args, api, extraOptions);
+  if (tokenRejected(result)) {
+    await endSession(signedIn);
+    return sessionEnded;
   }
 
   return result;
@@ -64,43 +82,4 @@ async function baseQueryWithAuth(
   });
 
   return rawBaseQuery(args, api, extraOptions);
-}
-
-/** "ended" only when the server refused the refresh (401); anything else is a temporary failure. */
-async function refreshAccessToken(): Promise<"ok" | "ended" | "unavailable"> {
-  try {
-    const response = await fetch(`${browserAuthBaseUrl}/refresh`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    });
-    if (response.status === 401) return "ended";
-    if (!response.ok) return "unavailable";
-    const data = await response.json();
-    return data.isSuccess ? "ok" : "unavailable";
-  } catch (err) {
-    console.error("Refresh token error:", err);
-    return "unavailable";
-  }
-}
-
-/**
- * The refresh token is gone or expired. Someone who was signed in is sent to the login page (and back here
- * afterwards) instead of being left on "couldn't load, try again".
- */
-async function endSession(api: BaseQueryApi) {
-  deleteClientCookie(SESSION_FLAG_COOKIE);
-  await fetch(`${browserAuthBaseUrl}/logout`, {
-    method: "POST",
-    credentials: "include",
-  }).catch(() => undefined);
-  if (typeof window === "undefined") return;
-  const wasSignedIn = (api.getState() as { auth?: { isAuthenticated?: boolean } }).auth?.isAuthenticated;
-  if (!wasSignedIn || window.location.pathname === "/login") return;
-  // Wipe the saved session, then do a full navigation: the page reloads signed out, with no stale cache.
-  const { persistor } = await import("@store/index");
-  await persistor?.purge();
-  const here = window.location.pathname + window.location.search;
-  window.location.replace(`/login?next=${encodeURIComponent(here)}&expired=1`);
 }

@@ -10,6 +10,7 @@ import {
   refreshCookieOptions,
   sessionFlagCookieOptions,
 } from "@lib/auth-cookies";
+import { isTokenRejected } from "@lib/session";
 import { refreshTokens } from "@lib/tokenRefresh";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,8 @@ const RESPONSE_HEADERS = [
   "etag",
   "last-modified",
   "cache-control",
+  // Marks a 401 as the API's token check, so the browser tells it apart from e.g. a wrong current password.
+  "www-authenticate",
 ] as const;
 
 function copyHeaders(source: Headers, names: readonly string[]) {
@@ -79,7 +82,7 @@ async function proxyToBackend(req: NextRequest, pathParts: string[]) {
     ...(stream ? { duplex: "half" } : {}),
   } as RequestInit);
 
-  if (upstream.status === 401 && refreshToken && !stream) {
+  if (isTokenRejected(upstream.status, upstream.headers) && refreshToken && !stream) {
     const refreshed = await refreshTokens(accessToken, refreshToken);
     if (refreshed.ok) {
       accessToken = refreshed.accessToken;
