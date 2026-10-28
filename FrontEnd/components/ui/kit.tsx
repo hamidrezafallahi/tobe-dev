@@ -504,22 +504,37 @@ export function Steps({ labels, current }: { labels: string[]; current: number }
 }
 
 /* ─── Logo ─────────────────────────────────────────────────────────── */
-export function Logo({ sub = "کالج زبان", href = "/" }: { sub?: string; href?: string | null }) {
+export function Logo({
+  sub = "کالج زبان",
+  href = "/",
+  wordmark = true,
+  size = 40,
+}: {
+  sub?: string;
+  href?: string | null;
+  /** false shows the round emblem alone (public header and footer); its display size is set in CSS. */
+  wordmark?: boolean;
+  /** Intrinsic size of the emblem image, so the served file is sharp at the size the CSS draws. */
+  size?: number;
+}) {
   const inner = (
     <>
-      <Image className="mk" src="/logo.webp" alt="لوگوی Tobe & 2b" width={40} height={40} priority />
-      <span className="wm">
-        <b>To be</b>
-        <span>{sub}</span>
-      </span>
+      <Image className="mk" src="/logo.webp" alt="لوگوی Tobe & 2b" width={size} height={size} priority />
+      {wordmark ? (
+        <span className="wm">
+          <b>To be</b>
+          <span>{sub}</span>
+        </span>
+      ) : null}
     </>
   );
+  const cls = wordmark ? "logo" : "logo mark";
   return href ? (
-    <Link className="logo" href={href} aria-label="tobe — خانه">
+    <Link className={cls} href={href} aria-label="tobe — خانه">
       {inner}
     </Link>
   ) : (
-    <span className="logo">{inner}</span>
+    <span className={cls}>{inner}</span>
   );
 }
 

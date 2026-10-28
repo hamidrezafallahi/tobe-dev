@@ -96,26 +96,28 @@ export function Modal({
   );
 }
 
-/** Bottom sheet (phones). */
+/** Bottom sheet (phones). `className` restyles the panel, e.g. `mnav` for the public site's side menu. */
 export function Sheet({
   open,
   onClose,
   children,
   label,
   style,
+  className,
 }: {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   label: string;
   style?: React.CSSProperties;
+  className?: string;
 }) {
   useEscape(onClose, open);
   if (!open) return null;
   return (
     <div className="ov" role="dialog" aria-modal="true" aria-label={label}>
       <div className="scrim" onClick={onClose} />
-      <div className="sheet" style={style}>
+      <div className={className ? `sheet ${className}` : "sheet"} style={style}>
         {children}
       </div>
     </div>
