@@ -41,7 +41,7 @@ jobs:
           tags: |
             ${{ secrets.DOCKER_USERNAME }}/institute-frontend:${{ github.sha }}
           build-args: |
-            NEXT_PUBLIC_SITE_URL=https://hamidrezafallahi.ir
+            NEXT_PUBLIC_SITE_URL=https://2blanguage.com
             NEXT_PUBLIC_SITE_NAME=کالج زبان tobe
             INTERNAL_SERVER_SIDE_API_URL=http://backend:8080
           cache-from: type=gha
