@@ -126,11 +126,11 @@ export default function LibraryAdminPage() {
                 cell: (i) => {
                   const k = mediaKind(i.mediaType);
                   return (
-                    <a className="row gap-s" href={libraryDownloadUrl(i.id)} target="_blank" rel="noopener noreferrer">
+                    <a className="row gap-s brk" href={libraryDownloadUrl(i.id)} target="_blank" rel="noopener noreferrer">
                       <span className={cx("ico", k !== "audio" && "navy")} style={{ width: 32, height: 32, borderRadius: 8 }}>
                         <Icon name={KIND_ICON[k]} size="s" />
                       </span>
-                      <b className={cx("sm", isLatin(i.title) && "lat ltr")}>{i.title}</b>
+                      <b className={cx("sm brk", isLatin(i.title) && "lat ltr")}>{i.title}</b>
                     </a>
                   );
                 },

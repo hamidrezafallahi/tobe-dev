@@ -67,14 +67,14 @@ export default function LibraryClient() {
                       <Icon name={ICON[k]} />
                     </span>
                     <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                      <b className={/[A-Za-z]/.test(i.title) && !/[؀-ۿ]/.test(i.title) ? "lat ltr" : undefined} style={{ textAlign: "start" }}>
+                      <b className={/[A-Za-z]/.test(i.title) && !/[؀-ۿ]/.test(i.title) ? "brk lat ltr" : "brk"} style={{ textAlign: "start" }}>
                         {i.title}
                       </b>
                       <span className="xs mut">{meta}</span>
                     </div>
                     <Lvl level={i.level} />
                   </div>
-                  {i.description ? <p className="sm mut">{i.description}</p> : null}
+                  {i.description ? <p className="sm mut brk">{i.description}</p> : null}
                   {k === "audio" && i.canOpen && playing === i.id ? <AudioCard src={url} autoPlay /> : null}
                   <div className="row between">
                     {i.canOpen ? (
