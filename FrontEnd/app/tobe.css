@@ -19,7 +19,7 @@
   /* surfaces */
   --foot:#0B2340; --foot-fg:#B9C8D6; --hero-panel:#0B2340; --ph-a:#DDEBEA; --ph-b:#E3E9F1;
   /* landing: brighter primary for buttons on dark, the hero's light end, and the header height the hero runs under */
-  --pri-b:color-mix(in srgb,var(--teal) 85%,var(--teal-l)); --hero-a:color-mix(in srgb,var(--teal) 78%,var(--ink)); --ptop-h:80px;
+  --pri-b:color-mix(in srgb,var(--teal) 85%,var(--teal-l)); --teal-l-on-ink:color-mix(in srgb,var(--teal-l) 45%,#fff); --hero-a:color-mix(in srgb,var(--teal) 78%,var(--ink)); --ptop-h:80px;
   --sh:0 1px 2px rgba(11,35,64,.05),0 6px 20px rgba(11,35,64,.06); --sh-l:0 18px 50px rgba(11,35,64,.18);
   --r-s:9px; --r:12px; --r-l:18px;
   --f:var(--font-vazirmatn),"Vazirmatn",Tahoma,"Segoe UI",sans-serif;
@@ -357,7 +357,7 @@ html[dir="ltr"] .sheet.mnav{animation-name:mnav-in-l}
 .mnav .logo.mark .mk{width:44px;height:44px}
 .mnav nav{display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0}
 .mnav nav a{display:flex;align-items:center;gap:12px;min-height:46px;padding-inline:12px;border-radius:12px;font-weight:600;color:rgba(255,255,255,.86)}
-.mnav nav a svg{color:var(--teal-l)}
+.mnav nav a svg{color:var(--teal-l-on-ink)}
 .mnav nav a:hover{background:rgba(255,255,255,.07);color:#fff}
 .mnav nav a.on{background:rgba(255,255,255,.13);color:#fff}
 .mnav-f{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding-top:6px}
@@ -387,7 +387,7 @@ html[dir="ltr"] .sheet.mnav{animation-name:mnav-in-l}
 .foot .fsub{display:flex;justify-content:space-between;align-items:center;gap:12px 28px;flex-wrap:wrap;margin-top:30px;padding-top:22px;border-top:1px solid rgba(255,255,255,.12)}
 .foot .fsub nav,.foot .fcontact{display:flex;flex-wrap:wrap;gap:6px 20px}
 .foot .fcontact span{display:inline-flex;align-items:center;gap:6px}
-.foot .fcontact svg{color:var(--teal-l)}
+.foot .fcontact svg{color:var(--teal-l-on-ink)}
 .foot .fbot{border-top:1px solid rgba(255,255,255,.12);margin-top:20px;padding-top:18px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px}
 .phead{padding-block:48px 32px;background:var(--card);border-bottom:1px solid var(--line)}
 
