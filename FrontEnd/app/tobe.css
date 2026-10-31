@@ -46,6 +46,8 @@ svg.i.fill{fill:currentColor}
 .lat{font-family:var(--fd)}
 .ltr{direction:ltr;unicode-bidi:isolate;text-align:left}
 .num{font-variant-numeric:tabular-nums}
+/* long unbroken strings (file names, URLs) wrap instead of pushing out of their card */
+.brk{min-width:0;overflow-wrap:anywhere}
 .sr,.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .mono{font-family:var(--fm)}
 
