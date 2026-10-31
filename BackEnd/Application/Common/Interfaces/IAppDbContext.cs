@@ -24,6 +24,11 @@ public static class RoleNames
     public const string Staff = "Staff";
     public const string Teacher = "Teacher";
     public const string Student = "Student";
+    /// <summary>
+    /// Visitor who entered a live class through its public link with only a display name. Kept out of
+    /// <see cref="All"/> so no one can give this role to an account; the API lets it reach only the classroom.
+    /// </summary>
+    public const string Guest = "Guest";
 
     public static readonly string[] All =
     [
@@ -43,6 +48,9 @@ public static class RoleNames
     [
         Director, Staff, Teacher
     ];
+
+    public static bool IsGuest(string? role) =>
+        role is not null && role.Equals(Guest, StringComparison.OrdinalIgnoreCase);
 
     public static bool IsDeveloper(string? role) =>
         role is not null && role.Equals(Developer, StringComparison.OrdinalIgnoreCase);

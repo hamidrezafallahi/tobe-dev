@@ -20,6 +20,7 @@ public class LiveSessionExtrasController(
     IHubContext<ClassroomHub> hub) : ControllerBase
 {
     [HttpGet("lobby")]
+    [GuestAccess]
     public async Task<IActionResult> Lobby(int sessionId, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -28,6 +29,7 @@ public class LiveSessionExtrasController(
     }
 
     [HttpGet("summary")]
+    [GuestAccess]
     public async Task<IActionResult> Summary(int sessionId, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -36,6 +38,7 @@ public class LiveSessionExtrasController(
     }
 
     [HttpGet("agenda")]
+    [GuestAccess]
     public async Task<IActionResult> Agenda(int sessionId, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -66,6 +69,7 @@ public class LiveSessionExtrasController(
 
     /// <summary>Files panel of the live room: the class files.</summary>
     [HttpGet("files")]
+    [GuestAccess]
     public async Task<IActionResult> Files(int sessionId, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -140,6 +144,7 @@ public class LiveSessionExtrasController(
             .FirstOrDefaultAsync(ct);
 
     [HttpGet("vocabulary")]
+    [GuestAccess]
     public async Task<IActionResult> Vocabulary(int sessionId, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -149,6 +154,7 @@ public class LiveSessionExtrasController(
 
     /// <summary>Save one pinned word (vocabularyItemId) or all words of the session into "My words".</summary>
     [HttpPost("vocabulary/save")]
+    [GuestAccess]
     public async Task<IActionResult> SaveWords(int sessionId, [FromQuery] int? vocabularyItemId, CancellationToken ct)
     {
         var userId = User.GetUserId();

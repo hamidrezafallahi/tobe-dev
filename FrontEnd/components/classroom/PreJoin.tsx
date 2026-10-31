@@ -233,9 +233,9 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
         <div className="wrap">
           <Logo />
           <span className="ms-auto" />
-          <Link className="btn ghost sm" href="/dashboard">
+          <Link className="btn ghost sm" href={role === "Guest" ? "/" : "/dashboard"}>
             <Icon name="arrowR" size="s" />
-            بازگشت به داشبورد
+            {role === "Guest" ? "بازگشت به سایت" : "بازگشت به داشبورد"}
           </Link>
         </div>
       </header>

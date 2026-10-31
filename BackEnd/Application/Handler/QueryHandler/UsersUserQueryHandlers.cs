@@ -15,6 +15,9 @@ public class GetUsersQueryHandler(IUnitOfWork db) : IRequestHandler<GetUsersQuer
         var query = db.Users.Include(u => u.Role).AsQueryable();
         if (!string.IsNullOrWhiteSpace(request.Role))
             query = query.Where(u => u.Role.Name == request.Role);
+        else
+            // One account per public-link visitor; they would crowd out the institute's real users.
+            query = query.Where(u => u.Role.Name != RoleNames.Guest);
 
         var users = await query.OrderBy(u => u.FullName)
             .Select(u => new UserDto(u.Id, u.Email, u.FullName, u.Phone, u.Role.Name, u.IsActive, u.MustChangePassword))
