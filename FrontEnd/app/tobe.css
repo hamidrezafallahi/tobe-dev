@@ -940,6 +940,7 @@ html[dir="ltr"] .lbanner{background:radial-gradient(60% 120% at 80% 50%,rgba(255
   .dtop .search,.dtop .dt-x{display:none}
   .mtitle{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-weight:700;font-size:16px;color:var(--ink)}
   .mtitle span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mtitle .logo.mark .mk{width:32px;height:32px;box-shadow:0 0 0 1px var(--line)}
   .dbody{padding:18px 16px 28px}
   .inner{gap:18px}
   .savebar{bottom:-28px;margin:0 -16px -28px;padding:12px 16px}
