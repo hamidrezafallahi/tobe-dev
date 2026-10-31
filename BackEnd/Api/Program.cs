@@ -132,11 +132,12 @@ public class Program
         app.UseStaticFiles();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseGuestAccessFence();
         if (RateLimitingSetup.IsEnabled(app.Configuration, app.Environment))
             app.UseRateLimiter();
 
         app.MapControllers();
-        app.MapHub<ClassroomHub>("/hubs/classroom");
+        app.MapHub<ClassroomHub>("/hubs/classroom").WithMetadata(new GuestAccessAttribute());
         app.MapHealthChecks("/health");
 
         await DatabaseInitializer.InitializeAsync(app.Services);

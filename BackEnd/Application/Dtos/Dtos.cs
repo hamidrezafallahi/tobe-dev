@@ -269,6 +269,9 @@ public record PublicLinkDto(int SessionId, string? Token);
 /// <summary>Where a public link leads once the visitor has a pass.</summary>
 public record PublicLinkJoinDto(int SessionId);
 
+/// <summary>A guest's way into the class: the session plus tokens for an account that can reach only the classroom.</summary>
+public record GuestJoinDto(int SessionId, string AccessToken, string RefreshToken, DateTime AccessTokenExpiresAt);
+
 public record LibraryItemDto(
     int Id,
     string Title,

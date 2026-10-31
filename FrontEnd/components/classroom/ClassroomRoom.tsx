@@ -44,7 +44,8 @@ import { clockFa, fa, timeFa } from "@lib/fa";
 import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
 import { useAction, useApi } from "@lib/useApi";
 import type { SessionAgenda, SessionLobby } from "@models/redesign";
-import { useAppSelector } from "@store/index";
+import { clearSession } from "@store/authSlice";
+import { useAppDispatch, useAppSelector } from "@store/index";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
 type NetQuality = "good" | "fair" | "poor" | null;
@@ -225,6 +226,9 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   const toast = useToast();
   const { run } = useAction();
   const { user, role } = useAppSelector((s) => s.auth);
+  const dispatch = useAppDispatch();
+  // Entered through the public link with only a name: no panel or summary to go back to.
+  const isGuest = role === "Guest";
   const isPhone = useMedia("(max-width: 639px)");
   const { data: lobby } = useApi<SessionLobby>(`LiveSessions/${sessionId}/lobby`, { id: `lobby-${sessionId}` });
 
@@ -271,7 +275,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     },
     onJoinDenied: () => {
       webrtc.stopAll();
-      router.push("/dashboard");
+      router.push(isGuest ? "/" : "/dashboard");
     },
   });
   const tools = useClassroomTools({ sessionId, connection: hub.hubConnection, invoke: hub.invoke, roomState: hub.roomState });
@@ -387,9 +391,16 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       if (endForAll) await run(`LiveSessions/${sessionId}/close`, "POST", {}, "کلاس برای همه پایان یافت");
       await hub.leaveRoom();
       webrtcRef.current.stopAll();
+      if (isGuest) {
+        // The guest account was only for this visit; the courses page is where a guest can sign up for a term.
+        await fetch("/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
+        dispatch(clearSession());
+        router.push("/courses");
+        return;
+      }
       router.push(canModerate ? "/dashboard" : `/classroom/${sessionId}/summary`);
     },
-    [canModerate, hub, router, run, sessionId]
+    [canModerate, dispatch, hub, isGuest, router, run, sessionId]
   );
   useEffect(() => {
     if (tools.sessionEnded && !canModerate) void leave();

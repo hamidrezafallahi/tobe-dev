@@ -27,6 +27,12 @@ public record DisablePublicLinkCommand(int SessionId, int ActorUserId) : IReques
 /// <summary>Visitor opened /join/{token}: give them a pass to the session it points to.</summary>
 public record JoinByPublicLinkCommand(string Token, int UserId) : IRequest<ServiceResult<PublicLinkJoinDto>>;
 
+/// <summary>Public link without an account: make a guest account with this name and give it a pass to the session.</summary>
+public record JoinAsGuestCommand(string Token, string FullName) : IRequest<ServiceResult<GuestJoinDto>>
+{
+    public const int MaxNameLength = 60;
+}
+
 public record SetParticipantMediaCommand(int SessionId, int TeacherUserId, int UserId, bool HasAudio, bool HasVideo)
     : IRequest<ServiceResult<LiveSessionParticipantDto>>;
 

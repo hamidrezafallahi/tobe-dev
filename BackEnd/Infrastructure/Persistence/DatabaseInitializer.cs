@@ -59,7 +59,7 @@ public static class DatabaseInitializer
         ILogger logger,
         IHostEnvironment env)
     {
-        foreach (var roleName in RoleNames.All)
+        foreach (var roleName in RoleNames.All.Append(RoleNames.Guest))
         {
             if (!await db.Roles.IgnoreQueryFilters().AnyAsync(r => r.Name == roleName))
             {

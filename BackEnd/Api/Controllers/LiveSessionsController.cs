@@ -7,6 +7,7 @@ using LanguageInstitute.Application.Features.LiveSessions;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Api.Controllers;
@@ -25,6 +26,7 @@ public class LiveSessionsController(
         => (await mediator.Send(new ListActiveLiveSessionsQuery(), ct)).ToActionResult();
 
     [HttpGet("ice-servers")]
+    [GuestAccess]
     public IActionResult IceServers()
     {
         var servers = new List<IceServerDto>();
@@ -78,6 +80,7 @@ public class LiveSessionsController(
     }
 
     [HttpPost("{id:int}/join")]
+    [GuestAccess]
     public async Task<IActionResult> Join(int id, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -116,6 +119,7 @@ public class LiveSessionsController(
 
     /// <summary>Anyone signed in who opened /join/{token} gets a pass to that session.</summary>
     [HttpPost("public/{token}/join")]
+    [GuestAccess]
     public async Task<IActionResult> JoinByPublicLink(string token, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -123,7 +127,15 @@ public class LiveSessionsController(
         return (await mediator.Send(new JoinByPublicLinkCommand(token, userId.Value), ct)).ToActionResult();
     }
 
+    /// <summary>Public link without an account: a name is enough; the guest account can reach only the classroom.</summary>
+    [HttpPost("public/{token}/guest")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> JoinAsGuest(string token, [FromBody] GuestJoinRequest request, CancellationToken ct)
+        => (await mediator.Send(new JoinAsGuestCommand(token, request.FullName ?? string.Empty), ct)).ToActionResult();
+
     [HttpPost("{id:int}/leave")]
+    [GuestAccess]
     public async Task<IActionResult> Leave(int id, CancellationToken ct)
     {
         var userId = User.GetUserId();
@@ -168,5 +180,6 @@ public class LiveSessionsController(
 }
 
 public record OpenSessionRequest(int ClassId, int OccurrenceId);
+public record GuestJoinRequest(string? FullName);
 public record MediaPermissionRequest(bool HasAudio, bool HasVideo);
 public record StopRecordingRequest(bool Failed, string? Path, string? FailureReason);

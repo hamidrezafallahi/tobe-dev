@@ -88,6 +88,58 @@ public class PublicClassLinkTests : IClassFixture<InstituteApiFactory>
             (await SendAsync(student, HttpMethod.Post, $"/api/LiveSessions/public/{token}/join")).StatusCode);
     }
 
+    [Fact]
+    public async Task Guest_enters_with_only_a_name_and_reaches_nothing_but_the_classroom()
+    {
+        var (director, teacher, sessionId) = await ArrangeSessionAsync();
+        var token = await EnableLinkAsync(teacher, sessionId);
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await _client.PostAsJsonAsync($"/api/LiveSessions/public/{token}/guest", new { fullName = "  " })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await _client.PostAsJsonAsync("/api/LiveSessions/public/not-a-real-token-xxxx/guest", new { fullName = "Sara" })).StatusCode);
+
+        var res = await _client.PostAsJsonAsync($"/api/LiveSessions/public/{token}/guest", new { fullName = "Sara" });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var data = (await JsonAsync(res)).GetProperty("data");
+        Assert.Equal(sessionId, data.GetProperty("sessionId").GetInt32());
+        var guest = data.GetProperty("accessToken").GetString()!;
+
+        var me = (await JsonAsync(await SendAsync(guest, HttpMethod.Get, "/api/Identity/me"))).GetProperty("data");
+        Assert.Equal("Guest", me.GetProperty("role").GetString());
+        Assert.StartsWith("Sara", me.GetProperty("fullName").GetString());
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsync(guest, HttpMethod.Get, $"/api/LiveSessions/{sessionId}/lobby")).StatusCode);
+        await using (var hub = BuildHub(guest))
+        {
+            var state = await JoinAsync(hub, sessionId);
+            Assert.False(state.GetProperty("awaitingAdmission").GetBoolean());
+            await hub.InvokeAsync("LeaveRoom");
+        }
+
+        // Anything outside the room is closed, including endpoints any signed-in user may otherwise call.
+        foreach (var url in new[] { "/api/Classes", "/api/Notifications/mine", "/api/LiveSessions/active", "/api/Library" })
+            Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(guest, HttpMethod.Get, url)).StatusCode);
+
+        // Guest accounts stay out of the people list.
+        var users = (await JsonAsync(await SendAsync(director, HttpMethod.Get, "/api/Users"))).GetProperty("data");
+        Assert.DoesNotContain(users.EnumerateArray(), u => u.GetProperty("role").GetString() == "Guest");
+    }
+
+    [Fact]
+    public async Task Guest_cannot_enter_a_locked_room()
+    {
+        var (_, teacher, sessionId) = await ArrangeSessionAsync();
+        var token = await EnableLinkAsync(teacher, sessionId);
+        await using var teacherHub = BuildHub(teacher);
+        await JoinAsync(teacherHub, sessionId);
+        await teacherHub.InvokeAsync("SetLockJoin", true);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await _client.PostAsJsonAsync($"/api/LiveSessions/public/{token}/guest", new { fullName = "Late" })).StatusCode);
+    }
+
     private async Task<string> EnableLinkAsync(string teacher, int sessionId)
     {
         var res = await SendAsync(teacher, HttpMethod.Post, $"/api/LiveSessions/{sessionId}/public-link");

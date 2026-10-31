@@ -15,6 +15,10 @@ import { refreshTokens } from "@lib/tokenRefresh";
 const EXPIRY_MARGIN_MS = 30_000;
 
 const API_PREFIX = "/auth/bff/";
+/** Public class link: open to visitors without an account, who can enter as a guest. */
+const JOIN_PREFIX = "/join/";
+/** Pages of the signed-in panel; a guest account (public class link) has nothing there. */
+const PANEL_PREFIXES = ["/dashboard", "/account"];
 
 /** Optimistic check of the token's own expiry; the API still verifies the signature on every call. */
 function isFresh(token: string | undefined) {
@@ -25,6 +29,23 @@ function isFresh(token: string | undefined) {
   } catch {
     return false;
   }
+}
+
+function roleOf(token: string | undefined) {
+  if (!token) return undefined;
+  try {
+    const { role } = jwtDecode<{ role?: string | string[] }>(token);
+    return Array.isArray(role) ? role[0] : role;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A guest who wanders into the panel goes to the home page instead of a panel full of refusals. */
+function guestOutOfPanel(request: NextRequest, accessToken: string | undefined) {
+  const path = request.nextUrl.pathname;
+  if (roleOf(accessToken) !== "Guest" || !PANEL_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
+  return NextResponse.redirect(new URL("/", request.url));
 }
 
 function clearSessionCookies(res: NextResponse) {
@@ -60,19 +81,24 @@ function sessionEnded() {
  */
 export async function proxy(request: NextRequest) {
   const isApi = request.nextUrl.pathname.startsWith(API_PREFIX);
+  const isJoin = request.nextUrl.pathname.startsWith(JOIN_PREFIX);
   const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
 
-  if (isFresh(accessToken)) return NextResponse.next();
+  if (isFresh(accessToken)) return guestOutOfPanel(request, accessToken) ?? NextResponse.next();
 
   // Guests use the BFF for public data too; the API decides what they may see.
-  if (!refreshToken) return isApi ? NextResponse.next() : toLogin(request, Boolean(accessToken));
+  // The join page asks a visitor without a session whether to sign in or enter as a guest.
+  if (!refreshToken) return isApi || isJoin ? NextResponse.next() : toLogin(request, Boolean(accessToken));
 
   const refreshed = await refreshTokens(accessToken, refreshToken);
   if (!refreshed.ok) {
     if (refreshed.reason === "unavailable") return NextResponse.next();
+    if (isJoin) return clearSessionCookies(NextResponse.next());
     return isApi ? sessionEnded() : toLogin(request, true);
   }
+  const outOfPanel = guestOutOfPanel(request, refreshed.accessToken);
+  if (outOfPanel) return outOfPanel;
 
   // The page or route handler serving this request reads the new tokens; the browser keeps them for the next ones.
   request.cookies.set(ACCESS_COOKIE, refreshed.accessToken);

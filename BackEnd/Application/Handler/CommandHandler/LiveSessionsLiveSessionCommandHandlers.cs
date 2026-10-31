@@ -1,7 +1,9 @@
 ﻿using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Application.Features.Identity;
 using LanguageInstitute.Domain.Common;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
@@ -317,6 +319,50 @@ public class JoinByPublicLinkCommandHandler(IUnitOfWork db)
         }
 
         return ServiceResult<PublicLinkJoinDto>.Ok(new PublicLinkJoinDto(session.Id));
+    }
+}
+
+public class JoinAsGuestCommandHandler(
+    IUnitOfWork db,
+    IPasswordHasherService passwordHasher,
+    IJwtService jwtService) : IRequestHandler<JoinAsGuestCommand, ServiceResult<GuestJoinDto>>
+{
+    public async Task<ServiceResult<GuestJoinDto>> Handle(JoinAsGuestCommand request, CancellationToken cancellationToken)
+    {
+        var name = request.FullName?.Trim() ?? string.Empty;
+        if (name.Length == 0 || name.Length > JoinAsGuestCommand.MaxNameLength)
+            return ServiceResult<GuestJoinDto>.Failed(
+                $"Enter a name of up to {JoinAsGuestCommand.MaxNameLength} characters.");
+
+        var token = request.Token?.Trim() ?? string.Empty;
+        if (token.Length != LiveSession.PublicTokenLength)
+            return ServiceResult<GuestJoinDto>.NotFound("This class link is not valid.");
+
+        var session = await db.LiveSessions
+            .FirstOrDefaultAsync(s => s.PublicJoinToken == token, cancellationToken);
+        if (session is null || session.Status != LiveSessionStatus.Open)
+            return ServiceResult<GuestJoinDto>.NotFound("This class link has expired or was turned off.");
+        // Checked here too so a locked room does not leave behind an account that can never get in.
+        if (session.LockJoin)
+            return ServiceResult<GuestJoinDto>.Forbidden(
+                "Join is locked. Only the teacher can admit participants until unlock.");
+
+        var guestRole = await db.Roles.FirstOrDefaultAsync(r => r.Name == RoleNames.Guest, cancellationToken);
+        if (guestRole is null)
+            return ServiceResult<GuestJoinDto>.Failed("Guest role is not configured.");
+
+        // No one knows this address or password: the account is reachable only through the tokens below.
+        var user = User.Create(
+            $"guest-{Guid.NewGuid():N}@guest.invalid", "temp", $"{name} (مهمان)", guestRole.Id);
+        user.SetPasswordHash(passwordHasher.HashPassword(user, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))));
+        db.Users.Add(user);
+        await db.SaveChangesAsync(cancellationToken);
+
+        db.LiveSessionParticipants.Add(LiveSessionParticipant.CreateLinkPass(session.Id, user.Id));
+        var tokens = await TokenHelper.IssueTokensAsync(db, jwtService, user, guestRole.Name, cancellationToken);
+
+        return ServiceResult<GuestJoinDto>.Ok(new GuestJoinDto(
+            session.Id, tokens.AccessToken, tokens.RefreshToken, tokens.AccessTokenExpiresAt));
     }
 }
 

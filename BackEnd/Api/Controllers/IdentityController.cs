@@ -42,6 +42,7 @@ public class IdentityController(IMediator mediator) : ControllerBase
 
     [HttpGet("me")]
     [Authorize]
+    [GuestAccess]
     public async Task<IActionResult> Me(CancellationToken ct)
     {
         var userId = User.GetUserId();
