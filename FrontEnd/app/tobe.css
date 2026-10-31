@@ -904,7 +904,11 @@ html[dir="ltr"] .lbanner{background:radial-gradient(60% 120% at 80% 50%,rgba(255
   .m-col{flex-direction:column;align-items:stretch}
   .ptop .wrap{height:var(--ptop-h);gap:12px}
   .ptop .logo.mark .mk{width:44px;height:44px}
-  .ptop nav,.ptop .acts .dt-x{display:none}
+  .ptop nav{display:none}
+  .ptop .acts{gap:6px}
+  .authpill{height:38px;font-size:13px}
+  .authpill a{padding-inline:14px 8px}
+  .authpill a + a{padding-inline:8px 14px}
   .hero{padding-block:32px 48px}
   .ladder{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .foot{padding-block:36px 24px}

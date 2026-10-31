@@ -89,9 +89,6 @@ export default function PublicHeader({ active, tone }: { active: PublicNavKey; t
                 <Link href="/placement-request">ثبت‌نام</Link>
               </span>
             )}
-            <Link className="btn ghost sm ic m-only" href={signedIn ? "/dashboard" : "/login"} aria-label={signedIn ? "پنل من" : "ورود"}>
-              <Icon name="user" />
-            </Link>
             <button type="button" className="btn ghost sm ic menu-b" onClick={() => setMenu(true)} aria-label="منو" aria-expanded={menu}>
               <Icon name="menu" />
             </button>
