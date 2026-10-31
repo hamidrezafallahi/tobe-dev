@@ -305,11 +305,7 @@ export default function DashShell({
                 <Icon name="arrowR" />
               </Link>
             ) : (
-              <span className="logo">
-                <span className="mk" style={{ width: 32, height: 32, fontSize: 17 }}>
-                  t
-                </span>
-              </span>
+              <Logo wordmark={false} size={32} href={null} />
             )}
             <span>{title}</span>
           </div>
