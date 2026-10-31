@@ -50,7 +50,7 @@ public class BackupController(
     [HttpPost("restore")]
     [RequestSizeLimit(MaxRestoreBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxRestoreBytes)]
-    public async Task<IActionResult> Restore([FromForm] IFormFile? file, [FromForm] string? confirm, CancellationToken ct)
+    public async Task<IActionResult> Restore(IFormFile? file, [FromForm] string? confirm, CancellationToken ct)
     {
         if (!string.Equals(confirm?.Trim(), RestoreConfirmation, StringComparison.Ordinal))
             return ServiceResult<RestoreResultDto>.Failed("برای تأیید، عبارت RESTORE را دقیق تایپ کنید.").ToActionResult();
