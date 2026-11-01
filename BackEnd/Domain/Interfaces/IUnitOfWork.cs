@@ -66,5 +66,6 @@ public interface IUnitOfWork
     IThemeSettingRepository ThemeSettings { get; }
     IFaqRepository Faqs { get; }
     IContactRequestRepository ContactRequests { get; }
+    IVocabularyWordRepository VocabularyWords { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

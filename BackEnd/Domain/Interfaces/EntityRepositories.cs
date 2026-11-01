@@ -65,4 +65,5 @@ public interface IGrammarPracticeQuestionRepository : IRepository<GrammarPractic
 public interface IAnnouncementBarRepository : IRepository<AnnouncementBar> { }
 public interface IThemeSettingRepository : IRepository<ThemeSetting> { }
 public interface IFaqRepository : IRepository<Faq> { }
+public interface IVocabularyWordRepository : IRepository<VocabularyWord> { }
 public interface IContactRequestRepository : IRepository<ContactRequest> { }

@@ -110,6 +110,7 @@ function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
       items: [
         { href: "/dashboard/library", label: "کتابخانه", icon: "folder" },
         { href: "/dashboard/grammar", label: "گرامر", icon: "note" },
+        { href: "/dashboard/vocabulary", label: "واژه‌ها", icon: "words" },
         { href: "/dashboard/placement/admit", label: "پذیرش از تعیین سطح", icon: "target" },
         { href: "/dashboard/question-bank", label: "بانک سؤال", icon: "quiz" },
       ],

@@ -79,3 +79,20 @@ public class ContactRequestConfiguration : IEntityTypeConfiguration<ContactReque
         builder.HasIndex(x => x.PhoneNumber);
     }
 }
+
+public class VocabularyWordConfiguration : IEntityTypeConfiguration<VocabularyWord>
+{
+    public void Configure(EntityTypeBuilder<VocabularyWord> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("VocabularyWords");
+        builder.Property(x => x.Word).HasMaxLength(VocabularyWord.WordMaxLength).IsRequired();
+        builder.Property(x => x.NormalizedWord).HasMaxLength(VocabularyWord.WordMaxLength).IsRequired();
+        builder.Property(x => x.Meaning).HasMaxLength(VocabularyWord.MeaningMaxLength).IsRequired();
+        builder.Property(x => x.Ipa).HasMaxLength(VocabularyWord.IpaMaxLength);
+        builder.Property(x => x.Example).HasMaxLength(VocabularyWord.ExampleMaxLength);
+        builder.Property(x => x.Level).HasMaxLength(10);
+        builder.HasIndex(x => x.NormalizedWord).IsUnique().HasFilter("\"IsDeleted\" = false");
+        builder.HasIndex(x => x.Level);
+    }
+}

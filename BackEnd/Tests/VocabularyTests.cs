@@ -1,0 +1,141 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using LanguageInstitute.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace LanguageInstitute.Tests;
+
+/// <summary>
+/// Learning content seeded from Persistence/SeedData on startup, and the public word list built on it.
+/// </summary>
+public class VocabularyTests : IClassFixture<InstituteApiFactory>
+{
+    private readonly InstituteApiFactory _factory;
+    private readonly HttpClient _client;
+
+    public VocabularyTests(InstituteApiFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Seed_files_fill_grammar_drafts_and_the_word_list()
+    {
+        var words = await GetAsync("/api/Vocabulary?pageSize=1");
+        Assert.True(words.GetProperty("totalCount").GetInt32() > 500);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var lesson = await db.GrammarLessons.Include(l => l.PracticeQuestions).SingleAsync(l => l.Slug == "present-perfect");
+        Assert.False(lesson.IsPublished);
+        Assert.Equal(2, lesson.PracticeQuestions.Count);
+
+        // A second start inserts nothing new.
+        var counts = (await db.GrammarLessons.CountAsync(), await db.VocabularyWords.CountAsync());
+        await DatabaseInitializer.InitializeAsync(_factory.Services);
+        Assert.Equal(counts, (await db.GrammarLessons.CountAsync(), await db.VocabularyWords.CountAsync()));
+    }
+
+    [Fact]
+    public async Task Search_matches_word_or_meaning_and_puts_exact_matches_first()
+    {
+        var byWord = await GetAsync("/api/Vocabulary?q=BOOK");
+        var first = byWord.GetProperty("records").EnumerateArray().First();
+        Assert.Equal("book", first.GetProperty("word").GetString());
+        Assert.Equal("A1", first.GetProperty("level").GetString());
+
+        var byMeaning = await GetAsync("/api/Vocabulary?q=" + Uri.EscapeDataString("آشپزخانه"));
+        Assert.Contains(byMeaning.GetProperty("records").EnumerateArray(), r => r.GetProperty("word").GetString() == "kitchen");
+    }
+
+    [Fact]
+    public async Task Level_filter_narrows_the_list_and_counts_ignore_it()
+    {
+        var all = await GetAsync("/api/Vocabulary?pageSize=1");
+        var a1 = await GetAsync("/api/Vocabulary?level=a1&pageSize=100");
+
+        Assert.All(a1.GetProperty("records").EnumerateArray(), r => Assert.Equal("A1", r.GetProperty("level").GetString()));
+        var a1Count = a1.GetProperty("levelCounts").EnumerateArray()
+            .Single(c => c.GetProperty("level").GetString() == "A1").GetProperty("count").GetInt32();
+        Assert.Equal(a1Count, a1.GetProperty("totalCount").GetInt32());
+        Assert.Equal(
+            all.GetProperty("totalCount").GetInt32(),
+            a1.GetProperty("levelCounts").EnumerateArray().Sum(c => c.GetProperty("count").GetInt32()));
+
+        var unknownLevel = await GetAsync("/api/Vocabulary?level=Z9&pageSize=1");
+        Assert.Equal(all.GetProperty("totalCount").GetInt32(), unknownLevel.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Staff_add_edit_and_delete_words_and_duplicates_are_refused()
+    {
+        var body = new { word = "Quizzlewort", meaning = "اتفاق خوش", ipa = "/ˌsɛɹənˈdɪpɪti/", example = "", level = "c2" };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.PostAsJsonAsync("/api/Vocabulary", body)).StatusCode);
+        var student = await LoginAsync("student@institute.local");
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(student, HttpMethod.Post, "/api/Vocabulary", body)).StatusCode);
+
+        var staff = await LoginAsync("staff@institute.local");
+        var created = await DataAsync(await SendAsync(staff, HttpMethod.Post, "/api/Vocabulary", body));
+        var id = created.GetProperty("id").GetInt32();
+        Assert.Equal("C2", created.GetProperty("level").GetString());
+        Assert.Equal(JsonValueKind.Null, created.GetProperty("example").ValueKind);
+
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await SendAsync(staff, HttpMethod.Post, "/api/Vocabulary", body with { word = " quizzlewort " })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await SendAsync(staff, HttpMethod.Put, $"/api/Vocabulary/{id}", body with { word = "book" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await SendAsync(staff, HttpMethod.Post, "/api/Vocabulary", body with { word = "zeitgeist", level = "Z9" })).StatusCode);
+
+        var updated = await DataAsync(await SendAsync(staff, HttpMethod.Put, $"/api/Vocabulary/{id}",
+            body with { meaning = "خوش‌شانسی اتفاقی", level = "" }));
+        Assert.Equal("خوش‌شانسی اتفاقی", updated.GetProperty("meaning").GetString());
+        Assert.Equal(JsonValueKind.Null, updated.GetProperty("level").ValueKind);
+
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(staff, HttpMethod.Delete, $"/api/Vocabulary/{id}")).StatusCode);
+        var afterDelete = await GetAsync("/api/Vocabulary?q=quizzlewort");
+        Assert.Equal(0, afterDelete.GetProperty("totalCount").GetInt32());
+
+        // A deleted word can be added again; without a level it is listed under level=none.
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(staff, HttpMethod.Post, "/api/Vocabulary", body with { level = "" })).StatusCode);
+        var noLevel = await GetAsync("/api/Vocabulary?level=none&q=quizzlewort");
+        Assert.Equal(1, noLevel.GetProperty("totalCount").GetInt32());
+    }
+
+    private async Task<string> LoginAsync(string email)
+    {
+        var res = await _client.PostAsJsonAsync("/api/Identity/login", new { email, password = "ChangeMe!123" });
+        var json = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(json.GetProperty("isSuccess").GetBoolean(), json.ToString());
+        return json.GetProperty("data").GetProperty("accessToken").GetString()!;
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(string token, HttpMethod method, string url, object? body = null)
+    {
+        using var req = new HttpRequestMessage(method, url);
+        if (body is not null) req.Content = JsonContent.Create(body);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await _client.SendAsync(req);
+    }
+
+    private static async Task<JsonElement> DataAsync(HttpResponseMessage response)
+    {
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, text);
+        using var doc = JsonDocument.Parse(text);
+        return doc.RootElement.GetProperty("data").Clone();
+    }
+
+    private async Task<JsonElement> GetAsync(string url)
+    {
+        var response = await _client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return doc.RootElement.GetProperty("data").Clone();
+    }
+}

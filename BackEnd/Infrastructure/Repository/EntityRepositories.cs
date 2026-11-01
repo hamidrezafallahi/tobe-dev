@@ -67,4 +67,5 @@ public sealed class GrammarPracticeQuestionRepository(AppDbContext context) : Re
 public sealed class AnnouncementBarRepository(AppDbContext context) : Repository<AnnouncementBar>(context), IAnnouncementBarRepository { }
 public sealed class ThemeSettingRepository(AppDbContext context) : Repository<ThemeSetting>(context), IThemeSettingRepository { }
 public sealed class FaqRepository(AppDbContext context) : Repository<Faq>(context), IFaqRepository { }
+public sealed class VocabularyWordRepository(AppDbContext context) : Repository<VocabularyWord>(context), IVocabularyWordRepository { }
 public sealed class ContactRequestRepository(AppDbContext context) : Repository<ContactRequest>(context), IContactRequestRepository { }
