@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Fonts\Vazirmatn-Regular.ttf" />
+    <EmbeddedResource Include="Persistence\SeedData\*.json" />
   </ItemGroup>
 
   <ItemGroup>

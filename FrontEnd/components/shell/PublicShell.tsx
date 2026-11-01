@@ -16,6 +16,7 @@ const FOOT_NAV: Array<[string, string]> = [
   ["خانه", "/"],
   ["دوره‌ها", "/courses"],
   ["گرامر", "/grammar"],
+  ["واژه‌ها", "/vocabulary"],
   ["اساتید", "/teachers"],
   ["درباره ما", "/about"],
   ["تماس", "/contact"],

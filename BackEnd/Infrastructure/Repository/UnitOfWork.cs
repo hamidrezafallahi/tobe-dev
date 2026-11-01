@@ -32,6 +32,7 @@ public sealed class UnitOfWork(IServiceProvider services) : IUnitOfWork
     public IAnnouncementBarRepository AnnouncementBars => services.GetRequiredService<IAnnouncementBarRepository>();
     public IThemeSettingRepository ThemeSettings => services.GetRequiredService<IThemeSettingRepository>();
     public IFaqRepository Faqs => services.GetRequiredService<IFaqRepository>();
+    public IVocabularyWordRepository VocabularyWords => services.GetRequiredService<IVocabularyWordRepository>();
     public IContactRequestRepository ContactRequests => services.GetRequiredService<IContactRequestRepository>();
     public IChatMessageRepository ChatMessages => services.GetRequiredService<IChatMessageRepository>();
     public IClassMaterialRepository ClassMaterials => services.GetRequiredService<IClassMaterialRepository>();

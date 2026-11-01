@@ -11,7 +11,7 @@ import { Icon, Logo, cx } from "@components/ui/kit";
 import { Sheet } from "@components/ui/overlay";
 import { useAppSelector } from "@store/index";
 
-export type PublicNavKey = "home" | "courses" | "teachers" | "schedule" | "placement" | "grammar" | "about" | "contact" | "library" | "verify" | "";
+export type PublicNavKey = "home" | "courses" | "teachers" | "schedule" | "placement" | "grammar" | "vocabulary" | "about" | "contact" | "library" | "verify" | "";
 
 const NAV: Array<{ key: PublicNavKey; href: string; label: string }> = [
   { key: "home", href: "/", label: "خانه" },
@@ -26,6 +26,7 @@ const MENU: Array<{ href: string; label: string; icon: Parameters<typeof Icon>[0
   { href: "/", label: "خانه", icon: "home" },
   { href: "/courses", label: "دوره‌ها", icon: "book" },
   { href: "/grammar", label: "گرامر", icon: "note" },
+  { href: "/vocabulary", label: "واژه‌ها", icon: "book" },
   { href: "/teachers", label: "اساتید", icon: "users" },
   { href: "/schedule", label: "برنامهٔ کلاس‌ها", icon: "cal" },
   { href: "/placement-request", label: "تعیین سطح رایگان", icon: "target" },

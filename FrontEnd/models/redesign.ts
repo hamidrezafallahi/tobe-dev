@@ -362,3 +362,27 @@ export interface QuizResults {
   rows: Array<{ studentUserId: number; studentName: string; score?: number | null; correctCount?: number | null; totalQuestions?: number | null; completedAt?: string | null }>;
   notTaken: Array<{ studentUserId: number; studentName: string }>;
 }
+
+export interface VocabularyWord {
+  id: number;
+  word: string;
+  meaning: string;
+  ipa?: string | null;
+  example?: string | null;
+  /** CEFR code where the word is most often met; null when unknown. */
+  level?: string | null;
+}
+
+export interface VocabularyLevelCount {
+  level: string | null;
+  count: number;
+}
+
+export interface VocabularyList {
+  records: VocabularyWord[];
+  totalCount: number;
+  pageNumber: number;
+  pageSize: number;
+  /** Matches per level for the current search, ignoring the level filter. */
+  levelCounts: VocabularyLevelCount[];
+}

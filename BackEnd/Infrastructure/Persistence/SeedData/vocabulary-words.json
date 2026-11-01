@@ -1,0 +1,4286 @@
+[
+  {
+    "level": "A1",
+    "word": "hello",
+    "meaning": "سلام",
+    "ipa": "/həˈloʊ/",
+    "example": "Hello, how are you today?"
+  },
+  {
+    "level": "A1",
+    "word": "goodbye",
+    "meaning": "خداحافظ",
+    "ipa": "/ɡʊdˈbaɪ/",
+    "example": "Goodbye, see you tomorrow."
+  },
+  {
+    "level": "A1",
+    "word": "please",
+    "meaning": "لطفاً",
+    "ipa": "/pliz/",
+    "example": "Please close the door."
+  },
+  {
+    "level": "A1",
+    "word": "thanks",
+    "meaning": "ممنون",
+    "ipa": "/θæŋks/",
+    "example": "Thanks for your help."
+  },
+  {
+    "level": "A1",
+    "word": "sorry",
+    "meaning": "متأسف، ببخشید",
+    "ipa": "/ˈsɑɹi/",
+    "example": "I'm sorry I'm late."
+  },
+  {
+    "level": "A1",
+    "word": "yes",
+    "meaning": "بله",
+    "ipa": "/jɛs/",
+    "example": "Yes, I can help you."
+  },
+  {
+    "level": "A1",
+    "word": "no",
+    "meaning": "نه",
+    "ipa": "/noʊ/",
+    "example": "No, I don't have a car."
+  },
+  {
+    "level": "A1",
+    "word": "name",
+    "meaning": "نام، اسم",
+    "ipa": "/neɪm/",
+    "example": "What is your name?"
+  },
+  {
+    "level": "A1",
+    "word": "friend",
+    "meaning": "دوست",
+    "ipa": "/fɹɛnd/",
+    "example": "My friend lives nearby."
+  },
+  {
+    "level": "A1",
+    "word": "family",
+    "meaning": "خانواده",
+    "ipa": "/ˈfæməli/",
+    "example": "My family eats dinner together."
+  },
+  {
+    "level": "A1",
+    "word": "mother",
+    "meaning": "مادر",
+    "ipa": "/ˈmʌðɚ/",
+    "example": "My mother is a teacher."
+  },
+  {
+    "level": "A1",
+    "word": "father",
+    "meaning": "پدر",
+    "ipa": "/ˈfɑðɚ/",
+    "example": "My father works at home."
+  },
+  {
+    "level": "A1",
+    "word": "sister",
+    "meaning": "خواهر",
+    "ipa": "/ˈsɪstɚ/",
+    "example": "My sister likes music."
+  },
+  {
+    "level": "A1",
+    "word": "brother",
+    "meaning": "برادر",
+    "ipa": "/ˈbɹʌðɚ/",
+    "example": "My brother plays football."
+  },
+  {
+    "level": "A1",
+    "word": "child",
+    "meaning": "کودک",
+    "ipa": "/tʃaɪld/",
+    "example": "The child is sleeping."
+  },
+  {
+    "level": "A1",
+    "word": "baby",
+    "meaning": "نوزاد",
+    "ipa": "/ˈbeɪbi/",
+    "example": "The baby is smiling."
+  },
+  {
+    "level": "A1",
+    "word": "house",
+    "meaning": "خانه، ساختمان مسکونی",
+    "ipa": "/haʊs/",
+    "example": "Their house is very small."
+  },
+  {
+    "level": "A1",
+    "word": "home",
+    "meaning": "خانه، محل زندگی",
+    "ipa": "/hoʊm/",
+    "example": "I go home at six."
+  },
+  {
+    "level": "A1",
+    "word": "room",
+    "meaning": "اتاق",
+    "ipa": "/ɹum/",
+    "example": "My room has two windows."
+  },
+  {
+    "level": "A1",
+    "word": "kitchen",
+    "meaning": "آشپزخانه",
+    "ipa": "/ˈkɪtʃən/",
+    "example": "We cook in the kitchen."
+  },
+  {
+    "level": "A1",
+    "word": "bathroom",
+    "meaning": "حمام، سرویس بهداشتی",
+    "ipa": "/ˈbæθɹum/",
+    "example": "The bathroom is upstairs."
+  },
+  {
+    "level": "A1",
+    "word": "door",
+    "meaning": "در",
+    "ipa": "/dɔɹ/",
+    "example": "The door is open."
+  },
+  {
+    "level": "A1",
+    "word": "window",
+    "meaning": "پنجره",
+    "ipa": "/ˈwɪndoʊ/",
+    "example": "Please open the window."
+  },
+  {
+    "level": "A1",
+    "word": "table",
+    "meaning": "میز",
+    "ipa": "/ˈteɪbəl/",
+    "example": "The keys are on the table."
+  },
+  {
+    "level": "A1",
+    "word": "chair",
+    "meaning": "صندلی",
+    "ipa": "/tʃɛɹ/",
+    "example": "Sit on this chair."
+  },
+  {
+    "level": "A1",
+    "word": "bed",
+    "meaning": "تختخواب",
+    "ipa": "/bɛd/",
+    "example": "I go to bed at ten."
+  },
+  {
+    "level": "A1",
+    "word": "school",
+    "meaning": "مدرسه",
+    "ipa": "/skul/",
+    "example": "My school is near my house."
+  },
+  {
+    "level": "A1",
+    "word": "teacher",
+    "meaning": "معلم",
+    "ipa": "/ˈtitʃɚ/",
+    "example": "Our teacher speaks English."
+  },
+  {
+    "level": "A1",
+    "word": "student",
+    "meaning": "دانش‌آموز، دانشجو",
+    "ipa": "/ˈstudənt/",
+    "example": "She is a new student."
+  },
+  {
+    "level": "A1",
+    "word": "book",
+    "meaning": "کتاب",
+    "ipa": "/bʊk/",
+    "example": "This book is interesting."
+  },
+  {
+    "level": "A1",
+    "word": "pen",
+    "meaning": "خودکار",
+    "ipa": "/pɛn/",
+    "example": "Can I use your pen?"
+  },
+  {
+    "level": "A1",
+    "word": "phone",
+    "meaning": "تلفن، گوشی",
+    "ipa": "/foʊn/",
+    "example": "My phone is on the desk."
+  },
+  {
+    "level": "A1",
+    "word": "computer",
+    "meaning": "رایانه",
+    "ipa": "/kəmpˈjutɚ/",
+    "example": "I use a computer at work."
+  },
+  {
+    "level": "A1",
+    "word": "bag",
+    "meaning": "کیف",
+    "ipa": "/bæɡ/",
+    "example": "Your bag is under the chair."
+  },
+  {
+    "level": "A1",
+    "word": "money",
+    "meaning": "پول",
+    "ipa": "/ˈmʌni/",
+    "example": "I don't have much money."
+  },
+  {
+    "level": "A1",
+    "word": "shop",
+    "meaning": "مغازه، فروشگاه",
+    "ipa": "/ʃɑp/",
+    "example": "The shop opens at nine."
+  },
+  {
+    "level": "A1",
+    "word": "market",
+    "meaning": "بازار",
+    "ipa": "/ˈmɑɹkət/",
+    "example": "We buy fruit at the market."
+  },
+  {
+    "level": "A1",
+    "word": "food",
+    "meaning": "غذا",
+    "ipa": "/fud/",
+    "example": "The food smells good."
+  },
+  {
+    "level": "A1",
+    "word": "water",
+    "meaning": "آب",
+    "ipa": "/ˈwɔtɚ/",
+    "example": "I drink water every morning."
+  },
+  {
+    "level": "A1",
+    "word": "bread",
+    "meaning": "نان",
+    "ipa": "/bɹɛd/",
+    "example": "We need some bread."
+  },
+  {
+    "level": "A1",
+    "word": "rice",
+    "meaning": "برنج",
+    "ipa": "/ɹaɪs/",
+    "example": "They eat rice for lunch."
+  },
+  {
+    "level": "A1",
+    "word": "milk",
+    "meaning": "شیر",
+    "ipa": "/mɪlk/",
+    "example": "Would you like some milk?"
+  },
+  {
+    "level": "A1",
+    "word": "coffee",
+    "meaning": "قهوه",
+    "ipa": "/ˈkɑfi/",
+    "example": "I drink coffee before work."
+  },
+  {
+    "level": "A1",
+    "word": "tea",
+    "meaning": "چای",
+    "ipa": "/ti/",
+    "example": "She likes tea with milk."
+  },
+  {
+    "level": "A1",
+    "word": "apple",
+    "meaning": "سیب",
+    "ipa": "/ˈæpəl/",
+    "example": "He eats an apple every day."
+  },
+  {
+    "level": "A1",
+    "word": "banana",
+    "meaning": "موز",
+    "ipa": "/bəˈnænə/",
+    "example": "I have a banana for breakfast."
+  },
+  {
+    "level": "A1",
+    "word": "breakfast",
+    "meaning": "صبحانه",
+    "ipa": "/ˈbɹɛkfəst/",
+    "example": "Breakfast is ready."
+  },
+  {
+    "level": "A1",
+    "word": "lunch",
+    "meaning": "ناهار",
+    "ipa": "/lʌntʃ/",
+    "example": "We have lunch at one."
+  },
+  {
+    "level": "A1",
+    "word": "dinner",
+    "meaning": "شام",
+    "ipa": "/ˈdɪnɚ/",
+    "example": "Dinner is at seven tonight."
+  },
+  {
+    "level": "A1",
+    "word": "day",
+    "meaning": "روز",
+    "ipa": "/deɪ/",
+    "example": "Have a nice day!"
+  },
+  {
+    "level": "A1",
+    "word": "night",
+    "meaning": "شب",
+    "ipa": "/naɪt/",
+    "example": "I sleep eight hours a night."
+  },
+  {
+    "level": "A1",
+    "word": "morning",
+    "meaning": "صبح",
+    "ipa": "/ˈmɔɹnɪŋ/",
+    "example": "I study in the morning."
+  },
+  {
+    "level": "A1",
+    "word": "evening",
+    "meaning": "عصر، شب‌هنگام",
+    "ipa": "/ˈivnɪŋ/",
+    "example": "We watch TV in the evening."
+  },
+  {
+    "level": "A1",
+    "word": "today",
+    "meaning": "امروز",
+    "ipa": "/təˈdeɪ/",
+    "example": "Today is Monday."
+  },
+  {
+    "level": "A1",
+    "word": "tomorrow",
+    "meaning": "فردا",
+    "ipa": "/təˈmɑɹoʊ/",
+    "example": "I'll call you tomorrow."
+  },
+  {
+    "level": "A1",
+    "word": "yesterday",
+    "meaning": "دیروز",
+    "ipa": "/ˈjɛstɚdeɪ/",
+    "example": "It rained yesterday."
+  },
+  {
+    "level": "A1",
+    "word": "week",
+    "meaning": "هفته",
+    "ipa": "/wik/",
+    "example": "I work five days a week."
+  },
+  {
+    "level": "A1",
+    "word": "month",
+    "meaning": "ماه",
+    "ipa": "/mʌnθ/",
+    "example": "My birthday is next month."
+  },
+  {
+    "level": "A1",
+    "word": "year",
+    "meaning": "سال",
+    "ipa": "/jɪɹ/",
+    "example": "She is ten years old this year."
+  },
+  {
+    "level": "A1",
+    "word": "time",
+    "meaning": "زمان، وقت",
+    "ipa": "/taɪm/",
+    "example": "What time is it?"
+  },
+  {
+    "level": "A1",
+    "word": "hour",
+    "meaning": "ساعت، یک ساعت",
+    "ipa": "/ˈaʊɚ/",
+    "example": "The lesson takes one hour."
+  },
+  {
+    "level": "A1",
+    "word": "minute",
+    "meaning": "دقیقه",
+    "ipa": "/ˈmɪnət/",
+    "example": "Give me one minute, please."
+  },
+  {
+    "level": "A1",
+    "word": "now",
+    "meaning": "اکنون، حالا",
+    "ipa": "/naʊ/",
+    "example": "I'm busy right now."
+  },
+  {
+    "level": "A1",
+    "word": "later",
+    "meaning": "بعداً",
+    "ipa": "/ˈleɪtɚ/",
+    "example": "Let's talk later."
+  },
+  {
+    "level": "A1",
+    "word": "here",
+    "meaning": "اینجا",
+    "ipa": "/hiɹ/",
+    "example": "Come here, please."
+  },
+  {
+    "level": "A1",
+    "word": "there",
+    "meaning": "آنجا",
+    "ipa": "/ðɛɹ/",
+    "example": "Your shoes are over there."
+  },
+  {
+    "level": "A1",
+    "word": "good",
+    "meaning": "خوب",
+    "ipa": "/ɡʊd/",
+    "example": "This is a good idea."
+  },
+  {
+    "level": "A1",
+    "word": "bad",
+    "meaning": "بد",
+    "ipa": "/bæd/",
+    "example": "I had a bad day."
+  },
+  {
+    "level": "A1",
+    "word": "big",
+    "meaning": "بزرگ",
+    "ipa": "/bɪɡ/",
+    "example": "They live in a big city."
+  },
+  {
+    "level": "A1",
+    "word": "small",
+    "meaning": "کوچک",
+    "ipa": "/smɔl/",
+    "example": "I need a small bag."
+  },
+  {
+    "level": "A1",
+    "word": "new",
+    "meaning": "جدید",
+    "ipa": "/nu/",
+    "example": "This is my new phone."
+  },
+  {
+    "level": "A1",
+    "word": "old",
+    "meaning": "قدیمی، پیر",
+    "ipa": "/oʊld/",
+    "example": "My car is very old."
+  },
+  {
+    "level": "A1",
+    "word": "happy",
+    "meaning": "خوشحال",
+    "ipa": "/ˈhæpi/",
+    "example": "I'm happy to see you."
+  },
+  {
+    "level": "A1",
+    "word": "sad",
+    "meaning": "غمگین",
+    "ipa": "/sæd/",
+    "example": "She feels sad today."
+  },
+  {
+    "level": "A1",
+    "word": "hot",
+    "meaning": "گرم، داغ",
+    "ipa": "/hɑt/",
+    "example": "The soup is hot."
+  },
+  {
+    "level": "A1",
+    "word": "cold",
+    "meaning": "سرد",
+    "ipa": "/koʊld/",
+    "example": "It's cold outside."
+  },
+  {
+    "level": "A1",
+    "word": "clean",
+    "meaning": "تمیز",
+    "ipa": "/klin/",
+    "example": "The kitchen is clean."
+  },
+  {
+    "level": "A1",
+    "word": "dirty",
+    "meaning": "کثیف",
+    "ipa": "/ˈdɝti/",
+    "example": "My shoes are dirty."
+  },
+  {
+    "level": "A1",
+    "word": "open",
+    "meaning": "باز کردن، باز",
+    "ipa": "/ˈoʊpən/",
+    "example": "Please open your book."
+  },
+  {
+    "level": "A1",
+    "word": "close",
+    "meaning": "بستن",
+    "ipa": "/kloʊz/",
+    "example": "Close the window, please."
+  },
+  {
+    "level": "A1",
+    "word": "go",
+    "meaning": "رفتن",
+    "ipa": "/ɡoʊ/",
+    "example": "I go to work by bus."
+  },
+  {
+    "level": "A1",
+    "word": "come",
+    "meaning": "آمدن",
+    "ipa": "/kʌm/",
+    "example": "Can you come tomorrow?"
+  },
+  {
+    "level": "A1",
+    "word": "eat",
+    "meaning": "خوردن",
+    "ipa": "/it/",
+    "example": "We eat dinner together."
+  },
+  {
+    "level": "A1",
+    "word": "drink",
+    "meaning": "نوشیدن",
+    "ipa": "/dɹɪŋk/",
+    "example": "Don't forget to drink water."
+  },
+  {
+    "level": "A1",
+    "word": "sleep",
+    "meaning": "خوابیدن",
+    "ipa": "/slip/",
+    "example": "I sleep early on weekdays."
+  },
+  {
+    "level": "A1",
+    "word": "wake",
+    "meaning": "بیدار شدن",
+    "ipa": "/weɪk/",
+    "example": "I wake up at seven."
+  },
+  {
+    "level": "A1",
+    "word": "work",
+    "meaning": "کار کردن، کار",
+    "ipa": "/wɝk/",
+    "example": "I work in a small office."
+  },
+  {
+    "level": "A1",
+    "word": "study",
+    "meaning": "درس خواندن، مطالعه کردن",
+    "ipa": "/ˈstʌdi/",
+    "example": "I study English every day."
+  },
+  {
+    "level": "A1",
+    "word": "read",
+    "meaning": "خواندن",
+    "ipa": "/ɹid/",
+    "example": "I read a book every night."
+  },
+  {
+    "level": "A1",
+    "word": "write",
+    "meaning": "نوشتن",
+    "ipa": "/ɹaɪt/",
+    "example": "Write your name here."
+  },
+  {
+    "level": "A1",
+    "word": "speak",
+    "meaning": "صحبت کردن",
+    "ipa": "/spik/",
+    "example": "Do you speak English?"
+  },
+  {
+    "level": "A1",
+    "word": "listen",
+    "meaning": "گوش دادن",
+    "ipa": "/ˈlɪsən/",
+    "example": "Listen to the question."
+  },
+  {
+    "level": "A1",
+    "word": "buy",
+    "meaning": "خریدن",
+    "ipa": "/baɪ/",
+    "example": "I want to buy some fruit."
+  },
+  {
+    "level": "A1",
+    "word": "pay",
+    "meaning": "پرداخت کردن",
+    "ipa": "/peɪ/",
+    "example": "Can I pay by card?"
+  },
+  {
+    "level": "A1",
+    "word": "help",
+    "meaning": "کمک کردن، کمک",
+    "ipa": "/hɛlp/",
+    "example": "Please help me with this bag."
+  },
+  {
+    "level": "A1",
+    "word": "need",
+    "meaning": "نیاز داشتن",
+    "ipa": "/nid/",
+    "example": "I need a glass of water."
+  },
+  {
+    "level": "A1",
+    "word": "want",
+    "meaning": "خواستن",
+    "ipa": "/wɑnt/",
+    "example": "I want a cup of tea."
+  },
+  {
+    "level": "A1",
+    "word": "like",
+    "meaning": "دوست داشتن",
+    "ipa": "/laɪk/",
+    "example": "I like this song."
+  },
+  {
+    "level": "A1",
+    "word": "love",
+    "meaning": "عاشق بودن، خیلی دوست داشتن",
+    "ipa": "/lʌv/",
+    "example": "I love my family."
+  },
+  {
+    "level": "A1",
+    "word": "live",
+    "meaning": "زندگی کردن",
+    "ipa": "/lɪv/",
+    "example": "I live in a small apartment."
+  },
+  {
+    "level": "A2",
+    "word": "address",
+    "meaning": "نشانی، آدرس",
+    "ipa": "/ˈædɹɛs/",
+    "example": "Please write your address here."
+  },
+  {
+    "level": "A2",
+    "word": "appointment",
+    "meaning": "قرار ملاقات",
+    "ipa": "/əˈpɔɪntmənt/",
+    "example": "I have a doctor's appointment at three."
+  },
+  {
+    "level": "A2",
+    "word": "arrive",
+    "meaning": "رسیدن",
+    "ipa": "/ɚˈaɪv/",
+    "example": "The train will arrive at noon."
+  },
+  {
+    "level": "A2",
+    "word": "leave",
+    "meaning": "ترک کردن، رفتن",
+    "ipa": "/liv/",
+    "example": "I leave home at eight."
+  },
+  {
+    "level": "A2",
+    "word": "ticket",
+    "meaning": "بلیت",
+    "ipa": "/ˈtɪkət/",
+    "example": "I bought a train ticket online."
+  },
+  {
+    "level": "A2",
+    "word": "station",
+    "meaning": "ایستگاه",
+    "ipa": "/ˈsteɪʃən/",
+    "example": "Meet me outside the station."
+  },
+  {
+    "level": "A2",
+    "word": "airport",
+    "meaning": "فرودگاه",
+    "ipa": "/ˈɛɹpɔɹt/",
+    "example": "We arrived at the airport early."
+  },
+  {
+    "level": "A2",
+    "word": "passport",
+    "meaning": "گذرنامه",
+    "ipa": "/ˈpæspɔɹt/",
+    "example": "Keep your passport in a safe place."
+  },
+  {
+    "level": "A2",
+    "word": "luggage",
+    "meaning": "چمدان‌ها، بار سفر",
+    "ipa": "/ˈlʌɡədʒ/",
+    "example": "Our luggage is very heavy."
+  },
+  {
+    "level": "A2",
+    "word": "suitcase",
+    "meaning": "چمدان",
+    "ipa": "/ˈsutkeɪs/",
+    "example": "She packed her suitcase last night."
+  },
+  {
+    "level": "A2",
+    "word": "journey",
+    "meaning": "سفر، مسیر سفر",
+    "ipa": "/ˈdʒɝni/",
+    "example": "The journey took three hours."
+  },
+  {
+    "level": "A2",
+    "word": "trip",
+    "meaning": "سفر کوتاه",
+    "ipa": "/tɹɪp/",
+    "example": "We're planning a trip to the mountains."
+  },
+  {
+    "level": "A2",
+    "word": "holiday",
+    "meaning": "تعطیلات",
+    "ipa": "/ˈhɑlədeɪ/",
+    "example": "We go on holiday in August."
+  },
+  {
+    "level": "A2",
+    "word": "vacation",
+    "meaning": "مرخصی، تعطیلات",
+    "ipa": "/veɪˈkeɪʃən/",
+    "example": "I'm taking a vacation next week."
+  },
+  {
+    "level": "A2",
+    "word": "hotel",
+    "meaning": "هتل",
+    "ipa": "/hoʊˈtɛl/",
+    "example": "We stayed at a small hotel."
+  },
+  {
+    "level": "A2",
+    "word": "reservation",
+    "meaning": "رزرو",
+    "ipa": "/ˌɹɛzɚˈveɪʃən/",
+    "example": "I made a reservation for two."
+  },
+  {
+    "level": "A2",
+    "word": "restaurant",
+    "meaning": "رستوران",
+    "ipa": "/ˈɹɛstɚɑnt/",
+    "example": "This restaurant serves fresh food."
+  },
+  {
+    "level": "A2",
+    "word": "menu",
+    "meaning": "منوی غذا",
+    "ipa": "/ˈmɛnju/",
+    "example": "Could I see the menu, please?"
+  },
+  {
+    "level": "A2",
+    "word": "waiter",
+    "meaning": "پیشخدمت مرد",
+    "ipa": "/ˈweɪtɚ/",
+    "example": "The waiter brought our drinks."
+  },
+  {
+    "level": "A2",
+    "word": "bill",
+    "meaning": "صورت‌حساب",
+    "ipa": "/bɪl/",
+    "example": "Could we have the bill, please?"
+  },
+  {
+    "level": "A2",
+    "word": "receipt",
+    "meaning": "رسید",
+    "ipa": "/ɹɪˈsit/",
+    "example": "Keep the receipt in case you need it."
+  },
+  {
+    "level": "A2",
+    "word": "price",
+    "meaning": "قیمت",
+    "ipa": "/pɹaɪs/",
+    "example": "What's the price of this jacket?"
+  },
+  {
+    "level": "A2",
+    "word": "cheap",
+    "meaning": "ارزان",
+    "ipa": "/tʃip/",
+    "example": "These shoes are quite cheap."
+  },
+  {
+    "level": "A2",
+    "word": "expensive",
+    "meaning": "گران",
+    "ipa": "/ɪkˈspɛnsɪv/",
+    "example": "That restaurant is too expensive."
+  },
+  {
+    "level": "A2",
+    "word": "discount",
+    "meaning": "تخفیف",
+    "ipa": "/ˈdɪskaʊnt/",
+    "example": "Students get a ten percent discount."
+  },
+  {
+    "level": "A2",
+    "word": "customer",
+    "meaning": "مشتری",
+    "ipa": "/ˈkʌstəmɚ/",
+    "example": "The customer asked for help."
+  },
+  {
+    "level": "A2",
+    "word": "cashier",
+    "meaning": "صندوقدار",
+    "ipa": "/kæˈʃɪɹ/",
+    "example": "Pay at the cashier's desk."
+  },
+  {
+    "level": "A2",
+    "word": "size",
+    "meaning": "اندازه، سایز",
+    "ipa": "/saɪz/",
+    "example": "Do you have this in a smaller size?"
+  },
+  {
+    "level": "A2",
+    "word": "color",
+    "meaning": "رنگ",
+    "ipa": "/ˈkʌlɚ/",
+    "example": "What's your favorite color?"
+  },
+  {
+    "level": "A2",
+    "word": "wear",
+    "meaning": "پوشیدن، به تن داشتن",
+    "ipa": "/wɛɹ/",
+    "example": "I wear a coat in winter."
+  },
+  {
+    "level": "A2",
+    "word": "try",
+    "meaning": "امتحان کردن، تلاش کردن",
+    "ipa": "/tɹaɪ/",
+    "example": "Can I try these shoes on?"
+  },
+  {
+    "level": "A2",
+    "word": "choose",
+    "meaning": "انتخاب کردن",
+    "ipa": "/tʃuz/",
+    "example": "You can choose your seat."
+  },
+  {
+    "level": "A2",
+    "word": "order",
+    "meaning": "سفارش دادن",
+    "ipa": "/ˈɔɹdɚ/",
+    "example": "I'd like to order a sandwich."
+  },
+  {
+    "level": "A2",
+    "word": "deliver",
+    "meaning": "تحویل دادن، ارسال کردن",
+    "ipa": "/dɪˈlɪvɚ/",
+    "example": "They deliver food to our street."
+  },
+  {
+    "level": "A2",
+    "word": "borrow",
+    "meaning": "قرض گرفتن",
+    "ipa": "/ˈbɑɹoʊ/",
+    "example": "Can I borrow your umbrella?"
+  },
+  {
+    "level": "A2",
+    "word": "lend",
+    "meaning": "قرض دادن",
+    "ipa": "/lɛnd/",
+    "example": "Can you lend me a pen?"
+  },
+  {
+    "level": "A2",
+    "word": "return",
+    "meaning": "برگرداندن، بازگشت",
+    "ipa": "/ɹɪˈtɝn/",
+    "example": "I need to return this shirt."
+  },
+  {
+    "level": "A2",
+    "word": "send",
+    "meaning": "فرستادن",
+    "ipa": "/sɛnd/",
+    "example": "I'll send you the photos tonight."
+  },
+  {
+    "level": "A2",
+    "word": "receive",
+    "meaning": "دریافت کردن",
+    "ipa": "/ɹəˈsiv/",
+    "example": "Did you receive my message?"
+  },
+  {
+    "level": "A2",
+    "word": "message",
+    "meaning": "پیام",
+    "ipa": "/ˈmɛsədʒ/",
+    "example": "Leave me a message after the meeting."
+  },
+  {
+    "level": "A2",
+    "word": "email",
+    "meaning": "ایمیل، رایانامه",
+    "ipa": "/iˈmeɪl/",
+    "example": "I sent you an email this morning."
+  },
+  {
+    "level": "A2",
+    "word": "call",
+    "meaning": "تماس گرفتن",
+    "ipa": "/kɔl/",
+    "example": "Call me when you arrive."
+  },
+  {
+    "level": "A2",
+    "word": "answer",
+    "meaning": "پاسخ دادن، پاسخ",
+    "ipa": "/ˈænsɚ/",
+    "example": "Please answer the question."
+  },
+  {
+    "level": "A2",
+    "word": "explain",
+    "meaning": "توضیح دادن",
+    "ipa": "/ɪksˈpleɪn/",
+    "example": "Can you explain this word?"
+  },
+  {
+    "level": "A2",
+    "word": "describe",
+    "meaning": "توصیف کردن",
+    "ipa": "/dɪsˈkɹaɪb/",
+    "example": "Describe your favorite place."
+  },
+  {
+    "level": "A2",
+    "word": "remember",
+    "meaning": "به یاد داشتن",
+    "ipa": "/ɹɪˈmɛmbɚ/",
+    "example": "Remember to lock the door."
+  },
+  {
+    "level": "A2",
+    "word": "forget",
+    "meaning": "فراموش کردن",
+    "ipa": "/fɚˈɡɛt/",
+    "example": "Don't forget your keys."
+  },
+  {
+    "level": "A2",
+    "word": "understand",
+    "meaning": "فهمیدن",
+    "ipa": "/ʌndɚˈstænd/",
+    "example": "I don't understand this sentence."
+  },
+  {
+    "level": "A2",
+    "word": "decide",
+    "meaning": "تصمیم گرفتن",
+    "ipa": "/dɪˈsaɪd/",
+    "example": "We need to decide today."
+  },
+  {
+    "level": "A2",
+    "word": "plan",
+    "meaning": "برنامه‌ریزی کردن، برنامه",
+    "ipa": "/plæn/",
+    "example": "Let's plan our weekend."
+  },
+  {
+    "level": "A2",
+    "word": "hope",
+    "meaning": "امیدوار بودن",
+    "ipa": "/hoʊp/",
+    "example": "I hope you feel better soon."
+  },
+  {
+    "level": "A2",
+    "word": "worry",
+    "meaning": "نگران بودن",
+    "ipa": "/ˈwɝi/",
+    "example": "Don't worry about the test."
+  },
+  {
+    "level": "A2",
+    "word": "afraid",
+    "meaning": "ترسیده، نگران",
+    "ipa": "/əˈfɹeɪd/",
+    "example": "I'm afraid of dogs."
+  },
+  {
+    "level": "A2",
+    "word": "excited",
+    "meaning": "هیجان‌زده",
+    "ipa": "/ɪkˈsaɪtəd/",
+    "example": "The children are excited about the trip."
+  },
+  {
+    "level": "A2",
+    "word": "tired",
+    "meaning": "خسته",
+    "ipa": "/ˈtaɪɚd/",
+    "example": "I'm tired after work."
+  },
+  {
+    "level": "A2",
+    "word": "hungry",
+    "meaning": "گرسنه",
+    "ipa": "/ˈhʌŋɡɹi/",
+    "example": "I'm hungry; let's eat."
+  },
+  {
+    "level": "A2",
+    "word": "thirsty",
+    "meaning": "تشنه",
+    "ipa": "/ˈθɝsti/",
+    "example": "Are you thirsty after your walk?"
+  },
+  {
+    "level": "A2",
+    "word": "sick",
+    "meaning": "بیمار، ناخوش",
+    "ipa": "/sɪk/",
+    "example": "I stayed home because I was sick."
+  },
+  {
+    "level": "A2",
+    "word": "healthy",
+    "meaning": "سالم",
+    "ipa": "/ˈhɛlθi/",
+    "example": "Eating vegetables helps you stay healthy."
+  },
+  {
+    "level": "A2",
+    "word": "doctor",
+    "meaning": "پزشک",
+    "ipa": "/ˈdɑktɚ/",
+    "example": "I need to see a doctor."
+  },
+  {
+    "level": "A2",
+    "word": "nurse",
+    "meaning": "پرستار",
+    "ipa": "/nɝs/",
+    "example": "The nurse checked my temperature."
+  },
+  {
+    "level": "A2",
+    "word": "medicine",
+    "meaning": "دارو",
+    "ipa": "/ˈmɛdəsən/",
+    "example": "Take your medicine after lunch."
+  },
+  {
+    "level": "A2",
+    "word": "pharmacy",
+    "meaning": "داروخانه",
+    "ipa": "/ˈfɑɹməsi/",
+    "example": "There's a pharmacy near the hospital."
+  },
+  {
+    "level": "A2",
+    "word": "hospital",
+    "meaning": "بیمارستان",
+    "ipa": "/ˈhɑspɪtəl/",
+    "example": "He works at the city hospital."
+  },
+  {
+    "level": "A2",
+    "word": "exercise",
+    "meaning": "ورزش کردن، تمرین",
+    "ipa": "/ˈɛksɚsaɪz/",
+    "example": "I exercise three times a week."
+  },
+  {
+    "level": "A2",
+    "word": "walk",
+    "meaning": "پیاده‌روی کردن",
+    "ipa": "/wɔk/",
+    "example": "Let's walk to the park."
+  },
+  {
+    "level": "A2",
+    "word": "run",
+    "meaning": "دویدن",
+    "ipa": "/ɹʌn/",
+    "example": "She runs every morning."
+  },
+  {
+    "level": "A2",
+    "word": "drive",
+    "meaning": "رانندگی کردن",
+    "ipa": "/dɹaɪv/",
+    "example": "I drive to work on Fridays."
+  },
+  {
+    "level": "A2",
+    "word": "ride",
+    "meaning": "سوار شدن",
+    "ipa": "/ɹaɪd/",
+    "example": "Can you ride a bicycle?"
+  },
+  {
+    "level": "A2",
+    "word": "bus",
+    "meaning": "اتوبوس",
+    "ipa": "/bʌs/",
+    "example": "I take the bus to school."
+  },
+  {
+    "level": "A2",
+    "word": "train",
+    "meaning": "قطار",
+    "ipa": "/tɹeɪn/",
+    "example": "Our train leaves at six."
+  },
+  {
+    "level": "A2",
+    "word": "subway",
+    "meaning": "مترو",
+    "ipa": "/ˈsʌbweɪ/",
+    "example": "The subway is faster than a taxi."
+  },
+  {
+    "level": "A2",
+    "word": "traffic",
+    "meaning": "ترافیک",
+    "ipa": "/ˈtɹæfɪk/",
+    "example": "There's a lot of traffic today."
+  },
+  {
+    "level": "A2",
+    "word": "map",
+    "meaning": "نقشه",
+    "ipa": "/mæp/",
+    "example": "Let's look at the map."
+  },
+  {
+    "level": "A2",
+    "word": "direction",
+    "meaning": "جهت، مسیر",
+    "ipa": "/dɚˈɛkʃən/",
+    "example": "Can you show me the right direction?"
+  },
+  {
+    "level": "A2",
+    "word": "turn",
+    "meaning": "پیچیدن",
+    "ipa": "/tɝn/",
+    "example": "Turn left at the next street."
+  },
+  {
+    "level": "A2",
+    "word": "straight",
+    "meaning": "مستقیم",
+    "ipa": "/stɹeɪt/",
+    "example": "Go straight for two blocks."
+  },
+  {
+    "level": "A2",
+    "word": "near",
+    "meaning": "نزدیک",
+    "ipa": "/nɪɹ/",
+    "example": "My office is near the station."
+  },
+  {
+    "level": "A2",
+    "word": "far",
+    "meaning": "دور",
+    "ipa": "/fɑɹ/",
+    "example": "The airport is far from here."
+  },
+  {
+    "level": "A2",
+    "word": "between",
+    "meaning": "بین",
+    "ipa": "/bɪˈtwin/",
+    "example": "The bank is between two shops."
+  },
+  {
+    "level": "A2",
+    "word": "across",
+    "meaning": "آن‌طرف، از عرض",
+    "ipa": "/əˈkɹɔs/",
+    "example": "Walk across the street carefully."
+  },
+  {
+    "level": "A2",
+    "word": "upstairs",
+    "meaning": "طبقهٔ بالا",
+    "ipa": "/əpˈstɛɹz/",
+    "example": "The bedrooms are upstairs."
+  },
+  {
+    "level": "A2",
+    "word": "downstairs",
+    "meaning": "طبقهٔ پایین",
+    "ipa": "/ˈdaʊnˈstɛɹz/",
+    "example": "Let's eat downstairs."
+  },
+  {
+    "level": "A2",
+    "word": "neighbor",
+    "meaning": "همسایه",
+    "ipa": "/ˈneɪbɚ/",
+    "example": "Our neighbor has a friendly dog."
+  },
+  {
+    "level": "A2",
+    "word": "apartment",
+    "meaning": "آپارتمان",
+    "ipa": "/əˈpɑɹtmənt/",
+    "example": "They rent a small apartment."
+  },
+  {
+    "level": "A2",
+    "word": "rent",
+    "meaning": "اجاره کردن، اجاره",
+    "ipa": "/ɹɛnt/",
+    "example": "We rent a flat near the center."
+  },
+  {
+    "level": "A2",
+    "word": "repair",
+    "meaning": "تعمیر کردن",
+    "ipa": "/ɹɪˈpɛɹ/",
+    "example": "Can you repair my phone?"
+  },
+  {
+    "level": "A2",
+    "word": "broken",
+    "meaning": "خراب، شکسته",
+    "ipa": "/ˈbɹoʊkən/",
+    "example": "The washing machine is broken."
+  },
+  {
+    "level": "A2",
+    "word": "weather",
+    "meaning": "آب‌وهوا",
+    "ipa": "/ˈwɛðɚ/",
+    "example": "The weather is nice today."
+  },
+  {
+    "level": "A2",
+    "word": "sunny",
+    "meaning": "آفتابی",
+    "ipa": "/ˈsʌni/",
+    "example": "It's sunny this afternoon."
+  },
+  {
+    "level": "A2",
+    "word": "cloudy",
+    "meaning": "ابری",
+    "ipa": "/ˈklaʊdi/",
+    "example": "It will be cloudy tomorrow."
+  },
+  {
+    "level": "A2",
+    "word": "rainy",
+    "meaning": "بارانی",
+    "ipa": "/ˈɹeɪni/",
+    "example": "We stayed inside on a rainy day."
+  },
+  {
+    "level": "A2",
+    "word": "windy",
+    "meaning": "بادخیز، پرباد",
+    "ipa": "/ˈwɪndi/",
+    "example": "It's too windy for a picnic."
+  },
+  {
+    "level": "A2",
+    "word": "season",
+    "meaning": "فصل",
+    "ipa": "/ˈsizən/",
+    "example": "Autumn is my favorite season."
+  },
+  {
+    "level": "A2",
+    "word": "spring",
+    "meaning": "بهار",
+    "ipa": "/spɹɪŋ/",
+    "example": "Flowers grow in spring."
+  },
+  {
+    "level": "A2",
+    "word": "summer",
+    "meaning": "تابستان",
+    "ipa": "/ˈsʌmɚ/",
+    "example": "We go swimming in summer."
+  },
+  {
+    "level": "A2",
+    "word": "autumn",
+    "meaning": "پاییز",
+    "ipa": "/ˈɔtəm/",
+    "example": "The leaves change color in autumn."
+  },
+  {
+    "level": "A2",
+    "word": "winter",
+    "meaning": "زمستان",
+    "ipa": "/ˈwɪntɚ/",
+    "example": "It often snows here in winter."
+  },
+  {
+    "level": "A2",
+    "word": "usually",
+    "meaning": "معمولاً",
+    "ipa": "/ˈjuʒəwəli/",
+    "example": "I usually cook at home."
+  },
+  {
+    "level": "A2",
+    "word": "sometimes",
+    "meaning": "گاهی اوقات",
+    "ipa": "/səmˈtaɪmz/",
+    "example": "We sometimes eat out."
+  },
+  {
+    "level": "A2",
+    "word": "never",
+    "meaning": "هرگز",
+    "ipa": "/ˈnɛvɚ/",
+    "example": "I never drink coffee at night."
+  },
+  {
+    "level": "A2",
+    "word": "often",
+    "meaning": "اغلب",
+    "ipa": "/ˈɔfən/",
+    "example": "He often walks to work."
+  },
+  {
+    "level": "A2",
+    "word": "always",
+    "meaning": "همیشه",
+    "ipa": "/ˈɔlweɪz/",
+    "example": "She always arrives on time."
+  },
+  {
+    "level": "B1",
+    "word": "achieve",
+    "meaning": "به دست آوردن، محقق کردن",
+    "ipa": "/əˈtʃiv/",
+    "example": "She worked hard to achieve her goal."
+  },
+  {
+    "level": "B1",
+    "word": "afford",
+    "meaning": "از پس هزینه برآمدن",
+    "ipa": "/əˈfɔɹd/",
+    "example": "I can't afford a new laptop right now."
+  },
+  {
+    "level": "B1",
+    "word": "agree",
+    "meaning": "موافق بودن",
+    "ipa": "/əˈɡɹi/",
+    "example": "I agree with your suggestion."
+  },
+  {
+    "level": "B1",
+    "word": "argue",
+    "meaning": "بحث کردن، جر و بحث کردن",
+    "ipa": "/ˈɑɹɡju/",
+    "example": "They often argue about money."
+  },
+  {
+    "level": "B1",
+    "word": "avoid",
+    "meaning": "اجتناب کردن",
+    "ipa": "/əˈvɔɪd/",
+    "example": "Try to avoid eating too late."
+  },
+  {
+    "level": "B1",
+    "word": "believe",
+    "meaning": "باور داشتن",
+    "ipa": "/bɪˈliv/",
+    "example": "I believe you can do it."
+  },
+  {
+    "level": "B1",
+    "word": "belong",
+    "meaning": "تعلق داشتن",
+    "ipa": "/bɪˈlɔŋ/",
+    "example": "This jacket belongs to my brother."
+  },
+  {
+    "level": "B1",
+    "word": "budget",
+    "meaning": "بودجه",
+    "ipa": "/ˈbʌdʒɪt/",
+    "example": "We need a budget for our holiday."
+  },
+  {
+    "level": "B1",
+    "word": "cancel",
+    "meaning": "لغو کردن",
+    "ipa": "/ˈkænsəl/",
+    "example": "They had to cancel the meeting."
+  },
+  {
+    "level": "B1",
+    "word": "celebrate",
+    "meaning": "جشن گرفتن",
+    "ipa": "/ˈsɛləbɹeɪt/",
+    "example": "Let's celebrate your new job."
+  },
+  {
+    "level": "B1",
+    "word": "challenge",
+    "meaning": "چالش",
+    "ipa": "/ˈtʃæləndʒ/",
+    "example": "Learning a language is a fun challenge."
+  },
+  {
+    "level": "B1",
+    "word": "complain",
+    "meaning": "شکایت کردن، گله کردن",
+    "ipa": "/kəmˈpleɪn/",
+    "example": "He complained about the noisy room."
+  },
+  {
+    "level": "B1",
+    "word": "concentrate",
+    "meaning": "تمرکز کردن",
+    "ipa": "/ˈkɑnsəntɹeɪt/",
+    "example": "I can't concentrate with the TV on."
+  },
+  {
+    "level": "B1",
+    "word": "consider",
+    "meaning": "در نظر گرفتن",
+    "ipa": "/kənˈsɪdɚ/",
+    "example": "We're considering moving closer to work."
+  },
+  {
+    "level": "B1",
+    "word": "convenient",
+    "meaning": "راحت، مناسب از نظر زمان یا مکان",
+    "ipa": "/kənˈvinjənt/",
+    "example": "Is Friday a convenient day for you?"
+  },
+  {
+    "level": "B1",
+    "word": "compare",
+    "meaning": "مقایسه کردن",
+    "ipa": "/kəmˈpɛɹ/",
+    "example": "Compare the prices before you buy."
+  },
+  {
+    "level": "B1",
+    "word": "confident",
+    "meaning": "بااعتمادبه‌نفس، مطمئن",
+    "ipa": "/ˈkɑnfədənt/",
+    "example": "She feels confident about the interview."
+  },
+  {
+    "level": "B1",
+    "word": "connect",
+    "meaning": "وصل کردن، ارتباط برقرار کردن",
+    "ipa": "/kəˈnɛkt/",
+    "example": "Can you connect my laptop to the Wi-Fi?"
+  },
+  {
+    "level": "B1",
+    "word": "contact",
+    "meaning": "تماس گرفتن، ارتباط",
+    "ipa": "/ˈkɑntækt/",
+    "example": "Please contact us if you need help."
+  },
+  {
+    "level": "B1",
+    "word": "contribute",
+    "meaning": "مشارکت داشتن، کمک کردن",
+    "ipa": "/kənˈtɹɪbjut/",
+    "example": "Everyone can contribute to the project."
+  },
+  {
+    "level": "B1",
+    "word": "cope",
+    "meaning": "کنار آمدن، از پس چیزی برآمدن",
+    "ipa": "/koʊp/",
+    "example": "How do you cope with stress?"
+  },
+  {
+    "level": "B1",
+    "word": "curious",
+    "meaning": "کنجکاو",
+    "ipa": "/ˈkjʊɹiəs/",
+    "example": "I'm curious about how it works."
+  },
+  {
+    "level": "B1",
+    "word": "damage",
+    "meaning": "آسیب، آسیب رساندن",
+    "ipa": "/ˈdæmədʒ/",
+    "example": "The storm damaged the roof."
+  },
+  {
+    "level": "B1",
+    "word": "deadline",
+    "meaning": "مهلت نهایی",
+    "ipa": "/ˈdɛdlaɪn/",
+    "example": "The deadline is next Friday."
+  },
+  {
+    "level": "B1",
+    "word": "decrease",
+    "meaning": "کاهش یافتن، کاهش دادن",
+    "ipa": "/dɪˈkɹis/",
+    "example": "Our electricity use decreased last month."
+  },
+  {
+    "level": "B1",
+    "word": "delay",
+    "meaning": "تأخیر، به تأخیر انداختن",
+    "ipa": "/dɪˈleɪ/",
+    "example": "Bad weather delayed our flight."
+  },
+  {
+    "level": "B1",
+    "word": "depend",
+    "meaning": "وابسته بودن",
+    "ipa": "/dɪˈpɛnd/",
+    "example": "It depends on the weather."
+  },
+  {
+    "level": "B1",
+    "word": "develop",
+    "meaning": "توسعه دادن، رشد کردن",
+    "ipa": "/dɪˈvɛləp/",
+    "example": "She's developing a new skill."
+  },
+  {
+    "level": "B1",
+    "word": "discuss",
+    "meaning": "بحث و گفت‌وگو کردن",
+    "ipa": "/dɪˈskʌs/",
+    "example": "We need to discuss the plan."
+  },
+  {
+    "level": "B1",
+    "word": "discover",
+    "meaning": "کشف کردن، متوجه شدن",
+    "ipa": "/dɪˈskʌvɚ/",
+    "example": "I discovered a great café near work."
+  },
+  {
+    "level": "B1",
+    "word": "effort",
+    "meaning": "تلاش",
+    "ipa": "/ˈɛfɚt/",
+    "example": "Learning takes time and effort."
+  },
+  {
+    "level": "B1",
+    "word": "encourage",
+    "meaning": "تشویق کردن",
+    "ipa": "/ɛnˈkɝɪdʒ/",
+    "example": "My teacher encouraged me to speak more."
+  },
+  {
+    "level": "B1",
+    "word": "environment",
+    "meaning": "محیط زیست، محیط",
+    "ipa": "/ɪnˈvaɪɹənmənt/",
+    "example": "We should protect the environment."
+  },
+  {
+    "level": "B1",
+    "word": "experience",
+    "meaning": "تجربه",
+    "ipa": "/ɪkˈspɪɹiəns/",
+    "example": "Working abroad was a useful experience."
+  },
+  {
+    "level": "B1",
+    "word": "fail",
+    "meaning": "شکست خوردن، موفق نشدن",
+    "ipa": "/feɪl/",
+    "example": "I failed the test but tried again."
+  },
+  {
+    "level": "B1",
+    "word": "flexible",
+    "meaning": "انعطاف‌پذیر",
+    "ipa": "/ˈflɛksəbəl/",
+    "example": "My working hours are flexible."
+  },
+  {
+    "level": "B1",
+    "word": "focus",
+    "meaning": "تمرکز کردن، تمرکز",
+    "ipa": "/ˈfoʊkəs/",
+    "example": "Let's focus on one problem at a time."
+  },
+  {
+    "level": "B1",
+    "word": "goal",
+    "meaning": "هدف",
+    "ipa": "/ɡoʊl/",
+    "example": "My goal is to speak English fluently."
+  },
+  {
+    "level": "B1",
+    "word": "habit",
+    "meaning": "عادت",
+    "ipa": "/ˈhæbət/",
+    "example": "Walking after dinner is a healthy habit."
+  },
+  {
+    "level": "B1",
+    "word": "improve",
+    "meaning": "بهبود دادن، بهتر شدن",
+    "ipa": "/ɪmˈpɹuv/",
+    "example": "I want to improve my pronunciation."
+  },
+  {
+    "level": "B1",
+    "word": "increase",
+    "meaning": "افزایش یافتن، افزایش دادن",
+    "ipa": "/ɪnˈkɹis/",
+    "example": "Food prices have increased recently."
+  },
+  {
+    "level": "B1",
+    "word": "influence",
+    "meaning": "تأثیر گذاشتن، تأثیر",
+    "ipa": "/ˈɪnfluəns/",
+    "example": "Friends can influence our decisions."
+  },
+  {
+    "level": "B1",
+    "word": "interview",
+    "meaning": "مصاحبه",
+    "ipa": "/ˈɪntɚvju/",
+    "example": "I have a job interview tomorrow."
+  },
+  {
+    "level": "B1",
+    "word": "introduce",
+    "meaning": "معرفی کردن",
+    "ipa": "/ɪntɹəˈdus/",
+    "example": "Let me introduce my colleague."
+  },
+  {
+    "level": "B1",
+    "word": "involve",
+    "meaning": "شامل شدن، درگیر کردن",
+    "ipa": "/ɪnˈvɑlv/",
+    "example": "This job involves talking to customers."
+  },
+  {
+    "level": "B1",
+    "word": "manage",
+    "meaning": "مدیریت کردن، از پس چیزی برآمدن",
+    "ipa": "/ˈmænədʒ/",
+    "example": "Can you manage the project alone?"
+  },
+  {
+    "level": "B1",
+    "word": "mistake",
+    "meaning": "اشتباه",
+    "ipa": "/mɪˈsteɪk/",
+    "example": "Everyone makes mistakes sometimes."
+  },
+  {
+    "level": "B1",
+    "word": "opportunity",
+    "meaning": "فرصت",
+    "ipa": "/ˌɑpɚˈtunəti/",
+    "example": "This is a good opportunity to learn."
+  },
+  {
+    "level": "B1",
+    "word": "organize",
+    "meaning": "سازمان‌دهی کردن",
+    "ipa": "/ˈɔɹɡənaɪz/",
+    "example": "We need to organize the files."
+  },
+  {
+    "level": "B1",
+    "word": "participate",
+    "meaning": "شرکت کردن، مشارکت داشتن",
+    "ipa": "/pɑɹˈtɪsəˌpeɪt/",
+    "example": "Would you like to participate in the survey?"
+  },
+  {
+    "level": "B1",
+    "word": "perform",
+    "meaning": "اجرا کردن، عملکرد داشتن",
+    "ipa": "/pɚˈfɔɹm/",
+    "example": "The team performed well today."
+  },
+  {
+    "level": "B1",
+    "word": "permission",
+    "meaning": "اجازه",
+    "ipa": "/pɚˈmɪʃən/",
+    "example": "You need permission to use this photo."
+  },
+  {
+    "level": "B1",
+    "word": "persuade",
+    "meaning": "متقاعد کردن",
+    "ipa": "/pɚˈsweɪd/",
+    "example": "She persuaded me to join the class."
+  },
+  {
+    "level": "B1",
+    "word": "prefer",
+    "meaning": "ترجیح دادن",
+    "ipa": "/pɹəˈfɝ/",
+    "example": "I prefer tea to coffee."
+  },
+  {
+    "level": "B1",
+    "word": "prevent",
+    "meaning": "جلوگیری کردن",
+    "ipa": "/pɹɪˈvɛnt/",
+    "example": "A helmet helps prevent injuries."
+  },
+  {
+    "level": "B1",
+    "word": "priority",
+    "meaning": "اولویت",
+    "ipa": "/pɹaɪˈɔɹəti/",
+    "example": "Getting enough sleep is a priority."
+  },
+  {
+    "level": "B1",
+    "word": "promise",
+    "meaning": "قول دادن، قول",
+    "ipa": "/ˈpɹɑməs/",
+    "example": "I promise to call you tonight."
+  },
+  {
+    "level": "B1",
+    "word": "protect",
+    "meaning": "محافظت کردن",
+    "ipa": "/pɹəˈtɛkt/",
+    "example": "Wear sunscreen to protect your skin."
+  },
+  {
+    "level": "B1",
+    "word": "provide",
+    "meaning": "فراهم کردن، ارائه دادن",
+    "ipa": "/pɹəˈvaɪd/",
+    "example": "The hotel provides free breakfast."
+  },
+  {
+    "level": "B1",
+    "word": "purpose",
+    "meaning": "هدف، منظور",
+    "ipa": "/ˈpɝpəs/",
+    "example": "What's the purpose of this meeting?"
+  },
+  {
+    "level": "B1",
+    "word": "recommend",
+    "meaning": "توصیه کردن، پیشنهاد دادن",
+    "ipa": "/ɹɛkəˈmɛnd/",
+    "example": "Can you recommend a good restaurant?"
+  },
+  {
+    "level": "B1",
+    "word": "recover",
+    "meaning": "بهبود یافتن",
+    "ipa": "/ɹɪˈkʌvɚ/",
+    "example": "She is recovering from a cold."
+  },
+  {
+    "level": "B1",
+    "word": "reduce",
+    "meaning": "کاهش دادن",
+    "ipa": "/ɹəˈdus/",
+    "example": "I'm trying to reduce my screen time."
+  },
+  {
+    "level": "B1",
+    "word": "relationship",
+    "meaning": "رابطه",
+    "ipa": "/ɹiˈleɪʃənˌʃɪp/",
+    "example": "They have a strong relationship."
+  },
+  {
+    "level": "B1",
+    "word": "reliable",
+    "meaning": "قابل‌اعتماد",
+    "ipa": "/ɹɪˈlaɪəbəl/",
+    "example": "He's a reliable friend."
+  },
+  {
+    "level": "B1",
+    "word": "remind",
+    "meaning": "یادآوری کردن",
+    "ipa": "/ɹiˈmaɪnd/",
+    "example": "Remind me to buy milk later."
+  },
+  {
+    "level": "B1",
+    "word": "replace",
+    "meaning": "جایگزین کردن",
+    "ipa": "/ɹiˈpleɪs/",
+    "example": "We need to replace the old battery."
+  },
+  {
+    "level": "B1",
+    "word": "request",
+    "meaning": "درخواست کردن، درخواست",
+    "ipa": "/ɹɪˈkwɛst/",
+    "example": "You can request a refund online."
+  },
+  {
+    "level": "B1",
+    "word": "require",
+    "meaning": "نیاز داشتن، لازم داشتن",
+    "ipa": "/ɹiˈkwaɪɚ/",
+    "example": "This task requires careful planning."
+  },
+  {
+    "level": "B1",
+    "word": "research",
+    "meaning": "تحقیق، پژوهش",
+    "ipa": "/ɹiˈsɝtʃ/",
+    "example": "I did some research before buying a car."
+  },
+  {
+    "level": "B1",
+    "word": "respect",
+    "meaning": "احترام گذاشتن، احترام",
+    "ipa": "/ɹɪˈspɛkt/",
+    "example": "We should respect other people's opinions."
+  },
+  {
+    "level": "B1",
+    "word": "responsible",
+    "meaning": "مسئول",
+    "ipa": "/ɹiˈspɑnsəbəl/",
+    "example": "I'm responsible for the weekly report."
+  },
+  {
+    "level": "B1",
+    "word": "result",
+    "meaning": "نتیجه",
+    "ipa": "/ɹɪˈzʌlt/",
+    "example": "The exam results come out tomorrow."
+  },
+  {
+    "level": "B1",
+    "word": "risk",
+    "meaning": "خطر، ریسک",
+    "ipa": "/ɹɪsk/",
+    "example": "Driving too fast is a serious risk."
+  },
+  {
+    "level": "B1",
+    "word": "schedule",
+    "meaning": "برنامهٔ زمانی، زمان‌بندی کردن",
+    "ipa": "/ˈskɛdʒʊl/",
+    "example": "My schedule is full this week."
+  },
+  {
+    "level": "B1",
+    "word": "share",
+    "meaning": "به اشتراک گذاشتن",
+    "ipa": "/ʃɛɹ/",
+    "example": "Can you share the document with me?"
+  },
+  {
+    "level": "B1",
+    "word": "solution",
+    "meaning": "راه‌حل",
+    "ipa": "/səˈluʃən/",
+    "example": "We need a simple solution."
+  },
+  {
+    "level": "B1",
+    "word": "solve",
+    "meaning": "حل کردن",
+    "ipa": "/sɑlv/",
+    "example": "Let's solve this problem together."
+  },
+  {
+    "level": "B1",
+    "word": "suggest",
+    "meaning": "پیشنهاد دادن",
+    "ipa": "/səˈdʒɛst/",
+    "example": "I suggest leaving a little earlier."
+  },
+  {
+    "level": "B1",
+    "word": "support",
+    "meaning": "حمایت کردن، حمایت",
+    "ipa": "/səˈpɔɹt/",
+    "example": "My friends support my decisions."
+  },
+  {
+    "level": "B1",
+    "word": "surprise",
+    "meaning": "غافلگیر کردن، شگفتی",
+    "ipa": "/sɚˈpɹaɪz/",
+    "example": "Her visit was a nice surprise."
+  },
+  {
+    "level": "B1",
+    "word": "suitable",
+    "meaning": "مناسب",
+    "ipa": "/ˈsutəbəl/",
+    "example": "This course is suitable for beginners."
+  },
+  {
+    "level": "B1",
+    "word": "teamwork",
+    "meaning": "کار گروهی",
+    "ipa": "/ˈtimwɝk/",
+    "example": "Good teamwork makes a big difference."
+  },
+  {
+    "level": "B1",
+    "word": "tend",
+    "meaning": "معمولاً تمایل داشتن",
+    "ipa": "/tɛnd/",
+    "example": "I tend to wake up early."
+  },
+  {
+    "level": "B1",
+    "word": "trust",
+    "meaning": "اعتماد کردن، اعتماد",
+    "ipa": "/tɹʌst/",
+    "example": "I trust her advice."
+  },
+  {
+    "level": "B1",
+    "word": "useful",
+    "meaning": "مفید",
+    "ipa": "/ˈjusfəl/",
+    "example": "This app is useful for learning words."
+  },
+  {
+    "level": "B1",
+    "word": "volunteer",
+    "meaning": "داوطلب، داوطلب شدن",
+    "ipa": "/vɑlənˈtɪɹ/",
+    "example": "I volunteer at a local shelter."
+  },
+  {
+    "level": "B1",
+    "word": "waste",
+    "meaning": "هدر دادن، اتلاف",
+    "ipa": "/weɪst/",
+    "example": "Don't waste food."
+  },
+  {
+    "level": "B1",
+    "word": "although",
+    "meaning": "اگرچه",
+    "ipa": "/ɔlˈðoʊ/",
+    "example": "Although it was raining, we went out."
+  },
+  {
+    "level": "B1",
+    "word": "unless",
+    "meaning": "مگر اینکه",
+    "ipa": "/ənˈlɛs/",
+    "example": "We won't go unless the weather improves."
+  },
+  {
+    "level": "B1",
+    "word": "despite",
+    "meaning": "با وجود",
+    "ipa": "/dɪˈspaɪt/",
+    "example": "Despite the rain, we enjoyed the walk."
+  },
+  {
+    "level": "B1",
+    "word": "instead",
+    "meaning": "در عوض، به‌جای آن",
+    "ipa": "/ɪnˈstɛd/",
+    "example": "Let's cook at home instead."
+  },
+  {
+    "level": "B1",
+    "word": "advantage",
+    "meaning": "مزیت",
+    "ipa": "/ædˈvæntɪdʒ/",
+    "example": "One advantage is the low price."
+  },
+  {
+    "level": "B1",
+    "word": "disadvantage",
+    "meaning": "عیب، نقطه‌ضعف",
+    "ipa": "/ˌdɪsədˈvæntɪdʒ/",
+    "example": "The main disadvantage is the long journey."
+  },
+  {
+    "level": "B1",
+    "word": "opinion",
+    "meaning": "نظر، عقیده",
+    "ipa": "/əˈpɪnjən/",
+    "example": "What's your opinion on this idea?"
+  },
+  {
+    "level": "B1",
+    "word": "attitude",
+    "meaning": "نگرش، طرز برخورد",
+    "ipa": "/ˈætətud/",
+    "example": "A positive attitude can help."
+  },
+  {
+    "level": "B1",
+    "word": "approach",
+    "meaning": "رویکرد، روش",
+    "ipa": "/əˈpɹoʊtʃ/",
+    "example": "Let's try a different approach."
+  },
+  {
+    "level": "B1",
+    "word": "balance",
+    "meaning": "تعادل",
+    "ipa": "/ˈbæləns/",
+    "example": "It's important to keep a work-life balance."
+  },
+  {
+    "level": "B1",
+    "word": "benefit",
+    "meaning": "فایده، مزیت",
+    "ipa": "/ˈbɛnəfɪt/",
+    "example": "Regular exercise has many benefits."
+  },
+  {
+    "level": "B1",
+    "word": "community",
+    "meaning": "جامعهٔ محلی، اجتماع",
+    "ipa": "/kəmˈjunəti/",
+    "example": "Our community organizes free events."
+  },
+  {
+    "level": "B1",
+    "word": "culture",
+    "meaning": "فرهنگ",
+    "ipa": "/ˈkʌltʃɚ/",
+    "example": "Travel helps you learn about other cultures."
+  },
+  {
+    "level": "B1",
+    "word": "local",
+    "meaning": "محلی",
+    "ipa": "/ˈloʊkəl/",
+    "example": "We buy vegetables from local farmers."
+  },
+  {
+    "level": "B1",
+    "word": "global",
+    "meaning": "جهانی",
+    "ipa": "/ˈɡloʊbəl/",
+    "example": "Climate change is a global problem."
+  },
+  {
+    "level": "B2",
+    "word": "adapt",
+    "meaning": "سازگار شدن، تطبیق دادن",
+    "ipa": "/əˈdæpt/",
+    "example": "It took me time to adapt to my new job."
+  },
+  {
+    "level": "B2",
+    "word": "adjust",
+    "meaning": "تنظیم کردن، سازگار شدن",
+    "ipa": "/əˈdʒʌst/",
+    "example": "We need to adjust our plans."
+  },
+  {
+    "level": "B2",
+    "word": "adopt",
+    "meaning": "پذیرفتن، به کار گرفتن",
+    "ipa": "/əˈdɑpt/",
+    "example": "The company adopted a new policy."
+  },
+  {
+    "level": "B2",
+    "word": "alternative",
+    "meaning": "جایگزین، گزینهٔ دیگر",
+    "ipa": "/ɔlˈtɝnətɪv/",
+    "example": "Is there a cheaper alternative?"
+  },
+  {
+    "level": "B2",
+    "word": "analyze",
+    "meaning": "تحلیل کردن",
+    "ipa": "/ˈænəlaɪz/",
+    "example": "Let's analyze the survey results."
+  },
+  {
+    "level": "B2",
+    "word": "anticipate",
+    "meaning": "پیش‌بینی کردن، انتظار داشتن",
+    "ipa": "/ænˈtɪsəˌpeɪt/",
+    "example": "We anticipate heavy traffic this evening."
+  },
+  {
+    "level": "B2",
+    "word": "assess",
+    "meaning": "ارزیابی کردن",
+    "ipa": "/əˈsɛs/",
+    "example": "We need to assess the risks first."
+  },
+  {
+    "level": "B2",
+    "word": "assumption",
+    "meaning": "فرض",
+    "ipa": "/əˈsʌmpʃən/",
+    "example": "Your assumption may not be correct."
+  },
+  {
+    "level": "B2",
+    "word": "awareness",
+    "meaning": "آگاهی",
+    "ipa": "/əˈwɛɹnəs/",
+    "example": "The campaign raised awareness of road safety."
+  },
+  {
+    "level": "B2",
+    "word": "boundary",
+    "meaning": "مرز، حد و حدود",
+    "ipa": "/ˈbaʊndɚi/",
+    "example": "It's important to set clear boundaries at work."
+  },
+  {
+    "level": "B2",
+    "word": "circumstance",
+    "meaning": "شرایط، موقعیت",
+    "ipa": "/ˈsɝkəmstæns/",
+    "example": "Our plans changed because of unexpected circumstances."
+  },
+  {
+    "level": "B2",
+    "word": "collaborate",
+    "meaning": "همکاری کردن",
+    "ipa": "/kəˈlæbɚˌeɪt/",
+    "example": "The two teams collaborate on every project."
+  },
+  {
+    "level": "B2",
+    "word": "commitment",
+    "meaning": "تعهد",
+    "ipa": "/kəˈmɪtmənt/",
+    "example": "This course requires a serious commitment."
+  },
+  {
+    "level": "B2",
+    "word": "compromise",
+    "meaning": "مصالحه کردن، سازش",
+    "ipa": "/ˈkɑmpɹəmaɪz/",
+    "example": "We reached a compromise after a long discussion."
+  },
+  {
+    "level": "B2",
+    "word": "conflict",
+    "meaning": "اختلاف، درگیری",
+    "ipa": "/ˈkɑnflɪkt/",
+    "example": "They resolved the conflict peacefully."
+  },
+  {
+    "level": "B2",
+    "word": "consequence",
+    "meaning": "پیامد، نتیجه",
+    "ipa": "/ˈkɑnsəkwəns/",
+    "example": "Every decision has consequences."
+  },
+  {
+    "level": "B2",
+    "word": "consistent",
+    "meaning": "ثابت‌قدم، یکدست",
+    "ipa": "/kənˈsɪstənt/",
+    "example": "Her performance is consistent throughout the year."
+  },
+  {
+    "level": "B2",
+    "word": "constraint",
+    "meaning": "محدودیت",
+    "ipa": "/kənsˈtɹeɪnt/",
+    "example": "Time is our biggest constraint."
+  },
+  {
+    "level": "B2",
+    "word": "consumer",
+    "meaning": "مصرف‌کننده",
+    "ipa": "/kənˈsumɚ/",
+    "example": "Consumers want clear information about products."
+  },
+  {
+    "level": "B2",
+    "word": "context",
+    "meaning": "زمینه، بافت",
+    "ipa": "/ˈkɑntɛkst/",
+    "example": "You need to understand the context of the message."
+  },
+  {
+    "level": "B2",
+    "word": "contrast",
+    "meaning": "تفاوت آشکار، مقایسهٔ متضاد",
+    "ipa": "/ˈkɑntɹæst/",
+    "example": "The contrast between the two designs is clear."
+  },
+  {
+    "level": "B2",
+    "word": "credibility",
+    "meaning": "اعتبار، باورپذیری",
+    "ipa": "/ˌkɹɛdəˈbɪlɪti/",
+    "example": "Honest reviews can improve a brand's credibility."
+  },
+  {
+    "level": "B2",
+    "word": "critical",
+    "meaning": "حیاتی، انتقادی",
+    "ipa": "/ˈkɹɪtɪkəl/",
+    "example": "Getting enough sleep is critical for your health."
+  },
+  {
+    "level": "B2",
+    "word": "crucial",
+    "meaning": "بسیار مهم، حیاتی",
+    "ipa": "/ˈkɹuʃəl/",
+    "example": "Clear communication is crucial in a team."
+  },
+  {
+    "level": "B2",
+    "word": "decline",
+    "meaning": "کاهش یافتن، رد کردن",
+    "ipa": "/dɪˈklaɪn/",
+    "example": "Sales declined in the second quarter."
+  },
+  {
+    "level": "B2",
+    "word": "demand",
+    "meaning": "تقاضا، مطالبه",
+    "ipa": "/dɪˈmænd/",
+    "example": "Demand for electric cars is increasing."
+  },
+  {
+    "level": "B2",
+    "word": "demonstrate",
+    "meaning": "نشان دادن، اثبات کردن",
+    "ipa": "/ˈdɛmənstɹeɪt/",
+    "example": "Can you demonstrate how the device works?"
+  },
+  {
+    "level": "B2",
+    "word": "distinguish",
+    "meaning": "تمایز قائل شدن",
+    "ipa": "/dɪˈstɪŋɡwɪʃ/",
+    "example": "It's hard to distinguish the twins by voice."
+  },
+  {
+    "level": "B2",
+    "word": "diverse",
+    "meaning": "متنوع",
+    "ipa": "/daɪˈvɝs/",
+    "example": "Our team has diverse backgrounds."
+  },
+  {
+    "level": "B2",
+    "word": "efficient",
+    "meaning": "کارآمد",
+    "ipa": "/ɪˈfɪʃənt/",
+    "example": "This is a more efficient way to work."
+  },
+  {
+    "level": "B2",
+    "word": "eliminate",
+    "meaning": "حذف کردن",
+    "ipa": "/ɪˈlɪməˌneɪt/",
+    "example": "We should eliminate unnecessary steps."
+  },
+  {
+    "level": "B2",
+    "word": "emphasize",
+    "meaning": "تأکید کردن",
+    "ipa": "/ˈɛmfəsaɪz/",
+    "example": "The manager emphasized the importance of safety."
+  },
+  {
+    "level": "B2",
+    "word": "enable",
+    "meaning": "امکان‌پذیر کردن",
+    "ipa": "/ɛˈneɪbəl/",
+    "example": "This feature enables users to save time."
+  },
+  {
+    "level": "B2",
+    "word": "encounter",
+    "meaning": "روبرو شدن، مواجه شدن",
+    "ipa": "/ɪnˈkaʊntɚ/",
+    "example": "We encountered a problem during the trip."
+  },
+  {
+    "level": "B2",
+    "word": "enhance",
+    "meaning": "بهبود بخشیدن، ارتقا دادن",
+    "ipa": "/ɛnˈhæns/",
+    "example": "Good lighting can enhance a photo."
+  },
+  {
+    "level": "B2",
+    "word": "establish",
+    "meaning": "ایجاد کردن، تأسیس کردن",
+    "ipa": "/ɪˈstæblɪʃ/",
+    "example": "We need to establish clear rules."
+  },
+  {
+    "level": "B2",
+    "word": "evaluate",
+    "meaning": "ارزیابی کردن",
+    "ipa": "/ɪˈvæljuˌeɪt/",
+    "example": "Let's evaluate the options carefully."
+  },
+  {
+    "level": "B2",
+    "word": "evidence",
+    "meaning": "شواهد، مدرک",
+    "ipa": "/ˈɛvədəns/",
+    "example": "Is there any evidence to support that claim?"
+  },
+  {
+    "level": "B2",
+    "word": "expand",
+    "meaning": "گسترش دادن",
+    "ipa": "/ɪkˈspænd/",
+    "example": "The business plans to expand next year."
+  },
+  {
+    "level": "B2",
+    "word": "expectation",
+    "meaning": "انتظار",
+    "ipa": "/ˌɛkspɛkˈteɪʃən/",
+    "example": "The product didn't meet my expectations."
+  },
+  {
+    "level": "B2",
+    "word": "exposure",
+    "meaning": "مواجهه، در معرض قرار گرفتن",
+    "ipa": "/ɪkˈspoʊʒɚ/",
+    "example": "Too much sun exposure can harm your skin."
+  },
+  {
+    "level": "B2",
+    "word": "feedback",
+    "meaning": "بازخورد",
+    "ipa": "/ˈfidbæk/",
+    "example": "I'd appreciate feedback on my presentation."
+  },
+  {
+    "level": "B2",
+    "word": "forecast",
+    "meaning": "پیش‌بینی",
+    "ipa": "/ˈfɔɹkæst/",
+    "example": "The weather forecast says it might rain."
+  },
+  {
+    "level": "B2",
+    "word": "generate",
+    "meaning": "ایجاد کردن، تولید کردن",
+    "ipa": "/ˈdʒɛnɚeɪt/",
+    "example": "The new website generates more inquiries."
+  },
+  {
+    "level": "B2",
+    "word": "implement",
+    "meaning": "اجرا کردن، پیاده‌سازی کردن",
+    "ipa": "/ˈɪmpləmənt/",
+    "example": "We plan to implement the changes next month."
+  },
+  {
+    "level": "B2",
+    "word": "implication",
+    "meaning": "پیامد، دلالت",
+    "ipa": "/ˌɪmpləˈkeɪʃən/",
+    "example": "We need to consider the long-term implications."
+  },
+  {
+    "level": "B2",
+    "word": "incentive",
+    "meaning": "مشوق، انگیزهٔ بیرونی",
+    "ipa": "/ɪnˈsɛntɪv/",
+    "example": "The company offers incentives for good performance."
+  },
+  {
+    "level": "B2",
+    "word": "insight",
+    "meaning": "بینش، درک عمیق",
+    "ipa": "/ˈɪnsaɪt/",
+    "example": "The interview gave us useful insight into customer needs."
+  },
+  {
+    "level": "B2",
+    "word": "intention",
+    "meaning": "قصد، نیت",
+    "ipa": "/ɪnˈtɛntʃən/",
+    "example": "I had no intention of being rude."
+  },
+  {
+    "level": "B2",
+    "word": "interpret",
+    "meaning": "تفسیر کردن، برداشت کردن",
+    "ipa": "/ɪnˈtɝpɹət/",
+    "example": "People may interpret the message differently."
+  },
+  {
+    "level": "B2",
+    "word": "justify",
+    "meaning": "توجیه کردن",
+    "ipa": "/ˈdʒʌstəfaɪ/",
+    "example": "Can you justify the extra cost?"
+  },
+  {
+    "level": "B2",
+    "word": "maintain",
+    "meaning": "حفظ کردن، نگهداری کردن",
+    "ipa": "/meɪnˈteɪn/",
+    "example": "It's hard to maintain a healthy routine."
+  },
+  {
+    "level": "B2",
+    "word": "negotiate",
+    "meaning": "مذاکره کردن",
+    "ipa": "/nəˈɡoʊʃiˌeɪt/",
+    "example": "We negotiated a better price."
+  },
+  {
+    "level": "B2",
+    "word": "objective",
+    "meaning": "هدف مشخص، بی‌طرفانه",
+    "ipa": "/əbˈdʒɛktɪv/",
+    "example": "Our main objective is to improve customer service."
+  },
+  {
+    "level": "B2",
+    "word": "obstacle",
+    "meaning": "مانع",
+    "ipa": "/ˈɑbstəkəl/",
+    "example": "Lack of time is a common obstacle."
+  },
+  {
+    "level": "B2",
+    "word": "outcome",
+    "meaning": "نتیجه، حاصل",
+    "ipa": "/ˈaʊtkʌm/",
+    "example": "We're pleased with the outcome of the meeting."
+  },
+  {
+    "level": "B2",
+    "word": "overlook",
+    "meaning": "از قلم انداختن، نادیده گرفتن",
+    "ipa": "/ˈoʊvɚlʊk/",
+    "example": "I overlooked an important detail in the contract."
+  },
+  {
+    "level": "B2",
+    "word": "perspective",
+    "meaning": "دیدگاه",
+    "ipa": "/pɚˈspɛktɪv/",
+    "example": "Try to see the issue from her perspective."
+  },
+  {
+    "level": "B2",
+    "word": "potential",
+    "meaning": "ظرفیت، پتانسیل",
+    "ipa": "/pəˈtɛnʃəl/",
+    "example": "This idea has a lot of potential."
+  },
+  {
+    "level": "B2",
+    "word": "preserve",
+    "meaning": "حفظ کردن",
+    "ipa": "/pɹəˈzɝv/",
+    "example": "We need to preserve these historic buildings."
+  },
+  {
+    "level": "B2",
+    "word": "process",
+    "meaning": "فرایند",
+    "ipa": "/ˈpɹɑsɛs/",
+    "example": "The application process takes two weeks."
+  },
+  {
+    "level": "B2",
+    "word": "propose",
+    "meaning": "پیشنهاد کردن",
+    "ipa": "/pɹəˈpoʊz/",
+    "example": "I'd like to propose a different solution."
+  },
+  {
+    "level": "B2",
+    "word": "pursue",
+    "meaning": "دنبال کردن، پیگیری کردن",
+    "ipa": "/pɚˈsu/",
+    "example": "She decided to pursue a career in design."
+  },
+  {
+    "level": "B2",
+    "word": "react",
+    "meaning": "واکنش نشان دادن",
+    "ipa": "/ɹiˈækt/",
+    "example": "How did your parents react to the news?"
+  },
+  {
+    "level": "B2",
+    "word": "recognize",
+    "meaning": "تشخیص دادن، به رسمیت شناختن",
+    "ipa": "/ˈɹɛkəɡnaɪz/",
+    "example": "I didn't recognize him with his new haircut."
+  },
+  {
+    "level": "B2",
+    "word": "refine",
+    "meaning": "بهبود و اصلاح کردن",
+    "ipa": "/ɹəˈfaɪn/",
+    "example": "We refined the plan after getting feedback."
+  },
+  {
+    "level": "B2",
+    "word": "reflect",
+    "meaning": "بازتاب دادن، تأمل کردن",
+    "ipa": "/ɹɪˈflɛkt/",
+    "example": "Take a moment to reflect on your progress."
+  },
+  {
+    "level": "B2",
+    "word": "regulate",
+    "meaning": "تنظیم و کنترل کردن",
+    "ipa": "/ˈɹɛɡjəleɪt/",
+    "example": "The government regulates food safety."
+  },
+  {
+    "level": "B2",
+    "word": "resolve",
+    "meaning": "حل‌وفصل کردن",
+    "ipa": "/ɹiˈzɑlv/",
+    "example": "Let's resolve the issue before Friday."
+  },
+  {
+    "level": "B2",
+    "word": "resource",
+    "meaning": "منبع، امکانات",
+    "ipa": "/ˈɹisɔɹs/",
+    "example": "We don't have enough resources for this project."
+  },
+  {
+    "level": "B2",
+    "word": "respond",
+    "meaning": "پاسخ دادن، واکنش نشان دادن",
+    "ipa": "/ɹɪˈspɑnd/",
+    "example": "Please respond to my email by noon."
+  },
+  {
+    "level": "B2",
+    "word": "retain",
+    "meaning": "حفظ کردن، نگه داشتن",
+    "ipa": "/ɹɪˈteɪn/",
+    "example": "The company wants to retain skilled employees."
+  },
+  {
+    "level": "B2",
+    "word": "reveal",
+    "meaning": "فاش کردن، آشکار کردن",
+    "ipa": "/ɹɪˈvil/",
+    "example": "The survey revealed an unexpected trend."
+  },
+  {
+    "level": "B2",
+    "word": "routine",
+    "meaning": "روال، برنامهٔ همیشگی",
+    "ipa": "/ɹuˈtin/",
+    "example": "A good morning routine can reduce stress."
+  },
+  {
+    "level": "B2",
+    "word": "significant",
+    "meaning": "قابل‌توجه، مهم",
+    "ipa": "/səɡˈnɪfɪkənt/",
+    "example": "There was a significant improvement in her work."
+  },
+  {
+    "level": "B2",
+    "word": "strategy",
+    "meaning": "راهبرد، استراتژی",
+    "ipa": "/ˈstɹætədʒi/",
+    "example": "We need a clear strategy to reach our goal."
+  },
+  {
+    "level": "B2",
+    "word": "struggle",
+    "meaning": "تقلا کردن، سختی کشیدن",
+    "ipa": "/ˈstɹʌɡəl/",
+    "example": "I struggle to stay focused when I'm tired."
+  },
+  {
+    "level": "B2",
+    "word": "sustainable",
+    "meaning": "پایدار",
+    "ipa": "/səˈsteɪnəbəl/",
+    "example": "We need more sustainable ways to travel."
+  },
+  {
+    "level": "B2",
+    "word": "target",
+    "meaning": "هدف مشخص",
+    "ipa": "/ˈtɑɹɡət/",
+    "example": "Our target is to finish by June."
+  },
+  {
+    "level": "B2",
+    "word": "temporary",
+    "meaning": "موقت",
+    "ipa": "/ˈtɛmpɚˌɛɹi/",
+    "example": "This is a temporary solution."
+  },
+  {
+    "level": "B2",
+    "word": "thorough",
+    "meaning": "کامل و دقیق",
+    "ipa": "/ˈθɝoʊ/",
+    "example": "Please do a thorough check before submitting."
+  },
+  {
+    "level": "B2",
+    "word": "transfer",
+    "meaning": "انتقال دادن",
+    "ipa": "/tɹænsˈfɝ/",
+    "example": "Can you transfer the money today?"
+  },
+  {
+    "level": "B2",
+    "word": "transform",
+    "meaning": "دگرگون کردن",
+    "ipa": "/tɹænsˈfɔɹm/",
+    "example": "Remote work has transformed our daily routines."
+  },
+  {
+    "level": "B2",
+    "word": "trend",
+    "meaning": "روند، گرایش",
+    "ipa": "/tɹɛnd/",
+    "example": "This trend is becoming more common."
+  },
+  {
+    "level": "B2",
+    "word": "valid",
+    "meaning": "معتبر، قابل‌قبول",
+    "ipa": "/ˈvælɪd/",
+    "example": "Your ticket is valid until Friday."
+  },
+  {
+    "level": "B2",
+    "word": "vary",
+    "meaning": "متفاوت بودن، تغییر کردن",
+    "ipa": "/ˈvɛɹi/",
+    "example": "Prices vary depending on the season."
+  },
+  {
+    "level": "B2",
+    "word": "verify",
+    "meaning": "تأیید صحت کردن",
+    "ipa": "/ˈvɛɹəfaɪ/",
+    "example": "Please verify your email address."
+  },
+  {
+    "level": "B2",
+    "word": "workforce",
+    "meaning": "نیروی کار",
+    "ipa": "/ˈwɝkfɔɹs/",
+    "example": "The company has a diverse workforce."
+  },
+  {
+    "level": "B2",
+    "word": "workload",
+    "meaning": "حجم کار",
+    "ipa": "/ˈwɝkloʊd/",
+    "example": "My workload is heavier this month."
+  },
+  {
+    "level": "B2",
+    "word": "worthwhile",
+    "meaning": "ارزشمند، باارزش",
+    "ipa": "/ˈwɝθˈwaɪl/",
+    "example": "Learning a new skill is worthwhile."
+  },
+  {
+    "level": "B2",
+    "word": "accessible",
+    "meaning": "در دسترس، قابل‌استفاده",
+    "ipa": "/ækˈsɛsəbəl/",
+    "example": "The building is accessible to wheelchair users."
+  },
+  {
+    "level": "B2",
+    "word": "accurate",
+    "meaning": "دقیق، صحیح",
+    "ipa": "/ˈækjɚət/",
+    "example": "Make sure the information is accurate."
+  },
+  {
+    "level": "B2",
+    "word": "adequate",
+    "meaning": "کافی، مناسب",
+    "ipa": "/ˈædəkwət/",
+    "example": "We don't have adequate space for everyone."
+  },
+  {
+    "level": "B2",
+    "word": "appropriate",
+    "meaning": "مناسب",
+    "ipa": "/əˈpɹoʊpɹiət/",
+    "example": "Wear appropriate clothes for the interview."
+  },
+  {
+    "level": "B2",
+    "word": "bias",
+    "meaning": "سوگیری، تعصب",
+    "ipa": "/ˈbaɪəs/",
+    "example": "We must avoid bias when reviewing applications."
+  },
+  {
+    "level": "B2",
+    "word": "capability",
+    "meaning": "توانایی، قابلیت",
+    "ipa": "/ˌkeɪpəˈbɪləti/",
+    "example": "The software has useful new capabilities."
+  },
+  {
+    "level": "B2",
+    "word": "coherent",
+    "meaning": "منسجم، منطقی",
+    "ipa": "/koʊˈhɪɹənt/",
+    "example": "Your explanation is clear and coherent."
+  },
+  {
+    "level": "B2",
+    "word": "comprehensive",
+    "meaning": "جامع",
+    "ipa": "/ˌkɑmpɹiˈhɛnsɪv/",
+    "example": "The report provides a comprehensive overview."
+  },
+  {
+    "level": "B2",
+    "word": "coordinate",
+    "meaning": "هماهنگ کردن",
+    "ipa": "/koʊˈɔɹdənət/",
+    "example": "I'll coordinate the meeting with both teams."
+  },
+  {
+    "level": "B2",
+    "word": "delegate",
+    "meaning": "واگذار کردن مسئولیت",
+    "ipa": "/ˈdɛləɡeɪt/",
+    "example": "Good managers know when to delegate tasks."
+  },
+  {
+    "level": "B2",
+    "word": "disrupt",
+    "meaning": "مختل کردن",
+    "ipa": "/dɪsˈɹʌpt/",
+    "example": "The power cut disrupted our work."
+  },
+  {
+    "level": "B2",
+    "word": "framework",
+    "meaning": "چارچوب",
+    "ipa": "/ˈfɹeɪmwɝk/",
+    "example": "We need a clear framework for making decisions."
+  },
+  {
+    "level": "B2",
+    "word": "identify",
+    "meaning": "شناسایی کردن",
+    "ipa": "/aɪˈdɛntəˌfaɪ/",
+    "example": "Can you identify the cause of the problem?"
+  },
+  {
+    "level": "C1",
+    "word": "articulate",
+    "meaning": "روشن و دقیق بیان کردن",
+    "ipa": "/ɑɹˈtɪkjəˌleɪt/",
+    "example": "She can articulate complex ideas clearly."
+  },
+  {
+    "level": "C1",
+    "word": "ambiguity",
+    "meaning": "ابهام، دوپهلویی",
+    "ipa": "/ˌæmbɪɡˈjuəti/",
+    "example": "The wording creates unnecessary ambiguity."
+  },
+  {
+    "level": "C1",
+    "word": "ambiguous",
+    "meaning": "مبهم، دوپهلو",
+    "ipa": "/æmˈbɪɡjuəs/",
+    "example": "His response was deliberately ambiguous."
+  },
+  {
+    "level": "C1",
+    "word": "allocate",
+    "meaning": "اختصاص دادن",
+    "ipa": "/ˈæləkeɪt/",
+    "example": "We need to allocate more time to testing."
+  },
+  {
+    "level": "C1",
+    "word": "advocate",
+    "meaning": "حمایت و طرفداری کردن",
+    "ipa": "/ˈædvəkeɪt/",
+    "example": "She advocates for more flexible working hours."
+  },
+  {
+    "level": "C1",
+    "word": "align",
+    "meaning": "همسو کردن، هماهنگ شدن",
+    "ipa": "/əˈlaɪn/",
+    "example": "Our priorities should align with our goals."
+  },
+  {
+    "level": "C1",
+    "word": "acknowledge",
+    "meaning": "اذعان کردن، به رسمیت شناختن",
+    "ipa": "/ækˈnɑlɪdʒ/",
+    "example": "He acknowledged that he had made a mistake."
+  },
+  {
+    "level": "C1",
+    "word": "accountability",
+    "meaning": "پاسخ‌گویی، مسئولیت‌پذیری",
+    "ipa": "/əˈkaʊntəˌbɪlɪti/",
+    "example": "Clear ownership improves accountability."
+  },
+  {
+    "level": "C1",
+    "word": "attainable",
+    "meaning": "دست‌یافتنی",
+    "ipa": "/əˈteɪnəbəl/",
+    "example": "Let's set ambitious but attainable targets."
+  },
+  {
+    "level": "C1",
+    "word": "autonomous",
+    "meaning": "خودمختار، مستقل در تصمیم‌گیری",
+    "ipa": "/ɔˈtɑnəməs/",
+    "example": "Employees work better when they feel autonomous."
+  },
+  {
+    "level": "C1",
+    "word": "bolster",
+    "meaning": "تقویت کردن",
+    "ipa": "/ˈboʊlstɚ/",
+    "example": "Positive feedback can bolster confidence."
+  },
+  {
+    "level": "C1",
+    "word": "catalyst",
+    "meaning": "عامل تسریع‌کنندهٔ تغییر",
+    "ipa": "/ˈkætələst/",
+    "example": "The new policy was a catalyst for change."
+  },
+  {
+    "level": "C1",
+    "word": "compelling",
+    "meaning": "قانع‌کننده، بسیار جذاب",
+    "ipa": "/kəmˈpɛlɪŋ/",
+    "example": "She made a compelling argument for the proposal."
+  },
+  {
+    "level": "C1",
+    "word": "concede",
+    "meaning": "پذیرفتن با اکراه، اقرار کردن",
+    "ipa": "/kənˈsid/",
+    "example": "He conceded that her idea was better."
+  },
+  {
+    "level": "C1",
+    "word": "consecutive",
+    "meaning": "پیاپی، متوالی",
+    "ipa": "/kənˈsɛkjətɪv/",
+    "example": "This is our third consecutive busy weekend."
+  },
+  {
+    "level": "C1",
+    "word": "consensus",
+    "meaning": "توافق عمومی",
+    "ipa": "/kənˈsɛnsəs/",
+    "example": "We reached a consensus after a long discussion."
+  },
+  {
+    "level": "C1",
+    "word": "contemplate",
+    "meaning": "عمیقاً فکر کردن، در نظر گرفتن",
+    "ipa": "/ˈkɑntəmpleɪt/",
+    "example": "I'm contemplating a career change."
+  },
+  {
+    "level": "C1",
+    "word": "contradictory",
+    "meaning": "متناقض",
+    "ipa": "/ˌkɑntɹəˈdɪktɚi/",
+    "example": "The two reports contain contradictory information."
+  },
+  {
+    "level": "C1",
+    "word": "controversial",
+    "meaning": "بحث‌برانگیز",
+    "ipa": "/ˌkɑntɹəˈvɝʃəl/",
+    "example": "The decision was highly controversial."
+  },
+  {
+    "level": "C1",
+    "word": "convey",
+    "meaning": "منتقل کردن، بیان کردن",
+    "ipa": "/kənˈveɪ/",
+    "example": "It's hard to convey emotion in a short text."
+  },
+  {
+    "level": "C1",
+    "word": "cultivate",
+    "meaning": "پرورش دادن، تقویت کردن",
+    "ipa": "/ˈkʌltəveɪt/",
+    "example": "Good leaders cultivate trust within their teams."
+  },
+  {
+    "level": "C1",
+    "word": "cumulative",
+    "meaning": "تجمعی، انباشته‌شونده",
+    "ipa": "/ˈkjumjələtɪv/",
+    "example": "Small savings can have a cumulative effect."
+  },
+  {
+    "level": "C1",
+    "word": "detrimental",
+    "meaning": "زیان‌آور",
+    "ipa": "/ˌdɛtɹəˈmɛntəl/",
+    "example": "Lack of sleep can be detrimental to your health."
+  },
+  {
+    "level": "C1",
+    "word": "differentiate",
+    "meaning": "متمایز کردن",
+    "ipa": "/ˌdɪfɚˈɛnʃiˌeɪt/",
+    "example": "Good service can differentiate your business."
+  },
+  {
+    "level": "C1",
+    "word": "dilemma",
+    "meaning": "دوراهی دشوار",
+    "ipa": "/dɪˈlɛmə/",
+    "example": "I'm facing a dilemma about the job offer."
+  },
+  {
+    "level": "C1",
+    "word": "discretion",
+    "meaning": "صلاحدید، اختیار تصمیم‌گیری",
+    "ipa": "/dɪsˈkɹɛʃən/",
+    "example": "You can work from home at your manager's discretion."
+  },
+  {
+    "level": "C1",
+    "word": "disseminate",
+    "meaning": "منتشر کردن، اشاعه دادن",
+    "ipa": "/dɪˈsɛməˌneɪt/",
+    "example": "We need to disseminate the results widely."
+  },
+  {
+    "level": "C1",
+    "word": "elaborate",
+    "meaning": "به‌تفصیل توضیح دادن",
+    "ipa": "/ɪˈlæbəɹeɪt/",
+    "example": "Could you elaborate on your suggestion?"
+  },
+  {
+    "level": "C1",
+    "word": "empirical",
+    "meaning": "مبتنی بر مشاهده و داده",
+    "ipa": "/ˌɛmˈpɪɹɪkəl/",
+    "example": "We need empirical evidence before changing the policy."
+  },
+  {
+    "level": "C1",
+    "word": "endorse",
+    "meaning": "تأیید و حمایت رسمی کردن",
+    "ipa": "/ɛnˈdɔɹs/",
+    "example": "Several experts endorsed the new guidelines."
+  },
+  {
+    "level": "C1",
+    "word": "exacerbate",
+    "meaning": "تشدید کردن، بدتر کردن",
+    "ipa": "/ɪɡˈzæsɚˌbeɪt/",
+    "example": "Ignoring the issue may exacerbate the problem."
+  },
+  {
+    "level": "C1",
+    "word": "feasible",
+    "meaning": "عملی، امکان‌پذیر",
+    "ipa": "/ˈfizəbəl/",
+    "example": "Is it feasible to finish the work by Monday?"
+  },
+  {
+    "level": "C1",
+    "word": "fluctuate",
+    "meaning": "نوسان داشتن",
+    "ipa": "/ˈflʌktʃəweɪt/",
+    "example": "Energy prices tend to fluctuate."
+  },
+  {
+    "level": "C1",
+    "word": "foster",
+    "meaning": "پرورش دادن، تقویت کردن",
+    "ipa": "/ˈfɑstɚ/",
+    "example": "Open communication fosters trust."
+  },
+  {
+    "level": "C1",
+    "word": "fundamental",
+    "meaning": "اساسی، بنیادی",
+    "ipa": "/ˌfʌndəˈmɛntəl/",
+    "example": "Sleep is fundamental to good health."
+  },
+  {
+    "level": "C1",
+    "word": "hinder",
+    "meaning": "مانع شدن، دشوار کردن",
+    "ipa": "/ˈhɪndɚ/",
+    "example": "Poor planning can hinder progress."
+  },
+  {
+    "level": "C1",
+    "word": "hypothesis",
+    "meaning": "فرضیه",
+    "ipa": "/haɪˈpɑθəsəs/",
+    "example": "The research team tested its initial hypothesis."
+  },
+  {
+    "level": "C1",
+    "word": "inherent",
+    "meaning": "ذاتی، جدایی‌ناپذیر",
+    "ipa": "/ɪnˈhɪɹənt/",
+    "example": "Every investment involves inherent risks."
+  },
+  {
+    "level": "C1",
+    "word": "intricate",
+    "meaning": "پیچیده و پرجزئیات",
+    "ipa": "/ˈɪntɹəkət/",
+    "example": "The watch has an intricate design."
+  },
+  {
+    "level": "C1",
+    "word": "intuitive",
+    "meaning": "شهودی، قابل‌فهم بدون آموزش زیاد",
+    "ipa": "/ˌɪnˈtuətɪv/",
+    "example": "The app has a simple, intuitive interface."
+  },
+  {
+    "level": "C1",
+    "word": "leverage",
+    "meaning": "به‌کار گرفتن به نفع خود",
+    "ipa": "/ˈlɛvɚɪdʒ/",
+    "example": "We can leverage existing tools to save time."
+  },
+  {
+    "level": "C1",
+    "word": "meticulous",
+    "meaning": "بسیار دقیق و جزئی‌نگر",
+    "ipa": "/məˈtɪkjələs/",
+    "example": "She's meticulous about checking the details."
+  },
+  {
+    "level": "C1",
+    "word": "mitigate",
+    "meaning": "کاهش دادن شدت یا اثر",
+    "ipa": "/ˈmɪtəɡeɪt/",
+    "example": "Extra training can mitigate the risks."
+  },
+  {
+    "level": "C1",
+    "word": "nuanced",
+    "meaning": "دارای ظرافت و تفاوت‌های دقیق",
+    "ipa": "/ˈnuɑnst/",
+    "example": "We need a more nuanced discussion."
+  },
+  {
+    "level": "C1",
+    "word": "obsolete",
+    "meaning": "منسوخ، از رده خارج",
+    "ipa": "/ˈɑbsəlit/",
+    "example": "Some older devices are now obsolete."
+  },
+  {
+    "level": "C1",
+    "word": "ongoing",
+    "meaning": "در حال انجام، مداوم",
+    "ipa": "/ˈɑnɡoʊɪŋ/",
+    "example": "The investigation is still ongoing."
+  },
+  {
+    "level": "C1",
+    "word": "paramount",
+    "meaning": "بسیار مهم، در اولویت",
+    "ipa": "/ˈpɛɹəmaʊnt/",
+    "example": "Customer safety is paramount."
+  },
+  {
+    "level": "C1",
+    "word": "pervasive",
+    "meaning": "فراگیر، گسترده",
+    "ipa": "/pɚˈveɪsɪv/",
+    "example": "Smartphones have become pervasive in daily life."
+  },
+  {
+    "level": "C1",
+    "word": "plausible",
+    "meaning": "باورپذیر، محتمل",
+    "ipa": "/ˈplɔzəbəl/",
+    "example": "That sounds like a plausible explanation."
+  },
+  {
+    "level": "C1",
+    "word": "preliminary",
+    "meaning": "مقدماتی، اولیه",
+    "ipa": "/pɹɪˈlɪməˌnɛɹi/",
+    "example": "The preliminary results look promising."
+  },
+  {
+    "level": "C1",
+    "word": "profound",
+    "meaning": "عمیق، چشمگیر",
+    "ipa": "/pɹoʊˈfaʊnd/",
+    "example": "The experience had a profound effect on her."
+  },
+  {
+    "level": "C1",
+    "word": "rationale",
+    "meaning": "منطق و دلیل پشت تصمیم",
+    "ipa": "/ɹæʃəˈnæl/",
+    "example": "What's the rationale behind this change?"
+  },
+  {
+    "level": "C1",
+    "word": "resilient",
+    "meaning": "تاب‌آور، مقاوم",
+    "ipa": "/ɹɪˈzɪljənt/",
+    "example": "Our team stayed resilient during a difficult year."
+  },
+  {
+    "level": "C1",
+    "word": "rigorous",
+    "meaning": "دقیق و سخت‌گیرانه",
+    "ipa": "/ˈɹɪɡɚəs/",
+    "example": "The product went through rigorous testing."
+  },
+  {
+    "level": "C1",
+    "word": "scrutiny",
+    "meaning": "بررسی موشکافانه",
+    "ipa": "/ˈskɹutəni/",
+    "example": "The proposal is under close scrutiny."
+  },
+  {
+    "level": "C1",
+    "word": "skeptical",
+    "meaning": "شکاک، با تردید",
+    "ipa": "/ˈskɛptəkəl/",
+    "example": "I'm skeptical of claims without evidence."
+  },
+  {
+    "level": "C1",
+    "word": "sophisticated",
+    "meaning": "پیشرفته، پیچیده",
+    "ipa": "/səˈfɪstəˌkeɪtɪd/",
+    "example": "The company uses sophisticated software."
+  },
+  {
+    "level": "C1",
+    "word": "speculation",
+    "meaning": "حدس و گمان",
+    "ipa": "/ˌspɛkjəˈleɪʃən/",
+    "example": "There's a lot of speculation about the merger."
+  },
+  {
+    "level": "C1",
+    "word": "strategic",
+    "meaning": "راهبردی، حساب‌شده",
+    "ipa": "/stɹəˈtidʒɪk/",
+    "example": "We need a more strategic approach."
+  },
+  {
+    "level": "C1",
+    "word": "streamline",
+    "meaning": "ساده و کارآمد کردن",
+    "ipa": "/ˈstɹimlaɪn/",
+    "example": "We're trying to streamline the approval process."
+  },
+  {
+    "level": "C1",
+    "word": "substantial",
+    "meaning": "قابل‌توجه، چشمگیر",
+    "ipa": "/səbˈstænʃəl/",
+    "example": "The project requires a substantial investment."
+  },
+  {
+    "level": "C1",
+    "word": "subtle",
+    "meaning": "ظریف، نامحسوس",
+    "ipa": "/ˈsʌtəl/",
+    "example": "There's a subtle difference between the two colors."
+  },
+  {
+    "level": "C1",
+    "word": "tentative",
+    "meaning": "موقت، غیرقطعی",
+    "ipa": "/ˈtɛntətɪv/",
+    "example": "We made tentative plans for Saturday."
+  },
+  {
+    "level": "C1",
+    "word": "transparent",
+    "meaning": "شفاف",
+    "ipa": "/tɹænˈspɛɹənt/",
+    "example": "The company should be transparent about its fees."
+  },
+  {
+    "level": "C1",
+    "word": "undermine",
+    "meaning": "تضعیف کردن، زیر سؤال بردن",
+    "ipa": "/ˈʌndɚmaɪn/",
+    "example": "Constant criticism can undermine confidence."
+  },
+  {
+    "level": "C1",
+    "word": "unprecedented",
+    "meaning": "بی‌سابقه",
+    "ipa": "/ənˈpɹɛsɪˌdɛntɪd/",
+    "example": "Demand reached an unprecedented level."
+  },
+  {
+    "level": "C1",
+    "word": "viable",
+    "meaning": "قابل‌اجرا، عملی",
+    "ipa": "/ˈvaɪəbəl/",
+    "example": "We need a viable long-term solution."
+  },
+  {
+    "level": "C1",
+    "word": "volatile",
+    "meaning": "بی‌ثبات، پرنوسان",
+    "ipa": "/ˈvɑlətəl/",
+    "example": "Fuel prices remain volatile."
+  },
+  {
+    "level": "C1",
+    "word": "vulnerability",
+    "meaning": "آسیب‌پذیری",
+    "ipa": "/ˌvʌlnɚəˈbɪlɪti/",
+    "example": "Sharing passwords creates a security vulnerability."
+  },
+  {
+    "level": "C1",
+    "word": "withstand",
+    "meaning": "تحمل کردن، تاب آوردن",
+    "ipa": "/wɪθˈstænd/",
+    "example": "This material can withstand high temperatures."
+  },
+  {
+    "level": "C1",
+    "word": "conspicuous",
+    "meaning": "کاملاً مشهود، جلب‌توجه‌کننده",
+    "ipa": "/kənˈspɪkjuəs/",
+    "example": "There was a conspicuous lack of communication."
+  },
+  {
+    "level": "C1",
+    "word": "consolidate",
+    "meaning": "یکپارچه کردن، تحکیم کردن",
+    "ipa": "/kənˈsɑlɪˌdeɪt/",
+    "example": "Let's consolidate the reports into one file."
+  },
+  {
+    "level": "C1",
+    "word": "credible",
+    "meaning": "معتبر، باورپذیر",
+    "ipa": "/ˈkɹɛdəbəl/",
+    "example": "We need a credible source for this claim."
+  },
+  {
+    "level": "C1",
+    "word": "discern",
+    "meaning": "تشخیص دادن، تمیز دادن",
+    "ipa": "/dɪˈsɝn/",
+    "example": "It was difficult to discern the difference."
+  },
+  {
+    "level": "C1",
+    "word": "distort",
+    "meaning": "تحریف کردن، کج‌ومعوج کردن",
+    "ipa": "/dɪˈstɔɹt/",
+    "example": "The headline distorted what she had said."
+  },
+  {
+    "level": "C1",
+    "word": "enforce",
+    "meaning": "اجرا و اعمال کردن قانون",
+    "ipa": "/ɛnˈfɔɹs/",
+    "example": "The building enforces strict safety rules."
+  },
+  {
+    "level": "C1",
+    "word": "entail",
+    "meaning": "مستلزم بودن",
+    "ipa": "/ɛnˈteɪl/",
+    "example": "This position entails frequent travel."
+  },
+  {
+    "level": "C1",
+    "word": "ethical",
+    "meaning": "اخلاقی",
+    "ipa": "/ˈɛθɪkəl/",
+    "example": "We need to consider the ethical implications."
+  },
+  {
+    "level": "C1",
+    "word": "explicit",
+    "meaning": "صریح، روشن و بدون ابهام",
+    "ipa": "/ɪksˈplɪsət/",
+    "example": "The instructions should be explicit."
+  },
+  {
+    "level": "C1",
+    "word": "facilitate",
+    "meaning": "تسهیل کردن",
+    "ipa": "/fəˈsɪləˌteɪt/",
+    "example": "The new system will facilitate remote collaboration."
+  },
+  {
+    "level": "C1",
+    "word": "formulate",
+    "meaning": "تدوین کردن، صورت‌بندی کردن",
+    "ipa": "/ˈfɔɹmjəleɪt/",
+    "example": "We need to formulate a realistic plan."
+  },
+  {
+    "level": "C1",
+    "word": "infer",
+    "meaning": "استنباط کردن",
+    "ipa": "/ɪnˈfɝ/",
+    "example": "What can we infer from these results?"
+  },
+  {
+    "level": "C1",
+    "word": "innovation",
+    "meaning": "نوآوری",
+    "ipa": "/ˌɪnəˈveɪʃən/",
+    "example": "Innovation often begins with a simple question."
+  },
+  {
+    "level": "C1",
+    "word": "integral",
+    "meaning": "جدایی‌ناپذیر، ضروری",
+    "ipa": "/ˈɪntəɡɹəl/",
+    "example": "Feedback is integral to learning."
+  },
+  {
+    "level": "C1",
+    "word": "intrinsic",
+    "meaning": "ذاتی، درونی",
+    "ipa": "/ɪnˈtɹɪnsɪk/",
+    "example": "She has an intrinsic interest in languages."
+  },
+  {
+    "level": "C1",
+    "word": "marginal",
+    "meaning": "ناچیز، حاشیه‌ای",
+    "ipa": "/ˈmɑɹdʒənəl/",
+    "example": "The update made only a marginal difference."
+  },
+  {
+    "level": "C1",
+    "word": "moderate",
+    "meaning": "متوسط، تعدیل کردن",
+    "ipa": "/ˈmɑdəɹət/",
+    "example": "Try to keep your caffeine intake moderate."
+  },
+  {
+    "level": "C1",
+    "word": "persist",
+    "meaning": "ادامه یافتن، پافشاری کردن",
+    "ipa": "/pɚˈsɪst/",
+    "example": "If the symptoms persist, contact your doctor."
+  },
+  {
+    "level": "C1",
+    "word": "pragmatic",
+    "meaning": "عمل‌گرایانه",
+    "ipa": "/pɹæɡˈmætɪk/",
+    "example": "We need a pragmatic solution we can use now."
+  },
+  {
+    "level": "C1",
+    "word": "predominant",
+    "meaning": "غالب، اصلی",
+    "ipa": "/pɹɪˈdɑmənənt/",
+    "example": "Online payments are the predominant method here."
+  },
+  {
+    "level": "C1",
+    "word": "proficient",
+    "meaning": "ماهر، مسلط",
+    "ipa": "/pɹɑˈfɪʃənt/",
+    "example": "She's proficient in three languages."
+  },
+  {
+    "level": "C1",
+    "word": "proportionate",
+    "meaning": "متناسب",
+    "ipa": "/pɹəˈpɔɹʃənət/",
+    "example": "The response should be proportionate to the problem."
+  },
+  {
+    "level": "C1",
+    "word": "rectify",
+    "meaning": "اصلاح کردن، برطرف کردن",
+    "ipa": "/ˈɹɛktəfaɪ/",
+    "example": "We need to rectify the billing error."
+  },
+  {
+    "level": "C1",
+    "word": "reinforce",
+    "meaning": "تقویت کردن",
+    "ipa": "/ɹiɪnˈfɔɹs/",
+    "example": "Regular practice reinforces what you've learned."
+  },
+  {
+    "level": "C1",
+    "word": "reluctant",
+    "meaning": "بی‌میل، مردد",
+    "ipa": "/ɹɪˈlʌktənt/",
+    "example": "He was reluctant to accept the offer."
+  },
+  {
+    "level": "C1",
+    "word": "salient",
+    "meaning": "برجسته، مهم و مرتبط",
+    "ipa": "/ˈseɪliənt/",
+    "example": "Let me summarize the salient points."
+  },
+  {
+    "level": "C1",
+    "word": "tangible",
+    "meaning": "ملموس، قابل‌اندازه‌گیری",
+    "ipa": "/ˈtændʒəbəl/",
+    "example": "We finally saw tangible results."
+  },
+  {
+    "level": "C1",
+    "word": "threshold",
+    "meaning": "آستانه، حد",
+    "ipa": "/ˈθɹɛʃoʊld/",
+    "example": "The noise level crossed the acceptable threshold."
+  },
+  {
+    "level": "C1",
+    "word": "validate",
+    "meaning": "اعتبارسنجی کردن، تأیید کردن",
+    "ipa": "/ˈvælədeɪt/",
+    "example": "Let's validate the idea with real customers."
+  },
+  {
+    "level": "C1",
+    "word": "warrant",
+    "meaning": "توجیه کردن، ایجاب کردن",
+    "ipa": "/ˈwɔɹənt/",
+    "example": "The situation warrants further investigation."
+  },
+  {
+    "level": "C1",
+    "word": "persevere",
+    "meaning": "پشتکار داشتن، با وجود سختی ادامه دادن",
+    "ipa": "/ˌpɝsəˈvɪɹ/",
+    "example": "She persevered despite the difficulties."
+  },
+  {
+    "level": "C2",
+    "word": "acquiesce",
+    "meaning": "با اکراه پذیرفتن، تن دادن",
+    "ipa": "/ækwiˈɛs/",
+    "example": "She eventually acquiesced to their request."
+  },
+  {
+    "level": "C2",
+    "word": "adamant",
+    "meaning": "قاطع و سرسخت در نظر",
+    "ipa": "/ˈædəmənt/",
+    "example": "He's adamant that the decision was right."
+  },
+  {
+    "level": "C2",
+    "word": "ambivalent",
+    "meaning": "دارای احساسات متضاد، دودل",
+    "ipa": "/æmˈbɪvələnt/",
+    "example": "I feel ambivalent about moving abroad."
+  },
+  {
+    "level": "C2",
+    "word": "anachronistic",
+    "meaning": "متعلق به زمان دیگر، ازمدافتاده",
+    "ipa": "/əˌnækɹəˈnɪstɪk/",
+    "example": "The office's paper-only system feels anachronistic."
+  },
+  {
+    "level": "C2",
+    "word": "anecdotal",
+    "meaning": "مبتنی بر حکایت یا تجربهٔ شخصی",
+    "ipa": "/ˌænəkˈdoʊtəl/",
+    "example": "That's anecdotal evidence, not a reliable study."
+  },
+  {
+    "level": "C2",
+    "word": "arbitrary",
+    "meaning": "دلبخواهی، بدون معیار منطقی",
+    "ipa": "/ˈɑɹbəˌtɹɛɹi/",
+    "example": "The deadline seems completely arbitrary."
+  },
+  {
+    "level": "C2",
+    "word": "astute",
+    "meaning": "تیزبین، زیرک",
+    "ipa": "/əˈstut/",
+    "example": "She made an astute observation about the market."
+  },
+  {
+    "level": "C2",
+    "word": "audacious",
+    "meaning": "جسورانه، بی‌پروا",
+    "ipa": "/ɑˈdeɪʃəs/",
+    "example": "It was an audacious plan, but it worked."
+  },
+  {
+    "level": "C2",
+    "word": "bewildered",
+    "meaning": "گیج و مبهوت",
+    "ipa": "/bɪˈwɪldɚd/",
+    "example": "I was bewildered by the new instructions."
+  },
+  {
+    "level": "C2",
+    "word": "candid",
+    "meaning": "رک و صادق",
+    "ipa": "/ˈkændəd/",
+    "example": "Can I give you some candid feedback?"
+  },
+  {
+    "level": "C2",
+    "word": "capricious",
+    "meaning": "دمدمی، غیرقابل‌پیش‌بینی",
+    "ipa": "/kəˈpɹɪʃəs/",
+    "example": "His capricious decisions frustrate the team."
+  },
+  {
+    "level": "C2",
+    "word": "charismatic",
+    "meaning": "کاریزماتیک، جذاب و اثرگذار",
+    "ipa": "/kɛɹɪzˈmætɪk/",
+    "example": "She's a charismatic and persuasive speaker."
+  },
+  {
+    "level": "C2",
+    "word": "complacent",
+    "meaning": "ازخودراضی و بی‌خیال خطر",
+    "ipa": "/kəmˈpleɪsənt/",
+    "example": "We can't become complacent about security."
+  },
+  {
+    "level": "C2",
+    "word": "condescending",
+    "meaning": "تحقیرآمیز، از موضع بالا",
+    "ipa": "/ˌkɑndɪˈsɛndɪŋ/",
+    "example": "His condescending tone annoyed everyone."
+  },
+  {
+    "level": "C2",
+    "word": "conundrum",
+    "meaning": "معمای دشوار، مسئلهٔ پیچیده",
+    "ipa": "/kəˈnʌndɹəm/",
+    "example": "We're facing a conundrum with no easy answer."
+  },
+  {
+    "level": "C2",
+    "word": "convoluted",
+    "meaning": "بیش‌ازحد پیچیده",
+    "ipa": "/ˈkɑnvəˌlutəd/",
+    "example": "The application process is needlessly convoluted."
+  },
+  {
+    "level": "C2",
+    "word": "cryptic",
+    "meaning": "رمزآلود، مبهم",
+    "ipa": "/ˈkɹɪptɪk/",
+    "example": "She sent me a cryptic message."
+  },
+  {
+    "level": "C2",
+    "word": "cynical",
+    "meaning": "بدبین به انگیزه‌های دیگران",
+    "ipa": "/ˈsɪnɪkəl/",
+    "example": "He's cynical about politicians' promises."
+  },
+  {
+    "level": "C2",
+    "word": "daunting",
+    "meaning": "دلهره‌آور، ترسناک به‌دلیل دشواری",
+    "ipa": "/ˈdɔntɪŋ/",
+    "example": "Starting a business can feel daunting."
+  },
+  {
+    "level": "C2",
+    "word": "deference",
+    "meaning": "احترام همراه با تمکین",
+    "ipa": "/ˈdɛfɚəns/",
+    "example": "Out of deference to her experience, we listened first."
+  },
+  {
+    "level": "C2",
+    "word": "discerning",
+    "meaning": "خوش‌تشخیص، دقیق در انتخاب",
+    "ipa": "/dɪˈsɝnɪŋ/",
+    "example": "Discerning customers notice small differences."
+  },
+  {
+    "level": "C2",
+    "word": "disillusioned",
+    "meaning": "سرخورده و ناامید",
+    "ipa": "/ˌdɪsɪˈluʒənd/",
+    "example": "He became disillusioned with his job."
+  },
+  {
+    "level": "C2",
+    "word": "disparage",
+    "meaning": "تحقیر کردن، بد گفتن",
+    "ipa": "/dɪˈspɛɹɪdʒ/",
+    "example": "There's no need to disparage other people's work."
+  },
+  {
+    "level": "C2",
+    "word": "dubious",
+    "meaning": "مشکوک، قابل‌تردید",
+    "ipa": "/ˈdubiəs/",
+    "example": "I'm dubious about the promised results."
+  },
+  {
+    "level": "C2",
+    "word": "eloquent",
+    "meaning": "شیوا، خوش‌بیان",
+    "ipa": "/ˈɛləkwənt/",
+    "example": "She gave an eloquent speech at the event."
+  },
+  {
+    "level": "C2",
+    "word": "enigmatic",
+    "meaning": "معماگونه، رازآلود",
+    "ipa": "/ˌɛnɪɡˈmætɪk/",
+    "example": "His enigmatic reply left us confused."
+  },
+  {
+    "level": "C2",
+    "word": "entrenched",
+    "meaning": "ریشه‌دار و سخت‌تغییر",
+    "ipa": "/ɛnˈtɹɛntʃt/",
+    "example": "Some workplace habits are deeply entrenched."
+  },
+  {
+    "level": "C2",
+    "word": "equivocal",
+    "meaning": "مبهم و دوپهلو، غیرقاطع",
+    "ipa": "/ɪˈkwɪvəkəl/",
+    "example": "The report's conclusion was equivocal."
+  },
+  {
+    "level": "C2",
+    "word": "erratic",
+    "meaning": "نامنظم، غیرقابل‌پیش‌بینی",
+    "ipa": "/ɪˈɹætɪk/",
+    "example": "The internet connection has been erratic all day."
+  },
+  {
+    "level": "C2",
+    "word": "exasperated",
+    "meaning": "به‌شدت کلافه",
+    "ipa": "/ɪɡˈzæspɚˌeɪtɪd/",
+    "example": "I was exasperated by the repeated delays."
+  },
+  {
+    "level": "C2",
+    "word": "facetious",
+    "meaning": "شوخی‌گونه در موقعیت جدی",
+    "ipa": "/fəˈsiʃəs/",
+    "example": "I was being facetious; I didn't mean it literally."
+  },
+  {
+    "level": "C2",
+    "word": "fallacy",
+    "meaning": "باور یا استدلال غلط",
+    "ipa": "/ˈfæləsi/",
+    "example": "It's a fallacy that expensive always means better."
+  },
+  {
+    "level": "C2",
+    "word": "fastidious",
+    "meaning": "سخت‌پسند، بسیار وسواسی در جزئیات",
+    "ipa": "/fæˈstɪdiəs/",
+    "example": "She's fastidious about the quality of her work."
+  },
+  {
+    "level": "C2",
+    "word": "flippant",
+    "meaning": "سبک‌سرانه، بی‌ملاحظه",
+    "ipa": "/ˈflɪpənt/",
+    "example": "His flippant response upset the customer."
+  },
+  {
+    "level": "C2",
+    "word": "fortuitous",
+    "meaning": "اتفاقی و خوشایند",
+    "ipa": "/fɔɹˈtuɪtəs/",
+    "example": "Our fortuitous meeting led to a partnership."
+  },
+  {
+    "level": "C2",
+    "word": "futile",
+    "meaning": "بی‌فایده، بی‌نتیجه",
+    "ipa": "/ˈfjutəl/",
+    "example": "Arguing about it now would be futile."
+  },
+  {
+    "level": "C2",
+    "word": "galvanize",
+    "meaning": "به حرکت و اقدام واداشتن",
+    "ipa": "/ˈɡælvənaɪz/",
+    "example": "The news galvanized the community into action."
+  },
+  {
+    "level": "C2",
+    "word": "grueling",
+    "meaning": "بسیار طاقت‌فرسا",
+    "ipa": "/ˈɡɹuɪlɪŋ/",
+    "example": "It was a grueling twelve-hour journey."
+  },
+  {
+    "level": "C2",
+    "word": "idiosyncratic",
+    "meaning": "دارای ویژگی‌های شخصی و خاص",
+    "ipa": "/ˌɪdioʊˌsɪnˈkɹætɪk/",
+    "example": "He has an idiosyncratic way of organizing files."
+  },
+  {
+    "level": "C2",
+    "word": "impartial",
+    "meaning": "بی‌طرف",
+    "ipa": "/ɪmˈpɑɹʃəl/",
+    "example": "We need an impartial person to review the complaint."
+  },
+  {
+    "level": "C2",
+    "word": "impeccable",
+    "meaning": "بی‌عیب‌ونقص",
+    "ipa": "/ˌɪmˈpɛkəbəl/",
+    "example": "Her attention to detail is impeccable."
+  },
+  {
+    "level": "C2",
+    "word": "implicit",
+    "meaning": "ضمنی، ناگفته",
+    "ipa": "/ɪmˈplɪsət/",
+    "example": "There was an implicit agreement to keep it private."
+  },
+  {
+    "level": "C2",
+    "word": "inadvertent",
+    "meaning": "سهوی، غیرعمدی",
+    "ipa": "/ˌɪnədˈvɝtənt/",
+    "example": "The email contained an inadvertent mistake."
+  },
+  {
+    "level": "C2",
+    "word": "inconspicuous",
+    "meaning": "نامحسوس، جلب‌توجه‌نکننده",
+    "ipa": "/ˌɪŋˈkɑnspɪkwəs/",
+    "example": "Try to keep the camera inconspicuous."
+  },
+  {
+    "level": "C2",
+    "word": "incongruous",
+    "meaning": "ناهمخوان، بی‌تناسب",
+    "ipa": "/ˌɪŋˈkɔŋɹuəs/",
+    "example": "His casual clothes looked incongruous at the ceremony."
+  },
+  {
+    "level": "C2",
+    "word": "indignant",
+    "meaning": "خشمگین از بی‌عدالتی",
+    "ipa": "/ɪnˈdɪɡnənt/",
+    "example": "She was indignant about the unfair treatment."
+  },
+  {
+    "level": "C2",
+    "word": "indispensable",
+    "meaning": "ضروری و جایگزین‌ناپذیر",
+    "ipa": "/ˌɪndɪˈspɛnsəbəl/",
+    "example": "Reliable internet is indispensable for my job."
+  },
+  {
+    "level": "C2",
+    "word": "inevitable",
+    "meaning": "اجتناب‌ناپذیر",
+    "ipa": "/ˌɪˈnɛvətəbəl/",
+    "example": "Some delays are inevitable in a large project."
+  },
+  {
+    "level": "C2",
+    "word": "infallible",
+    "meaning": "خطاناپذیر",
+    "ipa": "/ˌɪnˈfæləbəl/",
+    "example": "No method is completely infallible."
+  },
+  {
+    "level": "C2",
+    "word": "innocuous",
+    "meaning": "بی‌ضرر",
+    "ipa": "/ˌɪˈnɑkjuəs/",
+    "example": "The comment sounded innocuous but caused an argument."
+  },
+  {
+    "level": "C2",
+    "word": "insidious",
+    "meaning": "موذیانه و تدریجیِ زیان‌بار",
+    "ipa": "/ˌɪnˈsɪˌdiəs/",
+    "example": "The change had an insidious effect on morale."
+  },
+  {
+    "level": "C2",
+    "word": "introspective",
+    "meaning": "درون‌نگر، اهل خودکاوی",
+    "ipa": "/ˌɪntɹəˈspɛktɪv/",
+    "example": "I've been feeling introspective lately."
+  },
+  {
+    "level": "C2",
+    "word": "irrefutable",
+    "meaning": "انکارناپذیر، ردنشدنی",
+    "ipa": "/ˌɪɹəfˈjutəbəl/",
+    "example": "The video provided irrefutable evidence."
+  },
+  {
+    "level": "C2",
+    "word": "jaded",
+    "meaning": "دل‌زده، بی‌اشتیاق",
+    "ipa": "/ˈdʒeɪdəd/",
+    "example": "After years of travel, he felt jaded."
+  },
+  {
+    "level": "C2",
+    "word": "judicious",
+    "meaning": "سنجیده، خردمندانه",
+    "ipa": "/dʒuˈdɪʃəs/",
+    "example": "A judicious use of time can reduce stress."
+  },
+  {
+    "level": "C2",
+    "word": "lackluster",
+    "meaning": "بی‌رمق، کم‌فروغ",
+    "ipa": "/ˈlæklʌstɚ/",
+    "example": "The presentation felt lackluster despite the good data."
+  },
+  {
+    "level": "C2",
+    "word": "lament",
+    "meaning": "افسوس خوردن، ابراز تأسف کردن",
+    "ipa": "/ləˈmɛnt/",
+    "example": "She lamented the loss of the neighborhood bookstore."
+  },
+  {
+    "level": "C2",
+    "word": "lucid",
+    "meaning": "روشن و قابل‌فهم",
+    "ipa": "/ˈlusəd/",
+    "example": "He gave a lucid explanation of the problem."
+  },
+  {
+    "level": "C2",
+    "word": "magnanimous",
+    "meaning": "بزرگوار، بخشنده در پیروزی یا اختلاف",
+    "ipa": "/mæɡˈnænəməs/",
+    "example": "She was magnanimous in victory."
+  },
+  {
+    "level": "C2",
+    "word": "misgiving",
+    "meaning": "دودلی، نگرانی دربارهٔ تصمیم",
+    "ipa": "/mɪsˈɡɪvɪŋ/",
+    "example": "I have some misgivings about the proposal."
+  },
+  {
+    "level": "C2",
+    "word": "mundane",
+    "meaning": "روزمره و کسالت‌آور",
+    "ipa": "/mənˈdeɪn/",
+    "example": "Automation can handle mundane tasks."
+  },
+  {
+    "level": "C2",
+    "word": "negligible",
+    "meaning": "ناچیز، قابل‌چشم‌پوشی",
+    "ipa": "/ˈnɛɡlədʒəbəl/",
+    "example": "The difference in cost is negligible."
+  },
+  {
+    "level": "C2",
+    "word": "nonchalant",
+    "meaning": "خونسرد و بی‌خیال",
+    "ipa": "/nɑnʃəˈlɑnt/",
+    "example": "He sounded nonchalant despite the deadline."
+  },
+  {
+    "level": "C2",
+    "word": "notorious",
+    "meaning": "بدنام، مشهور به بدی",
+    "ipa": "/noʊˈtɔɹiəs/",
+    "example": "The road is notorious for heavy traffic."
+  },
+  {
+    "level": "C2",
+    "word": "obscure",
+    "meaning": "مبهم، ناشناخته",
+    "ipa": "/əbskˈjʊɹ/",
+    "example": "The instructions contain several obscure references."
+  },
+  {
+    "level": "C2",
+    "word": "paradox",
+    "meaning": "تناقض‌نما",
+    "ipa": "/ˈpɛɹədɑks/",
+    "example": "It's a paradox that more choices can make decisions harder."
+  },
+  {
+    "level": "C2",
+    "word": "perplexed",
+    "meaning": "متحیر، سردرگم",
+    "ipa": "/pɚˈplɛkst/",
+    "example": "I'm perplexed by these conflicting figures."
+  },
+  {
+    "level": "C2",
+    "word": "poignant",
+    "meaning": "تأثربرانگیز، عمیقاً احساسی",
+    "ipa": "/ˈpɔɪnjənt/",
+    "example": "Her farewell message was surprisingly poignant."
+  },
+  {
+    "level": "C2",
+    "word": "polarizing",
+    "meaning": "تفرقه‌انگیز، دوقطبی‌کننده",
+    "ipa": "/ˈpoʊlɚˌaɪzɪŋ/",
+    "example": "The policy has become a polarizing issue."
+  },
+  {
+    "level": "C2",
+    "word": "preempt",
+    "meaning": "پیش‌دستی کردن، پیشاپیش جلوگیری کردن",
+    "ipa": "/ˈpɹiɛmpt/",
+    "example": "We should preempt confusion with a clear announcement."
+  },
+  {
+    "level": "C2",
+    "word": "predicament",
+    "meaning": "وضعیت دشوار، مخمصه",
+    "ipa": "/pɹɪˈdɪkəmənt/",
+    "example": "I'm in a difficult predicament at work."
+  },
+  {
+    "level": "C2",
+    "word": "pretentious",
+    "meaning": "متظاهر، پرادعا",
+    "ipa": "/pɹiˈtɛnʃəs/",
+    "example": "The restaurant felt rather pretentious."
+  },
+  {
+    "level": "C2",
+    "word": "provocative",
+    "meaning": "بحث‌برانگیز، تحریک‌آمیز",
+    "ipa": "/pɹoʊˈvɑkətɪv/",
+    "example": "She raised a provocative question in the meeting."
+  },
+  {
+    "level": "C2",
+    "word": "quintessential",
+    "meaning": "نمونهٔ تمام‌عیار و شاخص",
+    "ipa": "/ˌkwɪntɪˈsɛnʃəl/",
+    "example": "This is the quintessential neighborhood café."
+  },
+  {
+    "level": "C2",
+    "word": "reconcile",
+    "meaning": "آشتی دادن، سازگار کردن",
+    "ipa": "/ˈɹɛkənsaɪl/",
+    "example": "We need to reconcile the figures in both reports."
+  },
+  {
+    "level": "C2",
+    "word": "redundant",
+    "meaning": "اضافی و غیرضروری",
+    "ipa": "/ɹɪˈdʌndənt/",
+    "example": "This step is redundant and can be removed."
+  },
+  {
+    "level": "C2",
+    "word": "remorse",
+    "meaning": "پشیمانی عمیق",
+    "ipa": "/ɹɪˈmɔɹs/",
+    "example": "He expressed genuine remorse for his behavior."
+  },
+  {
+    "level": "C2",
+    "word": "repercussion",
+    "meaning": "پیامد نامطلوب",
+    "ipa": "/ˌɹipɚˈkʌʃən/",
+    "example": "The decision could have serious repercussions."
+  },
+  {
+    "level": "C2",
+    "word": "resolute",
+    "meaning": "مصمم، استوار",
+    "ipa": "/ˈɹɛzəlut/",
+    "example": "She remained resolute despite the criticism."
+  },
+  {
+    "level": "C2",
+    "word": "rhetoric",
+    "meaning": "سخنوری، حرف‌های متقاعدکننده یا شعاری",
+    "ipa": "/ˈɹɛtɚɪk/",
+    "example": "We need action rather than empty rhetoric."
+  },
+  {
+    "level": "C2",
+    "word": "sagacious",
+    "meaning": "خردمند، دوراندیش",
+    "ipa": "/səˈɡeɪʃəs/",
+    "example": "Her sagacious advice helped us avoid a mistake."
+  },
+  {
+    "level": "C2",
+    "word": "scrutinize",
+    "meaning": "موشکافانه بررسی کردن",
+    "ipa": "/ˈskɹutənaɪz/",
+    "example": "Please scrutinize the contract before signing."
+  },
+  {
+    "level": "C2",
+    "word": "seamless",
+    "meaning": "روان و بدون وقفه",
+    "ipa": "/ˈsimləs/",
+    "example": "The transition to the new system was seamless."
+  },
+  {
+    "level": "C2",
+    "word": "self-deprecating",
+    "meaning": "با شوخی خود را دست‌کم‌گیرنده",
+    "ipa": "/ˌsɛlfˈdɛpɹəˌkeɪtɪŋ/",
+    "example": "His self-deprecating humor put everyone at ease."
+  },
+  {
+    "level": "C2",
+    "word": "serendipity",
+    "meaning": "کشف خوشایند و اتفاقی",
+    "ipa": "/ˌsɛɹənˈdɪpɪti/",
+    "example": "Finding that little café was pure serendipity."
+  },
+  {
+    "level": "C2",
+    "word": "shrewd",
+    "meaning": "زرنگ و دارای قضاوت اقتصادی خوب",
+    "ipa": "/ʃɹud/",
+    "example": "It was a shrewd decision to wait for a better offer."
+  },
+  {
+    "level": "C2",
+    "word": "sporadic",
+    "meaning": "پراکنده و نامنظم",
+    "ipa": "/spɚˈædɪk/",
+    "example": "We've had sporadic internet problems this week."
+  },
+  {
+    "level": "C2",
+    "word": "stringent",
+    "meaning": "سخت‌گیرانه",
+    "ipa": "/ˈstɹɪndʒənt/",
+    "example": "The company has stringent quality standards."
+  },
+  {
+    "level": "C2",
+    "word": "succinct",
+    "meaning": "مختصر و مفید",
+    "ipa": "/səkˈsɪŋkt/",
+    "example": "Please keep your summary succinct."
+  },
+  {
+    "level": "C2",
+    "word": "tactful",
+    "meaning": "باملاحظه و سنجیده در گفتار",
+    "ipa": "/ˈtæktfəl/",
+    "example": "She gave tactful feedback about my mistakes."
+  },
+  {
+    "level": "C2",
+    "word": "tenuous",
+    "meaning": "سست، ضعیف و غیرمطمئن",
+    "ipa": "/ˈtɛnjəwəs/",
+    "example": "The connection between the two events is tenuous."
+  },
+  {
+    "level": "C2",
+    "word": "trivial",
+    "meaning": "کم‌اهمیت، پیش‌پاافتاده",
+    "ipa": "/ˈtɹɪviəl/",
+    "example": "Let's not argue over trivial details."
+  },
+  {
+    "level": "C2",
+    "word": "unequivocal",
+    "meaning": "صریح و بدون ابهام",
+    "ipa": "/ˌʌnɪˈkwɪvəkəl/",
+    "example": "Her answer was an unequivocal no."
+  },
+  {
+    "level": "C2",
+    "word": "uncanny",
+    "meaning": "عجیب و حیرت‌آور از شدت شباهت یا دقت",
+    "ipa": "/ənˈkæni/",
+    "example": "She has an uncanny ability to remember faces."
+  },
+  {
+    "level": "C2",
+    "word": "unorthodox",
+    "meaning": "غیرمتعارف",
+    "ipa": "/əˈnɔɹθəˌdɑks/",
+    "example": "They took an unorthodox approach to hiring."
+  },
+  {
+    "level": "C2",
+    "word": "unwavering",
+    "meaning": "تزلزل‌ناپذیر",
+    "ipa": "/ənˈweɪvɚɪŋ/",
+    "example": "She showed unwavering support for her team."
+  },
+  {
+    "level": "C2",
+    "word": "vehement",
+    "meaning": "شدید و پرشور، قاطعانه",
+    "ipa": "/ˈviəmənt/",
+    "example": "He voiced vehement opposition to the plan."
+  },
+  {
+    "level": "C2",
+    "word": "vindicate",
+    "meaning": "حقانیت را ثابت کردن",
+    "ipa": "/ˈvɪndəkeɪt/",
+    "example": "The final results vindicated her decision."
+  },
+  {
+    "level": "C2",
+    "word": "whimsical",
+    "meaning": "خیال‌انگیز و بازیگوش",
+    "ipa": "/ˈwɪmzɪkəl/",
+    "example": "The room had a whimsical design."
+  },
+  {
+    "level": "C2",
+    "word": "wistful",
+    "meaning": "حسرت‌آمیز، همراه با دلتنگی",
+    "ipa": "/ˈwɪstfəl/",
+    "example": "He gave a wistful smile when he saw the photo."
+  },
+  {
+    "level": "C2",
+    "word": "yield",
+    "meaning": "تسلیم شدن، نتیجه دادن",
+    "ipa": "/jild/",
+    "example": "The negotiations finally yielded an agreement."
+  },
+  {
+    "level": "C2",
+    "word": "zealous",
+    "meaning": "بسیار مشتاق و پرشور",
+    "ipa": "/ˈzɛləs/",
+    "example": "She's a zealous supporter of the local team."
+  }
+]

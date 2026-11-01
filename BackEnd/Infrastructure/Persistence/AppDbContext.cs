@@ -69,6 +69,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ThemeSetting> ThemeSettings => Set<ThemeSetting>();
     public DbSet<Faq> Faqs => Set<Faq>();
     public DbSet<ContactRequest> ContactRequests => Set<ContactRequest>();
+    public DbSet<VocabularyWord> VocabularyWords => Set<VocabularyWord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -138,6 +139,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<ThemeSetting>(modelBuilder);
         ApplySoftDeleteFilter<Faq>(modelBuilder);
         ApplySoftDeleteFilter<ContactRequest>(modelBuilder);
+        ApplySoftDeleteFilter<VocabularyWord>(modelBuilder);
 
         base.OnModelCreating(modelBuilder);
     }
