@@ -1,6 +1,19 @@
 namespace LanguageInstitute.Application.Dtos;
 
-public record VocabularyWordDto(int Id, string Word, string Meaning, string? Ipa, string? Example, string? Level);
+/// <summary>
+/// One word of the list. <see cref="IsPublished"/> is false for a teacher's draft (not on the public page);
+/// <see cref="CanEdit"/> says whether the caller may change it (staff: any word, a teacher: their own drafts).
+/// </summary>
+public record VocabularyWordDto(
+    int Id,
+    string Word,
+    string Meaning,
+    string? Ipa,
+    string? Example,
+    string? Level,
+    string? PartOfSpeech = null,
+    bool IsPublished = true,
+    bool CanEdit = false);
 
 /// <summary>How many words match the search at each level; <see cref="Level"/> is null for words without a level.</summary>
 public record VocabularyLevelCountDto(string? Level, int Count);

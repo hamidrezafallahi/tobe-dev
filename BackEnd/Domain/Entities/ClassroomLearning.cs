@@ -84,6 +84,62 @@ public class SessionVocabularyItem : BaseEntity
     }
 }
 
+/// <summary>A grammar lesson the teacher pinned during a live session (shown as a card in chat and in the Grammar panel).</summary>
+public class SessionGrammarItem : BaseEntity
+{
+    private SessionGrammarItem() { }
+
+    public int LiveSessionId { get; private set; }
+    public LiveSession LiveSession { get; private set; } = null!;
+    public int ClassId { get; private set; }
+    public int GrammarLessonId { get; private set; }
+    public GrammarLesson GrammarLesson { get; private set; } = null!;
+    public int PinnedByUserId { get; private set; }
+
+    public static SessionGrammarItem Create(int liveSessionId, int classId, int grammarLessonId, int pinnedByUserId)
+    {
+        if (grammarLessonId <= 0)
+            throw new DomainException("Grammar lesson is required.");
+        var item = new SessionGrammarItem
+        {
+            LiveSessionId = liveSessionId,
+            ClassId = classId,
+            GrammarLessonId = grammarLessonId,
+            PinnedByUserId = pinnedByUserId
+        };
+        item.MarkCreated(pinnedByUserId);
+        return item;
+    }
+}
+
+/// <summary>A grammar lesson in a student's "My grammar" list: pinned in a class they attended, or saved by them.</summary>
+public class StudentGrammarLesson : BaseEntity
+{
+    private StudentGrammarLesson() { }
+
+    public int UserId { get; private set; }
+    public User User { get; private set; } = null!;
+    public int GrammarLessonId { get; private set; }
+    public GrammarLesson GrammarLesson { get; private set; } = null!;
+    public int? SourceSessionId { get; private set; }
+
+    public static StudentGrammarLesson Create(int userId, int grammarLessonId, int? sourceSessionId = null)
+    {
+        if (userId <= 0)
+            throw new DomainException("User is required.");
+        if (grammarLessonId <= 0)
+            throw new DomainException("Grammar lesson is required.");
+        var item = new StudentGrammarLesson
+        {
+            UserId = userId,
+            GrammarLessonId = grammarLessonId,
+            SourceSessionId = sourceSessionId
+        };
+        item.MarkCreated(userId);
+        return item;
+    }
+}
+
 /// <summary>
 /// A word in a student's personal word bank, reviewed as a flashcard with a five-box Leitner schedule
 /// (box 1 = tomorrow … box 5 = in a month). "Again" sends the card back to box 1.

@@ -24,6 +24,35 @@ public record SessionVocabularyDto(
     DateTime CreatedAt,
     bool SavedByMe);
 
+/// <summary>A grammar lesson pinned in a session; content comes from the lesson itself (edits show up in class).</summary>
+public record SessionGrammarDto(
+    int Id,
+    int LiveSessionId,
+    int GrammarLessonId,
+    string Title,
+    string Slug,
+    string Level,
+    string Summary,
+    string? ContentMd,
+    bool IsPublished,
+    DateTime CreatedAt,
+    bool SavedByMe);
+
+/// <summary>One lesson in a student's "My grammar" list.</summary>
+public record StudentGrammarDto(
+    int Id,
+    int GrammarLessonId,
+    string Title,
+    string Slug,
+    string Level,
+    string Summary,
+    bool IsPublished,
+    int ReadMinutes,
+    int? SourceSessionId,
+    DateTime CreatedAt);
+
+public record GrammarSaveResultDto(int Added, int AlreadySaved);
+
 public record LobbyPersonDto(int UserId, string FullName, bool IsTeacher);
 
 /// <summary>Pre-join card: who is inside, today's plan, homework due for the viewer.</summary>

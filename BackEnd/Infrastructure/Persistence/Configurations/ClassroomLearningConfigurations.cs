@@ -35,6 +35,35 @@ public class SessionVocabularyItemConfiguration : IEntityTypeConfiguration<Sessi
     }
 }
 
+public class SessionGrammarItemConfiguration : IEntityTypeConfiguration<SessionGrammarItem>
+{
+    public void Configure(EntityTypeBuilder<SessionGrammarItem> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("SessionGrammarItems");
+        builder.HasOne(x => x.LiveSession).WithMany().HasForeignKey(x => x.LiveSessionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.GrammarLesson).WithMany().HasForeignKey(x => x.GrammarLessonId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => x.LiveSessionId);
+        builder.HasIndex(x => x.ClassId);
+    }
+}
+
+public class StudentGrammarLessonConfiguration : IEntityTypeConfiguration<StudentGrammarLesson>
+{
+    public void Configure(EntityTypeBuilder<StudentGrammarLesson> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("StudentGrammarLessons");
+        builder.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.GrammarLesson).WithMany().HasForeignKey(x => x.GrammarLessonId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.UserId, x.GrammarLessonId }).IsUnique().HasFilter("\"IsDeleted\" = false");
+    }
+}
+
 public class StudentWordConfiguration : IEntityTypeConfiguration<StudentWord>
 {
     public void Configure(EntityTypeBuilder<StudentWord> builder)

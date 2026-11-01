@@ -113,8 +113,21 @@ public partial class ClassroomHub
     public async Task PinWord(string word, string? ipa, string? partOfSpeech, string? meaning, string? example)
     {
         var conn = RequireAdmitted();
-        var result = await Mediator.Send(new PinSessionWordCommand(
+        await PinWordAsync(conn, new PinSessionWordCommand(
             conn.SessionId, conn.UserId, word, ipa, partOfSpeech, meaning, example));
+    }
+
+    /// <summary>Pins a word from the word list (found with the pin search) with its saved details.</summary>
+    public async Task PinBankWord(int vocabularyWordId)
+    {
+        var conn = RequireAdmitted();
+        await PinWordAsync(conn, new PinSessionWordCommand(
+            conn.SessionId, conn.UserId, string.Empty, null, null, null, null, vocabularyWordId));
+    }
+
+    private async Task PinWordAsync(RoomConnection conn, PinSessionWordCommand command)
+    {
+        var result = await Mediator.Send(command);
         if (!result.IsSuccess || result.Data is null)
             throw new HubException(result.Error ?? "Pin failed.");
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("WordPinned", new
@@ -131,6 +144,31 @@ public partial class ClassroomHub
         if (!result.IsSuccess)
             throw new HubException(result.Error ?? "Unpin failed.");
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("WordUnpinned", new { id = vocabularyItemId });
+    }
+
+    // ─── Grammar pins ──────────────────────────────────────────────────────
+
+    /// <summary>Pins a saved grammar lesson for the room (card in chat and in the Grammar panel).</summary>
+    public async Task PinGrammar(int grammarLessonId)
+    {
+        var conn = RequireAdmitted();
+        var result = await Mediator.Send(new PinSessionGrammarCommand(conn.SessionId, conn.UserId, grammarLessonId));
+        if (!result.IsSuccess || result.Data is null)
+            throw new HubException(result.Error ?? "Pin failed.");
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("GrammarPinned", new
+        {
+            grammar = result.Data.Grammar,
+            autoSavedForUserIds = result.Data.AutoSavedForUserIds
+        });
+    }
+
+    public async Task UnpinGrammar(int grammarItemId)
+    {
+        var conn = RequireAdmitted();
+        var result = await Mediator.Send(new UnpinSessionGrammarCommand(conn.SessionId, conn.UserId, grammarItemId));
+        if (!result.IsSuccess)
+            throw new HubException(result.Error ?? "Unpin failed.");
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("GrammarUnpinned", new { id = grammarItemId });
     }
 
     // ─── Live captions ─────────────────────────────────────────────────────

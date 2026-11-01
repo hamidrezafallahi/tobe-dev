@@ -15,6 +15,10 @@ public record SetSessionAgendaCommand(int SessionId, int CurrentUserId, string? 
 public record SetAgendaStepCommand(int SessionId, int CurrentUserId, int? Index)
     : IRequest<ServiceResult<SessionAgendaDto>>;
 
+/// <summary>
+/// Teacher pins a word for the room. With <paramref name="VocabularyWordId"/> the word and its details are copied from the
+/// word list and the typed fields are ignored.
+/// </summary>
 public record PinSessionWordCommand(
     int SessionId,
     int CurrentUserId,
@@ -22,7 +26,8 @@ public record PinSessionWordCommand(
     string? Ipa,
     string? PartOfSpeech,
     string? Meaning,
-    string? Example) : IRequest<ServiceResult<PinnedWordResultDto>>;
+    string? Example,
+    int? VocabularyWordId = null) : IRequest<ServiceResult<PinnedWordResultDto>>;
 
 public record PinnedWordResultDto(SessionVocabularyDto Word, IReadOnlyList<int> AutoSavedForUserIds);
 

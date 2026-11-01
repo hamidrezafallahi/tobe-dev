@@ -35,6 +35,36 @@ export interface SessionVocabulary {
   savedByMe: boolean;
 }
 
+/** A grammar lesson pinned in a live session; text comes from the lesson itself. */
+export interface SessionGrammar {
+  id: number;
+  liveSessionId: number;
+  grammarLessonId: number;
+  title: string;
+  slug: string;
+  level: string;
+  summary: string;
+  contentMd?: string | null;
+  /** Drafts have no public page yet. */
+  isPublished: boolean;
+  createdAt: string;
+  savedByMe: boolean;
+}
+
+/** One lesson in a student's "My grammar" list. */
+export interface StudentGrammar {
+  id: number;
+  grammarLessonId: number;
+  title: string;
+  slug: string;
+  level: string;
+  summary: string;
+  isPublished: boolean;
+  readMinutes: number;
+  sourceSessionId?: number | null;
+  createdAt: string;
+}
+
 export interface LobbyPerson {
   userId: number;
   fullName: string;
@@ -371,6 +401,11 @@ export interface VocabularyWord {
   example?: string | null;
   /** CEFR code where the word is most often met; null when unknown. */
   level?: string | null;
+  partOfSpeech?: string | null;
+  /** False for a teacher's draft (not on the public page yet). */
+  isPublished?: boolean;
+  /** Whether the viewer may edit it (staff: every word; a teacher: their own drafts). */
+  canEdit?: boolean;
 }
 
 export interface VocabularyLevelCount {

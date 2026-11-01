@@ -107,6 +107,47 @@ public class VocabularyTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(1, noLevel.GetProperty("totalCount").GetInt32());
     }
 
+    [Fact]
+    public async Task Teachers_add_drafts_that_stay_off_the_public_list_until_staff_publish()
+    {
+        var teacher = await LoginAsync("teacher@institute.local");
+        var staff = await LoginAsync("staff@institute.local");
+        var student = await LoginAsync("student@institute.local");
+        var text = $"draftword{Guid.NewGuid():N}"[..15];
+        var body = new { word = text, meaning = "واژهٔ پیش‌نویس", partOfSpeech = "verb", isPublished = true };
+
+        // A word a teacher adds is a draft even when the request asks to publish it.
+        var created = await DataAsync(await SendAsync(teacher, HttpMethod.Post, "/api/Vocabulary", body));
+        var id = created.GetProperty("id").GetInt32();
+        Assert.False(created.GetProperty("isPublished").GetBoolean());
+        Assert.Equal("verb", created.GetProperty("partOfSpeech").GetString());
+
+        Assert.Equal(0, (await GetAsync($"/api/Vocabulary?q={text}")).GetProperty("totalCount").GetInt32());
+        var forTeacher = await DataAsync(await SendAsync(teacher, HttpMethod.Get, $"/api/Vocabulary/admin?q={text}"));
+        Assert.True(forTeacher.GetProperty("records")[0].GetProperty("canEdit").GetBoolean());
+        var drafts = await DataAsync(await SendAsync(staff, HttpMethod.Get, "/api/Vocabulary/admin?drafts=true&pageSize=100"));
+        Assert.All(drafts.GetProperty("records").EnumerateArray(), r => Assert.False(r.GetProperty("isPublished").GetBoolean()));
+        Assert.Contains(drafts.GetProperty("records").EnumerateArray(), r => r.GetProperty("id").GetInt32() == id);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(student, HttpMethod.Get, "/api/Vocabulary/admin")).StatusCode);
+
+        // Teachers edit only their own drafts and cannot delete.
+        var book = (await DataAsync(await SendAsync(teacher, HttpMethod.Get, "/api/Vocabulary/admin?q=book")))
+            .GetProperty("records")[0];
+        Assert.False(book.GetProperty("canEdit").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(teacher, HttpMethod.Put, $"/api/Vocabulary/{book.GetProperty("id").GetInt32()}",
+            new { word = "book", meaning = "دفتر" })).StatusCode);
+        var edited = await DataAsync(await SendAsync(teacher, HttpMethod.Put, $"/api/Vocabulary/{id}", body with { meaning = "معنی تازه" }));
+        Assert.Equal("معنی تازه", edited.GetProperty("meaning").GetString());
+        Assert.False(edited.GetProperty("isPublished").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(teacher, HttpMethod.Delete, $"/api/Vocabulary/{id}")).StatusCode);
+
+        // Staff publish it; then it is on the public page and no longer the teacher's to edit.
+        var published = await DataAsync(await SendAsync(staff, HttpMethod.Put, $"/api/Vocabulary/{id}", body with { meaning = "معنی تازه" }));
+        Assert.True(published.GetProperty("isPublished").GetBoolean());
+        Assert.Equal(1, (await GetAsync($"/api/Vocabulary?q={text}")).GetProperty("totalCount").GetInt32());
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(teacher, HttpMethod.Put, $"/api/Vocabulary/{id}", body)).StatusCode);
+    }
+
     private async Task<string> LoginAsync(string email)
     {
         var res = await _client.PostAsJsonAsync("/api/Identity/login", new { email, password = "ChangeMe!123" });
