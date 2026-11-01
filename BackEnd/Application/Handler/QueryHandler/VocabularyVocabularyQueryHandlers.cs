@@ -22,6 +22,19 @@ public class GetVocabularyWordsQueryHandler(IUnitOfWork db)
         var size = request.PageSize is null or < 1 ? DefaultPageSize : Math.Min(request.PageSize.Value, MaxPageSize);
 
         IQueryable<VocabularyWord> query = db.VocabularyWords;
+        VocabularyAccess? access = null;
+        if (request.CurrentUserId is int userId)
+        {
+            access = await VocabularyAccess.ResolveAsync(db, userId, cancellationToken);
+            if (!access.CanAuthor)
+                return ServiceResult<VocabularyListDto>.Forbidden(VocabularyMap.NoAccess);
+            if (request.DraftsOnly)
+                query = query.Where(w => !w.IsPublished);
+        }
+        else
+        {
+            query = query.Where(w => w.IsPublished);
+        }
 
         var q = request.Q?.Trim().ToLowerInvariant();
         if (q is { Length: > MaxQueryLength })
@@ -48,11 +61,14 @@ public class GetVocabularyWordsQueryHandler(IUnitOfWork db)
                 .ThenBy(w => w.NormalizedWord.Length)
                 .ThenBy(w => w.NormalizedWord);
 
-        var rows = await ordered
+        var words = await ordered
             .Skip((page - 1) * size)
             .Take(size)
-            .Select(w => new VocabularyWordDto(w.Id, w.Word, w.Meaning, w.Ipa, w.Example, w.Level))
             .ToListAsync(cancellationToken);
+        var rows = words
+            .Select(w => VocabularyMap.ToDto(w,
+                access is not null && access.CanEdit(request.CurrentUserId!.Value, w.IsPublished, w.CreatedBy)))
+            .ToList();
 
         return ServiceResult<VocabularyListDto>.Ok(new VocabularyListDto(
             rows, total, page, size,

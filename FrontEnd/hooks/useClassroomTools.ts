@@ -4,7 +4,7 @@ import type { HubConnection } from "@microsoft/signalr";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { RoomState } from "@hooks/useClassroomHub";
-import type { SessionAgenda, SessionVocabulary } from "@models/redesign";
+import type { SessionAgenda, SessionGrammar, SessionVocabulary } from "@models/redesign";
 import { useGetData } from "@services/apiService";
 
 export type ReactionKind = "got" | "repeat" | "slower" | "question" | "bravo";
@@ -64,6 +64,7 @@ export function useClassroomTools({
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [talkSeconds, setTalkSeconds] = useState<Record<number, number>>({});
   const [words, setWords] = useState<SessionVocabulary[]>([]);
+  const [grammar, setGrammar] = useState<SessionGrammar[]>([]);
   const [caption, setCaption] = useState<Caption | null>(null);
   const [breakout, setBreakout] = useState<Breakout | null>(null);
   const [poll, setPoll] = useState<Poll | null>(null);
@@ -71,6 +72,7 @@ export function useClassroomTools({
   const [spotlightUserId, setSpotlightUserId] = useState<number | null>(null);
   const [screenShareUserId, setScreenShareUserId] = useState<number | null>(null);
   const [autoSavedWordIds, setAutoSavedWordIds] = useState<Set<number>>(new Set());
+  const [autoSavedGrammarIds, setAutoSavedGrammarIds] = useState<Set<number>>(new Set());
   const [sessionEnded, setSessionEnded] = useState(false);
   const selfIdRef = useRef(0);
   selfIdRef.current = roomState?.selfUserId ?? 0;
@@ -85,6 +87,14 @@ export function useClassroomTools({
   useEffect(() => {
     if (vocabData?.isSuccess && Array.isArray(vocabData.data)) setWords(vocabData.data);
   }, [vocabData]);
+  const { data: grammarData } = useGetData<SessionGrammar[]>({
+    url: `LiveSessions/${sessionId}/grammar`,
+    id: `grammar-${sessionId}`,
+    skip: !admitted,
+  });
+  useEffect(() => {
+    if (grammarData?.isSuccess && Array.isArray(grammarData.data)) setGrammar(grammarData.data);
+  }, [grammarData]);
 
   // Initial tool state from RoomState.
   const tools = (roomState as (RoomState & { tools?: ToolsState | null }) | null)?.tools;
@@ -127,6 +137,15 @@ export function useClassroomTools({
         }) as never,
       ],
       ["WordUnpinned", ((p: { id: number }) => setWords((prev) => prev.filter((w) => w.id !== p.id))) as never],
+      [
+        "GrammarPinned",
+        ((p: { grammar: SessionGrammar; autoSavedForUserIds: number[] }) => {
+          const saved = (p.autoSavedForUserIds ?? []).includes(selfIdRef.current);
+          setGrammar((prev) => (prev.some((g) => g.id === p.grammar.id) ? prev : [...prev, { ...p.grammar, savedByMe: saved }]));
+          if (saved) setAutoSavedGrammarIds((prev) => new Set(prev).add(p.grammar.id));
+        }) as never,
+      ],
+      ["GrammarUnpinned", ((p: { id: number }) => setGrammar((prev) => prev.filter((g) => g.id !== p.id))) as never],
       ["Caption", ((c: Omit<Caption, "at">) => setCaption({ ...c, at: Date.now() })) as never],
       ["BreakoutChanged", ((b: Breakout) => setBreakout(b?.active ? b : null)) as never],
       ["PollChanged", ((p: Poll | null) => setPoll(p)) as never],
@@ -153,6 +172,9 @@ export function useClassroomTools({
   const markWordSaved = useCallback((ids: number[]) => {
     setWords((prev) => prev.map((w) => (ids.includes(w.id) ? { ...w, savedByMe: true } : w)));
   }, []);
+  const markGrammarSaved = useCallback((ids: number[]) => {
+    setGrammar((prev) => prev.map((g) => (ids.includes(g.id) ? { ...g, savedByMe: true } : g)));
+  }, []);
 
   return {
     agenda,
@@ -160,6 +182,8 @@ export function useClassroomTools({
     talkSeconds,
     words,
     autoSavedWordIds,
+    grammar,
+    autoSavedGrammarIds,
     caption,
     breakout,
     poll,
@@ -169,13 +193,18 @@ export function useClassroomTools({
     sessionEnded,
     refetchWords,
     markWordSaved,
+    markGrammarSaved,
     setAgendaLocal: setAgenda,
     setAgendaStep: (index: number | null) => invoke("SetAgendaStep", index),
     sendReaction: (kind: ReactionKind) => invoke("SendReaction", kind),
     reportTalkTime: (seconds: number) => invoke("ReportTalkTime", seconds),
     pinWord: (w: { word: string; ipa?: string; partOfSpeech?: string; meaning?: string; example?: string }) =>
       invoke("PinWord", w.word, w.ipa || null, w.partOfSpeech || null, w.meaning || null, w.example || null),
+    /** Pin a word from the word list (found with the pin search) with its saved details. */
+    pinBankWord: (vocabularyWordId: number) => invoke("PinBankWord", vocabularyWordId),
     unpinWord: (id: number) => invoke("UnpinWord", id),
+    pinGrammar: (grammarLessonId: number) => invoke("PinGrammar", grammarLessonId),
+    unpinGrammar: (id: number) => invoke("UnpinGrammar", id),
     sendCaption: (text: string, isFinal: boolean) => invoke("SendCaption", text, isFinal),
     startBreakoutGroups: (groupCount: number, minutes: number, task: string | null, words: string[]) =>
       invoke("StartBreakoutGroups", groupCount, minutes, task, words),

@@ -59,6 +59,8 @@ public interface IUnitOfWork
     ILiveSessionAgendaItemRepository LiveSessionAgendaItems { get; }
     ISessionVocabularyItemRepository SessionVocabularyItems { get; }
     IStudentWordRepository StudentWords { get; }
+    ISessionGrammarItemRepository SessionGrammarItems { get; }
+    IStudentGrammarLessonRepository StudentGrammarLessons { get; }
     ISessionFeedbackRepository SessionFeedbacks { get; }
     IModuleItemCompletionRepository ModuleItemCompletions { get; }
     IGrammarPracticeQuestionRepository GrammarPracticeQuestions { get; }

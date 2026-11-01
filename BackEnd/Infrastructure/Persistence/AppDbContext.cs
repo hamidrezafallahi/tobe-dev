@@ -62,6 +62,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<LiveSessionAgendaItem> LiveSessionAgendaItems => Set<LiveSessionAgendaItem>();
     public DbSet<SessionVocabularyItem> SessionVocabularyItems => Set<SessionVocabularyItem>();
     public DbSet<StudentWord> StudentWords => Set<StudentWord>();
+    public DbSet<SessionGrammarItem> SessionGrammarItems => Set<SessionGrammarItem>();
+    public DbSet<StudentGrammarLesson> StudentGrammarLessons => Set<StudentGrammarLesson>();
     public DbSet<SessionFeedback> SessionFeedbacks => Set<SessionFeedback>();
     public DbSet<ModuleItemCompletion> ModuleItemCompletions => Set<ModuleItemCompletion>();
     public DbSet<GrammarPracticeQuestion> GrammarPracticeQuestions => Set<GrammarPracticeQuestion>();
@@ -132,6 +134,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<LiveSessionAgendaItem>(modelBuilder);
         ApplySoftDeleteFilter<SessionVocabularyItem>(modelBuilder);
         ApplySoftDeleteFilter<StudentWord>(modelBuilder);
+        ApplySoftDeleteFilter<SessionGrammarItem>(modelBuilder);
+        ApplySoftDeleteFilter<StudentGrammarLesson>(modelBuilder);
         ApplySoftDeleteFilter<SessionFeedback>(modelBuilder);
         ApplySoftDeleteFilter<ModuleItemCompletion>(modelBuilder);
         ApplySoftDeleteFilter<GrammarPracticeQuestion>(modelBuilder);

@@ -351,6 +351,95 @@ public class RedesignFeaturesTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
     }
 
+    [Fact]
+    public async Task Teacher_pins_saved_words_and_grammar_and_students_keep_them()
+    {
+        var director = await LoginAsync("director@institute.local", Pw);
+        var teacher = await LoginAsync("teacher@institute.local", Pw);
+        var teacherId = await FindUserIdAsync(director, "Teacher");
+        var classId = await CreateClassAsync(director, teacherId);
+        var studentId = await CreateStudentAsync(director);
+        await EnrollAsync(director, classId, studentId);
+        var sessionId = await TestOccurrenceHelper.OpenLiveSessionAsync(_client, teacher, classId);
+        var student = await LoginAsync(await StudentEmailAsync(director, studentId), StudentPw);
+
+        // A lesson and a word the teacher finds with the pin search instead of typing them again.
+        var slug = $"pin-{Guid.NewGuid():N}"[..16];
+        var lesson = await SendAsync(director, HttpMethod.Post, "/api/Grammar", new
+        {
+            title = "Pinned lesson",
+            slug,
+            summary = "When to use it",
+            level = "B1",
+            contentMd = "## Form\n\n> have + past participle",
+            isPublished = true
+        });
+        var lessonId = lesson.GetProperty("data").GetProperty("id").GetInt32();
+        var wordText = $"pinword{Guid.NewGuid():N}"[..14];
+        var word = await SendAsync(teacher, HttpMethod.Post, "/api/Vocabulary",
+            new { word = wordText, meaning = "واژهٔ آزمایشی", partOfSpeech = "noun", example = "A test word." });
+        var wordId = word.GetProperty("data").GetProperty("id").GetInt32();
+
+        await using var teacherHub = BuildHub(teacher);
+        await using var studentHub = BuildHub(student);
+        var wordPinned = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var grammarPinned = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var grammarUnpinned = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        studentHub.On<object>("WordPinned", p => wordPinned.TrySetResult(JsonSerializer.SerializeToElement(p)));
+        studentHub.On<object>("GrammarPinned", p => grammarPinned.TrySetResult(JsonSerializer.SerializeToElement(p)));
+        studentHub.On<object>("GrammarUnpinned", p => grammarUnpinned.TrySetResult(JsonSerializer.SerializeToElement(p)));
+        await teacherHub.StartAsync();
+        await studentHub.StartAsync();
+        await teacherHub.InvokeAsync("JoinRoom", sessionId);
+        await studentHub.InvokeAsync("JoinRoom", sessionId);
+
+        await teacherHub.InvokeAsync("PinBankWord", wordId);
+        var w = await wordPinned.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.Equal(wordText, w.GetProperty("word").GetProperty("word").GetString());
+        Assert.Equal("noun", w.GetProperty("word").GetProperty("partOfSpeech").GetString());
+        Assert.Contains(studentId, w.GetProperty("autoSavedForUserIds").EnumerateArray().Select(x => x.GetInt32()));
+
+        await teacherHub.InvokeAsync("PinGrammar", lessonId);
+        var g = await grammarPinned.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        Assert.Equal(lessonId, g.GetProperty("grammar").GetProperty("grammarLessonId").GetInt32());
+        Assert.Equal("Pinned lesson", g.GetProperty("grammar").GetProperty("title").GetString());
+        Assert.Contains(studentId, g.GetProperty("autoSavedForUserIds").EnumerateArray().Select(x => x.GetInt32()));
+
+        // The same lesson twice in one session is refused, and students cannot pin.
+        await Assert.ThrowsAsync<Microsoft.AspNetCore.SignalR.HubException>(() => teacherHub.InvokeAsync("PinGrammar", lessonId));
+        var ex = await Assert.ThrowsAsync<Microsoft.AspNetCore.SignalR.HubException>(() => studentHub.InvokeAsync("PinGrammar", lessonId));
+        Assert.Contains("teacher", ex.Message, StringComparison.OrdinalIgnoreCase);
+
+        var pinnedHere = await GetJsonAsync(student, $"/api/LiveSessions/{sessionId}/grammar");
+        Assert.True(pinnedHere.GetProperty("data")[0].GetProperty("savedByMe").GetBoolean());
+
+        var words = await GetJsonAsync(student, "/api/WordBank");
+        Assert.Contains(words.GetProperty("data").GetProperty("items").EnumerateArray(),
+            x => x.GetProperty("word").GetString() == wordText);
+
+        var bank = await GetJsonAsync(student, "/api/GrammarBank");
+        var mine = bank.GetProperty("data").EnumerateArray().Single(x => x.GetProperty("grammarLessonId").GetInt32() == lessonId);
+        var mineId = mine.GetProperty("id").GetInt32();
+        var full = await GetJsonAsync(student, $"/api/GrammarBank/{mineId}");
+        Assert.Contains("past participle", full.GetProperty("data").GetProperty("contentMd").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await RawAsync(teacher, HttpMethod.Get, $"/api/GrammarBank/{mineId}", null)).StatusCode);
+
+        // Unpinning removes it from the class; the student keeps it in their list until they remove it.
+        var itemId = g.GetProperty("grammar").GetProperty("id").GetInt32();
+        await teacherHub.InvokeAsync("UnpinGrammar", itemId);
+        Assert.Equal(itemId, (await grammarUnpinned.Task.WaitAsync(TimeSpan.FromSeconds(8))).GetProperty("id").GetInt32());
+        Assert.Equal(0, (await GetJsonAsync(student, $"/api/LiveSessions/{sessionId}/grammar")).GetProperty("data").GetArrayLength());
+        Assert.Contains((await GetJsonAsync(student, "/api/GrammarBank")).GetProperty("data").EnumerateArray(),
+            x => x.GetProperty("id").GetInt32() == mineId);
+
+        await SendAsync(student, HttpMethod.Delete, $"/api/GrammarBank/{mineId}", null);
+        Assert.DoesNotContain((await GetJsonAsync(student, "/api/GrammarBank")).GetProperty("data").EnumerateArray(),
+            x => x.GetProperty("id").GetInt32() == mineId);
+
+        await studentHub.InvokeAsync("LeaveRoom");
+        await teacherHub.InvokeAsync("LeaveRoom");
+    }
+
     // ─── helpers ───────────────────────────────────────────────────────────
 
     private HubConnection BuildHub(string token)

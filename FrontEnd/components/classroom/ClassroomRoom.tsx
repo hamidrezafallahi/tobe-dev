@@ -4,7 +4,22 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import Board from "@components/classroom/Board";
-import { ChatTab, FilesTab, MAX_SESSION_FILE_BYTES, PeopleTab, REACTION_FA, SidePanel, WordsTab, toSessionFiles, type PanelKind, type PersonRow, type SessionFile } from "@components/classroom/Panels";
+import {
+  ChatTab,
+  FilesTab,
+  GrammarLessonModal,
+  GrammarTab,
+  MAX_SESSION_FILE_BYTES,
+  PeopleTab,
+  REACTION_FA,
+  SidePanel,
+  WordsTab,
+  toSessionFiles,
+  type PanelKind,
+  type PersonRow,
+  type SessionFile,
+} from "@components/classroom/Panels";
+import { PinModal, type NewGrammar, type NewWord, type PinKind } from "@components/classroom/PinModal";
 import PreJoin, { type PreJoinReady } from "@components/classroom/PreJoin";
 import { PublicLinkModal } from "@components/classroom/PublicLink";
 import Stage, { type StageLayout } from "@components/classroom/Stage";
@@ -17,7 +32,6 @@ import {
   BreakoutTask,
   BreakoutTeacherBar,
   CaptionBar,
-  PinWordModal,
   PollCard,
   PollCreator,
   ReactionsFeed,
@@ -43,13 +57,13 @@ import { uploadWithProgress } from "@lib/uploadWithProgress";
 import { clockFa, fa, timeFa } from "@lib/fa";
 import { formatRoomOccupancyFa, isRoomFull } from "@lib/roomCapacity";
 import { useAction, useApi } from "@lib/useApi";
-import type { SessionAgenda, SessionLobby } from "@models/redesign";
+import type { GrammarListItem, SessionAgenda, SessionGrammar, SessionLobby, VocabularyWord } from "@models/redesign";
 import { clearSession } from "@store/authSlice";
 import { useAppDispatch, useAppSelector } from "@store/index";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
 type NetQuality = "good" | "fair" | "poor" | null;
-type ModalKind = null | "agenda" | "poll" | "timer" | "word" | "breakout" | "leave" | "link" | "deleteFile";
+type ModalKind = null | "agenda" | "poll" | "timer" | "pin" | "breakout" | "leave" | "link" | "deleteFile";
 
 const OUTPUT_MODES: AudioOutputMode[] = ["headset", "smallSpeaker", "largeSpeaker", "muted"];
 const OUTPUT_FA: Record<AudioOutputMode, string> = {
@@ -71,6 +85,17 @@ function useMedia(query: string) {
     return () => mq.removeEventListener("change", on);
   }, [query]);
   return match;
+}
+
+/** URL slug for a lesson written in class, from the Latin letters of its title (empty for a Persian title). */
+function lessonSlug(title: string) {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .slice(0, 80);
 }
 
 function hubError(e: unknown) {
@@ -556,6 +581,9 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   const [moreOpen, setMoreOpen] = useState(false);
   const [ccOn, setCcOn] = useState(false);
   const [modal, setModal] = useState<ModalKind>(null);
+  const [pinKind, setPinKind] = useState<PinKind>("word");
+  const [pinBusy, setPinBusy] = useState(false);
+  const [openLesson, setOpenLesson] = useState<SessionGrammar | null>(null);
   const [agendaSaving, setAgendaSaving] = useState(false);
   const [hiddenSharedId, setHiddenSharedId] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
@@ -665,6 +693,71 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   async function saveAllWords() {
     const r = await run(`LiveSessions/${sessionId}/vocabulary/save`, "POST", {}, "همهٔ واژه‌ها در واژه‌های من ذخیره شد");
     if (r.ok) tools.markWordSaved(tools.words.map((w) => w.id));
+  }
+  async function saveGrammar(id: number) {
+    const r = await run(`LiveSessions/${sessionId}/grammar/save?grammarItemId=${id}`, "POST", {}, "در گرامر من ذخیره شد");
+    if (r.ok) tools.markGrammarSaved([id]);
+  }
+  async function saveAllGrammar() {
+    const r = await run(`LiveSessions/${sessionId}/grammar/save`, "POST", {}, "همهٔ درس‌ها در گرامر من ذخیره شد");
+    if (r.ok) tools.markGrammarSaved(tools.grammar.map((g) => g.id));
+  }
+
+  /* ── Pin dialog: saved words and grammar first, new ones only when missing ── */
+  const openPin = (kind: PinKind) => {
+    setPinKind(kind);
+    setModal("pin");
+  };
+  async function pinWith(p: () => Promise<unknown>, ok: string) {
+    setPinBusy(true);
+    try {
+      await p();
+      toast(ok);
+      setModal(null);
+    } catch (e) {
+      toast(hubError(e), true);
+    } finally {
+      setPinBusy(false);
+    }
+  }
+  const pinSavedWord = (w: VocabularyWord) => void pinWith(() => tools.pinBankWord(w.id), `«${w.word}» برای همه سنجاق شد`);
+  const pinSavedLesson = (l: GrammarListItem) => void pinWith(() => tools.pinGrammar(l.id), `«${l.title}» برای همه سنجاق شد`);
+  async function pinNewWord(f: NewWord) {
+    const typed = { word: f.word.trim(), ipa: f.ipa.trim(), partOfSpeech: f.partOfSpeech.trim(), meaning: f.meaning.trim(), example: f.example.trim() };
+    if (!f.saveToBank) return pinWith(() => tools.pinWord(typed), "واژه برای همه سنجاق شد");
+    setPinBusy(true);
+    const r = await run<{ id: number }>(
+      "Vocabulary",
+      "POST",
+      { word: typed.word, meaning: typed.meaning, ipa: typed.ipa || null, partOfSpeech: typed.partOfSpeech || null, example: typed.example || null },
+      undefined,
+      { silent: true }
+    );
+    setPinBusy(false);
+    if (r.ok && r.data?.id) return pinWith(() => tools.pinBankWord(r.data!.id), "واژه در فهرست ذخیره و برای همه سنجاق شد");
+    // Already in the list (added meanwhile): pin it as typed; other errors keep the dialog open.
+    if (r.status === 409) return pinWith(() => tools.pinWord(typed), "این واژه از قبل در فهرست بود؛ همان‌طور که نوشتید سنجاق شد");
+    toast(r.error ?? "ذخیرهٔ واژه ممکن نشد.", true);
+  }
+  async function pinNewLesson(g: NewGrammar) {
+    setPinBusy(true);
+    const base = lessonSlug(g.title);
+    const suffix = Date.now().toString(36);
+    const body = (slug: string) => ({
+      title: g.title.trim(),
+      slug,
+      summary: g.summary.trim(),
+      level: g.level,
+      contentHtml: null,
+      contentMd: g.contentMd.trim() || null,
+      pdfPath: null,
+      isPublished: false,
+    });
+    // A clean slug first; if it is taken, the same with a short suffix.
+    let r = await run<{ id: number }>("Grammar", "POST", body(base || `grammar-${suffix}`), undefined, { silent: Boolean(base) });
+    if (!r.ok && base) r = await run<{ id: number }>("Grammar", "POST", body(`${base}-${suffix}`));
+    setPinBusy(false);
+    if (r.ok && r.data?.id) await pinWith(() => tools.pinGrammar(r.data!.id), "درس به‌صورت پیش‌نویس ذخیره و برای همه سنجاق شد");
   }
   async function saveAgenda(topic: string, steps: Array<{ title: string; minutes: number }>) {
     setAgendaSaving(true);
@@ -969,6 +1062,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       <ChatTab
         messages={hub.messages}
         words={tools.words}
+        grammar={tools.grammar}
         reactions={tools.reactions}
         teacherUserId={teacherUserId}
         selfUserId={selfUserId}
@@ -978,7 +1072,9 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
         onHide={(id) => void hub.hideChatMessage(id)}
         onDelete={(id) => void hub.deleteChatMessage(id)}
         onSaveWord={(id) => void saveWord(id)}
-        onPinWord={() => setModal("word")}
+        onSaveGrammar={(id) => void saveGrammar(id)}
+        onOpenGrammar={setOpenLesson}
+        onPin={() => openPin(pinKind)}
       />
     ) : panel === "people" ? (
       <PeopleTab
@@ -1006,7 +1102,17 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
         needsAv={needsAv}
       />
     ) : panel === "words" ? (
-      <WordsTab words={tools.words} canModerate={canModerate} onSave={(id) => void saveWord(id)} onSaveAll={() => void saveAllWords()} onUnpin={(id) => act(tools.unpinWord(id))} onAdd={() => setModal("word")} />
+      <WordsTab words={tools.words} canModerate={canModerate} onSave={(id) => void saveWord(id)} onSaveAll={() => void saveAllWords()} onUnpin={(id) => act(tools.unpinWord(id))} onAdd={() => openPin("word")} />
+    ) : panel === "grammar" ? (
+      <GrammarTab
+        items={tools.grammar}
+        canModerate={canModerate}
+        onOpen={setOpenLesson}
+        onSave={(id) => void saveGrammar(id)}
+        onSaveAll={() => void saveAllGrammar()}
+        onUnpin={(id) => act(tools.unpinGrammar(id))}
+        onAdd={() => openPin("grammar")}
+      />
     ) : panel === "files" ? (
       <FilesTab
         items={sessionFiles}
@@ -1043,7 +1149,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       />
     ) : null;
   const sidePanel = panel ? (
-    <SidePanel kind={panel} onKind={setPanel} onClose={() => setPanel(null)} counts={{ chat: unreadChat || undefined, people: participantCount, words: tools.words.length || undefined }}>
+    <SidePanel kind={panel} onKind={setPanel} onClose={() => setPanel(null)} counts={{ chat: unreadChat || undefined, people: participantCount, words: tools.words.length || undefined, grammar: tools.grammar.length || undefined }}>
       {panelBody}
     </SidePanel>
   ) : null;
@@ -1054,6 +1160,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   if (isPhone) {
     more.push({ icon: "users", text: "افراد", onClick: () => setPanel("people"), active: panel === "people" });
     more.push({ icon: "words", text: "واژه‌ها", onClick: () => setPanel("words"), active: panel === "words" });
+    more.push({ icon: "note", text: "گرامر", onClick: () => setPanel("grammar"), active: panel === "grammar" });
     more.push({ icon: "board", text: view === "board" ? "بستن وایت‌برد" : "وایت‌برد", onClick: () => setView((v) => (v === "board" ? "stage" : "board")), active: view === "board" });
     more.push({ icon: "cc", text: ccOn ? "زیرنویس روشن" : "زیرنویس", onClick: toggleCaptions, active: ccOn });
     more.push({ icon: OUTPUT_ICON[webrtc.audioOutputMode], text: "خروجی صدا", onClick: cycleOutput });
@@ -1064,7 +1171,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     more.push({ icon: "list", text: "برنامهٔ جلسه", onClick: () => setModal("agenda") });
     more.push({ icon: "poll", text: tools.poll?.open ? "نظرسنجی در جریان است" : "نظرسنجی سریع", onClick: () => setModal("poll"), active: Boolean(tools.poll?.open) });
     more.push({ icon: "timer", text: tools.timer ? "توقف زمان‌سنج" : "زمان‌سنج", onClick: () => (tools.timer ? act(tools.stopTimer()) : setModal("timer")), active: Boolean(tools.timer) });
-    more.push({ icon: "bookmark", text: "سنجاق واژه", onClick: () => setModal("word") });
+    more.push({ icon: "bookmark", text: "سنجاق واژه یا گرامر", onClick: () => openPin(pinKind) });
     if (!isPhone) more.push({ icon: "share", text: webrtc.screenSharing ? "توقف اشتراک صفحه" : "اشتراک صفحه", onClick: () => void toggleScreen(), active: webrtc.screenSharing });
     if (tools.spotlightUserId) more.push({ icon: "spotlight", text: "لغو نمایش برای همه", onClick: () => act(tools.setSpotlight(null)), active: true });
     more.push({ icon: "rec", text: recording ? "توقف ضبط" : "ضبط جلسه", onClick: toggleRecording, active: recording });
@@ -1251,6 +1358,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
             <CB icon="users" label="افراد" text="افراد" tone={panel === "people" ? "act" : undefined} pressed={panel === "people"} badge={peopleBadge ? fa(peopleBadge) : undefined} onClick={() => togglePanel("people")} />
             {chatBtn}
             <CB icon="words" label="واژه‌ها" text="واژه‌ها" tone={panel === "words" ? "act" : undefined} pressed={panel === "words"} badge={tools.autoSavedWordIds.size && panel !== "words" ? fa(tools.words.length) : undefined} onClick={() => togglePanel("words")} />
+            <CB icon="note" label="گرامر" text="گرامر" tone={panel === "grammar" ? "act" : undefined} pressed={panel === "grammar"} badge={tools.autoSavedGrammarIds.size && panel !== "grammar" ? fa(tools.grammar.length) : undefined} onClick={() => togglePanel("grammar")} />
           </div>
         ) : null}
       </footer>
@@ -1291,7 +1399,23 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       <PollCreator open={modal === "poll"} onClose={() => setModal(null)} onStart={(q, options, anonymous) => { setModal(null); act(tools.startPoll(q, options, anonymous)); }} />
       <TimerPicker open={modal === "timer"} onClose={() => setModal(null)} onStart={(seconds, label) => { setModal(null); act(tools.startTimer(seconds, label)); }} />
       {canModerate ? <PublicLinkModal open={modal === "link"} sessionId={sessionId} onClose={() => setModal(null)} /> : null}
-      <PinWordModal open={modal === "word"} onClose={() => setModal(null)} onPin={(w) => { setModal(null); act(tools.pinWord(w), "واژه برای همه سنجاق شد"); }} />
+      {canModerate ? (
+        <PinModal
+          open={modal === "pin"}
+          kind={pinKind}
+          onKind={setPinKind}
+          onClose={() => setModal(null)}
+          pinnedWords={tools.words.map((w) => w.word)}
+          pinnedLessonIds={tools.grammar.map((g) => g.grammarLessonId)}
+          classLevel={lobby?.level}
+          busy={pinBusy}
+          onPinWord={pinSavedWord}
+          onNewWord={(f) => void pinNewWord(f)}
+          onPinGrammar={pinSavedLesson}
+          onNewGrammar={(g) => void pinNewLesson(g)}
+        />
+      ) : null}
+      <GrammarLessonModal g={openLesson} onClose={() => setOpenLesson(null)} />
       <BreakoutSetup
         open={modal === "breakout"}
         studentCount={remoteTiles.filter((t) => !t.isTeacher).length}

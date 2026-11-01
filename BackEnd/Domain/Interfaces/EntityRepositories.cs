@@ -59,6 +59,8 @@ public interface ICertificateRepository : IRepository<Certificate> { }
 public interface ILiveSessionAgendaItemRepository : IRepository<LiveSessionAgendaItem> { }
 public interface ISessionVocabularyItemRepository : IRepository<SessionVocabularyItem> { }
 public interface IStudentWordRepository : IRepository<StudentWord> { }
+public interface ISessionGrammarItemRepository : IRepository<SessionGrammarItem> { }
+public interface IStudentGrammarLessonRepository : IRepository<StudentGrammarLesson> { }
 public interface ISessionFeedbackRepository : IRepository<SessionFeedback> { }
 public interface IModuleItemCompletionRepository : IRepository<ModuleItemCompletion> { }
 public interface IGrammarPracticeQuestionRepository : IRepository<GrammarPracticeQuestion> { }

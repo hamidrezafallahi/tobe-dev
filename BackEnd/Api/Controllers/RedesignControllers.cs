@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers;
 
-/// <summary>Live-class extras around a session: pre-join lobby, lesson agenda, pinned words, after-class summary and rating.</summary>
+/// <summary>Live-class extras around a session: pre-join lobby, lesson agenda, pinned words and grammar, after-class summary and rating.</summary>
 [ApiController]
 [Route("api/LiveSessions/{sessionId:int}")]
 [Authorize]
@@ -162,6 +162,25 @@ public class LiveSessionExtrasController(
         return (await mediator.Send(new SaveSessionWordsCommand(userId.Value, sessionId, vocabularyItemId), ct)).ToActionResult();
     }
 
+    [HttpGet("grammar")]
+    [GuestAccess]
+    public async Task<IActionResult> Grammar(int sessionId, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new GetSessionGrammarQuery(sessionId, userId.Value), ct)).ToActionResult();
+    }
+
+    /// <summary>Save one pinned lesson (grammarItemId) or all lessons of the session into "My grammar".</summary>
+    [HttpPost("grammar/save")]
+    [GuestAccess]
+    public async Task<IActionResult> SaveGrammar(int sessionId, [FromQuery] int? grammarItemId, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new SaveSessionGrammarCommand(userId.Value, sessionId, grammarItemId), ct)).ToActionResult();
+    }
+
     [HttpPost("feedback")]
     public async Task<IActionResult> Feedback(int sessionId, [FromBody] SessionFeedbackRequest request, CancellationToken ct)
     {
@@ -237,6 +256,37 @@ public class WordBankController(IMediator mediator) : ControllerBase
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         return (await mediator.Send(new DeleteStudentWordCommand(userId.Value, id), ct)).ToActionResult();
+    }
+}
+
+/// <summary>"My grammar": lessons pinned in classes the student attended (or saved by them), with the full text to read.</summary>
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class GrammarBankController(IMediator mediator) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List(CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new GetGrammarBankQuery(userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> Get(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new GetGrammarBankLessonQuery(userId.Value, id), ct)).ToActionResult();
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new DeleteStudentGrammarCommand(userId.Value, id), ct)).ToActionResult();
     }
 }
 

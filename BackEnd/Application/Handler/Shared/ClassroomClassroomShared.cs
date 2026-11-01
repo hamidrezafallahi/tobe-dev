@@ -44,6 +44,21 @@ internal static class ClassroomAccess
         return joined ? new ViewerAccess(user, false, false, isStudent) : null;
     }
 
+    /// <summary>Admitted students still in the room (they get pinned words and grammar saved for them).</summary>
+    public static Task<List<int>> PresentStudentIdsAsync(IUnitOfWork db, LiveSession session, CancellationToken ct) =>
+        db.LiveSessionParticipants
+            .Where(p => p.LiveSessionId == session.Id
+                && p.LeftAt == null
+                && p.IsAdmitted
+                && p.UserId != session.TeacherUserId
+                && p.User.Role.Name == RoleNames.Student)
+            .Select(p => p.UserId)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public static bool IsSessionTeacher(LiveSession session, int userId) =>
+        session.TeacherUserId == userId || session.Class?.TeacherUserId == userId;
+
     public static async Task<LiveSession?> LoadSessionAsync(IUnitOfWork db, int sessionId, CancellationToken ct) =>
         await db.LiveSessions
             .Include(s => s.Class).ThenInclude(c => c.Course)
@@ -67,6 +82,16 @@ internal static class ClassroomMaps
 
     public static SessionVocabularyDto Vocabulary(SessionVocabularyItem v, bool savedByMe) => new(
         v.Id, v.LiveSessionId, v.Word, v.Ipa, v.PartOfSpeech, v.Meaning, v.Example, v.CreatedAt, savedByMe);
+
+    /// <summary><paramref name="g"/> must have its GrammarLesson loaded.</summary>
+    public static SessionGrammarDto Grammar(SessionGrammarItem g, bool savedByMe) => new(
+        g.Id, g.LiveSessionId, g.GrammarLessonId, g.GrammarLesson.Title, g.GrammarLesson.Slug, g.GrammarLesson.Level,
+        g.GrammarLesson.Summary, g.GrammarLesson.ContentMd, g.GrammarLesson.IsPublished, g.CreatedAt, savedByMe);
+
+    /// <summary><paramref name="s"/> must have its GrammarLesson loaded.</summary>
+    public static StudentGrammarDto StudentGrammar(StudentGrammarLesson s) => new(
+        s.Id, s.GrammarLessonId, s.GrammarLesson.Title, s.GrammarLesson.Slug, s.GrammarLesson.Level, s.GrammarLesson.Summary,
+        s.GrammarLesson.IsPublished, s.GrammarLesson.ReadMinutes(), s.SourceSessionId, s.CreatedAt);
 
     public static StudentWordDto Word(StudentWord w, DateTime nowUtc) => new(
         w.Id, w.Word, w.Ipa, w.Meaning, w.Example, w.Box, w.DueAt, w.IsDue(nowUtc), w.ReviewCount,
@@ -127,5 +152,27 @@ internal static class WordBank
         if (pending is not null)
             pending[$"{userId}:{normalized}"] = created;
         return (created, true);
+    }
+}
+
+internal static class GrammarBank
+{
+    /// <summary>Adds the lesson to the student's list unless it is already there. Returns true when it was added.</summary>
+    public static async Task<bool> AddAsync(
+        IUnitOfWork db,
+        int userId,
+        int grammarLessonId,
+        int? sourceSessionId,
+        CancellationToken ct,
+        ISet<string>? pending = null)
+    {
+        var key = $"{userId}:{grammarLessonId}";
+        if (pending is not null && pending.Contains(key))
+            return false;
+        if (await db.StudentGrammarLessons.AnyAsync(g => g.UserId == userId && g.GrammarLessonId == grammarLessonId, ct))
+            return false;
+        db.StudentGrammarLessons.Add(StudentGrammarLesson.Create(userId, grammarLessonId, sourceSessionId));
+        pending?.Add(key);
+        return true;
     }
 }

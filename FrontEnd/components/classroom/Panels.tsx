@@ -2,15 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
-import { Av, Bar, Icon, Pill, Tabs, cx } from "@components/ui/kit";
+import { Av, Bar, Icon, Lvl, Pill, Tabs, cx } from "@components/ui/kit";
+import { Modal } from "@components/ui/overlay";
 import type { ChatMessageDto, RoomState, WaitingParticipant } from "@hooks/useClassroomHub";
 import type { Reaction } from "@hooks/useClassroomTools";
 import { fa, pct, timeFa } from "@lib/fa";
 import type { MediaAvRequest } from "@lib/classroomMediaPermission";
+import { renderLesson } from "@lib/grammarMd";
 import { libraryDownloadUrl, mapLibraryItem, type LibraryItem } from "@models/index";
-import type { SessionVocabulary } from "@models/redesign";
+import type { SessionGrammar, SessionVocabulary } from "@models/redesign";
 
-export type PanelKind = "chat" | "people" | "words" | "files";
+export type PanelKind = "chat" | "people" | "words" | "grammar" | "files";
 
 export const REACTION_FA: Record<string, [string, Parameters<typeof Icon>[0]["name"]]> = {
   got: ["فهمیدم", "check"],
@@ -86,10 +88,101 @@ export function WordCard({
   );
 }
 
+export function GrammarCard({
+  g,
+  onOpen,
+  onSave,
+  onUnpin,
+  compact,
+}: {
+  g: SessionGrammar;
+  onOpen: () => void;
+  onSave?: () => void;
+  onUnpin?: () => void;
+  compact?: boolean;
+}) {
+  return (
+    <div className="wordc">
+      {compact ? (
+        <div className="row between">
+          <span className="xs tl m6 row gap-xs">
+            <Icon name="note" size="s" />
+            گرامر سنجاق‌شده
+          </span>
+          <span className="xs faint">{timeFa(g.createdAt)}</span>
+        </div>
+      ) : null}
+      <div className="row between gap-s">
+        <span className="row gap-xs" style={{ minWidth: 0 }}>
+          <Lvl level={g.level} />
+          <b className={cx("sm", isLatin(g.title) && "lat ltr")} style={{ textAlign: "start" }}>
+            {g.title}
+          </b>
+        </span>
+        {onUnpin ? (
+          <button type="button" className="btn ghost xs ic" aria-label="برداشتن سنجاق" onClick={onUnpin}>
+            <Icon name="x" size="s" />
+          </button>
+        ) : null}
+      </div>
+      {g.summary ? <span className="sm">{g.summary}</span> : null}
+      <div className="row wrap-r gap-xs">
+        <button type="button" className="btn sec sm" onClick={onOpen}>
+          <Icon name="book" size="s" />
+          خواندن درس
+        </button>
+        {onSave ? (
+          <button type="button" className={cx("btn sm", g.savedByMe ? "soft" : "sec")} onClick={onSave} disabled={g.savedByMe}>
+            <Icon name={g.savedByMe ? "check" : "plus"} size="s" />
+            {g.savedByMe ? "در گرامر من ذخیره شد" : "ذخیره در گرامر من"}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** The text of a pinned lesson, readable by everyone in class (drafts too, since they have no public page yet). */
+export function GrammarLessonModal({ g, onClose }: { g: SessionGrammar | null; onClose: () => void }) {
+  const html = useMemo(() => (g?.contentMd ? renderLesson(g.contentMd).html : ""), [g]);
+  return (
+    <Modal
+      open={g !== null}
+      onClose={onClose}
+      title={g ? <span className={cx(isLatin(g.title) && "lat ltr")}>{g.title}</span> : ""}
+      footer={
+        <>
+          {g?.isPublished ? (
+            <a className="btn sec grow" href={`/grammar/${g.slug}`} target="_blank" rel="noopener noreferrer">
+              <Icon name="ext" size="s" />
+              صفحهٔ کامل درس
+            </a>
+          ) : null}
+          <button type="button" className="btn pri grow" onClick={onClose}>
+            بستن
+          </button>
+        </>
+      }
+    >
+      {g ? (
+        <>
+          <span className="row gap-xs">
+            <Lvl level={g.level} />
+            {g.isPublished ? null : <Pill>پیش‌نویس استاد</Pill>}
+          </span>
+          {g.summary ? <p className="sm">{g.summary}</p> : null}
+          {html ? <div className="well prose" style={{ maxWidth: "none" }} dangerouslySetInnerHTML={{ __html: html }} /> : null}
+        </>
+      ) : null}
+    </Modal>
+  );
+}
+
 /* ─── Chat ─────────────────────────────────────────────────────────── */
 export function ChatTab({
   messages,
   words,
+  grammar,
   reactions,
   teacherUserId,
   selfUserId,
@@ -99,10 +192,13 @@ export function ChatTab({
   onHide,
   onDelete,
   onSaveWord,
-  onPinWord,
+  onSaveGrammar,
+  onOpenGrammar,
+  onPin,
 }: {
   messages: ChatMessageDto[];
   words: SessionVocabulary[];
+  grammar: SessionGrammar[];
   reactions: Reaction[];
   teacherUserId?: number;
   selfUserId?: number;
@@ -112,17 +208,23 @@ export function ChatTab({
   onHide: (id: number) => void;
   onDelete: (id: number) => void;
   onSaveWord: (id: number) => void;
-  onPinWord: () => void;
+  onSaveGrammar: (id: number) => void;
+  onOpenGrammar: (g: SessionGrammar) => void;
+  /** Teacher: open the pin dialog (word or grammar). */
+  onPin: () => void;
 }) {
   const [text, setText] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const items = useMemo(() => {
-    const list: Array<{ at: string; kind: "msg"; m: ChatMessageDto } | { at: string; kind: "word"; w: SessionVocabulary }> = [
+    const list: Array<
+      { at: string; kind: "msg"; m: ChatMessageDto } | { at: string; kind: "word"; w: SessionVocabulary } | { at: string; kind: "grammar"; g: SessionGrammar }
+    > = [
       ...messages.map((m) => ({ at: m.sentAt, kind: "msg" as const, m })),
       ...words.map((w) => ({ at: w.createdAt, kind: "word" as const, w })),
+      ...grammar.map((g) => ({ at: g.createdAt, kind: "grammar" as const, g })),
     ];
     return list.sort((a, b) => a.at.localeCompare(b.at));
-  }, [messages, words]);
+  }, [messages, words, grammar]);
   const recent = reactions.filter((r) => Date.now() - r.at < 60_000);
   const counts = Object.entries(
     recent.reduce<Record<string, Set<number>>>((acc, r) => {
@@ -149,7 +251,9 @@ export function ChatTab({
         {items.length === 0 ? <p className="xs faint" style={{ textAlign: "center" }}>هنوز پیامی نیست. اولین سؤال را بپرسید.</p> : null}
         {items.map((it) =>
           it.kind === "word" ? (
-            <WordCard key={`w-${it.w.id}`} w={it.w} compact onSave={() => onSaveWord(it.w.id)} />
+            <WordCard key={`w-${it.w.id}`} w={it.w} compact onSave={canModerate ? undefined : () => onSaveWord(it.w.id)} />
+          ) : it.kind === "grammar" ? (
+            <GrammarCard key={`g-${it.g.id}`} g={it.g} compact onOpen={() => onOpenGrammar(it.g)} onSave={canModerate ? undefined : () => onSaveGrammar(it.g.id)} />
           ) : (
             <div key={`m-${it.m.id}`} className={cx("msg", it.m.userId === teacherUserId && "t", it.m.isHidden && "hidden")}>
               <Av name={it.m.userName} size="s" />
@@ -191,7 +295,7 @@ export function ChatTab({
           <input className="inp" style={{ height: 42 }} placeholder="پیام به همه…" value={text} onChange={(e) => setText(e.target.value)} disabled={disabled} maxLength={2000} />
         </label>
         {canModerate ? (
-          <button type="button" className="btn sec sm ic" aria-label="سنجاق واژه" title="سنجاق واژه" onClick={onPinWord}>
+          <button type="button" className="btn sec sm ic" aria-label="سنجاق واژه یا گرامر" title="سنجاق واژه یا گرامر" onClick={onPin}>
             <Icon name="bookmark" size="s" />
           </button>
         ) : null}
@@ -487,8 +591,53 @@ export function WordsTab({
         <span className="xs mut grow">{fa(words.length)} واژه · مرور در پنل بعد از کلاس</span>
         {canModerate ? (
           <button type="button" className="btn pri sm" onClick={onAdd}>
-            <Icon name="plus" size="s" />
-            واژهٔ تازه
+            <Icon name="bookmark" size="s" />
+            سنجاق واژه
+          </button>
+        ) : unsaved > 0 ? (
+          <button type="button" className="btn soft sm" onClick={onSaveAll}>
+            ذخیرهٔ همه
+          </button>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+/* ─── Grammar ──────────────────────────────────────────────────────── */
+export function GrammarTab({
+  items,
+  canModerate,
+  onOpen,
+  onSave,
+  onSaveAll,
+  onUnpin,
+  onAdd,
+}: {
+  items: SessionGrammar[];
+  canModerate: boolean;
+  onOpen: (g: SessionGrammar) => void;
+  onSave: (id: number) => void;
+  onSaveAll: () => void;
+  onUnpin: (id: number) => void;
+  onAdd: () => void;
+}) {
+  const unsaved = items.filter((g) => !g.savedByMe).length;
+  return (
+    <>
+      <div className="rp-b">
+        <p className="xs mut">درس‌های گرامری که استاد در این جلسه سنجاق کرده؛ برای زبان‌آموزان حاضر خودکار در «گرامر من» ذخیره می‌شوند.</p>
+        {items.length === 0 ? <p className="sm mut">هنوز درس گرامری سنجاق نشده است.</p> : null}
+        {items.map((g) => (
+          <GrammarCard key={g.id} g={g} onOpen={() => onOpen(g)} onSave={canModerate ? undefined : () => onSave(g.id)} onUnpin={canModerate ? () => onUnpin(g.id) : undefined} />
+        ))}
+      </div>
+      <div className="rp-f">
+        <span className="xs mut grow">{fa(items.length)} درس · مرور در پنل بعد از کلاس</span>
+        {canModerate ? (
+          <button type="button" className="btn pri sm" onClick={onAdd}>
+            <Icon name="bookmark" size="s" />
+            سنجاق گرامر
           </button>
         ) : unsaved > 0 ? (
           <button type="button" className="btn soft sm" onClick={onSaveAll}>
@@ -716,6 +865,7 @@ export function SidePanel({
               { value: "chat", label: "گفتگو", count: counts.chat },
               { value: "people", label: "افراد", count: counts.people },
               { value: "words", label: "واژه‌ها", count: counts.words },
+              { value: "grammar", label: "گرامر", count: counts.grammar },
               { value: "files", label: "فایل‌ها" },
             ]}
             value={kind}

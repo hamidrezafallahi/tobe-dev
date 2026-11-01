@@ -132,15 +132,27 @@ public class PinSessionWordCommandHandler(IUnitOfWork db)
             return ServiceResult<PinnedWordResultDto>.NotFound("Session not found.");
         if (session.Status != LiveSessionStatus.Open)
             return ServiceResult<PinnedWordResultDto>.Conflict("Session is closed.");
-        if (session.TeacherUserId != request.CurrentUserId && session.Class?.TeacherUserId != request.CurrentUserId)
+        if (!ClassroomAccess.IsSessionTeacher(session, request.CurrentUserId))
             return ServiceResult<PinnedWordResultDto>.Forbidden("Only the teacher can pin words.");
+
+        var (word, ipa, partOfSpeech, meaning, example) =
+            (request.Word, request.Ipa, request.PartOfSpeech, request.Meaning, request.Example);
+        if (request.VocabularyWordId is int vocabularyWordId)
+        {
+            var saved = await db.VocabularyWords.AsNoTracking()
+                .FirstOrDefaultAsync(w => w.Id == vocabularyWordId, cancellationToken);
+            if (saved is null)
+                return ServiceResult<PinnedWordResultDto>.NotFound("Word not found.");
+            // The word list allows longer examples than a pinned card.
+            (word, ipa, partOfSpeech, meaning, example) = (saved.Word, saved.Ipa, saved.PartOfSpeech, saved.Meaning,
+                Clip(saved.Example, SessionVocabularyItem.ExampleMaxLength));
+        }
 
         SessionVocabularyItem item;
         try
         {
             item = SessionVocabularyItem.Create(
-                session.Id, session.ClassId, request.Word, request.Ipa, request.PartOfSpeech,
-                request.Meaning, request.Example, request.CurrentUserId);
+                session.Id, session.ClassId, word, ipa, partOfSpeech, meaning, example, request.CurrentUserId);
         }
         catch (DomainException ex)
         {
@@ -151,16 +163,7 @@ public class PinSessionWordCommandHandler(IUnitOfWork db)
         await db.SaveChangesAsync(cancellationToken);
 
         // Every admitted student in the room gets the word in their bank straight away.
-        var studentIds = await db.LiveSessionParticipants
-            .Where(p => p.LiveSessionId == session.Id
-                && p.LeftAt == null
-                && p.IsAdmitted
-                && p.UserId != session.TeacherUserId
-                && p.User.Role.Name == RoleNames.Student)
-            .Select(p => p.UserId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
+        var studentIds = await ClassroomAccess.PresentStudentIdsAsync(db, session, cancellationToken);
         var pending = new Dictionary<string, StudentWord>();
         foreach (var studentId in studentIds)
         {
@@ -172,6 +175,9 @@ public class PinSessionWordCommandHandler(IUnitOfWork db)
         return ServiceResult<PinnedWordResultDto>.Ok(new PinnedWordResultDto(
             ClassroomMaps.Vocabulary(item, false), studentIds));
     }
+
+    private static string? Clip(string? value, int max) =>
+        value is { Length: > 0 } && value.Length > max ? value[..max].TrimEnd() : value;
 }
 
 public class UnpinSessionWordCommandHandler(IUnitOfWork db)

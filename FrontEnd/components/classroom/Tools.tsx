@@ -401,50 +401,6 @@ export function TimerPicker({ open, onClose, onStart }: { open: boolean; onClose
   );
 }
 
-export function PinWordModal({ open, onClose, onPin }: { open: boolean; onClose: () => void; onPin: (w: { word: string; ipa: string; partOfSpeech: string; meaning: string; example: string }) => void }) {
-  const [f, setF] = useState({ word: "", ipa: "", partOfSpeech: "", meaning: "", example: "" });
-  useEffect(() => {
-    if (open) setF({ word: "", ipa: "", partOfSpeech: "", meaning: "", example: "" });
-  }, [open]);
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="سنجاق واژه"
-      footer={
-        <>
-          <button type="button" className="btn sec grow" onClick={onClose}>
-            انصراف
-          </button>
-          <button type="button" className="btn pri grow" disabled={!f.word.trim()} onClick={() => onPin(f)}>
-            سنجاق برای همه
-          </button>
-        </>
-      }
-    >
-      <div className="fgrid">
-        <Field label="واژه">
-          <input className="inp ltr lat" value={f.word} onChange={(e) => setF({ ...f, word: e.target.value })} maxLength={80} autoFocus />
-        </Field>
-        <Field label="تلفظ (IPA)" optional>
-          <input className="inp ltr lat" value={f.ipa} onChange={(e) => setF({ ...f, ipa: e.target.value })} placeholder="/aɪˈtɪn.ər.ər.i/" maxLength={80} />
-        </Field>
-        <Field label="نوع کلمه" optional>
-          <input className="inp ltr" value={f.partOfSpeech} onChange={(e) => setF({ ...f, partOfSpeech: e.target.value })} placeholder="noun" maxLength={30} />
-        </Field>
-        <Field label="معنی" optional>
-          <input className="inp" value={f.meaning} onChange={(e) => setF({ ...f, meaning: e.target.value })} maxLength={300} />
-        </Field>
-        <div className="full">
-          <Field label="مثال" optional>
-            <input className="inp ltr lat" value={f.example} onChange={(e) => setF({ ...f, example: e.target.value })} maxLength={300} />
-          </Field>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
 /* ─── Breakouts ────────────────────────────────────────────────────── */
 
 export function BreakoutTask({ breakout }: { breakout: Breakout }) {

@@ -92,6 +92,7 @@ public class VocabularyWordConfiguration : IEntityTypeConfiguration<VocabularyWo
         builder.Property(x => x.Ipa).HasMaxLength(VocabularyWord.IpaMaxLength);
         builder.Property(x => x.Example).HasMaxLength(VocabularyWord.ExampleMaxLength);
         builder.Property(x => x.Level).HasMaxLength(10);
+        builder.Property(x => x.PartOfSpeech).HasMaxLength(VocabularyWord.PartOfSpeechMaxLength);
         builder.HasIndex(x => x.NormalizedWord).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.HasIndex(x => x.Level);
     }

@@ -61,6 +61,8 @@ public sealed class CertificateRepository(AppDbContext context) : Repository<Cer
 public sealed class LiveSessionAgendaItemRepository(AppDbContext context) : Repository<LiveSessionAgendaItem>(context), ILiveSessionAgendaItemRepository { }
 public sealed class SessionVocabularyItemRepository(AppDbContext context) : Repository<SessionVocabularyItem>(context), ISessionVocabularyItemRepository { }
 public sealed class StudentWordRepository(AppDbContext context) : Repository<StudentWord>(context), IStudentWordRepository { }
+public sealed class SessionGrammarItemRepository(AppDbContext context) : Repository<SessionGrammarItem>(context), ISessionGrammarItemRepository { }
+public sealed class StudentGrammarLessonRepository(AppDbContext context) : Repository<StudentGrammarLesson>(context), IStudentGrammarLessonRepository { }
 public sealed class SessionFeedbackRepository(AppDbContext context) : Repository<SessionFeedback>(context), ISessionFeedbackRepository { }
 public sealed class ModuleItemCompletionRepository(AppDbContext context) : Repository<ModuleItemCompletion>(context), IModuleItemCompletionRepository { }
 public sealed class GrammarPracticeQuestionRepository(AppDbContext context) : Repository<GrammarPracticeQuestion>(context), IGrammarPracticeQuestionRepository { }

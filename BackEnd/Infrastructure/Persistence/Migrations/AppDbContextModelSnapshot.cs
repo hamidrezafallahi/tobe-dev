@@ -3912,6 +3912,63 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.ToTable("SessionFeedbacks", (string)null);
                 });
 
+            modelBuilder.Entity("LanguageInstitute.Domain.Entities.SessionGrammarItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClassId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GrammarLessonId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("LiveSessionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PinnedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int?>("UpdatedBy")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassId");
+
+                    b.HasIndex("GrammarLessonId");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("LiveSessionId");
+
+                    b.ToTable("SessionGrammarItems", (string)null);
+                });
+
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.SessionVocabularyItem", b =>
                 {
                     b.Property<int>("Id")
@@ -3983,6 +4040,60 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.HasIndex("LiveSessionId");
 
                     b.ToTable("SessionVocabularyItems", (string)null);
+                });
+
+            modelBuilder.Entity("LanguageInstitute.Domain.Entities.StudentGrammarLesson", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GrammarLessonId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("SourceSessionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int?>("UpdatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GrammarLessonId");
+
+                    b.HasIndex("IsDeleted");
+
+                    b.HasIndex("UserId", "GrammarLessonId")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("StudentGrammarLessons", (string)null);
                 });
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.StudentWord", b =>
@@ -4425,6 +4536,9 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Level")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
@@ -4438,6 +4552,10 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
+
+                    b.Property<string>("PartOfSpeech")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp without time zone");
@@ -5310,6 +5428,25 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("LanguageInstitute.Domain.Entities.SessionGrammarItem", b =>
+                {
+                    b.HasOne("LanguageInstitute.Domain.Entities.GrammarLesson", "GrammarLesson")
+                        .WithMany()
+                        .HasForeignKey("GrammarLessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LanguageInstitute.Domain.Entities.LiveSession", "LiveSession")
+                        .WithMany()
+                        .HasForeignKey("LiveSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GrammarLesson");
+
+                    b.Navigation("LiveSession");
+                });
+
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.SessionVocabularyItem", b =>
                 {
                     b.HasOne("LanguageInstitute.Domain.Entities.LiveSession", "LiveSession")
@@ -5319,6 +5456,25 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("LiveSession");
+                });
+
+            modelBuilder.Entity("LanguageInstitute.Domain.Entities.StudentGrammarLesson", b =>
+                {
+                    b.HasOne("LanguageInstitute.Domain.Entities.GrammarLesson", "GrammarLesson")
+                        .WithMany()
+                        .HasForeignKey("GrammarLessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LanguageInstitute.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GrammarLesson");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.StudentWord", b =>
