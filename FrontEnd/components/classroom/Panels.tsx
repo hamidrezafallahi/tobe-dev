@@ -22,13 +22,46 @@ export const REACTION_FA: Record<string, [string, Parameters<typeof Icon>[0]["na
   bravo: ["آفرین", "clap"],
 };
 
+// On phones the default voice follows the system language (often Persian), and
+// `lang` alone doesn't switch it, so an English voice is picked explicitly.
+// Voices load asynchronously on mobile, hence the early load + voiceschanged.
+let enVoice: SpeechSynthesisVoice | null = null;
+// Kept referenced: mobile Safari can drop an utterance that gets garbage-collected mid-speech.
+let current: SpeechSynthesisUtterance | null = null;
+
+function pickEnglishVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  const norm = (v: SpeechSynthesisVoice) => v.lang.replace("_", "-").toLowerCase();
+  const en = voices.filter((v) => norm(v).startsWith("en"));
+  enVoice =
+    en.find((v) => norm(v) === "en-us" && v.localService) ??
+    en.find((v) => norm(v) === "en-us") ??
+    en.find((v) => norm(v) === "en-gb") ??
+    en[0] ??
+    null;
+}
+
+if (typeof window !== "undefined" && "speechSynthesis" in window) {
+  pickEnglishVoice();
+  window.speechSynthesis.addEventListener?.("voiceschanged", pickEnglishVoice);
+}
+
 export function speak(text: string) {
   try {
+    const synth = window.speechSynthesis;
+    if (!enVoice) pickEnglishVoice();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US";
+    if (enVoice) u.voice = enVoice;
+    u.lang = enVoice?.lang.replace("_", "-") ?? "en-US";
     u.rate = 0.9;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
+    u.onend = u.onerror = () => {
+      if (current === u) current = null;
+    };
+    // cancel() right before speak() silently drops the new utterance on Android Chrome.
+    if (synth.speaking || synth.pending) synth.cancel();
+    synth.resume();
+    current = u;
+    synth.speak(u);
   } catch {
     /* not supported */
   }
