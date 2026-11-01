@@ -151,8 +151,8 @@ export default function LoginForm() {
           </Link>
         </p>
       </div>
-      <div className="d-only" style={{ background: "var(--ink)", padding: 40, display: "flex", flexDirection: "column", justifyContent: "center", gap: 24, color: "#C9D7E4" }}>
-        <span className="eyebrow" style={{ color: "var(--teal-l)" }}>
+      <div className="d-only" style={{ background: "var(--ink)", padding: 40, display: "flex", flexDirection: "column", justifyContent: "center", gap: 24, color: "#fff" }}>
+        <span className="eyebrow" style={{ color: "#fff" }}>
           بعد از ورود
         </span>
         <h2 className="h1" style={{ color: "#fff", maxWidth: "18ch" }}>
@@ -168,7 +168,7 @@ export default function LoginForm() {
             ] as const
           ).map(([icon, t]) => (
             <li key={t} className="row gap-m">
-              <span className="ico" style={{ background: "rgba(255,255,255,.08)", color: "var(--teal-l)" }}>
+              <span className="ico" style={{ background: "#fff", color: "var(--ink)" }}>
                 <Icon name={icon} />
               </span>
               <span>{t}</span>
