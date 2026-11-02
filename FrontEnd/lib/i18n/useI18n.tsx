@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -10,46 +11,48 @@ import {
   type ReactNode,
 } from "react";
 
-import {
-  applyDocumentLocale,
-  DEFAULT_LOCALE,
-  type Locale,
-  persistLocale,
-  readStoredLocale,
-} from "@lib/i18n/locale";
-import { translate } from "@lib/i18n/messages";
+import { formatterFor, type Formatter } from "@lib/i18n/format";
+import { applyDocumentLocale, localeDir, type Locale, persistLocale } from "@lib/i18n/locale";
+import { translate, type MessageKey, type MessageVars } from "@lib/i18n/messages";
 
-type I18nContextValue = {
+export type TFunction = (path: MessageKey, vars?: MessageVars) => string;
+
+type I18nContextValue = Formatter & {
   locale: Locale;
+  dir: "rtl" | "ltr";
   setLocale: (locale: Locale) => void;
-  t: (path: string, vars?: Record<string, string | number>) => string;
+  t: TFunction;
 };
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() =>
-    typeof window !== "undefined" ? readStoredLocale() : DEFAULT_LOCALE
-  );
+/**
+ * Holds the UI language. The first value comes from the server (the li_locale cookie read in the root layout), so
+ * the server HTML and the first client render agree; switching writes the cookie and refreshes the server
+ * components so they render in the new language too.
+ */
+export function I18nProvider({ initialLocale, children }: { initialLocale: Locale; children: ReactNode }) {
+  const [locale, setLocaleState] = useState<Locale>(initialLocale);
+  const router = useRouter();
 
   useEffect(() => {
     applyDocumentLocale(locale);
   }, [locale]);
 
-  const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next);
-    persistLocale(next);
-    applyDocumentLocale(next);
-  }, []);
-
-  const t = useCallback(
-    (path: string, vars?: Record<string, string | number>) =>
-      translate(locale, path, vars),
-    [locale]
+  const setLocale = useCallback(
+    (next: Locale) => {
+      setLocaleState(next);
+      persistLocale(next);
+      applyDocumentLocale(next);
+      router.refresh();
+    },
+    [router]
   );
 
+  const t = useCallback<TFunction>((path, vars) => translate(locale, path, vars), [locale]);
+
   const value = useMemo(
-    () => ({ locale, setLocale, t }),
+    () => ({ ...formatterFor(locale), locale, dir: localeDir(locale), setLocale, t }),
     [locale, setLocale, t]
   );
 

@@ -5,10 +5,10 @@ import { useMemo, useState } from "react";
 
 import AudioCard from "@components/site/AudioCard";
 import { Empty, ErrorNote, Icon, LoadingCards, Lvl, Pill, SearchBox, Tabs } from "@components/ui/kit";
-import { dateFa, sizeFa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useApi } from "@lib/useApi";
 import { libraryDownloadUrl } from "@models/index";
-import { MEDIA_LABEL, mediaKind, type LibraryCatalogItem } from "@models/redesign";
+import { MEDIA_KEY, mediaKind, type LibraryCatalogItem } from "@models/redesign";
 
 type Kind = "all" | ReturnType<typeof mediaKind>;
 const ICON: Record<ReturnType<typeof mediaKind>, Parameters<typeof Icon>[0]["name"]> = {
@@ -20,6 +20,7 @@ const ICON: Record<ReturnType<typeof mediaKind>, Parameters<typeof Icon>[0]["nam
 };
 
 export default function LibraryClient() {
+  const { t, fmtDate, fileSize } = useI18n();
   const { data, isLoading, error, refetch } = useApi<LibraryCatalogItem[]>("Library/catalog", { id: "catalog" });
   const [kind, setKind] = useState<Kind>("all");
   const [q, setQ] = useState("");
@@ -37,29 +38,29 @@ export default function LibraryClient() {
   const list = items.filter((i) => (kind === "all" || mediaKind(i.mediaType) === kind) && (!term || `${i.title} ${i.description ?? ""}`.toLowerCase().includes(term)));
   const tabs = (["all", "audio", "pdf", "video", "sheet", "doc"] as Kind[])
     .filter((k) => k === "all" || counts[k])
-    .map((k) => ({ value: k, label: k === "all" ? "همه" : MEDIA_LABEL[k as Exclude<Kind, "all">], count: counts[k] ?? 0 }));
+    .map((k) => ({ value: k, label: k === "all" ? t("libraryPage.all") : t(MEDIA_KEY[k as Exclude<Kind, "all">]), count: counts[k] ?? 0 }));
 
   return (
     <section className="sect s">
       <div className="wrap col gap-l">
         <div className="row between wrap-r gap-m">
           <div className="grow" style={{ minWidth: 0 }}>
-            <Tabs items={tabs} value={kind} onChange={setKind} label="نوع منبع" />
+            <Tabs items={tabs} value={kind} onChange={setKind} label={t("libraryPage.kind")} />
           </div>
-          <SearchBox value={q} onChange={setQ} placeholder="جستجوی منبع" />
+          <SearchBox value={q} onChange={setQ} placeholder={t("libraryPage.search")} />
         </div>
         {isLoading ? (
           <LoadingCards n={3} />
         ) : error && error !== "network" ? (
           <ErrorNote onRetry={() => void refetch()} />
         ) : list.length === 0 ? (
-          <Empty icon="folder" title="منبعی پیدا نشد" text="منابع عمومی به‌زودی اضافه می‌شوند؛ منابع کلاس‌ها بعد از ورود در دسترس‌اند." />
+          <Empty icon="folder" title={t("libraryPage.emptyT")} text={t("libraryPage.emptyS")} />
         ) : (
           <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
             {list.map((i) => {
               const k = mediaKind(i.mediaType);
               const url = libraryDownloadUrl(i.id);
-              const meta = [MEDIA_LABEL[k], sizeFa(i.sizeBytes)].filter(Boolean).join(" · ");
+              const meta = [t(MEDIA_KEY[k]), fileSize(i.sizeBytes)].filter(Boolean).join(" · ");
               return (
                 <div key={i.id} className="card col gap-m">
                   <div className="row gap-m">
@@ -78,25 +79,27 @@ export default function LibraryClient() {
                   {k === "audio" && i.canOpen && playing === i.id ? <AudioCard src={url} autoPlay /> : null}
                   <div className="row between">
                     {i.canOpen ? (
-                      <span className="xs mut">{i.isPublic ? "عمومی" : `کلاس: ${i.classTitles.join("، ") || "—"}`} · {dateFa(i.createdAt, false)}</span>
+                      <span className="xs mut">
+                        {i.isPublic ? t("libraryPage.public") : t("libraryPage.classes", { names: i.classTitles.join(t("fmt.listSep")) || "—" })} · {fmtDate(i.createdAt, false)}
+                      </span>
                     ) : (
                       <Pill tone="out" icon="lock">
-                        فقط زبان‌آموزان {i.classTitles[0] ? `کلاس ${i.classTitles[0]}` : "کلاس"}
+                        {i.classTitles[0] ? t("libraryPage.onlyStudentsOf", { name: i.classTitles[0] }) : t("libraryPage.onlyStudents")}
                       </Pill>
                     )}
                     {!i.canOpen ? (
                       <Link className="lnk sm" href="/login?next=/library">
-                        ورود
+                        {t("libraryPage.login")}
                       </Link>
                     ) : k === "audio" ? (
                       <button type="button" className="btn ghost sm" onClick={() => setPlaying(playing === i.id ? null : i.id)}>
                         <Icon name={playing === i.id ? "x" : "play"} size="s" />
-                        {playing === i.id ? "بستن" : "پخش"}
+                        {playing === i.id ? t("libraryPage.close") : t("libraryPage.play")}
                       </button>
                     ) : (
                       <a className="btn ghost sm" href={url} target="_blank" rel="noopener noreferrer">
                         <Icon name={k === "video" ? "play" : "download"} size="s" />
-                        {k === "video" ? "پخش" : "دانلود"}
+                        {k === "video" ? t("libraryPage.play") : t("libraryPage.download")}
                       </a>
                     )}
                   </div>

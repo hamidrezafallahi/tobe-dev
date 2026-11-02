@@ -1,8 +1,8 @@
 import type { Locale } from "@lib/i18n/locale";
 import { localeIntlTag } from "@lib/i18n/locale";
+import { translate } from "@lib/i18n/messages";
 import type {
   ApiResponse,
-  PlacementRequestStatus,
   ReviewStatus,
   TeachingMode,
 } from "@models/index";
@@ -15,14 +15,6 @@ export function teachingModeKey(mode: TeachingMode | "Any"): string {
 export function reviewStatusKey(status: ReviewStatus): string {
   return `site.status${status}`;
 }
-
-export const placementStatusLabel: Record<PlacementRequestStatus, string> = {
-  New: "جدید",
-  Contacted: "تماس گرفته شد",
-  Scheduled: "زمان تعیین سطح هماهنگ شد",
-  Done: "انجام شد",
-  Cancelled: "لغو شد",
-};
 
 export function formatNumber(value: number, locale: Locale): string {
   try {
@@ -40,7 +32,7 @@ export function formatFee(
 ): string | null {
   if (amount == null) return null;
   const cur = currency || "IRR";
-  const unit = locale === "fa" && cur === "IRR" ? "ریال" : cur;
+  const unit = cur === "IRR" ? translate(locale, "fmt.rial") : cur;
   return `${formatNumber(amount, locale)} ${unit}`;
 }
 

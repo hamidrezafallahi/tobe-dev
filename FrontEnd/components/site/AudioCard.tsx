@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@components/ui/kit";
-import { clockFa, fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 
 const BARS = Array.from({ length: 44 }, (_, j) => 20 + Math.round(Math.abs(Math.sin(j * 1.7)) * 70));
 const SPEEDS = [1, 1.25, 0.75];
 
 /** Compact audio player with a decorative waveform, seek and speed (library items). */
 export default function AudioCard({ src, autoPlay }: { src: string; autoPlay?: boolean }) {
+  const { t: tr, clock, num } = useI18n();
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
@@ -37,7 +38,7 @@ export default function AudioCard({ src, autoPlay }: { src: string; autoPlay?: b
       <button
         type="button"
         className="wave"
-        aria-label="جابه‌جایی در فایل"
+        aria-label={tr("audio.seek")}
         onClick={(e) => {
           const a = ref.current;
           if (!a || !d) return;
@@ -55,7 +56,7 @@ export default function AudioCard({ src, autoPlay }: { src: string; autoPlay?: b
         <button
           type="button"
           className="btn pri sm ic"
-          aria-label={playing ? "توقف" : "پخش"}
+          aria-label={playing ? tr("audio.pause") : tr("audio.play")}
           onClick={() => {
             const a = ref.current;
             if (!a) return;
@@ -66,7 +67,7 @@ export default function AudioCard({ src, autoPlay }: { src: string; autoPlay?: b
           <Icon name={playing ? "pause" : "play"} size="s" />
         </button>
         <span className="xs num mut">
-          {clockFa(t)} / {clockFa(d)}
+          {clock(t)} / {clock(d)}
         </span>
         <button
           type="button"
@@ -76,9 +77,9 @@ export default function AudioCard({ src, autoPlay }: { src: string; autoPlay?: b
             setSpeed(next);
             if (ref.current) ref.current.playbackRate = SPEEDS[next];
           }}
-          aria-label="سرعت پخش"
+          aria-label={tr("audio.speed")}
         >
-          سرعت {fa(SPEEDS[speed])}×
+          {tr("audio.speedValue", { value: num(SPEEDS[speed]) })}
         </button>
       </div>
     </div>

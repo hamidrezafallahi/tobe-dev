@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Bar, Money, cx } from "@components/ui/kit";
-import { fa, slotsFa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import type { PublicCourseClassFull } from "@models/redesign";
 
 export default function EnrollCard({
@@ -14,6 +14,7 @@ export default function EnrollCard({
   course: { id: number; levelCode: string; feeAmount: number | null; feeCurrency: string | null; sessionCount: number | null };
   classes: PublicCourseClassFull[];
 }) {
+  const { t, fmtSlots } = useI18n();
   const firstOpen = classes.find((c) => c.seatsLeft > 0) ?? classes[0];
   const [pick, setPick] = useState<number | null>(firstOpen?.id ?? null);
   const picked = classes.find((c) => c.id === pick);
@@ -23,13 +24,13 @@ export default function EnrollCard({
     <div className="card raise col gap-m">
       <div className="row between">
         <span className="price" style={{ fontSize: 22 }}>
-          {course.feeAmount != null ? <Money amount={course.feeAmount} currency={course.feeCurrency} /> : "شهریه: تماس بگیرید"}
+          {course.feeAmount != null ? <Money amount={course.feeAmount} currency={course.feeCurrency} /> : t("enrollCard.feeContact")}
         </span>
-        {course.sessionCount ? <span className="xs mut">کل دوره · {fa(course.sessionCount)} جلسه</span> : null}
+        {course.sessionCount ? <span className="xs mut">{t("enrollCard.wholeCourse", { count: course.sessionCount })}</span> : null}
       </div>
       {classes.length > 0 ? (
-        <div className="col gap-s" role="radiogroup" aria-label="کلاس‌های در حال ثبت‌نام">
-          <b className="sm">کلاس‌های در حال ثبت‌نام</b>
+        <div className="col gap-s" role="radiogroup" aria-label={t("enrollCard.openClasses")}>
+          <b className="sm">{t("enrollCard.openClasses")}</b>
           {classes.map((k) => {
             const low = k.seatsLeft < 3;
             const full = k.seatsLeft <= 0;
@@ -50,10 +51,10 @@ export default function EnrollCard({
                     {k.title}
                     {k.teacherName ? ` · ${k.teacherName}` : ""}
                   </b>
-                  {k.slots?.length ? <span className="xs mut num">{slotsFa(k.slots)}</span> : <span className="xs mut">{k.termName}</span>}
+                  {k.slots?.length ? <span className="xs mut num">{fmtSlots(k.slots)}</span> : <span className="xs mut">{k.termName}</span>}
                   <span className="row gap-s xs" style={{ marginTop: 6 }}>
                     <Bar value={((k.capacity - k.seatsLeft) / Math.max(1, k.capacity)) * 100} tone={low ? "warn" : ""} />
-                    <span style={{ whiteSpace: "nowrap", color: low ? "var(--warn)" : "var(--muted)" }}>{full ? "تکمیل" : `${fa(k.seatsLeft)} جای خالی`}</span>
+                    <span style={{ whiteSpace: "nowrap", color: low ? "var(--warn)" : "var(--muted)" }}>{full ? t("enrollCard.full") : t("enrollCard.seatsLeft", { count: k.seatsLeft })}</span>
                   </span>
                 </span>
               </button>
@@ -61,13 +62,13 @@ export default function EnrollCard({
           })}
         </div>
       ) : (
-        <p className="sm mut">فعلاً کلاس بازی برای این دوره نیست. درخواست بدهید تا با باز شدن کلاس تازه با شما تماس بگیریم.</p>
+        <p className="sm mut">{t("enrollCard.noOpen")}</p>
       )}
       <Link className="btn pri lg block" href={href}>
-        {picked ? "درخواست ثبت‌نام در این کلاس" : "درخواست ثبت‌نام"}
+        {picked ? t("enrollCard.requestThis") : t("enrollCard.request")}
       </Link>
       <p className="xs mut" style={{ textAlign: "center" }}>
-        بعد از درخواست، پذیرش برای تأیید سطح و صدور فاکتور تماس می‌گیرد.
+        {t("enrollCard.after")}
       </p>
     </div>
   );

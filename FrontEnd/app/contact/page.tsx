@@ -1,32 +1,38 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import PublicShell, { contactInfo } from "@components/shell/PublicShell";
+import PublicShell from "@components/shell/PublicShell";
+import { contactDetails } from "@components/site/contact";
 import { Crumbs, Icon, type IconName } from "@components/ui/kit";
+import { getI18n } from "@lib/i18n/server";
 
 import ContactClient from "./ContactClient";
 
-export const metadata: Metadata = {
-  title: "تماس با ما",
-  description: "سؤال، پیشنهاد یا درخواست مشاوره برای کلاس‌های زبان آنلاین؟ پیام بگذارید تا همکاران ما با شما تماس بگیرند.",
-  alternates: { canonical: "/contact" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t("contactPage.title"),
+    description: "سؤال، پیشنهاد یا درخواست مشاوره برای کلاس‌های زبان آنلاین؟ پیام بگذارید تا همکاران ما با شما تماس بگیرند.",
+    alternates: { canonical: "/contact" },
+  };
+}
 
-export default function ContactPage() {
-  const contact = contactInfo();
+export default async function ContactPage() {
+  const { t } = await getI18n();
+  const contact = contactDetails(t);
   const rows: Array<[IconName, string, string, boolean]> = [
-    ["pin", "نشانی", contact.address, false],
-    ["phone", "تلفن پذیرش", contact.phone, true],
-    ["mail", "ایمیل", contact.email, true],
+    ["pin", t("contactRows.address"), contact.address, false],
+    ["phone", t("contactRows.phone"), contact.phone, true],
+    ["mail", t("contactRows.email"), contact.email, true],
   ];
 
   return (
     <PublicShell active="contact">
       <section className="phead">
         <div className="wrap col gap-s">
-          <Crumbs items={[["خانه", "/"], ["تماس با ما"]]} />
-          <h1 className="h1">تماس با ما</h1>
-          <p className="lead">سؤال، پیشنهاد یا درخواست مشاوره دارید؟ پیام بگذارید تا با شما تماس بگیریم.</p>
+          <Crumbs items={[[t("crumbs.home"), "/"], [t("contactPage.title")]]} />
+          <h1 className="h1">{t("contactPage.title")}</h1>
+          <p className="lead">{t("contactPage.lead")}</p>
         </div>
       </section>
       <section className="sect s">
@@ -53,8 +59,8 @@ export default function ContactPage() {
                 <Icon name="faq" />
               </span>
               <span className="col grow" style={{ gap: 0 }}>
-                <b className="sm">پرسش‌های پرتکرار</b>
-                <span className="xs mut">شاید پاسخ‌تان همین‌جا باشد</span>
+                <b className="sm">{t("contactPage.faq")}</b>
+                <span className="xs mut">{t("contactPage.faqSub")}</span>
               </span>
               <Icon name="chevL" size="s" />
             </Link>

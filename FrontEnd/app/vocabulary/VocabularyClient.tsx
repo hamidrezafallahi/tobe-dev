@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Chips, Empty, Lvl, SearchBox } from "@components/ui/kit";
 import { useDebouncedValue } from "@hooks/useDebouncedValue";
-import { fa } from "@lib/fa";
 import { apiGet } from "@lib/fetchJson";
+import { useI18n } from "@lib/i18n/useI18n";
 import { vocabularyQuery } from "@lib/vocabulary";
 import type { VocabularyList, VocabularyWord } from "@models/redesign";
 
@@ -20,6 +20,7 @@ export default function VocabularyClient({
   initialQ: string;
   initialLevel: string;
 }) {
+  const { t } = useI18n();
   const [q, setQ] = useState(initialQ);
   const [level, setLevel] = useState(initialLevel);
   const [words, setWords] = useState<VocabularyWord[]>(initial?.records ?? []);
@@ -60,10 +61,10 @@ export default function VocabularyClient({
     const byLevel = new Map(meta.counts.map((c) => [c.level ?? "", c.count]));
     const all = meta.counts.reduce((s, c) => s + c.count, 0);
     return [
-      { value: "", label: "همه", count: all },
+      { value: "", label: t("vocabPage.all"), count: all },
       ...LEVELS.filter((l) => byLevel.has(l)).map((l) => ({ value: l as string, label: l, count: byLevel.get(l) })),
     ];
-  }, [meta.counts]);
+  }, [meta.counts, t]);
 
   const pending = loading || q.trim() !== term;
 
@@ -71,14 +72,14 @@ export default function VocabularyClient({
     <section className="sect s">
       <div className="wrap col gap-l">
         <div className="row between wrap-r gap-m">
-          <Chips<string> scroll items={chips} value={level} onChange={setLevel} label="سطح" />
-          <SearchBox value={q} onChange={setQ} placeholder="جستجو، مثلاً journey یا سفر" className="grow" />
+          <Chips<string> scroll items={chips} value={level} onChange={setLevel} label={t("vocabPage.level")} />
+          <SearchBox value={q} onChange={setQ} placeholder={t("vocabPage.search")} className="grow" />
         </div>
         <p className="sm mut" aria-live="polite">
-          {pending ? "در حال جستجو…" : failed ? "فهرست واژه‌ها بارگیری نشد؛ کمی بعد دوباره امتحان کنید." : `${fa(meta.total)} واژه`}
+          {pending ? t("vocabPage.searching") : failed ? t("vocabPage.failed") : t("vocabPage.count", { count: meta.total })}
         </p>
         {!pending && !failed && words.length === 0 ? (
-          <Empty icon="search" title="واژه‌ای پیدا نشد" text="املای واژه را بررسی کنید، معنی فارسی‌اش را جستجو کنید یا فیلتر سطح را بردارید." />
+          <Empty icon="search" title={t("vocabPage.emptyT")} text={t("vocabPage.emptyS")} />
         ) : (
           <ul className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1, listStyle: "none", padding: 0, margin: 0, opacity: pending ? 0.6 : 1 }}>
             {words.map((w) => (
@@ -105,7 +106,7 @@ export default function VocabularyClient({
         {!failed && words.length < meta.total ? (
           <div className="row" style={{ justifyContent: "center" }}>
             <button type="button" className="btn sec" disabled={pending} onClick={() => void load(meta.page + 1)}>
-              واژه‌های بیشتر
+              {t("vocabPage.more")}
             </button>
           </div>
         ) : null}

@@ -5,8 +5,8 @@ import type { CSSProperties } from "react";
 
 import { useSiteAnnouncement } from "@components/site/SiteChrome";
 import { Icon } from "@components/ui/kit";
+import { translate } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
-import { useHydrated } from "@lib/useNow";
 import type { AnnouncementBar } from "@models/siteContent";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -40,8 +40,8 @@ export function AnnouncementView({ bar, english = false, interactive = true }: {
       <span>{message}</span>
       {link ? (
         <span className="go">
-          {english ? "Learn more" : "اطلاعات بیشتر"}
-          <Icon name={english ? "arrowR" : "arrowL"} size="s" />
+          {translate(english ? "en" : "fa", "announce.more")}
+          <Icon name="arrowL" size="s" />
         </span>
       ) : null}
     </>
@@ -67,8 +67,6 @@ export function AnnouncementView({ bar, english = false, interactive = true }: {
 export default function AnnouncementStrip() {
   const bar = useSiteAnnouncement();
   const { locale } = useI18n();
-  // The server renders Persian; switch to English only after hydration so the first render matches.
-  const hydrated = useHydrated();
   if (!bar) return null;
-  return <AnnouncementView bar={bar} english={hydrated && locale === "en"} />;
+  return <AnnouncementView bar={bar} english={locale === "en"} />;
 }

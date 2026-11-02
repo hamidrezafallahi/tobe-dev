@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import DashShell from "@components/shell/DashShell";
 import ThemeStudio from "@components/settings/ThemeStudio";
 import { Empty, ErrorNote, LoadingCards } from "@components/ui/kit";
+import { useI18n } from "@lib/i18n/useI18n";
 import { toPalette } from "@lib/theme";
 import { useApi } from "@lib/useApi";
 import { hasDirectorAccess } from "@lib/utils";
@@ -13,6 +14,7 @@ import { useAppSelector } from "@store/index";
 
 /** Edit one theme in the studio. */
 export default function EditThemePage() {
+  const { t } = useI18n();
   const params = useParams<{ id: string }>();
   const id = /^\d+$/.test(params.id ?? "") ? Number(params.id) : null;
   const role = useAppSelector((s) => s.auth.role);
@@ -20,15 +22,15 @@ export default function EditThemePage() {
   const theme = useApi<ThemeSetting>(director && id ? `ThemeSettings/${id}` : null, { id: `theme-${id}` });
 
   return (
-    <DashShell title="ویرایش تم" back="/dashboard/theme-settings">
+    <DashShell title={t("theme.editTheme")} back="/dashboard/theme-settings">
       {!director ? (
-        <Empty icon="lock" title="این بخش برای مدیر است" text="تغییر رنگ‌های سایت فقط برای مدیر مؤسسه فعال است." />
+        <Empty icon="lock" title={t("theme.directorOnlyT")} text={t("theme.directorOnlyS")} />
       ) : !id ? (
-        <Empty icon="palette" title="تم پیدا نشد" />
+        <Empty icon="palette" title={t("theme.notFound")} />
       ) : theme.isLoading ? (
         <LoadingCards n={2} h={260} />
       ) : theme.error || !theme.data ? (
-        <ErrorNote text="دریافت تم ممکن نشد." onRetry={() => void theme.refetch()} />
+        <ErrorNote text={t("theme.loadError")} onRetry={() => void theme.refetch()} />
       ) : (
         <ThemeStudio key={theme.data.id} id={theme.data.id} isActive={theme.data.isActive} initialName={theme.data.name} initialPalette={toPalette(theme.data)} />
       )}

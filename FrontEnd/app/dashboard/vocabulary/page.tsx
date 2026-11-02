@@ -8,7 +8,7 @@ import DataTable from "@components/ui/DataTable";
 import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, Pill, SearchBox, Seg, Switch } from "@components/ui/kit";
 import { Drawer, Modal } from "@components/ui/overlay";
 import { useDebouncedValue } from "@hooks/useDebouncedValue";
-import { fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { vocabularyQuery, VOCABULARY_PAGE_SIZE } from "@lib/vocabulary";
@@ -53,6 +53,7 @@ const toDraft = (w: VocabularyWord): Draft => ({
  * any word; teachers see every word, add drafts and edit their own drafts (like grammar lessons).
  */
 export default function VocabularyAdminPage() {
+  const { t } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const canAuthor = staff || role === "Teacher";
@@ -77,11 +78,11 @@ export default function VocabularyAdminPage() {
     const counts = list.data?.levelCounts ?? [];
     const byLevel = new Map(counts.map((c) => [c.level ?? "", c.count]));
     return [
-      { value: "", label: "همه", count: counts.reduce((s, c) => s + c.count, 0) },
+      { value: "", label: t("vadmin.all"), count: counts.reduce((s, c) => s + c.count, 0) },
       ...LEVELS.map((l) => ({ value: l as string, label: l, count: byLevel.get(l) ?? 0 })),
-      ...(byLevel.has("") ? [{ value: "none", label: "بدون سطح", count: byLevel.get("") }] : []),
+      ...(byLevel.has("") ? [{ value: "none", label: t("vadmin.noLevel"), count: byLevel.get("") }] : []),
     ];
-  }, [list.data]);
+  }, [list.data, t]);
 
   async function save() {
     if (!draft) return;
@@ -95,8 +96,8 @@ export default function VocabularyAdminPage() {
       isPublished: staff ? draft.isPublished : null,
     };
     const r = draft.id
-      ? await run(`Vocabulary/${draft.id}`, "PUT", body, "واژه ذخیره شد")
-      : await run("Vocabulary", "POST", body, staff ? "واژهٔ تازه اضافه شد" : "واژه به‌صورت پیش‌نویس اضافه شد");
+      ? await run(`Vocabulary/${draft.id}`, "PUT", body, t("vadmin.saved"))
+      : await run("Vocabulary", "POST", body, staff ? t("vadmin.added") : t("vadmin.addedDraft"));
     if (!r.ok) return;
     setDraft(null);
     await list.refetch();
@@ -104,7 +105,7 @@ export default function VocabularyAdminPage() {
 
   async function remove() {
     if (!toDelete) return;
-    const r = await run(`Vocabulary/${toDelete.id}`, "DELETE", undefined, "واژه حذف شد");
+    const r = await run(`Vocabulary/${toDelete.id}`, "DELETE", undefined, t("vadmin.deleted"));
     if (!r.ok) return;
     setToDelete(null);
     await list.refetch();
@@ -122,58 +123,58 @@ export default function VocabularyAdminPage() {
     draft.example.length > EXAMPLE_MAX;
 
   return (
-    <DashShell title="واژه‌ها">
+    <DashShell title={t("vadmin.title")}>
       <PageHead
-        title="واژه‌ها"
+        title={t("vadmin.title")}
         sub={
           staff
-            ? "فهرست صفحهٔ «واژه‌ها» در سایت و جستجوی سنجاق واژه در کلاس. تغییرها در دیتابیس ذخیره می‌شوند و فایل seed را عوض نمی‌کنند."
-            : "همهٔ واژه‌های مؤسسه؛ سر کلاس با دکمهٔ سنجاق همین‌ها را جستجو و سنجاق می‌کنید."
+            ? t("vadmin.subStaff")
+            : t("vadmin.subTeacher")
         }
         actions={
           canAuthor ? (
             <>
               <Link className="btn ghost" href="/vocabulary" target="_blank">
                 <Icon name="ext" size="s" />
-                دیدن در سایت
+                {t("vadmin.viewSite")}
               </Link>
               <button type="button" className="btn pri" onClick={() => setDraft({ ...EMPTY, isPublished: staff })}>
                 <Icon name="plus" size="s" />
-                واژهٔ تازه
+                {t("vadmin.new")}
               </button>
             </>
           ) : null
         }
       />
       {!canAuthor ? (
-        <Empty icon="lock" title="این بخش برای استاد و کارمندان است" text="این صفحه فقط برای استادها، پذیرش و مدیر مؤسسه است." />
+        <Empty icon="lock" title={t("vadmin.deniedT")} text={t("vadmin.deniedS")} />
       ) : (
         <>
           {!staff ? (
             <div className="note navy">
               <Icon name="info" />
               <span className="sm">
-                واژه‌هایی که اضافه می‌کنید تا تأیید پذیرش یا مدیر پیش‌نویس می‌مانند و در صفحهٔ عمومی دیده نمی‌شوند، ولی سر کلاس سنجاق می‌شوند. پیش‌نویس‌های خودتان را می‌توانید ویرایش کنید.
+                {t("vadmin.teacherNote")}
               </span>
             </div>
           ) : null}
           <div className="toolbar">
-            <Chips<string> scroll items={chips} value={level} onChange={setLevel} label="سطح" />
+            <Chips<string> scroll items={chips} value={level} onChange={setLevel} label={t("vadmin.level")} />
             <Seg<"all" | "drafts">
               items={[
-                { value: "all", label: "همه" },
-                { value: "drafts", label: "پیش‌نویس‌ها" },
+                { value: "all", label: t("vadmin.all") },
+                { value: "drafts", label: t("vadmin.drafts") },
               ]}
               value={show}
               onChange={setShow}
-              label="وضعیت انتشار"
+              label={t("vadmin.publishState")}
             />
-            <SearchBox value={search} onChange={setSearch} placeholder="جستجوی واژه یا معنی" className="search" />
+            <SearchBox value={search} onChange={setSearch} placeholder={t("vadmin.search")} className="search" />
           </div>
           {list.isLoading && !list.data ? (
             <LoadingCards n={3} />
           ) : list.error ? (
-            <ErrorNote text="دریافت واژه‌ها ممکن نشد." onRetry={() => void list.refetch()} />
+            <ErrorNote text={t("vadmin.loadFailed")} onRetry={() => void list.refetch()} />
           ) : (
             <>
               <DataTable<VocabularyWord>
@@ -181,12 +182,12 @@ export default function VocabularyAdminPage() {
                 rowKey={(w) => w.id}
                 empty={
                   <div className="card">
-                    <Empty icon="words" title="واژه‌ای پیدا نشد" text="جستجو یا فیلتر سطح را تغییر دهید، یا با «واژهٔ تازه» اضافه کنید." />
+                    <Empty icon="words" title={t("vadmin.emptyT")} text={t("vadmin.emptyS")} />
                   </div>
                 }
                 columns={[
                   {
-                    header: "واژه",
+                    header: t("vadmin.colWord"),
                     cell: (w) => (
                       <div className="col ltr" style={{ gap: 2, minWidth: 0 }}>
                         <b className="lat" lang="en">
@@ -197,7 +198,7 @@ export default function VocabularyAdminPage() {
                     ),
                   },
                   {
-                    header: "معنی و مثال",
+                    header: t("vadmin.colMeaning"),
                     cell: (w) => (
                       <div className="col gap-xs" style={{ minWidth: 0 }}>
                         <span className="sm">{w.meaning}</span>
@@ -210,11 +211,11 @@ export default function VocabularyAdminPage() {
                     ),
                   },
                   {
-                    header: "سطح",
+                    header: t("vadmin.colLevel"),
                     cell: (w) => (
                       <span className="row gap-xs">
                         {w.level ? <Lvl level={w.level} /> : <span className="xs mut">—</span>}
-                        {w.isPublished === false ? <Pill>پیش‌نویس</Pill> : null}
+                        {w.isPublished === false ? <Pill>{t("vadmin.draft")}</Pill> : null}
                       </span>
                     ),
                   },
@@ -225,10 +226,10 @@ export default function VocabularyAdminPage() {
                       <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
                         <button type="button" className="btn sec xs" onClick={() => setDraft(toDraft(w))}>
                           <Icon name={w.canEdit ? "edit" : "eye"} size="s" />
-                          {w.canEdit ? "ویرایش" : "جزئیات"}
+                          {w.canEdit ? t("vadmin.edit") : t("vadmin.details")}
                         </button>
                         {staff ? (
-                          <button type="button" className="btn ghost xs ic" aria-label={`حذف «${w.word}»`} style={{ color: "var(--bad)" }} onClick={() => setToDelete(w)}>
+                          <button type="button" className="btn ghost xs ic" aria-label={t("vadmin.deleteWord", { word: w.word })} style={{ color: "var(--bad)" }} onClick={() => setToDelete(w)}>
                             <Icon name="trash" size="s" />
                           </button>
                         ) : null}
@@ -240,14 +241,14 @@ export default function VocabularyAdminPage() {
               {pages > 1 ? (
                 <div className="row between gap-m">
                   <span className="sm mut">
-                    {fa(total)} واژه · صفحهٔ {fa(page)} از {fa(pages)}
+                    {t("vadmin.pageInfo", { total, page, pages })}
                   </span>
                   <span className="row gap-s">
                     <button type="button" className="btn sec sm" disabled={page <= 1 || list.isLoading} onClick={() => setPage(page - 1)}>
-                      قبلی
+                      {t("vadmin.prev")}
                     </button>
                     <button type="button" className="btn sec sm" disabled={page >= pages || list.isLoading} onClick={() => setPage(page + 1)}>
-                      بعدی
+                      {t("vadmin.next")}
                     </button>
                   </span>
                 </div>
@@ -260,20 +261,20 @@ export default function VocabularyAdminPage() {
       <Drawer
         open={draft !== null}
         onClose={() => setDraft(null)}
-        title={readOnly ? "جزئیات واژه" : draft?.id ? "ویرایش واژه" : "واژهٔ تازه"}
-        sub="واژه‌ها"
+        title={readOnly ? t("vadmin.detailTitle") : draft?.id ? t("vadmin.editTitle") : t("vadmin.new")}
+        sub={t("vadmin.title")}
         footer={
           readOnly ? (
             <button type="button" className="btn sec grow" onClick={() => setDraft(null)}>
-              بستن
+              {t("vadmin.close")}
             </button>
           ) : (
             <>
               <button type="button" className="btn sec grow" onClick={() => setDraft(null)}>
-                انصراف
+                {t("common.cancel")}
               </button>
               <button type="button" className="btn pri grow" disabled={busy || invalid} onClick={() => void save()}>
-                ذخیره
+                {t("common.save")}
               </button>
             </>
           )
@@ -283,26 +284,26 @@ export default function VocabularyAdminPage() {
           <fieldset disabled={readOnly} className="col gap-m" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             {readOnly ? (
               <p className="xs mut">
-                {draft.isPublished ? "واژه‌های منتشرشده را پذیرش یا مدیر ویرایش می‌کند." : "این پیش‌نویسِ استاد دیگری است."}
+                {draft.isPublished ? t("vadmin.readOnlyPublished") : t("vadmin.readOnlyOther")}
               </p>
             ) : null}
-            <Field label="واژهٔ انگلیسی" hint="هر واژه فقط یک بار در فهرست می‌آید (بزرگی و کوچکی حروف فرقی نمی‌کند).">
+            <Field label={t("vadmin.word")} hint={t("vadmin.wordHint")}>
               <input className="inp ltr" lang="en" value={draft.word} maxLength={WORD_MAX} placeholder="journey" onChange={(e) => setDraft({ ...draft, word: e.target.value })} />
             </Field>
-            <Field label="معنی فارسی" hint={`${fa(draft.meaning.length)} از ${fa(MEANING_MAX)} نویسه`}>
-              <input className="inp" value={draft.meaning} maxLength={MEANING_MAX} placeholder="سفر، مسیر سفر" onChange={(e) => setDraft({ ...draft, meaning: e.target.value })} />
+            <Field label={t("vadmin.meaning")} hint={t("vadmin.chars", { count: draft.meaning.length, max: MEANING_MAX })}>
+              <input className="inp" value={draft.meaning} maxLength={MEANING_MAX} placeholder={t("vadmin.meaningPlaceholder")} onChange={(e) => setDraft({ ...draft, meaning: e.target.value })} />
             </Field>
             <div className="fgrid">
-              <Field label="تلفظ (IPA)" optional>
+              <Field label={t("vadmin.ipa")} optional>
                 <input className="inp ltr" value={draft.ipa} maxLength={IPA_MAX} placeholder="/ˈdʒɝni/" onChange={(e) => setDraft({ ...draft, ipa: e.target.value })} />
               </Field>
-              <Field label="نوع کلمه" optional>
+              <Field label={t("vadmin.pos")} optional>
                 <input className="inp ltr" lang="en" value={draft.partOfSpeech} maxLength={POS_MAX} placeholder="noun" onChange={(e) => setDraft({ ...draft, partOfSpeech: e.target.value })} />
               </Field>
             </div>
-            <Field label="سطح" optional hint="سطحی که واژه بیشتر در آن به کار می‌رود.">
+            <Field label={t("vadmin.level")} optional hint={t("vadmin.levelHint")}>
               <select className="inp" value={draft.level} onChange={(e) => setDraft({ ...draft, level: e.target.value })}>
-                <option value="">بدون سطح</option>
+                <option value="">{t("vadmin.noLevel")}</option>
                 {LEVELS.map((l) => (
                   <option key={l} value={l}>
                     {l}
@@ -310,7 +311,7 @@ export default function VocabularyAdminPage() {
                 ))}
               </select>
             </Field>
-            <Field label="جملهٔ نمونه" optional hint={`${fa(draft.example.length)} از ${fa(EXAMPLE_MAX)} نویسه`}>
+            <Field label={t("vadmin.example")} optional hint={t("vadmin.chars", { count: draft.example.length, max: EXAMPLE_MAX })}>
               <textarea
                 className="inp ltr"
                 lang="en"
@@ -323,10 +324,10 @@ export default function VocabularyAdminPage() {
             </Field>
             <div className="row between wrap-r gap-s">
               <span className="row gap-s sm m6">
-                منتشرشده در سایت
-                <Switch on={draft.isPublished} onChange={(v) => setDraft({ ...draft, isPublished: v })} label="انتشار واژه" disabled={!staff || readOnly} />
+                {t("vadmin.publishedOnSite")}
+                <Switch on={draft.isPublished} onChange={(v) => setDraft({ ...draft, isPublished: v })} label={t("vadmin.publish")} disabled={!staff || readOnly} />
               </span>
-              {!staff ? <span className="xs mut">انتشار با پذیرش یا مدیر</span> : null}
+              {!staff ? <span className="xs mut">{t("vadmin.publishByStaff")}</span> : null}
             </div>
           </fieldset>
         ) : null}
@@ -335,20 +336,20 @@ export default function VocabularyAdminPage() {
       <Modal
         open={toDelete !== null}
         onClose={() => setToDelete(null)}
-        title="حذف واژه"
+        title={t("vadmin.deleteTitle")}
         footer={
           <>
             <button type="button" className="btn sec grow" onClick={() => setToDelete(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn bad grow" disabled={busy} onClick={() => void remove()}>
-              حذف
+              {t("common.delete")}
             </button>
           </>
         }
       >
         <p className="sm">
-          «<span className="lat ltr">{toDelete?.word}</span>» از فهرست و سایت حذف می‌شود و با اجرای دوبارهٔ seed هم برنمی‌گردد.
+          {t("vadmin.deleteText", { word: toDelete?.word ?? "" })}
         </p>
       </Modal>
     </DashShell>

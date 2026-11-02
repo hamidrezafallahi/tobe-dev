@@ -6,7 +6,10 @@ import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type Rea
 import DashShell from "@components/shell/DashShell";
 import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Seg, cx, type IconName, type Tone } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
-import { agoFa, dayDateFa, fa, timeFa, toLatinDigits } from "@lib/fa";
+import { MODE_KEY } from "@components/site/levels";
+import { toLatinDigits } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { PLACEMENT_REQUEST_STATUSES, type PlacementRequestItem, type PlacementRequestList, type PlacementRequestStatus } from "@models/index";
@@ -18,22 +21,19 @@ type Req = PlacementRequestItem;
 type List = Omit<PlacementRequestList, "items"> & { items: Req[] };
 type Draft = { status: Status; note: string };
 
-const STATUS: Record<Status, { label: string; short: string; tone: Tone }> = {
-  New: { label: "جدید", short: "جدید", tone: "warn" },
-  Contacted: { label: "تماس گرفته شد", short: "تماس", tone: "navy" },
-  Scheduled: { label: "زمان‌بندی شد", short: "زمان‌بندی", tone: "teal" },
-  Done: { label: "انجام شد", short: "انجام شد", tone: "ok" },
-  Cancelled: { label: "لغو", short: "لغو", tone: "out" },
-};
+/** Status tones; labels: preq.status.* (long) and preq.short.* (pipeline buttons). */
+const STATUS_TONE: Record<Status, Tone> = { New: "warn", Contacted: "navy", Scheduled: "teal", Done: "ok", Cancelled: "out" };
 /** Steps of the follow-up pipeline (cancel is a separate toggle in the drawer). */
 const PIPELINE: Status[] = ["New", "Contacted", "Scheduled", "Done"];
-const MODE_FA: Record<string, string> = { Any: "فرقی ندارد", Online: "آنلاین", Private: "خصوصی", SemiPrivate: "نیمه‌خصوصی", Group: "گروهی" };
-const SMS: Record<string, { text: string; icon: IconName; color: string }> = {
-  Sent: { text: "پیامک به پذیرش رفت", icon: "check", color: "var(--muted)" },
-  Failed: { text: "پیامک ناموفق؛ درخواست ذخیره شد", icon: "alert", color: "var(--bad)" },
-  Disabled: { text: "پیامک غیرفعال است؛ درخواست ذخیره شد", icon: "info", color: "var(--muted)" },
-  NotSent: { text: "پیامک ارسال نشد؛ درخواست ذخیره شد", icon: "info", color: "var(--muted)" },
+const SMS: Record<string, { text: MessageKey; icon: IconName; color: string }> = {
+  Sent: { text: "preq.sms.Sent", icon: "check", color: "var(--muted)" },
+  Failed: { text: "preq.sms.Failed", icon: "alert", color: "var(--bad)" },
+  Disabled: { text: "preq.sms.Disabled", icon: "info", color: "var(--muted)" },
+  NotSent: { text: "preq.sms.NotSent", icon: "info", color: "var(--muted)" },
 };
+type L = ReturnType<typeof useI18n>;
+const statusLabel = (L: L, s: string) => (s in STATUS_TONE ? L.t(`preq.status.${s}` as MessageKey) : s);
+const modeLabel = (L: L, m: string) => (MODE_KEY[m] ? L.t(MODE_KEY[m]) : m);
 
 const nameOf = (r: Req) => `${r.firstName} ${r.lastName}`.trim();
 const smsOf = (r: Req) => SMS[r.smsStatus] ?? SMS.NotSent;
@@ -53,10 +53,12 @@ function Clip({ children }: { children: ReactNode }) {
 }
 
 function ReqCard({ r, onOpen, showStatus }: { r: Req; onOpen: (r: Req) => void; showStatus?: boolean }) {
+  const L = useI18n();
+  const { t, ago } = L;
   const name = nameOf(r);
   const sms = smsOf(r);
   const stop = (e: MouseEvent) => e.stopPropagation();
-  const mode = `${MODE_FA[r.preferredMode] ?? r.preferredMode}${r.preferredTime ? ` · ${r.preferredTime}` : ""}`;
+  const mode = `${modeLabel(L, r.preferredMode)}${r.preferredTime ? ` · ${r.preferredTime}` : ""}`;
   return (
     <article className="card s col gap-s hov" style={{ cursor: "pointer", minWidth: 0 }} onClick={() => onOpen(r)}>
       <div className="row between top gap-s">
@@ -64,7 +66,7 @@ function ReqCard({ r, onOpen, showStatus }: { r: Req; onOpen: (r: Req) => void; 
           type="button"
           className="b sm"
           style={{ textAlign: "start", minWidth: 0, overflowWrap: "anywhere" }}
-          aria-label={`${name}، جزئیات درخواست`}
+          aria-label={t("preq.details", { name })}
           onClick={(e) => {
             e.stopPropagation();
             onOpen(r);
@@ -73,22 +75,22 @@ function ReqCard({ r, onOpen, showStatus }: { r: Req; onOpen: (r: Req) => void; 
           {name}
         </button>
         <span className="xs faint" style={{ whiteSpace: "nowrap" }}>
-          {agoFa(r.createdAt)}
+          {ago(r.createdAt)}
         </span>
       </div>
       <div className="row gap-xs">
-        <span className="xs num ltr grow" style={{ userSelect: "all", textAlign: "right", cursor: "text" }} onClick={stop}>
+        <span className="xs num ltr grow" style={{ userSelect: "all", textAlign: "start", cursor: "text" }} onClick={stop}>
           {r.phone}
         </span>
-        <a className="btn soft xs ic" href={`tel:${r.phone}`} aria-label={`تماس با ${name}`} onClick={stop}>
+        <a className="btn soft xs ic" href={`tel:${r.phone}`} aria-label={t("preq.call", { name })} onClick={stop}>
           <Icon name="phone" size="s" />
         </a>
       </div>
       <div className="row wrap-r gap-xs">
-        {showStatus ? <Pill tone={STATUS[r.status]?.tone ?? ""}>{STATUS[r.status]?.label ?? r.status}</Pill> : null}
+        {showStatus ? <Pill tone={STATUS_TONE[r.status] ?? ""}>{statusLabel(L, r.status)}</Pill> : null}
         <Pill tone="navy" style={{ maxWidth: "100%" }}>
           <Clip>
-            {r.language} · {r.currentLevel || "نمی‌دانم"}
+            {r.language} · {r.currentLevel || t("preq.dontKnow")}
           </Clip>
         </Pill>
         <Pill tone="out" style={{ maxWidth: "100%" }} title={mode}>
@@ -102,11 +104,11 @@ function ReqCard({ r, onOpen, showStatus }: { r: Req; onOpen: (r: Req) => void; 
       </div>
       <span className="xs row gap-xs" style={{ color: sms.color }} title={r.smsError ?? undefined}>
         <Icon name={sms.icon} size="s" />
-        {sms.text}
+        {t(sms.text)}
       </span>
       {r.staffNote ? (
         <span className="xs faint" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          یادداشت: {r.staffNote}
+          {t("preq.note", { note: r.staffNote })}
         </span>
       ) : null}
     </article>
@@ -115,6 +117,8 @@ function ReqCard({ r, onOpen, showStatus }: { r: Req; onOpen: (r: Req) => void; 
 
 /** Follow up public placement-test requests: call, schedule, finish (kanban on desktop/tablet, chips + list on phones). */
 export default function PlacementRequestsDashboardPage() {
+  const L = useI18n();
+  const { t, num, ago, fmtDayDate, fmtTime } = L;
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const [filter, setFilter] = useState<Filter>("all");
@@ -167,7 +171,7 @@ export default function PlacementRequestsDashboardPage() {
   }
   async function save() {
     if (!selected || !draft) return;
-    const r = await run(`PlacementRequests/${selected.id}/status`, "PUT", { status: draft.status, staffNote: draft.note.trim() || null }, "درخواست به‌روز شد");
+    const r = await run(`PlacementRequests/${selected.id}/status`, "PUT", { status: draft.status, staffNote: draft.note.trim() || null }, t("preq.updated"));
     if (r.ok) {
       close();
       refresh();
@@ -178,32 +182,32 @@ export default function PlacementRequestsDashboardPage() {
     <div className="card">
       <Empty
         icon="phone"
-        title="درخواستی یافت نشد"
-        text={query ? "عبارت دیگری را جستجو کنید یا جستجو را پاک کنید." : filter !== "all" ? "وضعیت دیگری را انتخاب کنید." : "درخواست‌های فرم عمومی «تعیین سطح» اینجا نمایش داده می‌شود."}
+        title={t("preq.emptyT")}
+        text={query ? t("preq.emptySearch") : filter !== "all" ? t("preq.emptyStatus") : t("preq.emptyAll")}
       />
     </div>
   );
 
   return (
-    <DashShell title="درخواست‌های تعیین سطح">
+    <DashShell title={t("preq.title")}>
       <PageHead
-        title="درخواست‌های تعیین سطح"
-        sub={`جدیدترین‌ها اول · از فرم عمومی سایت${list ? ` · ${fa(list.newCount)} درخواست جدید` : ""}`}
+        title={t("preq.title")}
+        sub={`${t("preq.sub")}${list ? t("preq.subNew", { count: list.newCount }) : ""}`}
         actions={
           staff ? (
             <button type="button" className="btn sec" disabled={all.isFetching} onClick={refresh}>
               <Icon name="rotate" size="s" />
-              {all.isFetching ? "در حال به‌روزرسانی…" : "به‌روزرسانی"}
+              {all.isFetching ? t("preq.refreshing") : t("preq.refresh")}
             </button>
           ) : null
         }
       />
       {!staff ? (
-        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" text="این صفحه فقط برای مدیر و کارمندان مؤسسه است." />
+        <Empty icon="lock" title={t("abar.staffOnlyT")} text={t("abar.staffOnlyS")} />
       ) : all.isLoading ? (
         <LoadingCards n={3} />
       ) : all.error || !list ? (
-        <ErrorNote text="دریافت فهرست درخواست‌ها ممکن نشد." onRetry={() => void all.refetch()} />
+        <ErrorNote text={t("preq.loadFailed")} onRetry={() => void all.refetch()} />
       ) : (
         <>
           <form className="toolbar" role="search" onSubmit={applySearch}>
@@ -213,11 +217,11 @@ export default function PlacementRequestsDashboardPage() {
                 setSearch(v);
                 if (!v.trim()) setQuery("");
               }}
-              placeholder="نام، موبایل یا زبان"
+              placeholder={t("preq.searchPlaceholder")}
               className="search"
             />
             <button type="submit" className="btn sec">
-              جستجو
+              {t("preq.search")}
             </button>
             {query ? (
               <button
@@ -228,23 +232,23 @@ export default function PlacementRequestsDashboardPage() {
                   setQuery("");
                 }}
               >
-                پاک کردن جستجو
+                {t("preq.clearSearch")}
               </button>
             ) : null}
           </form>
           <Chips<Filter>
-            items={[{ value: "all", label: "همه", count: list.total }, ...PLACEMENT_REQUEST_STATUSES.map((s) => ({ value: s, label: STATUS[s].label, count: byStatus[s].length }))]}
+            items={[{ value: "all", label: t("preq.all"), count: list.total }, ...PLACEMENT_REQUEST_STATUSES.map((s) => ({ value: s, label: statusLabel(L, s), count: byStatus[s].length }))]}
             value={filter}
             onChange={setFilter}
             scroll
-            label="وضعیت"
+            label={t("preq.statusLabel")}
           />
           <div className="row between wrap-r gap-s">
             <span className="xs mut">
-              {fa(shown.length)} مورد از {fa(shownTotal)}
-              {query ? ` · جستجو: «${query}»` : ""}
+              {t("preq.shown", { shown: shown.length, total: shownTotal })}
+              {query ? t("preq.searchFor", { query }) : ""}
             </span>
-            {truncated && filter === "all" ? <span className="xs mut">فقط ۱۰۰ درخواست جدیدتر نمایش داده می‌شود؛ با جستجو یا انتخاب وضعیت محدود کنید.</span> : null}
+            {truncated && filter === "all" ? <span className="xs mut">{t("preq.truncated")}</span> : null}
           </div>
 
           {filter !== "all" ? (
@@ -265,7 +269,7 @@ export default function PlacementRequestsDashboardPage() {
             empty
           ) : (
             <>
-              <div className="dt-only" role="region" aria-label="بورد درخواست‌ها بر اساس وضعیت" style={{ overflowX: "auto", paddingBottom: 6 }}>
+              <div className="dt-only" role="region" aria-label={t("preq.board")} style={{ overflowX: "auto", paddingBottom: 6 }}>
                 <div
                   style={{
                     display: "grid",
@@ -276,16 +280,16 @@ export default function PlacementRequestsDashboardPage() {
                   }}
                 >
                   {PLACEMENT_REQUEST_STATUSES.map((s) => (
-                    <section key={s} className="col gap-s" aria-label={`${STATUS[s].label}، ${fa(byStatus[s].length)} مورد`} style={{ background: "var(--line-2)", borderRadius: 16, padding: 10, minWidth: 0 }}>
+                    <section key={s} className="col gap-s" aria-label={t("preq.column", { label: statusLabel(L, s), count: byStatus[s].length })} style={{ background: "var(--line-2)", borderRadius: 16, padding: 10, minWidth: 0 }}>
                       <div className="row between" style={{ padding: "4px 6px" }}>
-                        <b className="sm">{STATUS[s].label}</b>
-                        <Pill tone={STATUS[s].tone}>{fa(byStatus[s].length)}</Pill>
+                        <b className="sm">{statusLabel(L, s)}</b>
+                        <Pill tone={STATUS_TONE[s]}>{num(byStatus[s].length)}</Pill>
                       </div>
                       {byStatus[s].length ? (
                         byStatus[s].map((r) => <ReqCard key={r.id} r={r} onOpen={openItem} />)
                       ) : (
                         <p className="xs faint" style={{ padding: 8 }}>
-                          موردی نیست
+                          {t("preq.none")}
                         </p>
                       )}
                     </section>
@@ -306,15 +310,15 @@ export default function PlacementRequestsDashboardPage() {
         open={selected !== null}
         onClose={close}
         title={selected ? nameOf(selected) : ""}
-        sub={selected ? `درخواست تعیین سطح · ${agoFa(selected.createdAt)}` : undefined}
+        sub={selected ? t("preq.drawerSub", { ago: ago(selected.createdAt) }) : undefined}
         footer={
           <>
             <Link className="btn sec grow" href="/dashboard/users">
               <Icon name="user" size="s" />
-              ساخت حساب زبان‌آموز
+              {t("preq.createAccount")}
             </Link>
             <button type="button" className="btn pri grow" disabled={busy || !dirty} onClick={() => void save()}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
@@ -322,29 +326,29 @@ export default function PlacementRequestsDashboardPage() {
         {selected && draft ? (
           <>
             <div className="row wrap-r gap-s">
-              <Pill tone={STATUS[selected.status]?.tone ?? ""} dot>
-                {STATUS[selected.status]?.label ?? selected.status}
+              <Pill tone={STATUS_TONE[selected.status] ?? ""} dot>
+                {statusLabel(L, selected.status)}
               </Pill>
               <span className="xs row gap-xs" style={{ color: smsOf(selected).color }}>
                 <Icon name={smsOf(selected).icon} size="s" />
-                {smsOf(selected).text}
+                {t(smsOf(selected).text)}
               </span>
             </div>
             <dl className="kv">
-              <dt>موبایل</dt>
+              <dt>{t("preq.mobile")}</dt>
               <dd>
                 <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
                   <span className="num ltr" style={{ userSelect: "all" }}>
                     {selected.phone}
                   </span>
-                  <a className="btn soft xs ic" href={`tel:${selected.phone}`} aria-label={`تماس با ${nameOf(selected)}`}>
+                  <a className="btn soft xs ic" href={`tel:${selected.phone}`} aria-label={t("preq.call", { name: nameOf(selected) })}>
                     <Icon name="phone" size="s" />
                   </a>
                 </span>
               </dd>
               {selected.email ? (
                 <>
-                  <dt>ایمیل</dt>
+                  <dt>{t("preq.email")}</dt>
                   <dd>
                     <a className="lnk ltr" href={`mailto:${selected.email}`} style={{ overflowWrap: "anywhere" }}>
                       {selected.email}
@@ -352,37 +356,37 @@ export default function PlacementRequestsDashboardPage() {
                   </dd>
                 </>
               ) : null}
-              <dt>سن</dt>
-              <dd>{fa(selected.age)} سال</dd>
-              <dt>زبان و سطح</dt>
+              <dt>{t("preq.age")}</dt>
+              <dd>{t("preq.years", { count: selected.age })}</dd>
+              <dt>{t("preq.langLevel")}</dt>
               <dd>
-                {selected.language} · {selected.currentLevel || "نمی‌دانم"}
+                {selected.language} · {selected.currentLevel || t("preq.dontKnow")}
               </dd>
-              <dt>نوع کلاس</dt>
-              <dd>{MODE_FA[selected.preferredMode] ?? selected.preferredMode}</dd>
-              <dt>زمان مناسب</dt>
+              <dt>{t("preq.mode")}</dt>
+              <dd>{modeLabel(L, selected.preferredMode)}</dd>
+              <dt>{t("preq.time")}</dt>
               <dd>{selected.preferredTime || "—"}</dd>
               {selected.requestedClassTitle ? (
                 <>
-                  <dt>کلاس درخواستی</dt>
+                  <dt>{t("preq.requestedClass")}</dt>
                   <dd>{selected.requestedClassTitle}</dd>
                 </>
               ) : null}
-              <dt>ثبت</dt>
+              <dt>{t("preq.created")}</dt>
               <dd>
-                {dayDateFa(selected.createdAt)} {timeFa(selected.createdAt)}
+                {fmtDayDate(selected.createdAt)} {fmtTime(selected.createdAt)}
               </dd>
               {selected.updatedAt ? (
                 <>
-                  <dt>آخرین تغییر</dt>
+                  <dt>{t("preq.lastChange")}</dt>
                   <dd>
-                    {dayDateFa(selected.updatedAt)} {timeFa(selected.updatedAt)}
+                    {fmtDayDate(selected.updatedAt)} {fmtTime(selected.updatedAt)}
                   </dd>
                 </>
               ) : null}
               {selected.smsError ? (
                 <>
-                  <dt>خطای پیامک</dt>
+                  <dt>{t("preq.smsError")}</dt>
                   <dd className="xs ltr" style={{ fontWeight: 400, overflowWrap: "anywhere" }}>
                     {selected.smsError}
                   </dd>
@@ -391,16 +395,16 @@ export default function PlacementRequestsDashboardPage() {
             </dl>
             {selected.notes ? (
               <div className="col gap-xs">
-                <span className="lbl">توضیحات متقاضی</span>
+                <span className="lbl">{t("preq.applicantNotes")}</span>
                 <div className="well sm" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
                   «{selected.notes}»
                 </div>
               </div>
             ) : null}
             <div className="col gap-s">
-              <span className="lbl">وضعیت</span>
+              <span className="lbl">{t("preq.statusLabel")}</span>
               <div className="row wrap-r gap-s">
-                <Seg<Status> items={PIPELINE.map((s) => ({ value: s, label: STATUS[s].short }))} value={draft.status} onChange={(v) => setForm({ ...draft, status: v })} label="وضعیت درخواست" />
+                <Seg<Status> items={PIPELINE.map((s) => ({ value: s, label: t(`preq.short.${s}` as MessageKey) }))} value={draft.status} onChange={(v) => setForm({ ...draft, status: v })} label={t("preq.requestStatus")} />
                 <button
                   type="button"
                   className={cx("btn sm", draft.status === "Cancelled" ? "bad" : "bad-o")}
@@ -408,13 +412,13 @@ export default function PlacementRequestsDashboardPage() {
                   onClick={() => setForm({ ...draft, status: draft.status === "Cancelled" ? (selected.status === "Cancelled" ? "New" : selected.status) : "Cancelled" })}
                 >
                   <Icon name="x" size="s" />
-                  لغو درخواست
+                  {t("preq.cancel")}
                 </button>
               </div>
-              {draft.status === "Cancelled" ? <span className="xs mut">درخواست لغو می‌شود؛ برای بازگرداندن، یکی از مراحل را انتخاب کنید.</span> : null}
+              {draft.status === "Cancelled" ? <span className="xs mut">{t("preq.cancelNote")}</span> : null}
             </div>
-            <Field label="یادداشت پذیرش" optional hint={`${fa(draft.note.length)} از ۱۰۰۰ نویسه`}>
-              <textarea className="inp" rows={3} maxLength={1000} value={draft.note} onChange={(e) => setForm({ ...draft, note: e.target.value })} placeholder="مثلاً تماس گرفتم، جواب نداد" />
+            <Field label={t("preq.staffNote")} optional hint={t("preq.noteCount", { count: draft.note.length })}>
+              <textarea className="inp" rows={3} maxLength={1000} value={draft.note} onChange={(e) => setForm({ ...draft, note: e.target.value })} placeholder={t("preq.notePlaceholder")} />
             </Field>
           </>
         ) : null}

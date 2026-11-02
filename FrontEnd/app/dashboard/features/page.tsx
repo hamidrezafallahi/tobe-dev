@@ -4,7 +4,8 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Empty, ErrorNote, Icon, LoadingCards, PageHead, Pill, type IconName } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
-import { fa } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useApi } from "@lib/useApi";
 import { hasDeveloperAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
@@ -22,40 +23,42 @@ type InstituteFeatures = {
   certificateMinFinalPercent: number;
   items: FeatureItem[];
 };
-type Meta = { fa: string; hint: string; unit?: string };
+type Meta = { name: MessageKey; hint: MessageKey; unit?: string };
 type Group = { key: string; title: string; icon: IconName; items: FeatureItem[] };
 
-const GROUPS: Record<string, [title: string, icon: IconName]> = {
-  Billing: ["مالی", "receipt"],
-  Smtp: ["ایمیل", "mail"],
-  RateLimiting: ["محدودیت نرخ", "shield"],
-  Certificates: ["گواهی", "award"],
+/** Config-key prefixes with a label (flags.group.*) and icon. */
+const GROUPS: Record<string, IconName> = {
+  Billing: "receipt",
+  Smtp: "mail",
+  RateLimiting: "shield",
+  Certificates: "award",
 };
 const META: Record<string, Meta> = {
-  "Billing:ActivateOnPay": { fa: "فعال‌سازی ثبت‌نام با پرداخت", hint: "ثبت‌نام تازه «در انتظار پرداخت» می‌ماند و با پرداخت کامل فاکتور فعال می‌شود." },
-  "Billing:OnlineGatewayEnabled": { fa: "درگاه پرداخت آنلاین (آزمایشی)", hint: "درگاه sandbox محلی؛ فقط برای staging و توسعه روشن شود." },
-  "Smtp:Enabled": { fa: "اعلان‌های ایمیلی", hint: "ارسال ایمیل‌های سیستم از طریق SMTP." },
-  "RateLimiting:Enabled": { fa: "محدودیت نرخ درخواست", hint: "سیاست‌های ورود و بارگذاری؛ محدودیت چت کلاس مستقل از این تنظیم است." },
-  "Certificates:MinAttendancePercent": { fa: "حد نصاب حضور", hint: "درصد حاضر + غیبت موجه برای گواهی حضور و پایان دوره.", unit: "٪" },
-  "Certificates:MinFinalPercent": { fa: "حداقل نمرهٔ پایان دوره", hint: "درصد نمرهٔ وزنی نهایی برای گواهی پایان دوره.", unit: "٪" },
+  "Billing:ActivateOnPay": { name: "flags.meta.activateOnPay", hint: "flags.meta.activateOnPayHint" },
+  "Billing:OnlineGatewayEnabled": { name: "flags.meta.gateway", hint: "flags.meta.gatewayHint" },
+  "Smtp:Enabled": { name: "flags.meta.email", hint: "flags.meta.emailHint" },
+  "RateLimiting:Enabled": { name: "flags.meta.rateLimit", hint: "flags.meta.rateLimitHint" },
+  "Certificates:MinAttendancePercent": { name: "flags.meta.minAttendance", hint: "flags.meta.minAttendanceHint", unit: "%" },
+  "Certificates:MinFinalPercent": { name: "flags.meta.minFinal", hint: "flags.meta.minFinalHint", unit: "%" },
 };
 const envName = (key: string) => key.replace(/:/g, "__");
 /** Values are strings from the API ("true" / "false" / invariant numbers); guard against null anyway. */
 const norm = (v: string | null | undefined) => String(v ?? "").trim();
 
 function ValuePill({ item }: { item: FeatureItem }) {
+  const { t, num, pct } = useI18n();
   const raw = norm(item.value);
   const v = raw.toLowerCase();
   if (v === "true")
     return (
       <Pill tone="ok" dot title={raw}>
-        روشن
+        {t("flags.on")}
       </Pill>
     );
   if (v === "false")
     return (
       <Pill tone="out" title={raw}>
-        خاموش
+        {t("flags.off")}
       </Pill>
     );
   if (!raw) return <span className="mut">—</span>;
@@ -63,10 +66,7 @@ function ValuePill({ item }: { item: FeatureItem }) {
   return (
     <Pill tone="navy" title={raw} style={{ maxWidth: "100%" }}>
       {/^-?\d+(\.\d+)?$/.test(raw) ? (
-        <span className="num">
-          {fa(raw)}
-          {unit ?? ""}
-        </span>
+        <span className="num">{unit === "%" ? pct(Number(raw)) : num(raw)}</span>
       ) : (
         <span className="ltr" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
           {raw}
@@ -78,6 +78,7 @@ function ValuePill({ item }: { item: FeatureItem }) {
 
 /** Developer tool: read-only institute policy flags from server configuration (no runtime toggles). */
 export default function DashboardFeaturesPage() {
+  const { t, num } = useI18n();
   const ready = useAuthReady();
   const role = useAppSelector((s) => s.auth.role);
   const dev = hasDeveloperAccess(role);
@@ -93,7 +94,8 @@ export default function DashboardFeaturesPage() {
     const prefix = norm(item.configKey).split(":")[0] || "Other";
     let g = list.find((x) => x.key === prefix);
     if (!g) {
-      const [title, icon] = GROUPS[prefix] ?? [prefix, "sliders" as IconName];
+      const title = prefix in GROUPS ? t(`flags.group.${prefix}` as MessageKey) : prefix;
+      const icon = GROUPS[prefix] ?? ("sliders" as IconName);
       g = { key: prefix, title, icon, items: [] };
       list.push(g);
     }
@@ -104,22 +106,22 @@ export default function DashboardFeaturesPage() {
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
-      toast("کپی شد");
+      toast(t("flags.copied"));
     } catch {
-      toast("کپی ممکن نشد.", true);
+      toast(t("flags.copyFailed"), true);
     }
   }
 
   return (
-    <DashShell title="پرچم‌ها و تنظیمات">
+    <DashShell title={t("flags.title")}>
       <PageHead
-        title="پرچم‌ها و تنظیمات"
-        sub="این مقادیر از پیکربندی سرور می‌آیند."
+        title={t("flags.title")}
+        sub={t("flags.sub")}
         actions={
           dev ? (
             <button type="button" className="btn sec" disabled={isFetching} onClick={() => void refetch()}>
               <Icon name="rotate" size="s" />
-              نوسازی
+              {t("flags.refresh")}
             </button>
           ) : null
         }
@@ -127,36 +129,35 @@ export default function DashboardFeaturesPage() {
       {!ready ? (
         <LoadingCards n={3} />
       ) : !dev ? (
-        <Empty icon="lock" title="فقط نقش توسعه‌دهنده این صفحه را می‌بیند" />
+        <Empty icon="lock" title={t("flags.devOnly")} />
       ) : isLoading ? (
         <LoadingCards n={3} />
       ) : error ? (
-        <ErrorNote text="دریافت پرچم‌ها ناموفق بود." onRetry={() => void refetch()} />
+        <ErrorNote text={t("flags.loadFailed")} onRetry={() => void refetch()} />
       ) : (
         <>
           <div className="note navy">
             <Icon name="info" />
             <span className="sm grow">
-              این صفحه فقط‌خواندنی است. برای تغییر، مقدار را در <span className="ltr mono">appsettings.json</span> یا متغیر محیطی سرور (مثلاً{" "}
-              <span className="ltr mono">Billing__ActivateOnPay</span>) عوض کنید و API را ری‌استارت کنید. تغییر لحظه‌ای وجود ندارد.
+              {t("flags.readOnly", { file: "appsettings.json", env: "Billing__ActivateOnPay" })}
             </span>
           </div>
 
           {items.length ? (
             <div className="row wrap-r gap-s sm">
               <Pill tone="navy" icon="toggle">
-                {fa(items.length)} تنظیم
+                {t("flags.count", { count: items.length })}
               </Pill>
-              <Pill tone="ok">{fa(onCount)} روشن</Pill>
-              <Pill tone="out">{fa(offCount)} خاموش</Pill>
+              <Pill tone="ok">{t("flags.onCount", { count: onCount })}</Pill>
+              <Pill tone="out">{t("flags.offCount", { count: offCount })}</Pill>
               <span className="xs mut">
-                منبع: <span className="ltr mono">{source}</span>
+                {t("flags.source")} <span className="ltr mono">{source}</span>
               </span>
             </div>
           ) : null}
 
           {groups.length === 0 ? (
-            <Empty icon="toggle" title="تنظیمی گزارش نشده است" />
+            <Empty icon="toggle" title={t("flags.noneT")} />
           ) : (
             groups.map((g) => (
               <section key={g.key} className="col gap-s" aria-labelledby={`grp-${g.key}`}>
@@ -167,46 +168,46 @@ export default function DashboardFeaturesPage() {
                   <b className="h3" id={`grp-${g.key}`}>
                     {g.title}
                   </b>
-                  <span className="xs mut">{fa(g.items.length)} مورد</span>
+                  <span className="xs mut">{t("flags.items", { count: g.items.length })}</span>
                 </div>
                 <DataTable
                   rows={g.items}
                   rowKey={(i) => i.configKey}
-                  caption={`تنظیمات ${g.title}`}
+                  caption={t("flags.settingsOf", { group: g.title })}
                   columns={[
                     {
-                      header: "نام",
+                      header: t("flags.colName"),
                       cell: (i) => {
                         const m = META[i.configKey];
                         return (
                           <span className="col" style={{ gap: 0, minWidth: 0 }}>
-                            {m ? <b className="sm">{m.fa}</b> : <b className="sm lat ltr" style={{ textAlign: "start" }}>{i.name}</b>}
-                            {m ? <span className="xs mut">{m.hint}</span> : null}
+                            {m ? <b className="sm">{t(m.name)}</b> : <b className="sm lat ltr" style={{ textAlign: "start" }}>{i.name}</b>}
+                            {m ? <span className="xs mut">{t(m.hint)}</span> : null}
                           </span>
                         );
                       },
                     },
                     {
-                      header: "کلید",
+                      header: t("flags.colKey"),
                       cell: (i) => (
                         <span className="col" style={{ gap: 0, minWidth: 0 }}>
                           <code className="mono xs ltr" style={{ wordBreak: "break-all", textAlign: "start" }}>
                             {i.configKey}
                           </code>
-                          <span className="xs faint mono ltr" style={{ wordBreak: "break-all", textAlign: "start" }} title="نام متغیر محیطی">
-                            <span className="sr">نام متغیر محیطی: </span>
+                          <span className="xs faint mono ltr" style={{ wordBreak: "break-all", textAlign: "start" }} title={t("flags.envName")}>
+                            <span className="sr">{t("flags.envNameSr")}</span>
                             {envName(i.configKey)}
                           </span>
                         </span>
                       ),
                     },
-                    { header: "مقدار", cell: (i) => <ValuePill item={i} /> },
+                    { header: t("flags.colValue"), cell: (i) => <ValuePill item={i} /> },
                     {
-                      header: "منبع",
+                      header: t("flags.colSource"),
                       cell: () =>
                         source === "config" ? (
                           <span className="xs mut">
-                            <span className="ltr">appsettings.json</span> یا <span className="ltr">env</span>
+                            <span className="ltr">appsettings.json</span> {t("flags.or")} <span className="ltr">env</span>
                           </span>
                         ) : (
                           <span className="xs mut ltr">{source}</span>
@@ -216,7 +217,7 @@ export default function DashboardFeaturesPage() {
                       header: "",
                       end: true,
                       cell: (i) => (
-                        <button type="button" className="btn ghost xs ic" aria-label={`کپی کلید ${i.configKey}`} title="کپی کلید" onClick={() => void copy(i.configKey)}>
+                        <button type="button" className="btn ghost xs ic" aria-label={t("flags.copyKey", { key: i.configKey })} title={t("flags.copyKeyTitle")} onClick={() => void copy(i.configKey)}>
                           <Icon name="copy" size="s" />
                         </button>
                       ),
@@ -228,7 +229,7 @@ export default function DashboardFeaturesPage() {
           )}
 
           <p className="xs mut">
-            متغیر محیطی بر <span className="ltr">appsettings.json</span> و <span className="ltr">{"appsettings.{Environment}.json"}</span> مقدم است. API منبع دقیق هر مقدار را جدا گزارش نمی‌دهد؛ اگر مقدار با فایل نمی‌خواند، متغیرهای محیطی سرور را بررسی کنید.
+            {t("flags.precedence", { a: "appsettings.json", b: "appsettings.{Environment}.json" })}
           </p>
         </>
       )}

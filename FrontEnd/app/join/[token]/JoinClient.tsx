@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 
 import { Field, Icon } from "@components/ui/kit";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction } from "@lib/useApi";
 import { clearSession, setSession } from "@store/authSlice";
 import { useAppDispatch, useAppSelector } from "@store/index";
@@ -12,13 +13,12 @@ import { useAuthReady } from "@store/provider";
 
 const NAME_MAX = 60;
 
-const LINK_GONE = "این لینک کلاس دیگر فعال نیست؛ ممکن است استاد آن را غیرفعال کرده یا کلاس تمام شده باشد.";
-
 /**
  * Public class link. Signed in: get a pass for the session and go to the normal pre-join screen.
  * Not signed in: enter as a guest with just a name, or sign in first.
  */
 export default function JoinClient({ token }: { token: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const ready = useAuthReady();
@@ -48,13 +48,13 @@ export default function JoinClient({ token }: { token: string }) {
       } else
         setError(
           r.status === 404
-            ? LINK_GONE
+            ? t("joinPage.linkGone")
             : r.status === 403
-              ? "با این حساب نمی‌توانید وارد کلاس زنده شوید."
-              : r.error || "ورود به کلاس ممکن نشد. دوباره تلاش کنید."
+              ? t("joinPage.notAllowed")
+              : r.error || t("joinPage.failed")
         );
     })();
-  }, [ready, signedIn, token, router, run, dispatch]);
+  }, [ready, signedIn, token, router, run, dispatch, t]);
 
   async function joinAsGuest(e: FormEvent) {
     e.preventDefault();
@@ -76,12 +76,12 @@ export default function JoinClient({ token }: { token: string }) {
       if (!res.ok || !data.isSuccess || !data.data?.sessionId) {
         setError(
           res.status === 404
-            ? LINK_GONE
+            ? t("joinPage.linkGone")
             : res.status === 403
-              ? "ورود به این کلاس فعلاً قفل است؛ از استاد بخواهید قفل را باز کند و دوباره تلاش کنید."
+              ? t("joinPage.locked")
               : res.status === 429
-                ? "تعداد تلاش‌ها زیاد است؛ یک دقیقه بعد دوباره تلاش کنید."
-                : "ورود به کلاس ممکن نشد. دوباره تلاش کنید."
+                ? t("joinPage.tooMany")
+                : t("joinPage.failed")
         );
         return;
       }
@@ -93,7 +93,7 @@ export default function JoinClient({ token }: { token: string }) {
       );
       router.replace(`/classroom/${data.data.sessionId}`);
     } catch {
-      setError("ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.");
+      setError(t("joinPage.network"));
     } finally {
       setBusy(false);
     }
@@ -102,7 +102,7 @@ export default function JoinClient({ token }: { token: string }) {
   const loginHref = `/login?next=${encodeURIComponent(`/join/${token}`)}`;
   // A guest's own error still leaves the form, so they can try again once the teacher unlocks the room.
   const showForm = asGuest;
-  const title = showForm ? "ورود به کلاس زنده" : error ? "ورود به کلاس ممکن نشد" : "در حال ورود به کلاس…";
+  const title = showForm ? t("joinPage.title") : error ? t("joinPage.failedTitle") : t("joinPage.joining");
 
   return (
     <main style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: "var(--paper)", padding: 20 }}>
@@ -113,7 +113,7 @@ export default function JoinClient({ token }: { token: string }) {
         <h1 className="h2">{title}</h1>
         {showForm ? (
           <>
-            <p className="mut">برای ورود فقط نامتان را بنویسید؛ استاد و هم‌کلاسی‌ها این نام را می‌بینند.</p>
+            <p className="mut">{t("joinPage.nameOnly")}</p>
             {error ? (
               <div className="note bad" role="alert" style={{ width: "100%", textAlign: "start" }}>
                 <Icon name="alert" />
@@ -121,13 +121,13 @@ export default function JoinClient({ token }: { token: string }) {
               </div>
             ) : null}
             <form className="col gap-m" style={{ width: "100%", textAlign: "start" }} onSubmit={(e) => void joinAsGuest(e)}>
-              <Field label="نام شما" htmlFor="guest-name">
+              <Field label={t("joinPage.yourName")} htmlFor="guest-name">
                 <input
                   id="guest-name"
                   className="inp"
                   name="name"
                   autoComplete="name"
-                  placeholder="مثلاً سارا محمدی"
+                  placeholder={t("joinPage.namePlaceholder")}
                   maxLength={NAME_MAX}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -137,22 +137,22 @@ export default function JoinClient({ token }: { token: string }) {
               </Field>
               <button type="submit" className="btn pri block" disabled={busy || !name.trim()}>
                 <Icon name="video" size="s" />
-                {busy ? "در حال ورود…" : "ورود به‌عنوان مهمان"}
+                {busy ? t("joinPage.entering") : t("joinPage.asGuest")}
               </button>
             </form>
             <p className="sm mut">
-              حساب کاربری دارید؟{" "}
+              {t("joinPage.haveAccount")}{" "}
               <Link className="lnk" href={loginHref}>
-                وارد شوید
+                {t("joinPage.signIn")}
               </Link>
             </p>
           </>
         ) : (
           <>
-            <p className="mut">{error ?? "چند لحظه صبر کنید؛ به صفحهٔ آماده‌سازی کلاس می‌روید."}</p>
+            <p className="mut">{error ?? t("joinPage.wait")}</p>
             {error ? (
               <Link className="btn pri block" href={isGuest ? "/" : "/dashboard"}>
-                {isGuest ? "بازگشت به سایت" : "بازگشت به داشبورد"}
+                {isGuest ? t("joinPage.backSite") : t("joinPage.backDashboard")}
               </Link>
             ) : null}
           </>

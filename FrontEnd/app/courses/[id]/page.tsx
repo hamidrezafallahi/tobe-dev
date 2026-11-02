@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import PublicShell from "@components/shell/PublicShell";
-import { JsonLd, MODE_FA, ReviewCard, canDo } from "@components/site/blocks";
+import { JsonLd, MODE_KEY, ReviewCard, canDo } from "@components/site/blocks";
 import { Av, Crumbs, Icon, Lvl, Money, Pill, Stars } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
 import { fa } from "@lib/fa";
+import { getI18n } from "@lib/i18n/server";
 import { serverGet } from "@lib/serverApi";
 import type { PublicCourseDetail } from "@models/index";
 import type { PublicCourseClassFull } from "@models/redesign";
@@ -30,12 +31,14 @@ async function load(id: string) {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const c = await load(id);
-  if (!c) return { title: "دوره پیدا نشد" };
+  const { t } = await getI18n();
+  if (!c) return { title: t("coursePage.notFound") };
+  // The description stays Persian: it is for search engines, which always get the Persian page.
   const description =
     c.shortDescription ||
     `دورهٔ ${c.name} (سطح ${c.levelCode})، آنلاین و زنده در گروه‌های حداکثر ${fa(c.capacity)} نفره${c.sessionCount ? ` · ${fa(c.sessionCount)} جلسه` : ""}.`;
   return {
-    title: `${c.name} · سطح ${c.levelCode}`,
+    title: t("coursePage.metaTitle", { name: c.name, level: c.levelCode }),
     description,
     alternates: { canonical: `/courses/${c.id}` },
     openGraph: { title: c.name, description, images: c.imageUrl ? [c.imageUrl] : undefined },
@@ -61,7 +64,9 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
   const units = syllabusUnits(c.syllabusSummary);
   const open = c.openClasses.filter((k) => k.seatsLeft > 0);
   const rating = c.rating;
-  const learnerCan = canDo(c.levelCode);
+  const learnerCanKey = canDo(c.levelCode);
+  const { t, num } = await getI18n();
+  const learnerCan = learnerCanKey ? t(learnerCanKey) : null;
 
   return (
     <PublicShell
@@ -69,11 +74,11 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
       mobileCta={
         <>
           <span className="col grow" style={{ gap: 0 }}>
-            <span className="xs mut">شهریهٔ کل دوره</span>
-            <span className="price">{c.feeAmount != null ? <Money amount={c.feeAmount} currency={c.feeCurrency} /> : "تماس بگیرید"}</span>
+            <span className="xs mut">{t("coursePage.feeTotal")}</span>
+            <span className="price">{c.feeAmount != null ? <Money amount={c.feeAmount} currency={c.feeCurrency} /> : t("coursePage.contactUs")}</span>
           </span>
           <Link className="btn pri" href={`/placement-request?courseId=${c.id}${open[0] ? `&classId=${open[0].id}` : ""}&level=${encodeURIComponent(c.levelCode)}`}>
-            درخواست ثبت‌نام
+            {t("coursePage.requestEnroll")}
           </Link>
         </>
       }
@@ -104,17 +109,17 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
       />
       <section className="phead">
         <div className="wrap col gap-m">
-          <Crumbs items={[["خانه", "/"], ["دوره‌ها", "/courses"], [c.name]]} />
+          <Crumbs items={[[t("crumbs.home"), "/"], [t("coursesPage.crumb"), "/courses"], [c.name]]} />
           <div className="col gap-m">
             <div className="row gap-s wrap-r">
               <Lvl level={c.levelCode} large />
-              <Pill tone="teal">آنلاین زنده</Pill>
+              <Pill tone="teal">{t("coursePage.liveOnline")}</Pill>
               {c.openClasses.length > 0 ? (
                 <Pill tone="ok" dot>
-                  {fa(c.openClasses.length)} کلاس در حال ثبت‌نام
+                  {t("coursePage.openClasses", { count: c.openClasses.length })}
                 </Pill>
               ) : (
-                <Pill tone="out">فعلاً کلاس بازی نیست</Pill>
+                <Pill tone="out">{t("coursePage.noOpen")}</Pill>
               )}
             </div>
             <h1 className="h-xl" style={{ fontSize: "clamp(28px,3.4vw,42px)" }}>
@@ -128,28 +133,28 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
               {c.sessionCount ? (
                 <span className="row gap-xs">
                   <Icon name="cal" size="s" />
-                  {fa(c.sessionCount)} جلسه
+                  {t("coursePage.sessions", { count: c.sessionCount })}
                 </span>
               ) : null}
               <span className="row gap-xs">
                 <Icon name="clock" size="s" />
-                {fa(c.durationMinutes)} دقیقه
+                {t("coursePage.minutes", { count: c.durationMinutes })}
               </span>
               <span className="row gap-xs">
                 <Icon name="users" size="s" />
-                حداکثر {fa(c.capacity)} نفر
+                {t("coursePage.maxCapacity", { count: c.capacity })}
               </span>
               {c.teachingModes.length ? (
                 <span className="row gap-xs">
                   <Icon name="video" size="s" />
-                  {c.teachingModes.map((m) => MODE_FA[m] ?? m).join(" · ")}
+                  {c.teachingModes.map((m) => (MODE_KEY[m] ? t(MODE_KEY[m]) : m)).join(" · ")}
                 </span>
               ) : null}
               {rating && rating.count > 0 ? (
                 <span className="row gap-xs">
                   <Stars value={rating.average} />
-                  <b className="num">{fa(rating.average)}</b>
-                  <span className="mut">({fa(rating.count)})</span>
+                  <b className="num">{num(rating.average)}</b>
+                  <span className="mut">({num(rating.count)})</span>
                 </span>
               ) : null}
             </div>
@@ -162,14 +167,14 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           <div className="col gap-xl">
             {c.description || c.audience ? (
               <div className="col gap-m">
-                <h2 className="h2">دربارهٔ دوره</h2>
+                <h2 className="h2">{t("coursePage.about")}</h2>
                 <div className="prose">
                   {(c.description ?? "").split(/\n{2,}/).filter(Boolean).map((p, i) => (
                     <p key={i}>{p}</p>
                   ))}
                   {c.audience ? (
                     <p>
-                      <b>مناسب برای: </b>
+                      <b>{t("coursePage.audience")}</b>
                       {c.audience}
                     </p>
                   ) : null}
@@ -179,14 +184,14 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
 
             {c.highlights.length > 0 || learnerCan ? (
               <div className="col gap-m">
-                <h2 className="h2">در پایان دوره می‌توانید</h2>
+                <h2 className="h2">{t("coursePage.canDoH")}</h2>
                 <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 1, ["--cm" as string]: 1, gap: 12 }}>
-                  {(c.highlights.length ? c.highlights : [learnerCan!]).map((t) => (
-                    <div key={t} className="row top gap-s">
+                  {(c.highlights.length ? c.highlights : [learnerCan!]).map((h) => (
+                    <div key={h} className="row top gap-s">
                       <span className="ico" style={{ width: 28, height: 28, borderRadius: 8 }}>
                         <Icon name="check" size="s" />
                       </span>
-                      <span>{t}</span>
+                      <span>{h}</span>
                     </div>
                   ))}
                 </div>
@@ -197,14 +202,14 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
 
             {c.teachers.length > 0 ? (
               <div className="col gap-m">
-                <h2 className="h2">اساتید این دوره</h2>
+                <h2 className="h2">{t("coursePage.teachers")}</h2>
                 <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 1, ["--cm" as string]: 1 }}>
-                  {c.teachers.map((t) => (
-                    <Link key={t.teacherProfileId} className="card s hov row gap-m" href={`/teachers/${t.teacherProfileId}`}>
-                      <Av name={t.fullName} size="l" src={t.photoUrl} />
+                  {c.teachers.map((tc) => (
+                    <Link key={tc.teacherProfileId} className="card s hov row gap-m" href={`/teachers/${tc.teacherProfileId}`}>
+                      <Av name={tc.fullName} size="l" src={tc.photoUrl} />
                       <span className="col grow" style={{ gap: 0 }}>
-                        <b>{t.fullName}</b>
-                        {t.headline ? <span className="sm mut">{t.headline}</span> : null}
+                        <b>{tc.fullName}</b>
+                        {tc.headline ? <span className="sm mut">{tc.headline}</span> : null}
                       </span>
                       <Icon name="chevL" size="s" />
                     </Link>
@@ -215,7 +220,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
 
             {c.reviews && c.reviews.length > 0 ? (
               <div className="col gap-m">
-                <h2 className="h2">نظر زبان‌آموزان اساتید این دوره</h2>
+                <h2 className="h2">{t("coursePage.reviews")}</h2>
                 <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 1, ["--cm" as string]: 1 }}>
                   {c.reviews.slice(0, 4).map((r) => (
                     <ReviewCard key={r.id} r={r} />

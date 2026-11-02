@@ -125,6 +125,9 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+/** Arrows are named for the Persian (rtl) layout; `dirx` mirrors them when the page is ltr (globals.css). */
+const DIRECTIONAL = new Set<IconName>(["arrowL", "arrowR", "chevL", "chevR"]);
+
 export default function Icon({
   name,
   size,
@@ -141,7 +144,7 @@ export default function Icon({
 }) {
   return (
     <svg
-      className={`i${size ? ` ${size}` : ""}${className ? ` ${className}` : ""}`}
+      className={`i${size ? ` ${size}` : ""}${DIRECTIONAL.has(name) ? " dirx" : ""}${className ? ` ${className}` : ""}`}
       viewBox="0 0 24 24"
       aria-hidden={title ? undefined : true}
       role={title ? "img" : undefined}

@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import WeekGrid, { addDays, hhmm, levelTone, weekStart, ymd, type WeekEvent } from "@components/ui/WeekGrid";
+import WeekGrid, { addDays, clockHM, levelTone, weekStart, ymd, type WeekEvent } from "@components/ui/WeekGrid";
 import { Chips, Empty, Icon, Lvl, Pill } from "@components/ui/kit";
-import { dateFa, fa, satIndex, WEEKDAYS_FA } from "@lib/fa";
+import { satIndex } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useApi } from "@lib/useApi";
 import type { PublicSchedule, PublicScheduleItem } from "@models/redesign";
 
@@ -16,6 +17,8 @@ const hours = (iso: string) => {
 };
 
 export default function ScheduleClient({ initial }: { initial: PublicSchedule | null }) {
+  const { t, digits, fmtDate, fmtIntl, weekdays } = useI18n();
+  const hhmm = (h: number) => digits(clockHM(h));
   const thisWeek = useMemo(() => weekStart(new Date()), []);
   const [offset, setOffset] = useState(0);
   const start = addDays(thisWeek, offset * 7);
@@ -39,13 +42,14 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
     end: hours(i.endsAtUtc),
     title: i.courseName ?? i.classTitle,
     line: `${hhmm(hours(i.startsAtUtc))} · ${i.level}`,
-    extra: i.seatsLeft ? `${fa(i.seatsLeft)} جای خالی` : "تکمیل",
+    extra: i.seatsLeft ? t("schedulePage.seatsLeft", { count: i.seatsLeft }) : t("schedulePage.full"),
     tone: i.isLive ? "live" : levelTone(i.level),
     full: i.seatsLeft === 0,
     href: i.courseId ? `/courses/${i.courseId}` : undefined,
-    label: `${i.courseName ?? i.classTitle}، ${i.teacherName ?? ""}، ${i.seatsLeft ? `${fa(i.seatsLeft)} جای خالی` : "تکمیل"}`,
+    label: [i.courseName ?? i.classTitle, i.teacherName ?? "", i.seatsLeft ? t("schedulePage.seatsLeft", { count: i.seatsLeft }) : t("schedulePage.full")].join(t("fmt.listSep")),
   }));
-  const dayLabels = Array.from({ length: 7 }, (_, i) => dateFa(addDays(start, i), false));
+  const dayLabels = Array.from({ length: 7 }, (_, i) => fmtDate(addDays(start, i), false));
+  const dayNums = Array.from({ length: 7 }, (_, i) => fmtIntl(addDays(start, i), { day: "numeric" }));
   const dayItems = items.filter((i) => dayOf(i) === day).sort((a, b) => a.startsAtUtc.localeCompare(b.startsAtUtc));
 
   return (
@@ -55,25 +59,25 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
           <div className="row wrap-r gap-s">
             <Chips<Band>
               items={[
-                { value: "all", label: "همهٔ سطح‌ها" },
+                { value: "all", label: t("schedulePage.allLevels") },
                 { value: "A", label: "A" },
                 { value: "B", label: "B" },
                 { value: "C", label: "C" },
               ]}
               value={band}
               onChange={setBand}
-              label="سطح"
+              label={t("schedulePage.level")}
             />
             {teachers.length > 1 ? (
               <>
                 <span className="vline dt-only" />
                 <label className="inpw dt-only">
-                  <span className="sr">استاد</span>
+                  <span className="sr">{t("schedulePage.teacher")}</span>
                   <select className="inp" style={{ height: 36, fontSize: 13.5, width: "auto" }} value={teacher} onChange={(e) => setTeacher(e.target.value)}>
-                    <option value="all">همهٔ اساتید</option>
-                    {teachers.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
+                    <option value="all">{t("schedulePage.allTeachers")}</option>
+                    {teachers.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
                       </option>
                     ))}
                   </select>
@@ -82,26 +86,26 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
             ) : null}
           </div>
           <div className="row gap-s">
-            <button type="button" className="btn sec sm ic" aria-label="هفتهٔ قبل" onClick={() => setOffset(offset - 1)} disabled={offset <= 0}>
+            <button type="button" className="btn sec sm ic" aria-label={t("schedulePage.prevWeek")} onClick={() => setOffset(offset - 1)} disabled={offset <= 0}>
               <Icon name="chevR" size="s" />
             </button>
             <b className="sm num">
-              {dateFa(start, false)} تا {dateFa(addDays(start, 6), false)}
+              {t("fmt.range", { from: fmtDate(start, false), to: fmtDate(addDays(start, 6), false) })}
             </b>
-            <button type="button" className="btn sec sm ic" aria-label="هفتهٔ بعد" onClick={() => setOffset(offset + 1)} disabled={offset >= 6}>
+            <button type="button" className="btn sec sm ic" aria-label={t("schedulePage.nextWeek")} onClick={() => setOffset(offset + 1)} disabled={offset >= 6}>
               <Icon name="chevL" size="s" />
             </button>
             {offset !== 0 ? (
               <button type="button" className="btn ghost sm" onClick={() => setOffset(0)}>
-                این هفته
+                {t("schedulePage.thisWeek")}
               </button>
             ) : null}
           </div>
         </div>
 
-        {isFetching && !sched ? <p className="sm mut">در حال بارگذاری…</p> : null}
+        {isFetching && !sched ? <p className="sm mut">{t("common.loading")}</p> : null}
         {items.length === 0 ? (
-          <Empty icon="cal" title="کلاسی در این هفته نیست" text="هفتهٔ دیگری را ببینید یا برای تعیین سطح درخواست بدهید تا پذیرش کلاس مناسب را پیشنهاد کند." action={<Link className="btn pri sm" href="/placement-request">درخواست تعیین سطح</Link>} />
+          <Empty icon="cal" title={t("schedulePage.emptyWeekT")} text={t("schedulePage.emptyWeekS")} action={<Link className="btn pri sm" href="/placement-request">{t("schedulePage.placement")}</Link>} />
         ) : (
           <>
             <div className="dt-only">
@@ -110,14 +114,14 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
             <div className="m-only col gap-m">
               <Chips
                 scroll
-                items={WEEKDAYS_FA.map((d, i) => ({ value: String(i), label: `${d} ${dayLabels[i].split(" ")[0]}`, count: items.filter((x) => dayOf(x) === i).length || undefined }))}
+                items={weekdays.map((d, i) => ({ value: String(i), label: `${d} ${dayNums[i]}`, count: items.filter((x) => dayOf(x) === i).length || undefined }))}
                 value={String(day)}
                 onChange={(v) => setDay(Number(v))}
-                label="روز"
+                label={t("schedulePage.day")}
               />
               <div className="col gap-s">
                 {dayItems.length === 0 ? (
-                  <Empty icon="cal" title="کلاسی در این روز نیست" text="روز دیگری را انتخاب کنید." />
+                  <Empty icon="cal" title={t("schedulePage.emptyDayT")} text={t("schedulePage.emptyDayS")} />
                 ) : (
                   dayItems.map((i) => (
                     <Link key={i.occurrenceId} className="card s row gap-m" href={i.courseId ? `/courses/${i.courseId}` : "/placement-request"}>
@@ -133,7 +137,7 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
                         </span>
                         <span className="xs mut">{i.teacherName}</span>
                       </span>
-                      {i.seatsLeft ? <Pill tone={i.seatsLeft < 2 ? "warn" : "teal"}>{fa(i.seatsLeft)} جا</Pill> : <Pill tone="out">تکمیل</Pill>}
+                      {i.seatsLeft ? <Pill tone={i.seatsLeft < 2 ? "warn" : "teal"}>{t("schedulePage.seats", { count: i.seatsLeft })}</Pill> : <Pill tone="out">{t("schedulePage.full")}</Pill>}
                     </Link>
                   ))
                 )}
@@ -142,21 +146,21 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
             <div className="row wrap-r gap-l xs mut dt-only">
               <span className="row gap-xs">
                 <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--teal-0)", borderInlineStart: "3px solid var(--teal)" }} />
-                سطح A
+                {t("schedulePage.levelA")}
               </span>
               <span className="row gap-xs">
                 <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--navy-1)", borderInlineStart: "3px solid var(--navy)" }} />
-                سطح B
+                {t("schedulePage.levelB")}
               </span>
               <span className="row gap-xs">
                 <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--warn-1)", borderInlineStart: "3px solid var(--warn)" }} />
-                سطح C
+                {t("schedulePage.levelC")}
               </span>
               <span className="row gap-xs">
                 <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--live-1)", borderInlineStart: "3px solid var(--live)" }} />
-                در حال برگزاری
+                {t("schedulePage.live")}
               </span>
-              <span>کم‌رنگ = ظرفیت تکمیل</span>
+              <span>{t("schedulePage.fadedFull")}</span>
             </div>
           </>
         )}

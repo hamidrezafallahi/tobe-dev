@@ -6,7 +6,9 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, Chips, Empty, ErrorNote, Icon, Kpi, LoadingCards, PageHead, Pill, SearchBox, Switch, type Tone } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
-import { fa, faT, fullDateFa, grp, pct, relDayFa, toLatinDigits } from "@lib/fa";
+import { toLatinDigits } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useApi } from "@lib/useApi";
 import { hasDeveloperAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
@@ -31,7 +33,8 @@ type Sev = "good" | "fair" | "poor";
 type SevFilter = "all" | Sev;
 
 const TAKES = [80, 200, 500] as const;
-const SEV: Record<Sev, [string, Tone]> = { good: ["خوب", "ok"], fair: ["متوسط", "warn"], poor: ["ضعیف", "bad"] };
+const SEV: Record<Sev, [MessageKey, Tone]> = { good: ["sq.sev.good", "ok"], fair: ["sq.sev.fair", "warn"], poor: ["sq.sev.poor", "bad"] };
+type L = ReturnType<typeof useI18n>;
 
 /** good: loss < 2% and RTT < 250ms · fair: loss < 8% and RTT < 500ms · otherwise poor (unknown RTT only judges loss). */
 function sevOf(s: Sample): Sev {
@@ -41,12 +44,12 @@ function sevOf(s: Sample): Sev {
   return "poor";
 }
 const linkKey = (s: Sample) => `${s.sessionId}:${s.reporterUserId}:${s.peerConnectionId}`;
-const lossFa = (n: number, digits = 2) => `${fa(n.toFixed(digits))}٪`;
-function clockFa(value: string | number) {
+const lossFa = (L: L, n: number, places = 2) => (L.locale === "fa" ? `${L.num(n.toFixed(places))}٪` : `${n.toFixed(places)}%`);
+function clockFa(L: L, value: string | number) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
   const p = (n: number) => String(n).padStart(2, "0");
-  return faT(`${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`);
+  return L.digits(`${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`);
 }
 function percentile(values: number[], q: number) {
   if (!values.length) return null;
@@ -56,6 +59,8 @@ function percentile(values: number[], q: number) {
 
 /** Developer tool: recent WebRTC packet-loss proxy samples from live classes (server memory, reported every 5 s). */
 export default function SessionQualityPage() {
+  const L = useI18n();
+  const { t, num, grp, pct, fmtFullDate, relDay } = L;
   const authReady = useAuthReady();
   const role = useAppSelector((s) => s.auth.role);
   const dev = hasDeveloperAccess(role);
@@ -82,10 +87,10 @@ export default function SessionQualityPage() {
   useEffect(() => {
     if (!auto || !url) return;
     // Skip ticks while the tab is hidden; the next visible tick catches up.
-    const t = window.setInterval(() => {
+    const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void refetch();
     }, 5000);
-    return () => window.clearInterval(t);
+    return () => window.clearInterval(timer);
   }, [auto, url, refetch]);
 
   const samples = useMemo(() => (Array.isArray(data?.samples) ? data.samples : []), [data]);
@@ -100,13 +105,13 @@ export default function SessionQualityPage() {
 
   const names = useMemo(() => new Map((users.data ?? []).map((u) => [u.id, u.fullName])), [users.data]);
   const titles = useMemo(() => new Map((live.data ?? []).map((s) => [s.id, s.classTitle])), [live.data]);
-  const userName = (id: number) => names.get(id) ?? `کاربر #${fa(id)}`;
-  const sessionName = (id: number) => titles.get(id) ?? `جلسه #${fa(id)}`;
+  const userName = (id: number) => names.get(id) ?? t("sq.userN", { id });
+  const sessionName = (id: number) => titles.get(id) ?? t("sq.sessionN", { id });
 
   const scoped = samples.filter((s) => {
-    const t = toLatinDigits(q.trim()).toLowerCase();
-    if (!t) return true;
-    return [s.reporterUserId, s.peerUserId].some((id) => String(id) === t || userName(id).toLowerCase().includes(t)) || s.peerConnectionId.toLowerCase().includes(t);
+    const term = toLatinDigits(q.trim()).toLowerCase();
+    if (!term) return true;
+    return [s.reporterUserId, s.peerUserId].some((id) => String(id) === term || userName(id).toLowerCase().includes(term)) || s.peerConnectionId.toLowerCase().includes(term);
   });
   const rows = scoped.filter((s) => sev === "all" || sevOf(s) === sev);
   const sevCount = (v: Sev) => scoped.filter((s) => sevOf(s) === v).length;
@@ -143,15 +148,15 @@ export default function SessionQualityPage() {
   const sessionOptions = [...new Set([...seen, ...(live.data ?? []).map((s) => s.id), ...(sessionId ? [Number(sessionId)] : [])])].sort((a, b) => b - a);
 
   return (
-    <DashShell title="کیفیت جلسه">
+    <DashShell title={t("sq.title")}>
       <PageHead
-        title="کیفیت جلسه"
-        sub="نمونه‌های اخیر packet-loss proxy از کلاس زنده (حافظهٔ سرور) · هر ۵ ثانیه"
+        title={t("sq.title")}
+        sub={t("sq.sub")}
         actions={
           dev ? (
             <button type="button" className="btn sec" disabled={!url || isFetching} onClick={() => void refetch()}>
               <Icon name="rotate" size="s" />
-              تازه‌سازی
+              {t("sq.refresh")}
             </button>
           ) : null
         }
@@ -159,51 +164,51 @@ export default function SessionQualityPage() {
       {!authReady ? (
         <LoadingCards n={3} />
       ) : !dev ? (
-        <Empty icon="lock" title="فقط توسعه‌دهنده به این ابزار دسترسی دارد" />
+        <Empty icon="lock" title={t("sq.devOnly")} />
       ) : !qsRead || isLoading ? (
         <LoadingCards n={3} />
       ) : error ? (
-        <ErrorNote text="دریافت نمونه‌ها ممکن نشد." onRetry={() => void refetch()} />
+        <ErrorNote text={t("sq.loadFailed")} onRetry={() => void refetch()} />
       ) : (
         <>
           <div className="toolbar">
-            <SearchBox value={q} onChange={setQ} placeholder="نام یا شناسهٔ کاربر، شناسهٔ اتصال" className="search" />
+            <SearchBox value={q} onChange={setQ} placeholder={t("sq.search")} className="search" />
             <label className="inpw" style={{ width: 260, maxWidth: "100%" }}>
-              <span className="sr">جلسه</span>
+              <span className="sr">{t("sq.session")}</span>
               <select className="inp" value={sessionId} onChange={(e) => setSessionId(e.target.value)}>
-                <option value="">همهٔ جلسه‌ها</option>
+                <option value="">{t("sq.allSessions")}</option>
                 {sessionOptions.map((id) => (
                   <option key={id} value={id}>
-                    {titles.has(id) ? `${titles.get(id)} · #${fa(id)}` : `جلسه #${fa(id)}`}
+                    {titles.has(id) ? `${titles.get(id)} · #${num(id)}` : t("sq.sessionN", { id })}
                   </option>
                 ))}
               </select>
             </label>
             <label className="inpw" style={{ width: 180, maxWidth: "100%" }}>
-              <span className="sr">تعداد نمونه</span>
+              <span className="sr">{t("sq.samples")}</span>
               <select className="inp" value={take} onChange={(e) => setTake(Number(e.target.value))}>
                 {TAKES.map((n) => (
                   <option key={n} value={n}>
-                    {fa(n)} نمونهٔ اخیر
+                    {t("sq.recentN", { count: n })}
                   </option>
                 ))}
               </select>
             </label>
             <span className="row gap-s sm m6">
-              خودکار هر ۵ ثانیه
-              <Switch on={auto} onChange={setAuto} label="تازه‌سازی خودکار هر ۵ ثانیه" />
+              {t("sq.auto")}
+              <Switch on={auto} onChange={setAuto} label={t("sq.autoLabel")} />
             </span>
           </div>
 
           {samples.length === 0 ? (
             <Empty
               icon="signal"
-              title={sessionId ? "برای این جلسه نمونه‌ای ثبت نشده" : "هنوز نمونه‌ای ثبت نشده"}
-              text="پس از ورود به کلاس زنده، هر لینک هر ۵ ثانیه گزارش می‌شود. نمونه‌ها در حافظهٔ سرور نگه داشته می‌شوند و با ری‌استارت API پاک می‌شوند."
+              title={sessionId ? t("sq.noneForSession") : t("sq.none")}
+              text={t("sq.noneText")}
               action={
                 sessionId ? (
                   <button type="button" className="btn sec sm" onClick={() => setSessionId("")}>
-                    نمایش همهٔ جلسه‌ها
+                    {t("sq.showAll")}
                   </button>
                 ) : undefined
               }
@@ -211,34 +216,34 @@ export default function SessionQualityPage() {
           ) : (
             <>
               <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 2 }}>
-                <Kpi label="جلسه‌های نمونه‌برداری‌شده" value={fa(sessionCount)} delta={`${fa(scoped.length)} نمونه · ${fa(links.length)} لینک`} icon="video" tone="navy" />
+                <Kpi label={t("sq.kpiSessions")} value={num(sessionCount)} delta={t("sq.kpiSessionsDelta", { samples: scoped.length, links: links.length })} icon="video" tone="navy" />
                 <Kpi
-                  label="میانگین packet loss"
-                  value={lossFa(avgLoss, 1)}
-                  delta={worst ? `بیشینه ${lossFa(worst.packetLossPercent, 1)} · ${userName(worst.reporterUserId)}` : undefined}
+                  label={t("sq.kpiLoss")}
+                  value={lossFa(L, avgLoss, 1)}
+                  delta={worst ? t("sq.kpiLossDelta", { max: lossFa(L, worst.packetLossPercent, 1), user: userName(worst.reporterUserId) }) : undefined}
                   deltaTone={worst && worst.packetLossPercent >= 8 ? "dn" : undefined}
                   icon="signal"
                   tone={avgLoss >= 2 ? "warn" : "ok"}
                 />
                 <Kpi
-                  label="RTT صدک ۹۵"
+                  label={t("sq.kpiRtt")}
                   value={
                     p95 === null ? (
                       "—"
                     ) : (
                       <>
-                        {fa(Math.round(p95))} <small>میلی‌ثانیه</small>
+                        {num(Math.round(p95))} <small>{t("sq.ms")}</small>
                       </>
                     )
                   }
-                  delta={p50 === null ? "RTT گزارش نشده" : `میانه ${fa(Math.round(p50))} میلی‌ثانیه`}
+                  delta={p50 === null ? t("sq.noRtt") : t("sq.median", { value: Math.round(p50) })}
                   icon="timer"
                   tone={p95 !== null && p95 >= 500 ? "bad" : p95 !== null && p95 >= 250 ? "warn" : ""}
                 />
                 <Kpi
-                  label="لینک‌های ضعیف"
+                  label={t("sq.kpiPoor")}
                   value={pct(links.length ? (poorLinks / links.length) * 100 : 0)}
-                  delta={`${fa(poorLinks)} از ${fa(links.length)} لینک · آخرین نمونه`}
+                  delta={t("sq.kpiPoorDelta", { poor: poorLinks, links: links.length })}
                   deltaTone={poorLinks ? "dn" : undefined}
                   icon="wifi"
                   tone={poorLinks ? "bad" : "ok"}
@@ -250,54 +255,54 @@ export default function SessionQualityPage() {
               <div className="col gap-s">
                 <Chips<SevFilter>
                   items={[
-                    { value: "all", label: "همه", count: scoped.length },
-                    { value: "good", label: SEV.good[0], count: sevCount("good") },
-                    { value: "fair", label: SEV.fair[0], count: sevCount("fair") },
-                    { value: "poor", label: SEV.poor[0], count: sevCount("poor") },
+                    { value: "all", label: t("sq.all"), count: scoped.length },
+                    { value: "good", label: t(SEV.good[0]), count: sevCount("good") },
+                    { value: "fair", label: t(SEV.fair[0]), count: sevCount("fair") },
+                    { value: "poor", label: t(SEV.poor[0]), count: sevCount("poor") },
                   ]}
                   value={sev}
                   onChange={setSev}
                   scroll
-                  label="کیفیت"
+                  label={t("sq.quality")}
                 />
                 <p className="xs mut">
-                  خوب: packet loss زیر ۲٪ و RTT زیر ۲۵۰ میلی‌ثانیه · متوسط: زیر ۸٪ و زیر ۵۰۰ میلی‌ثانیه · بقیه ضعیف. نمونهٔ بدون RTT فقط با packet loss سنجیده می‌شود. packet loss هر نمونه از تفاوت دو گزارش پشت‌سرهم حساب می‌شود، ولی شمار بسته‌ها تجمعی است.
+                  {t("sq.legend")}
                 </p>
               </div>
 
               <DataTable
                 rows={rows}
                 rowKey={(s, i) => `${s.atUtc}-${s.peerConnectionId}-${s.reporterUserId}-${i}`}
-                caption="نمونه‌های کیفیت لینک"
-                empty={<Empty icon="filter" title="نمونه‌ای با این فیلتر نیست" />}
+                caption={t("sq.caption")}
+                empty={<Empty icon="filter" title={t("sq.emptyFilter")} />}
                 columns={[
                   {
-                    header: "لینک",
+                    header: t("sq.colLink"),
                     cell: (s) => (
                       <span className="row gap-s">
                         <Av name={userName(s.reporterUserId)} size="s" />
                         <span className="col" style={{ gap: 0, minWidth: 0 }}>
                           <b className="sm">{userName(s.reporterUserId)}</b>
-                          <span className="xs mut">از {userName(s.peerUserId)}</span>
+                          <span className="xs mut">{t("sq.from", { name: userName(s.peerUserId) })}</span>
                         </span>
                       </span>
                     ),
                   },
                   {
-                    header: "زمان",
+                    header: t("sq.colTime"),
                     cell: (s) => (
                       <span className="col" style={{ gap: 0 }}>
-                        <span className="num xs">{clockFa(s.atUtc)}</span>
-                        <span className="xs faint">{relDayFa(s.atUtc)}</span>
+                        <span className="num xs">{clockFa(L, s.atUtc)}</span>
+                        <span className="xs faint">{relDay(s.atUtc)}</span>
                       </span>
                     ),
                   },
                   {
-                    header: "جلسه",
+                    header: t("sq.colSession"),
                     cell: (s) => (
-                      <button type="button" className="lnk xs" style={{ textAlign: "start" }} onClick={() => setSessionId(String(s.sessionId))} title="فقط همین جلسه" aria-label={`${sessionName(s.sessionId)}، فقط همین جلسه`}>
+                      <button type="button" className="lnk xs" style={{ textAlign: "start" }} onClick={() => setSessionId(String(s.sessionId))} title={t("sq.onlyThis")} aria-label={t("sq.onlyThisLabel", { name: sessionName(s.sessionId) })}>
                         {sessionName(s.sessionId)}
-                        {titles.has(s.sessionId) ? <span className="faint"> #{fa(s.sessionId)}</span> : null}
+                        {titles.has(s.sessionId) ? <span className="faint"> #{num(s.sessionId)}</span> : null}
                       </button>
                     ),
                   },
@@ -308,20 +313,20 @@ export default function SessionQualityPage() {
                       const v = s.packetLossPercent;
                       return (
                         <b className="num" style={{ color: v >= 8 ? "var(--bad)" : v >= 2 ? "var(--warn)" : undefined }}>
-                          {lossFa(v)}
+                          {lossFa(L, v)}
                         </b>
                       );
                     },
                   },
-                  { header: "گم‌شده / دریافتی (تجمعی)", end: true, cell: (s) => <span className="num xs">{grp(s.packetsLost)} / {grp(s.packetsReceived)}</span> },
-                  { header: "RTT (میلی‌ثانیه)", end: true, cell: (s) => <span className="num">{s.rttMs === null || s.rttMs === undefined ? "—" : fa(s.rttMs.toFixed(1))}</span> },
+                  { header: t("sq.colLost"), end: true, cell: (s) => <span className="num xs">{grp(s.packetsLost)} / {grp(s.packetsReceived)}</span> },
+                  { header: t("sq.colRtt"), end: true, cell: (s) => <span className="num">{s.rttMs === null || s.rttMs === undefined ? "—" : num(s.rttMs.toFixed(1))}</span> },
                   {
-                    header: "کیفیت",
+                    header: t("sq.quality"),
                     cell: (s) => {
                       const [label, tone] = SEV[sevOf(s)];
                       return (
                         <Pill tone={tone} dot>
-                          {label}
+                          {t(label)}
                         </Pill>
                       );
                     },
@@ -332,7 +337,7 @@ export default function SessionQualityPage() {
                     cell: (s) => (
                       <button type="button" className="btn ghost xs" onClick={() => setDetail(s)}>
                         <Icon name="eye" size="s" />
-                        جزئیات
+                        {t("sq.details")}
                       </button>
                     ),
                   },
@@ -346,8 +351,8 @@ export default function SessionQualityPage() {
       <Drawer
         open={detail !== null}
         onClose={() => setDetail(null)}
-        title="جزئیات نمونه"
-        sub={detail ? `${userName(detail.reporterUserId)} از ${userName(detail.peerUserId)}` : undefined}
+        title={t("sq.detailTitle")}
+        sub={detail ? t("sq.detailSub", { reporter: userName(detail.reporterUserId), peer: userName(detail.peerUserId) }) : undefined}
         footer={
           <>
             {detail ? (
@@ -360,11 +365,11 @@ export default function SessionQualityPage() {
                 }}
               >
                 <Icon name="filter" size="s" />
-                فقط همین جلسه
+                {t("sq.onlyThis")}
               </button>
             ) : null}
             <button type="button" className="btn pri grow" onClick={() => setDetail(null)}>
-              بستن
+              {t("sq.close")}
             </button>
           </>
         }
@@ -373,60 +378,60 @@ export default function SessionQualityPage() {
           <div className="col gap-l">
             <div className="row gap-s wrap-r">
               <Pill tone={SEV[sevOf(detail)][1]} dot>
-                {SEV[sevOf(detail)][0]}
+                {t(SEV[sevOf(detail)][0])}
               </Pill>
               <span className="sm">
-                {fullDateFa(detail.atUtc)} · <span className="num">{clockFa(detail.atUtc)}</span>
+                {fmtFullDate(detail.atUtc)} · <span className="num">{clockFa(L, detail.atUtc)}</span>
               </span>
             </div>
             <dl className="kv">
-              <dt>جلسه</dt>
+              <dt>{t("sq.session")}</dt>
               <dd>
-                {sessionName(detail.sessionId)} <span className="faint num">#{fa(detail.sessionId)}</span>
+                {sessionName(detail.sessionId)} <span className="faint num">#{num(detail.sessionId)}</span>
               </dd>
-              <dt>گزارش‌دهنده</dt>
+              <dt>{t("sq.reporter")}</dt>
               <dd>
-                {userName(detail.reporterUserId)} <span className="faint num">#{fa(detail.reporterUserId)}</span>
+                {userName(detail.reporterUserId)} <span className="faint num">#{num(detail.reporterUserId)}</span>
               </dd>
-              <dt>طرف مقابل</dt>
+              <dt>{t("sq.peer")}</dt>
               <dd>
-                {userName(detail.peerUserId)} <span className="faint num">#{fa(detail.peerUserId)}</span>
+                {userName(detail.peerUserId)} <span className="faint num">#{num(detail.peerUserId)}</span>
               </dd>
-              <dt>شناسهٔ اتصال</dt>
+              <dt>{t("sq.connId")}</dt>
               <dd>
                 <code className="mono xs ltr" style={{ wordBreak: "break-all", userSelect: "all" }}>
                   {detail.peerConnectionId}
                 </code>
               </dd>
               <dt>packet loss</dt>
-              <dd className="num">{lossFa(detail.packetLossPercent)}</dd>
-              <dt>بسته‌ها (تجمعی)</dt>
+              <dd className="num">{lossFa(L, detail.packetLossPercent)}</dd>
+              <dt>{t("sq.packets")}</dt>
               <dd className="num">
-                {grp(detail.packetsLost)} گم‌شده از {grp(detail.packetsLost + detail.packetsReceived)}
+                {t("sq.lostOf", { lost: grp(detail.packetsLost), total: grp(detail.packetsLost + detail.packetsReceived) })}
               </dd>
               <dt>RTT</dt>
-              <dd className="num">{detail.rttMs === null || detail.rttMs === undefined ? "گزارش نشده" : `${fa(detail.rttMs.toFixed(1))} میلی‌ثانیه`}</dd>
+              <dd className="num">{detail.rttMs === null || detail.rttMs === undefined ? t("sq.notReported") : t("sq.msValue", { value: num(detail.rttMs.toFixed(1)) })}</dd>
             </dl>
             <section className="col gap-s">
-              <b className="h4">نمونه‌های اخیر همین لینک</b>
+              <b className="h4">{t("sq.linkHistory")}</b>
               {linkHistory.length ? (
                 <div className="col gap-xs">
                   {linkHistory.map((s, i) => {
                     const [label, tone] = SEV[sevOf(s)];
                     return (
                       <div key={`${s.atUtc}-${i}`} className="row gap-s wrap-r well" style={{ padding: "8px 12px" }}>
-                        <span className="num xs">{clockFa(s.atUtc)}</span>
-                        <b className="num sm">{lossFa(s.packetLossPercent)}</b>
-                        <span className="xs mut num">{s.rttMs === null || s.rttMs === undefined ? "RTT —" : `RTT ${fa(Math.round(s.rttMs))}`}</span>
+                        <span className="num xs">{clockFa(L, s.atUtc)}</span>
+                        <b className="num sm">{lossFa(L, s.packetLossPercent)}</b>
+                        <span className="xs mut num">{s.rttMs === null || s.rttMs === undefined ? "RTT —" : `RTT ${num(Math.round(s.rttMs))}`}</span>
                         <span className="ms-auto">
-                          <Pill tone={tone}>{label}</Pill>
+                          <Pill tone={tone}>{t(label)}</Pill>
                         </span>
                       </div>
                     );
                   })}
                 </div>
               ) : (
-                <p className="xs mut">نمونهٔ دیگری از این لینک در فهرست فعلی نیست.</p>
+                <p className="xs mut">{t("sq.noHistory")}</p>
               )}
             </section>
           </div>
@@ -438,6 +443,8 @@ export default function SessionQualityPage() {
 
 /** Average packet loss per 5-second bucket; band above the 8% "poor" threshold, dashed line at 2%. */
 function LossChart({ buckets }: { buckets: Array<{ t: number; avg: number }> }) {
+  const L = useI18n();
+  const { t, num } = L;
   const W = 640;
   const H = 180;
   const top = Math.max(10, Math.ceil(Math.max(...buckets.map((b) => b.avg)) / 2) * 2);
@@ -450,14 +457,14 @@ function LossChart({ buckets }: { buckets: Array<{ t: number; avg: number }> }) 
   return (
     <section className="card col gap-m">
       <div className="row between wrap-r gap-s">
-        <b className="h3">packet loss در طول زمان</b>
-        <span className="xs mut">میانگین هر بازهٔ ۵ ثانیه‌ای · {fa(buckets.length)} بازه</span>
+        <b className="h3">{t("sq.chartTitle")}</b>
+        <span className="xs mut">{t("sq.chartSub", { count: buckets.length })}</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "40px minmax(0,1fr)", gap: 8 }}>
         <div style={{ position: "relative", height: H }} className="xs faint" aria-hidden="true">
-          {[0, top / 2, top].map((t) => (
-            <span key={t} style={{ position: "absolute", insetInlineEnd: 0, bottom: (t / top) * H - 8 }}>
-              {fa(t)}٪
+          {[0, top / 2, top].map((tick) => (
+            <span key={tick} style={{ position: "absolute", insetInlineEnd: 0, bottom: (tick / top) * H - 8 }}>
+              {L.pct(tick)}
             </span>
           ))}
         </div>
@@ -467,7 +474,7 @@ function LossChart({ buckets }: { buckets: Array<{ t: number; avg: number }> }) 
             preserveAspectRatio="none"
             style={{ width: "100%", height: H, display: "block" }}
             role="img"
-            aria-label={`نمودار packet loss: میانگین ${fa(avgAll.toFixed(1))}٪ در ${fa(buckets.length)} بازهٔ ۵ ثانیه‌ای${peaks.length ? `، ${fa(peaks.length)} بازه بالای ۸٪` : ""}`}
+            aria-label={t("sq.chartLabel", { avg: lossFa(L, avgAll, 1), count: buckets.length, peaks: peaks.length ? t("sq.chartPeaks", { count: num(peaks.length) }) : "" })}
           >
             <rect x="0" y="0" width={W} height={y(8)} fill="var(--bad-1)" opacity=".6" />
             <line x1="0" x2={W} y1={y(8)} y2={y(8)} stroke="var(--bad)" strokeDasharray="4 4" strokeWidth="1" vectorEffect="non-scaling-stroke" />
@@ -494,22 +501,22 @@ function LossChart({ buckets }: { buckets: Array<{ t: number; avg: number }> }) 
         </div>
         <span aria-hidden="true" />
         <div className="row between xs faint" style={{ direction: "ltr" }}>
-          <span className="num">{clockFa(buckets[0].t)}</span>
-          <span className="num">{clockFa(buckets[buckets.length - 1].t)}</span>
+          <span className="num">{clockFa(L, buckets[0].t)}</span>
+          <span className="num">{clockFa(L, buckets[buckets.length - 1].t)}</span>
         </div>
       </div>
       <div className="row wrap-r gap-m xs mut">
         <span className="row gap-s">
           <span style={{ width: 16, borderTop: "2.5px solid var(--teal)" }} aria-hidden="true" />
-          میانگین packet loss
+          {t("sq.avgLoss")}
         </span>
         <span className="row gap-s">
           <span style={{ width: 16, borderTop: "2px dashed var(--warn)" }} aria-hidden="true" />
-          مرز متوسط ۲٪
+          {t("sq.fairLine")}
         </span>
         <span className="row gap-s">
           <span style={{ width: 16, borderTop: "2px dashed var(--bad)" }} aria-hidden="true" />
-          مرز ضعیف ۸٪
+          {t("sq.poorLine")}
         </span>
       </div>
     </section>

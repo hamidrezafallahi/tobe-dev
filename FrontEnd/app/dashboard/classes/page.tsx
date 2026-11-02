@@ -8,7 +8,7 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Bar, Chips, Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, Pill, SearchBox, Seg, Switch } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
-import { fa, relDayFa, slotsFa, timeFa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { CEFR_LEVELS } from "@models/index";
@@ -40,6 +40,7 @@ type Form = { id?: number; source: "course" | "blank"; courseId: string; title: 
 
 /** Every class at a glance: fill, waitlist, next session — and create from a catalog course. */
 export default function DashboardClassesPage() {
+  const { t, num, relDay, fmtTime, fmtSlots } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const classes = useApi<ClassRow[]>("Classes", { id: "classes-all" });
@@ -60,7 +61,7 @@ export default function DashboardClassesPage() {
   useEffect(() => {
     if (termDefaulted.current || !termList.length) return;
     termDefaulted.current = true;
-    setTermId(String((termList.find((t) => t.status === "Open") ?? termList[0]).id));
+    setTermId(String((termList.find((x) => x.status === "Open") ?? termList[0]).id));
   }, [termList]);
   const slotsOf = useMemo(() => {
     const m = new Map<number, Schedule[]>();
@@ -73,10 +74,10 @@ export default function DashboardClassesPage() {
   const rows = inTerm
     .filter((c) => band === "all" || c.level.startsWith(band))
     .filter((c) => !q.trim() || c.title.toLowerCase().includes(q.trim().toLowerCase()) || (c.courseName ?? "").includes(q.trim()) || (c.teacherName ?? "").includes(q.trim()));
-  const term = termList.find((t) => String(t.id) === termId);
+  const term = termList.find((x) => String(x.id) === termId);
   const course = (courses.data ?? []).find((c) => String(c.id) === form?.courseId);
   // Only active teachers can be assigned; an inactive one already on the class stays visible so editing doesn't silently drop them.
-  const teacherOptions = (teachers.data ?? []).filter((t) => t.isActive || String(t.id) === form?.teacherUserId);
+  const teacherOptions = (teachers.data ?? []).filter((x) => x.isActive || String(x.id) === form?.teacherUserId);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -84,18 +85,18 @@ export default function DashboardClassesPage() {
     if (!form.teacherUserId) return;
     const teacher = Number(form.teacherUserId);
     const r = form.id
-      ? await run(`Classes/${form.id}`, "PUT", { title: form.title.trim(), level: form.level, termId: Number(form.termId), teacherUserId: teacher, capacity: Number(form.capacity), isActive: form.isActive }, "کلاس به‌روز شد")
+      ? await run(`Classes/${form.id}`, "PUT", { title: form.title.trim(), level: form.level, termId: Number(form.termId), teacherUserId: teacher, capacity: Number(form.capacity), isActive: form.isActive }, t("classesAdmin.updated"))
       : form.source === "course" && course
-        ? await run(`Courses/${course.id}/classes`, "POST", { termId: Number(form.termId), teacherUserId: teacher, title: form.title.trim() || null, capacity: Number(form.capacity) || course.defaultCapacity }, "کلاس از روی دوره ساخته شد")
-        : await run("Classes", "POST", { title: form.title.trim(), level: form.level, termId: Number(form.termId), teacherUserId: teacher, capacity: Number(form.capacity) || 10 }, "کلاس ساخته شد");
+        ? await run(`Courses/${course.id}/classes`, "POST", { termId: Number(form.termId), teacherUserId: teacher, title: form.title.trim() || null, capacity: Number(form.capacity) || course.defaultCapacity }, t("classesAdmin.fromCourse"))
+        : await run("Classes", "POST", { title: form.title.trim(), level: form.level, termId: Number(form.termId), teacherUserId: teacher, capacity: Number(form.capacity) || 10 }, t("classesAdmin.created"));
     if (r.ok) {
       setForm(null);
       void classes.refetch();
     }
   }
   async function remove() {
-    if (!form?.id || !window.confirm(`کلاس «${form.title}» حذف شود؟ فقط کلاس بدون ثبت‌نام فعال حذف می‌شود.`)) return;
-    const r = await run(`Classes/${form.id}`, "DELETE", undefined, "کلاس حذف شد");
+    if (!form?.id || !window.confirm(t("classesAdmin.confirmDelete", { title: form.title }))) return;
+    const r = await run(`Classes/${form.id}`, "DELETE", undefined, t("classesAdmin.deleted"));
     if (r.ok) {
       setForm(null);
       void classes.refetch();
@@ -104,20 +105,20 @@ export default function DashboardClassesPage() {
   const newForm = (source: Form["source"]): Form => ({ source, courseId: "", title: "", level: "B1", termId, teacherUserId: "", capacity: "10", isActive: true });
 
   return (
-    <DashShell title="کلاس‌ها">
+    <DashShell title={t("classesAdmin.title")}>
       <PageHead
-        title="کلاس‌ها"
-        sub={term ? `${term.name} · ${fa(inTerm.length)} کلاس` : `${fa(all.length)} کلاس`}
+        title={t("classesAdmin.title")}
+        sub={term ? t("classesAdmin.subTerm", { term: term.name, count: inTerm.length }) : t("classesAdmin.subAll", { count: all.length })}
         actions={
           staff ? (
             <>
               <button type="button" className="btn sec" onClick={() => setForm(newForm("course"))}>
                 <Icon name="layers" size="s" />
-                از روی دوره
+                {t("classesAdmin.byCourse")}
               </button>
               <button type="button" className="btn pri" onClick={() => setForm(newForm("blank"))}>
                 <Icon name="plus" size="s" />
-                کلاس تازه
+                {t("classesAdmin.new")}
               </button>
             </>
           ) : undefined
@@ -130,21 +131,21 @@ export default function DashboardClassesPage() {
       ) : (
         <>
           <div className="toolbar">
-            <SearchBox value={q} onChange={setQ} placeholder="کد کلاس، دوره یا استاد" className="search" />
+            <SearchBox value={q} onChange={setQ} placeholder={t("classesAdmin.search")} className="search" />
             <label className="inpw" style={{ maxWidth: 220 }}>
-              <span className="sr">ترم</span>
+              <span className="sr">{t("classesAdmin.term")}</span>
               <select className="inp" value={termId} onChange={(e) => setTermId(e.target.value)}>
-                <option value="">همهٔ ترم‌ها</option>
-                {termList.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
+                <option value="">{t("classesAdmin.allTerms")}</option>
+                {termList.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
                   </option>
                 ))}
               </select>
             </label>
             <Chips<string>
               items={[
-                { value: "all", label: "همه" },
+                { value: "all", label: t("classesAdmin.all") },
                 { value: "A", label: "A" },
                 { value: "B", label: "B" },
                 { value: "C", label: "C" },
@@ -152,65 +153,65 @@ export default function DashboardClassesPage() {
               value={band}
               onChange={setBand}
               scroll
-              label="سطح"
+              label={t("classesAdmin.level")}
             />
           </div>
           <DataTable
             rows={rows}
             rowKey={(c) => c.id}
-            empty={<Empty icon="grid" title="کلاسی پیدا نشد" action={staff ? <button type="button" className="btn pri" onClick={() => setForm(newForm("course"))}>کلاس تازه</button> : undefined} />}
+            empty={<Empty icon="grid" title={t("classesAdmin.emptyT")} action={staff ? <button type="button" className="btn pri" onClick={() => setForm(newForm("course"))}>{t("classesAdmin.new")}</button> : undefined} />}
             columns={[
               {
-                header: "کلاس",
+                header: t("classesAdmin.colClass"),
                 cell: (c) => (
                   <span className="row gap-s">
                     <Lvl level={c.level} />
                     <span className="col" style={{ gap: 0 }}>
                       <b className="sm">{c.title}</b>
                       <span className="xs mut">
-                        {c.courseName ?? "بدون دوره"}
-                        {c.isActive ? "" : " · غیرفعال"}
+                        {c.courseName ?? t("classesAdmin.noCourse")}
+                        {c.isActive ? "" : t("classesAdmin.inactive")}
                       </span>
                     </span>
                   </span>
                 ),
               },
-              { header: "استاد", cell: (c) => c.teacherName ?? <span className="xs mut">تعیین نشده</span> },
-              { header: "زمان", hideOnCard: true, cell: (c) => <span className="xs">{slotsFa(scheduleToSlots(slotsOf.get(c.id))) || "—"}</span> },
+              { header: t("classesAdmin.colTeacher"), cell: (c) => c.teacherName ?? <span className="xs mut">{t("classesAdmin.unset")}</span> },
+              { header: t("classesAdmin.colTime"), hideOnCard: true, cell: (c) => <span className="xs">{fmtSlots(scheduleToSlots(slotsOf.get(c.id))) || "—"}</span> },
               {
-                header: "ظرفیت",
+                header: t("classesAdmin.colCapacity"),
                 cell: (c) => {
                   const fill = Math.round((c.enrollmentCount / Math.max(1, c.capacity)) * 100);
                   return (
                     <span className="row gap-s" style={{ minWidth: 110 }}>
                       <Bar value={fill} tone={fill < 50 ? "bad" : fill >= 85 ? "warn" : ""} small />
                       <span className="xs num">
-                        {fa(c.enrollmentCount)}/{fa(c.capacity)}
+                        {num(c.enrollmentCount)}/{num(c.capacity)}
                       </span>
                     </span>
                   );
                 },
               },
               {
-                header: "لیست انتظار",
+                header: t("classesAdmin.colWaitlist"),
                 cell: (c) => (
                   <span className="row gap-xs wrap-r">
-                    {c.waitlistCount ? <Pill tone="navy">{fa(c.waitlistCount)} نفر</Pill> : <span className="xs mut">—</span>}
-                    {c.pendingPaymentCount ? <Pill tone="warn">{fa(c.pendingPaymentCount)} پرداخت‌نشده</Pill> : null}
+                    {c.waitlistCount ? <Pill tone="navy">{t("classesAdmin.people", { count: c.waitlistCount })}</Pill> : <span className="xs mut">—</span>}
+                    {c.pendingPaymentCount ? <Pill tone="warn">{t("classesAdmin.unpaid", { count: c.pendingPaymentCount })}</Pill> : null}
                   </span>
                 ),
               },
               {
-                header: "جلسهٔ بعد",
+                header: t("classesAdmin.colNext"),
                 cell: (c) =>
                   liveOf.get(c.id) ? (
                     <Link className="pill live" href={`/classroom/${liveOf.get(c.id)}`}>
                       <span className="dot" />
-                      زنده
+                      {t("classesAdmin.live")}
                     </Link>
                   ) : c.nextSessionAtUtc ? (
                     <span className="xs">
-                      {relDayFa(c.nextSessionAtUtc)} {timeFa(c.nextSessionAtUtc)}
+                      {relDay(c.nextSessionAtUtc)} {fmtTime(c.nextSessionAtUtc)}
                     </span>
                   ) : (
                     <span className="xs mut">—</span>
@@ -222,11 +223,11 @@ export default function DashboardClassesPage() {
                 cell: (c) => (
                   <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
                     <Link className="btn sec xs" href={`/dashboard/classes/${c.id}/enrollments`}>
-                      ثبت‌نام‌ها
+                      {t("classesAdmin.enrollments")}
                     </Link>
                     {staff ? (
                       <button type="button" className="btn ghost xs" onClick={() => setForm({ id: c.id, source: "blank", courseId: c.courseId ? String(c.courseId) : "", title: c.title, level: c.level, termId: String(c.termId), teacherUserId: c.teacherUserId ? String(c.teacherUserId) : "", capacity: String(c.capacity), isActive: c.isActive })}>
-                        ویرایش
+                        {t("classesAdmin.edit")}
                       </button>
                     ) : null}
                   </span>
@@ -240,16 +241,16 @@ export default function DashboardClassesPage() {
       <Drawer
         open={form !== null}
         onClose={() => setForm(null)}
-        title={form?.id ? "ویرایش کلاس" : "کلاس تازه"}
+        title={form?.id ? t("classesAdmin.editTitle") : t("classesAdmin.new")}
         footer={
           <>
             {form?.id ? (
               <button type="button" className="btn bad-o" disabled={busy} onClick={() => void remove()}>
-                حذف
+                {t("common.delete")}
               </button>
             ) : null}
             <button type="submit" form="class-form" className="btn pri grow" disabled={busy}>
-              {form?.id ? "ذخیره" : "ساخت کلاس"}
+              {form?.id ? t("common.save") : t("classesAdmin.createClass")}
             </button>
           </>
         }
@@ -259,17 +260,17 @@ export default function DashboardClassesPage() {
             {!form.id ? (
               <Seg<Form["source"]>
                 items={[
-                  { value: "course", label: "از روی دوره" },
-                  { value: "blank", label: "کلاس آزاد" },
+                  { value: "course", label: t("classesAdmin.byCourse") },
+                  { value: "blank", label: t("classesAdmin.free") },
                 ]}
                 value={form.source}
                 onChange={(v) => setForm({ ...form, source: v })}
-                label="نوع ساخت"
+                label={t("classesAdmin.source")}
                 stretch
               />
             ) : null}
             {form.source === "course" && !form.id ? (
-              <Field label="دوره" hint="سطح و ظرفیت از دوره می‌آید">
+              <Field label={t("classesAdmin.course")} hint={t("classesAdmin.courseHint")}>
                 <select
                   className="inp"
                   value={form.courseId}
@@ -279,7 +280,7 @@ export default function DashboardClassesPage() {
                   }}
                   required
                 >
-                  <option value="">انتخاب دوره</option>
+                  <option value="">{t("classesAdmin.pickCourse")}</option>
                   {(courses.data ?? [])
                     .filter((c) => c.isActive)
                     .map((c) => (
@@ -290,21 +291,21 @@ export default function DashboardClassesPage() {
                 </select>
               </Field>
             ) : null}
-            <Field label="عنوان / کد کلاس" optional={form.source === "course" && !form.id} hint={form.source === "course" && !form.id ? "خالی بماند تا خودکار ساخته شود" : "مثلاً B1-پاییز-۰۲"}>
+            <Field label={t("classesAdmin.titleLabel")} optional={form.source === "course" && !form.id} hint={form.source === "course" && !form.id ? t("classesAdmin.titleAuto") : t("classesAdmin.titleExample")}>
               <input className="inp" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={150} required={!(form.source === "course" && !form.id)} />
             </Field>
             <div className="fgrid">
-              <Field label="ترم">
+              <Field label={t("classesAdmin.term")}>
                 <select className="inp" value={form.termId} onChange={(e) => setForm({ ...form, termId: e.target.value })} required>
-                  <option value="">انتخاب ترم</option>
-                  {termList.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
+                  <option value="">{t("classesAdmin.pickTerm")}</option>
+                  {termList.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
                     </option>
                   ))}
                 </select>
               </Field>
-              <Field label="سطح">
+              <Field label={t("classesAdmin.level")}>
                 <select className="inp" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} disabled={form.source === "course" && !form.id}>
                   {CEFR_LEVELS.map((l) => (
                     <option key={l} value={l}>
@@ -313,28 +314,28 @@ export default function DashboardClassesPage() {
                   ))}
                 </select>
               </Field>
-              <Field label="استاد">
+              <Field label={t("classesAdmin.teacher")}>
                 <select className="inp" value={form.teacherUserId} onChange={(e) => setForm({ ...form, teacherUserId: e.target.value })} required>
-                  <option value="">انتخاب استاد</option>
-                  {teacherOptions.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.fullName}
-                      {t.isActive ? "" : " (غیرفعال)"}
+                  <option value="">{t("classesAdmin.pickTeacher")}</option>
+                  {teacherOptions.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.fullName}
+                      {x.isActive ? "" : t("classesAdmin.inactiveParen")}
                     </option>
                   ))}
                 </select>
               </Field>
-              <Field label="ظرفیت" hint="اتاق کلاس آنلاین حداکثر ۱۰ نفر را (با استاد) جا می‌دهد">
+              <Field label={t("classesAdmin.capacity")} hint={t("classesAdmin.capacityHint")}>
                 <input className="inp num" type="number" min={1} max={30} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} required />
               </Field>
             </div>
             {form.id ? (
               <div className="row between sm m6">
-                <span>کلاس فعال است</span>
-                <Switch on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} label="فعال بودن کلاس" />
+                <span>{t("classesAdmin.isActive")}</span>
+                <Switch on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} label={t("classesAdmin.activeSwitch")} />
               </div>
             ) : null}
-            <p className="xs mut">بعد از ساخت، روز و ساعت کلاس را در «برنامهٔ هفتگی» ثبت کنید تا جلسه‌ها در تقویم ساخته شوند.</p>
+            <p className="xs mut">{t("classesAdmin.afterCreate")}</p>
           </form>
         ) : null}
       </Drawer>

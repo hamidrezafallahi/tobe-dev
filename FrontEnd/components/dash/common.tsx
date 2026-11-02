@@ -2,17 +2,19 @@
 
 import type { ReactNode } from "react";
 
+import { useI18n } from "@lib/i18n/useI18n";
+
 /** Greeting header used on every role's home. */
 export function Greet({ name, line, actions }: { name?: string | null; line: ReactNode; actions?: ReactNode }) {
   const first = (name ?? "").trim().split(/\s+/)[0];
+  const { t } = useI18n();
   const h = new Date().getHours();
-  const hello = h < 12 ? "صبح بخیر" : h < 17 ? "روز بخیر" : "عصر بخیر";
+  const hello = h < 12 ? t("greet.morning") : h < 17 ? t("greet.day") : t("greet.evening");
   return (
     <div className="phd">
       <div className="col gap-xs grow" style={{ minWidth: "min(100%,300px)" }}>
         <h1 className="h1">
-          {hello}
-          {first ? `، ${first}` : ""}
+          {first ? t("greet.withName", { greeting: hello, name: first }) : hello}
         </h1>
         <p className="mut">{line}</p>
       </div>

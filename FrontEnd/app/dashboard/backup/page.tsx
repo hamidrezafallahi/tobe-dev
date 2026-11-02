@@ -8,28 +8,30 @@ import { Bar, Empty, ErrorNote, Field, Icon, Kpi, LoadingCards, PageHead, Pill, 
 import { Modal, useToast } from "@components/ui/overlay";
 import { browserApiBaseUrl } from "@lib/api";
 import { downloadApiFile } from "@lib/download";
-import { agoFa, dayDateFa, fa, faT, sizeFa, timeFa } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useNow } from "@lib/useNow";
 import { useAction, useApi } from "@lib/useApi";
 import { hasDirectorAccess } from "@lib/utils";
 import type { BackupFile, BackupKind, BackupList, BackupSettings, RestoreResult } from "@models/siteContent";
 import { useAppSelector } from "@store/index";
 
-const KIND: Record<BackupKind, [string, Tone]> = {
-  full: ["کامل", "teal"],
-  auto: ["خودکار", "ok"],
-  "pre-restore": ["پیش از بازیابی", "warn"],
-  database: ["فقط دیتابیس", "out"],
+const KIND: Record<BackupKind, [MessageKey, Tone]> = {
+  full: ["backup.kind.full", "teal"],
+  auto: ["backup.kind.auto", "ok"],
+  "pre-restore": ["backup.kind.preRestore", "warn"],
+  database: ["backup.kind.database", "out"],
 };
 const REMIND_AFTER_DAYS = 7;
 const CONFIRM_WORD = "RESTORE";
 /** Iran has used UTC+03:30 all year since 2022. */
 const TEHRAN_OFFSET_MIN = 210;
 
+/** "HH:MM" in Tehran for a UTC hour (Latin digits; show it through digits()). */
 function tehranTime(hourUtc: number) {
   const m = (hourUtc * 60 + TEHRAN_OFFSET_MIN) % 1440;
   const p = (n: number) => String(n).padStart(2, "0");
-  return faT(`${p(Math.floor(m / 60))}:${p(m % 60)}`);
+  return `${p(Math.floor(m / 60))}:${p(m % 60)}`;
 }
 
 /** Upload with progress (fetch cannot report upload progress). */
@@ -53,6 +55,7 @@ function uploadRestore(file: File, onProgress: (percent: number) => void, onSent
 
 /** Backups of the database and uploaded files, the daily schedule, and restore (director and developer). */
 export default function BackupPage() {
+  const { t, num, digits, pct, ago, fmtDayDate, fmtTime, fileSize } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const allowed = hasDirectorAccess(role);
   const toast = useToast();
@@ -85,10 +88,10 @@ export default function BackupPage() {
     setCreating(kind);
     const r = await run<BackupFile>(kind === "full" ? "Backup/full" : "Backup", "POST", {}, undefined, { silent: true });
     setCreating(null);
-    if (r.ok) toast(kind === "full" ? "بک‌آپ کامل ساخته شد" : "بک‌آپ دیتابیس ساخته شد");
+    if (r.ok) toast(kind === "full" ? t("backup.fullCreated") : t("backup.dbCreated"));
     else if (r.status === undefined || r.status >= 500)
-      toast("ساخت بک‌آپ طول کشید یا پاسخ نیامد؛ چند دقیقه بعد فهرست را تازه کنید.", true);
-    else toast(r.error || "ساخت بک‌آپ ممکن نشد.", true);
+      toast(t("backup.slow"), true);
+    else toast(r.error || t("backup.failed"), true);
     void list.refetch();
   }
 
@@ -96,14 +99,14 @@ export default function BackupPage() {
     setBusyFile(file.fileName);
     const ok = await downloadApiFile(`Backup/${encodeURIComponent(file.fileName)}/download`, file.fileName);
     setBusyFile(null);
-    toast(ok ? "دانلود آغاز شد" : "دانلود بک‌آپ ممکن نشد.", !ok);
+    toast(ok ? t("backup.downloadStarted") : t("backup.downloadFailed"), !ok);
     if (ok) void settings.refetch();
   }
 
   async function remove() {
     if (!toDelete) return;
     setBusyFile(toDelete.fileName);
-    const r = await run(`Backup/${encodeURIComponent(toDelete.fileName)}`, "DELETE", undefined, "بک‌آپ حذف شد");
+    const r = await run(`Backup/${encodeURIComponent(toDelete.fileName)}`, "DELETE", undefined, t("backup.deleted"));
     setBusyFile(null);
     if (r.ok) setToDelete(null);
     void list.refetch();
@@ -112,7 +115,7 @@ export default function BackupPage() {
   async function saveSettings() {
     if (!form) return;
     setSavingSettings(true);
-    const r = await run<BackupSettings>("Backup/settings", "PUT", { autoEnabled: form.autoEnabled, hourUtc: form.hourUtc, keepCount: form.keepCount }, "تنظیمات بک‌آپ خودکار ذخیره شد");
+    const r = await run<BackupSettings>("Backup/settings", "PUT", { autoEnabled: form.autoEnabled, hourUtc: form.hourUtc, keepCount: form.keepCount }, t("backup.settingsSaved"));
     setSavingSettings(false);
     if (r.ok) {
       setForm(null);
@@ -134,16 +137,16 @@ export default function BackupPage() {
       } catch {
         json = null;
       }
-      if (res.status === 401 || res.status === 403) toast("بازیابی فقط برای مدیر فعال است؛ دوباره وارد شوید.", true);
-      else if (res.status === 413) toast("حجم فایل از سقف ارسال سرور بیشتر است.", true);
-      else if (!json?.isSuccess) toast(json?.error || "بازیابی ناموفق بود.", true);
+      if (res.status === 401 || res.status === 403) toast(t("backup.restoreAuth"), true);
+      else if (res.status === 413) toast(t("backup.restoreTooBig"), true);
+      else if (!json?.isSuccess) toast(json?.error || t("backup.restoreFailed"), true);
       else {
-        toast(`بازیابی انجام شد. نسخهٔ ایمنی: ${json.data?.safetyBackupFileName ?? ""}`);
+        toast(t("backup.restored", { file: json.data?.safetyBackupFileName ?? "" }));
         setRestoreFile(null);
         setConfirm("");
       }
     } catch {
-      toast("ارتباط با سرور قطع شد؛ چند دقیقه بعد فهرست بک‌آپ‌ها را بررسی کنید.", true);
+      toast(t("backup.restoreNetwork"), true);
     } finally {
       setStage("idle");
       void list.refetch();
@@ -152,31 +155,31 @@ export default function BackupPage() {
   }
 
   return (
-    <DashShell title="بک‌آپ و بازیابی">
+    <DashShell title={t("backup.title")}>
       <PageHead
-        title="بک‌آپ و بازیابی"
-        sub="بک‌آپ کامل (دیتابیس + فایل‌های آپلودشده)، بازیابی از فایل و بک‌آپ خودکار روزانه"
+        title={t("backup.title")}
+        sub={t("backup.sub")}
         actions={
           allowed ? (
             <>
               <button type="button" className="btn sec" disabled={creating !== null || restoring} onClick={() => void create("db")}>
                 <Icon name="db" size="s" />
-                {creating === "db" ? "در حال ساخت…" : "فقط دیتابیس"}
+                {creating === "db" ? t("backup.building") : t("backup.dbOnly")}
               </button>
               <button type="button" className="btn pri" disabled={creating !== null || restoring} onClick={() => void create("full")}>
                 <Icon name="download" size="s" />
-                {creating === "full" ? "در حال ساخت بک‌آپ کامل…" : "بک‌آپ کامل"}
+                {creating === "full" ? t("backup.buildingFull") : t("backup.full")}
               </button>
             </>
           ) : null
         }
       />
       {!allowed ? (
-        <Empty icon="lock" title="این بخش برای مدیر است" text="بک‌آپ و بازیابی فقط برای مدیر مؤسسه و توسعه‌دهنده فعال است." />
+        <Empty icon="lock" title={t("backup.directorOnlyT")} text={t("backup.directorOnlyS")} />
       ) : list.isLoading ? (
         <LoadingCards n={3} />
       ) : list.error ? (
-        <ErrorNote text="دریافت فهرست بک‌آپ‌ها ممکن نشد." onRetry={() => void list.refetch()} />
+        <ErrorNote text={t("backup.loadFailed")} onRetry={() => void list.refetch()} />
       ) : (
         <>
           {remind ? (
@@ -184,9 +187,9 @@ export default function BackupPage() {
               <Icon name="alert" />
               <span className="sm">
                 {daysSinceDownload === null
-                  ? "هنوز هیچ بک‌آپ کاملی را روی سیستم خودتان دانلود نکرده‌اید."
-                  : `آخرین دانلود بک‌آپ کامل ${fa(daysSinceDownload)} روز پیش بوده است.`}{" "}
-                بک‌آپ‌هایی که فقط روی همین سرور بمانند با خرابی سرور از بین می‌روند؛ یک نسخهٔ تازه را روی سیستم خودتان ذخیره کنید.
+                  ? t("backup.neverDownloaded")
+                  : t("backup.lastDownloadDays", { count: daysSinceDownload })}{" "}
+                {t("backup.remind")}
               </span>
             </div>
           ) : null}
@@ -194,30 +197,30 @@ export default function BackupPage() {
             <div className="note bad" role="alert">
               <Icon name="alert" />
               <span className="sm">
-                آخرین بک‌آپ خودکار ({agoFa(lastError.lastAutoErrorUtc)}) ناموفق بود: <span className="ltr">{lastError.lastAutoError}</span>
+                {t("backup.autoFailed", { ago: ago(lastError.lastAutoErrorUtc) })} <span className="ltr">{lastError.lastAutoError}</span>
               </span>
             </div>
           ) : null}
 
           <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 2 }}>
-            <Kpi label="تعداد بک‌آپ‌ها" value={fa(list.data?.totalCount ?? 0)} delta="روی همین سرور" icon="db" />
+            <Kpi label={t("backup.count")} value={num(list.data?.totalCount ?? 0)} delta={t("backup.onServer")} icon="db" />
             <Kpi
-              label="آخرین بک‌آپ خودکار"
-              value={settings.data?.lastAutoBackupUtc ? agoFa(settings.data.lastAutoBackupUtc) : "—"}
-              delta={settings.data?.autoEnabled ? `هر روز ساعت ${tehranTime(settings.data.hourUtc)}` : "بک‌آپ خودکار خاموش است"}
+              label={t("backup.lastAuto")}
+              value={settings.data?.lastAutoBackupUtc ? ago(settings.data.lastAutoBackupUtc) : "—"}
+              delta={settings.data?.autoEnabled ? t("backup.dailyAt", { time: digits(tehranTime(settings.data.hourUtc)) }) : t("backup.autoOff")}
               icon="clock"
               tone={settings.data?.autoEnabled ? "ok" : ""}
             />
-            <Kpi label="آخرین دانلود" value={lastDownload ? agoFa(lastDownload) : "هنوز نه"} delta="یک نسخه بیرون از سرور نگه دارید" icon="download" tone={remind ? "warn" : ""} />
-            <Kpi label="حجم بک‌آپ‌ها" value={sizeFa(list.data?.totalBytes) || "۰"} delta={settings.data ? `خودکار: ${fa(settings.data.keepCount)} نسخهٔ آخر` : undefined} icon="layers" tone="navy" />
+            <Kpi label={t("backup.lastDownload")} value={lastDownload ? ago(lastDownload) : t("backup.notYet")} delta={t("backup.keepOutside")} icon="download" tone={remind ? "warn" : ""} />
+            <Kpi label={t("backup.size")} value={fileSize(list.data?.totalBytes) || num(0)} delta={settings.data ? t("backup.keepLast", { count: settings.data.keepCount }) : undefined} icon="layers" tone="navy" />
           </div>
 
           <section className="col gap-s">
             <div className="row between">
-              <h2 className="h2">فایل‌های بک‌آپ</h2>
+              <h2 className="h2">{t("backup.files")}</h2>
               <button type="button" className="btn ghost sm" disabled={list.isFetching} onClick={() => void list.refetch()}>
                 <Icon name="rotate" size="s" />
-                به‌روزرسانی
+                {t("backup.reload")}
               </button>
             </div>
             <DataTable<BackupFile>
@@ -225,21 +228,21 @@ export default function BackupPage() {
               rowKey={(b) => b.fileName}
               empty={
                 <div className="card">
-                  <Empty icon="db" title="هنوز بک‌آپی وجود ندارد" text="با «بک‌آپ کامل» اولین نسخه را بسازید." />
+                  <Empty icon="db" title={t("backup.emptyT")} text={t("backup.emptyS")} />
                 </div>
               }
               columns={[
                 {
-                  header: "فایل",
+                  header: t("backup.colFile"),
                   cell: (b) => (
-                    <span className="mono xs ltr" style={{ textAlign: "right", overflowWrap: "anywhere" }}>
+                    <span className="mono xs ltr" style={{ textAlign: "start", overflowWrap: "anywhere" }}>
                       {b.fileName}
                     </span>
                   ),
                 },
-                { header: "نوع", cell: (b) => <Pill tone={KIND[b.kind]?.[1] ?? ""}>{KIND[b.kind]?.[0] ?? b.kind}</Pill> },
-                { header: "زمان ایجاد", cell: (b) => <span className="sm">{`${dayDateFa(b.createdAtUtc)} · ${timeFa(b.createdAtUtc)}`}</span> },
-                { header: "حجم", end: true, cell: (b) => <span className="num sm">{sizeFa(b.sizeBytes)}</span> },
+                { header: t("backup.colKind"), cell: (b) => <Pill tone={KIND[b.kind]?.[1] ?? ""}>{KIND[b.kind] ? t(KIND[b.kind][0]) : b.kind}</Pill> },
+                { header: t("backup.colCreated"), cell: (b) => <span className="sm">{`${fmtDayDate(b.createdAtUtc)} · ${fmtTime(b.createdAtUtc)}`}</span> },
+                { header: t("backup.colSize"), end: true, cell: (b) => <span className="num sm">{fileSize(b.sizeBytes)}</span> },
                 {
                   header: "",
                   end: true,
@@ -247,9 +250,9 @@ export default function BackupPage() {
                     <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
                       <button type="button" className="btn sec xs" disabled={busyFile === b.fileName || restoring} onClick={() => void download(b)}>
                         <Icon name="download" size="s" />
-                        دانلود
+                        {t("backup.download")}
                       </button>
-                      <button type="button" className="btn ghost xs ic" aria-label={`حذف ${b.fileName}`} style={{ color: "var(--bad)" }} disabled={busyFile === b.fileName || restoring} onClick={() => setToDelete(b)}>
+                      <button type="button" className="btn ghost xs ic" aria-label={t("backup.deleteFile", { name: b.fileName })} style={{ color: "var(--bad)" }} disabled={busyFile === b.fileName || restoring} onClick={() => setToDelete(b)}>
                         <Icon name="trash" size="s" />
                       </button>
                     </span>
@@ -263,39 +266,39 @@ export default function BackupPage() {
             <section className="card col gap-m">
               <div className="row between top gap-m">
                 <div className="col" style={{ gap: 0 }}>
-                  <b className="h3">بک‌آپ خودکار روزانه</b>
-                  <span className="xs mut">هر روز یک بک‌آپ کامل ساخته و نسخه‌های قدیمی‌تر حذف می‌شوند.</span>
+                  <b className="h3">{t("backup.autoH")}</b>
+                  <span className="xs mut">{t("backup.autoS")}</span>
                 </div>
-                {s ? <Switch on={s.autoEnabled} onChange={(v) => setForm({ ...s, autoEnabled: v })} label="بک‌آپ خودکار" /> : null}
+                {s ? <Switch on={s.autoEnabled} onChange={(v) => setForm({ ...s, autoEnabled: v })} label={t("backup.autoSwitch")} /> : null}
               </div>
               {s ? (
                 <>
                   <div className="fgrid">
-                    <Field label="ساعت اجرا (به وقت تهران)" hint={`ساعت ${fa(s.hourUtc)}:۰۰ به وقت جهانی (UTC)`}>
+                    <Field label={t("backup.hour")} hint={t("backup.hourUtc", { hour: s.hourUtc })}>
                       <select className="inp" value={s.hourUtc} onChange={(e) => setForm({ ...s, hourUtc: Number(e.target.value) })}>
                         {Array.from({ length: 24 }, (_, h) => (
                           <option key={h} value={h}>
-                            {tehranTime(h)}
+                            {digits(tehranTime(h))}
                           </option>
                         ))}
                       </select>
                     </Field>
-                    <Field label="تعداد نسخه‌های نگه‌داری‌شده" hint="بین ۱ تا ۶۰">
+                    <Field label={t("backup.keep")} hint={t("backup.keepHint")}>
                       <input className="inp ltr" type="number" min={1} max={60} value={s.keepCount} onChange={(e) => setForm({ ...s, keepCount: Math.min(60, Math.max(1, Number(e.target.value) || 1)) })} />
                     </Field>
                   </div>
                   <dl className="kv">
-                    <dt>آخرین اجرا</dt>
-                    <dd>{s.lastAutoBackupUtc ? `${dayDateFa(s.lastAutoBackupUtc)} · ${timeFa(s.lastAutoBackupUtc)}` : "هنوز انجام نشده"}</dd>
-                    <dt>آخرین دانلود بک‌آپ کامل</dt>
-                    <dd>{s.lastDownloadedUtc ? `${dayDateFa(s.lastDownloadedUtc)} · ${timeFa(s.lastDownloadedUtc)}` : "هنوز انجام نشده"}</dd>
+                    <dt>{t("backup.lastRun")}</dt>
+                    <dd>{s.lastAutoBackupUtc ? `${fmtDayDate(s.lastAutoBackupUtc)} · ${fmtTime(s.lastAutoBackupUtc)}` : t("backup.notDone")}</dd>
+                    <dt>{t("backup.lastFullDownload")}</dt>
+                    <dd>{s.lastDownloadedUtc ? `${fmtDayDate(s.lastDownloadedUtc)} · ${fmtTime(s.lastDownloadedUtc)}` : t("backup.notDone")}</dd>
                   </dl>
                   <button type="button" className="btn pri" style={{ alignSelf: "flex-start" }} disabled={!settingsDirty || savingSettings} onClick={() => void saveSettings()}>
-                    {savingSettings ? "در حال ذخیره…" : "ذخیرهٔ تنظیمات"}
+                    {savingSettings ? t("common.saving") : t("backup.saveSettings")}
                   </button>
                 </>
               ) : settings.error ? (
-                <ErrorNote text="دریافت تنظیمات ممکن نشد." onRetry={() => void settings.refetch()} />
+                <ErrorNote text={t("backup.settingsFailed")} onRetry={() => void settings.refetch()} />
               ) : (
                 <LoadingCards n={1} h={120} />
               )}
@@ -303,12 +306,12 @@ export default function BackupPage() {
 
             <section className="card col gap-m" style={{ borderColor: "#F1C4C0" }}>
               <div className="col" style={{ gap: 0 }}>
-                <b className="h3">بازیابی از فایل</b>
-                <span className="xs mut">دیتابیس و فایل‌ها به وضعیت یک بک‌آپ کامل (zip) برمی‌گردند؛ برای انتقال به سرور تازه هم از همین بخش استفاده کنید.</span>
+                <b className="h3">{t("backup.restoreH")}</b>
+                <span className="xs mut">{t("backup.restoreS")}</span>
               </div>
               <div className="note bad">
                 <Icon name="alert" />
-                <span className="sm">همهٔ داده‌های فعلی با محتوای فایل جایگزین می‌شود. پیش از شروع، یک نسخهٔ ایمنی خودکار از وضعیت فعلی ساخته می‌شود. پس از بازیابی ممکن است لازم باشد دوباره وارد شوید.</span>
+                <span className="sm">{t("backup.restoreWarn")}</span>
               </div>
               <label className="drop" style={{ cursor: restoring ? "default" : "pointer" }}>
                 <Icon name="upload" size="l" />
@@ -317,33 +320,33 @@ export default function BackupPage() {
                     <b className="sm ltr" style={{ overflowWrap: "anywhere" }}>
                       {restoreFile.name}
                     </b>
-                    <span className="xs mut">{sizeFa(restoreFile.size)} · برای تغییر، فایل دیگری انتخاب کنید</span>
+                    <span className="xs mut">{t("backup.changeFile", { size: fileSize(restoreFile.size) })}</span>
                   </>
                 ) : (
                   <>
-                    <b className="sm">فایل بک‌آپ کامل (.zip) را انتخاب کنید</b>
-                    <span className="xs mut">فقط فایل‌های full_…zip که همین بخش ساخته است</span>
+                    <b className="sm">{t("backup.pickFile")}</b>
+                    <span className="xs mut">{t("backup.onlyFull")}</span>
                   </>
                 )}
                 <input type="file" accept=".zip,application/zip" className="sr" disabled={restoring} onChange={(e) => setRestoreFile(e.target.files?.[0] ?? null)} />
               </label>
-              <Field label={`برای تأیید، عبارت ${CONFIRM_WORD} را تایپ کنید`}>
+              <Field label={t("backup.typeConfirm", { word: CONFIRM_WORD })}>
                 <input className="inp ltr" autoComplete="off" value={confirm} disabled={restoring} placeholder={CONFIRM_WORD} onChange={(e) => setConfirm(e.target.value)} />
               </Field>
               {stage === "uploading" ? (
                 <div className="col gap-xs">
                   <Bar value={percent} tone="bad" />
-                  <span className="xs mut">در حال ارسال فایل… {fa(percent)}٪ · صفحه را نبندید</span>
+                  <span className="xs mut">{t("backup.uploading", { percent: pct(percent) })}</span>
                 </div>
               ) : stage === "processing" ? (
                 <span className="sm mut row gap-s">
                   <Icon name="clock" size="s" />
-                  در حال بازیابی؛ این کار ممکن است چند دقیقه طول بکشد. صفحه را نبندید.
+                  {t("backup.processing")}
                 </span>
               ) : null}
               <button type="button" className="btn bad" style={{ alignSelf: "flex-start" }} disabled={!canRestore} onClick={() => void restore()}>
                 <Icon name="rotate" size="s" />
-                بازیابی
+                {t("backup.restore")}
               </button>
             </section>
           </div>
@@ -353,20 +356,20 @@ export default function BackupPage() {
       <Modal
         open={toDelete !== null}
         onClose={() => setToDelete(null)}
-        title="حذف بک‌آپ"
+        title={t("backup.deleteTitle")}
         footer={
           <>
             <button type="button" className="btn sec grow" onClick={() => setToDelete(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn bad grow" disabled={busyFile !== null} onClick={() => void remove()}>
-              حذف
+              {t("common.delete")}
             </button>
           </>
         }
       >
         <p className="sm">
-          فایل <b className="ltr">{toDelete?.fileName}</b> برای همیشه از سرور حذف می‌شود.
+          {t("backup.deleteText", { name: toDelete?.fileName ?? "" })}
         </p>
       </Modal>
     </DashShell>

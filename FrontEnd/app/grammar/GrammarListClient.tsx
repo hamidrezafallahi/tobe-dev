@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { Chips, Empty, Icon, Lvl, Pill, SearchBox } from "@components/ui/kit";
-import { fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import type { GrammarListItem } from "@models/redesign";
 
 type Band = "all" | "A" | "B1" | "B2" | "C";
@@ -18,6 +18,7 @@ function band(level: string): Band {
 }
 
 export default function GrammarListClient({ lessons }: { lessons: GrammarListItem[] }) {
+  const { t } = useI18n();
   const [f, setF] = useState<Band>("all");
   const [q, setQ] = useState("");
   const counts = useMemo(() => {
@@ -38,7 +39,7 @@ export default function GrammarListClient({ lessons }: { lessons: GrammarListIte
           <Chips<Band>
             scroll
             items={[
-              { value: "all", label: "همه", count: counts.all },
+              { value: "all", label: t("grammarPage.all"), count: counts.all },
               { value: "A", label: "A1–A2", count: counts.A },
               { value: "B1", label: "B1", count: counts.B1 },
               { value: "B2", label: "B2", count: counts.B2 },
@@ -46,12 +47,12 @@ export default function GrammarListClient({ lessons }: { lessons: GrammarListIte
             ]}
             value={f}
             onChange={setF}
-            label="سطح"
+            label={t("grammarPage.level")}
           />
-          <SearchBox value={q} onChange={setQ} placeholder="جستجو، مثلاً passive" className="grow" />
+          <SearchBox value={q} onChange={setQ} placeholder={t("grammarPage.search")} className="grow" />
         </div>
         {list.length === 0 ? (
-          <Empty icon="note" title="درسی پیدا نشد" text="عبارت دیگری را جستجو کنید یا فیلتر سطح را بردارید." />
+          <Empty icon="note" title={t("grammarPage.emptyT")} text={t("grammarPage.emptyS")} />
         ) : (
           <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
             {list.map((l) => (
@@ -60,9 +61,9 @@ export default function GrammarListClient({ lessons }: { lessons: GrammarListIte
                   <Lvl level={l.level} />
                   <span className="row gap-s xs mut">
                     <Icon name="clock" size="s" />
-                    {fa(l.readMinutes)} دقیقه
+                    {t("grammarPage.minutes", { count: l.readMinutes })}
                     {l.hasPdf ? <Pill tone="out">PDF</Pill> : null}
-                    {l.practiceCount ? <Pill tone="teal">تمرین</Pill> : null}
+                    {l.practiceCount ? <Pill tone="teal">{t("grammarPage.practice")}</Pill> : null}
                   </span>
                 </div>
                 <div className="col" style={{ gap: 2 }}>

@@ -6,7 +6,9 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, Money, PageHead, Pill, SearchBox, Seg } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
-import { grp, toLatinDigits } from "@lib/fa";
+import { toLatinDigits } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import type { FeePlanItem, ResolvedFeePlan } from "@models/index";
 
@@ -14,10 +16,11 @@ type Course = { id: number; name: string; levelCode: string };
 type ClassRow = { id: number; title: string; courseName?: string | null };
 type Term = { id: number; name: string };
 type Form = { scope: "course" | "class"; courseId: string; classId: string; termId: string; title: string; amount: string };
-const SOURCE_FA: Record<string, string> = { Class: "شهریهٔ خود کلاس", CourseTerm: "شهریهٔ دوره در این ترم", Course: "شهریهٔ عمومی دوره", None: "شهریه‌ای تعریف نشده" };
+const SOURCE_KEY: Record<string, MessageKey> = { Class: "fees.source.Class", CourseTerm: "fees.source.CourseTerm", Course: "fees.source.Course", None: "fees.source.None" };
 
 /** Course or class fees per term; changes never touch invoices already issued. */
 export default function FeesPage() {
+  const { t, grp } = useI18n();
   const plans = useApi<FeePlanItem[]>("FeePlans", { id: "fee-plans" });
   const courses = useApi<Course[]>("Courses", { id: "courses" });
   const classes = useApi<ClassRow[]>("Classes", { id: "classes-all" });
@@ -48,7 +51,7 @@ export default function FeesPage() {
       form.scope === "class"
         ? { classId: Number(form.classId), title: form.title.trim(), amount, currency: "IRR" }
         : { courseId: Number(form.courseId), termId: form.termId ? Number(form.termId) : null, title: form.title.trim(), amount, currency: "IRR" };
-    const r = await run("FeePlans", "PUT", body, "شهریه ذخیره شد");
+    const r = await run("FeePlans", "PUT", body, t("fees.saved"));
     if (r.ok) {
       setForm(null);
       void plans.refetch();
@@ -59,25 +62,25 @@ export default function FeesPage() {
     setForm({ scope: String(p.scope) === "Class" ? "class" : "course", courseId: p.courseId ? String(p.courseId) : "", classId: p.classId ? String(p.classId) : "", termId: p.termId ? String(p.termId) : "", title: p.title, amount: String(p.amount) });
 
   return (
-    <DashShell title="شهریه">
+    <DashShell title={t("fees.title")}>
       <PageHead
-        title="شهریه"
-        sub="مبالغ به ریال"
+        title={t("fees.title")}
+        sub={t("fees.sub")}
         actions={
           <button type="button" className="btn pri" onClick={() => setForm({ scope: "course", courseId: "", classId: "", termId: "", title: "", amount: "" })}>
             <Icon name="plus" size="s" />
-            طرح شهریهٔ تازه
+            {t("fees.newPlan")}
           </button>
         }
       />
       <div className="row wrap-r gap-m">
         <div className="note navy grow" style={{ minWidth: 260 }}>
           <Icon name="info" />
-          <span className="sm">تغییر شهریه روی فاکتورهای صادرشده اثری ندارد؛ اقلام فاکتور در لحظهٔ صدور ثابت می‌شود. شهریهٔ کلاس بر شهریهٔ دوره مقدم است.</span>
+          <span className="sm">{t("fees.note")}</span>
         </div>
         <div className="card s row gap-m wrap-r">
-          <span className="sm">فعال‌سازی ثبت‌نام با پرداخت</span>
-          <Pill tone={policy.data?.activateOnPay ? "teal" : "out"}>{policy.data?.activateOnPay ? "روشن" : "خاموش"} · از تنظیمات سرور</Pill>
+          <span className="sm">{t("fees.activateOnPay")}</span>
+          <Pill tone={policy.data?.activateOnPay ? "teal" : "out"}>{t("fees.fromServer", { state: policy.data?.activateOnPay ? t("fees.on") : t("fees.off") })}</Pill>
         </div>
       </div>
       {plans.isLoading ? (
@@ -87,16 +90,16 @@ export default function FeesPage() {
       ) : (
         <>
           <div className="toolbar">
-            <SearchBox value={q} onChange={setQ} placeholder="جستجوی دوره، کلاس یا عنوان" className="search" />
+            <SearchBox value={q} onChange={setQ} placeholder={t("fees.search")} className="search" />
           </div>
           <DataTable
             rows={rows}
             rowKey={(p) => p.id}
-            empty={<Empty icon="card" title="هنوز شهریه‌ای تعریف نشده است" />}
+            empty={<Empty icon="card" title={t("fees.empty")} />}
             columns={[
-              { header: "دامنه", cell: (p) => <Pill tone={String(p.scope) === "Class" ? "navy" : ""}>{String(p.scope) === "Class" ? "کلاس" : "دوره"}</Pill> },
+              { header: t("fees.colScope"), cell: (p) => <Pill tone={String(p.scope) === "Class" ? "navy" : ""}>{String(p.scope) === "Class" ? t("fees.scopeClass") : t("fees.scopeCourse")}</Pill> },
               {
-                header: "نام",
+                header: t("fees.colName"),
                 cell: (p) => (
                   <span className="col" style={{ gap: 0 }}>
                     <b className="sm">{p.classTitle ?? p.courseName ?? "—"}</b>
@@ -104,25 +107,25 @@ export default function FeesPage() {
                   </span>
                 ),
               },
-              { header: "ترم", cell: (p) => <span className="xs">{String(p.scope) === "Class" ? "—" : p.termName ?? "همهٔ ترم‌ها"}</span> },
-              { header: "مبلغ", end: true, cell: (p) => <Money amount={p.amount} currency={p.currency} /> },
+              { header: t("fees.colTerm"), cell: (p) => <span className="xs">{String(p.scope) === "Class" ? "—" : p.termName ?? t("fees.allTerms")}</span> },
+              { header: t("fees.colAmount"), end: true, cell: (p) => <Money amount={p.amount} currency={p.currency} /> },
               {
                 header: "",
                 end: true,
                 cell: (p) => (
                   <button type="button" className="btn ghost xs" onClick={() => edit(p)}>
-                    ویرایش
+                    {t("fees.edit")}
                   </button>
                 ),
               },
             ]}
           />
           <section className="card col gap-m" style={{ maxWidth: 620 }}>
-            <b className="h4">شهریهٔ کدام طرح روی کلاس اعمال می‌شود؟</b>
+            <b className="h4">{t("fees.whichPlan")}</b>
             <label className="inpw">
-              <span className="sr">کلاس</span>
+              <span className="sr">{t("fees.class")}</span>
               <select className="inp" value={resolveId} onChange={(e) => setResolveId(e.target.value)}>
-                <option value="">انتخاب کلاس</option>
+                <option value="">{t("fees.pickClass")}</option>
                 {(classes.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
@@ -134,7 +137,7 @@ export default function FeesPage() {
             {resolveId && resolved.data ? (
               resolved.data.exists ? (
                 <div className="row between wrap-r gap-s well">
-                  <span className="sm">{SOURCE_FA[String(resolved.data.source)] ?? resolved.data.source}</span>
+                  <span className="sm">{SOURCE_KEY[String(resolved.data.source)] ? t(SOURCE_KEY[String(resolved.data.source)]) : resolved.data.source}</span>
                   <b>
                     <Money amount={resolved.data.amount} currency={resolved.data.currency} />
                   </b>
@@ -142,7 +145,7 @@ export default function FeesPage() {
               ) : (
                 <div className="note warn">
                   <Icon name="alert" />
-                  <span className="sm">برای این کلاس شهریه‌ای تعریف نشده است؛ صدور فاکتور ممکن نیست.</span>
+                  <span className="sm">{t("fees.noPlan")}</span>
                 </div>
               )
             ) : null}
@@ -153,10 +156,10 @@ export default function FeesPage() {
       <Drawer
         open={form !== null}
         onClose={() => setForm(null)}
-        title="طرح شهریه"
+        title={t("fees.drawer")}
         footer={
           <button type="submit" form="fee-form" className="btn pri grow" disabled={busy}>
-            ذخیره
+            {t("common.save")}
           </button>
         }
       >
@@ -164,19 +167,19 @@ export default function FeesPage() {
           <form id="fee-form" className="col gap-m" onSubmit={(e) => void save(e)}>
             <Seg<Form["scope"]>
               items={[
-                { value: "course", label: "شهریهٔ دوره" },
-                { value: "class", label: "شهریهٔ یک کلاس" },
+                { value: "course", label: t("fees.courseFee") },
+                { value: "class", label: t("fees.classFee") },
               ]}
               value={form.scope}
               onChange={(v) => setForm({ ...form, scope: v })}
-              label="دامنه"
+              label={t("fees.colScope")}
               stretch
             />
             {form.scope === "course" ? (
               <div className="fgrid">
-                <Field label="دوره">
+                <Field label={t("fees.course")}>
                   <select className="inp" value={form.courseId} onChange={(e) => setForm({ ...form, courseId: e.target.value })} required>
-                    <option value="">انتخاب دوره</option>
+                    <option value="">{t("fees.pickCourse")}</option>
                     {(courses.data ?? []).map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name} · {c.levelCode}
@@ -184,21 +187,21 @@ export default function FeesPage() {
                     ))}
                   </select>
                 </Field>
-                <Field label="ترم" optional hint="خالی = همهٔ ترم‌ها">
+                <Field label={t("fees.term")} optional hint={t("fees.termHint")}>
                   <select className="inp" value={form.termId} onChange={(e) => setForm({ ...form, termId: e.target.value })}>
-                    <option value="">همهٔ ترم‌ها</option>
-                    {(terms.data ?? []).map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
+                    <option value="">{t("fees.allTerms")}</option>
+                    {(terms.data ?? []).map((term) => (
+                      <option key={term.id} value={term.id}>
+                        {term.name}
                       </option>
                     ))}
                   </select>
                 </Field>
               </div>
             ) : (
-              <Field label="کلاس">
+              <Field label={t("fees.class")}>
                 <select className="inp" value={form.classId} onChange={(e) => setForm({ ...form, classId: e.target.value })} required>
-                  <option value="">انتخاب کلاس</option>
+                  <option value="">{t("fees.pickClass")}</option>
                   {(classes.data ?? []).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.title}
@@ -207,13 +210,13 @@ export default function FeesPage() {
                 </select>
               </Field>
             )}
-            <Field label="عنوان" optional hint="در فاکتور نمایش داده می‌شود؛ مثلاً «شهریهٔ ترم پاییز»">
+            <Field label={t("fees.titleLabel")} optional hint={t("fees.titleHint")}>
               <input className="inp" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={150} />
             </Field>
-            <Field label="مبلغ (ریال)" hint={form.amount ? `${grp(Number(toLatinDigits(form.amount).replace(/[^\d]/g, "")) || 0)} ریال` : undefined}>
+            <Field label={t("fees.amount")} hint={form.amount ? t("fees.amountHint", { amount: grp(Number(toLatinDigits(form.amount).replace(/[^\d]/g, "")) || 0) }) : undefined}>
               <input className="inp num ltr" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
             </Field>
-            <p className="xs mut">اگر برای همین دامنه قبلاً شهریه‌ای ثبت شده باشد، جایگزین می‌شود.</p>
+            <p className="xs mut">{t("fees.replaces")}</p>
           </form>
         ) : null}
       </Drawer>

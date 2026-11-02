@@ -4,13 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Icon, Pill, Seg, cx } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
-import { fa, fullDateFa, leftFa, sizeFa, timeFa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import {
   assignmentSubmissionFields,
   isDraftStatus,
-  submissionStatusLabel,
-  submissionTypeLabel,
+  submissionStatusKey,
+  submissionTypeKey,
   type ClassAssignmentItem,
   type MyAssignmentSubmission,
   type SubmissionType,
@@ -36,6 +36,7 @@ const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 
 /** Student hand-in: text / file (≤10 MB) / link, saved as draft then submitted; shows grade and feedback after. */
 export default function SubmissionDrawer({ target, onClose, onChanged }: { target: SubmissionTarget | null; onClose: () => void; onChanged?: () => void }) {
+  const { t, num, fmtFullDate, fmtTime, timeLeft, fileSize } = useI18n();
   const open = target !== null;
   const { data: mine, refetch, isLoading } = useApi<MyAssignmentSubmission>(target ? `Assignments/${target.id}/submission` : null, { id: `submission-${target?.id}` });
   const { data: list } = useApi<ClassAssignmentItem[]>(target && target.instructions === undefined ? `Assignments?classId=${target.classId}` : null, { id: `assignments-${target?.classId}` });
@@ -74,7 +75,7 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
 
   function pick(f: File | null) {
     if (f && f.size > MAX_SUBMISSION_FILE_BYTES) {
-      setError("حجم فایل بیش از ۱۰ مگابایت است.");
+      setError(t("submit.tooBig"));
       setFile(null);
       return;
     }
@@ -85,14 +86,14 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
   async function send(submit: boolean) {
     if (!target) return;
     if (submit && lateClosed) {
-      setError("مهلت گذشته و تحویل با تأخیر برای این تکلیف مجاز نیست.");
+      setError(t("submit.lateClosed"));
       return;
     }
     const form = new FormData();
     if (fields.includes("text")) form.append("bodyText", bodyText);
     if (fields.includes("link")) form.append("linkUrl", linkUrl);
     if (fields.includes("file") && file) form.append("file", file);
-    const r = await run(submit ? `Assignments/${target.id}/submission/submit` : `Assignments/${target.id}/submission`, submit ? "POST" : "PUT", form, submit ? "تکلیف ارسال شد. استاد پس از تصحیح نمره می‌دهد." : "پیش‌نویس ذخیره شد");
+    const r = await run(submit ? `Assignments/${target.id}/submission/submit` : `Assignments/${target.id}/submission`, submit ? "POST" : "PUT", form, submit ? t("submit.sent") : t("submit.draftSaved"));
     if (r.ok) {
       setFile(null);
       void refetch();
@@ -109,17 +110,17 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
     <Drawer
       open={open}
       onClose={onClose}
-      label="تحویل تکلیف"
-      sub={target ? `${target.classTitle ? `${target.classTitle} · ` : ""}نمرهٔ کل ${fa(target.maxScore)}` : undefined}
+      label={t("submit.label")}
+      sub={target ? `${target.classTitle ? `${target.classTitle} · ` : ""}${t("submit.maxScore", { max: target.maxScore })}` : undefined}
       title={<span className={cx(target && isLatin(target.title) && "lat ltr")} style={{ display: "block", textAlign: "start" }}>{target?.title}</span>}
       footer={
         target && !locked ? (
           <>
             <button type="button" className="btn sec grow" disabled={busy} onClick={() => void send(false)}>
-              ذخیرهٔ پیش‌نویس
+              {t("submit.saveDraft")}
             </button>
             <button type="button" className="btn pri grow" disabled={busy || lateClosed} onClick={() => void send(true)}>
-              ارسال تکلیف
+              {t("submit.send")}
             </button>
           </>
         ) : undefined
@@ -129,15 +130,15 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
         <>
           <div className="row wrap-r gap-s">
             <Pill tone={due < Date.now() ? "bad" : soon ? "warn" : "teal"}>
-              مهلت: {fullDateFa(target.dueAtUtc)} {timeFa(target.dueAtUtc)}
-              {due > Date.now() ? ` · ${leftFa(target.dueAtUtc)}` : ""}
+              {t("submit.due", { date: fmtFullDate(target.dueAtUtc), time: fmtTime(target.dueAtUtc) })}
+              {due > Date.now() ? ` · ${timeLeft(target.dueAtUtc)}` : ""}
             </Pill>
-            {target.allowLate ? <Pill tone="out">تحویل با تأخیر مجاز است</Pill> : null}
-            <Pill tone="out">نوع تحویل: {submissionTypeLabel(target.submissionType)}</Pill>
+            {target.allowLate ? <Pill tone="out">{t("submit.lateOk")}</Pill> : null}
+            <Pill tone="out">{t("submit.type", { type: t(submissionTypeKey(target.submissionType)) })}</Pill>
           </div>
           {instructions ? (
             <div className="well col gap-xs">
-              <b className="sm">دستور کار</b>
+              <b className="sm">{t("submit.instructions")}</b>
               <p className={cx("sm", isLatin(instructions) && "lat ltr")} style={{ whiteSpace: "pre-wrap", textAlign: "start" }}>
                 {instructions}
               </p>
@@ -145,42 +146,42 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
           ) : null}
 
           {isLoading ? (
-            <p className="sm mut">در حال بارگذاری…</p>
+            <p className="sm mut">{t("common.loading")}</p>
           ) : locked && sub ? (
             <div className="col gap-m">
               <div className="row gap-s wrap-r">
-                <Pill tone={graded ? "ok" : "navy"}>{graded ? `نمره: ${fa(sub.score ?? 0)} از ${fa(target.maxScore)}` : submissionStatusLabel(sub.status)}</Pill>
-                {sub.isLate ? <Pill tone="warn">با تأخیر</Pill> : null}
-                {sub.submittedAt ? <span className="xs mut">ارسال: {fullDateFa(sub.submittedAt)}</span> : null}
+                <Pill tone={graded ? "ok" : "navy"}>{graded ? t("hw.scoreOf", { score: sub.score ?? 0, max: target.maxScore }) : t(submissionStatusKey(sub.status))}</Pill>
+                {sub.isLate ? <Pill tone="warn">{t("submit.late")}</Pill> : null}
+                {sub.submittedAt ? <span className="xs mut">{t("submit.sentAt", { date: fmtFullDate(sub.submittedAt) })}</span> : null}
               </div>
               {sub.rubricContent != null || sub.rubricOrganization != null || sub.rubricLanguage != null ? (
                 <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 3, gap: 8 }}>
                   {(
                     [
-                      ["محتوا", sub.rubricContent],
-                      ["ساختار", sub.rubricOrganization],
-                      ["زبان", sub.rubricLanguage],
+                      [t("submit.content"), sub.rubricContent],
+                      [t("submit.organization"), sub.rubricOrganization],
+                      [t("submit.language"), sub.rubricLanguage],
                     ] as Array<[string, number | null | undefined]>
-                  ).map(([t, v]) => (
-                    <div key={t} className="well col" style={{ gap: 0, alignItems: "center" }}>
-                      <span className="xs mut">{t}</span>
-                      <b className="num">{v == null ? "—" : fa(v)}</b>
+                  ).map(([label, v]) => (
+                    <div key={label} className="well col" style={{ gap: 0, alignItems: "center" }}>
+                      <span className="xs mut">{label}</span>
+                      <b className="num">{v == null ? "—" : num(v)}</b>
                     </div>
                   ))}
                 </div>
               ) : null}
               {sub.feedback ? (
                 <div className="note navy col" style={{ alignItems: "stretch" }}>
-                  <b className="sm">بازخورد {sub.gradedByName ?? "استاد"}</b>
+                  <b className="sm">{t("submit.feedbackOf", { name: sub.gradedByName ?? t("submit.teacher") })}</b>
                   <span className="sm" style={{ whiteSpace: "pre-wrap" }}>
                     {sub.feedback}
                   </span>
                 </div>
               ) : !graded ? (
-                <p className="sm mut">تکلیف شما رسیده است؛ پس از تصحیح، نمره و بازخورد اینجا نمایش داده می‌شود.</p>
+                <p className="sm mut">{t("submit.waiting")}</p>
               ) : null}
               <div className="col gap-s">
-                <b className="sm">تحویل شما</b>
+                <b className="sm">{t("submit.yours")}</b>
                 {sub.bodyText ? (
                   <div className="well sm lat ltr" style={{ whiteSpace: "pre-wrap", textAlign: "left" }}>
                     {sub.bodyText}
@@ -194,28 +195,28 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
                 {sub.filePath ? (
                   <a className="btn sec sm" href={sub.filePath} target="_blank" rel="noopener noreferrer" style={{ alignSelf: "flex-start" }}>
                     <Icon name="download" size="s" />
-                    {sub.originalFileName || "دانلود فایل"}
+                    {sub.originalFileName || t("submit.downloadFile")}
                   </a>
                 ) : null}
               </div>
             </div>
           ) : (
             <div className="col gap-m">
-              {sub ? <span className="xs mut">وضعیت: {submissionStatusLabel(sub.status)} · می‌توانید ادامه دهید و ارسال کنید.</span> : null}
+              {sub ? <span className="xs mut">{t("submit.statusContinue", { status: t(submissionStatusKey(sub.status)) })}</span> : null}
               {fields.length > 1 ? (
                 <Seg<Mode>
-                  items={fields.map((f) => ({ value: f, label: f === "text" ? "نوشتن متن" : f === "file" ? "آپلود فایل" : "لینک" }))}
+                  items={fields.map((f) => ({ value: f, label: f === "text" ? t("submit.writeText") : f === "file" ? t("submit.uploadFile") : t("submit.link") }))}
                   value={mode}
                   onChange={setMode}
-                  label="نوع تحویل"
+                  label={t("hw.type")}
                   stretch
                 />
               ) : null}
               {mode === "text" ? (
                 <label className="fld">
                   <span className="row between">
-                    <span className="lbl">متن شما</span>
-                    <span className="xs mut num">{fa(words)} کلمه</span>
+                    <span className="lbl">{t("submit.yourText")}</span>
+                    <span className="xs mut num">{t("submit.words", { count: words })}</span>
                   </span>
                   <textarea className="inp ltr lat" rows={9} style={{ fontSize: 15 }} value={bodyText} onChange={(e) => setBodyText(e.target.value)} />
                 </label>
@@ -234,17 +235,17 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
                   }}
                 >
                   <Icon name="upload" size="l" />
-                  <b>{file ? file.name : "فایل را اینجا رها کنید یا انتخاب کنید"}</b>
-                  <span className="xs mut">{file ? sizeFa(file.size) : "PDF، Word، متن، تصویر، صوت (mp3, m4a, wav) · حداکثر ۱۰ مگابایت"}</span>
-                  {sub?.originalFileName && !file ? <span className="xs">فایل فعلی: {sub.originalFileName}</span> : null}
+                  <b>{file ? file.name : t("submit.dropFile")}</b>
+                  <span className="xs mut">{file ? fileSize(file.size) : t("submit.fileTypes")}</span>
+                  {sub?.originalFileName && !file ? <span className="xs">{t("submit.currentFile", { name: sub.originalFileName })}</span> : null}
                   <input ref={inputRef} type="file" hidden accept={SUBMISSION_FILE_ACCEPT} onChange={(e) => { pick(e.target.files?.[0] ?? null); e.target.value = ""; }} />
                   <button type="button" className="btn sec sm" onClick={() => inputRef.current?.click()}>
-                    انتخاب فایل
+                    {t("submit.pickFile")}
                   </button>
                 </div>
               ) : (
                 <label className="fld">
-                  <span className="lbl">لینک</span>
+                  <span className="lbl">{t("submit.link")}</span>
                   <input className="inp ltr" type="url" placeholder="https://" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} />
                 </label>
               )}
@@ -257,10 +258,10 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
               {lateClosed ? (
                 <div className="note warn">
                   <Icon name="clock" />
-                  <span className="sm">مهلت گذشته است و تحویل با تأخیر برای این تکلیف مجاز نیست. پیش‌نویس را می‌توانید ذخیره کنید.</span>
+                  <span className="sm">{t("submit.lateNote")}</span>
                 </div>
               ) : (
-                <p className="xs mut">بعد از ارسال، تا قبل از تصحیح استاد امکان ویرایش نیست؛ اگر استاد برگرداند، دوباره می‌توانید بفرستید.</p>
+                <p className="xs mut">{t("submit.afterSend")}</p>
               )}
             </div>
           )}

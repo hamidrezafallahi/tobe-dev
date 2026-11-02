@@ -6,7 +6,8 @@ import { useState, type FormEvent, type MouseEvent } from "react";
 import DashShell from "@components/shell/DashShell";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Switch, Tabs } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
-import { agoFa, dayDateFa, fa, timeFa, toLatinDigits } from "@lib/fa";
+import { toLatinDigits } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import type { ContactRequest, ContactRequestList } from "@models/siteContent";
@@ -34,6 +35,7 @@ function listUrl(tab: Tab, query: string, page: number) {
 }
 
 function RequestRow({ r, onOpen, onReviewed, busy }: { r: ContactRequest; onOpen: (r: ContactRequest) => void; onReviewed: (r: ContactRequest) => void; busy: boolean }) {
+  const { t, ago } = useI18n();
   const stop = (e: MouseEvent) => e.stopPropagation();
   return (
     <article className="card s hov col gap-s" style={{ cursor: "pointer" }} onClick={() => onOpen(r)}>
@@ -43,7 +45,7 @@ function RequestRow({ r, onOpen, onReviewed, busy }: { r: ContactRequest; onOpen
           type="button"
           className="b sm grow"
           style={{ textAlign: "start", minWidth: 0, overflowWrap: "anywhere" }}
-          aria-label={`${nameOf(r)}، جزئیات درخواست`}
+          aria-label={t("creq.details", { name: nameOf(r) })}
           onClick={(e) => {
             e.stopPropagation();
             onOpen(r);
@@ -51,19 +53,19 @@ function RequestRow({ r, onOpen, onReviewed, busy }: { r: ContactRequest; onOpen
         >
           {nameOf(r)}
         </button>
-        {r.isReviewed ? <Pill tone="ok">بررسی شد</Pill> : <Pill tone="warn" dot>جدید</Pill>}
+        {r.isReviewed ? <Pill tone="ok">{t("creq.reviewed")}</Pill> : <Pill tone="warn" dot>{t("creq.new")}</Pill>}
         <span className="xs faint" style={{ whiteSpace: "nowrap" }}>
-          {agoFa(r.createdAt)}
+          {ago(r.createdAt)}
         </span>
       </div>
       <p className="sm mut clamp2" style={{ overflowWrap: "anywhere" }}>
-        {r.message || <span className="faint">بدون پیام · فقط درخواست تماس</span>}
+        {r.message || <span className="faint">{t("creq.noMessage")}</span>}
       </p>
       <div className="row wrap-r gap-s xs mut">
         <span className="num ltr" style={{ userSelect: "all", cursor: "text" }} onClick={stop}>
           {r.phoneNumber}
         </span>
-        <a className="btn soft xs ic" href={`tel:${r.phoneNumber}`} aria-label={`تماس با ${nameOf(r)}`} onClick={stop}>
+        <a className="btn soft xs ic" href={`tel:${r.phoneNumber}`} aria-label={t("creq.call", { name: nameOf(r) })} onClick={stop}>
           <Icon name="phone" size="s" />
         </a>
         {r.preferredContactTime ? (
@@ -81,7 +83,7 @@ function RequestRow({ r, onOpen, onReviewed, busy }: { r: ContactRequest; onOpen
         {r.adminNote ? (
           <span className="row gap-xs">
             <Icon name="note" size="s" />
-            یادداشت دارد
+            {t("creq.hasNote")}
           </span>
         ) : null}
         {!r.isReviewed ? (
@@ -95,7 +97,7 @@ function RequestRow({ r, onOpen, onReviewed, busy }: { r: ContactRequest; onOpen
             }}
           >
             <Icon name="check" size="s" />
-            بررسی شد
+            {t("creq.reviewed")}
           </button>
         ) : null}
       </div>
@@ -105,6 +107,7 @@ function RequestRow({ r, onOpen, onReviewed, busy }: { r: ContactRequest; onOpen
 
 /** Inbox of the public «تماس با ما» form: call back, note the outcome, mark reviewed. */
 export default function ContactRequestsPage() {
+  const { t, ago, fmtDayDate, fmtTime } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const dispatch = useAppDispatch();
@@ -151,12 +154,12 @@ export default function ContactRequestsPage() {
     setPage(1);
   }
   async function markReviewed(r: ContactRequest) {
-    const res = await run("ContactRequests", "PUT", { id: r.id, isReviewed: true }, `درخواست ${nameOf(r)} بررسی شد`);
+    const res = await run("ContactRequests", "PUT", { id: r.id, isReviewed: true }, t("creq.reviewedToast", { name: nameOf(r) }));
     if (res.ok) refresh();
   }
   async function save() {
     if (!selected || !draft) return;
-    const res = await run("ContactRequests", "PUT", { id: selected.id, isReviewed: draft.reviewed, adminNote: draft.note.trim() }, "درخواست به‌روز شد");
+    const res = await run("ContactRequests", "PUT", { id: selected.id, isReviewed: draft.reviewed, adminNote: draft.note.trim() }, t("creq.updated"));
     if (res.ok) {
       close();
       refresh();
@@ -164,7 +167,7 @@ export default function ContactRequestsPage() {
   }
   async function remove() {
     if (!selected) return;
-    const res = await run(`ContactRequests/${selected.id}`, "DELETE", undefined, "درخواست حذف شد");
+    const res = await run(`ContactRequests/${selected.id}`, "DELETE", undefined, t("creq.deleted"));
     if (res.ok) {
       close();
       refresh();
@@ -172,47 +175,47 @@ export default function ContactRequestsPage() {
   }
 
   const emptyText = query
-    ? "عبارت دیگری را جستجو کنید یا جستجو را پاک کنید."
+    ? t("creq.emptySearch")
     : tab === "new"
-      ? "پیام بررسی‌نشده‌ای نیست. پیام‌های تازهٔ فرم «تماس با ما» اینجا می‌آیند."
-      : "موردی نیست.";
+      ? t("creq.emptyNew")
+      : t("creq.emptyOther");
 
   return (
-    <DashShell title="درخواست‌های تماس">
+    <DashShell title={t("creq.title")}>
       <PageHead
-        title="درخواست‌های تماس"
-        sub={`پیام‌های فرم «تماس با ما» · جدیدترین‌ها اول${counts.data ? ` · ${fa(fresh)} پیام جدید` : ""}`}
+        title={t("creq.title")}
+        sub={`${t("creq.sub")}${counts.data ? t("creq.subNew", { count: fresh }) : ""}`}
         actions={
           staff ? (
             <>
               <Link className="btn ghost" href="/contact" target="_blank">
                 <Icon name="ext" size="s" />
-                فرم در سایت
+                {t("creq.formOnSite")}
               </Link>
               <button type="button" className="btn sec" disabled={list.isFetching} onClick={refresh}>
                 <Icon name="rotate" size="s" />
-                {list.isFetching ? "در حال به‌روزرسانی…" : "به‌روزرسانی"}
+                {list.isFetching ? t("creq.refreshing") : t("creq.refresh")}
               </button>
             </>
           ) : null
         }
       />
       {!staff ? (
-        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" text="این صفحه فقط برای مدیر و کارمندان مؤسسه است." />
+        <Empty icon="lock" title={t("abar.staffOnlyT")} text={t("abar.staffOnlyS")} />
       ) : (
         <>
           <Tabs<Tab>
             items={[
-              { value: "new", label: "جدید", count: fresh },
-              { value: "done", label: "بررسی‌شده", count: Math.max(0, all - fresh) },
-              { value: "all", label: "همه", count: all },
+              { value: "new", label: t("creq.new"), count: fresh },
+              { value: "done", label: t("creq.tabReviewed"), count: Math.max(0, all - fresh) },
+              { value: "all", label: t("creq.all"), count: all },
             ]}
             value={tab}
             onChange={(v) => {
               setTab(v);
               setPage(1);
             }}
-            label="وضعیت درخواست"
+            label={t("creq.tabsLabel")}
           />
           <form className="toolbar" role="search" onSubmit={applySearch}>
             <SearchBox
@@ -224,21 +227,21 @@ export default function ContactRequestsPage() {
                   setPage(1);
                 }
               }}
-              placeholder="نام، موبایل یا ایمیل"
+              placeholder={t("creq.searchPlaceholder")}
               className="search"
             />
             <button type="submit" className="btn sec">
-              جستجو
+              {t("creq.search")}
             </button>
           </form>
 
           {list.isLoading ? (
             <LoadingCards n={3} />
           ) : list.error ? (
-            <ErrorNote text="دریافت فهرست درخواست‌ها ممکن نشد." onRetry={() => void list.refetch()} />
+            <ErrorNote text={t("creq.loadFailed")} onRetry={() => void list.refetch()} />
           ) : rows.length === 0 ? (
             <div className="card">
-              <Empty icon="mail" title="پیامی نیست" text={emptyText} />
+              <Empty icon="mail" title={t("creq.emptyT")} text={emptyText} />
             </div>
           ) : (
             <div className="col gap-s">
@@ -251,18 +254,19 @@ export default function ContactRequestsPage() {
           {list.data && list.data.totalCount > 0 ? (
             <div className="row between wrap-r gap-s">
               <span className="xs mut">
-                {fa(list.data.totalCount)} مورد{query ? ` · جستجو: «${query}»` : ""}
+                {t("creq.count", { count: list.data.totalCount })}
+                {query ? t("creq.searchFor", { query }) : ""}
               </span>
               {pages > 1 ? (
                 <span className="row gap-s">
                   <button type="button" className="btn sec xs" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                    قبلی
+                    {t("creq.prev")}
                   </button>
                   <span className="xs mut">
-                    صفحهٔ {fa(page)} از {fa(pages)}
+                    {t("creq.pageOf", { page, pages })}
                   </span>
                   <button type="button" className="btn sec xs" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
-                    بعدی
+                    {t("creq.next")}
                   </button>
                 </span>
               ) : null}
@@ -275,33 +279,33 @@ export default function ContactRequestsPage() {
         open={selected !== null}
         onClose={close}
         title={selected ? nameOf(selected) : ""}
-        sub={selected ? `درخواست تماس · ${agoFa(selected.createdAt)}` : undefined}
+        sub={selected ? t("creq.drawerSub", { ago: ago(selected.createdAt) }) : undefined}
         footer={
           confirmDelete ? (
             <>
               <span className="sm grow" style={{ color: "var(--bad)" }}>
-                این درخواست حذف شود؟
+                {t("creq.confirmDelete")}
               </span>
               <button type="button" className="btn sec" onClick={() => setConfirmDelete(false)} disabled={busy}>
-                انصراف
+                {t("common.cancel")}
               </button>
               <button type="button" className="btn bad" onClick={() => void remove()} disabled={busy}>
-                حذف
+                {t("common.delete")}
               </button>
             </>
           ) : (
             <>
-              <button type="button" className="btn bad-o ic" aria-label="حذف درخواست" title="حذف درخواست" onClick={() => setConfirmDelete(true)}>
+              <button type="button" className="btn bad-o ic" aria-label={t("creq.deleteRequest")} title={t("creq.deleteRequest")} onClick={() => setConfirmDelete(true)}>
                 <Icon name="trash" size="s" />
               </button>
               {selected ? (
                 <a className="btn sec grow" href={`tel:${selected.phoneNumber}`}>
                   <Icon name="phone" size="s" />
-                  تماس
+                  {t("creq.callShort")}
                 </a>
               ) : null}
               <button type="button" className="btn pri grow" disabled={busy || !dirty} onClick={() => void save()}>
-                ذخیره
+                {t("common.save")}
               </button>
             </>
           )
@@ -310,7 +314,7 @@ export default function ContactRequestsPage() {
         {selected && draft ? (
           <>
             <dl className="kv">
-              <dt>موبایل</dt>
+              <dt>{t("creq.mobile")}</dt>
               <dd>
                 <span className="num ltr" style={{ userSelect: "all" }}>
                   {selected.phoneNumber}
@@ -318,7 +322,7 @@ export default function ContactRequestsPage() {
               </dd>
               {selected.email ? (
                 <>
-                  <dt>ایمیل</dt>
+                  <dt>{t("creq.email")}</dt>
                   <dd>
                     <a className="lnk ltr" href={`mailto:${selected.email}`} style={{ overflowWrap: "anywhere" }}>
                       {selected.email}
@@ -326,26 +330,26 @@ export default function ContactRequestsPage() {
                   </dd>
                 </>
               ) : null}
-              <dt>شهر یا نشانی</dt>
+              <dt>{t("creq.address")}</dt>
               <dd style={{ overflowWrap: "anywhere" }}>{selected.address || "—"}</dd>
-              <dt>زمان مناسب تماس</dt>
+              <dt>{t("creq.time")}</dt>
               <dd>{selected.preferredContactTime || "—"}</dd>
-              <dt>ثبت</dt>
+              <dt>{t("creq.created")}</dt>
               <dd>
-                {dayDateFa(selected.createdAt)} · {timeFa(selected.createdAt)}
+                {fmtDayDate(selected.createdAt)} · {fmtTime(selected.createdAt)}
               </dd>
               {selected.updatedAt ? (
                 <>
-                  <dt>آخرین تغییر</dt>
+                  <dt>{t("creq.lastChange")}</dt>
                   <dd>
-                    {dayDateFa(selected.updatedAt)} · {timeFa(selected.updatedAt)}
+                    {fmtDayDate(selected.updatedAt)} · {fmtTime(selected.updatedAt)}
                   </dd>
                 </>
               ) : null}
             </dl>
             {selected.message ? (
               <div className="col gap-xs">
-                <span className="lbl">پیام</span>
+                <span className="lbl">{t("creq.message")}</span>
                 <div className="well sm" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
                   «{selected.message}»
                 </div>
@@ -353,13 +357,13 @@ export default function ContactRequestsPage() {
             ) : null}
             <div className="card s row between gap-m">
               <span className="col" style={{ gap: 0 }}>
-                <b className="sm">بررسی شد</b>
-                <span className="xs mut">پس از تماس یا پاسخ روشن کنید تا از صف «جدید» خارج شود.</span>
+                <b className="sm">{t("creq.reviewed")}</b>
+                <span className="xs mut">{t("creq.reviewedHint")}</span>
               </span>
-              <Switch on={draft.reviewed} onChange={(v) => setForm({ ...draft, reviewed: v })} label="بررسی شد" />
+              <Switch on={draft.reviewed} onChange={(v) => setForm({ ...draft, reviewed: v })} label={t("creq.reviewed")} />
             </div>
-            <Field label="یادداشت پذیرش" optional hint={`فقط همکاران می‌بینند · ${fa(draft.note.length)} از ${fa(NOTE_MAX)} نویسه`}>
-              <textarea className="inp" rows={3} maxLength={NOTE_MAX} value={draft.note} onChange={(e) => setForm({ ...draft, note: e.target.value })} placeholder="مثلاً تماس گرفتم، کلاس عصر B1 را پیشنهاد دادم" />
+            <Field label={t("creq.note")} optional hint={t("creq.noteHint", { count: draft.note.length, max: NOTE_MAX })}>
+              <textarea className="inp" rows={3} maxLength={NOTE_MAX} value={draft.note} onChange={(e) => setForm({ ...draft, note: e.target.value })} placeholder={t("creq.notePlaceholder")} />
             </Field>
           </>
         ) : openId !== null && detail.isLoading ? (

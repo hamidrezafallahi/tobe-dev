@@ -5,22 +5,25 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { Icon, type IconName } from "@components/ui/kit";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useApi } from "@lib/useApi";
 import type { SearchHit } from "@models/redesign";
 
-const KIND: Record<string, [string, IconName]> = {
-  class: ["کلاس", "grid"],
-  user: ["کاربر", "user"],
-  invoice: ["فاکتور", "receipt"],
-  "placement-request": ["درخواست تعیین سطح", "phone"],
-  course: ["دوره", "layers"],
-  assignment: ["تکلیف", "inbox"],
-  word: ["واژه", "words"],
-  grammar: ["درس گرامر", "note"],
+const KIND: Record<string, [MessageKey, IconName]> = {
+  class: ["search.kind.class", "grid"],
+  user: ["search.kind.user", "user"],
+  invoice: ["search.kind.invoice", "receipt"],
+  "placement-request": ["search.kind.placementRequest", "phone"],
+  course: ["search.kind.course", "layers"],
+  assignment: ["search.kind.assignment", "inbox"],
+  word: ["search.kind.word", "words"],
+  grammar: ["search.kind.grammar", "note"],
 };
 
 /** Top-bar global search (Ctrl K) — role-scoped results from /api/Search. */
 export default function SearchMenu({ inputRef }: { inputRef: RefObject<HTMLInputElement | null> }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
@@ -29,8 +32,8 @@ export default function SearchMenu({ inputRef }: { inputRef: RefObject<HTMLInput
   const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setTerm(q.trim()), 250);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setTerm(q.trim()), 250);
+    return () => window.clearTimeout(timer);
   }, [q]);
 
   const { data, isFetching } = useApi<{ query: string; hits: SearchHit[] }>(
@@ -57,13 +60,13 @@ export default function SearchMenu({ inputRef }: { inputRef: RefObject<HTMLInput
   return (
     <div className="search" ref={boxRef}>
       <label className="inpw">
-        <span className="sr">جستجو</span>
+        <span className="sr">{t("search.label")}</span>
         <Icon name="search" size="s" />
         <input
           ref={inputRef}
           className="inp"
           type="search"
-          placeholder="جستجو در کلاس‌ها، زبان‌آموزان، فاکتورها…"
+          placeholder={t("search.placeholder")}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -92,10 +95,12 @@ export default function SearchMenu({ inputRef }: { inputRef: RefObject<HTMLInput
       </label>
       {open && term.length >= 2 ? (
         <div className="srch-pop" id="search-results" role="listbox">
-          {isFetching && hits.length === 0 ? <p className="sm mut" style={{ padding: 10 }}>در حال جستجو…</p> : null}
-          {!isFetching && hits.length === 0 ? <p className="sm mut" style={{ padding: 10 }}>نتیجه‌ای پیدا نشد.</p> : null}
+          {isFetching && hits.length === 0 ? <p className="sm mut" style={{ padding: 10 }}>{t("search.searching")}</p> : null}
+          {!isFetching && hits.length === 0 ? <p className="sm mut" style={{ padding: 10 }}>{t("search.noResults")}</p> : null}
           {hits.map((h, i) => {
-            const [label, icon] = KIND[h.kind] ?? [h.kind, "search"];
+            const kind = KIND[h.kind];
+            const label = kind ? t(kind[0]) : h.kind;
+            const icon: IconName = kind?.[1] ?? "search";
             return (
               <Link
                 key={`${h.kind}-${h.id}`}

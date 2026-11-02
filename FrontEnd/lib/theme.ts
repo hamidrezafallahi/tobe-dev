@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 
+import type { MessageKey } from "@lib/i18n/messages";
 import { THEME_COLOR_KEYS, type ThemeColorKey, type ThemePalette } from "@models/siteContent";
 
 /**
@@ -27,12 +28,12 @@ export const DEFAULT_PALETTE: ThemePalette = {
 };
 
 /** Starting points in the editor. All keep light surfaces: the stylesheet is designed for a light page. */
-export const PRESETS: Array<{ id: string; label: string; palette: ThemePalette }> = [
-  { id: "tobe", label: "tobe · پیش‌فرض", palette: DEFAULT_PALETTE },
+export const PRESETS: Array<{ id: string; label: MessageKey; palette: ThemePalette }> = [
+  { id: "tobe", label: "theme.preset.tobe", palette: DEFAULT_PALETTE },
   {
     // The 2b landing prototype: Main #03439c, Dark #022a66, Text #1f2937, Page #f8fafc, Border #dbe4f0.
     id: "2b",
-    label: "آبی 2b · طرح صفحهٔ اصلی",
+    label: "theme.preset.2b",
     palette: {
       primaryColor: "#03439c",
       secondaryColor: "#022a66",
@@ -51,7 +52,7 @@ export const PRESETS: Array<{ id: string; label: string; palette: ThemePalette }
   },
   {
     id: "ocean",
-    label: "اقیانوسی",
+    label: "theme.preset.ocean",
     palette: {
       primaryColor: "#1f6aa5",
       secondaryColor: "#0e2a47",
@@ -70,7 +71,7 @@ export const PRESETS: Array<{ id: string; label: string; palette: ThemePalette }
   },
   {
     id: "warm",
-    label: "گرم و صمیمی",
+    label: "theme.preset.warm",
     palette: {
       primaryColor: "#a8492a",
       secondaryColor: "#2a1b14",
@@ -89,35 +90,18 @@ export const PRESETS: Array<{ id: string; label: string; palette: ThemePalette }
   },
 ];
 
-export type ColorGroup = { id: string; index: string; title: string; hint: string; keys: ThemeColorKey[] };
+/** A colour group of the editor; its title and hint are theme.group.<id>.title / .hint. */
+export type ColorGroup = { id: "brand" | "page" | "status"; index: number; keys: ThemeColorKey[] };
 
 export const COLOR_GROUPS: ColorGroup[] = [
-  { id: "brand", index: "۱", title: "برند", hint: "رنگ دکمه‌ها و لینک‌ها، رنگ تیرهٔ تیترها و فوتر، و رنگ تأکید.", keys: ["primaryColor", "secondaryColor", "highlightColor"] },
-  {
-    id: "page",
-    index: "۲",
-    title: "صفحه و متن",
-    hint: "زمینه‌ها، خط‌ها و رنگ متن؛ پنل مدیریت هم از همین‌ها استفاده می‌کند.",
-    keys: ["neutralColor", "surfaceColor", "surfaceMutedColor", "borderColor", "textColor", "textMutedColor"],
-  },
-  { id: "status", index: "۳", title: "پیام‌های وضعیت", hint: "موفقیت، خطا، هشدار و اطلاع‌رسانی.", keys: ["successColor", "errorColor", "warningColor", "infoColor"] },
+  { id: "brand", index: 1, keys: ["primaryColor", "secondaryColor", "highlightColor"] },
+  { id: "page", index: 2, keys: ["neutralColor", "surfaceColor", "surfaceMutedColor", "borderColor", "textColor", "textMutedColor"] },
+  { id: "status", index: 3, keys: ["successColor", "errorColor", "warningColor", "infoColor"] },
 ];
 
-export const COLOR_LABELS: Record<ThemeColorKey, { label: string; help: string }> = {
-  primaryColor: { label: "رنگ اصلی", help: "دکمه‌های اصلی، لینک‌ها، منوی فعال و حلقهٔ فوکوس" },
-  secondaryColor: { label: "رنگ تیره (جوهری)", help: "تیترها، دکمهٔ تیره، فوتر و نشان tobe" },
-  highlightColor: { label: "رنگ تأکید", help: "جزئیات روشن روی زمینهٔ تیره، مثل نقطهٔ نشان" },
-  neutralColor: { label: "زمینهٔ صفحه", help: "پس‌زمینهٔ کلی سایت و پنل" },
-  surfaceColor: { label: "زمینهٔ کارت‌ها", help: "کارت‌ها، سربرگ، منوی کناری و فیلدها" },
-  surfaceMutedColor: { label: "زمینهٔ ملایم", help: "نوار پیشرفت، دکمه‌های تکه‌ای و جداکننده‌ها" },
-  borderColor: { label: "خط و حاشیه", help: "حاشیهٔ کارت‌ها، فیلدها و جدول‌ها" },
-  textColor: { label: "رنگ متن", help: "متن اصلی صفحه‌ها" },
-  textMutedColor: { label: "متن کم‌رنگ", help: "توضیحات، برچسب‌ها و متن‌های فرعی" },
-  successColor: { label: "موفقیت", help: "پرداخت موفق و وضعیت فعال" },
-  errorColor: { label: "خطا", help: "خطاها، بدهی معوق و دکمه‌های حذف" },
-  warningColor: { label: "هشدار", help: "هشدارها و موارد در انتظار" },
-  infoColor: { label: "اطلاع‌رسانی", help: "پیام‌های اطلاعاتی و نشان سطح‌های B و C" },
-};
+/** Label and help keys of a colour (theme.color.<key>.label / .help). */
+export const colorLabelKey = (k: ThemeColorKey) => `theme.color.${k}.label` as const satisfies MessageKey;
+export const colorHelpKey = (k: ThemeColorKey) => `theme.color.${k}.help` as const satisfies MessageKey;
 
 // ===== colour maths =====
 
@@ -153,14 +137,14 @@ export function contrastRatio(a: string, b: string) {
 export const linkColorOf = (p: ThemePalette) => mix(p.primaryColor, "#000000", 0.78);
 
 /** Pairs the site actually renders; `min` is WCAG AA for body text. */
-export const CONTRAST_CHECKS: Array<{ id: string; label: string; fg: (p: ThemePalette) => string; bg: ThemeColorKey; min: number }> = [
-  { id: "body", label: "متن روی کارت", fg: (p) => p.textColor, bg: "surfaceColor", min: 4.5 },
-  { id: "muted", label: "متن کم‌رنگ روی کارت", fg: (p) => p.textMutedColor, bg: "surfaceColor", min: 4.5 },
-  { id: "paper", label: "متن روی زمینهٔ صفحه", fg: (p) => p.textColor, bg: "neutralColor", min: 4.5 },
-  { id: "button", label: "نوشتهٔ سفید دکمهٔ اصلی", fg: () => "#ffffff", bg: "primaryColor", min: 4.5 },
-  { id: "ink", label: "نوشتهٔ سفید دکمهٔ تیره و فوتر", fg: () => "#ffffff", bg: "secondaryColor", min: 4.5 },
-  { id: "link", label: "لینک روی کارت", fg: linkColorOf, bg: "surfaceColor", min: 4.5 },
-  { id: "error", label: "پیام خطا روی کارت", fg: (p) => p.errorColor, bg: "surfaceColor", min: 4.5 },
+export const CONTRAST_CHECKS: Array<{ id: string; label: MessageKey; fg: (p: ThemePalette) => string; bg: ThemeColorKey; min: number }> = [
+  { id: "body", label: "theme.check.body", fg: (p) => p.textColor, bg: "surfaceColor", min: 4.5 },
+  { id: "muted", label: "theme.check.muted", fg: (p) => p.textMutedColor, bg: "surfaceColor", min: 4.5 },
+  { id: "paper", label: "theme.check.paper", fg: (p) => p.textColor, bg: "neutralColor", min: 4.5 },
+  { id: "button", label: "theme.check.button", fg: () => "#ffffff", bg: "primaryColor", min: 4.5 },
+  { id: "ink", label: "theme.check.ink", fg: () => "#ffffff", bg: "secondaryColor", min: 4.5 },
+  { id: "link", label: "theme.check.link", fg: linkColorOf, bg: "surfaceColor", min: 4.5 },
+  { id: "error", label: "theme.check.error", fg: (p) => p.errorColor, bg: "surfaceColor", min: 4.5 },
 ];
 
 // ===== palette → tobe.css tokens =====

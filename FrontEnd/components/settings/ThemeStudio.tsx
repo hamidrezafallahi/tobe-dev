@@ -6,10 +6,10 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import ColorField from "@components/settings/ColorField";
 import ThemePreview from "@components/settings/ThemePreview";
 import { Chips, Field, PageHead, Pill, Seg, cx } from "@components/ui/kit";
-import { fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { refreshSite, reloadThemeStylesheet } from "@lib/refreshSite";
 import { SITE_TAGS } from "@lib/siteTags";
-import { COLOR_GROUPS, COLOR_LABELS, CONTRAST_CHECKS, contrastRatio, PRESETS, samePalette } from "@lib/theme";
+import { COLOR_GROUPS, colorHelpKey, colorLabelKey, CONTRAST_CHECKS, contrastRatio, PRESETS, samePalette } from "@lib/theme";
 import { useAction } from "@lib/useApi";
 import type { ThemeColorKey, ThemePalette } from "@models/siteContent";
 
@@ -32,6 +32,7 @@ export default function ThemeStudio({
   initialName: string;
   initialPalette: ThemePalette;
 }) {
+  const { t, num } = useI18n();
   const router = useRouter();
   const { run, busy } = useAction();
   const [name, setName] = useState(initialName);
@@ -94,7 +95,7 @@ export default function ThemeStudio({
       return;
     }
     const body = { ...(id ? { id } : {}), name: name.trim(), ...palette };
-    const r = await run("ThemeSettings", id ? "PUT" : "POST", body, id ? (isActive ? "تم ذخیره شد و روی سایت اعمال می‌شود" : "تم ذخیره شد") : "تم تازه ساخته شد؛ برای استفاده آن را فعال کنید");
+    const r = await run("ThemeSettings", id ? "PUT" : "POST", body, id ? (isActive ? t("theme.savedActive") : t("theme.saved")) : t("theme.created"));
     if (!r.ok) return;
     leaving.current = true;
     if (isActive) {
@@ -107,12 +108,12 @@ export default function ThemeStudio({
   const colorsPane = (
     <div className={cx("col gap-l", tab !== "colors" && "d-only")}>
       <div className="card col gap-m">
-        <Field label="نام تم" error={nameError ? "نام تم را بنویسید." : null} hint="فقط برای شناسایی در پنل؛ به بازدیدکننده نشان داده نمی‌شود.">
+        <Field label={t("theme.name")} error={nameError ? t("theme.nameRequired") : null} hint={t("theme.nameHint")}>
           <input
             className={cx("inp", nameError && "err")}
             value={name}
             maxLength={NAME_MAX}
-            placeholder="مثلاً پاییز گرم"
+            placeholder={t("theme.namePh")}
             onChange={(e) => {
               setName(e.target.value);
               if (e.target.value.trim()) setNameError(false);
@@ -120,7 +121,7 @@ export default function ThemeStudio({
           />
         </Field>
         <div className="col gap-s">
-          <span className="lbl">نقطهٔ شروع</span>
+          <span className="lbl">{t("theme.start")}</span>
           <Chips<string>
             items={PRESETS.map((p) => ({
               value: p.id,
@@ -131,7 +132,7 @@ export default function ThemeStudio({
                       <span key={k} className="swatch" style={{ width: 12, height: 12, background: p.palette[k], boxShadow: "0 0 0 1px rgba(11,35,64,.2) inset" }} />
                     ))}
                   </span>
-                  {p.label}
+                  {t(p.label)}
                 </span>
               ),
             }))}
@@ -140,9 +141,9 @@ export default function ThemeStudio({
               const p = PRESETS.find((x) => x.id === v);
               if (p) setPalette({ ...p.palette });
             }}
-            label="پالت‌های پیشنهادی"
+            label={t("theme.presets")}
           />
-          <span className="hint">همهٔ رنگ‌ها با پالت انتخابی جایگزین می‌شوند؛ با «بازنشانی» به مقدارهای ذخیره‌شده برمی‌گردید.</span>
+          <span className="hint">{t("theme.presetHint")}</span>
         </div>
       </div>
 
@@ -151,28 +152,27 @@ export default function ThemeStudio({
           <div className="col" style={{ gap: 0 }}>
             <b className="h3">
               <span className="lat faint" style={{ fontWeight: 500 }}>
-                {g.index}
+                {num(g.index)}
               </span>{" "}
-              {g.title}
+              {t(`theme.group.${g.id}.title`)}
             </b>
-            <span className="xs mut">{g.hint}</span>
+            <span className="xs mut">{t(`theme.group.${g.id}.hint`)}</span>
           </div>
           <div>
             {g.keys.map((k) => (
               <div key={k} className="crow" onMouseEnter={() => setFocus(k)} onMouseLeave={() => setFocus(null)} onFocus={() => setFocus(k)} onBlur={() => setFocus(null)}>
                 <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
                   <b className="sm">
-                    {COLOR_LABELS[k].label}
+                    {t(colorLabelKey(k))}
                     {palette[k] !== initialPalette[k] ? (
                       <span className="xs mut" style={{ fontWeight: 500 }}>
-                        {" "}
-                        · تغییر کرده
+                        {t("theme.changed")}
                       </span>
                     ) : null}
                   </b>
-                  <span className="xs mut">{COLOR_LABELS[k].help}</span>
+                  <span className="xs mut">{t(colorHelpKey(k))}</span>
                 </div>
-                <ColorField label={COLOR_LABELS[k].label} value={palette[k]} original={initialPalette[k]} onChange={(v) => setPalette((p) => ({ ...p, [k]: v }))} />
+                <ColorField label={t(colorLabelKey(k))} value={palette[k]} original={initialPalette[k]} onChange={(v) => setPalette((p) => ({ ...p, [k]: v }))} />
               </div>
             ))}
           </div>
@@ -184,14 +184,14 @@ export default function ThemeStudio({
           <div className="col" style={{ gap: 0 }}>
             <b className="h3">
               <span className="lat faint" style={{ fontWeight: 500 }}>
-                ۴
+                {num(COLOR_GROUPS.length + 1)}
               </span>{" "}
-              خوانایی
+              {t("theme.legibility")}
             </b>
-            <span className="xs mut">کنتراست جفت‌رنگ‌هایی که در سایت کنار هم می‌آیند (WCAG AA).</span>
+            <span className="xs mut">{t("theme.legibilityHint")}</span>
           </div>
           <Pill tone={passed === checks.length ? "ok" : "warn"}>
-            {fa(passed)} از {fa(checks.length)} قبول
+            {t("theme.passedOf", { passed, total: checks.length })}
           </Pill>
         </div>
         <div>
@@ -201,13 +201,13 @@ export default function ThemeStudio({
                 aria-hidden="true"
                 style={{ width: 36, height: 36, borderRadius: 9, display: "grid", placeItems: "center", background: c.bgHex, color: c.fgHex, fontWeight: 800, boxShadow: "0 0 0 1px rgba(11,35,64,.1) inset", flex: "none" }}
               >
-                آب
+                {t("theme.sample")}
               </span>
-              <span className="sm grow">{c.label}</span>
+              <span className="sm grow">{t(c.label)}</span>
               <span className="xs mut num" style={{ whiteSpace: "nowrap" }}>
-                {fa(Math.round(c.ratio * 10) / 10)} به ۱ (حداقل {fa(c.min)})
+                {t("theme.ratio", { ratio: Math.round(c.ratio * 10) / 10, min: c.min })}
               </span>
-              <Pill tone={c.ok ? "ok" : "bad"}>{c.ok ? "قبول" : "ضعیف"}</Pill>
+              <Pill tone={c.ok ? "ok" : "bad"}>{c.ok ? t("theme.pass") : t("theme.weak")}</Pill>
             </div>
           ))}
         </div>
@@ -218,15 +218,15 @@ export default function ThemeStudio({
   const previewPane = (
     <div className={cx("col gap-s sticky", tab !== "preview" && "d-only")}>
       <div className="row between">
-        <span className="sm mut">پیش‌نمایش زنده</span>
+        <span className="sm mut">{t("theme.livePreview")}</span>
         <Seg<"desktop" | "mobile">
           items={[
-            { value: "desktop", label: "دسکتاپ" },
-            { value: "mobile", label: "موبایل" },
+            { value: "desktop", label: t("theme.desktop") },
+            { value: "mobile", label: t("theme.mobile") },
           ]}
           value={device}
           onChange={setDevice}
-          label="اندازهٔ پیش‌نمایش"
+          label={t("theme.previewSize")}
         />
       </div>
       <div className="card" style={{ padding: 0, overflow: "hidden" }}>
@@ -238,25 +238,25 @@ export default function ThemeStudio({
           <ThemePreview palette={palette} mobile={device === "mobile"} focus={focus} />
         </div>
       </div>
-      <p className="xs mut">نشانگر را روی یک رنگ نگه دارید تا جاهایی که به کار رفته در پیش‌نمایش مشخص شود.</p>
+      <p className="xs mut">{t("theme.pointHint")}</p>
     </div>
   );
 
   return (
     <form ref={formRef} onSubmit={(e) => void save(e)} noValidate className="col" style={{ gap: 24 }}>
       <PageHead
-        title={id && initialName ? initialName : "تم تازه"}
-        sub="رنگ‌ها را تغییر دهید؛ پیش‌نمایش هم‌زمان به‌روز می‌شود."
-        crumbs={[["تم سایت", BASE], [id ? "ویرایش تم" : "تم تازه"]]}
+        title={id && initialName ? initialName : t("theme.new")}
+        sub={t("theme.studioSub")}
+        crumbs={[[t("theme.siteTheme"), BASE], [id ? t("theme.editTheme") : t("theme.new")]]}
         actions={
           <>
             {isActive ? (
               <Pill tone="ok" dot>
-                روی سایت
+                {t("theme.onSite")}
               </Pill>
             ) : null}
             <button type="button" className="btn sec" onClick={() => router.push(BASE)}>
-              بازگشت
+              {t("theme.back")}
             </button>
           </>
         }
@@ -264,12 +264,12 @@ export default function ThemeStudio({
       <div className="tm-only">
         <Seg<"colors" | "preview">
           items={[
-            { value: "colors", label: "رنگ‌ها" },
-            { value: "preview", label: "پیش‌نمایش" },
+            { value: "colors", label: t("theme.colors") },
+            { value: "preview", label: t("theme.preview") },
           ]}
           value={tab}
           onChange={setTab}
-          label="رنگ‌ها یا پیش‌نمایش"
+          label={t("theme.colorsOrPreview")}
           stretch
         />
       </div>
@@ -280,13 +280,13 @@ export default function ThemeStudio({
       <div className="savebar">
         <span className="row gap-s sm mut grow">
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: dirty ? "var(--warn)" : "var(--line)" }} aria-hidden="true" />
-          {dirty ? "تغییرات ذخیره نشده‌اند" : "تغییری ایجاد نشده"}
+          {dirty ? t("theme.unsaved") : t("theme.noChanges")}
         </span>
         <button type="button" className="btn sec" onClick={reset} disabled={!dirty || busy}>
-          بازنشانی
+          {t("theme.reset")}
         </button>
-        <button type="submit" className="btn pri" disabled={busy} title="ذخیره (Ctrl+S)">
-          {busy ? "در حال ذخیره…" : "ذخیره"}
+        <button type="submit" className="btn pri" disabled={busy} title={t("theme.saveShortcut")}>
+          {busy ? t("theme.saving") : t("theme.save")}
         </button>
       </div>
     </form>

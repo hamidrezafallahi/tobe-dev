@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Bar, Donut, Empty, ErrorNote, Icon, LoadingCards, PageHead, Pill } from "@components/ui/kit";
-import { currencyLabel, fa, grp, millions, pct } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useApi } from "@lib/useApi";
 import { hasDirectorAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
@@ -23,110 +23,109 @@ type Director = {
   classes: Row[];
 };
 
-function risk(r: Row): [string, "bad" | "warn"] | null {
-  if (r.fillPercent < 50) return [`پرشدن ${pct(r.fillPercent)} · ${fa(r.capacity - r.activeSeats)} جای خالی`, "bad"];
-  if (r.attendancePercent > 0 && r.attendancePercent < 80) return [`حضور ${pct(r.attendancePercent)}`, "warn"];
-  if (r.dropped >= 2) return [`${fa(r.dropped)} انصراف`, "warn"];
-  return r.atRisk ? ["نیاز به بررسی", "warn"] : null;
+function risk(L: ReturnType<typeof useI18n>, r: Row): [string, "bad" | "warn"] | null {
+  const { t, pct } = L;
+  if (r.fillPercent < 50) return [t("director.riskFill", { fill: pct(r.fillPercent), seats: r.capacity - r.activeSeats }), "bad"];
+  if (r.attendancePercent > 0 && r.attendancePercent < 80) return [t("director.riskAttendance", { value: pct(r.attendancePercent) }), "warn"];
+  if (r.dropped >= 2) return [t("director.riskDropped", { count: r.dropped }), "warn"];
+  return r.atRisk ? [t("director.riskReview"), "warn"] : null;
 }
 
 /** Judge the term at a glance: fill, recorded attendance, collections and churn. */
 export default function DirectorPage() {
+  const L = useI18n();
+  const { t, num, grp, pct, millions, currencyLabel } = L;
   const role = useAppSelector((s) => s.auth.role);
   const canView = hasDirectorAccess(role);
   const terms = useApi<Term[]>(canView ? "Terms" : null, { id: "terms" });
   const termList = useMemo(() => [...(terms.data ?? [])].sort((a, b) => b.startDate.localeCompare(a.startDate)), [terms.data]);
   const [termId, setTermId] = useState("");
   useEffect(() => {
-    if (!termId && termList.length) setTermId(String((termList.find((t) => t.status === "Open") ?? termList[0]).id));
+    if (!termId && termList.length) setTermId(String((termList.find((x) => x.status === "Open") ?? termList[0]).id));
   }, [termList, termId]);
   const { data: d, isLoading, error, refetch } = useApi<Director>(canView && termId ? `DirectorDashboard?termId=${termId}` : null, { id: `director-${termId}` });
   const cur = currencyLabel(d?.collections.currency);
   const sorted = [...(d?.classes ?? [])].sort((a, b) => b.fillPercent - a.fillPercent);
-  const flagged = (d?.classes ?? []).map((r) => ({ r, k: risk(r) })).filter((x) => x.k) as Array<{ r: Row; k: [string, "bad" | "warn"] }>;
+  const flagged = (d?.classes ?? []).map((r) => ({ r, k: risk(L, r) })).filter((x) => x.k) as Array<{ r: Row; k: [string, "bad" | "warn"] }>;
   const collected = d && d.collections.invoicedNet ? Math.round((d.collections.paidTotal / d.collections.invoicedNet) * 100) : 0;
   const overduePct = d && d.collections.invoicedNet ? Math.round((d.collections.overdueRemaining / d.collections.invoicedNet) * 100) : 0;
 
   return (
-    <DashShell title="نمای مدیر">
+    <DashShell title={t("director.title")}>
       <PageHead
-        title="نمای مدیر"
-        sub="ظرفیت، حضور، وصول و ریزش ترم را در یک نگاه ببینید."
+        title={t("director.title")}
+        sub={t("director.sub")}
         actions={
           <>
             <label className="inpw" style={{ minWidth: 180 }}>
-              <span className="sr">ترم</span>
+              <span className="sr">{t("director.term")}</span>
               <select className="inp" value={termId} onChange={(e) => setTermId(e.target.value)}>
-                {termList.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
+                {termList.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
                   </option>
                 ))}
               </select>
             </label>
             <Link className="btn sec" href="/dashboard/revenue">
-              درآمد
+              {t("director.revenue")}
             </Link>
             <Link className="btn sec" href="/dashboard/debtors">
-              بدهکاران
+              {t("director.debtors")}
             </Link>
           </>
         }
       />
       {!canView ? (
-        <Empty icon="lock" title="این نما فقط برای مدیر است" />
+        <Empty icon="lock" title={t("director.directorOnly")} />
       ) : isLoading || terms.isLoading ? (
         <LoadingCards n={4} />
       ) : error ? (
         <ErrorNote onRetry={() => void refetch()} />
       ) : !d ? (
-        <Empty icon="chart" title="ترمی برای گزارش نیست" />
+        <Empty icon="chart" title={t("director.noTerm")} />
       ) : (
         <>
           <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
             <div className="kpi row gap-m" style={{ flexDirection: "row", alignItems: "center" }}>
               <Donut value={d.capacity.fillPercent} label={pct(d.capacity.fillPercent)} />
               <div className="col" style={{ gap: 0 }}>
-                <span className="k-l">پرشدن ظرفیت</span>
-                <b className="num">
-                  {fa(d.capacity.activeSeats)} از {fa(d.capacity.seatCapacity)} صندلی
-                </b>
-                <span className="k-d">{fa(d.capacity.classCount)} کلاس</span>
+                <span className="k-l">{t("director.fill")}</span>
+                <b className="num">{t("director.seatsOf", { active: d.capacity.activeSeats, capacity: d.capacity.seatCapacity })}</b>
+                <span className="k-d">{t("director.classes", { count: d.capacity.classCount })}</span>
               </div>
             </div>
             <div className="kpi row gap-m" style={{ flexDirection: "row", alignItems: "center" }}>
               <Donut value={d.attendance.percent} label={pct(d.attendance.percent)} color="var(--navy)" />
               <div className="col" style={{ gap: 0 }}>
-                <span className="k-l">حضور ثبت‌شده</span>
-                <b className="num">
-                  {fa(d.attendance.presentOrExcusedCount)} از {fa(d.attendance.markedCount)} ثبت
-                </b>
-                <span className="k-d">{fa(Math.max(0, d.attendance.occurrenceCount))} جلسه در ترم</span>
+                <span className="k-l">{t("director.attendance")}</span>
+                <b className="num">{t("director.markedOf", { present: d.attendance.presentOrExcusedCount, marked: d.attendance.markedCount })}</b>
+                <span className="k-d">{t("director.sessionsInTerm", { count: Math.max(0, d.attendance.occurrenceCount) })}</span>
               </div>
             </div>
             <div className="kpi">
-              <span className="k-l">وصول</span>
+              <span className="k-l">{t("director.collections")}</span>
               <span className="k-v num">{pct(collected)}</span>
               <Bar value={collected} />
               <span className="k-d row between">
                 <span>
-                  {millions(d.collections.paidTotal)} از {millions(d.collections.invoicedNet)} میلیون {cur}
+                  {t("director.millionsOf", { paid: millions(d.collections.paidTotal), total: millions(d.collections.invoicedNet), currency: cur })}
                 </span>
-                <span style={{ color: "var(--bad)" }}>معوقه {pct(overduePct)}</span>
+                <span style={{ color: "var(--bad)" }}>{t("director.overdue", { value: pct(overduePct) })}</span>
               </span>
             </div>
             <div className="kpi">
-              <span className="k-l">ریزش</span>
+              <span className="k-l">{t("director.churn")}</span>
               <span className="k-v num">{pct(d.churn.churnPercent)}</span>
               <span className="k-d">
-                {fa(d.churn.dropped)} انصراف ÷ ({fa(d.churn.active)} فعال + {fa(d.churn.dropped)} انصراف)
+                {t("director.churnFormula", { dropped: d.churn.dropped, active: d.churn.active })}
               </span>
             </div>
           </div>
 
           <div className="split t-stack" style={{ ["--aside" as string]: "420px" }}>
             <section className="card col gap-m">
-              <b className="h3">پرشدن به تفکیک کلاس</b>
+              <b className="h3">{t("director.fillByClass")}</b>
               {sorted.length ? (
                 sorted.map((r) => (
                   <Link key={r.classId} className="row gap-m" href={`/dashboard/classes/${r.classId}/enrollments`}>
@@ -142,11 +141,11 @@ export default function DirectorPage() {
                   </Link>
                 ))
               ) : (
-                <p className="sm mut">کلاسی در این ترم نیست.</p>
+                <p className="sm mut">{t("director.noClasses")}</p>
               )}
             </section>
             <section className="card col gap-m">
-              <b className="h3">نیاز به توجه</b>
+              <b className="h3">{t("director.attention")}</b>
               {flagged.length ? (
                 flagged.map(({ r, k }) => (
                   <Link key={r.classId} className="row top gap-m" href={`/dashboard/classes/${r.classId}/enrollments`}>
@@ -162,7 +161,7 @@ export default function DirectorPage() {
               ) : (
                 <div className="note ok">
                   <Icon name="checkC" />
-                  <span className="sm">کلاس در خطری نیست.</span>
+                  <span className="sm">{t("director.noRisk")}</span>
                 </div>
               )}
             </section>
@@ -172,16 +171,16 @@ export default function DirectorPage() {
             rows={d.classes}
             rowKey={(r) => r.classId}
             columns={[
-              { header: "کلاس", cell: (r) => <b className="sm">{r.title}</b> },
-              { header: "پرشدن", cell: (r) => <span className="num">{fa(r.activeSeats)}/{fa(r.capacity)}</span> },
-              { header: "حضور", end: true, cell: (r) => <span className="num">{r.attendancePercent ? pct(r.attendancePercent) : "—"}</span> },
-              { header: "مانده", end: true, cell: (r) => <span className="num">{grp(r.remaining)}</span> },
-              { header: "انصراف", end: true, cell: (r) => <span className="num">{fa(r.dropped)}</span> },
+              { header: t("director.colClass"), cell: (r) => <b className="sm">{r.title}</b> },
+              { header: t("director.colFill"), cell: (r) => <span className="num">{num(r.activeSeats)}/{num(r.capacity)}</span> },
+              { header: t("director.colAttendance"), end: true, cell: (r) => <span className="num">{r.attendancePercent ? pct(r.attendancePercent) : "—"}</span> },
+              { header: t("director.colRemaining"), end: true, cell: (r) => <span className="num">{grp(r.remaining)}</span> },
+              { header: t("director.colDropped"), end: true, cell: (r) => <span className="num">{num(r.dropped)}</span> },
               {
                 header: "",
                 cell: (r) => {
-                  const k = risk(r);
-                  return k ? <Pill tone={k[1]}>{k[1] === "bad" ? "در خطر" : "توجه"}</Pill> : null;
+                  const k = risk(L, r);
+                  return k ? <Pill tone={k[1]}>{k[1] === "bad" ? t("director.atRisk") : t("director.watch")}</Pill> : null;
                 },
               },
             ]}

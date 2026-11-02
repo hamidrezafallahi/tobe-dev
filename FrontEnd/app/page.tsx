@@ -6,7 +6,8 @@ import FaqList from "@components/site/FaqList";
 import { ArticleCard, BannerScene, CourseTile, HeroScene, SectionHead } from "@components/site/landing";
 import { Bar, Icon, Lvl, Pill, Stars, type IconName } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
-import { fa, timeFa, weekdayFa } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { getI18n } from "@lib/i18n/server";
 import { serverGet } from "@lib/serverApi";
 import { getPublishedFaqs } from "@lib/siteSettings";
 import type { InstituteReviews, PublicCourseCard, PublicTeacherCard } from "@models/index";
@@ -14,30 +15,31 @@ import type { GrammarListItem, PublicSchedule, PublicScheduleItem } from "@model
 
 export const revalidate = 300;
 
-const HIGHLIGHTS: Array<[IconName, string, string, string]> = [
-  ["monitorPlay", "کلاس‌های آنلاین", "کلاس زنده از هر جا، در گروه‌های حداکثر ۱۰ نفره", "/courses"],
-  ["user", "اساتید مجرب", "تجربه و تخصص در آموزش زبان انگلیسی", "/teachers"],
-  ["note", "گرامر کاربردی", "قواعد پرکاربرد با مثال و تمرین کوتاه", "/grammar"],
-  ["star", "پشتیبانی همیشگی", "همراه شما از تعیین سطح تا پایان دوره", "/contact"],
+const HIGHLIGHTS: Array<[IconName, MessageKey, MessageKey, string]> = [
+  ["monitorPlay", "homePage.hl.onlineT", "homePage.hl.onlineS", "/courses"],
+  ["user", "homePage.hl.teachersT", "homePage.hl.teachersS", "/teachers"],
+  ["note", "homePage.hl.grammarT", "homePage.hl.grammarS", "/grammar"],
+  ["star", "homePage.hl.supportT", "homePage.hl.supportS", "/contact"],
 ];
 
-const STEPS: Array<[IconName, string, string]> = [
-  ["target", "تعیین سطح رایگان", "فرم کوتاه را پر کنید؛ همکاران ما برای آزمون ۲۰ دقیقه‌ای تماس می‌گیرند."],
-  ["users", "انتخاب کلاس", "کلاس هم‌سطح با ساعت مناسب و جای خالی را با کمک پذیرش انتخاب کنید."],
-  ["card", "پرداخت شهریه", "فاکتور در پنل شماست؛ با پرداخت، ثبت‌نام فعال می‌شود."],
-  ["video", "ورود به کلاس زنده", "از پنل یا پیامک یادآوری، یک کلیک تا کلاس فاصله دارید."],
+const STEPS: Array<[IconName, MessageKey, MessageKey]> = [
+  ["target", "homePage.step.placementT", "homePage.step.placementS"],
+  ["users", "homePage.step.classT", "homePage.step.classS"],
+  ["card", "homePage.step.payT", "homePage.step.payS"],
+  ["video", "homePage.step.joinT", "homePage.step.joinS"],
 ];
 
-const FEATURES: Array<[IconName, string, string]> = [
-  ["video", "همه دیده می‌شوند", "ویدیو و صدای هم‌زمان تا ۱۰ نفر؛ استاد هر کسی را که کم صحبت کرده می‌بیند."],
-  ["board", "وایت‌برد مشترک", "استاد می‌نویسد، شما همان لحظه تمرین می‌کنید."],
-  ["audio", "شنیداری هم‌زمان", "فایل صوتی برای همه با هم پخش و متوقف می‌شود."],
-  ["split", "گروه‌های کوچک", "تمرین دو یا سه‌نفره با زمان‌سنج و برگهٔ تمرین."],
-  ["words", "واژه‌های جلسه", "واژه‌هایی که استاد سنجاق می‌کند در فلش‌کارت‌های شما می‌ماند."],
-  ["poll", "نظرسنجی و بازخورد لحظه‌ای", "استاد با یک سؤال سریع می‌فهمد درس جا افتاده یا نه."],
+const FEATURES: Array<[IconName, MessageKey, MessageKey]> = [
+  ["video", "homePage.feat.seenT", "homePage.feat.seenS"],
+  ["board", "homePage.feat.boardT", "homePage.feat.boardS"],
+  ["audio", "homePage.feat.audioT", "homePage.feat.audioS"],
+  ["split", "homePage.feat.groupsT", "homePage.feat.groupsS"],
+  ["words", "homePage.feat.wordsT", "homePage.feat.wordsS"],
+  ["poll", "homePage.feat.pollT", "homePage.feat.pollS"],
 ];
 
 export default async function HomePage() {
+  const { t, num, fmtTime, fmtWeekday, list } = await getI18n();
   const [courses, teachers, reviews, schedule, grammar, faqs] = await Promise.all([
     serverGet<PublicCourseCard[]>("PublicCourses"),
     serverGet<PublicTeacherCard[]>("Teachers"),
@@ -52,7 +54,7 @@ export default async function HomePage() {
     (schedule?.items ?? [])
       .filter((i) => i.seatsLeft > 0 && new Date(i.endsAtUtc).getTime() > Date.now())
       .reduce<Record<number, PublicScheduleItem & { days: string[] }>>((acc, i) => {
-        const day = weekdayFa(i.startsAtUtc);
+        const day = fmtWeekday(i.startsAtUtc);
         acc[i.classId] = acc[i.classId] ? { ...acc[i.classId], days: [...new Set([...acc[i.classId].days, day])] } : { ...i, days: [day] };
         return acc;
       }, {})
@@ -66,10 +68,10 @@ export default async function HomePage() {
       mobileCta={
         <>
           <Link className="btn pri rnd block" href="/placement-request">
-            تعیین سطح رایگان
+            {t("homePage.ctaPlacement")}
           </Link>
           <Link className="btn sec rnd" href="/courses">
-            دوره‌ها
+            {t("homePage.ctaCourses")}
           </Link>
         </>
       }
@@ -98,21 +100,21 @@ export default async function HomePage() {
           <div className="lhero-t">
             <span className="lhero-eye lat ltr">Learn English, Build Your Future</span>
             <h1>
-              آموزش زبان انگلیسی <span className="l2">به روش مدرن و کاربردی</span>
+              {t("homePage.heroTitle")} <span className="l2">{t("homePage.heroTitle2")}</span>
             </h1>
-            <p>با کلاس‌های آنلاین و زندهٔ ترمی در گروه‌های حداکثر ۱۰ نفره، گرامر، مکالمه و مهارت‌های زبانی را اصولی و قدم‌به‌قدم یاد بگیرید.</p>
+            <p>{t("homePage.heroText")}</p>
             <div className="lhero-cta">
               <Link className="btn rnd bright lg" href="/placement-request">
-                شروع یادگیری
+                {t("homePage.start")}
                 <Icon name="arrowL" />
               </Link>
               <Link className="btn rnd onnavy lg" href="/courses">
-                دیدن دوره‌ها
+                {t("homePage.seeCourses")}
               </Link>
             </div>
             <span className="lhero-term">
               <i aria-hidden="true" />
-              {schedule?.termName ? `ثبت‌نام ترم ${schedule.termName} باز است` : "ثبت‌نام ترم جدید باز است"}
+              {schedule?.termName ? t("homePage.termOpen", { term: schedule.termName }) : t("homePage.newTermOpen")}
             </span>
           </div>
           <div className="lhero-a">
@@ -123,16 +125,16 @@ export default async function HomePage() {
 
       <section className="lfeat" aria-labelledby="feat-h">
         <h2 id="feat-h" className="sr">
-          ویژگی‌های کلاس‌ها
+          {t("homePage.featuresH")}
         </h2>
         <div className="wrap">
           <ul>
-            {HIGHLIGHTS.map(([icon, t, s, href]) => (
-              <li key={t}>
+            {HIGHLIGHTS.map(([icon, title, sub, href]) => (
+              <li key={title}>
                 <Link href={href}>
                   <Icon name={icon} size="l" />
-                  <b>{t}</b>
-                  <span>{s}</span>
+                  <b>{t(title)}</b>
+                  <span>{t(sub)}</span>
                 </Link>
               </li>
             ))}
@@ -143,7 +145,7 @@ export default async function HomePage() {
       {topCourses.length > 0 ? (
         <section className="sect lsect" aria-labelledby="pop-h">
           <div className="wrap col gap-l">
-            <SectionHead id="pop-h" title="دوره‌های پرطرفدار" href="/courses" />
+            <SectionHead id="pop-h" title={t("homePage.popular")} href="/courses" />
             <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
               {topCourses.map((c) => (
                 <CourseTile key={c.id} c={c} />
@@ -157,10 +159,10 @@ export default async function HomePage() {
         <div className="wrap col gap-l">
           <SectionHead
             id="lvl-h"
-            title="از کدام سطح شروع کنم؟"
-            sub="سطح‌ها را با کاری که می‌توانید انجام دهید بشناسید؛ روی هر سطح بزنید تا دوره‌هایش را ببینید."
+            title={t("homePage.levelH")}
+            sub={t("homePage.levelSub")}
             href="/placement-request"
-            more="تعیین سطح رایگان"
+            more={t("homePage.ctaPlacement")}
           />
           <div className="ladder">
             {CANDO.map(([l, n, p], i) => (
@@ -168,8 +170,8 @@ export default async function HomePage() {
                 <span className="rl" style={{ color: i < 2 ? "var(--teal-7)" : i < 4 ? "var(--navy)" : "var(--ink)" }}>
                   {l}
                 </span>
-                <span className="rn">{n}</span>
-                <p>{p}</p>
+                <span className="rn">{t(n)}</span>
+                <p>{t(p)}</p>
                 <span className="rbar" style={{ background: i < 2 ? "var(--teal-l)" : i < 4 ? "var(--navy-2)" : "var(--ink)", opacity: 0.55 + i * 0.09 }} />
               </Link>
             ))}
@@ -180,19 +182,19 @@ export default async function HomePage() {
       {weekClasses.length > 0 ? (
         <section className="sect lsect" aria-labelledby="week-h">
           <div className="wrap col gap-l">
-            <SectionHead id="week-h" title="کلاس‌های این هفته" href="/schedule" more="برنامهٔ کامل" />
+            <SectionHead id="week-h" title={t("homePage.weekH")} href="/schedule" more={t("homePage.fullSchedule")} />
             <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
               {weekClasses.map((c) => (
                 <Link key={c.classId} className="card s hov col gap-s" href={c.courseId ? `/courses/${c.courseId}` : "/schedule"}>
                   <div className="row between">
                     <Lvl level={c.level} />
-                    <Pill tone={c.seatsLeft < 2 ? "warn" : "teal"}>{fa(c.seatsLeft)} جای خالی</Pill>
+                    <Pill tone={c.seatsLeft < 2 ? "warn" : "teal"}>{t("homePage.seatsLeft", { count: c.seatsLeft })}</Pill>
                   </div>
                   <b>{c.courseName ?? c.classTitle}</b>
                   <span className="sm mut row gap-xs">
                     <Icon name="clock" size="s" />
                     <span className="num">
-                      {c.days.join(" و ")} · {timeFa(c.startsAtUtc)}
+                      {list(c.days)} · {fmtTime(c.startsAtUtc)}
                     </span>
                   </span>
                   {c.teacherName ? (
@@ -213,11 +215,11 @@ export default async function HomePage() {
         <div className="wrap">
           <div className="lbanner on-dark">
             <div className="lbanner-t">
-              <h2 id="cta-h">یادگیری زبان، سرمایه‌گذاری برای آینده</h2>
-              <p>انگلیسی درِ فرصت‌های تحصیلی، شغلی و سفر را باز می‌کند. با تعیین سطح رایگان شروع کنید و در کلاس هم‌سطح خودتان قدم‌به‌قدم پیش بروید.</p>
+              <h2 id="cta-h">{t("homePage.bannerH")}</h2>
+              <p>{t("homePage.bannerText")}</p>
               <div>
                 <Link className="btn rnd bright lg" href="/placement-request">
-                  همین حالا ثبت‌نام کنید
+                  {t("homePage.signupNow")}
                 </Link>
               </div>
             </div>
@@ -231,7 +233,7 @@ export default async function HomePage() {
       {grammar && grammar.length > 0 ? (
         <section className="sect lsect" aria-labelledby="art-h">
           <div className="wrap col gap-l">
-            <SectionHead id="art-h" title="مقالات و نکات آموزشی" href="/grammar" />
+            <SectionHead id="art-h" title={t("homePage.articles")} href="/grammar" />
             <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
               {grammar.slice(0, 3).map((g) => (
                 <ArticleCard key={g.id} g={g} />
@@ -244,10 +246,10 @@ export default async function HomePage() {
       {teachers && teachers.length > 0 ? (
         <section className="sect lsect alt" aria-labelledby="tch-h">
           <div className="wrap col gap-l">
-            <SectionHead id="tch-h" title="اساتید ما" href="/teachers" more="همهٔ اساتید" />
+            <SectionHead id="tch-h" title={t("homePage.ourTeachers")} href="/teachers" more={t("homePage.allTeachers")} />
             <div className="g mrow" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
-              {teachers.slice(0, 4).map((t) => (
-                <TeacherCard key={t.id} t={t} />
+              {teachers.slice(0, 4).map((tc) => (
+                <TeacherCard key={tc.id} t={tc} />
               ))}
             </div>
           </div>
@@ -259,16 +261,16 @@ export default async function HomePage() {
           <div className="wrap col gap-l">
             <SectionHead
               id="rev-h"
-              title="زبان‌آموزان چه می‌گویند"
+              title={t("homePage.reviewsH")}
               sub={
                 <div className="row wrap-r gap-s">
                   <Stars value={reviews.rating.average} />
-                  <b className="num">{fa(reviews.rating.average)} از ۵</b>
-                  <span className="mut sm">· {fa(reviews.rating.count)} نظر تأییدشده</span>
+                  <b className="num">{t("homePage.ratingOf", { value: num(reviews.rating.average) })}</b>
+                  <span className="mut sm">{t("homePage.approvedReviews", { count: reviews.rating.count })}</span>
                 </div>
               }
               href="/about#reviews"
-              more="نظرهای بیشتر"
+              more={t("homePage.moreReviews")}
             />
             <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
               {reviews.reviews.map((r) => (
@@ -281,16 +283,16 @@ export default async function HomePage() {
 
       <section className="sect lsect alt" aria-labelledby="cls-h">
         <div className="wrap col gap-l">
-          <SectionHead id="cls-h" title="کلاسی که برای حرف‌زدن ساخته شده" sub="نه برای جلسهٔ اداری؛ ابزارهای کلاس آنلاین ما برای تمرین و گفت‌وگو طراحی شده‌اند." href="/about" more="شیوهٔ کلاس‌ها" />
+          <SectionHead id="cls-h" title={t("homePage.classH")} sub={t("homePage.classSub")} href="/about" more={t("homePage.howClasses")} />
           <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
-            {FEATURES.map(([icon, t, s]) => (
-              <div key={t} className="lfcard">
+            {FEATURES.map(([icon, title, sub]) => (
+              <div key={title} className="lfcard">
                 <span className="ico">
                   <Icon name={icon} />
                 </span>
                 <div className="col gap-xs">
-                  <h3 className="h4">{t}</h3>
-                  <span className="sm mut">{s}</span>
+                  <h3 className="h4">{t(title)}</h3>
+                  <span className="sm mut">{t(sub)}</span>
                 </div>
               </div>
             ))}
@@ -300,18 +302,18 @@ export default async function HomePage() {
 
       <section className="sect lsect" aria-labelledby="steps-h">
         <div className="wrap col gap-l">
-          <SectionHead id="steps-h" title="از امروز تا اولین کلاس" />
+          <SectionHead id="steps-h" title={t("homePage.stepsH")} />
           <ol className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
-            {STEPS.map(([icon, t, s], k) => (
-              <li key={t} className="lfcard col">
+            {STEPS.map(([icon, title, sub], k) => (
+              <li key={title} className="lfcard col">
                 <div className="row between">
                   <span className="ico">
                     <Icon name={icon} />
                   </span>
-                  <span className="lstep lat">{fa(k + 1)}</span>
+                  <span className="lstep lat">{num(k + 1)}</span>
                 </div>
-                <h3 className="h3">{t}</h3>
-                <p className="sm mut">{s}</p>
+                <h3 className="h3">{t(title)}</h3>
+                <p className="sm mut">{t(sub)}</p>
               </li>
             ))}
           </ol>
@@ -322,17 +324,17 @@ export default async function HomePage() {
         <section className="sect s lsect alt" aria-labelledby="faq-h">
           <div className="wrap split rev t-stack" style={{ ["--aside" as string]: "340px" }}>
             <div className="col gap-m">
-              <span className="eyebrow">پیش از ثبت‌نام</span>
+              <span className="eyebrow">{t("homePage.faqEyebrow")}</span>
               <h2 id="faq-h" className="h1">
-                پرسش‌های پرتکرار
+                {t("homePage.faqH")}
               </h2>
-              <p className="mut">اگر پاسخ‌تان اینجا نیست، پیام بگذارید تا با شما تماس بگیریم.</p>
+              <p className="mut">{t("homePage.faqText")}</p>
               <div className="row wrap-r gap-s">
                 <Link className="btn sec rnd" href="/faq">
-                  همهٔ پرسش‌ها
+                  {t("homePage.allQuestions")}
                 </Link>
                 <Link className="btn ghost rnd" href="/contact">
-                  تماس با ما
+                  {t("homePage.contactUs")}
                   <Icon name="arrowL" size="s" />
                 </Link>
               </div>

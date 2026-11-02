@@ -7,7 +7,7 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, Pill, Switch } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
-import { fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { CEFR_LEVELS, type CoursePublicProfileAdmin } from "@models/index";
 
@@ -18,6 +18,7 @@ type CourseForm = { id?: number; programId: string; name: string; levelCode: str
 
 /** Programs and their courses (level, default capacity, sessions, length) with public page status. */
 export default function ProgramsPage() {
+  const { t, num } = useI18n();
   const programs = useApi<Program[]>("Programs", { id: "programs" });
   const courses = useApi<Course[]>("Courses", { id: "courses" });
   const pages = useApi<CoursePublicProfileAdmin[]>("PublicCourses/admin", { id: "course-pages-admin" });
@@ -34,7 +35,7 @@ export default function ProgramsPage() {
     e.preventDefault();
     if (!pf) return;
     const body = { name: pf.name.trim(), code: pf.code.trim(), description: pf.description.trim() || null, ...(pf.id ? { isActive: pf.isActive } : {}) };
-    const r = pf.id ? await run(`Programs/${pf.id}`, "PUT", body, "برنامه به‌روز شد") : await run("Programs", "POST", body, "برنامه ساخته شد");
+    const r = pf.id ? await run(`Programs/${pf.id}`, "PUT", body, t("programs.progUpdated")) : await run("Programs", "POST", body, t("programs.progCreated"));
     if (r.ok) {
       setPf(null);
       refresh();
@@ -51,23 +52,23 @@ export default function ProgramsPage() {
       defaultDurationMinutes: Number(cf.minutes) || 90,
       syllabusSummary: cf.syllabus.trim() || null,
     };
-    const r = cf.id ? await run(`Courses/${cf.id}`, "PUT", { ...base, isActive: cf.isActive }, "دوره به‌روز شد") : await run("Courses", "POST", { ...base, programId: Number(cf.programId) }, "دوره ساخته شد");
+    const r = cf.id ? await run(`Courses/${cf.id}`, "PUT", { ...base, isActive: cf.isActive }, t("programs.courseUpdated")) : await run("Courses", "POST", { ...base, programId: Number(cf.programId) }, t("programs.courseCreated"));
     if (r.ok) {
       setCf(null);
       refresh();
     }
   }
   async function removeProgram() {
-    if (!pf?.id || !window.confirm(`برنامهٔ «${pf.name}» حذف شود؟ فقط برنامهٔ بدون دوره حذف می‌شود.`)) return;
-    const r = await run(`Programs/${pf.id}`, "DELETE", undefined, "برنامه حذف شد");
+    if (!pf?.id || !window.confirm(t("programs.confirmProg", { name: pf.name }))) return;
+    const r = await run(`Programs/${pf.id}`, "DELETE", undefined, t("programs.progDeleted"));
     if (r.ok) {
       setPf(null);
       refresh();
     }
   }
   async function removeCourse() {
-    if (!cf?.id || !window.confirm(`دورهٔ «${cf.name}» حذف شود؟ دوره‌ای که کلاس دارد حذف نمی‌شود؛ آن را غیرفعال کنید.`)) return;
-    const r = await run(`Courses/${cf.id}`, "DELETE", undefined, "دوره حذف شد");
+    if (!cf?.id || !window.confirm(t("programs.confirmCourse", { name: cf.name }))) return;
+    const r = await run(`Courses/${cf.id}`, "DELETE", undefined, t("programs.courseDeleted"));
     if (r.ok) {
       setCf(null);
       refresh();
@@ -78,19 +79,19 @@ export default function ProgramsPage() {
   const blankCourse = (programId?: number): CourseForm => ({ programId: String(programId ?? list[0]?.id ?? ""), name: "", levelCode: "B1", capacity: "10", sessions: "24", minutes: "90", syllabus: "", isActive: true });
 
   return (
-    <DashShell title="کاتالوگ">
+    <DashShell title={t("programs.shellTitle")}>
       <PageHead
-        title="کاتالوگ دوره‌ها"
-        sub="برنامه‌ها و دوره‌های زیرمجموعه؛ کلاس‌ها از روی دوره ساخته می‌شوند."
+        title={t("programs.title")}
+        sub={t("programs.sub")}
         actions={
           <>
             <button type="button" className="btn sec" onClick={() => setPf({ name: "", code: "", description: "", isActive: true })}>
               <Icon name="plus" size="s" />
-              برنامهٔ تازه
+              {t("programs.newProgram")}
             </button>
             <button type="button" className="btn pri" disabled={!list.length} onClick={() => setCf(blankCourse())}>
               <Icon name="plus" size="s" />
-              دورهٔ تازه
+              {t("programs.newCourse")}
             </button>
           </>
         }
@@ -100,7 +101,7 @@ export default function ProgramsPage() {
       ) : programs.error ? (
         <ErrorNote onRetry={refresh} />
       ) : list.length === 0 ? (
-        <Empty icon="layers" title="هنوز برنامه‌ای نساخته‌اید" text="مثلاً «انگلیسی عمومی» یا «آمادگی آیلتس»؛ سپس دوره‌های هر سطح را داخلش بسازید." />
+        <Empty icon="layers" title={t("programs.emptyT")} text={t("programs.emptyS")} />
       ) : (
         list.map((p) => {
           const rows = (courses.data ?? []).filter((c) => c.programId === p.id).sort((a, b) => a.levelCode.localeCompare(b.levelCode));
@@ -109,39 +110,39 @@ export default function ProgramsPage() {
               <div className="row gap-s wrap-r">
                 <b className="h3">{p.name}</b>
                 <span className="xs mut ltr">{p.code}</span>
-                {p.isActive ? null : <Pill tone="out">غیرفعال</Pill>}
+                {p.isActive ? null : <Pill tone="out">{t("programs.inactive")}</Pill>}
                 <button type="button" className="btn ghost xs" onClick={() => setPf({ id: p.id, name: p.name, code: p.code, description: p.description ?? "", isActive: p.isActive })}>
-                  ویرایش
+                  {t("programs.edit")}
                 </button>
-                <span className="ms-auto xs mut">{fa(rows.length)} دوره</span>
+                <span className="ms-auto xs mut">{t("programs.courseCount", { count: rows.length })}</span>
                 <button type="button" className="btn ghost xs" onClick={() => setCf(blankCourse(p.id))}>
                   <Icon name="plus" size="s" />
-                  دوره
+                  {t("programs.course")}
                 </button>
               </div>
               <DataTable
                 rows={rows}
                 rowKey={(c) => c.id}
-                empty={<div className="card s sm mut">هنوز دوره‌ای در این برنامه نیست.</div>}
+                empty={<div className="card s sm mut">{t("programs.noCourses")}</div>}
                 columns={[
                   {
-                    header: "دوره",
+                    header: t("programs.colCourse"),
                     cell: (c) => (
                       <span className="col" style={{ gap: 0 }}>
                         <b className="sm">{c.name}</b>
-                        {c.isActive ? null : <span className="xs mut">غیرفعال</span>}
+                        {c.isActive ? null : <span className="xs mut">{t("programs.inactive")}</span>}
                       </span>
                     ),
                   },
-                  { header: "سطح", cell: (c) => <Lvl level={c.levelCode} /> },
-                  { header: "ظرفیت پیش‌فرض", end: true, cell: (c) => <span className="num">{fa(c.defaultCapacity)}</span> },
-                  { header: "جلسات", end: true, cell: (c) => <span className="num">{c.defaultSessionCount ? fa(c.defaultSessionCount) : "—"}</span> },
-                  { header: "مدت", end: true, cell: (c) => <span className="num">{fa(c.defaultDurationMinutes)} دقیقه</span> },
+                  { header: t("programs.colLevel"), cell: (c) => <Lvl level={c.levelCode} /> },
+                  { header: t("programs.colCapacity"), end: true, cell: (c) => <span className="num">{num(c.defaultCapacity)}</span> },
+                  { header: t("programs.colSessions"), end: true, cell: (c) => <span className="num">{c.defaultSessionCount ? num(c.defaultSessionCount) : "—"}</span> },
+                  { header: t("programs.colLength"), end: true, cell: (c) => <span className="num">{t("programs.minutes", { count: c.defaultDurationMinutes })}</span> },
                   {
-                    header: "صفحهٔ عمومی",
+                    header: t("programs.colPage"),
                     cell: (c) => {
                       const pg = pageOf.get(c.id);
-                      return pg?.isPublished ? <Pill tone="ok">منتشرشده</Pill> : pg?.hasProfile ? <Pill>پیش‌نویس</Pill> : <Pill tone="out">ندارد</Pill>;
+                      return pg?.isPublished ? <Pill tone="ok">{t("programs.published")}</Pill> : pg?.hasProfile ? <Pill>{t("programs.draft")}</Pill> : <Pill tone="out">{t("programs.none")}</Pill>;
                     },
                   },
                   {
@@ -150,14 +151,14 @@ export default function ProgramsPage() {
                     cell: (c) => (
                       <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
                         <Link className="btn ghost xs" href={`/dashboard/course-pages?course=${c.id}`}>
-                          صفحه
+                          {t("programs.page")}
                         </Link>
                         <button
                           type="button"
                           className="btn ghost xs"
                           onClick={() => setCf({ id: c.id, programId: String(c.programId), name: c.name, levelCode: c.levelCode, capacity: String(c.defaultCapacity), sessions: c.defaultSessionCount ? String(c.defaultSessionCount) : "", minutes: String(c.defaultDurationMinutes), syllabus: c.syllabusSummary ?? "", isActive: c.isActive })}
                         >
-                          ویرایش
+                          {t("programs.edit")}
                         </button>
                       </span>
                     ),
@@ -172,16 +173,16 @@ export default function ProgramsPage() {
       <Drawer
         open={pf !== null}
         onClose={() => setPf(null)}
-        title={pf?.id ? "ویرایش برنامه" : "برنامهٔ تازه"}
+        title={pf?.id ? t("programs.editProgram") : t("programs.newProgram")}
         footer={
           <>
             {pf?.id ? (
               <button type="button" className="btn bad-o" disabled={busy} onClick={() => void removeProgram()}>
-                حذف
+                {t("common.delete")}
               </button>
             ) : null}
             <button type="submit" form="program-form" className="btn pri grow" disabled={busy}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
@@ -189,20 +190,20 @@ export default function ProgramsPage() {
         {pf ? (
           <form id="program-form" className="col gap-m" onSubmit={(e) => void saveProgram(e)}>
             <div className="fgrid">
-              <Field label="نام">
+              <Field label={t("programs.name")}>
                 <input className="inp" value={pf.name} onChange={(e) => setPf({ ...pf, name: e.target.value })} maxLength={150} required />
               </Field>
-              <Field label="کد">
+              <Field label={t("programs.code")}>
                 <input className="inp ltr" value={pf.code} onChange={(e) => setPf({ ...pf, code: e.target.value.toUpperCase() })} placeholder="EN-GEN" maxLength={30} required />
               </Field>
             </div>
-            <Field label="توضیح" optional>
+            <Field label={t("programs.description")} optional>
               <textarea className="inp" rows={3} value={pf.description} onChange={(e) => setPf({ ...pf, description: e.target.value })} maxLength={1000} />
             </Field>
             {pf.id ? (
               <div className="row between sm m6">
-                <span>فعال</span>
-                <Switch on={pf.isActive} onChange={(v) => setPf({ ...pf, isActive: v })} label="فعال بودن برنامه" />
+                <span>{t("programs.active")}</span>
+                <Switch on={pf.isActive} onChange={(v) => setPf({ ...pf, isActive: v })} label={t("programs.programActive")} />
               </div>
             ) : null}
           </form>
@@ -212,16 +213,16 @@ export default function ProgramsPage() {
       <Drawer
         open={cf !== null}
         onClose={() => setCf(null)}
-        title={cf?.id ? "ویرایش دوره" : "دورهٔ تازه"}
+        title={cf?.id ? t("programs.editCourse") : t("programs.newCourse")}
         footer={
           <>
             {cf?.id ? (
               <button type="button" className="btn bad-o" disabled={busy} onClick={() => void removeCourse()}>
-                حذف
+                {t("common.delete")}
               </button>
             ) : null}
             <button type="submit" form="course-form" className="btn pri grow" disabled={busy}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
@@ -229,7 +230,7 @@ export default function ProgramsPage() {
         {cf ? (
           <form id="course-form" className="col gap-m" onSubmit={(e) => void saveCourse(e)}>
             {!cf.id ? (
-              <Field label="برنامه">
+              <Field label={t("programs.program")}>
                 <select className="inp" value={cf.programId} onChange={(e) => setCf({ ...cf, programId: e.target.value })} required>
                   {list.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -239,11 +240,11 @@ export default function ProgramsPage() {
                 </select>
               </Field>
             ) : null}
-            <Field label="نام دوره">
-              <input className="inp" value={cf.name} onChange={(e) => setCf({ ...cf, name: e.target.value })} placeholder="انگلیسی عمومی ۳" maxLength={150} required />
+            <Field label={t("programs.courseName")}>
+              <input className="inp" value={cf.name} onChange={(e) => setCf({ ...cf, name: e.target.value })} placeholder={t("programs.courseNamePlaceholder")} maxLength={150} required />
             </Field>
             <div className="fgrid">
-              <Field label="سطح">
+              <Field label={t("programs.colLevel")}>
                 <select className="inp" value={cf.levelCode} onChange={(e) => setCf({ ...cf, levelCode: e.target.value })}>
                   {CEFR_LEVELS.map((l) => (
                     <option key={l} value={l}>
@@ -252,23 +253,23 @@ export default function ProgramsPage() {
                   ))}
                 </select>
               </Field>
-              <Field label="ظرفیت پیش‌فرض" hint="۱ تا ۱۰">
+              <Field label={t("programs.colCapacity")} hint={t("programs.capacityHint")}>
                 <input className="inp num" type="number" min={1} max={10} value={cf.capacity} onChange={(e) => setCf({ ...cf, capacity: e.target.value })} required />
               </Field>
-              <Field label="تعداد جلسات" optional>
+              <Field label={t("programs.sessions")} optional>
                 <input className="inp num" type="number" min={1} max={200} value={cf.sessions} onChange={(e) => setCf({ ...cf, sessions: e.target.value })} />
               </Field>
-              <Field label="مدت هر جلسه (دقیقه)" hint="۱۵ تا ۲۴۰">
+              <Field label={t("programs.length")} hint={t("programs.lengthHint")}>
                 <input className="inp num" type="number" min={15} max={240} step={5} value={cf.minutes} onChange={(e) => setCf({ ...cf, minutes: e.target.value })} required />
               </Field>
             </div>
-            <Field label="خلاصهٔ سرفصل" optional>
+            <Field label={t("programs.syllabus")} optional>
               <textarea className="inp" rows={4} value={cf.syllabus} onChange={(e) => setCf({ ...cf, syllabus: e.target.value })} maxLength={4000} />
             </Field>
             {cf.id ? (
               <div className="row between sm m6">
-                <span>فعال (در ساخت کلاس قابل انتخاب)</span>
-                <Switch on={cf.isActive} onChange={(v) => setCf({ ...cf, isActive: v })} label="فعال بودن دوره" />
+                <span>{t("programs.activeCourse")}</span>
+                <Switch on={cf.isActive} onChange={(v) => setCf({ ...cf, isActive: v })} label={t("programs.courseActive")} />
               </div>
             ) : null}
           </form>

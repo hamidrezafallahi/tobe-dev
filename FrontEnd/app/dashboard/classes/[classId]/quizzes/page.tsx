@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
-import QuestionEditor, { emptyMcq, questionBody, questionError, type DraftQuestion } from "@components/learn/QuestionEditor";
+import QuestionEditor, { emptyMcq, questionBody, questionErrorKey, type DraftQuestion } from "@components/learn/QuestionEditor";
 import ClassHead from "@components/shell/ClassHead";
 import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, Empty, ErrorNote, Field, Icon, Kpi, LoadingCards, Pill, Tabs, cx } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
-import { dayDateFa, fa, pct } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { isTrueFalseType, type ClassQuizDetail, type ClassQuizSummary, type MyQuizAttempt, type QuestionBankItem } from "@models/index";
@@ -23,6 +23,7 @@ const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 
 /* ─── Student: take a quiz ─────────────────────────────────────────── */
 function TakeQuiz({ quizId }: { quizId: number }) {
+  const { t, num, fmtDayDate } = useI18n();
   const detail = useApi<ClassQuizDetail>(`Quizzes/${quizId}`, { id: `quiz-${quizId}` });
   const mine = useApi<MyQuizAttempt>(`Quizzes/${quizId}/attempts/mine`, { id: `quiz-mine-${quizId}` });
   const { run, busy } = useAction();
@@ -34,7 +35,7 @@ function TakeQuiz({ quizId }: { quizId: number }) {
 
   async function submit() {
     if (left) return;
-    const r = await run(`Quizzes/${quizId}/attempts`, "POST", { answers: questions.map((q) => ({ questionId: q.id, choiceId: answers[q.id] })) }, "آزمون ثبت شد");
+    const r = await run(`Quizzes/${quizId}/attempts`, "POST", { answers: questions.map((q) => ({ questionId: q.id, choiceId: answers[q.id] })) }, t("quizPage.submitted"));
     if (r.ok) void mine.refetch();
   }
 
@@ -49,12 +50,12 @@ function TakeQuiz({ quizId }: { quizId: number }) {
         </span>
         <b className={cx("h2", isLatin(quiz.title) && "lat")}>{quiz.title}</b>
         <b className="h-xl num" style={{ fontSize: 36 }}>
-          {fa(attempt.score ?? 0)} <small className="sm mut">از {fa(attempt.maxScore ?? quiz.maxScore)}</small>
+          {num(attempt.score ?? 0)} <small className="sm mut">{t("quizPage.outOf", { count: attempt.maxScore ?? quiz.maxScore })}</small>
         </b>
         <span className="sm mut">
-          {fa(attempt.correctCount ?? 0)} پاسخ درست از {fa(attempt.totalQuestions ?? questions.length)} · {dayDateFa(attempt.completedAt)}
+          {t("quizPage.correctOf", { correct: attempt.correctCount ?? 0, total: attempt.totalQuestions ?? questions.length, date: fmtDayDate(attempt.completedAt) })}
         </span>
-        <p className="xs mut">هر آزمون یک بار قابل انجام است.</p>
+        <p className="xs mut">{t("quizPage.once")}</p>
       </section>
     );
   }
@@ -63,13 +64,13 @@ function TakeQuiz({ quizId }: { quizId: number }) {
       <div className="row between wrap-r gap-s">
         <b className={cx("h2", isLatin(quiz.title) && "lat ltr")}>{quiz.title}</b>
         <span className="sm mut num">
-          {fa(questions.length)} سؤال · نمرهٔ کل {fa(quiz.maxScore)}
+          {t("quizPage.meta", { count: questions.length, max: quiz.maxScore })}
         </span>
       </div>
       {questions.map((q, i) => (
         <fieldset key={q.id} className="col gap-s" style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className={cx("m6", isLatin(q.prompt) && "lat ltr")} style={{ fontSize: 16, textAlign: isLatin(q.prompt) ? "left" : "start", width: "100%", marginBottom: 8 }}>
-            <span className="num mut">{fa(i + 1)}. </span>
+            <span className="num mut">{num(i + 1)}. </span>
             {q.prompt}
           </legend>
           <div className="opts" style={{ ["--c" as string]: isTrueFalseType(q.type) ? 2 : 2 }}>
@@ -83,9 +84,9 @@ function TakeQuiz({ quizId }: { quizId: number }) {
         </fieldset>
       ))}
       <div className="row between wrap-r gap-s">
-        <span className="sm mut">{left ? `${fa(left)} سؤال بی‌پاسخ مانده` : "همهٔ سؤال‌ها پاسخ داده شد"}</span>
+        <span className="sm mut">{left ? t("quizPage.unanswered", { count: left }) : t("quizPage.allAnswered")}</span>
         <button type="button" className="btn pri" disabled={busy || left > 0} onClick={() => void submit()}>
-          ارسال پاسخ‌ها
+          {t("quizPage.send")}
         </button>
       </div>
     </section>
@@ -94,23 +95,24 @@ function TakeQuiz({ quizId }: { quizId: number }) {
 
 /* ─── Teacher: results ─────────────────────────────────────────────── */
 function Results({ quizId }: { quizId: number }) {
+  const { t, num, pct, fmtDayDate } = useI18n();
   const { data, isLoading, error, refetch } = useApi<QuizResults>(`Quizzes/${quizId}/results`, { id: `quiz-results-${quizId}` });
   if (isLoading) return <LoadingCards n={1} h={160} />;
   if (error || !data) return <ErrorNote onRetry={() => void refetch()} />;
   return (
     <div className="col gap-m">
       <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
-        <Kpi label="انجام‌شده" value={`${fa(data.completedCount)} از ${fa(data.studentCount)}`} icon="checkC" tone="ok" />
-        <Kpi label="میانگین کلاس" value={data.averagePercent == null ? "—" : pct(Math.round(data.averagePercent))} icon="chart" tone="navy" />
-        <Kpi label="هنوز انجام نداده" value={fa(data.notTaken.length)} icon="clock" tone={data.notTaken.length ? "warn" : ""} />
+        <Kpi label={t("quizPage.done")} value={t("quizPage.doneOf", { done: data.completedCount, total: data.studentCount })} icon="checkC" tone="ok" />
+        <Kpi label={t("quizPage.classAvg")} value={data.averagePercent == null ? "—" : pct(Math.round(data.averagePercent))} icon="chart" tone="navy" />
+        <Kpi label={t("quizPage.notTaken")} value={num(data.notTaken.length)} icon="clock" tone={data.notTaken.length ? "warn" : ""} />
       </div>
       <DataTable
         rows={data.rows}
         rowKey={(r) => r.studentUserId}
-        empty={<p className="sm mut">هنوز کسی آزمون را انجام نداده است.</p>}
+        empty={<p className="sm mut">{t("quizPage.noneYet")}</p>}
         columns={[
           {
-            header: "زبان‌آموز",
+            header: t("quizPage.colStudent"),
             cell: (r) => (
               <span className="row gap-s">
                 <Av name={r.studentName} size="s" />
@@ -118,14 +120,14 @@ function Results({ quizId }: { quizId: number }) {
               </span>
             ),
           },
-          { header: "نمره", cell: (r) => <b className="num">{fa(r.score ?? 0)} از {fa(data.maxScore)}</b> },
-          { header: "درست", cell: (r) => <span className="num">{fa(r.correctCount ?? 0)}/{fa(r.totalQuestions ?? 0)}</span> },
-          { header: "تاریخ", cell: (r) => <span className="xs mut">{r.completedAt ? dayDateFa(r.completedAt) : "—"}</span> },
+          { header: t("quizPage.colScore"), cell: (r) => <b className="num">{t("quizPage.scoreOf", { score: r.score ?? 0, max: data.maxScore })}</b> },
+          { header: t("quizPage.colCorrect"), cell: (r) => <span className="num">{num(r.correctCount ?? 0)}/{num(r.totalQuestions ?? 0)}</span> },
+          { header: t("quizPage.colDate"), cell: (r) => <span className="xs mut">{r.completedAt ? fmtDayDate(r.completedAt) : "—"}</span> },
         ]}
       />
       {data.notTaken.length ? (
         <div className="card s col gap-s">
-          <b className="sm">هنوز انجام نداده‌اند</b>
+          <b className="sm">{t("quizPage.notTakenList")}</b>
           <div className="row wrap-r gap-xs">
             {data.notTaken.map((s) => (
               <Pill key={s.studentUserId} tone="out">
@@ -140,6 +142,7 @@ function Results({ quizId }: { quizId: number }) {
 }
 
 export default function ClassQuizzesPage() {
+  const { t, num, pct } = useI18n();
   const params = useParams<{ classId: string }>();
   const classId = Number(params?.classId ?? 0);
   const role = useAppSelector((s) => s.auth.role);
@@ -177,9 +180,9 @@ export default function ClassQuizzesPage() {
   async function create(e: FormEvent) {
     e.preventDefault();
     if (!creating) return;
-    const err = questionError(creating.q);
-    if (!creating.title.trim() || err) return setError(err ?? "عنوان را بنویسید.");
-    const r = await run<ClassQuizDetail>("Quizzes", "POST", { classId, title: creating.title.trim(), maxScore: Number(creating.maxScore) || 10, isPublished: false, questions: [questionBody(creating.q)] }, "آزمون به‌صورت پیش‌نویس ساخته شد");
+    const err = questionErrorKey(creating.q);
+    if (!creating.title.trim() || err) return setError(t(err ?? "quizPage.titleEmpty"));
+    const r = await run<ClassQuizDetail>("Quizzes", "POST", { classId, title: creating.title.trim(), maxScore: Number(creating.maxScore) || 10, isPublished: false, questions: [questionBody(creating.q)] }, t("quizPage.createdDraft"));
     if (r.ok) {
       setCreating(null);
       setError("");
@@ -189,9 +192,9 @@ export default function ClassQuizzesPage() {
   }
   async function addQuestion() {
     if (!adding || !selectedId) return;
-    const err = questionError(adding);
-    if (err) return setError(err);
-    const r = await run(`Quizzes/${selectedId}/questions`, "POST", questionBody(adding), "سؤال اضافه شد");
+    const err = questionErrorKey(adding);
+    if (err) return setError(t(err));
+    const r = await run(`Quizzes/${selectedId}/questions`, "POST", questionBody(adding), t("quizPage.added"));
     if (r.ok) {
       setAdding(null);
       setError("");
@@ -200,17 +203,17 @@ export default function ClassQuizzesPage() {
   }
   async function removeQuestion(id: number) {
     if (!selectedId) return;
-    const r = await run(`Quizzes/${selectedId}/questions/${id}`, "DELETE", undefined, "سؤال حذف شد");
+    const r = await run(`Quizzes/${selectedId}/questions/${id}`, "DELETE", undefined, t("quizPage.removed"));
     if (r.ok) refresh();
   }
   async function publish(on: boolean) {
     if (!selectedId) return;
-    const r = await run(`Quizzes/${selectedId}/publish`, "PUT", { isPublished: on }, on ? "آزمون منتشر شد" : "آزمون به پیش‌نویس برگشت");
+    const r = await run(`Quizzes/${selectedId}/publish`, "PUT", { isPublished: on }, on ? t("quizPage.published") : t("quizPage.unpublished"));
     if (r.ok) refresh();
   }
   async function attachBank() {
     if (!picking?.length || !selectedId) return;
-    const r = await run(`Quizzes/${selectedId}/questions/from-bank`, "POST", { bankItemIds: picking }, "سؤال‌ها از بانک اضافه شد");
+    const r = await run(`Quizzes/${selectedId}/questions/from-bank`, "POST", { bankItemIds: picking }, t("quizPage.bankAdded"));
     if (r.ok) {
       setPicking(null);
       refresh();
@@ -218,14 +221,14 @@ export default function ClassQuizzesPage() {
   }
 
   return (
-    <DashShell title="آزمون‌ها" back={canManage ? "/dashboard" : `/dashboard/classes/${classId}/learn`}>
+    <DashShell title={t("quizPage.title")} back={canManage ? "/dashboard" : `/dashboard/classes/${classId}/learn`}>
       <ClassHead classId={classId} active="quizzes" />
       {list.isLoading ? (
         <LoadingCards n={2} />
       ) : list.error ? (
         <ErrorNote onRetry={() => void list.refetch()} />
       ) : quizzes.length === 0 && !canManage ? (
-        <Empty icon="quiz" title="آزمون منتشرشده‌ای نیست" text="وقتی استاد آزمونی منتشر کند، اینجا نمایش داده می‌شود." />
+        <Empty icon="quiz" title={t("quizPage.noneT")} text={t("quizPage.noneS")} />
       ) : (
         <div className="split rev t-stack" style={{ ["--aside" as string]: "320px" }}>
           <aside className="col gap-s">
@@ -233,11 +236,13 @@ export default function ClassQuizzesPage() {
               <button key={q.id} type="button" className="card s col gap-xs" onClick={() => { setSelectedId(q.id); setTab("questions"); }} style={{ textAlign: "start", ...(q.id === selectedId ? { borderColor: "var(--teal)", boxShadow: "0 0 0 1px var(--teal) inset" } : {}) }} aria-current={q.id === selectedId ? "true" : undefined}>
                 <span className="row between gap-s">
                   <b className={cx(isLatin(q.title) && "lat ltr")}>{q.title}</b>
-                  {canManage ? q.isPublished ? <Pill tone="ok">منتشرشده</Pill> : <Pill>پیش‌نویس</Pill> : null}
+                  {canManage ? q.isPublished ? <Pill tone="ok">{t("quizPage.publishedPill")}</Pill> : <Pill>{t("quizPage.draftPill")}</Pill> : null}
                 </span>
                 <span className="xs mut">
-                  {fa(q.questionCount)} سؤال · نمرهٔ کل {fa(q.maxScore)}
-                  {canManage && q.attemptCount ? ` · ${fa(q.attemptCount)} نفر${q.averagePercent != null ? ` · میانگین ${pct(Math.round(q.averagePercent))}` : ""}` : ""}
+                  {t("quizPage.meta", { count: q.questionCount, max: q.maxScore })}
+                  {canManage && q.attemptCount
+                    ? `${t("quizPage.takers", { count: q.attemptCount })}${q.averagePercent != null ? t("quizPage.avg", { value: pct(Math.round(q.averagePercent)) }) : ""}`
+                    : ""}
                 </span>
               </button>
             ))}
@@ -245,17 +250,17 @@ export default function ClassQuizzesPage() {
               <>
                 <button type="button" className="btn sec block" onClick={() => { setError(""); setCreating({ title: "", maxScore: "10", q: emptyMcq() }); }}>
                   <Icon name="plus" size="s" />
-                  آزمون تازه
+                  {t("quizPage.new")}
                 </button>
                 <Link className="lnk xs" href="/dashboard/question-bank">
-                  بانک سؤال
+                  {t("quizPage.bank")}
                 </Link>
               </>
             ) : null}
           </aside>
 
           {!selectedId ? (
-            <Empty icon="quiz" title="هنوز آزمونی نساخته‌اید" text="آزمون‌ها خودکار تصحیح می‌شوند؛ سؤال چندگزینه‌ای یا درست/نادرست بنویسید یا از بانک سؤال بیاورید." />
+            <Empty icon="quiz" title={t("quizPage.noQuizT")} text={t("quizPage.noQuizS")} />
           ) : !canManage ? (
             <TakeQuiz quizId={selectedId} key={selectedId} />
           ) : (
@@ -265,32 +270,32 @@ export default function ClassQuizzesPage() {
                   <b className={cx("h2", quiz && isLatin(quiz.title) && "lat ltr")} style={{ textAlign: "start" }}>
                     {quiz?.title ?? selected?.title}
                   </b>
-                  <span className="xs mut">{quiz?.isPublished ? "منتشرشده" : "پیش‌نویس"} · تصحیح خودکار · نمرهٔ کل {fa(quiz?.maxScore ?? selected?.maxScore ?? 0)}</span>
+                  <span className="xs mut">{t("quizPage.autoGraded", { state: quiz?.isPublished ? t("quizPage.publishedPill") : t("quizPage.draftPill"), max: num(quiz?.maxScore ?? selected?.maxScore ?? 0) })}</span>
                 </div>
                 <div className="row gap-s wrap-r">
                   <button type="button" className="btn sec sm" disabled={locked} onClick={() => setPicking([])}>
                     <Icon name="layers" size="s" />
-                    افزودن از بانک سؤال
+                    {t("quizPage.fromBank")}
                   </button>
                   {quiz?.isPublished ? (
                     <button type="button" className="btn sec sm" disabled={busy} onClick={() => void publish(false)}>
-                      برگرداندن به پیش‌نویس
+                      {t("quizPage.toDraft")}
                     </button>
                   ) : (
                     <button type="button" className="btn pri sm" disabled={busy || !quiz?.questions.length} onClick={() => void publish(true)}>
-                      انتشار
+                      {t("quizPage.publish")}
                     </button>
                   )}
                 </div>
               </div>
               <Tabs<BuilderTab>
                 items={[
-                  { value: "questions", label: "سؤال‌ها", count: quiz?.questions.length },
-                  { value: "results", label: "نتایج", count: selected?.attemptCount ?? undefined },
+                  { value: "questions", label: t("quizPage.questions"), count: quiz?.questions.length },
+                  { value: "results", label: t("quizPage.results"), count: selected?.attemptCount ?? undefined },
                 ]}
                 value={tab}
                 onChange={setTab}
-                label="آزمون"
+                label={t("quizPage.quiz")}
               />
               {tab === "results" ? (
                 <Results quizId={selectedId} key={`r${selectedId}`} />
@@ -301,18 +306,18 @@ export default function ClassQuizzesPage() {
                   {locked ? (
                     <div className="note warn">
                       <Icon name="info" />
-                      <span className="sm">زبان‌آموزان این آزمون را انجام داده‌اند؛ برای ثابت ماندن نمره‌ها، سؤال‌ها دیگر قابل تغییر نیستند.</span>
+                      <span className="sm">{t("quizPage.locked")}</span>
                     </div>
                   ) : null}
                   {(quiz?.questions ?? []).map((q, i) => (
                     <div key={q.id} className="col gap-s" style={{ padding: 16, border: "1px solid var(--line-2)", borderRadius: 14 }}>
                       <div className="row between">
                         <span className="xs mut">
-                          سؤال {fa(i + 1)} · {isTrueFalseType(q.type) ? "درست / نادرست" : "چندگزینه‌ای"}
-                          {q.bankItemId ? " · از بانک" : ""}
+                          {t("quizPage.questionN", { n: i + 1, type: isTrueFalseType(q.type) ? t("qedit.tf") : t("qedit.mcq") })}
+                          {q.bankItemId ? t("quizPage.fromBankTag") : ""}
                         </span>
                         {!locked ? (
-                          <button type="button" className="btn ghost xs ic" aria-label={`حذف سؤال ${fa(i + 1)}`} onClick={() => void removeQuestion(q.id)}>
+                          <button type="button" className="btn ghost xs ic" aria-label={t("quizPage.removeQ", { n: i + 1 })} onClick={() => void removeQuestion(q.id)}>
                             <Icon name="trash" size="s" />
                           </button>
                         ) : null}
@@ -335,20 +340,20 @@ export default function ClassQuizzesPage() {
                       {error ? <span className="errmsg">{error}</span> : null}
                       <div className="row gap-s">
                         <button type="button" className="btn pri sm" disabled={busy} onClick={() => void addQuestion()}>
-                          افزودن سؤال
+                          {t("quizPage.addQ")}
                         </button>
                         <button type="button" className="btn ghost sm" onClick={() => { setAdding(null); setError(""); }}>
-                          انصراف
+                          {t("common.cancel")}
                         </button>
                       </div>
                     </div>
                   ) : !locked ? (
                     <button type="button" className="btn soft" onClick={() => { setError(""); setAdding(emptyMcq()); }}>
                       <Icon name="plus" size="s" />
-                      سؤال تازه
+                      {t("quizPage.newQ")}
                     </button>
                   ) : null}
-                  <p className="xs mut">پاسخ درست برای زبان‌آموز نمایش داده نمی‌شود؛ نمره بلافاصله پس از ارسال محاسبه می‌شود.</p>
+                  <p className="xs mut">{t("quizPage.hiddenAnswer")}</p>
                 </>
               )}
             </section>
@@ -359,14 +364,14 @@ export default function ClassQuizzesPage() {
       <Modal
         open={creating !== null}
         onClose={() => setCreating(null)}
-        title="آزمون تازه"
+        title={t("quizPage.new")}
         footer={
           <>
             <button type="button" className="btn ghost" onClick={() => setCreating(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="submit" form="quiz-form" className="btn pri" disabled={busy}>
-              ساخت پیش‌نویس
+              {t("quizPage.makeDraft")}
             </button>
           </>
         }
@@ -374,14 +379,14 @@ export default function ClassQuizzesPage() {
         {creating ? (
           <form id="quiz-form" className="col gap-m" onSubmit={(e) => void create(e)}>
             <div className="fgrid">
-              <Field label="عنوان">
+              <Field label={t("quizPage.titleLabel")}>
                 <input className="inp" value={creating.title} onChange={(e) => setCreating({ ...creating, title: e.target.value })} maxLength={200} placeholder="Unit 7 check" required />
               </Field>
-              <Field label="نمرهٔ کل">
+              <Field label={t("quizPage.maxScore")}>
                 <input className="inp num" type="number" min={1} max={100} value={creating.maxScore} onChange={(e) => setCreating({ ...creating, maxScore: e.target.value })} required />
               </Field>
             </div>
-            <b className="sm">سؤال اول</b>
+            <b className="sm">{t("quizPage.firstQ")}</b>
             <QuestionEditor value={creating.q} onChange={(q) => setCreating({ ...creating, q })} />
             {error ? <span className="errmsg">{error}</span> : null}
           </form>
@@ -391,14 +396,14 @@ export default function ClassQuizzesPage() {
       <Modal
         open={picking !== null}
         onClose={() => setPicking(null)}
-        title={`افزودن از بانک سؤال${cls?.level ? ` · سطح ${cls.level}` : ""}`}
+        title={`${t("quizPage.bankTitle")}${cls?.level ? t("quizPage.bankLevel", { level: cls.level }) : ""}`}
         footer={
           <>
             <button type="button" className="btn ghost" onClick={() => setPicking(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn pri" disabled={busy || !picking?.length} onClick={() => void attachBank()}>
-              افزودن {picking?.length ? fa(picking.length) : ""} سؤال
+              {picking?.length ? t("quizPage.addN", { count: picking.length }) : t("quizPage.addNone")}
             </button>
           </>
         }
@@ -406,7 +411,7 @@ export default function ClassQuizzesPage() {
         <div className="col gap-xs" style={{ maxHeight: 420, overflow: "auto" }}>
           {(bank.data ?? []).length === 0 ? (
             <p className="sm mut">
-              سؤالی در بانک این سطح نیست. <Link className="lnk" href="/dashboard/question-bank">بانک سؤال</Link>
+              {t("quizPage.bankEmpty")} <Link className="lnk" href="/dashboard/question-bank">{t("quizPage.bank")}</Link>
             </p>
           ) : null}
           {(bank.data ?? []).map((b) => {
@@ -420,8 +425,8 @@ export default function ClassQuizzesPage() {
                     {b.prompt}
                   </span>
                   <span className="xs mut">
-                    {isTrueFalseType(b.type) ? "درست / نادرست" : "چندگزینه‌ای"} · {b.levelCode}
-                    {used ? " · در این آزمون هست" : ""}
+                    {isTrueFalseType(b.type) ? t("qedit.tf") : t("qedit.mcq")} · {b.levelCode}
+                    {used ? t("quizPage.inQuiz") : ""}
                   </span>
                 </span>
               </label>

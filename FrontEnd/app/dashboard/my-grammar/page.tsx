@@ -7,8 +7,8 @@ import PracticeQuiz from "@/app/grammar/[slug]/PracticeQuiz";
 import DashShell from "@components/shell/DashShell";
 import { Chips, Empty, ErrorNote, Icon, LoadingCards, Lvl, PageHead, Pill, SearchBox, cx } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
-import { dayDateFa, fa } from "@lib/fa";
 import { renderLesson } from "@lib/grammarMd";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { CEFR_LEVELS } from "@models/index";
 import type { GrammarLessonFull, StudentGrammar } from "@models/redesign";
@@ -17,6 +17,7 @@ const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 
 /** "My grammar": lessons the teacher pinned in classes the student attended, to read again after class. */
 export default function MyGrammarPage() {
+  const { t, fmtDayDate } = useI18n();
   const { data, isLoading, error, refetch } = useApi<StudentGrammar[]>("GrammarBank", { id: "grammar-bank" });
   const { run } = useAction();
   const [q, setQ] = useState("");
@@ -33,17 +34,17 @@ export default function MyGrammarPage() {
   }, [items, q, level]);
   const chips = useMemo(
     () => [
-      { value: "", label: "همه", count: items.length },
+      { value: "", label: t("myGrammar.all"), count: items.length },
       ...CEFR_LEVELS.filter((l) => items.some((g) => g.level === l)).map((l) => ({ value: l as string, label: l, count: items.filter((g) => g.level === l).length })),
     ],
-    [items]
+    [items, t]
   );
   const opened = items.find((g) => g.id === openId) ?? null;
   const html = useMemo(() => (lesson.data?.contentMd ? renderLesson(lesson.data.contentMd).html : ""), [lesson.data]);
 
   async function remove(g: StudentGrammar) {
-    if (!window.confirm(`«${g.title}» از گرامر من حذف شود؟`)) return;
-    const r = await run(`GrammarBank/${g.id}`, "DELETE", undefined, "درس از گرامر من حذف شد");
+    if (!window.confirm(t("myGrammar.confirmDelete", { title: g.title }))) return;
+    const r = await run(`GrammarBank/${g.id}`, "DELETE", undefined, t("myGrammar.deleted"));
     if (r.ok) {
       if (openId === g.id) setOpenId(null);
       void refetch();
@@ -51,14 +52,14 @@ export default function MyGrammarPage() {
   }
 
   return (
-    <DashShell title="گرامر من">
+    <DashShell title={t("myGrammar.title")}>
       <PageHead
-        title="گرامر من"
-        sub="درس‌های گرامری که استاد سر کلاس سنجاق می‌کند خودکار اینجا ذخیره می‌شوند تا بعد از کلاس دوباره بخوانید و تمرین کنید."
+        title={t("myGrammar.title")}
+        sub={t("myGrammar.sub")}
         actions={
           <Link className="btn sec" href="/grammar">
             <Icon name="book" size="s" />
-            همهٔ درس‌های گرامر
+            {t("myGrammar.allLessons")}
           </Link>
         }
       />
@@ -69,31 +70,31 @@ export default function MyGrammarPage() {
       ) : items.length === 0 ? (
         <Empty
           icon="note"
-          title="هنوز درس گرامری ندارید"
-          text="سر کلاس، درس‌های گرامری که استاد سنجاق می‌کند خودکار اینجا می‌آیند."
+          title={t("myGrammar.emptyT")}
+          text={t("myGrammar.emptyS")}
           action={
             <Link className="btn pri" href="/grammar">
-              دیدن درس‌های گرامر
+              {t("myGrammar.browse")}
             </Link>
           }
         />
       ) : (
         <section className="col gap-m">
           <div className="toolbar">
-            {chips.length > 2 ? <Chips<string> scroll items={chips} value={level} onChange={setLevel} label="سطح" /> : null}
-            <SearchBox value={q} onChange={setQ} placeholder="جستجوی درس…" className="search" />
+            {chips.length > 2 ? <Chips<string> scroll items={chips} value={level} onChange={setLevel} label={t("myGrammar.level")} /> : null}
+            <SearchBox value={q} onChange={setQ} placeholder={t("myGrammar.search")} className="search" />
           </div>
-          {rows.length === 0 ? <p className="sm mut">درسی با این جستجو پیدا نشد.</p> : null}
+          {rows.length === 0 ? <p className="sm mut">{t("myGrammar.noResults")}</p> : null}
           <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
             {rows.map((g) => (
               <article key={g.id} className="card col gap-s">
                 <div className="row between gap-s">
                   <span className="row gap-xs wrap-r" style={{ minWidth: 0 }}>
                     <Lvl level={g.level} />
-                    {g.sourceSessionId ? <Pill tone="teal">سر کلاس</Pill> : null}
-                    {g.isPublished ? null : <Pill>یادداشت استاد</Pill>}
+                    {g.sourceSessionId ? <Pill tone="teal">{t("myGrammar.inClass")}</Pill> : null}
+                    {g.isPublished ? null : <Pill>{t("myGrammar.teacherNote")}</Pill>}
                   </span>
-                  <span className="xs mut">{dayDateFa(g.createdAt)}</span>
+                  <span className="xs mut">{fmtDayDate(g.createdAt)}</span>
                 </div>
                 <b className={cx("h3", isLatin(g.title) && "lat ltr")} style={{ textAlign: "start" }}>
                   {g.title}
@@ -102,10 +103,10 @@ export default function MyGrammarPage() {
                 <div className="row gap-s wrap-r" style={{ marginTop: "auto" }}>
                   <button type="button" className="btn pri sm" onClick={() => setOpenId(g.id)}>
                     <Icon name="book" size="s" />
-                    خواندن و تمرین
+                    {t("myGrammar.read")}
                   </button>
-                  <span className="xs mut">{fa(g.readMinutes)} دقیقه</span>
-                  <button type="button" className="btn ghost xs ic ms-auto" aria-label={`حذف ${g.title}`} onClick={() => void remove(g)} style={{ color: "var(--bad)" }}>
+                  <span className="xs mut">{t("myGrammar.minutes", { count: g.readMinutes })}</span>
+                  <button type="button" className="btn ghost xs ic ms-auto" aria-label={t("myGrammar.delete", { title: g.title })} onClick={() => void remove(g)} style={{ color: "var(--bad)" }}>
                     <Icon name="trash" size="s" />
                   </button>
                 </div>
@@ -118,18 +119,18 @@ export default function MyGrammarPage() {
       <Drawer
         open={openId !== null}
         onClose={() => setOpenId(null)}
-        title={opened ? <span className={cx(isLatin(opened.title) && "lat ltr")}>{opened.title}</span> : "درس گرامر"}
-        sub="گرامر من"
+        title={opened ? <span className={cx(isLatin(opened.title) && "lat ltr")}>{opened.title}</span> : t("myGrammar.lesson")}
+        sub={t("myGrammar.title")}
         footer={
           <>
             {opened?.isPublished ? (
               <Link className="btn sec grow" href={`/grammar/${opened.slug}`} target="_blank">
                 <Icon name="ext" size="s" />
-                صفحهٔ کامل درس
+                {t("myGrammar.fullPage")}
               </Link>
             ) : null}
             <button type="button" className="btn pri grow" onClick={() => setOpenId(null)}>
-              بستن
+              {t("myGrammar.close")}
             </button>
           </>
         }
@@ -142,7 +143,7 @@ export default function MyGrammarPage() {
           <>
             <span className="row gap-xs">
               <Lvl level={lesson.data.level} />
-              <span className="xs mut">{fa(lesson.data.readMinutes)} دقیقه مطالعه</span>
+              <span className="xs mut">{t("myGrammar.readMinutes", { count: lesson.data.readMinutes })}</span>
             </span>
             <p className="sm">{lesson.data.summary}</p>
             {html ? <div className="prose" style={{ maxWidth: "none" }} dangerouslySetInnerHTML={{ __html: html }} /> : null}

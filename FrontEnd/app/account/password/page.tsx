@@ -7,6 +7,8 @@ import { FormEvent, Suspense, useState } from "react";
 import DashShell from "@components/shell/DashShell";
 import { Field, Icon, PageHead, cx } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 
 function strength(pw: string): number {
   let s = 0;
@@ -16,9 +18,10 @@ function strength(pw: string): number {
   if (/[^a-zA-Z0-9]/.test(pw)) s++;
   return s;
 }
-const STRENGTH = ["ضعیف", "ضعیف", "متوسط", "خوب", "قوی"];
+const STRENGTH: MessageKey[] = ["passwordPage.strength.weak", "passwordPage.strength.weak", "passwordPage.strength.medium", "passwordPage.strength.good", "passwordPage.strength.strong"];
 
 function PasswordForm() {
+  const { t } = useI18n();
   const router = useRouter();
   const forced = useSearchParams().get("forced") === "1";
   const toast = useToast();
@@ -30,10 +33,10 @@ function PasswordForm() {
   const [loading, setLoading] = useState(false);
   const [touchedConfirm, setTouchedConfirm] = useState(false);
 
-  const rules: Array<[string, boolean]> = [
-    ["حداقل ۸ کاراکتر", next.length >= 8],
-    ["با رمز فعلی فرق دارد", next.length > 0 && next !== current],
-    ["ترکیب حرف و عدد (پیشنهادی)", /[a-zA-Z]/.test(next) && /\d/.test(next)],
+  const rules: Array<[MessageKey, boolean]> = [
+    ["passwordPage.ruleLength", next.length >= 8],
+    ["passwordPage.ruleDifferent", next.length > 0 && next !== current],
+    ["passwordPage.ruleMix", /[a-zA-Z]/.test(next) && /\d/.test(next)],
   ];
   const s = strength(next);
   const mismatch = touchedConfirm && confirm.length > 0 && confirm !== next;
@@ -41,9 +44,9 @@ function PasswordForm() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
-    if (next.length < 8) return setError("رمز تازه باید حداقل ۸ کاراکتر باشد.");
-    if (next === current) return setError("رمز تازه باید با رمز فعلی فرق داشته باشد.");
-    if (next !== confirm) return setError("تکرار رمز با رمز تازه یکی نیست.");
+    if (next.length < 8) return setError(t("passwordPage.errLength"));
+    if (next === current) return setError(t("passwordPage.errSame"));
+    if (next !== confirm) return setError(t("passwordPage.errConfirm"));
     setLoading(true);
     try {
       const res = await fetch("/auth/bff/Identity/change-password", {
@@ -54,13 +57,13 @@ function PasswordForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.isSuccess) {
-        setError(data.error === "Current password is incorrect." ? "رمز فعلی درست نیست." : data.error || "تغییر رمز انجام نشد.");
+        setError(data.error === "Current password is incorrect." ? t("passwordPage.errCurrent") : data.error || t("passwordPage.failed"));
         return;
       }
-      toast("رمز عبور تغییر کرد.");
+      toast(t("passwordPage.changed"));
       router.push("/dashboard");
     } catch {
-      setError("ارتباط با سرور برقرار نشد.");
+      setError(t("passwordPage.network"));
     } finally {
       setLoading(false);
     }
@@ -68,22 +71,22 @@ function PasswordForm() {
 
   return (
     <>
-      <PageHead title="تغییر رمز عبور" sub="رمز تازه باید حداقل ۸ کاراکتر باشد." crumbs={[["حساب کاربری"], ["تغییر رمز"]]} />
+      <PageHead title={t("passwordPage.title")} sub={t("passwordPage.sub")} crumbs={[[t("passwordPage.crumbAccount")], [t("passwordPage.crumbChange")]]} />
       {forced ? (
         <div className="note warn">
           <Icon name="alert" />
-          <span className="sm">مدیر سامانه خواسته است پیش از ادامه، رمز عبورتان را عوض کنید.</span>
+          <span className="sm">{t("passwordPage.forced")}</span>
         </div>
       ) : null}
       <form className="card col gap-l" style={{ maxWidth: 560 }} onSubmit={onSubmit}>
-        <Field label="رمز فعلی">
+        <Field label={t("passwordPage.current")}>
           <input className="inp ltr" type={show ? "text" : "password"} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
         </Field>
-        <Field label="رمز تازه">
+        <Field label={t("passwordPage.next")}>
           <span className="inpw">
             <Icon name="key" size="s" />
             <input className="inp ltr" type={show ? "text" : "password"} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} />
-            <button type="button" className="btn ghost sm ic end" onClick={() => setShow((v) => !v)} aria-label={show ? "پنهان کردن رمز" : "نمایش رمز"}>
+            <button type="button" className="btn ghost sm ic end" onClick={() => setShow((v) => !v)} aria-label={show ? t("passwordPage.hide") : t("passwordPage.show")}>
               <Icon name={show ? "eyeOff" : "eye"} size="s" />
             </button>
           </span>
@@ -96,19 +99,19 @@ function PasswordForm() {
           </div>
           {next ? (
             <span className="xs mut">
-              قدرت رمز: <b className="tl">{STRENGTH[s]}</b>
+              {t("passwordPage.strengthLabel")} <b className="tl">{t(STRENGTH[s])}</b>
             </span>
           ) : null}
           <ul className="col gap-xs sm">
-            {rules.map(([t, ok]) => (
-              <li key={t} className="row gap-s" style={{ color: ok ? "var(--ok)" : "var(--muted)" }}>
+            {rules.map(([rule, ok]) => (
+              <li key={rule} className="row gap-s" style={{ color: ok ? "var(--ok)" : "var(--muted)" }}>
                 <Icon name={ok ? "checkC" : "info"} size="s" />
-                {t}
+                {t(rule)}
               </li>
             ))}
           </ul>
         </div>
-        <Field label="تکرار رمز تازه" error={mismatch ? "با رمز تازه یکی نیست." : null}>
+        <Field label={t("passwordPage.confirm")} error={mismatch ? t("passwordPage.mismatch") : null}>
           <input
             className={cx("inp ltr", mismatch && "err")}
             type={show ? "text" : "password"}
@@ -127,11 +130,11 @@ function PasswordForm() {
         ) : null}
         <div className="row gap-s">
           <button type="submit" className="btn pri" disabled={loading}>
-            {loading ? "در حال ذخیره…" : "ذخیرهٔ رمز تازه"}
+            {loading ? t("common.saving") : t("passwordPage.save")}
           </button>
           {!forced ? (
             <Link className="btn ghost" href="/dashboard">
-              انصراف
+              {t("common.cancel")}
             </Link>
           ) : null}
         </div>
@@ -141,8 +144,9 @@ function PasswordForm() {
 }
 
 export default function ChangePasswordPage() {
+  const { t } = useI18n();
   return (
-    <DashShell title="تغییر رمز" back="/dashboard">
+    <DashShell title={t("passwordPage.shellTitle")} back="/dashboard">
       <Suspense fallback={null}>
         <PasswordForm />
       </Suspense>

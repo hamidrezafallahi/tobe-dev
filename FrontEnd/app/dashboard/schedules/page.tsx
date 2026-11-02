@@ -8,7 +8,7 @@ import WeekGrid, { levelTone, type WeekEvent } from "@components/ui/WeekGrid";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
 import { TimeField } from "@components/ui/DateTime";
-import { fa, faT, WEEKDAYS_FA } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
@@ -25,18 +25,19 @@ const toH = (t: string) => {
   const [h, m] = hm(t).split(":").map(Number);
   return h + m / 60;
 };
-// Saturday-first select options with the .NET DayOfWeek value.
-const DAY_OPTIONS = WEEKDAYS_FA.map((name, i) => ({ name, value: (i + 6) % 7 }));
 
 /** Weekly slots per class, teacher conflicts, and generating real sessions for 1–12 weeks. */
 export default function SchedulesPage() {
+  const { t, digits, weekdays } = useI18n();
+  // Saturday-first select options with the .NET DayOfWeek value.
+  const DAY_OPTIONS = weekdays.map((name, i) => ({ name, value: (i + 6) % 7 }));
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const schedules = useApi<Schedule[]>("Schedules", { id: "schedules-all" });
   const classes = useApi<ClassRow[]>(staff ? "Classes" : "Classes/mine", { id: staff ? "classes-all" : "mine" });
   const { run, busy } = useAction();
   const [classId, setClassId] = useState("");
-  const [slot, setSlot] = useState<Slot>({ day: "6", start: "18:00", end: "19:30", note: "آنلاین" });
+  const [slot, setSlot] = useState<Slot>({ day: "6", start: "18:00", end: "19:30", note: t("schedAdmin.online") });
   const [editing, setEditing] = useState<Slot | null>(null);
   const [weeks, setWeeks] = useState(8);
 
@@ -70,7 +71,7 @@ export default function SchedulesPage() {
           start: toH(s.startTime),
           end: toH(s.endTime),
           title: classOf.get(s.classId)?.title ?? "",
-          line: `${faT(hm(s.startTime))}–${faT(hm(s.endTime))}`,
+          line: `${digits(hm(s.startTime))}–${digits(hm(s.endTime))}`,
           tone: String(s.classId) === classId ? "live" : levelTone(classOf.get(s.classId)?.level),
           onClick: () => setClassId(String(s.classId)),
           label: classOf.get(s.classId)?.title,
@@ -80,21 +81,21 @@ export default function SchedulesPage() {
   async function add(e: FormEvent) {
     e.preventDefault();
     if (!classId || slot.end <= slot.start) return;
-    const r = await run("Schedules", "POST", { classId: Number(classId), dayOfWeek: Number(slot.day), startTime: `${slot.start}:00`, endTime: `${slot.end}:00`, roomOrOnlineNote: slot.note.trim() || null, recurringDescription: null }, "زمان هفتگی اضافه شد");
+    const r = await run("Schedules", "POST", { classId: Number(classId), dayOfWeek: Number(slot.day), startTime: `${slot.start}:00`, endTime: `${slot.end}:00`, roomOrOnlineNote: slot.note.trim() || null, recurringDescription: null }, t("schedAdmin.added"));
     if (r.ok) void schedules.refetch();
   }
   async function saveEdit(e: FormEvent) {
     e.preventDefault();
     if (!editing?.id || editing.end <= editing.start) return;
-    const r = await run(`Schedules/${editing.id}`, "PUT", { dayOfWeek: Number(editing.day), startTime: `${editing.start}:00`, endTime: `${editing.end}:00`, roomOrOnlineNote: editing.note.trim() || null, recurringDescription: null }, "زمان به‌روز شد");
+    const r = await run(`Schedules/${editing.id}`, "PUT", { dayOfWeek: Number(editing.day), startTime: `${editing.start}:00`, endTime: `${editing.end}:00`, roomOrOnlineNote: editing.note.trim() || null, recurringDescription: null }, t("schedAdmin.updated"));
     if (r.ok) {
       setEditing(null);
       void schedules.refetch();
     }
   }
   async function remove(s: Schedule) {
-    if (!window.confirm("این زمان هفتگی حذف شود؟ جلسه‌هایی که قبلاً ساخته شده‌اند باقی می‌مانند.")) return;
-    const r = await run(`Schedules/${s.id}`, "DELETE", undefined, "حذف شد");
+    if (!window.confirm(t("schedAdmin.confirmDelete"))) return;
+    const r = await run(`Schedules/${s.id}`, "DELETE", undefined, t("schedAdmin.deleted"));
     if (r.ok) void schedules.refetch();
   }
   async function generate() {
@@ -102,18 +103,18 @@ export default function SchedulesPage() {
     const r = await run<{ createdCount?: number }>("Occurrences/generate", "POST", { classId: Number(classId), weeksAhead: weeks });
     if (r.ok) {
       const n = Number(r.data?.createdCount ?? 0);
-      window.alert(n ? `${fa(n)} جلسهٔ تازه ساخته شد.` : "جلسهٔ تازه‌ای لازم نبود؛ تقویم به‌روز است.");
+      window.alert(n ? t("schedAdmin.generated", { count: n }) : t("schedAdmin.upToDate"));
     }
   }
 
   return (
-    <DashShell title="برنامهٔ هفتگی">
+    <DashShell title={t("schedAdmin.title")}>
       <PageHead
-        title="برنامهٔ هفتگی"
-        sub="زمان‌بندی هفتگی هر کلاس و ساخت جلسه‌های تقویم"
+        title={t("schedAdmin.title")}
+        sub={t("schedAdmin.sub")}
         actions={
           <label className="inpw" style={{ minWidth: 240 }}>
-            <span className="sr">کلاس</span>
+            <span className="sr">{t("schedAdmin.class")}</span>
             <select className="inp" value={classId} onChange={(e) => setClassId(e.target.value)}>
               {classList.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -130,39 +131,47 @@ export default function SchedulesPage() {
       ) : schedules.error ? (
         <ErrorNote onRetry={() => void schedules.refetch()} />
       ) : !cls ? (
-        <Empty icon="grid" title="کلاسی برای زمان‌بندی نیست" />
+        <Empty icon="grid" title={t("schedAdmin.noClass")} />
       ) : (
         <>
           {conflicts.map(({ a, b }) => (
             <div key={`${a.id}-${b.id}`} className="note bad">
               <Icon name="alert" />
               <span className="sm">
-                <b>تداخل:</b> {cls.teacherName} {WEEKDAYS_FA[satIdx(a.dayOfWeek)]} {faT(hm(a.startTime))} تا {faT(hm(a.endTime))} در {cls.title} و «{classOf.get(b.classId)?.title}» هم‌زمان کلاس دارد.
+                <b>{t("schedAdmin.conflict")}</b>{" "}
+                {t("schedAdmin.conflictText", {
+                  teacher: cls.teacherName ?? "",
+                  day: weekdays[satIdx(a.dayOfWeek)],
+                  from: digits(hm(a.startTime)),
+                  to: digits(hm(a.endTime)),
+                  class: cls.title,
+                  other: classOf.get(b.classId)?.title ?? "",
+                })}
               </span>
             </div>
           ))}
           <div className="split t-stack" style={{ ["--aside" as string]: "360px" }}>
             <section className="card col gap-m">
-              <b className="h3">جلسات هفتگی {cls.title}</b>
+              <b className="h3">{t("schedAdmin.weeklyOf", { class: cls.title })}</b>
               <DataTable
                 rows={mine}
                 rowKey={(s) => s.id}
-                empty={<p className="sm mut">هنوز زمانی ثبت نشده است.</p>}
+                empty={<p className="sm mut">{t("schedAdmin.noSlots")}</p>}
                 columns={[
-                  { header: "روز", cell: (s) => <b>{WEEKDAYS_FA[satIdx(s.dayOfWeek)]}</b> },
-                  { header: "شروع", cell: (s) => <span className="num">{faT(hm(s.startTime))}</span> },
-                  { header: "پایان", cell: (s) => <span className="num">{faT(hm(s.endTime))}</span> },
-                  { header: "مکان", cell: (s) => s.roomOrOnlineNote || "آنلاین" },
+                  { header: t("schedAdmin.day"), cell: (s) => <b>{weekdays[satIdx(s.dayOfWeek)]}</b> },
+                  { header: t("schedAdmin.start"), cell: (s) => <span className="num">{digits(hm(s.startTime))}</span> },
+                  { header: t("schedAdmin.end"), cell: (s) => <span className="num">{digits(hm(s.endTime))}</span> },
+                  { header: t("schedAdmin.place"), cell: (s) => s.roomOrOnlineNote || t("schedAdmin.online") },
                   {
                     header: "",
                     end: true,
                     cell: (s) => (
                       <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
-                        {conflictIds.has(s.id) ? <Pill tone="bad">تداخل</Pill> : null}
-                        <button type="button" className="btn ghost xs ic" aria-label="ویرایش" onClick={() => setEditing({ id: s.id, day: String(jsDay(s.dayOfWeek)), start: hm(s.startTime), end: hm(s.endTime), note: s.roomOrOnlineNote ?? "" })}>
+                        {conflictIds.has(s.id) ? <Pill tone="bad">{t("schedAdmin.conflictPill")}</Pill> : null}
+                        <button type="button" className="btn ghost xs ic" aria-label={t("schedAdmin.edit")} onClick={() => setEditing({ id: s.id, day: String(jsDay(s.dayOfWeek)), start: hm(s.startTime), end: hm(s.endTime), note: s.roomOrOnlineNote ?? "" })}>
                           <Icon name="edit" size="s" />
                         </button>
-                        <button type="button" className="btn ghost xs ic" aria-label="حذف" onClick={() => void remove(s)}>
+                        <button type="button" className="btn ghost xs ic" aria-label={t("schedAdmin.delete")} onClick={() => void remove(s)}>
                           <Icon name="trash" size="s" />
                         </button>
                       </span>
@@ -172,7 +181,7 @@ export default function SchedulesPage() {
               />
               <form className="row wrap-r gap-s" style={{ alignItems: "flex-end" }} onSubmit={(e) => void add(e)}>
                 <div style={{ flex: "1 1 120px" }}>
-                  <Field label="روز">
+                  <Field label={t("schedAdmin.day")}>
                     <select className="inp" value={slot.day} onChange={(e) => setSlot({ ...slot, day: e.target.value })}>
                       {DAY_OPTIONS.map((d) => (
                         <option key={d.value} value={d.value}>
@@ -183,47 +192,47 @@ export default function SchedulesPage() {
                   </Field>
                 </div>
                 <div style={{ flex: "1 1 100px" }}>
-                  <Field label="شروع">
+                  <Field label={t("schedAdmin.start")}>
                     <TimeField value={slot.start} onChange={(v) => setSlot({ ...slot, start: v })} required />
                   </Field>
                 </div>
                 <div style={{ flex: "1 1 100px" }}>
-                  <Field label="پایان">
+                  <Field label={t("schedAdmin.end")}>
                     <TimeField value={slot.end} onChange={(v) => setSlot({ ...slot, end: v })} required />
                   </Field>
                 </div>
                 <button type="submit" className="btn soft" style={{ height: 46 }} disabled={busy || slot.end <= slot.start}>
                   <Icon name="plus" size="s" />
-                  افزودن
+                  {t("schedAdmin.add")}
                 </button>
               </form>
             </section>
             <section className="card col gap-m">
-              <b className="h3">ساخت جلسات</b>
-              <span className="sm mut">از روی برنامهٔ هفتگی، جلسه‌های واقعی در تقویم ساخته می‌شود.</span>
+              <b className="h3">{t("schedAdmin.generateH")}</b>
+              <span className="sm mut">{t("schedAdmin.generateS")}</span>
               <div className="row gap-s">
-                <button type="button" className="btn sec ic" onClick={() => setWeeks((w) => Math.max(1, w - 1))} aria-label="کمتر">
+                <button type="button" className="btn sec ic" onClick={() => setWeeks((w) => Math.max(1, w - 1))} aria-label={t("schedAdmin.fewer")}>
                   <Icon name="chevR" size="s" />
                 </button>
                 <b className="h2 num grow" style={{ textAlign: "center" }}>
-                  {fa(weeks)} هفته
+                  {t("schedAdmin.weeks", { count: weeks })}
                 </b>
-                <button type="button" className="btn sec ic" onClick={() => setWeeks((w) => Math.min(12, w + 1))} aria-label="بیشتر">
+                <button type="button" className="btn sec ic" onClick={() => setWeeks((w) => Math.min(12, w + 1))} aria-label={t("schedAdmin.more")}>
                   <Icon name="chevL" size="s" />
                 </button>
               </div>
               <div className="well sm">
-                {mine.length ? `حداکثر ${fa(mine.length * weeks)} جلسه برای ${fa(weeks)} هفتهٔ آینده ساخته می‌شود. جلسه‌های موجود تکرار نمی‌شوند.` : "اول یک زمان هفتگی اضافه کنید."}
+                {mine.length ? t("schedAdmin.willCreate", { count: mine.length * weeks, weeks }) : t("schedAdmin.addFirst")}
               </div>
               <button type="button" className="btn pri block" disabled={busy || !mine.length} onClick={() => void generate()}>
-                ساخت جلسه‌ها
+                {t("schedAdmin.generate")}
               </button>
             </section>
           </div>
           {teacherWeek.length ? (
             <section className="col gap-s d-only">
-              <b className="h3">هفتهٔ {cls.teacherName}</b>
-              <WeekGrid days={WEEKDAYS_FA.map(() => "")} events={teacherWeek} label={`برنامهٔ هفتگی ${cls.teacherName}`} />
+              <b className="h3">{t("schedAdmin.weekOf", { teacher: cls.teacherName ?? "" })}</b>
+              <WeekGrid days={weekdays.map(() => "")} events={teacherWeek} label={t("schedAdmin.weekGridOf", { teacher: cls.teacherName ?? "" })} />
             </section>
           ) : null}
         </>
@@ -232,21 +241,21 @@ export default function SchedulesPage() {
       <Modal
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title="ویرایش زمان هفتگی"
+        title={t("schedAdmin.editTitle")}
         footer={
           <>
             <button type="button" className="btn ghost" onClick={() => setEditing(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="submit" form="slot-form" className="btn pri" disabled={busy}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
       >
         {editing ? (
           <form id="slot-form" className="fgrid" onSubmit={(e) => void saveEdit(e)}>
-            <Field label="روز">
+            <Field label={t("schedAdmin.day")}>
               <select className="inp" value={editing.day} onChange={(e) => setEditing({ ...editing, day: e.target.value })}>
                 {DAY_OPTIONS.map((d) => (
                   <option key={d.value} value={d.value}>
@@ -255,13 +264,13 @@ export default function SchedulesPage() {
                 ))}
               </select>
             </Field>
-            <Field label="مکان" optional>
+            <Field label={t("schedAdmin.place")} optional>
               <input className="inp" value={editing.note} onChange={(e) => setEditing({ ...editing, note: e.target.value })} maxLength={120} />
             </Field>
-            <Field label="شروع">
+            <Field label={t("schedAdmin.start")}>
               <TimeField value={editing.start} onChange={(v) => setEditing({ ...editing, start: v })} required />
             </Field>
-            <Field label="پایان" error={editing.end <= editing.start ? "پایان باید بعد از شروع باشد" : undefined}>
+            <Field label={t("schedAdmin.end")} error={editing.end <= editing.start ? t("schedAdmin.endAfterStart") : undefined}>
               <TimeField value={editing.end} onChange={(v) => setEditing({ ...editing, end: v })} required />
             </Field>
           </form>

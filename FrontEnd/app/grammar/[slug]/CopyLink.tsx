@@ -3,8 +3,10 @@
 import { useState } from "react";
 
 import { Icon } from "@components/ui/kit";
+import { useI18n } from "@lib/i18n/useI18n";
 
 export default function CopyLink() {
+  const { t } = useI18n();
   const [done, setDone] = useState(false);
   return (
     <button
@@ -21,7 +23,7 @@ export default function CopyLink() {
       }}
     >
       <Icon name={done ? "check" : "copy"} size="s" />
-      {done ? "کپی شد" : "کپی پیوند"}
+      {done ? t("lessonPage.copied") : t("lessonPage.copyLink")}
     </button>
   );
 }

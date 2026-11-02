@@ -7,7 +7,9 @@ import DataTable from "@components/ui/DataTable";
 import { Av, ENROLL_TONE, Empty, ErrorNote, Field, INVOICE_TONE, Icon, LoadingCards, PageHead, Pill, SearchBox, cx, type Tone } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
 import { DateField } from "@components/ui/DateTime";
-import { ROLE_FA, dateFa, fa, faT, fullDateFa, grp, relDayFa, timeFa, toLatinDigits } from "@lib/fa";
+import { toLatinDigits } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useApi } from "@lib/useApi";
 import { hasDirectorAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
@@ -32,61 +34,33 @@ const EMPTY: Filters = { q: "", actor: "", action: "", entityType: "", entityId:
 const PAGE = 100;
 const MAX_TAKE = 500;
 
-/** Actions written by the backend (Domain AuditActions). */
-const ACTION_FA: Record<string, [string, Tone]> = {
-  PaymentRecorded: ["پرداخت", "ok"],
-  EnrollmentCreated: ["ثبت‌نام", "navy"],
-  RoleChanged: ["تغییر نقش", "warn"],
-  GradeChanged: ["تغییر نمره", ""],
-  SessionKick: ["اخراج از جلسه", "bad"],
-  CertificateIssue: ["صدور گواهی", "teal"],
+/** Actions written by the backend (Domain AuditActions); labels: audit.action.*. */
+const ACTION_TONE: Record<string, Tone> = {
+  PaymentRecorded: "ok",
+  EnrollmentCreated: "navy",
+  RoleChanged: "warn",
+  GradeChanged: "",
+  SessionKick: "bad",
+  CertificateIssue: "teal",
 };
-/** Entity types written by the backend (Domain AuditEntityTypes). */
-const ENTITY_FA: Record<string, string> = {
-  Invoice: "فاکتور",
-  ClassEnrollment: "ثبت‌نام",
-  User: "کاربر",
-  AssignmentSubmission: "پاسخ تکلیف",
-  LiveSession: "جلسهٔ زنده",
-  Certificate: "گواهی",
-};
-const KEY_FA: Record<string, string> = {
-  status: "وضعیت",
-  remainingAmount: "مانده",
-  amount: "مبلغ",
-  method: "روش پرداخت",
-  referenceCode: "کد پیگیری",
-  classId: "کلاس",
-  studentUserId: "زبان‌آموز",
-  role: "نقش",
-  score: "نمره",
-  feedback: "بازخورد",
-  assignmentId: "تکلیف",
-  targetUserId: "کاربر",
-  isKicked: "اخراج‌شده",
-  enrollmentId: "ثبت‌نام",
-  type: "نوع",
-  serialNumber: "شمارهٔ گواهی",
-  attendancePercent: "درصد حضور",
-  requiredAttendancePercent: "حداقل حضور لازم",
-  finalPercent: "نمرهٔ نهایی",
-  requiredFinalPercent: "حداقل نمرهٔ لازم",
-};
-const VALUE_FA: Record<string, string> = {
+/** Entity types written by the backend (Domain AuditEntityTypes); labels: audit.entity.*. */
+const ENTITY_TYPES = ["Invoice", "ClassEnrollment", "User", "AssignmentSubmission", "LiveSession", "Certificate"];
+/** JSON field names with a label (audit.key.*). */
+const KEYS = new Set([
+  "status", "remainingAmount", "amount", "method", "referenceCode", "classId", "studentUserId", "role", "score", "feedback",
+  "assignmentId", "targetUserId", "isKicked", "enrollmentId", "type", "serialNumber", "attendancePercent",
+  "requiredAttendancePercent", "finalPercent", "requiredFinalPercent",
+]);
+/** Enum values with a label: invoice/enrollment statuses, roles, then audit.value.*. */
+const VALUE_KEYS: Record<string, MessageKey> = {
   ...Object.fromEntries(Object.entries(INVOICE_TONE).map(([k, [l]]) => [k, l])),
   ...Object.fromEntries(Object.entries(ENROLL_TONE).map(([k, [l]]) => [k, l])),
-  ...ROLE_FA,
-  Submitted: "ارسال‌شده",
-  Returned: "تصحیح‌شده",
-  Resubmitted: "ارسال دوباره",
-  Cash: "نقد",
-  Card: "کارت",
-  Transfer: "واریز",
-  OnlineGateway: "درگاه آنلاین",
-  Attendance: "حضور",
-  Completion: "پایان دوره",
-  Achievement: "موفقیت",
+  ...Object.fromEntries(["Student", "Teacher", "Staff", "Director", "Developer"].map((r) => [r, `models.role.${r}` as MessageKey])),
+  ...Object.fromEntries(
+    ["Submitted", "Returned", "Resubmitted", "Cash", "Card", "Transfer", "OnlineGateway", "Attendance", "Completion", "Achievement"].map((v) => [v, `audit.value.${v}` as MessageKey])
+  ),
 };
+type L = ReturnType<typeof useI18n>;
 const MONEY_KEYS = new Set(["amount", "remainingAmount"]);
 
 function parseObj(json: string | null): Obj | null {
@@ -106,53 +80,57 @@ function prettyJson(json: string | null): string {
     return json;
   }
 }
-function valFa(key: string, v: unknown): string {
+function valFa(L: L, key: string, v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "boolean") return v ? "بله" : "خیر";
+  if (typeof v === "boolean") return v ? L.t("common.yes") : L.t("common.no");
   if (typeof v === "number") {
-    if (MONEY_KEYS.has(key)) return grp(v);
-    if (/Percent$/.test(key)) return `${fa(Math.round(v * 10) / 10)}٪`;
-    if (/Id$/.test(key)) return `#${fa(v)}`;
-    return fa(v);
+    if (MONEY_KEYS.has(key)) return L.grp(v);
+    if (/Percent$/.test(key)) return L.pct(Math.round(v * 10) / 10);
+    if (/Id$/.test(key)) return `#${L.num(v)}`;
+    return L.num(v);
   }
-  if (typeof v === "string") return VALUE_FA[v] ?? v;
+  if (typeof v === "string") return VALUE_KEYS[v] ? L.t(VALUE_KEYS[v]) : v;
   return JSON.stringify(v);
 }
-const labelOf = (key: string) => KEY_FA[key] ?? key;
+const labelOf = (L: L, key: string) => (KEYS.has(key) ? L.t(`audit.key.${key}` as MessageKey) : key);
+const actionLabel = (L: L, action: string) => (action in ACTION_TONE ? L.t(`audit.action.${action}` as MessageKey) : action);
+const entityLabel = (L: L, type: string) => (ENTITY_TYPES.includes(type) ? L.t(`audit.entity.${type}` as MessageKey) : null);
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 
 /** One readable line per event: what happened, with before ← after. */
-function sentence(r: AuditRow, b: Obj | null, a: Obj | null): string {
-  const v = (k: string, o: Obj | null) => valFa(k, o?.[k]);
+function sentence(L: L, r: AuditRow, b: Obj | null, a: Obj | null): string {
+  const { t } = L;
+  const v = (k: string, o: Obj | null) => valFa(L, k, o?.[k]);
+  const arrow = t("audit.arrow");
   switch (r.action) {
     case "PaymentRecorded":
-      return `پرداخت ${v("amount", a)}${a?.method ? ` (${v("method", a)})` : ""} · ${v("status", b)} ← ${v("status", a)}`;
+      return t("audit.sPayment", { amount: v("amount", a), method: a?.method ? ` (${v("method", a)})` : "", from: v("status", b), to: v("status", a), arrow });
     case "EnrollmentCreated":
-      return `زبان‌آموز ${v("studentUserId", a)} در کلاس ${v("classId", a)} · ${v("status", a)}`;
+      return t("audit.sEnrollment", { student: v("studentUserId", a), class: v("classId", a), status: v("status", a) });
     case "RoleChanged":
-      return `نقش: ${v("role", b)} ← ${v("role", a)}`;
+      return t("audit.sRole", { from: v("role", b), to: v("role", a), arrow });
     case "GradeChanged":
-      return `نمره: ${v("score", b)} ← ${v("score", a)}`;
+      return t("audit.sGrade", { from: v("score", b), to: v("score", a), arrow });
     case "SessionKick":
-      return `کاربر ${v("targetUserId", a ?? b)} از جلسه اخراج شد`;
+      return t("audit.sKick", { user: v("targetUserId", a ?? b) });
     case "CertificateIssue":
-      return `گواهی ${v("type", a)}${a?.serialNumber ? ` · ${String(a.serialNumber)}` : ""}`;
+      return t("audit.sCertificate", { type: v("type", a), serial: a?.serialNumber ? ` · ${String(a.serialNumber)}` : "" });
   }
   const keys = [...new Set([...Object.keys(b ?? {}), ...Object.keys(a ?? {})])];
   const parts = b
-    ? keys.filter((k) => !same(b[k], a?.[k])).map((k) => `${labelOf(k)}: ${v(k, b)} ← ${v(k, a)}`)
-    : keys.map((k) => `${labelOf(k)}: ${v(k, a)}`);
+    ? keys.filter((k) => !same(b[k], a?.[k])).map((k) => `${labelOf(L, k)}: ${v(k, b)} ${arrow} ${v(k, a)}`)
+    : keys.map((k) => `${labelOf(L, k)}: ${v(k, a)}`);
   return parts.slice(0, 2).join(" · ") || "—";
 }
-function whenFa(at: string) {
-  const d = relDayFa(at);
-  return d === "امروز" || d === "دیروز" ? d : dateFa(at);
+function whenFa(L: L, at: string) {
+  const d = L.relDay(at);
+  return d === L.t("fmt.today") || d === L.t("fmt.yesterday") ? d : L.fmtDate(at);
 }
-function timeSecFa(at: string) {
+function timeSecFa(L: L, at: string) {
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return "—";
-  return faT([d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":"));
+  return L.digits([d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":"));
 }
 /**
  * AuditLog.At is written as DateTime.UtcNow but stored in a "timestamp without time zone" column,
@@ -172,6 +150,8 @@ function dayIso(day: string, end: boolean) {
 
 /** Director audit trail: who changed what, when (enrollment, payment, role, grade, kick, certificate). */
 export default function DashboardAuditPage() {
+  const L = useI18n();
+  const { t, num, fmtDate, fmtFullDate, fmtTime, locale } = L;
   const role = useAppSelector((s) => s.auth.role);
   const canView = hasDirectorAccess(role);
   const [filters, setFilters] = useState<Filters>(EMPTY);
@@ -190,11 +170,11 @@ export default function DashboardAuditPage() {
     const q = qInput.trim();
     const entityId = toLatinDigits(idInput).replace(/[^\d]/g, "");
     if (q === filters.q && entityId === filters.entityId) return;
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       setFilters((f) => ({ ...f, q, entityId }));
       setTake(PAGE);
     }, 400);
-    return () => window.clearTimeout(t);
+    return () => window.clearTimeout(timer);
   }, [qInput, idInput, filters.q, filters.entityId]);
 
   const url = useMemo(() => {
@@ -217,9 +197,9 @@ export default function DashboardAuditPage() {
   const actorOptions = useMemo(() => {
     const m = new Map<number, string>();
     for (const u of users.data ?? []) if (u.role !== "Student") m.set(u.id, u.fullName);
-    for (const r of rows) if (r.actorUserId != null && !m.has(r.actorUserId)) m.set(r.actorUserId, r.actorName ?? `#${fa(r.actorUserId)}`);
-    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], "fa"));
-  }, [users.data, rows]);
+    for (const r of rows) if (r.actorUserId != null && !m.has(r.actorUserId)) m.set(r.actorUserId, r.actorName ?? `#${num(r.actorUserId)}`);
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], locale));
+  }, [users.data, rows, num, locale]);
 
   const extraCount = [filters.entityType, filters.entityId, filters.from, filters.to].filter(Boolean).length;
   const anyFilter = Object.values(filters).some(Boolean) || Boolean(qInput.trim() || idInput.trim());
@@ -252,12 +232,11 @@ export default function DashboardAuditPage() {
   }
 
   const actionPill = (action: string) => {
-    const [label, tone] = ACTION_FA[action] ?? [action, "" as Tone];
-    return <Pill tone={tone}>{label}</Pill>;
+    return <Pill tone={ACTION_TONE[action] ?? ""}>{actionLabel(L, action)}</Pill>;
   };
   const entityCell = (r: AuditRow): ReactNode => (
     <span className="sm">
-      {ENTITY_FA[r.entityType] ?? <span className="lat">{r.entityType}</span>} <span className="num ltr" style={{ display: "inline-block" }}>#{fa(r.entityId)}</span>
+      {entityLabel(L, r.entityType) ?? <span className="lat">{r.entityType}</span>} <span className="num ltr" style={{ display: "inline-block" }}>#{num(r.entityId)}</span>
     </span>
   );
 
@@ -271,10 +250,10 @@ export default function DashboardAuditPage() {
     : null;
 
   return (
-    <DashShell title="حسابرسی">
+    <DashShell title={t("audit.title")}>
       <PageHead
-        title="حسابرسی"
-        sub="رویدادهای حساس: ثبت‌نام، پرداخت، تغییر نقش، نمره، اخراج از جلسه و صدور گواهی"
+        title={t("audit.title")}
+        sub={t("audit.sub")}
         actions={
           canView ? (
             <>
@@ -282,7 +261,7 @@ export default function DashboardAuditPage() {
                 <Icon name="download" size="s" />
                 CSV
               </button>
-              <button type="button" className="btn ghost ic" aria-label="تازه‌سازی" disabled={isFetching} onClick={() => void refetch()}>
+              <button type="button" className="btn ghost ic" aria-label={t("audit.refresh")} disabled={isFetching} onClick={() => void refetch()}>
                 <Icon name="rotate" size="s" />
               </button>
             </>
@@ -290,15 +269,15 @@ export default function DashboardAuditPage() {
         }
       />
       {!canView ? (
-        <Empty icon="lock" title="این بخش فقط برای مدیر است" />
+        <Empty icon="lock" title={t("audit.directorOnly")} />
       ) : (
         <>
           <div className="toolbar">
-            <SearchBox value={qInput} onChange={setQInput} placeholder="جستجو در رویدادها" className="search" />
+            <SearchBox value={qInput} onChange={setQInput} placeholder={t("audit.search")} className="search" />
             <label style={{ display: "block", flex: "1 1 140px", maxWidth: 220, minWidth: 0 }}>
-              <span className="sr">کاربر</span>
+              <span className="sr">{t("audit.user")}</span>
               <select className="inp" value={filters.actor} onChange={(e) => patch({ actor: e.target.value })}>
-                <option value="">همهٔ کاربران</option>
+                <option value="">{t("audit.allUsers")}</option>
                 {actorOptions.map(([id, name]) => (
                   <option key={id} value={id}>
                     {name}
@@ -307,47 +286,47 @@ export default function DashboardAuditPage() {
               </select>
             </label>
             <label style={{ display: "block", flex: "1 1 140px", maxWidth: 200, minWidth: 0 }}>
-              <span className="sr">عملیات</span>
+              <span className="sr">{t("audit.operation")}</span>
               <select className="inp" value={filters.action} onChange={(e) => patch({ action: e.target.value })}>
-                <option value="">همهٔ عملیات</option>
-                {Object.entries(ACTION_FA).map(([k, [label]]) => (
+                <option value="">{t("audit.allOperations")}</option>
+                {Object.keys(ACTION_TONE).map((k) => (
                   <option key={k} value={k}>
-                    {label}
+                    {actionLabel(L, k)}
                   </option>
                 ))}
               </select>
             </label>
             <button type="button" className={cx("btn", more || extraCount ? "soft" : "ghost")} aria-expanded={more} aria-controls="audit-more" onClick={() => setMore((m) => !m)}>
               <Icon name="filter" size="s" />
-              فیلتر بیشتر{extraCount ? ` (${fa(extraCount)})` : ""}
+              {extraCount ? t("audit.moreFiltersCount", { count: extraCount }) : t("audit.moreFilters")}
             </button>
             {anyFilter ? (
               <button type="button" className="btn ghost sm" onClick={clearAll}>
                 <Icon name="x" size="s" />
-                پاک کردن فیلترها
+                {t("audit.clearFilters")}
               </button>
             ) : null}
           </div>
 
           {more ? (
             <div id="audit-more" className="card s g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1, gap: 16 }}>
-              <Field label="نوع موجودیت">
+              <Field label={t("audit.entityType")}>
                 <select className="inp" value={filters.entityType} onChange={(e) => patch({ entityType: e.target.value })}>
-                  <option value="">همه</option>
-                  {Object.entries(ENTITY_FA).map(([k, label]) => (
+                  <option value="">{t("audit.all")}</option>
+                  {ENTITY_TYPES.map((k) => (
                     <option key={k} value={k}>
-                      {label}
+                      {entityLabel(L, k)}
                     </option>
                   ))}
                 </select>
               </Field>
-              <Field label="شناسهٔ موجودیت" optional>
+              <Field label={t("audit.entityId")} optional>
                 <input className="inp ltr num" inputMode="numeric" value={idInput} onChange={(e) => setIdInput(e.target.value)} placeholder="123" maxLength={10} />
               </Field>
-              <Field label="از تاریخ" hint={filters.from ? dateFa(filters.from) : undefined}>
+              <Field label={t("audit.from")} hint={filters.from ? fmtDate(filters.from) : undefined}>
                 <DateField value={filters.from} onChange={(v) => patch({ from: v })} />
               </Field>
-              <Field label="تا تاریخ" hint={filters.to ? dateFa(filters.to) : undefined}>
+              <Field label={t("audit.to")} hint={filters.to ? fmtDate(filters.to) : undefined}>
                 <DateField value={filters.to} onChange={(v) => patch({ to: v })} />
               </Field>
             </div>
@@ -362,39 +341,39 @@ export default function DashboardAuditPage() {
               <DataTable
                 rows={rows}
                 rowKey={(r) => r.id}
-                caption="رویدادهای حسابرسی"
-                empty={<Empty icon="hist" title="رویدادی پیدا نشد" text={anyFilter ? "فیلترها را تغییر دهید یا پاک کنید." : "هنوز رویداد حساسی ثبت نشده است."} />}
+                caption={t("audit.caption")}
+                empty={<Empty icon="hist" title={t("audit.emptyT")} text={anyFilter ? t("audit.emptyFiltered") : t("audit.emptyNone")} />}
                 columns={[
                   {
-                    header: "زمان",
+                    header: t("audit.colTime"),
                     cell: (r) => (
-                      <span className="sm num" style={{ whiteSpace: "nowrap" }} title={`${fullDateFa(r.at)} ${timeSecFa(r.at)}`}>
-                        {whenFa(r.at)} · {timeFa(r.at)}
+                      <span className="sm num" style={{ whiteSpace: "nowrap" }} title={`${fmtFullDate(r.at)} ${timeSecFa(L, r.at)}`}>
+                        {whenFa(L, r.at)} · {fmtTime(r.at)}
                       </span>
                     ),
                   },
                   {
-                    header: "کاربر",
+                    header: t("audit.colUser"),
                     cell: (r) =>
                       r.actorName || r.actorUserId != null ? (
                         <span className="row gap-s">
                           <Av name={r.actorName ?? "?"} size="s" />
-                          <span className="sm">{r.actorName ?? `#${fa(r.actorUserId)}`}</span>
+                          <span className="sm">{r.actorName ?? `#${num(r.actorUserId)}`}</span>
                         </span>
                       ) : (
-                        <span className="xs mut">سیستم</span>
+                        <span className="xs mut">{t("audit.system")}</span>
                       ),
                   },
-                  { header: "عملیات", cell: (r) => actionPill(r.action) },
-                  { header: "موجودیت", cell: entityCell },
-                  { header: "جزئیات", cell: (r) => <span className="sm">{sentence(r, parseObj(r.beforeJson), parseObj(r.afterJson))}</span> },
+                  { header: t("audit.colAction"), cell: (r) => actionPill(r.action) },
+                  { header: t("audit.colEntity"), cell: entityCell },
+                  { header: t("audit.colDetails"), cell: (r) => <span className="sm">{sentence(L, r, parseObj(r.beforeJson), parseObj(r.afterJson))}</span> },
                   {
                     header: "",
                     end: true,
                     cell: (r) => (
                       <button type="button" className="btn ghost xs" onClick={() => setOpen(r)}>
                         <Icon name="eye" size="s" />
-                        جزئیات
+                        {t("audit.details")}
                       </button>
                     ),
                   },
@@ -403,12 +382,13 @@ export default function DashboardAuditPage() {
               {rows.length ? (
                 <div className="row between wrap-r gap-s">
                   <span className="xs mut">
-                    {fa(rows.length)} رویداد{rows.length >= take ? " اخیر" : ""}
-                    {rows.length >= MAX_TAKE ? " · حداکثر نمایش؛ برای دیدن رویدادهای قدیمی‌تر بازهٔ تاریخ را محدود کنید." : ""}
+                    {t("audit.count", { count: rows.length })}
+                    {rows.length >= take ? t("audit.recent") : ""}
+                    {rows.length >= MAX_TAKE ? t("audit.max") : ""}
                   </span>
                   {rows.length >= take && take < MAX_TAKE ? (
                     <button type="button" className="btn sec sm" disabled={isFetching} onClick={() => setTake((t) => Math.min(MAX_TAKE, t + PAGE))}>
-                      {isFetching ? "در حال دریافت…" : "نمایش بیشتر"}
+                      {isFetching ? t("audit.fetching") : t("audit.showMore")}
                     </button>
                   ) : null}
                 </div>
@@ -421,58 +401,58 @@ export default function DashboardAuditPage() {
       <Drawer
         open={open !== null}
         onClose={() => setOpen(null)}
-        sub={open ? ACTION_FA[open.action]?.[0] ?? open.action : undefined}
-        title={open ? `${ENTITY_FA[open.entityType] ?? open.entityType} #${fa(open.entityId)}` : ""}
-        label="جزئیات رویداد"
+        sub={open ? actionLabel(L, open.action) : undefined}
+        title={open ? `${entityLabel(L, open.entityType) ?? open.entityType} #${num(open.entityId)}` : ""}
+        label={t("audit.eventDetails")}
       >
         {open && detail ? (
           <div className="col gap-l">
             <dl className="kv">
-              <dt>زمان</dt>
+              <dt>{t("audit.time")}</dt>
               <dd>
-                {fullDateFa(open.at)} · <span className="num">{timeSecFa(open.at)}</span>
+                {fmtFullDate(open.at)} · <span className="num">{timeSecFa(L, open.at)}</span>
               </dd>
-              <dt>کاربر</dt>
+              <dt>{t("audit.user")}</dt>
               <dd>
-                {open.actorName ?? "سیستم"}
-                {open.actorUserId != null ? <span className="xs mut num"> #{fa(open.actorUserId)}</span> : null}
+                {open.actorName ?? t("audit.system")}
+                {open.actorUserId != null ? <span className="xs mut num"> #{num(open.actorUserId)}</span> : null}
               </dd>
-              <dt>عملیات</dt>
+              <dt>{t("audit.operation")}</dt>
               <dd className="row gap-s" style={{ justifyContent: "flex-end" }}>
                 {actionPill(open.action)}
                 <span className="xs mut mono ltr">{open.action}</span>
               </dd>
-              <dt>موجودیت</dt>
+              <dt>{t("audit.colEntity")}</dt>
               <dd>
-                {ENTITY_FA[open.entityType] ?? open.entityType} <span className="xs mut mono ltr">{open.entityType}</span> <span className="num">#{fa(open.entityId)}</span>
+                {entityLabel(L, open.entityType) ?? open.entityType} <span className="xs mut mono ltr">{open.entityType}</span> <span className="num">#{num(open.entityId)}</span>
               </dd>
-              <dt>شناسهٔ رویداد</dt>
-              <dd className="num">#{fa(open.id)}</dd>
+              <dt>{t("audit.eventId")}</dt>
+              <dd className="num">#{num(open.id)}</dd>
             </dl>
 
-            <p className="sm well">{sentence(open, detail.b, detail.a)}</p>
+            <p className="sm well">{sentence(L, open, detail.b, detail.a)}</p>
 
             {detail.keys.length ? (
               <div className="col gap-s">
-                <b className="h4">{detail.b ? "قبل و بعد" : "داده‌های ثبت‌شده"}</b>
+                <b className="h4">{detail.b ? t("audit.beforeAfter") : t("audit.recorded")}</b>
                 <div className="tbl-w">
                   <table className="tbl">
-                    <caption className="sr">مقادیر رویداد</caption>
+                    <caption className="sr">{t("audit.values")}</caption>
                     <thead>
                       <tr>
-                        <th scope="col">فیلد</th>
-                        {detail.b ? <th scope="col">قبل</th> : null}
-                        <th scope="col">{detail.b ? "بعد" : "مقدار"}</th>
+                        <th scope="col">{t("audit.field")}</th>
+                        {detail.b ? <th scope="col">{t("audit.before")}</th> : null}
+                        <th scope="col">{detail.b ? t("audit.after") : t("audit.value2")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {detail.keys.map((k) => {
                         const changed = detail.b ? !same(detail.b[k], detail.a?.[k]) : false;
-                        const bv = valFa(k, detail.b?.[k]);
-                        const av = valFa(k, detail.a?.[k]);
+                        const bv = valFa(L, k, detail.b?.[k]);
+                        const av = valFa(L, k, detail.a?.[k]);
                         return (
                           <tr key={k}>
-                            <td className="sm mut">{labelOf(k)}</td>
+                            <td className="sm mut">{labelOf(L, k)}</td>
                             {detail.b ? (
                               <td className={cx("sm", isLatin(bv) && "ltr")} style={{ wordBreak: "break-word" }}>
                                 {bv}
@@ -493,11 +473,11 @@ export default function DashboardAuditPage() {
             {open.beforeJson || open.afterJson ? (
               <details>
                 <summary className="sm m6" style={{ cursor: "pointer" }}>
-                  دادهٔ خام (JSON)
+                  {t("audit.raw")}
                 </summary>
                 {open.beforeJson ? (
                   <div className="col gap-xs" style={{ marginTop: 10 }}>
-                    <span className="xs mut">قبل</span>
+                    <span className="xs mut">{t("audit.before")}</span>
                     <pre className="mono ltr well xs" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                       {prettyJson(open.beforeJson)}
                     </pre>
@@ -505,7 +485,7 @@ export default function DashboardAuditPage() {
                 ) : null}
                 {open.afterJson ? (
                   <div className="col gap-xs" style={{ marginTop: 10 }}>
-                    <span className="xs mut">بعد</span>
+                    <span className="xs mut">{t("audit.after")}</span>
                     <pre className="mono ltr well xs" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                       {prettyJson(open.afterJson)}
                     </pre>
@@ -513,7 +493,7 @@ export default function DashboardAuditPage() {
                 ) : null}
               </details>
             ) : (
-              <p className="xs mut">این رویداد دادهٔ قبل/بعد ندارد.</p>
+              <p className="xs mut">{t("audit.noData")}</p>
             )}
           </div>
         ) : null}

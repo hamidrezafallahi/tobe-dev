@@ -5,7 +5,7 @@ import { useMemo } from "react";
 
 import { Greet, windowUtc, type MyClass } from "@components/dash/common";
 import { Av, Avs, Bar, Donut, Empty, Icon, LoadingCards, Lvl, Money, Pill } from "@components/ui/kit";
-import { agoFa, dayDateFa, fa, leftFa, pct, relDayFa, timeFa, timeRangeFa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import type { ClassAnnouncementItem, HomeworkInbox, InvoiceItem, OccurrenceItem, StudentProgress, WaitlistEntryItem } from "@models/index";
 import type { SessionLobby, WordBankStats } from "@models/redesign";
@@ -14,6 +14,7 @@ import { useAppSelector } from "@store/index";
 const OPEN_INVOICE = new Set(["Issued", "PartiallyPaid", "Overdue"]);
 
 export default function StudentHome() {
+  const { t, num, pct, ago, fmtDayDate, timeLeft, relDay, fmtTime, fmtTimeRange } = useI18n();
   const user = useAppSelector((s) => s.auth.user);
   const { fromUtc, toUtc } = useMemo(() => windowUtc(0, 8), []);
   const classes = useApi<MyClass[]>("Classes/mine", { id: "mine" });
@@ -49,21 +50,25 @@ export default function StudentHome() {
 
   const todayCount = upcoming.filter((o) => new Date(o.startsAtUtc).toDateString() === new Date().toDateString()).length;
   const line =
-    todayCount || dueToday
-      ? `امروز ${todayCount ? `${fa(todayCount)} کلاس` : "کلاسی ندارید"}${dueToday ? ` و ${fa(dueToday)} تکلیف با مهلت امروز` : ""} دارید.`
-      : openHw.length
-        ? `${fa(openHw.length)} تکلیف باز دارید.`
-        : "برای امروز کار خاصی نمانده است.";
+    todayCount && dueToday
+      ? t("studentHome.todayClassesHw", { count: todayCount, hw: dueToday })
+      : todayCount
+        ? t("studentHome.todayClasses", { count: todayCount })
+        : dueToday
+          ? t("studentHome.todayNoClassHw", { hw: dueToday })
+          : openHw.length
+            ? t("studentHome.openHw", { count: openHw.length })
+            : t("studentHome.nothing");
 
   async function acceptOffer(id: number) {
-    const r = await run(`Waitlist/${id}/accept`, "POST", {}, "ثبت‌نام از صف پذیرفته شد");
+    const r = await run(`Waitlist/${id}/accept`, "POST", {}, t("studentHome.accepted"));
     if (r.ok) {
       void waitlist.refetch();
       void classes.refetch();
     }
   }
   async function declineOffer(id: number) {
-    const r = await run(`Waitlist/${id}/cancel`, "POST", {}, "پیشنهاد رد شد");
+    const r = await run(`Waitlist/${id}/cancel`, "POST", {}, t("studentHome.declined"));
     if (r.ok) void waitlist.refetch();
   }
 
@@ -80,30 +85,30 @@ export default function StudentHome() {
               <div className="row gap-s">
                 {live ? (
                   <Pill tone="live" dot>
-                    کلاس شروع شده
+                    {t("studentHome.started")}
                   </Pill>
                 ) : (
-                  <Pill tone="teal">{next ? `${relDayFa(next.startsAtUtc)} · ${leftFa(next.startsAtUtc)}` : "کلاس بعدی"}</Pill>
+                  <Pill tone="teal">{next ? `${relDay(next.startsAtUtc)} · ${timeLeft(next.startsAtUtc)}` : t("studentHome.nextClass")}</Pill>
                 )}
                 <Lvl level={nextClass?.level} />
               </div>
               {next ? (
                 <span className="sm" style={{ color: "#9DB0C2" }}>
-                  {relDayFa(next.startsAtUtc)} · {timeRangeFa(next.startsAtUtc, next.endsAtUtc)}
+                  {relDay(next.startsAtUtc)} · {fmtTimeRange(next.startsAtUtc, next.endsAtUtc)}
                 </span>
               ) : null}
             </div>
             <div className="col gap-xs">
               <h2 className="h1">
-                {nextClass?.title ?? next?.classTitle ?? "کلاس"}
-                {next?.sequenceNo ? ` · جلسهٔ ${fa(next.sequenceNo)}` : ""}
+                {nextClass?.title ?? next?.classTitle ?? t("studentHome.classFallback")}
+                {next?.sequenceNo ? t("studentHome.session", { count: next.sequenceNo }) : ""}
               </h2>
               <span>
                 {nextClass?.teacherName ?? lobby.data?.teacherName ?? ""}
                 {lobby.data?.agenda.topic ? (
                   <>
                     {" "}
-                    · موضوع امروز: <span className="lat">{lobby.data.agenda.topic}</span>
+                    · {t("studentHome.todayTopic")} <span className="lat">{lobby.data.agenda.topic}</span>
                   </>
                 ) : null}
               </span>
@@ -113,7 +118,7 @@ export default function StudentHome() {
                 {lobby.data.inside.length ? (
                   <span className="row gap-s">
                     <Avs names={lobby.data.inside.map((p) => p.fullName)} />
-                    <span className="sm">{fa(lobby.data.inside.length)} نفر داخل کلاس‌اند</span>
+                    <span className="sm">{t("studentHome.inside", { count: lobby.data.inside.length })}</span>
                   </span>
                 ) : null}
                 {lobby.data.agenda.steps.length ? (
@@ -128,48 +133,48 @@ export default function StudentHome() {
               {live && sessionId ? (
                 <Link className="btn pri lg" href={`/classroom/${sessionId}`}>
                   <Icon name="video" />
-                  ورود به کلاس
+                  {t("studentHome.join")}
                 </Link>
               ) : (
                 <span className="btn onnavy lg" aria-disabled="true" style={{ cursor: "default" }}>
                   <Icon name="clock" />
-                  ورود از زمان شروع کلاس فعال می‌شود
+                  {t("studentHome.joinLater")}
                 </span>
               )}
               {nextClass ? (
                 <Link className="btn onnavy lg" href={`/dashboard/classes/${nextClass.id}/learn`}>
-                  مواد جلسه
+                  {t("studentHome.materials")}
                 </Link>
               ) : null}
             </div>
           </section>
         ) : (
           <section className="card col gap-m">
-            <Empty icon="cal" title="کلاسی در هفتهٔ پیش رو ندارید" text="اگر تازه ثبت‌نام کرده‌اید، برنامهٔ کلاس به‌زودی در تقویم شما می‌آید." action={<Link className="btn sec" href="/courses">دیدن دوره‌ها</Link>} />
+            <Empty icon="cal" title={t("studentHome.noClassT")} text={t("studentHome.noClassS")} action={<Link className="btn sec" href="/courses">{t("studentHome.seeCourses")}</Link>} />
           </section>
         )}
 
         <section className="card col gap-m">
           <div className="row between">
-            <b className="h3">پیشرفت من</b>
+            <b className="h3">{t("studentHome.progress")}</b>
             <span className="xs mut">{main?.classTitle ?? ""}</span>
           </div>
           {main ? (
             <>
               <div className="row gap-l">
-                <Donut value={Math.round(main.finalPercent)} label={fa(Math.round(main.finalPercent))} large />
+                <Donut value={Math.round(main.finalPercent)} label={num(Math.round(main.finalPercent))} large />
                 <div className="col gap-s grow">
                   {(
                     [
-                      ["حضور", main.attendancePercent, main.weights.attendancePercent],
-                      ["تکالیف", main.homeworkPercent, main.weights.homeworkPercent],
-                      ["آزمون‌ها", main.quizPercent, main.weights.quizzesPercent],
+                      [t("studentHome.attendance"), main.attendancePercent, main.weights.attendancePercent],
+                      [t("studentHome.homework"), main.homeworkPercent, main.weights.homeworkPercent],
+                      [t("studentHome.quizzes"), main.quizPercent, main.weights.quizzesPercent],
                     ] as Array<[string, number | null | undefined, number]>
-                  ).map(([t, v, w]) => (
-                    <div key={t} className="col gap-xs">
+                  ).map(([label, v, w]) => (
+                    <div key={label} className="col gap-xs">
                       <div className="row between xs">
                         <span className="m6">
-                          {t} <span className="faint">· وزن {pct(w)}</span>
+                          {label} <span className="faint">{t("studentHome.weight", { value: pct(w) })}</span>
                         </span>
                         <b className="num">{v == null ? "—" : pct(Math.round(v))}</b>
                       </div>
@@ -179,11 +184,18 @@ export default function StudentHome() {
                 </div>
               </div>
               <p className="xs mut">
-                {fa(main.presentOrExcusedCount)} از {fa(main.occurrenceCount)} جلسه حاضر · {fa(main.assignmentsCompleted)} از {fa(main.assignmentCount)} تکلیف · {fa(main.quizzesCompleted)} از {fa(main.quizCount)} آزمون
+                {t("studentHome.summary", {
+                  present: main.presentOrExcusedCount,
+                  sessions: main.occurrenceCount,
+                  hwDone: main.assignmentsCompleted,
+                  hw: main.assignmentCount,
+                  quizDone: main.quizzesCompleted,
+                  quiz: main.quizCount,
+                })}
               </p>
             </>
           ) : (
-            <p className="sm mut">بعد از اولین جلسه و تکلیف، پیشرفت شما اینجا نمایش داده می‌شود.</p>
+            <p className="sm mut">{t("studentHome.progressEmpty")}</p>
           )}
         </section>
       </div>
@@ -192,15 +204,15 @@ export default function StudentHome() {
         <div key={o.id} className="note navy row wrap-r">
           <Icon name="flag" />
           <div className="col grow" style={{ gap: 0, minWidth: 200 }}>
-            <b className="sm">یک جای خالی در «{o.classTitle ?? `کلاس ${fa(o.classId)}`}» برای شما نگه داشته‌ایم</b>
-            <span className="xs">{o.expiresAt ? `تا ${leftFa(o.expiresAt)} فرصت دارید پاسخ دهید.` : "هر چه زودتر پاسخ دهید."}</span>
+            <b className="sm">{t("studentHome.offerT", { name: o.classTitle ?? t("studentHome.classN", { id: o.classId }) })}</b>
+            <span className="xs">{o.expiresAt ? t("studentHome.offerUntil", { left: timeLeft(o.expiresAt) }) : t("studentHome.offerSoon")}</span>
           </div>
           <div className="row gap-s">
             <button type="button" className="btn pri sm" disabled={busy} onClick={() => void acceptOffer(o.id)}>
-              پذیرش ثبت‌نام
+              {t("studentHome.acceptOffer")}
             </button>
             <button type="button" className="btn ghost sm" disabled={busy} onClick={() => void declineOffer(o.id)}>
-              نه، ممنون
+              {t("studentHome.declineOffer")}
             </button>
           </div>
         </div>
@@ -209,9 +221,9 @@ export default function StudentHome() {
       <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
         <section className="card col gap-m">
           <div className="row between">
-            <b className="h3">تکالیف</b>
+            <b className="h3">{t("studentHome.homework")}</b>
             <Link className="lnk sm" href="/dashboard/homework">
-              همه
+              {t("studentHome.all")}
             </Link>
           </div>
           {openHw.length ? (
@@ -225,20 +237,20 @@ export default function StudentHome() {
                   <span className="col grow" style={{ gap: 2, minWidth: 0 }}>
                     <b className="sm">{h.title}</b>
                     <span className="xs mut">
-                      {h.classTitle} · {h.submissionStatus === "Draft" || h.submissionStatus === 0 ? "پیش‌نویس" : "تحویل نشده"}
+                      {h.classTitle} · {h.submissionStatus === "Draft" || h.submissionStatus === 0 ? t("studentHome.draft") : t("studentHome.notSubmitted")}
                     </span>
                   </span>
-                  <Pill tone={soon ? "warn" : "teal"}>{leftFa(h.dueAtUtc)}</Pill>
+                  <Pill tone={soon ? "warn" : "teal"}>{timeLeft(h.dueAtUtc)}</Pill>
                 </Link>
               );
             })
           ) : (
-            <p className="sm mut">تکلیف باز ندارید.</p>
+            <p className="sm mut">{t("studentHome.noHw")}</p>
           )}
         </section>
 
         <section className="card col gap-m">
-          <b className="h3">کلاس‌های من</b>
+          <b className="h3">{t("studentHome.myClasses")}</b>
           {myClasses.length ? (
             myClasses.map((c) => {
               const p = prog.find((x) => x.classId === c.id);
@@ -251,11 +263,11 @@ export default function StudentHome() {
                     <b className="sm grow">{c.title}</b>
                     {c.isLive ? (
                       <Pill tone="live" dot>
-                        زنده
+                        {t("studentHome.live")}
                       </Pill>
                     ) : nx ? (
                       <span className="xs mut">
-                        {relDayFa(nx.startsAtUtc)} {timeFa(nx.startsAtUtc)}
+                        {relDay(nx.startsAtUtc)} {fmtTime(nx.startsAtUtc)}
                       </span>
                     ) : null}
                   </span>
@@ -264,8 +276,8 @@ export default function StudentHome() {
                     <span className="row gap-s xs">
                       <Bar value={p.finalPercent} />
                       <span className="num mut" style={{ whiteSpace: "nowrap" }}>
-                        نمره {pct(Math.round(p.finalPercent))}
-                        {done != null ? ` · حضور ${pct(done)}` : ""}
+                        {t("studentHome.grade", { value: pct(Math.round(p.finalPercent)) })}
+                        {done != null ? t("studentHome.attendanceShort", { value: pct(done) }) : ""}
                       </span>
                     </span>
                   ) : null}
@@ -273,26 +285,26 @@ export default function StudentHome() {
               );
             })
           ) : (
-            <p className="sm mut">هنوز در کلاسی ثبت‌نام نشده‌اید.</p>
+            <p className="sm mut">{t("studentHome.noClasses")}</p>
           )}
         </section>
 
         <section className="card col gap-m">
-          <b className="h3">اعلان‌های کلاس</b>
+          <b className="h3">{t("studentHome.news")}</b>
           {(news.data ?? []).length ? (
             (news.data ?? []).slice(0, 4).map((a) => (
               <div key={a.id} className="row top gap-s">
                 <Av name={a.authorName} size="s" />
                 <span className="col grow" style={{ gap: 2 }}>
                   <span className="xs">
-                    <b>{a.authorName}</b> · <span className="faint">{agoFa(a.publishedAt)}</span>
+                    <b>{a.authorName}</b> · <span className="faint">{ago(a.publishedAt)}</span>
                   </span>
                   <span className="sm">{a.body}</span>
                 </span>
               </div>
             ))
           ) : (
-            <p className="sm mut">اعلان تازه‌ای نیست.</p>
+            <p className="sm mut">{t("studentHome.noNews")}</p>
           )}
         </section>
       </div>
@@ -303,13 +315,13 @@ export default function StudentHome() {
             <Icon name="words" size="l" />
           </span>
           <div className="col grow" style={{ gap: 2 }}>
-            <b className="h3">واژه‌های من</b>
+            <b className="h3">{t("studentHome.myWords")}</b>
             <span className="sm mut">
-              {fa(words.data?.total ?? 0)} واژه · {fa(words.data?.dueCount ?? 0)} کارت برای مرور امروز
+              {t("studentHome.wordsLine", { total: words.data?.total ?? 0, due: words.data?.dueCount ?? 0 })}
             </span>
           </div>
           <Link className="btn sec" href="/dashboard/words">
-            {words.data?.dueCount ? "مرور ۵ دقیقه‌ای" : "دیدن واژه‌ها"}
+            {words.data?.dueCount ? t("studentHome.review5") : t("studentHome.seeWords")}
           </Link>
         </section>
         {unpaid ? (
@@ -318,13 +330,13 @@ export default function StudentHome() {
               <Icon name="receipt" size="l" />
             </span>
             <div className="col grow" style={{ gap: 2 }}>
-              <b className="h3">فاکتور {unpaid.classTitle ?? `شمارهٔ ${fa(unpaid.id)}`}</b>
+              <b className="h3">{t("studentHome.invoiceOf", { name: unpaid.classTitle ?? t("studentHome.invoiceNo", { id: unpaid.id }) })}</b>
               <span className="sm mut num">
-                <Money amount={unpaid.remainingAmount ?? unpaid.netAmount} currency={unpaid.currency} /> · سررسید {dayDateFa(unpaid.dueDate)}
+                <Money amount={unpaid.remainingAmount ?? unpaid.netAmount} currency={unpaid.currency} /> · {t("studentHome.due", { date: fmtDayDate(unpaid.dueDate) })}
               </span>
             </div>
             <Link className="btn pri" href="/dashboard/invoices">
-              پرداخت
+              {t("studentHome.pay")}
             </Link>
           </section>
         ) : (
@@ -333,11 +345,11 @@ export default function StudentHome() {
               <Icon name="receipt" size="l" />
             </span>
             <div className="col grow" style={{ gap: 2 }}>
-              <b className="h3">فاکتورها</b>
-              <span className="sm mut">فاکتور پرداخت‌نشده‌ای ندارید.</span>
+              <b className="h3">{t("studentHome.invoices")}</b>
+              <span className="sm mut">{t("studentHome.noUnpaid")}</span>
             </div>
             <Link className="btn sec" href="/dashboard/invoices">
-              دیدن فاکتورها
+              {t("studentHome.seeInvoices")}
             </Link>
           </section>
         )}

@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 
 import DashShell from "@components/shell/DashShell";
-import { MODE_FA, TeacherCard } from "@components/site/blocks";
+import { MODE_KEY, TeacherCard } from "@components/site/blocks";
 import DataTable from "@components/ui/DataTable";
 import { Av, Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Ph, Pill, SearchBox, Switch, cx } from "@components/ui/kit";
 import { Drawer, useToast } from "@components/ui/overlay";
-import { fa, toLatinDigits } from "@lib/fa";
+import { toLatinDigits } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { CEFR_LEVELS, TEACHING_MODES, type PublicTeacherCard, type TeacherLanguage, type TeacherProfileAdmin, type TeachingMode } from "@models/index";
@@ -28,7 +30,7 @@ type Form = {
   languages: TeacherLanguage[];
   isPublished: boolean;
 };
-type Errors = Partial<Record<"years" | "photo" | "video" | "sort" | "lang", string>>;
+type Errors = Partial<Record<"years" | "photo" | "video" | "sort" | "lang", MessageKey>>;
 type ListFilter = "all" | "published" | "draft" | "none";
 type Edit = { userId: number; form: Form };
 
@@ -67,12 +69,12 @@ function validUrl(raw: string) {
 function errorsOf(f: Form): Errors {
   const e: Errors = {};
   const years = toLatinDigits(f.yearsOfExperience.trim());
-  if (years && (!/^\d+$/.test(years) || Number(years) > 70)) e.years = "عددی بین ۰ تا ۷۰ بنویسید.";
-  if (f.photoUrl.trim() && !validUrl(f.photoUrl)) e.photo = "باید با https:// یا / شروع شود.";
-  if (f.introVideoUrl.trim() && !validUrl(f.introVideoUrl)) e.video = "باید با https:// یا / شروع شود.";
+  if (years && (!/^\d+$/.test(years) || Number(years) > 70)) e.years = "tprof.err.years";
+  if (f.photoUrl.trim() && !validUrl(f.photoUrl)) e.photo = "tprof.err.url";
+  if (f.introVideoUrl.trim() && !validUrl(f.introVideoUrl)) e.video = "tprof.err.url";
   const sort = toLatinDigits(f.sortOrder.trim());
-  if (sort && !/^-?\d+$/.test(sort)) e.sort = "یک عدد صحیح بنویسید.";
-  if (f.languages.some((l) => !l.language.trim() && l.levels.length > 0)) e.lang = "برای ردیف‌هایی که سطح دارند نام زبان را بنویسید.";
+  if (sort && !/^-?\d+$/.test(sort)) e.sort = "tprof.err.sort";
+  if (f.languages.some((l) => !l.language.trim() && l.levels.length > 0)) e.lang = "tprof.err.lang";
   return e;
 }
 
@@ -92,15 +94,16 @@ function previewOf(t: Teacher, f: Form): PublicTeacherCard {
 
 const stateOf = (t: Teacher): Exclude<ListFilter, "all"> => (t.isPublished ? "published" : t.profileId ? "draft" : "none");
 
-function StatePill({ t }: { t: Teacher }) {
-  const s = stateOf(t);
+function StatePill({ t: teacher }: { t: Teacher }) {
+  const { t } = useI18n();
+  const s = stateOf(teacher);
   if (s === "published")
     return (
       <Pill tone="ok" dot>
-        منتشرشده
+        {t("tprof.published")}
       </Pill>
     );
-  return s === "draft" ? <Pill>پیش‌نویس</Pill> : <Pill tone="out">بدون پروفایل</Pill>;
+  return s === "draft" ? <Pill>{t("tprof.draft")}</Pill> : <Pill tone="out">{t("tprof.none")}</Pill>;
 }
 
 function useMedia(query: string) {
@@ -117,6 +120,7 @@ function useMedia(query: string) {
 
 /** One public profile per teacher: list with publish state beside the editor (drawer on narrow screens). */
 export default function TeacherProfilesPage() {
+  const { t } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const toast = useToast();
@@ -131,21 +135,21 @@ export default function TeacherProfilesPage() {
   const [tried, setTried] = useState(false);
 
   const teachers = useMemo(() => data ?? [], [data]);
-  const count = (s: ListFilter) => (s === "all" ? teachers.length : teachers.filter((t) => stateOf(t) === s).length);
+  const count = (s: ListFilter) => (s === "all" ? teachers.length : teachers.filter((tc) => stateOf(tc) === s).length);
   const term = toLatinDigits(q.trim()).toLowerCase();
   const list = teachers
-    .filter((t) => filter === "all" || stateOf(t) === filter)
-    .filter((t) => !term || t.fullName.toLowerCase().includes(term) || t.email.toLowerCase().includes(term) || (t.headline ?? "").toLowerCase().includes(term));
+    .filter((tc) => filter === "all" || stateOf(tc) === filter)
+    .filter((tc) => !term || tc.fullName.toLowerCase().includes(term) || tc.email.toLowerCase().includes(term) || (tc.headline ?? "").toLowerCase().includes(term));
 
   // Desktop shows the first teacher until one is picked; narrow screens open the editor in a drawer.
   const activeId = selId ?? (narrow ? null : teachers[0]?.userId ?? null);
-  const active = teachers.find((t) => t.userId === activeId) ?? null;
+  const active = teachers.find((tc) => tc.userId === activeId) ?? null;
   const baseline = useMemo(() => (active ? toForm(active) : null), [active]);
   const form = active ? (edit?.userId === active.userId ? edit.form : baseline) : null;
   const dirty = Boolean(form && baseline && JSON.stringify(form) !== JSON.stringify(baseline));
   const errors = form ? errorsOf(form) : {};
   const shownErrors: Errors = tried ? errors : {};
-  const suggestions = useMemo(() => [...new Set([...LANG_SUGGEST, ...teachers.flatMap((t) => t.languages.map((l) => l.language))])], [teachers]);
+  const suggestions = useMemo(() => [...new Set([...LANG_SUGGEST, ...teachers.flatMap((tc) => tc.languages.map((l) => l.language))])], [teachers]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -158,17 +162,17 @@ export default function TeacherProfilesPage() {
     if (active) setEdit({ userId: active.userId, form: next });
   }
   function confirmDiscard() {
-    return !dirty || window.confirm("تغییرات ذخیره‌نشدهٔ این استاد از بین می‌رود. ادامه می‌دهید؟");
+    return !dirty || window.confirm(t("tprof.discard"));
   }
-  function pick(t: Teacher) {
-    if (t.userId === activeId) {
+  function pick(tc: Teacher) {
+    if (tc.userId === activeId) {
       if (narrow) setDrawer(true);
       return;
     }
     if (!confirmDiscard()) return;
     setEdit(null);
     setTried(false);
-    setSelId(t.userId);
+    setSelId(tc.userId);
     if (narrow) setDrawer(true);
   }
   function closeDrawer() {
@@ -183,7 +187,7 @@ export default function TeacherProfilesPage() {
     if (!active || !form) return;
     setTried(true);
     if (Object.keys(errors).length) {
-      toast("خطاهای فرم را برطرف کنید.", true);
+      toast(t("tprof.fixErrors"), true);
       return;
     }
     const years = toLatinDigits(form.yearsOfExperience.trim());
@@ -202,7 +206,7 @@ export default function TeacherProfilesPage() {
         sortOrder: Number(toLatinDigits(form.sortOrder.trim())) || 0,
         introVideoUrl: form.introVideoUrl.trim() || null,
       },
-      form.isPublished ? "پروفایل ذخیره شد و در سایت دیده می‌شود" : "پروفایل ذخیره شد"
+      form.isPublished ? t("tprof.savedPublic") : t("tprof.saved")
     );
     if (!r.ok) return;
     setTried(false);
@@ -214,21 +218,21 @@ export default function TeacherProfilesPage() {
   const actions = active ? (
     <>
       <button type="submit" form={FORM_ID} className={cx("btn pri", narrow && "grow")} disabled={busy}>
-        {busy ? "در حال ذخیره…" : "ذخیره"}
+        {busy ? t("common.saving") : t("common.save")}
       </button>
       {dirty ? (
         <button type="button" className={cx("btn ghost", narrow && "grow")} onClick={() => setEdit(null)}>
           <Icon name="undo" size="s" />
-          بازگردانی
+          {t("tprof.revert")}
         </button>
       ) : null}
       {!narrow && active.profileId && active.isPublished ? (
         <Link className="btn ghost" href={`/teachers/${active.profileId}`} target="_blank" rel="noopener noreferrer">
           <Icon name="ext" size="s" />
-          مشاهده در سایت
+          {t("tprof.viewOnSite")}
         </Link>
       ) : null}
-      {!narrow && dirty ? <span className="xs ms-auto" style={{ color: "var(--warn)" }}>تغییرات ذخیره نشده</span> : null}
+      {!narrow && dirty ? <span className="xs ms-auto" style={{ color: "var(--warn)" }}>{t("tprof.unsaved")}</span> : null}
     </>
   ) : null;
 
@@ -236,8 +240,8 @@ export default function TeacherProfilesPage() {
     active && form ? (
       <div className="col gap-s">
         <div className="row between wrap-r gap-s">
-          <span className="lbl">پیش‌نمایش کارت</span>
-          {!form.isPublished ? <span className="xs faint">فعلاً در سایت دیده نمی‌شود</span> : null}
+          <span className="lbl">{t("tprof.cardPreview")}</span>
+          {!form.isPublished ? <span className="xs faint">{t("tprof.notOnSite")}</span> : null}
         </div>
         <div inert style={{ maxWidth: 320 }}>
           <TeacherCard t={previewOf(active, form)} />
@@ -246,47 +250,47 @@ export default function TeacherProfilesPage() {
     ) : null;
 
   const listCard = (
-    <aside className="card s col gap-s" aria-label="فهرست اساتید">
-      <SearchBox value={q} onChange={setQ} placeholder="جستجوی استاد" />
+    <aside className="card s col gap-s" aria-label={t("tprof.list")}>
+      <SearchBox value={q} onChange={setQ} placeholder={t("tprof.search")} />
       <Chips<ListFilter>
         items={[
-          { value: "all", label: "همه", count: count("all") },
-          { value: "published", label: "منتشرشده", count: count("published") },
-          { value: "draft", label: "پیش‌نویس", count: count("draft") },
-          { value: "none", label: "بدون پروفایل", count: count("none") },
+          { value: "all", label: t("tprof.all"), count: count("all") },
+          { value: "published", label: t("tprof.published"), count: count("published") },
+          { value: "draft", label: t("tprof.draft"), count: count("draft") },
+          { value: "none", label: t("tprof.none"), count: count("none") },
         ]}
         value={filter}
         onChange={setFilter}
         scroll
-        label="وضعیت پروفایل"
+        label={t("tprof.profileState")}
       />
       <div className="col gap-xs" style={narrow ? undefined : { maxHeight: "min(60vh, 560px)", overflowY: "auto" }}>
         {list.length === 0 ? (
           <p className="xs faint" style={{ padding: 8 }}>
-            استادی با این فیلتر نیست.
+            {t("tprof.noneFilter")}
           </p>
         ) : (
-          list.map((t) => {
-            const on = !narrow && t.userId === activeId;
+          list.map((tc) => {
+            const on = !narrow && tc.userId === activeId;
             return (
               <button
-                key={t.userId}
+                key={tc.userId}
                 type="button"
                 className="row gap-s"
                 aria-current={on ? "true" : undefined}
-                onClick={() => pick(t)}
+                onClick={() => pick(tc)}
                 style={{ padding: 8, borderRadius: 10, textAlign: "start", width: "100%", background: on ? "var(--teal-1)" : undefined }}
               >
-                <Av name={t.fullName} size="s" src={t.photoUrl} />
+                <Av name={tc.fullName} size="s" src={tc.photoUrl} />
                 <span className="col grow" style={{ gap: 0 }}>
                   <span className="sm m6" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {t.fullName}
+                    {tc.fullName}
                   </span>
                   <span className="xs faint ltr" style={{ textAlign: "start", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {t.email}
+                    {tc.email}
                   </span>
                 </span>
-                <StatePill t={t} />
+                <StatePill t={tc} />
                 {narrow ? <Icon name="chevL" size="s" /> : null}
               </button>
             );
@@ -310,31 +314,31 @@ export default function TeacherProfilesPage() {
     ) : null;
 
   return (
-    <DashShell title="صفحهٔ اساتید">
+    <DashShell title={t("tprof.title")}>
       <PageHead
-        title="صفحهٔ اساتید"
-        sub="فقط پروفایل‌های منتشرشده در سایت دیده می‌شوند. دوره‌های هر استاد خودکار از کلاس‌هایش خوانده می‌شود."
+        title={t("tprof.title")}
+        sub={t("tprof.sub")}
         actions={
           <Link className="btn sec" href="/teachers" target="_blank" rel="noopener noreferrer">
             <Icon name="ext" size="s" />
-            صفحهٔ اساتید سایت
+            {t("tprof.sitePage")}
           </Link>
         }
       />
       {!staff ? (
-        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" text="این صفحه فقط برای مدیر و کارمندان مؤسسه است." />
+        <Empty icon="lock" title={t("abar.staffOnlyT")} text={t("abar.staffOnlyS")} />
       ) : isLoading ? (
         <LoadingCards n={2} h={200} />
       ) : error ? (
-        <ErrorNote text="دریافت فهرست اساتید ممکن نشد. دوباره تلاش کنید." onRetry={() => void refetch()} />
+        <ErrorNote text={t("tprof.loadFailed")} onRetry={() => void refetch()} />
       ) : teachers.length === 0 ? (
         <Empty
           icon="users"
-          title="هنوز استادی ثبت نشده است"
-          text="ابتدا از بخش کاربران، حسابی با نقش «استاد» بسازید."
+          title={t("tprof.emptyT")}
+          text={t("tprof.emptyS")}
           action={
             <Link className="btn sec sm" href="/dashboard/users">
-              رفتن به کاربران
+              {t("tprof.toUsers")}
             </Link>
           }
         />
@@ -345,7 +349,7 @@ export default function TeacherProfilesPage() {
             open={drawer && active !== null}
             onClose={closeDrawer}
             title={active?.fullName ?? ""}
-            sub="صفحهٔ عمومی استاد"
+            sub={t("tprof.publicPage")}
             footer={actions}
           >
             {editor}
@@ -353,7 +357,7 @@ export default function TeacherProfilesPage() {
             {active?.profileId && active.isPublished ? (
               <Link className="lnk sm" href={`/teachers/${active.profileId}`} target="_blank" rel="noopener noreferrer">
                 <Icon name="ext" size="s" />
-                مشاهدهٔ صفحه در سایت
+                {t("tprof.viewPage")}
               </Link>
             ) : null}
           </Drawer>
@@ -364,7 +368,7 @@ export default function TeacherProfilesPage() {
             {listCard}
             {preview ? <div className="card s">{preview}</div> : null}
           </div>
-          <section className="card col gap-l" aria-label="ویرایش پروفایل">
+          <section className="card col gap-l" aria-label={t("tprof.editProfile")}>
             {editor}
             <div className="row wrap-r gap-s">{actions}</div>
           </section>
@@ -391,6 +395,7 @@ function ProfileForm({
   suggestions: string[];
   showName: boolean;
 }) {
+  const { t, num } = useI18n();
   const set = <K extends keyof Form>(key: K, value: Form[K]) => onChange({ ...form, [key]: value });
   const photo = form.photoUrl.trim() && validUrl(form.photoUrl) ? form.photoUrl.trim() : null;
   const video = form.introVideoUrl.trim() && validUrl(form.introVideoUrl) ? form.introVideoUrl.trim() : null;
@@ -413,12 +418,12 @@ function ProfileForm({
   function toggleMode(mode: TeachingMode) {
     set("teachingModes", form.teachingModes.includes(mode) ? form.teachingModes.filter((m) => m !== mode) : TEACHING_MODES.filter((m) => m === mode || form.teachingModes.includes(m)));
   }
-  const missing = [!photo && "عکس", !form.headline.trim() && "عنوان کوتاه", !form.bio.trim() && "دربارهٔ استاد"].filter(Boolean) as string[];
+  const missing = [!photo && t("tprof.missPhoto"), !form.headline.trim() && t("tprof.missHeadline"), !form.bio.trim() && t("tprof.missBio")].filter(Boolean) as string[];
 
   return (
     <form id={FORM_ID} className="col gap-l" onSubmit={onSubmit} noValidate>
       <div className="row gap-l wrap-r">
-        <Ph src={photo} alt={`عکس ${teacher.fullName}`} icon="user" style={{ width: 96, height: 96, borderRadius: "50%", flex: "none" }} />
+        <Ph src={photo} alt={t("tprof.photoOf", { name: teacher.fullName })} icon="user" style={{ width: 96, height: 96, borderRadius: "50%", flex: "none" }} />
         <div className="col gap-xs grow" style={{ minWidth: 160 }}>
           {showName ? <b className="h2">{teacher.fullName}</b> : null}
           <span className="xs mut ltr" style={{ textAlign: "start", overflowWrap: "anywhere" }}>
@@ -426,27 +431,27 @@ function ProfileForm({
           </span>
           <span className="row wrap-r gap-xs">
             <StatePill t={teacher} />
-            {!teacher.userIsActive ? <Pill tone="bad">حساب کاربری غیرفعال</Pill> : null}
+            {!teacher.userIsActive ? <Pill tone="bad">{t("tprof.inactiveUser")}</Pill> : null}
           </span>
         </div>
         <span className="row gap-s sm m6">
-          منتشرشده
-          <Switch on={form.isPublished} onChange={(v) => set("isPublished", v)} label="انتشار در صفحهٔ اساتید سایت" />
+          {t("tprof.published")}
+          <Switch on={form.isPublished} onChange={(v) => set("isPublished", v)} label={t("tprof.publishSwitch")} />
         </span>
       </div>
 
       {form.isPublished && missing.length ? (
         <div className="note warn">
           <Icon name="info" />
-          <span className="sm">برای کارت کامل‌تر در سایت، {missing.join("، ")} را هم پر کنید.</span>
+          <span className="sm">{t("tprof.fillMore", { items: missing.join(t("fmt.listSep")) })}</span>
         </div>
       ) : null}
 
       <div className="fgrid">
-        <Field label="عنوان کوتاه" optional hint="زیر نام روی کارت؛ مثلاً «مدرس آیلتس و مکالمه»">
+        <Field label={t("tprof.headline")} optional hint={t("tprof.headlineHint")}>
           <input className="inp" value={form.headline} onChange={(e) => set("headline", e.target.value)} maxLength={200} />
         </Field>
-        <Field label="سال سابقه" optional error={errors.years}>
+        <Field label={t("tprof.years")} optional error={errors.years ? t(errors.years) : null}>
           <input
             className={cx("inp ltr num", errors.years && "err")}
             value={form.yearsOfExperience}
@@ -456,14 +461,14 @@ function ProfileForm({
             maxLength={2}
           />
         </Field>
-        <Field label="آدرس عکس" optional error={errors.photo} hint="https://… یا /uploads/…؛ عکس مربعی بهتر دیده می‌شود">
+        <Field label={t("tprof.photoUrl")} optional error={errors.photo ? t(errors.photo) : null} hint={t("tprof.photoHint")}>
           <input className={cx("inp ltr", errors.photo && "err")} value={form.photoUrl} onChange={(e) => set("photoUrl", e.target.value)} maxLength={500} placeholder="https://" inputMode="url" />
         </Field>
-        <Field label="ترتیب نمایش" error={errors.sort} hint="عدد کوچک‌تر بالاتر نمایش داده می‌شود">
+        <Field label={t("tprof.sortOrder")} error={errors.sort ? t(errors.sort) : null} hint={t("tprof.sortHint")}>
           <input className={cx("inp ltr num", errors.sort && "err")} value={form.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} inputMode="numeric" maxLength={6} />
         </Field>
         <div className="col gap-xs full">
-          <Field label="ویدیوی معرفی" optional error={errors.video} hint="لینک یوتیوب یا آپارات، یا فایل ویدیو (https://… یا /uploads/…)؛ حدود یک دقیقه">
+          <Field label={t("tprof.video")} optional error={errors.video ? t(errors.video) : null} hint={t("tprof.videoHint")}>
             <input
               className={cx("inp ltr", errors.video && "err")}
               value={form.introVideoUrl}
@@ -476,21 +481,21 @@ function ProfileForm({
           {video ? (
             <a className="lnk sm" href={video} target="_blank" rel="noopener noreferrer" style={{ alignSelf: "flex-start" }}>
               <Icon name="play" size="s" />
-              پیش‌نمایش ویدیو
+              {t("tprof.videoPreview")}
             </a>
           ) : null}
         </div>
       </div>
 
-      <Field label="دربارهٔ استاد" optional hint={`${fa(form.bio.length)} از ${fa(4000)} نویسه`}>
-        <textarea className="inp" rows={5} value={form.bio} onChange={(e) => set("bio", e.target.value)} maxLength={4000} placeholder="تحصیلات، مدرک‌ها، تجربهٔ تدریس…" />
+      <Field label={t("tprof.bio")} optional hint={t("tprof.chars", { count: form.bio.length, max: 4000 })}>
+        <textarea className="inp" rows={5} value={form.bio} onChange={(e) => set("bio", e.target.value)} maxLength={4000} placeholder={t("tprof.bioPlaceholder")} />
       </Field>
-      <Field label="روش تدریس" optional hint={`${fa(form.teachingStyle.length)} از ${fa(2000)} نویسه`}>
+      <Field label={t("tprof.style")} optional hint={t("tprof.chars", { count: form.teachingStyle.length, max: 2000 })}>
         <textarea className="inp" rows={3} value={form.teachingStyle} onChange={(e) => set("teachingStyle", e.target.value)} maxLength={2000} />
       </Field>
 
       <div className="col gap-s">
-        <span className="lbl">زبان‌ها و سطح‌ها</span>
+        <span className="lbl">{t("tprof.langs")}</span>
         <datalist id="teacher-lang-suggest">
           {suggestions.map((s) => (
             <option key={s} value={s} />
@@ -500,10 +505,10 @@ function ProfileForm({
           rows={rows}
           rowKey={(r) => r.index}
           scroll={820}
-          caption="زبان‌ها و سطح‌های تدریس"
+          caption={t("tprof.langsCaption")}
           columns={[
             {
-              header: "زبان",
+              header: t("tprof.lang"),
               cell: ({ lang, index }) => (
                 <input
                   className={cx("inp", errors.lang && !lang.language.trim() && lang.levels.length > 0 && "err")}
@@ -512,8 +517,8 @@ function ProfileForm({
                   onChange={(e) => setLang(index, { ...lang, language: e.target.value })}
                   maxLength={60}
                   list="teacher-lang-suggest"
-                  placeholder="مثلاً انگلیسی"
-                  aria-label={`نام زبان ${fa(index + 1)}`}
+                  placeholder={t("tprof.langPlaceholder")}
+                  aria-label={t("tprof.langName", { n: index + 1 })}
                 />
               ),
             },
@@ -524,7 +529,7 @@ function ProfileForm({
                   type="checkbox"
                   checked={lang.levels.includes(level)}
                   onChange={() => toggleLevel(index, level)}
-                  aria-label={`${lang.language.trim() || `زبان ${fa(index + 1)}`} ${level}`}
+                  aria-label={`${lang.language.trim() || t("tprof.langN", { n: index + 1 })} ${level}`}
                   style={{ width: 18, height: 18, accentColor: "var(--teal)", margin: 0 }}
                 />
               ),
@@ -533,7 +538,7 @@ function ProfileForm({
               header: "",
               end: true,
               cell: ({ lang, index }) => (
-                <button type="button" className="btn ghost xs ic" aria-label={`حذف ${lang.language.trim() || `زبان ${fa(index + 1)}`}`} onClick={() => removeLang(index)}>
+                <button type="button" className="btn ghost xs ic" aria-label={t("tprof.remove", { name: lang.language.trim() || t("tprof.langN", { n: index + 1 }) })} onClick={() => removeLang(index)}>
                   <Icon name="x" size="s" />
                 </button>
               ),
@@ -543,7 +548,7 @@ function ProfileForm({
         {errors.lang ? (
           <span className="errmsg">
             <Icon name="alert" size="s" />
-            {errors.lang}
+            {t(errors.lang)}
           </span>
         ) : null}
         <div className="row wrap-r gap-s">
@@ -554,19 +559,19 @@ function ProfileForm({
             onClick={() => set("languages", [...form.languages, EMPTY_LANG])}
           >
             <Icon name="plus" size="s" />
-            افزودن زبان
+            {t("tprof.addLang")}
           </button>
-          <span className="xs mut">حداکثر {fa(MAX_LANGS)} زبان؛ ردیف‌های بدون نام ذخیره نمی‌شوند.</span>
+          <span className="xs mut">{t("tprof.maxLangs", { count: num(MAX_LANGS) })}</span>
         </div>
       </div>
 
       <div className="col gap-s">
-        <span className="lbl">نحوهٔ تدریس</span>
+        <span className="lbl">{t("tprof.modes")}</span>
         <Chips<TeachingMode>
-          items={TEACHING_MODES.map((m) => ({ value: m, label: MODE_FA[m] ?? m, icon: form.teachingModes.includes(m) ? "check" : undefined }))}
+          items={TEACHING_MODES.map((m) => ({ value: m, label: MODE_KEY[m] ? t(MODE_KEY[m]) : m, icon: form.teachingModes.includes(m) ? "check" : undefined }))}
           value={form.teachingModes}
           onChange={toggleMode}
-          label="نحوهٔ تدریس"
+          label={t("tprof.modes")}
         />
       </div>
     </form>

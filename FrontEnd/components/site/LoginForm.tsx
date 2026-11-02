@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 
-import { contactPhone } from "@components/site/contact";
+import { contactDetails } from "@components/site/contact";
 import { Field, Icon, Logo, cx } from "@components/ui/kit";
+import { useI18n } from "@lib/i18n/useI18n";
 import type { UserRole } from "@models/index";
 import { clearSession, setSession } from "@store/authSlice";
 import { useAppDispatch } from "@store/index";
 
 /** Sign-in with a calm brand panel on desktop; form only on tablet/phone. */
 export default function LoginForm() {
+  const { t } = useI18n();
   const router = useRouter();
   const sp = useSearchParams();
   const dispatch = useAppDispatch();
@@ -41,7 +43,7 @@ export default function LoginForm() {
       });
       const data = await res.json();
       if (!res.ok || !data.isSuccess) {
-        setError(res.status === 429 ? "تعداد تلاش‌ها زیاد است؛ یک دقیقه بعد دوباره تلاش کنید." : "ایمیل یا رمز عبور درست نیست. اگر رمز را فراموش کرده‌اید با پذیرش تماس بگیرید.");
+        setError(res.status === 429 ? t("login.tooMany") : t("login.wrong"));
         return;
       }
       const role = (data.data?.role as UserRole) || "Student";
@@ -50,7 +52,7 @@ export default function LoginForm() {
           role,
           user: {
             id: String(data.data?.userId || ""),
-            fullName: String(data.data?.fullName || email.split("@")[0] || "کاربر"),
+            fullName: String(data.data?.fullName || email.split("@")[0] || t("shell.userFallback")),
             email: String(data.data?.email || email),
             role,
           },
@@ -59,7 +61,7 @@ export default function LoginForm() {
       const next = sp.get("next");
       router.push(data.data?.mustChangePassword ? "/account/password?forced=1" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
     } catch {
-      setError("ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.");
+      setError(t("login.network"));
     } finally {
       setLoading(false);
     }
@@ -71,19 +73,19 @@ export default function LoginForm() {
         <div className="row between">
           <Logo />
           <Link className="lnk sm" href="/">
-            بازگشت به سایت
+            {t("login.backToSite")}
             <Icon name="arrowL" size="s" />
           </Link>
         </div>
         <main id="main" className="col gap-l" style={{ margin: "auto 0", width: "100%", maxWidth: 420, alignSelf: "center", paddingBlock: 32 }}>
           <div className="col gap-s">
-            <h1 className="h1">ورود به سامانه</h1>
-            <p className="mut">با ایمیلی که مؤسسه برایتان ثبت کرده وارد شوید.</p>
+            <h1 className="h1">{t("login.title")}</h1>
+            <p className="mut">{t("login.sub")}</p>
           </div>
           {sp.get("expired") && !error ? (
             <div className="note navy" role="status">
               <Icon name="alert" />
-              <span className="sm">نشست شما به پایان رسیده است؛ برای ادامه دوباره وارد شوید.</span>
+              <span className="sm">{t("login.expired")}</span>
             </div>
           ) : null}
           {error ? (
@@ -93,7 +95,7 @@ export default function LoginForm() {
             </div>
           ) : null}
           <form className="col gap-m" onSubmit={onSubmit}>
-            <Field label="ایمیل">
+            <Field label={t("login.email")}>
               <input
                 className={cx("inp ltr", error && "err")}
                 type="email"
@@ -108,10 +110,10 @@ export default function LoginForm() {
             <div className="fld">
               <span className="row between">
                 <label className="lbl" htmlFor="login-password">
-                  رمز عبور
+                  {t("login.password")}
                 </label>
                 <button type="button" className="lnk xs" onClick={() => setHelp((h) => !h)}>
-                  رمز را فراموش کرده‌ام
+                  {t("login.forgot")}
                 </button>
               </span>
               <span className="inpw">
@@ -126,7 +128,7 @@ export default function LoginForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                 />
-                <button type="button" className="btn ghost sm ic end" onClick={() => setShow((s) => !s)} aria-label={show ? "پنهان کردن رمز" : "نمایش رمز"}>
+                <button type="button" className="btn ghost sm ic end" onClick={() => setShow((s) => !s)} aria-label={show ? t("login.hide") : t("login.show")}>
                   <Icon name={show ? "eyeOff" : "eye"} size="s" />
                 </button>
               </span>
@@ -135,43 +137,43 @@ export default function LoginForm() {
               <div className="note navy">
                 <Icon name="phone" />
                 <span className="sm">
-                  بازیابی رمز از طریق پذیرش انجام می‌شود: <b className="ltr">{contactPhone}</b>
+                  {t("login.recovery")} <b className="ltr">{contactDetails(t).phone}</b>
                 </span>
               </div>
             ) : null}
             <button type="submit" className="btn pri lg block" disabled={loading}>
-              {loading ? "در حال ورود…" : "ورود"}
+              {loading ? t("login.submitting") : t("login.submit")}
             </button>
           </form>
         </main>
         <p className="xs faint">
-          حساب ندارید؟ حساب‌ها را پذیرش می‌سازد.{" "}
+          {t("login.noAccount")}{" "}
           <Link className="lnk" href="/placement-request">
-            درخواست تعیین سطح
+            {t("login.placement")}
           </Link>
         </p>
       </div>
       <div className="d-only" style={{ background: "var(--ink)", padding: 40, display: "flex", flexDirection: "column", justifyContent: "center", gap: 24, color: "#fff" }}>
         <span className="eyebrow" style={{ color: "#fff" }}>
-          بعد از ورود
+          {t("login.afterEyebrow")}
         </span>
         <h2 className="h1" style={{ color: "#fff", maxWidth: "18ch" }}>
-          کلاس بعدی‌تان یک کلیک فاصله دارد
+          {t("login.afterTitle")}
         </h2>
         <ul className="col gap-m" style={{ maxWidth: 420 }}>
           {(
             [
-              ["video", "ورود به کلاس زنده از صفحهٔ خانه"],
-              ["inbox", "تکالیف با مهلت و بازخورد استاد"],
-              ["words", "واژه‌های هر جلسه با فلش‌کارت"],
-              ["receipt", "فاکتورها و پرداخت آنلاین"],
+              ["video", "login.perkLive"],
+              ["inbox", "login.perkHomework"],
+              ["words", "login.perkWords"],
+              ["receipt", "login.perkInvoices"],
             ] as const
-          ).map(([icon, t]) => (
-            <li key={t} className="row gap-m">
+          ).map(([icon, key]) => (
+            <li key={key} className="row gap-m">
               <span className="ico" style={{ background: "#fff", color: "var(--ink)" }}>
                 <Icon name={icon} />
               </span>
-              <span>{t}</span>
+              <span>{t(key)}</span>
             </li>
           ))}
         </ul>

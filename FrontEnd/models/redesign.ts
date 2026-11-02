@@ -1,5 +1,6 @@
 /** Types for the endpoints added with the redesign (see BackEnd/Application/Dtos/ClassroomDtos.cs). */
 
+import type { MessageKey } from "@lib/i18n/messages";
 import type { HomeworkInboxItem, ClassAssignmentItem, PlacementRequestItem, PublicReview, RatingSummary } from "@models/index";
 
 export interface ClassSlot {
@@ -373,12 +374,12 @@ export function mediaKind(mediaType: number | string): "pdf" | "audio" | "video"
   return "doc";
 }
 
-export const MEDIA_LABEL: Record<ReturnType<typeof mediaKind>, string> = {
-  pdf: "PDF",
-  audio: "صوت",
-  video: "ویدیو",
-  doc: "سند",
-  sheet: "کاربرگ",
+export const MEDIA_KEY: Record<ReturnType<typeof mediaKind>, MessageKey> = {
+  pdf: "models.media.pdf",
+  audio: "models.media.audio",
+  video: "models.media.video",
+  doc: "models.media.doc",
+  sheet: "models.media.sheet",
 };
 
 export interface QuizResults {

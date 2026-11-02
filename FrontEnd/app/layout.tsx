@@ -4,6 +4,8 @@ import { Literata, Vazirmatn } from "next/font/google";
 import { SiteChromeProvider } from "@components/site/SiteChrome";
 import ReduxProvider from "@store/provider";
 import { siteBaseUrl, siteName } from "@lib/api";
+import { localeDir } from "@lib/i18n/locale";
+import { getI18n, getLocale } from "@lib/i18n/server";
 import { getCurrentAnnouncement } from "@lib/siteSettings";
 
 import "./globals.css";
@@ -21,16 +23,22 @@ const literata = Literata({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteBaseUrl),
-  title: {
-    default: `${siteName} — کلاس زبان آنلاین در گروه‌های کوچک`,
-    template: `%s | ${siteName}`,
-  },
-  description:
-    "کلاس زبان آنلاین و زنده در گروه‌های حداکثر ۱۰ نفره، با تعیین سطح رایگان، درس‌های گرامر، کتابخانهٔ چندرسانه‌ای و گواهی قابل استعلام.",
-  openGraph: { type: "website", locale: "fa_IR", siteName },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // Titles follow the visitor's language; the description and Open Graph data stay Persian, since search engines
+  // and link previews request the page without the language cookie.
+  const { t, locale } = await getI18n();
+  const brand = locale === "fa" ? siteName : t("brand.siteName");
+  return {
+    metadataBase: new URL(siteBaseUrl),
+    title: {
+      default: `${brand} — ${t("brand.tagline")}`,
+      template: `%s | ${brand}`,
+    },
+    description:
+      "کلاس زبان آنلاین و زنده در گروه‌های حداکثر ۱۰ نفره، با تعیین سطح رایگان، درس‌های گرامر، کتابخانهٔ چندرسانه‌ای و گواهی قابل استعلام.",
+    openGraph: { type: "website", locale: "fa_IR", siteName },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -45,18 +53,20 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // The strip above the public header comes from the announcement bar the panel scheduled; a cached fetch, so
-  // static pages stay static (ISR). Colours are not rendered here: /theme.css (app/theme.css/route.ts) serves the
-  // active ThemeSetting, so a static page never shows the palette it was built with.
+  // The strip above the public header comes from the announcement bar the panel scheduled (a cached fetch).
+  // Colours are not rendered here: /theme.css (app/theme.css/route.ts) serves the active ThemeSetting.
   const announcement = await getCurrentAnnouncement();
+  // Persian unless the visitor picked English (li_locale cookie). Reading the cookie renders pages per request, so
+  // the HTML is never cached across visitors with different languages; crawlers send no cookie and get Persian.
+  const locale = await getLocale();
 
   return (
-    <html lang="fa" dir="rtl">
+    <html lang={locale} dir={localeDir(locale)}>
       <head>
         <link id="site-theme" rel="stylesheet" href="/theme.css" />
       </head>
       <body className={`${vazirmatn.variable} ${literata.variable}`}>
-        <ReduxProvider>
+        <ReduxProvider locale={locale}>
           <SiteChromeProvider announcement={announcement}>{children}</SiteChromeProvider>
         </ReduxProvider>
       </body>

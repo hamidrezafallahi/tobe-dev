@@ -4,11 +4,12 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Field, Icon, Logo, Pill, cx } from "@components/ui/kit";
-import { dateFa, fa, faT } from "@lib/fa";
 import { browserApiBaseUrl } from "@lib/api";
+import { useI18n } from "@lib/i18n/useI18n";
 import type { CertificatePublicVerify } from "@models/index";
 
 export default function VerifyClient() {
+  const { t, num, digits, pct, fmtDate } = useI18n();
   const sp = useSearchParams();
   const [serial, setSerial] = useState("");
   const [hash, setHash] = useState("");
@@ -57,7 +58,7 @@ export default function VerifyClient() {
       >
         <div className="row gap-s m-col" style={{ alignItems: "flex-end" }}>
           <div className="grow">
-            <Field label="کد سریال">
+            <Field label={t("verifyPage.serial")}>
               <input
                 className={cx("inp ltr", notFound && "err")}
                 placeholder="ATT-20260815-AB12CD34"
@@ -70,16 +71,16 @@ export default function VerifyClient() {
             </Field>
           </div>
           <button type="submit" className="btn pri" style={{ height: 46 }} disabled={busy}>
-            {busy ? "در حال بررسی…" : "بررسی اعتبار"}
+            {busy ? t("verifyPage.checking") : t("verifyPage.check")}
           </button>
         </div>
         <button type="button" className="lnk sm" style={{ alignSelf: "flex-start" }} onClick={() => setShowHash((s) => !s)} aria-expanded={showHash}>
           <Icon name={showHash ? "chevU" : "chevD"} size="s" />
-          اثر انگشت داده (اختیاری)
+          {t("verifyPage.fingerprintToggle")}
         </button>
         {showHash ? (
-          <Field label="اثر انگشت" hint="اگر روی گواهی چاپ شده، برای اطمینان بیشتر وارد کنید.">
-            <input className="inp ltr" value={hash} onChange={(e) => setHash(e.target.value)} placeholder="برای ضدجعل ساده" spellCheck={false} />
+          <Field label={t("verifyPage.fingerprint")} hint={t("verifyPage.fingerprintHint")}>
+            <input className="inp ltr" value={hash} onChange={(e) => setHash(e.target.value)} placeholder={t("verifyPage.fingerprintPlaceholder")} spellCheck={false} />
           </Field>
         ) : null}
       </form>
@@ -87,7 +88,7 @@ export default function VerifyClient() {
       {netError ? (
         <div className="note bad" role="alert">
           <Icon name="alert" />
-          <span className="sm">ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.</span>
+          <span className="sm">{t("verifyPage.network")}</span>
         </div>
       ) : null}
 
@@ -95,8 +96,8 @@ export default function VerifyClient() {
         <div className="note bad" role="alert">
           <Icon name="alert" />
           <div className="col gap-xs">
-            <b>گواهی با این کد پیدا نشد.</b>
-            <span className="sm">کد را دوباره با گواهی مقایسه کنید: حروف انگلیسی بزرگ و خط تیره‌ها مهم‌اند. مثال: ATT-20260815-AB12CD34</span>
+            <b>{t("verifyPage.notFound")}</b>
+            <span className="sm">{t("verifyPage.notFoundHint")}</span>
           </div>
         </div>
       ) : null}
@@ -105,45 +106,45 @@ export default function VerifyClient() {
         <div className="col gap-m" role="status">
           <div className="note ok">
             <Icon name="checkC" />
-            <b>{result.valid ? "این گواهی معتبر است." : "این گواهی معتبر نیست."}</b>
+            <b>{result.valid ? t("verifyPage.valid") : t("verifyPage.invalid")}</b>
           </div>
           <div className="card raise col gap-l" style={{ borderTop: "6px solid var(--teal)" }}>
             <div className="row between wrap-r gap-m">
               <Logo href={null} />
-              <Pill tone="teal">{result.type === "Completion" ? "گواهی پایان دوره" : "گواهی حضور"}</Pill>
+              <Pill tone="teal">{result.type === "Completion" ? t("verifyPage.completion") : t("verifyPage.attendanceCert")}</Pill>
             </div>
             <div className="col gap-xs">
-              <span className="xs mut">این گواهی به</span>
+              <span className="xs mut">{t("verifyPage.issuedTo")}</span>
               <b className="h1">{result.studentName}</b>
               <span className="sm mut">
-                برای دورهٔ <b style={{ color: "var(--ink)" }}>{result.classTitle}</b>
+                {t("verifyPage.forCourse")} <b style={{ color: "var(--ink)" }}>{result.classTitle}</b>
               </span>
             </div>
             <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 2, gap: 12 }}>
               <div className="well col" style={{ gap: 0 }}>
-                <span className="xs mut">تاریخ صدور</span>
-                <b className="num">{dateFa(result.issuedAt)}</b>
+                <span className="xs mut">{t("verifyPage.issuedAt")}</span>
+                <b className="num">{fmtDate(result.issuedAt)}</b>
               </div>
               <div className="well col" style={{ gap: 0 }}>
-                <span className="xs mut">حضور</span>
-                <b className="num">٪{fa(result.attendancePercent)}</b>
+                <span className="xs mut">{t("verifyPage.attendance")}</span>
+                <b className="num">{pct(result.attendancePercent)}</b>
               </div>
               {result.finalPercent != null ? (
                 <div className="well col" style={{ gap: 0 }}>
-                  <span className="xs mut">نمرهٔ نهایی</span>
-                  <b className="num">{fa(result.finalPercent)} از ۱۰۰</b>
+                  <span className="xs mut">{t("verifyPage.finalGrade")}</span>
+                  <b className="num">{t("verifyPage.outOf100", { value: num(result.finalPercent) })}</b>
                 </div>
               ) : null}
             </div>
             <div className="row between wrap-r gap-s xs mut">
-              <span className="ltr num">{faT(result.serialNumber)}</span>
+              <span className="ltr num">{digits(result.serialNumber)}</span>
               {result.hashMatches === true ? (
                 <Pill tone="ok" icon="check">
-                  اثر انگشت داده مطابقت دارد
+                  {t("verifyPage.hashMatch")}
                 </Pill>
               ) : result.hashMatches === false ? (
                 <Pill tone="bad" icon="alert">
-                  اثر انگشت مطابقت ندارد
+                  {t("verifyPage.hashMismatch")}
                 </Pill>
               ) : null}
             </div>

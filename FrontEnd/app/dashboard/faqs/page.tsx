@@ -8,7 +8,7 @@ import FaqList from "@components/site/FaqList";
 import DataTable from "@components/ui/DataTable";
 import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, SearchBox, Switch } from "@components/ui/kit";
 import { Drawer, Modal } from "@components/ui/overlay";
-import { fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { refreshSite } from "@lib/refreshSite";
 import { SITE_TAGS } from "@lib/siteTags";
 import { useAction, useApi } from "@lib/useApi";
@@ -24,6 +24,7 @@ const ANSWER_MAX = 4000;
 
 /** Write, publish and order the questions shown on /faq and the home page. */
 export default function FaqsAdminPage() {
+  const { t, num } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const [filter, setFilter] = useState<Filter>("all");
@@ -49,7 +50,7 @@ export default function FaqsAdminPage() {
   }
 
   async function toggle(f: Faq) {
-    const r = await run("Faqs/active", "PUT", { id: f.id, isActive: !f.isActive }, f.isActive ? "پرسش به پیش‌نویس برگشت" : "پرسش در سایت منتشر شد");
+    const r = await run("Faqs/active", "PUT", { id: f.id, isActive: !f.isActive }, f.isActive ? t("faqAdmin.toDraft") : t("faqAdmin.published"));
     await changed(r.ok);
   }
 
@@ -68,8 +69,8 @@ export default function FaqsAdminPage() {
     const order = draft.order.trim() ? Number(draft.order) : null;
     const body = { question: draft.question.trim(), answer: draft.answer.trim(), displayOrder: Number.isFinite(order) ? order : null };
     const r = draft.id
-      ? await run("Faqs", "PUT", { id: draft.id, ...body }, "پرسش ذخیره شد")
-      : await run("Faqs", "POST", { ...body, isActive: draft.isActive }, "پرسش تازه اضافه شد");
+      ? await run("Faqs", "PUT", { id: draft.id, ...body }, t("faqAdmin.saved"))
+      : await run("Faqs", "POST", { ...body, isActive: draft.isActive }, t("faqAdmin.added"));
     if (r.ok && draft.id) {
       const current = all.find((f) => f.id === draft.id);
       if (current && current.isActive !== draft.isActive) await run("Faqs/active", "PUT", { id: draft.id, isActive: draft.isActive }, undefined, { silent: true });
@@ -80,7 +81,7 @@ export default function FaqsAdminPage() {
 
   async function remove() {
     if (!toDelete) return;
-    const r = await run(`Faqs/${toDelete.id}`, "DELETE", undefined, "پرسش حذف شد");
+    const r = await run(`Faqs/${toDelete.id}`, "DELETE", undefined, t("faqAdmin.deleted"));
     if (r.ok) setToDelete(null);
     await changed(r.ok);
   }
@@ -88,57 +89,57 @@ export default function FaqsAdminPage() {
   const invalid = !draft || !draft.question.trim() || !draft.answer.trim() || draft.question.length > QUESTION_MAX || draft.answer.length > ANSWER_MAX;
 
   return (
-    <DashShell title="پرسش‌ها">
+    <DashShell title={t("faqAdmin.shellTitle")}>
       <PageHead
-        title="پرسش‌های پرتکرار"
-        sub="فقط پرسش‌های منتشرشده در صفحهٔ «پرسش‌های پرتکرار» و صفحهٔ اصلی دیده می‌شوند."
+        title={t("faqAdmin.title")}
+        sub={t("faqAdmin.sub")}
         actions={
           staff ? (
             <>
               <Link className="btn ghost" href="/faq" target="_blank">
                 <Icon name="ext" size="s" />
-                دیدن در سایت
+                {t("faqAdmin.viewSite")}
               </Link>
               <button type="button" className="btn pri" onClick={() => setDraft({ id: null, question: "", answer: "", order: "", isActive: true })}>
                 <Icon name="plus" size="s" />
-                پرسش تازه
+                {t("faqAdmin.new")}
               </button>
             </>
           ) : null
         }
       />
       {!staff ? (
-        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" text="این صفحه فقط برای مدیر و کارمندان مؤسسه است." />
+        <Empty icon="lock" title={t("abar.staffOnlyT")} text={t("abar.staffOnlyS")} />
       ) : list.isLoading ? (
         <LoadingCards n={3} />
       ) : list.error ? (
-        <ErrorNote text="دریافت پرسش‌ها ممکن نشد." onRetry={() => void list.refetch()} />
+        <ErrorNote text={t("faqAdmin.loadFailed")} onRetry={() => void list.refetch()} />
       ) : (
         <>
           <div className="toolbar">
             <Chips<Filter>
               items={[
-                { value: "all", label: "همه", count: all.length },
-                { value: "pub", label: "منتشرشده", count: published },
-                { value: "draft", label: "پیش‌نویس", count: all.length - published },
+                { value: "all", label: t("faqAdmin.all"), count: all.length },
+                { value: "pub", label: t("faqAdmin.pubPill"), count: published },
+                { value: "draft", label: t("faqAdmin.draftPill"), count: all.length - published },
               ]}
               value={filter}
               onChange={setFilter}
-              label="وضعیت"
+              label={t("faqAdmin.status")}
             />
-            <SearchBox value={search} onChange={setSearch} placeholder="جستجو در پرسش و پاسخ" className="search" />
+            <SearchBox value={search} onChange={setSearch} placeholder={t("faqAdmin.search")} className="search" />
           </div>
           <DataTable<Faq>
             rows={shown}
             rowKey={(f) => f.id}
             empty={
               <div className="card">
-                <Empty icon="faq" title={all.length ? "موردی پیدا نشد" : "هنوز پرسشی ندارید"} text={all.length ? "فیلتر یا جستجو را تغییر دهید." : "با «پرسش تازه» اولین پرسش را بنویسید."} />
+                <Empty icon="faq" title={all.length ? t("faqAdmin.noneFound") : t("faqAdmin.noneYet")} text={all.length ? t("faqAdmin.changeFilter") : t("faqAdmin.writeFirst")} />
               </div>
             }
             columns={[
               {
-                header: "پرسش و پاسخ",
+                header: t("faqAdmin.colQA"),
                 cell: (f) => (
                   <div className="col gap-xs" style={{ minWidth: 0 }}>
                     <b className="sm">{f.question}</b>
@@ -147,18 +148,18 @@ export default function FaqsAdminPage() {
                 ),
               },
               {
-                header: "ترتیب",
+                header: t("faqAdmin.colOrder"),
                 cell: (f) => {
                   const i = all.findIndex((x) => x.id === f.id);
                   return (
                     <span className="row gap-xs">
-                      <button type="button" className="btn ghost xs ic" aria-label={`بالاتر بردن «${f.question}»`} disabled={busy || i <= 0} onClick={() => void move(f, -1)}>
+                      <button type="button" className="btn ghost xs ic" aria-label={t("faqAdmin.moveUp", { q: f.question })} disabled={busy || i <= 0} onClick={() => void move(f, -1)}>
                         <Icon name="chevU" size="s" />
                       </button>
                       <b className="num sm" style={{ minWidth: 18, textAlign: "center" }}>
-                        {fa(i + 1)}
+                        {num(i + 1)}
                       </b>
-                      <button type="button" className="btn ghost xs ic" aria-label={`پایین‌تر بردن «${f.question}»`} disabled={busy || i < 0 || i >= all.length - 1} onClick={() => void move(f, 1)}>
+                      <button type="button" className="btn ghost xs ic" aria-label={t("faqAdmin.moveDown", { q: f.question })} disabled={busy || i < 0 || i >= all.length - 1} onClick={() => void move(f, 1)}>
                         <Icon name="chevD" size="s" />
                       </button>
                     </span>
@@ -166,11 +167,11 @@ export default function FaqsAdminPage() {
                 },
               },
               {
-                header: "وضعیت",
+                header: t("faqAdmin.status"),
                 cell: (f) => (
                   <span className="row gap-s" style={{ whiteSpace: "nowrap" }}>
-                    <Switch on={f.isActive} onChange={() => void toggle(f)} label={`انتشار «${f.question}»`} disabled={busy} />
-                    <span className="xs m6">{f.isActive ? "منتشرشده" : "پیش‌نویس"}</span>
+                    <Switch on={f.isActive} onChange={() => void toggle(f)} label={t("faqAdmin.publishQ", { q: f.question })} disabled={busy} />
+                    <span className="xs m6">{f.isActive ? t("faqAdmin.pubPill") : t("faqAdmin.draftPill")}</span>
                   </span>
                 ),
               },
@@ -185,9 +186,9 @@ export default function FaqsAdminPage() {
                       onClick={() => setDraft({ id: f.id, question: f.question, answer: f.answer, order: String(f.displayOrder), isActive: f.isActive })}
                     >
                       <Icon name="edit" size="s" />
-                      ویرایش
+                      {t("faqAdmin.edit")}
                     </button>
-                    <button type="button" className="btn ghost xs ic" aria-label={`حذف «${f.question}»`} style={{ color: "var(--bad)" }} onClick={() => setToDelete(f)}>
+                    <button type="button" className="btn ghost xs ic" aria-label={t("faqAdmin.deleteQ", { q: f.question })} style={{ color: "var(--bad)" }} onClick={() => setToDelete(f)}>
                       <Icon name="trash" size="s" />
                     </button>
                   </span>
@@ -201,42 +202,42 @@ export default function FaqsAdminPage() {
       <Drawer
         open={draft !== null}
         onClose={() => setDraft(null)}
-        title={draft?.id ? "ویرایش پرسش" : "پرسش تازه"}
-        sub="پرسش‌های پرتکرار"
+        title={draft?.id ? t("faqAdmin.editTitle") : t("faqAdmin.new")}
+        sub={t("faqAdmin.title")}
         footer={
           <>
             <button type="button" className="btn sec grow" onClick={() => setDraft(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn pri grow" disabled={busy || invalid} onClick={() => void save()}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
       >
         {draft ? (
           <>
-            <Field label="پرسش" hint={`${fa(draft.question.length)} از ${fa(QUESTION_MAX)} نویسه`} error={draft.question.length > QUESTION_MAX ? "پرسش بیش از حد طولانی است." : null}>
-              <input className="inp" value={draft.question} maxLength={QUESTION_MAX} placeholder="مثلاً کلاس‌ها حضوری است یا آنلاین؟" onChange={(e) => setDraft({ ...draft, question: e.target.value })} />
+            <Field label={t("faqAdmin.question")} hint={t("faqAdmin.chars", { count: draft.question.length, max: QUESTION_MAX })} error={draft.question.length > QUESTION_MAX ? t("faqAdmin.tooLong") : null}>
+              <input className="inp" value={draft.question} maxLength={QUESTION_MAX} placeholder={t("faqAdmin.questionPlaceholder")} onChange={(e) => setDraft({ ...draft, question: e.target.value })} />
             </Field>
-            <Field label="پاسخ" hint={`${fa(draft.answer.length)} از ${fa(ANSWER_MAX)} نویسه · خط‌های جدید در سایت حفظ می‌شوند.`}>
-              <textarea className="inp" rows={6} value={draft.answer} maxLength={ANSWER_MAX} placeholder="پاسخ کامل و کوتاه" onChange={(e) => setDraft({ ...draft, answer: e.target.value })} />
+            <Field label={t("faqAdmin.answer")} hint={t("faqAdmin.answerHint", { count: draft.answer.length, max: ANSWER_MAX })}>
+              <textarea className="inp" rows={6} value={draft.answer} maxLength={ANSWER_MAX} placeholder={t("faqAdmin.answerPlaceholder")} onChange={(e) => setDraft({ ...draft, answer: e.target.value })} />
             </Field>
             <div className="fgrid">
-              <Field label="ترتیب نمایش" optional hint={draft.id ? "عدد کوچک‌تر بالاتر می‌آید." : "خالی بماند، به انتهای فهرست می‌رود."}>
+              <Field label={t("faqAdmin.order")} optional hint={draft.id ? t("faqAdmin.orderEdit") : t("faqAdmin.orderNew")}>
                 <input className="inp ltr" inputMode="numeric" value={draft.order} onChange={(e) => setDraft({ ...draft, order: e.target.value.replace(/[^\d-]/g, "") })} />
               </Field>
               <div className="fld">
-                <span className="lbl">وضعیت</span>
+                <span className="lbl">{t("faqAdmin.status")}</span>
                 <span className="row gap-s" style={{ height: 46 }}>
-                  <Switch on={draft.isActive} onChange={(v) => setDraft({ ...draft, isActive: v })} label="انتشار در سایت" />
-                  <span className="sm m6">{draft.isActive ? "منتشرشده در سایت" : "پیش‌نویس"}</span>
+                  <Switch on={draft.isActive} onChange={(v) => setDraft({ ...draft, isActive: v })} label={t("faqAdmin.publishOnSite")} />
+                  <span className="sm m6">{draft.isActive ? t("faqAdmin.publishedOnSite") : t("faqAdmin.draftPill")}</span>
                 </span>
               </div>
             </div>
             {draft.question.trim() && draft.answer.trim() ? (
               <div className="col gap-xs">
-                <span className="lbl">پیش‌نمایش در سایت</span>
+                <span className="lbl">{t("faqAdmin.preview")}</span>
                 <FaqList items={[{ id: 0, question: draft.question, answer: draft.answer }]} />
               </div>
             ) : null}
@@ -247,19 +248,19 @@ export default function FaqsAdminPage() {
       <Modal
         open={toDelete !== null}
         onClose={() => setToDelete(null)}
-        title="حذف پرسش"
+        title={t("faqAdmin.deleteTitle")}
         footer={
           <>
             <button type="button" className="btn sec grow" onClick={() => setToDelete(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn bad grow" disabled={busy} onClick={() => void remove()}>
-              حذف
+              {t("common.delete")}
             </button>
           </>
         }
       >
-        <p className="sm">«{toDelete?.question}» از فهرست و سایت حذف می‌شود.</p>
+        <p className="sm">{t("faqAdmin.deleteText", { q: toDelete?.question ?? "" })}</p>
       </Modal>
     </DashShell>
   );

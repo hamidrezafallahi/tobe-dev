@@ -6,11 +6,11 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Switch, cx, type IconName } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
-import { dayDateFa, fa, sizeFa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { CEFR_LEVELS, libraryDownloadUrl } from "@models/index";
-import { MEDIA_LABEL, mediaKind, type LibraryAdminItem } from "@models/redesign";
+import { MEDIA_KEY, mediaKind, type LibraryAdminItem } from "@models/redesign";
 import { useAppSelector } from "@store/index";
 
 type Kind = ReturnType<typeof mediaKind>;
@@ -20,6 +20,7 @@ const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 
 /** Upload class media; downloads are limited to members of linked classes unless the file is public. */
 export default function LibraryAdminPage() {
+  const { t, fmtDayDate, fileSize } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const { data, isLoading, error, refetch } = useApi<LibraryAdminItem[]>("Library/admin", { id: "library-admin" });
@@ -56,7 +57,7 @@ export default function LibraryAdminPage() {
   }
   async function link() {
     if (!linking?.classId) return;
-    const r = await run(`Classes/${linking.classId}/materials`, "POST", { libraryItemId: linking.item.id }, "فایل به کلاس پیوند خورد");
+    const r = await run(`Classes/${linking.classId}/materials`, "POST", { libraryItemId: linking.item.id }, t("libAdmin.linked"));
     if (r.ok) {
       setLinking(null);
       void refetch();
@@ -64,21 +65,21 @@ export default function LibraryAdminPage() {
   }
   async function saveVisibility() {
     if (!vis) return;
-    const r = await run(`Library/${vis.item.id}/visibility`, "PUT", { isPublic: vis.isPublic, level: vis.level || null }, "دسترسی به‌روز شد");
+    const r = await run(`Library/${vis.item.id}/visibility`, "PUT", { isPublic: vis.isPublic, level: vis.level || null }, t("libAdmin.visUpdated"));
     if (r.ok) {
       setVis(null);
       void refetch();
     }
   }
   async function remove(i: LibraryAdminItem) {
-    if (!window.confirm(`«${i.title}» حذف شود؟ پیوندهای کلاس و ماژول هم برداشته می‌شوند.`)) return;
-    const r = await run(`Library/${i.id}`, "DELETE", undefined, "فایل حذف شد");
+    if (!window.confirm(t("libAdmin.confirmDelete", { title: i.title }))) return;
+    const r = await run(`Library/${i.id}`, "DELETE", undefined, t("libAdmin.deleted"));
     if (r.ok) void refetch();
   }
 
   return (
-    <DashShell title="کتابخانه">
-      <PageHead title="کتابخانه" sub="فایل‌ها فقط برای اعضای کلاس‌های پیوندشده قابل دانلودند؛ فایل «عمومی» در کتابخانهٔ سایت هم دیده می‌شود." />
+    <DashShell title={t("libAdmin.title")}>
+      <PageHead title={t("libAdmin.title")} sub={t("libAdmin.sub")} />
       <div
         className={cx("drop", over && "over")}
         onDragOver={(e) => {
@@ -93,11 +94,11 @@ export default function LibraryAdminPage() {
         }}
       >
         <Icon name="upload" size="l" />
-        <b>{uploading ? `در حال بارگذاری ${fa(uploading)} فایل…` : "فایل‌ها را اینجا رها کنید"}</b>
-        <span className="xs mut">PDF، صوت، ویدیو، سند و کاربرگ</span>
+        <b>{uploading ? t("libAdmin.uploading", { count: uploading }) : t("libAdmin.dropHere")}</b>
+        <span className="xs mut">{t("libAdmin.types")}</span>
         <input ref={inputRef} type="file" multiple hidden accept=".pdf,.mp3,.m4a,.wav,.ogg,.mp4,.webm,.doc,.docx,.ppt,.pptx,.xls,.xlsx,audio/*,video/*,application/pdf" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
         <button type="button" className="btn pri sm" disabled={uploading > 0} onClick={() => inputRef.current?.click()}>
-          انتخاب فایل
+          {t("libAdmin.pick")}
         </button>
       </div>
       {isLoading ? (
@@ -107,22 +108,22 @@ export default function LibraryAdminPage() {
       ) : (
         <>
           <div className="toolbar">
-            <SearchBox value={q} onChange={setQ} placeholder="جستجوی فایل" className="search" />
+            <SearchBox value={q} onChange={setQ} placeholder={t("libAdmin.search")} className="search" />
             <Chips<"all" | Kind>
-              items={[{ value: "all", label: "همه", count: items.length }, ...(Object.keys(MEDIA_LABEL) as Kind[]).filter((k) => counts[k]).map((k) => ({ value: k, label: MEDIA_LABEL[k], count: counts[k] }))]}
+              items={[{ value: "all", label: t("libAdmin.all"), count: items.length }, ...(Object.keys(MEDIA_KEY) as Kind[]).filter((k) => counts[k]).map((k) => ({ value: k, label: t(MEDIA_KEY[k]), count: counts[k] }))]}
               value={kind}
               onChange={setKind}
               scroll
-              label="نوع فایل"
+              label={t("libAdmin.kind")}
             />
           </div>
           <DataTable
             rows={rows}
             rowKey={(i) => i.id}
-            empty={<Empty icon="folder" title={items.length ? "فایلی با این فیلتر نیست" : "هنوز فایلی بارگذاری نشده است"} />}
+            empty={<Empty icon="folder" title={items.length ? t("libAdmin.noneFilter") : t("libAdmin.noneYet")} />}
             columns={[
               {
-                header: "فایل",
+                header: t("libAdmin.colFile"),
                 cell: (i) => {
                   const k = mediaKind(i.mediaType);
                   return (
@@ -135,10 +136,10 @@ export default function LibraryAdminPage() {
                   );
                 },
               },
-              { header: "نوع", cell: (i) => MEDIA_LABEL[mediaKind(i.mediaType)] },
-              { header: "حجم", cell: (i) => <span className="num">{i.sizeBytes ? sizeFa(i.sizeBytes) : "—"}</span> },
+              { header: t("libAdmin.colKind"), cell: (i) => t(MEDIA_KEY[mediaKind(i.mediaType)]) },
+              { header: t("libAdmin.colSize"), cell: (i) => <span className="num">{i.sizeBytes ? fileSize(i.sizeBytes) : "—"}</span> },
               {
-                header: "کلاس‌ها",
+                header: t("libAdmin.colClasses"),
                 cell: (i) =>
                   i.classes.length ? (
                     <span className="row wrap-r gap-xs">
@@ -149,23 +150,24 @@ export default function LibraryAdminPage() {
                       ))}
                     </span>
                   ) : (
-                    <span className="xs mut">بدون کلاس</span>
+                    <span className="xs mut">{t("libAdmin.noClass")}</span>
                   ),
               },
               {
-                header: "دسترسی",
+                header: t("libAdmin.colAccess"),
                 cell: (i) =>
                   i.isPublic ? (
                     <Pill tone="teal" icon="globe">
-                      عمومی{i.level ? ` · ${i.level}` : ""}
+                      {t("libAdmin.public")}
+                      {i.level ? ` · ${i.level}` : ""}
                     </Pill>
                   ) : (
                     <Pill tone="out" icon="lock">
-                      فقط کلاس
+                      {t("libAdmin.classOnly")}
                     </Pill>
                   ),
               },
-              { header: "بارگذاری", hideOnCard: true, cell: (i) => <span className="xs mut">{i.uploadedByName} · {dayDateFa(i.createdAt)}</span> },
+              { header: t("libAdmin.colUpload"), hideOnCard: true, cell: (i) => <span className="xs mut">{i.uploadedByName} · {fmtDayDate(i.createdAt)}</span> },
               {
                 header: "",
                 end: true,
@@ -173,14 +175,14 @@ export default function LibraryAdminPage() {
                   <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
                     <button type="button" className="btn ghost xs" onClick={() => setLinking({ item: i, classId: "" })}>
                       <Icon name="link" size="s" />
-                      پیوند
+                      {t("libAdmin.link")}
                     </button>
                     <button type="button" className="btn ghost xs" onClick={() => setVis({ item: i, isPublic: i.isPublic, level: i.level ?? "" })}>
                       <Icon name="globe" size="s" />
-                      دسترسی
+                      {t("libAdmin.access")}
                     </button>
                     {staff ? (
-                      <button type="button" className="btn ghost xs ic" aria-label={`حذف ${i.title}`} style={{ color: "var(--bad)" }} onClick={() => void remove(i)}>
+                      <button type="button" className="btn ghost xs ic" aria-label={t("libAdmin.deleteFile", { title: i.title })} style={{ color: "var(--bad)" }} onClick={() => void remove(i)}>
                         <Icon name="trash" size="s" />
                       </button>
                     ) : null}
@@ -195,14 +197,14 @@ export default function LibraryAdminPage() {
       <Modal
         open={linking !== null}
         onClose={() => setLinking(null)}
-        title="پیوند به کلاس"
+        title={t("libAdmin.linkTitle")}
         footer={
           <>
             <button type="button" className="btn ghost" onClick={() => setLinking(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn pri" disabled={busy || !linking?.classId} onClick={() => void link()}>
-              پیوند
+              {t("libAdmin.link")}
             </button>
           </>
         }
@@ -210,11 +212,11 @@ export default function LibraryAdminPage() {
         {linking ? (
           <div className="col gap-m">
             <p className="sm">
-              <b className={cx(isLatin(linking.item.title) && "lat")}>{linking.item.title}</b> برای اعضای کلاس انتخابی قابل دانلود می‌شود و در «فایل‌ها»ی کلاس زنده دیده می‌شود.
+              <b className={cx(isLatin(linking.item.title) && "lat")}>{linking.item.title}</b> {t("libAdmin.linkText")}
             </p>
-            <Field label="کلاس">
+            <Field label={t("libAdmin.class")}>
               <select className="inp" value={linking.classId} onChange={(e) => setLinking({ ...linking, classId: e.target.value })}>
-                <option value="">انتخاب کلاس</option>
+                <option value="">{t("libAdmin.pickClass")}</option>
                 {(classes.data ?? [])
                   .filter((c) => !linking.item.classes.some((x) => x.classId === c.id))
                   .map((c) => (
@@ -231,14 +233,14 @@ export default function LibraryAdminPage() {
       <Modal
         open={vis !== null}
         onClose={() => setVis(null)}
-        title="دسترسی فایل"
+        title={t("libAdmin.visTitle")}
         footer={
           <>
             <button type="button" className="btn ghost" onClick={() => setVis(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn pri" disabled={busy} onClick={() => void saveVisibility()}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
@@ -246,12 +248,12 @@ export default function LibraryAdminPage() {
         {vis ? (
           <div className="col gap-m">
             <div className="row between sm m6">
-              <span>نمایش در کتابخانهٔ عمومی سایت</span>
-              <Switch on={vis.isPublic} onChange={(v) => setVis({ ...vis, isPublic: v })} label="عمومی" />
+              <span>{t("libAdmin.showPublic")}</span>
+              <Switch on={vis.isPublic} onChange={(v) => setVis({ ...vis, isPublic: v })} label={t("libAdmin.public")} />
             </div>
-            <Field label="سطح" optional hint="برای فیلتر کتابخانهٔ سایت">
+            <Field label={t("libAdmin.level")} optional hint={t("libAdmin.levelHint")}>
               <select className="inp" value={vis.level} onChange={(e) => setVis({ ...vis, level: e.target.value })}>
-                <option value="">بدون سطح</option>
+                <option value="">{t("libAdmin.noLevel")}</option>
                 {CEFR_LEVELS.map((l) => (
                   <option key={l} value={l}>
                     {l}
@@ -259,7 +261,7 @@ export default function LibraryAdminPage() {
                 ))}
               </select>
             </Field>
-            <p className="xs mut">فایل‌های عمومی را همه (حتی بدون ورود) می‌توانند دانلود کنند؛ فقط محتوایی را عمومی کنید که حق انتشارش را دارید.</p>
+            <p className="xs mut">{t("libAdmin.publicNote")}</p>
           </div>
         ) : null}
       </Modal>

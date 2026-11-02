@@ -8,17 +8,20 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Empty, ErrorNote, Field, Icon, Kpi, LoadingCards, PageHead, Pill, SearchBox, Seg } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
-import { dayDateFa, fa, relDayFa } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import type { StudentWord, WordBank } from "@models/redesign";
 
 type Filter = "all" | "due" | "mastered";
 type Draft = { id?: number; word: string; meaning: string; ipa: string; example: string };
 const EMPTY: Draft = { word: "", meaning: "", ipa: "", example: "" };
-const BOX_FA = ["تازه", "در حال یادگیری", "در حال یادگیری", "تقریباً بلد", "تقریباً بلد", "بلد"];
+/** Leitner box 0–5 → label key. */
+const BOX_KEY: MessageKey[] = ["words.box.new", "words.box.learning", "words.box.learning", "words.box.almost", "words.box.almost", "words.box.known"];
 
 /** Leitner word bank: words pinned in class are saved here automatically; students can add their own. */
 export default function WordsPage() {
+  const { t, num, fmtDayDate, relDay } = useI18n();
   const { data, isLoading, error, refetch } = useApi<WordBank>("WordBank?take=500", { id: "wordbank-all" });
   const { run, busy } = useAction();
   const [filter, setFilter] = useState<Filter>("all");
@@ -39,32 +42,32 @@ export default function WordsPage() {
     e.preventDefault();
     if (!draft?.word.trim()) return;
     const body = { word: draft.word.trim(), meaning: draft.meaning.trim() || null, ipa: draft.ipa.trim() || null, example: draft.example.trim() || null };
-    const r = draft.id ? await run(`WordBank/${draft.id}`, "PUT", body, "واژه به‌روز شد") : await run("WordBank", "POST", body, "واژه اضافه شد");
+    const r = draft.id ? await run(`WordBank/${draft.id}`, "PUT", body, t("words.updated")) : await run("WordBank", "POST", body, t("words.added"));
     if (r.ok) {
       setDraft(null);
       void refetch();
     }
   }
   async function remove(w: StudentWord) {
-    if (!window.confirm(`«${w.word}» از واژه‌های شما حذف شود؟`)) return;
-    const r = await run(`WordBank/${w.id}`, "DELETE", undefined, "واژه حذف شد");
+    if (!window.confirm(t("words.confirmDelete", { word: w.word }))) return;
+    const r = await run(`WordBank/${w.id}`, "DELETE", undefined, t("words.deleted"));
     if (r.ok) void refetch();
   }
 
   return (
-    <DashShell title="واژه‌های من">
+    <DashShell title={t("words.title")}>
       <PageHead
-        title="واژه‌های من"
-        sub="واژه‌هایی که استاد سر کلاس سنجاق می‌کند خودکار اینجا ذخیره می‌شوند. هر روز چند دقیقه مرور کنید؛ کارت‌های سخت زودتر برمی‌گردند."
+        title={t("words.title")}
+        sub={t("words.sub")}
         actions={
           <>
             <button type="button" className="btn sec" onClick={() => setDraft({ ...EMPTY })}>
               <Icon name="plus" size="s" />
-              واژهٔ تازه
+              {t("words.new")}
             </button>
             <button type="button" className="btn pri" disabled={!due.length} onClick={() => setReviewing(true)}>
               <Icon name="repeat" size="s" />
-              مرور {due.length ? `${fa(due.length)} کارت` : ""}
+              {due.length ? t("words.reviewN", { count: due.length }) : t("words.review")}
             </button>
           </>
         }
@@ -76,17 +79,17 @@ export default function WordsPage() {
       ) : (
         <>
           <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 4, ["--cm" as string]: 2 }}>
-            <Kpi label="همهٔ واژه‌ها" value={fa(data?.stats.total ?? 0)} icon="words" />
-            <Kpi label="برای مرور امروز" value={fa(data?.stats.dueCount ?? 0)} icon="repeat" tone="warn" />
-            <Kpi label="بلد هستید" value={fa(data?.stats.masteredCount ?? 0)} icon="checkC" tone="ok" />
-            <Kpi label="این هفته اضافه شد" value={fa(data?.stats.addedThisWeek ?? 0)} icon="plus" tone="navy" />
+            <Kpi label={t("words.all")} value={num(data?.stats.total ?? 0)} icon="words" />
+            <Kpi label={t("words.dueToday")} value={num(data?.stats.dueCount ?? 0)} icon="repeat" tone="warn" />
+            <Kpi label={t("words.mastered")} value={num(data?.stats.masteredCount ?? 0)} icon="checkC" tone="ok" />
+            <Kpi label={t("words.addedWeek")} value={num(data?.stats.addedThisWeek ?? 0)} icon="plus" tone="navy" />
           </div>
 
           {reviewing && due.length ? (
             <div style={{ maxWidth: 560, width: "100%", marginInline: "auto" }}>
               <Flashcards
                 words={due}
-                title="مرور امروز"
+                title={t("words.todayReview")}
                 onDone={() => {
                   setReviewing(false);
                   void refetch();
@@ -96,32 +99,32 @@ export default function WordsPage() {
           ) : null}
 
           {items.length === 0 ? (
-            <Empty icon="words" title="هنوز واژه‌ای ندارید" text="سر کلاس، واژه‌هایی که استاد سنجاق می‌کند خودکار اینجا می‌آیند. خودتان هم می‌توانید واژه اضافه کنید." action={<button type="button" className="btn pri" onClick={() => setDraft({ ...EMPTY })}>افزودن واژه</button>} />
+            <Empty icon="words" title={t("words.emptyT")} text={t("words.emptyS")} action={<button type="button" className="btn pri" onClick={() => setDraft({ ...EMPTY })}>{t("words.addWord")}</button>} />
           ) : (
             <section className="col gap-m">
               <div className="toolbar">
-                <SearchBox value={q} onChange={setQ} placeholder="جستجوی واژه یا معنی…" className="search" />
+                <SearchBox value={q} onChange={setQ} placeholder={t("words.search")} className="search" />
                 <Seg<Filter>
                   items={[
-                    { value: "all", label: "همه", count: items.length },
-                    { value: "due", label: "برای مرور", count: due.length },
-                    { value: "mastered", label: "بلد", count: data?.stats.masteredCount ?? 0 },
+                    { value: "all", label: t("words.filterAll"), count: items.length },
+                    { value: "due", label: t("words.filterDue"), count: due.length },
+                    { value: "mastered", label: t("words.filterKnown"), count: data?.stats.masteredCount ?? 0 },
                   ]}
                   value={filter}
                   onChange={setFilter}
-                  label="فیلتر واژه‌ها"
+                  label={t("words.filterLabel")}
                 />
               </div>
               <DataTable
                 rows={rows}
                 rowKey={(w) => w.id}
-                empty={<p className="sm mut">واژه‌ای با این فیلتر نیست.</p>}
+                empty={<p className="sm mut">{t("words.noneFilter")}</p>}
                 columns={[
                   {
-                    header: "واژه",
+                    header: t("words.colWord"),
                     cell: (w) => (
                       <span className="row gap-s">
-                        <button type="button" className="btn ghost xs ic" aria-label={`تلفظ ${w.word}`} onClick={() => speak(w.word)}>
+                        <button type="button" className="btn ghost xs ic" aria-label={t("words.pronounce", { word: w.word })} onClick={() => speak(w.word)}>
                           <Icon name="vol" size="s" />
                         </button>
                         <span className="col" style={{ gap: 0 }}>
@@ -133,23 +136,23 @@ export default function WordsPage() {
                       </span>
                     ),
                   },
-                  { header: "معنی", cell: (w) => <span className="sm">{w.meaning || "—"}</span> },
-                  { header: "مثال", hideOnCard: true, cell: (w) => (w.example ? <span className="xs lat ltr" style={{ fontStyle: "italic" }}>{w.example}</span> : <span className="faint">—</span>) },
+                  { header: t("words.colMeaning"), cell: (w) => <span className="sm">{w.meaning || "—"}</span> },
+                  { header: t("words.colExample"), hideOnCard: true, cell: (w) => (w.example ? <span className="xs lat ltr" style={{ fontStyle: "italic" }}>{w.example}</span> : <span className="faint">—</span>) },
                   {
-                    header: "وضعیت",
-                    cell: (w) => (w.isDue ? <Pill tone="warn">مرور امروز</Pill> : <Pill tone={w.box >= 5 ? "ok" : "teal"}>{BOX_FA[Math.min(5, Math.max(0, w.box))]}</Pill>),
+                    header: t("words.colStatus"),
+                    cell: (w) => (w.isDue ? <Pill tone="warn">{t("words.reviewToday")}</Pill> : <Pill tone={w.box >= 5 ? "ok" : "teal"}>{t(BOX_KEY[Math.min(5, Math.max(0, w.box))])}</Pill>),
                   },
-                  { header: "مرور بعدی", cell: (w) => <span className="xs mut">{w.isDue ? "امروز" : relDayFa(w.dueAt)}</span> },
-                  { header: "افزوده‌شده", hideOnCard: true, cell: (w) => <span className="xs mut">{dayDateFa(w.createdAt)}{w.sourceSessionId ? " · سر کلاس" : ""}</span> },
+                  { header: t("words.colNext"), cell: (w) => <span className="xs mut">{w.isDue ? t("words.today") : relDay(w.dueAt)}</span> },
+                  { header: t("words.colAdded"), hideOnCard: true, cell: (w) => <span className="xs mut">{fmtDayDate(w.createdAt)}{w.sourceSessionId ? t("words.inClass") : ""}</span> },
                   {
                     header: "",
                     end: true,
                     cell: (w) => (
                       <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
-                        <button type="button" className="btn ghost xs ic" aria-label={`ویرایش ${w.word}`} onClick={() => setDraft({ id: w.id, word: w.word, meaning: w.meaning ?? "", ipa: w.ipa ?? "", example: w.example ?? "" })}>
+                        <button type="button" className="btn ghost xs ic" aria-label={t("words.edit", { word: w.word })} onClick={() => setDraft({ id: w.id, word: w.word, meaning: w.meaning ?? "", ipa: w.ipa ?? "", example: w.example ?? "" })}>
                           <Icon name="edit" size="s" />
                         </button>
-                        <button type="button" className="btn ghost xs ic" aria-label={`حذف ${w.word}`} onClick={() => void remove(w)} style={{ color: "var(--bad)" }}>
+                        <button type="button" className="btn ghost xs ic" aria-label={t("words.delete", { word: w.word })} onClick={() => void remove(w)} style={{ color: "var(--bad)" }}>
                           <Icon name="trash" size="s" />
                         </button>
                       </span>
@@ -165,31 +168,31 @@ export default function WordsPage() {
       <Modal
         open={draft !== null}
         onClose={() => setDraft(null)}
-        title={draft?.id ? "ویرایش واژه" : "واژهٔ تازه"}
+        title={draft?.id ? t("words.editTitle") : t("words.new")}
         footer={
           <>
             <button type="button" className="btn ghost" onClick={() => setDraft(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="submit" form="word-form" className="btn pri" disabled={busy || !draft?.word.trim()}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
       >
         {draft ? (
           <form id="word-form" className="col gap-m" onSubmit={(e) => void save(e)}>
-            <Field label="واژه یا عبارت">
+            <Field label={t("words.wordLabel")}>
               <input className="inp lat ltr" value={draft.word} onChange={(e) => setDraft({ ...draft, word: e.target.value })} maxLength={120} required disabled={Boolean(draft.id)} autoFocus />
             </Field>
-            <Field label="معنی" optional>
+            <Field label={t("words.meaning")} optional>
               <input className="inp" value={draft.meaning} onChange={(e) => setDraft({ ...draft, meaning: e.target.value })} maxLength={300} />
             </Field>
             <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1, gap: 12 }}>
-              <Field label="تلفظ (IPA)" optional>
+              <Field label={t("words.ipa")} optional>
                 <input className="inp lat ltr" value={draft.ipa} onChange={(e) => setDraft({ ...draft, ipa: e.target.value })} maxLength={120} placeholder="/ˈwɜːd/" />
               </Field>
-              <Field label="مثال" optional>
+              <Field label={t("words.example")} optional>
                 <input className="inp lat ltr" value={draft.example} onChange={(e) => setDraft({ ...draft, example: e.target.value })} maxLength={300} />
               </Field>
             </div>

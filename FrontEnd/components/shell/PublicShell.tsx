@@ -1,37 +1,38 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import PublicHeader, { type PublicNavKey } from "@components/shell/PublicHeader";
-import { contactAddress, contactEmail, contactPhone } from "@components/site/contact";
+import { contactDetails } from "@components/site/contact";
 import SocialLinks from "@components/site/SocialLinks";
 import { Icon, Logo } from "@components/ui/kit";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 
-const CONTACT = { address: contactAddress, phone: contactPhone, email: contactEmail };
-
-export function contactInfo() {
-  return CONTACT;
-}
-
-const FOOT_NAV: Array<[string, string]> = [
-  ["خانه", "/"],
-  ["دوره‌ها", "/courses"],
-  ["گرامر", "/grammar"],
-  ["واژه‌ها", "/vocabulary"],
-  ["اساتید", "/teachers"],
-  ["درباره ما", "/about"],
-  ["تماس", "/contact"],
+const FOOT_NAV: Array<[MessageKey, string]> = [
+  ["pub.nav.home", "/"],
+  ["pub.nav.courses", "/courses"],
+  ["pub.nav.grammar", "/grammar"],
+  ["pub.nav.vocabulary", "/vocabulary"],
+  ["pub.nav.teachers", "/teachers"],
+  ["pub.nav.about", "/about"],
+  ["pub.nav.contact", "/contact"],
 ];
 
-const FOOT_MORE: Array<[string, string]> = [
-  ["برنامهٔ کلاس‌ها", "/schedule"],
-  ["درخواست تعیین سطح", "/placement-request"],
-  ["کتابخانه", "/library"],
-  ["پرسش‌های پرتکرار", "/faq"],
-  ["استعلام گواهی", "/verify"],
+const FOOT_MORE: Array<[MessageKey, string]> = [
+  ["pub.nav.schedule", "/schedule"],
+  ["pub.nav.placementRequest", "/placement-request"],
+  ["pub.nav.library", "/library"],
+  ["pub.nav.faq", "/faq"],
+  ["pub.nav.verify", "/verify"],
 ];
 
 export function PublicFooter() {
-  const year = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric" }).format(new Date());
+  const { t, locale } = useI18n();
+  const contact = contactDetails(t);
+  const year =
+    locale === "fa" ? new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric" }).format(new Date()) : String(new Date().getFullYear());
   return (
     <footer className="foot">
       <div className="wrap">
@@ -44,10 +45,10 @@ export function PublicFooter() {
             </div>
           </div>
           <div className="fmid">
-            <nav aria-label="پیوندهای اصلی">
+            <nav aria-label={t("pub.footMain")}>
               {FOOT_NAV.map(([label, href]) => (
                 <Link key={href} href={href}>
-                  {label}
+                  {t(label)}
                 </Link>
               ))}
             </nav>
@@ -60,30 +61,30 @@ export function PublicFooter() {
           </p>
         </div>
         <div className="fsub">
-          <nav aria-label="پیوندهای بیشتر">
+          <nav aria-label={t("pub.footMore")}>
             {FOOT_MORE.map(([label, href]) => (
               <Link key={href} href={href}>
-                {label}
+                {t(label)}
               </Link>
             ))}
           </nav>
           <div className="fcontact">
             <span>
               <Icon name="pin" size="s" />
-              {CONTACT.address}
+              {contact.address}
             </span>
             <span className="num">
               <Icon name="phone" size="s" />
-              {CONTACT.phone}
+              {contact.phone}
             </span>
             <span>
               <Icon name="mail" size="s" />
-              {CONTACT.email}
+              {contact.email}
             </span>
           </div>
         </div>
         <div className="fbot">
-          <span>© {year} کالج زبان tobe</span>
+          <span>{t("pub.copyright", { year })}</span>
           <span>فارسی · English</span>
         </div>
       </div>
@@ -106,10 +107,11 @@ export default function PublicShell({
   noFooter?: boolean;
   tone?: "hero";
 }) {
+  const { t } = useI18n();
   return (
     <div className="pub">
       <a className="skip-link" href="#main">
-        پرش به محتوا
+        {t("shell.skip")}
       </a>
       <PublicHeader active={active} tone={tone} />
       <main id="main">{children}</main>

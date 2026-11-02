@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import DashShell from "@components/shell/DashShell";
 import { CANDO, canDo } from "@components/site/blocks";
 import { Bar, Empty, Icon, LoadingCards, Lvl, PageHead, cx } from "@components/ui/kit";
-import { dayDateFa, fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { hasStaffAccess } from "@lib/utils";
 import { useAction, useApi } from "@lib/useApi";
 import type { PlacementAttemptItem, PlacementTestDetail, PlacementTestSummary } from "@models/index";
@@ -16,23 +16,25 @@ const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 const KEY = "tobe.placement.answers";
 
 function Result({ attempt, again }: { attempt: PlacementAttemptItem; again?: () => void }) {
+  const { t, fmtDayDate } = useI18n();
   const level = attempt.recommendedLevel ?? "";
   const base = level.replace("+", "").replace("Pre-", "");
   const idx = CANDO.findIndex(([l]) => l === base);
-  const name = idx >= 0 ? CANDO[idx][1] : "";
+  const name = idx >= 0 ? t(CANDO[idx][1]) : "";
+  const can = canDo(level);
   return (
     <div className="card col gap-l" style={{ maxWidth: 760, marginInline: "auto", width: "100%" }}>
       <div className="col gap-s" style={{ alignItems: "center", textAlign: "center" }}>
-        <span className="xs mut">سطح پیشنهادی شما</span>
+        <span className="xs mut">{t("ptest.yourLevel")}</span>
         <Lvl level={level} large />
         <h1 className="h1">
           {name ? `${name} · ` : ""}
           <span className="lat">{level || "—"}</span>
         </h1>
-        {canDo(level) ? <p className="lead" style={{ textAlign: "center" }}>{canDo(level)}</p> : null}
+        {can ? <p className="lead" style={{ textAlign: "center" }}>{t(can)}</p> : null}
         {attempt.rawScore != null && attempt.totalQuestions ? (
           <span className="sm mut">
-            {fa(attempt.rawScore)} پاسخ درست از {fa(attempt.totalQuestions)} · {attempt.completedAt ? dayDateFa(attempt.completedAt) : ""}
+            {t("ptest.score", { right: attempt.rawScore, total: attempt.totalQuestions })} · {attempt.completedAt ? fmtDayDate(attempt.completedAt) : ""}
           </span>
         ) : null}
       </div>
@@ -46,18 +48,18 @@ function Result({ attempt, again }: { attempt: PlacementAttemptItem; again?: () 
       </div>
       <div className="note navy">
         <Icon name="info" />
-        <span className="sm">پذیرش نتیجه را می‌بیند و کلاس هم‌سطح با جای خالی را به شما پیشنهاد می‌دهد. نتیجهٔ این آزمون دیگر قابل تغییر نیست.</span>
+        <span className="sm">{t("ptest.resultNote")}</span>
       </div>
       <div className="row wrap-r gap-s" style={{ justifyContent: "center" }}>
         <Link className="btn pri" href={base ? `/courses?level=${encodeURIComponent(base)}` : "/courses"}>
-          دوره‌های {base || "مناسب"}
+          {base ? t("ptest.coursesFor", { level: base }) : t("ptest.suitableCourses")}
         </Link>
         <Link className="btn sec" href="/dashboard">
-          بازگشت به خانه
+          {t("ptest.home")}
         </Link>
         {again ? (
           <button type="button" className="btn ghost" onClick={again}>
-            دیدن آزمون
+            {t("ptest.viewTest")}
           </button>
         ) : null}
       </div>
@@ -67,10 +69,11 @@ function Result({ attempt, again }: { attempt: PlacementAttemptItem; again?: () 
 
 /** Online placement test: one question per screen, question map, then a CEFR recommendation. */
 export default function DashboardPlacementPage() {
+  const { t, num } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const isStaff = hasStaffAccess(role);
   const list = useApi<PlacementTestSummary[]>("Placement", { id: "placement-list" });
-  const testId = (list.data ?? []).find((t) => t.isPublished)?.id ?? list.data?.[0]?.id;
+  const testId = (list.data ?? []).find((x) => x.isPublished)?.id ?? list.data?.[0]?.id;
   const detail = useApi<PlacementTestDetail>(testId ? `Placement/${testId}` : null, { id: `placement-${testId}` });
   const mine = useApi<PlacementAttemptItem[]>("Placement/attempts/mine", { id: "placement-mine" });
   const { run, busy } = useAction();
@@ -105,7 +108,7 @@ export default function DashboardPlacementPage() {
       setI(missing);
       return;
     }
-    const r = await run<PlacementAttemptItem>(`Placement/${testId}/attempts`, "POST", { answers: questions.map((q) => ({ questionId: q.id, choiceId: answers[q.id] })) }, "آزمون ثبت شد");
+    const r = await run<PlacementAttemptItem>(`Placement/${testId}/attempts`, "POST", { answers: questions.map((q) => ({ questionId: q.id, choiceId: answers[q.id] })) }, t("ptest.submitted"));
     if (r.ok) {
       try {
         window.sessionStorage.removeItem(`${KEY}.${testId}`);
@@ -121,13 +124,13 @@ export default function DashboardPlacementPage() {
   const answered = questions.filter((x) => answers[x.id]).length;
 
   return (
-    <DashShell title="آزمون تعیین سطح" back="/dashboard">
+    <DashShell title={t("ptest.title")} back="/dashboard">
       {isStaff ? (
         <div className="note navy row wrap-r">
           <Icon name="info" />
-          <span className="sm grow">این همان آزمونی است که زبان‌آموزان می‌بینند. نتیجه‌ها را از مسیر پذیرش بررسی کنید.</span>
+          <span className="sm grow">{t("ptest.staffNote")}</span>
           <Link className="btn sec sm" href="/dashboard/placement/admit">
-            پذیرش از تعیین سطح
+            {t("ptest.admit")}
           </Link>
         </div>
       ) : null}
@@ -139,29 +142,29 @@ export default function DashboardPlacementPage() {
         detail.isLoading ? (
           <LoadingCards n={1} h={260} />
         ) : (
-          <Empty icon="target" title="آزمون منتشرشده‌ای نیست" text="برای تعیین سطح حضوری یا تلفنی، درخواست بدهید." action={<Link className="btn pri" href="/placement-request">درخواست تعیین سطح</Link>} />
+          <Empty icon="target" title={t("ptest.noneT")} text={t("ptest.noneS")} action={<Link className="btn pri" href="/placement-request">{t("ptest.request")}</Link>} />
         )
       ) : questions.length === 0 ? (
-        <Empty icon="target" title="این آزمون هنوز سؤالی ندارد" />
+        <Empty icon="target" title={t("ptest.noQuestions")} />
       ) : (
         <div className="col gap-l" style={{ maxWidth: 820, marginInline: "auto", width: "100%" }}>
-          <PageHead title={detail.data.title} sub="به هر سؤال یک پاسخ بدهید. می‌توانید با نقشهٔ سؤال‌ها برگردید و پاسخ را عوض کنید." />
+          <PageHead title={detail.data.title} sub={t("ptest.sub")} />
           <div className="col gap-s">
             <div className="row between">
-              <b className="h3">آزمون تعیین سطح</b>
+              <b className="h3">{t("ptest.title")}</b>
               <span className="sm mut num">
-                سؤال {fa(i + 1)} از {fa(questions.length)}
+                {t("ptest.progress", { n: i + 1, total: questions.length })}
               </span>
             </div>
             <Bar value={((i + 1) / questions.length) * 100} />
           </div>
           {q ? (
             <section className="card col gap-l" style={{ padding: 28, boxShadow: "var(--sh-l)" }}>
-              <span className="xs mut">گزینهٔ درست را انتخاب کنید</span>
+              <span className="xs mut">{t("ptest.pick")}</span>
               <p className={cx(isLatin(q.prompt) && "lat ltr")} style={{ fontSize: 22, lineHeight: 1.6, textAlign: isLatin(q.prompt) ? "left" : "start", color: "var(--ink)" }}>
                 {q.prompt}
               </p>
-              <div className="opts" style={{ ["--c" as string]: 2 }} role="radiogroup" aria-label={`گزینه‌های سؤال ${fa(i + 1)}`}>
+              <div className="opts" style={{ ["--c" as string]: 2 }} role="radiogroup" aria-label={t("ptest.choicesOf", { n: i + 1 })}>
                 {q.choices.map((c) => (
                   <button key={c.id} type="button" role="radio" aria-checked={answers[q.id] === c.id} className={cx("opt-c", answers[q.id] === c.id && "on")} onClick={() => setAnswers((a) => ({ ...a, [q.id]: c.id }))}>
                     <span className="rad" />
@@ -174,34 +177,34 @@ export default function DashboardPlacementPage() {
               <div className="row between">
                 <button type="button" className="btn sec" disabled={i === 0} onClick={() => setI((n) => Math.max(0, n - 1))}>
                   <Icon name="arrowR" />
-                  قبلی
+                  {t("ptest.prev")}
                 </button>
                 {i < questions.length - 1 ? (
                   <button type="button" className="btn pri" onClick={() => setI((n) => n + 1)}>
-                    بعدی
+                    {t("ptest.next")}
                     <Icon name="arrowL" />
                   </button>
                 ) : (
                   <button type="button" className="btn pri" disabled={busy || isStaff} onClick={() => void submit()}>
-                    {answered < questions.length ? `${fa(questions.length - answered)} سؤال بی‌پاسخ` : "ارسال و ذخیرهٔ سطح"}
+                    {answered < questions.length ? t("ptest.unanswered", { count: questions.length - answered }) : t("ptest.send")}
                   </button>
                 )}
               </div>
             </section>
           ) : null}
           <div className="col gap-s">
-            <span className="xs mut">نقشهٔ سؤال‌ها · پاسخ‌داده‌ها پررنگ‌اند</span>
+            <span className="xs mut">{t("ptest.map")}</span>
             <div className="row wrap-r gap-xs">
               {questions.map((x, n) => (
-                <button key={x.id} type="button" className={cx("btn xs ic", n === i ? "dark" : answers[x.id] ? "soft" : "sec")} onClick={() => setI(n)} aria-label={`سؤال ${fa(n + 1)}${answers[x.id] ? " (پاسخ داده شد)" : ""}`} aria-current={n === i ? "step" : undefined}>
-                  {fa(n + 1)}
+                <button key={x.id} type="button" className={cx("btn xs ic", n === i ? "dark" : answers[x.id] ? "soft" : "sec")} onClick={() => setI(n)} aria-label={t(answers[x.id] ? "ptest.questionNAnswered" : "ptest.questionN", { n: n + 1 })} aria-current={n === i ? "step" : undefined}>
+                  {num(n + 1)}
                 </button>
               ))}
             </div>
           </div>
           {latest && preview ? (
             <button type="button" className="lnk sm" style={{ alignSelf: "flex-start" }} onClick={() => setPreview(false)}>
-              بازگشت به نتیجه
+              {t("ptest.backToResult")}
             </button>
           ) : null}
         </div>

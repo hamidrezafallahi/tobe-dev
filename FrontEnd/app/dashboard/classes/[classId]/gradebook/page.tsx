@@ -9,17 +9,19 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, Pill } from "@components/ui/kit";
 import { Modal, useToast } from "@components/ui/overlay";
-import { fa, pct } from "@lib/fa";
 import { downloadApiFile } from "@lib/download";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import type { ClassGradebook, CompletionEligibilityItem, GradebookRow } from "@models/index";
 import { useAppSelector } from "@store/index";
 
-const SOURCE_FA: Record<string, string> = { Class: "وزن این کلاس", Course: "وزن دوره", Default: "وزن پیش‌فرض مؤسسه" };
-const p = (v?: number | null) => (v == null ? "—" : pct(Math.round(v)));
+const SOURCE_KEY: Record<string, MessageKey> = { Class: "gradebook.source.Class", Course: "gradebook.source.Course", Default: "gradebook.source.Default" };
 
 export default function ClassGradebookPage() {
+  const { t, pct } = useI18n();
+  const p = (v?: number | null) => (v == null ? "—" : pct(Math.round(v)));
   const params = useParams<{ classId: string }>();
   const classId = Number(params?.classId ?? 0);
   const role = useAppSelector((s) => s.auth.role);
@@ -42,7 +44,7 @@ export default function ClassGradebookPage() {
   async function saveWeights(e: FormEvent) {
     e.preventDefault();
     if (!weights || sum !== 100) return;
-    const r = await run("Gradebook/weights", "PUT", { classId, attendancePercent: Number(weights.a), homeworkPercent: Number(weights.h), quizzesPercent: Number(weights.q) }, "وزن‌ها ذخیره شد");
+    const r = await run("Gradebook/weights", "PUT", { classId, attendancePercent: Number(weights.a), homeworkPercent: Number(weights.h), quizzesPercent: Number(weights.q) }, t("gradebook.weightsSaved"));
     if (r.ok) {
       setWeights(null);
       void book.refetch();
@@ -52,12 +54,12 @@ export default function ClassGradebookPage() {
     setDownloading(key);
     const ok = await downloadApiFile(path, name);
     setDownloading(null);
-    if (!ok) toast("دانلود ممکن نشد.", true);
+    if (!ok) toast(t("gradebook.downloadFailed"), true);
   }
   async function issue(enrollmentId: number) {
     const r = await run<{ serialNumber?: string }>("Certificates/completion", "POST", { enrollmentId });
     if (r.ok) {
-      toast(r.data?.serialNumber ? `گواهی صادر شد: ${r.data.serialNumber}` : "گواهی صادر شد");
+      toast(r.data?.serialNumber ? t("gradebook.issuedSerial", { serial: r.data.serialNumber }) : t("gradebook.issued"));
       void elig.refetch();
     }
   }
@@ -74,29 +76,29 @@ export default function ClassGradebookPage() {
     if (e?.eligible)
       return staff ? (
         <button type="button" className="btn soft xs" disabled={busy} onClick={() => void issue(e.enrollmentId)}>
-          صدور گواهی
+          {t("gradebook.issue")}
         </button>
       ) : (
-        <Pill tone="ok">واجد شرایط</Pill>
+        <Pill tone="ok">{t("gradebook.eligible")}</Pill>
       );
     // Only a Completed enrollment can be certified; point staff to where that happens.
     if (staff && e && !e.enrollmentCompleted && e.attendanceMet && e.finalGradeMet)
       return (
-        <Link className="lnk sm" href={`/dashboard/classes/${classId}/enrollments`} title="گواهی پایان دوره بعد از «تکمیل دوره» در ثبت‌نام‌ها صادر می‌شود">
-          تکمیل دوره برای صدور
+        <Link className="lnk sm" href={`/dashboard/classes/${classId}/enrollments`} title={t("gradebook.completeHint")}>
+          {t("gradebook.completeFirst")}
         </Link>
       );
     const attOk = (r.attendancePercent ?? 0) >= reqAtt;
     const finOk = r.finalPercent >= reqFinal;
-    if (attOk && finOk) return <Pill tone="ok">واجد شرایط</Pill>;
-    return <Pill tone="bad">{!finOk ? "در خطر" : "حضور کم"}</Pill>;
+    if (attOk && finOk) return <Pill tone="ok">{t("gradebook.eligible")}</Pill>;
+    return <Pill tone="bad">{!finOk ? t("gradebook.atRisk") : t("gradebook.lowAttendance")}</Pill>;
   };
 
   return (
-    <DashShell title="دفتر نمره" back="/dashboard">
+    <DashShell title={t("gradebook.title")} back="/dashboard">
       <ClassHead classId={classId} active="gradebook" />
       {!canView ? (
-        <Empty icon="lock" title="دفتر نمره برای استاد و پذیرش است" />
+        <Empty icon="lock" title={t("gradebook.noAccess")} />
       ) : book.isLoading ? (
         <LoadingCards n={2} />
       ) : book.error ? (
@@ -107,51 +109,51 @@ export default function ClassGradebookPage() {
             <div className="row wrap-r gap-s">
               {(
                 [
-                  ["حضور", w?.attendancePercent],
-                  ["تکالیف", w?.homeworkPercent],
-                  ["آزمون‌ها", w?.quizzesPercent],
-                ] as Array<[string, number | undefined]>
-              ).map(([t, v]) => (
-                <span key={t} className="pill navy" style={{ height: 30, fontSize: 13 }}>
-                  {t} <b>{p(v)}</b>
+                  ["gradebook.attendance", w?.attendancePercent],
+                  ["gradebook.homework", w?.homeworkPercent],
+                  ["gradebook.quizzes", w?.quizzesPercent],
+                ] as Array<[MessageKey, number | undefined]>
+              ).map(([label, v]) => (
+                <span key={label} className="pill navy" style={{ height: 30, fontSize: 13 }}>
+                  {t(label)} <b>{p(v)}</b>
                 </span>
               ))}
-              <span className="xs mut">{SOURCE_FA[w?.source ?? "Default"] ?? ""}</span>
+              <span className="xs mut">{SOURCE_KEY[w?.source ?? "Default"] ? t(SOURCE_KEY[w?.source ?? "Default"]) : ""}</span>
               <button type="button" className="lnk sm" onClick={() => setWeights({ a: String(w?.attendancePercent ?? 20), h: String(w?.homeworkPercent ?? 40), q: String(w?.quizzesPercent ?? 40) })}>
-                ویرایش وزن‌ها
+                {t("gradebook.editWeights")}
               </button>
             </div>
             {staff ? (
               <button type="button" className="btn sec sm" disabled={downloading === "csv"} onClick={() => void download(`Gradebook/report.csv?classId=${classId}`, `gradebook-class-${classId}.csv`, "csv")}>
                 <Icon name="download" size="s" />
-                خروجی CSV
+                {t("gradebook.csv")}
               </button>
             ) : null}
           </div>
           <DataTable
             rows={rows}
             rowKey={(r) => r.studentUserId}
-            empty={<Empty icon="users" title="هنوز زبان‌آموزی در این کلاس نیست" />}
+            empty={<Empty icon="users" title={t("gradebook.empty")} />}
             columns={[
               {
-                header: "زبان‌آموز",
+                header: t("gradebook.colStudent"),
                 cell: (r) => (
                   <span className="row gap-s">
                     <Av name={r.studentName} size="s" />
                     <b className="sm">{r.studentName}</b>
-                    {r.enrollmentStatus === "Completed" ? <Pill tone="navy">تکمیل‌شده</Pill> : null}
+                    {r.enrollmentStatus === "Completed" ? <Pill tone="navy">{t("gradebook.completed")}</Pill> : null}
                   </span>
                 ),
               },
-              { header: "حضور", end: true, cell: (r) => <span className="num" title={`${fa(r.presentOrExcusedCount)} از ${fa(r.occurrenceCount)} جلسه`}>{p(r.attendancePercent)}</span> },
-              { header: "تکالیف", end: true, cell: (r) => <span className="num" title={`${fa(r.gradedAssignmentCount)} از ${fa(r.assignmentCount)} تکلیف`}>{p(r.homeworkPercent)}</span> },
-              { header: "آزمون‌ها", end: true, cell: (r) => <span className="num" title={`${fa(r.completedQuizCount)} از ${fa(r.quizCount)} آزمون`}>{p(r.quizPercent)}</span> },
-              { header: "نمرهٔ نهایی", end: true, cell: (r) => <b className="num" style={{ color: r.finalPercent < reqFinal ? "var(--bad)" : "var(--ink)" }}>{p(r.finalPercent)}</b> },
-              { header: "گواهی", cell: certCell },
+              { header: t("gradebook.attendance"), end: true, cell: (r) => <span className="num" title={t("gradebook.sessionsOf", { done: r.presentOrExcusedCount, total: r.occurrenceCount })}>{p(r.attendancePercent)}</span> },
+              { header: t("gradebook.homework"), end: true, cell: (r) => <span className="num" title={t("gradebook.assignmentsOf", { done: r.gradedAssignmentCount, total: r.assignmentCount })}>{p(r.homeworkPercent)}</span> },
+              { header: t("gradebook.quizzes"), end: true, cell: (r) => <span className="num" title={t("gradebook.quizzesOf", { done: r.completedQuizCount, total: r.quizCount })}>{p(r.quizPercent)}</span> },
+              { header: t("gradebook.final"), end: true, cell: (r) => <b className="num" style={{ color: r.finalPercent < reqFinal ? "var(--bad)" : "var(--ink)" }}>{p(r.finalPercent)}</b> },
+              { header: t("gradebook.certificate"), cell: certCell },
             ]}
           />
           <p className="xs mut">
-            حد نصاب گواهی پایان دوره: حضور {pct(reqAtt)} و نمرهٔ نهایی {pct(reqFinal)} (از تنظیمات مؤسسه).
+            {t("gradebook.threshold", { att: pct(reqAtt), final: pct(reqFinal) })}
           </p>
         </>
       )}
@@ -159,14 +161,14 @@ export default function ClassGradebookPage() {
       <Modal
         open={weights !== null}
         onClose={() => setWeights(null)}
-        title="وزن نمره‌ها در این کلاس"
+        title={t("gradebook.weightsTitle")}
         footer={
           <>
             <button type="button" className="btn ghost" onClick={() => setWeights(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="submit" form="weights-form" className="btn pri" disabled={busy || sum !== 100}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
@@ -176,17 +178,17 @@ export default function ClassGradebookPage() {
             <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 3, gap: 12 }}>
               {(
                 [
-                  ["a", "حضور"],
-                  ["h", "تکالیف"],
-                  ["q", "آزمون‌ها"],
-                ] as Array<["a" | "h" | "q", string]>
-              ).map(([k, t]) => (
-                <Field key={k} label={`${t} (٪)`}>
+                  ["a", "gradebook.attendance"],
+                  ["h", "gradebook.homework"],
+                  ["q", "gradebook.quizzes"],
+                ] as Array<["a" | "h" | "q", MessageKey]>
+              ).map(([k, label]) => (
+                <Field key={k} label={t("gradebook.percentField", { label: t(label) })}>
                   <input className="inp num" type="number" min={0} max={100} step={5} value={weights[k]} onChange={(e) => setWeights({ ...weights, [k]: e.target.value })} />
                 </Field>
               ))}
             </div>
-            <span className={sum === 100 ? "xs mut" : "errmsg"}>جمع: {fa(sum)} از ۱۰۰</span>
+            <span className={sum === 100 ? "xs mut" : "errmsg"}>{t("gradebook.sum", { sum, total: 100 })}</span>
           </form>
         ) : null}
       </Modal>

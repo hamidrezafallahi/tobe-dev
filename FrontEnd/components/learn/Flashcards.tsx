@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { speak } from "@components/classroom/Panels";
 import { Icon, cx } from "@components/ui/kit";
-import { fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction } from "@lib/useApi";
 import type { StudentWord } from "@models/redesign";
 
@@ -29,6 +29,7 @@ export default function Flashcards({
   onReviewed?: (id: number, result: Result) => void;
   dark?: boolean;
 }) {
+  const { t } = useI18n();
   const deck = useMemo(() => words.slice(0, 40), [words]);
   const [i, setI] = useState(0);
   const [flip, setFlip] = useState(false);
@@ -61,17 +62,17 @@ export default function Flashcards({
         <span className="ico ok">
           <Icon name="check" />
         </span>
-        <b className="h4">مرور تمام شد</b>
+        <b className="h4">{t("flash.done")}</b>
         <span className="sm mut">
-          {fa(known)} از {fa(deck.length)} واژه را بلد بودید. کارت‌های سخت زودتر دوباره می‌آیند.
+          {t("flash.knownOf", { known, total: deck.length })}
         </span>
         <div className="row gap-s">
           <button type="button" className="btn sec sm" onClick={() => { setI(0); setKnown(0); }}>
-            دوباره
+            {t("flash.again")}
           </button>
           {onDone ? (
             <button type="button" className="btn pri sm" onClick={onDone}>
-              تمام
+              {t("flash.finish")}
             </button>
           ) : null}
         </div>
@@ -82,9 +83,9 @@ export default function Flashcards({
   return (
     <div className="card col gap-m" style={{ width: "100%", textAlign: "start", color: "var(--text)" }}>
       <div className="row between">
-        <b className="sm">{title ?? "مرور واژه‌ها"}</b>
+        <b className="sm">{title ?? t("flash.title")}</b>
         <span className="xs mut num">
-          {fa(i + 1)} از {fa(deck.length)}
+          {t("flash.progress", { current: i + 1, total: deck.length })}
         </span>
       </div>
       <button
@@ -92,7 +93,7 @@ export default function Flashcards({
         className="col gap-xs"
         style={{ alignItems: "center", padding: quick ? 24 : 36, borderRadius: 14, background: dark ? "var(--tile-2)" : "var(--paper)", width: "100%", minHeight: quick ? 120 : 180, justifyContent: "center" }}
         onClick={() => setFlip((f) => !f)}
-        aria-label={flip ? "نمایش واژه" : "نمایش معنی"}
+        aria-label={flip ? t("flash.showWord") : t("flash.showMeaning")}
       >
         {flip ? (
           <>
@@ -105,33 +106,33 @@ export default function Flashcards({
               {w.word}
             </span>
             {w.ipa ? <span className="xs mut lat ltr">{w.ipa}</span> : null}
-            <span className="xs mut">برای دیدن معنی بزنید</span>
+            <span className="xs mut">{t("flash.tapToSee")}</span>
           </>
         )}
       </button>
       <div className="row gap-s">
-        <button type="button" className="btn ghost sm ic" aria-label={`تلفظ ${w.word}`} onClick={() => speak(w.word)}>
+        <button type="button" className="btn ghost sm ic" aria-label={t("flash.pronounce", { word: w.word })} onClick={() => speak(w.word)}>
           <Icon name="vol" size="s" />
         </button>
         {quick ? (
           <>
             <button type="button" className="btn sec sm grow" disabled={busy} onClick={() => void answer("again")}>
-              بلد نبودم
+              {t("flash.didntKnow")}
             </button>
             <button type="button" className="btn soft sm grow" disabled={busy} onClick={() => void answer("easy")}>
-              بلد بودم
+              {t("flash.knew")}
             </button>
           </>
         ) : (
           <>
             <button type="button" className={cx("btn sm grow", "bad-o")} disabled={busy} onClick={() => void answer("again")}>
-              دوباره
+              {t("flash.again")}
             </button>
             <button type="button" className="btn sec sm grow" disabled={busy} onClick={() => void answer("hard")}>
-              سخت بود
+              {t("flash.hard")}
             </button>
             <button type="button" className="btn soft sm grow" disabled={busy} onClick={() => void answer("easy")}>
-              آسان بود
+              {t("flash.easy")}
             </button>
           </>
         )}

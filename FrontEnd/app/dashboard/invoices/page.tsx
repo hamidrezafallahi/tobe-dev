@@ -7,19 +7,20 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Bar, Empty, ErrorNote, INVOICE_TONE, Icon, Kpi, LoadingCards, Money, PageHead, StatusPill } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
-import { dayDateFa, fa, pct, timeFa } from "@lib/fa";
 import { downloadApiFile } from "@lib/download";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
-import { PAYMENT_METHOD_LABELS, type InvoiceItem, type PaymentMethod } from "@models/index";
+import { PAYMENT_METHOD_KEYS, type InvoiceItem, type PaymentMethod } from "@models/index";
 import { useAppSelector } from "@store/index";
 
 const OPEN = new Set(["Issued", "PartiallyPaid", "Overdue"]);
 
-function methodFa(m: string) {
-  return PAYMENT_METHOD_LABELS[m as Exclude<PaymentMethod, "OnlineGateway">] ?? (m === "OnlineGateway" ? "درگاه آنلاین" : m);
-}
-
 export default function StudentInvoicesPage() {
+  const { t, num, pct, fmtDayDate, fmtTime } = useI18n();
+  const methodFa = (m: string) => {
+    const key = PAYMENT_METHOD_KEYS[m as Exclude<PaymentMethod, "OnlineGateway">];
+    return key ? t(key) : m === "OnlineGateway" ? t("billing.gatewayMethod") : m;
+  };
   const router = useRouter();
   const toast = useToast();
   const role = useAppSelector((s) => s.auth.role);
@@ -45,38 +46,38 @@ export default function StudentInvoicesPage() {
     setDownloading(key);
     const ok = await downloadApiFile(path, name);
     setDownloading(null);
-    if (!ok) toast("دانلود ممکن نشد. دوباره تلاش کنید.", true);
+    if (!ok) toast(t("myInvoices.downloadFailed"), true);
   }
 
   return (
-    <DashShell title="فاکتورها">
-      <PageHead title="فاکتورهای من" sub="شهریه و پرداخت‌های ترم‌های شما" />
+    <DashShell title={t("myInvoices.shellTitle")}>
+      <PageHead title={t("myInvoices.title")} sub={t("myInvoices.sub")} />
       {!isStudent && role ? (
-        <Empty icon="receipt" title="این صفحه برای زبان‌آموزان است" text="فاکتورهای زبان‌آموزان را از بخش بدهکاران یا ثبت‌نام کلاس ببینید." />
+        <Empty icon="receipt" title={t("myInvoices.studentsOnlyT")} text={t("myInvoices.studentsOnlyS")} />
       ) : isLoading ? (
         <LoadingCards n={3} />
       ) : error ? (
         <ErrorNote onRetry={() => void refetch()} />
       ) : rows.length === 0 ? (
-        <Empty icon="receipt" title="فاکتوری ثبت نشده است" text="پس از ثبت‌نام در کلاس، فاکتور شهریه اینجا نمایش داده می‌شود." />
+        <Empty icon="receipt" title={t("myInvoices.emptyT")} text={t("myInvoices.emptyS")} />
       ) : (
         <>
           <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
-            <Kpi label="مانده بدهی" value={<Money amount={remaining} currency={currency} />} delta={nextDue ? `سررسید بعدی ${dayDateFa(nextDue.dueDate)}` : "بدهی ندارید"} icon="alert" tone={remaining ? "warn" : "ok"} />
-            <Kpi label="پرداخت‌شده" value={<Money amount={paid} currency={currency} />} delta={`${fa(payments)} پرداخت`} icon="checkC" tone="ok" />
-            <Kpi label="فاکتورهای باز" value={fa(open.length)} delta={open.map((i) => i.classTitle).filter(Boolean).slice(0, 2).join("، ") || undefined} icon="receipt" tone="navy" />
+            <Kpi label={t("myInvoices.remaining")} value={<Money amount={remaining} currency={currency} />} delta={nextDue ? t("myInvoices.nextDue", { date: fmtDayDate(nextDue.dueDate) }) : t("myInvoices.noDebt")} icon="alert" tone={remaining ? "warn" : "ok"} />
+            <Kpi label={t("myInvoices.paid")} value={<Money amount={paid} currency={currency} />} delta={t("myInvoices.payments", { count: payments })} icon="checkC" tone="ok" />
+            <Kpi label={t("myInvoices.open")} value={num(open.length)} delta={open.map((i) => i.classTitle).filter(Boolean).slice(0, 2).join(t("fmt.listSep")) || undefined} icon="receipt" tone="navy" />
           </div>
 
           <DataTable
             rows={rows}
             rowKey={(i) => i.id}
             columns={[
-              { header: "فاکتور", cell: (i) => <b className="num ltr">INV-{fa(i.id)}</b> },
-              { header: "کلاس", cell: (i) => i.classTitle ?? "—" },
-              { header: "سررسید", cell: (i) => dayDateFa(i.dueDate) },
-              { header: "مبلغ", end: true, cell: (i) => <Money amount={i.netAmount} currency={i.currency} /> },
+              { header: t("myInvoices.colInvoice"), cell: (i) => <b className="num ltr">INV-{num(i.id)}</b> },
+              { header: t("myInvoices.colClass"), cell: (i) => i.classTitle ?? "—" },
+              { header: t("myInvoices.colDue"), cell: (i) => fmtDayDate(i.dueDate) },
+              { header: t("myInvoices.colAmount"), end: true, cell: (i) => <Money amount={i.netAmount} currency={i.currency} /> },
               {
-                header: "پرداخت",
+                header: t("myInvoices.colPaid"),
                 cell: (i) => {
                   const p = i.netAmount ? Math.round(((i.paidAmount ?? 0) / i.netAmount) * 100) : 100;
                   return (
@@ -87,7 +88,7 @@ export default function StudentInvoicesPage() {
                   );
                 },
               },
-              { header: "وضعیت", cell: (i) => <StatusPill map={INVOICE_TONE} status={String(i.status)} /> },
+              { header: t("myInvoices.colStatus"), cell: (i) => <StatusPill map={INVOICE_TONE} status={String(i.status)} /> },
               {
                 header: "",
                 end: true,
@@ -95,7 +96,7 @@ export default function StudentInvoicesPage() {
                   <span className="row gap-xs wrap-r" style={{ justifyContent: "flex-end" }}>
                     {OPEN.has(String(i.status)) && policy?.onlineGatewayEnabled ? (
                       <button type="button" className="btn pri xs" disabled={busy} onClick={() => void pay(i)}>
-                        پرداخت آنلاین
+                        {t("myInvoices.payOnline")}
                       </button>
                     ) : null}
                     {(i.payments ?? []).map((p) => (
@@ -104,14 +105,15 @@ export default function StudentInvoicesPage() {
                         type="button"
                         className="btn ghost xs"
                         disabled={downloading === `r${p.id}`}
-                        title={`${methodFa(String(p.method))} · ${dayDateFa(p.paidAt)} ${timeFa(p.paidAt)}${p.referenceCode ? ` · ${p.referenceCode}` : ""}`}
+                        title={`${methodFa(String(p.method))} · ${fmtDayDate(p.paidAt)} ${fmtTime(p.paidAt)}${p.referenceCode ? ` · ${p.referenceCode}` : ""}`}
                         onClick={() => void download(`Invoices/mine/${i.id}/payments/${p.id}/receipt.pdf`, `receipt-${p.id}.pdf`, `r${p.id}`)}
                       >
                         <Icon name="receipt" size="s" />
-                        رسید{(i.payments?.length ?? 0) > 1 ? ` ${dayDateFa(p.paidAt)}` : ""}
+                        {t("myInvoices.receipt")}
+                        {(i.payments?.length ?? 0) > 1 ? ` ${fmtDayDate(p.paidAt)}` : ""}
                       </button>
                     ))}
-                    <button type="button" className="btn ghost xs ic" aria-label="دانلود PDF فاکتور" disabled={downloading === `i${i.id}`} onClick={() => void download(`Invoices/mine/${i.id}/invoice.pdf`, `invoice-${i.id}.pdf`, `i${i.id}`)}>
+                    <button type="button" className="btn ghost xs ic" aria-label={t("myInvoices.downloadPdf")} disabled={downloading === `i${i.id}`} onClick={() => void download(`Invoices/mine/${i.id}/invoice.pdf`, `invoice-${i.id}.pdf`, `i${i.id}`)}>
                       <Icon name="download" size="s" />
                     </button>
                   </span>
@@ -121,7 +123,7 @@ export default function StudentInvoicesPage() {
           />
           <div className="note navy">
             <Icon name="info" />
-            <span className="sm">پرداخت حضوری یا کارت‌به‌کارت را پذیرش ثبت می‌کند و رسید همین‌جا نمایش داده می‌شود.</span>
+            <span className="sm">{t("myInvoices.inPerson")}</span>
           </div>
         </>
       )}

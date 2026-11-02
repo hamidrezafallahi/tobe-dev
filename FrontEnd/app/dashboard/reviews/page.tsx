@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 
 import DashShell from "@components/shell/DashShell";
 import { Av, Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Stars, StatusPill, Tabs, type Tone } from "@components/ui/kit";
-import { agoFa, dayDateFa, fa, fullDateFa, timeFa, toLatinDigits } from "@lib/fa";
+import { toLatinDigits } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import type { ReviewAdmin, ReviewStatus } from "@models/index";
@@ -17,10 +19,10 @@ type Act = "approve" | "reject";
 /** Backend clamps `take` to 500; each status list is fetched separately so the tabs can show counts. */
 const TAKE = 500;
 const STATUSES: ReviewStatus[] = ["Pending", "Approved", "Rejected"];
-const STATUS_TONE: Record<string, [string, Tone]> = {
-  Pending: ["در انتظار", "warn"],
-  Approved: ["تأییدشده", "ok"],
-  Rejected: ["ردشده", "bad"],
+const STATUS_TONE: Record<string, [MessageKey, Tone]> = {
+  Pending: ["reviewsAdmin.status.Pending", "warn"],
+  Approved: ["reviewsAdmin.status.Approved", "ok"],
+  Rejected: ["reviewsAdmin.status.Rejected", "bad"],
 };
 const ORDER: Record<ReviewStatus, number> = { Pending: 0, Approved: 1, Rejected: 2 };
 
@@ -34,6 +36,7 @@ const norm = (s: string | null | undefined) =>
 
 /** Moderation queue: reviews of the institute and of teachers go public only after approval. */
 export default function ReviewsPage() {
+  const { t } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const pending = useApi<ReviewAdmin[]>(staff ? `Reviews/admin?status=Pending&take=${TAKE}` : null, { id: "reviews-admin-Pending" });
@@ -89,7 +92,7 @@ export default function ReviewsPage() {
       `Reviews/${r.id}/${act}`,
       "POST",
       { note: note.trim() || null },
-      act === "approve" ? "نظر تأیید شد و در سایت نمایش داده می‌شود." : "نظر رد شد و در سایت نمایش داده نمی‌شود."
+      act === "approve" ? t("reviewsAdmin.approved") : t("reviewsAdmin.rejected")
     );
     // Keep the buttons locked until the lists are fresh, so the moved card cannot be moderated twice.
     if (res.ok) await refreshAll();
@@ -97,57 +100,57 @@ export default function ReviewsPage() {
   }
 
   return (
-    <DashShell title="نظرات">
+    <DashShell title={t("reviewsAdmin.title")}>
       <PageHead
-        title="نظرات"
-        sub="نظرها فقط پس از تأیید در سایت نمایش داده می‌شوند. نام کامل نویسنده فقط اینجا دیده می‌شود؛ سایت نام کوتاه را نشان می‌دهد."
+        title={t("reviewsAdmin.title")}
+        sub={t("reviewsAdmin.sub")}
         actions={
           staff ? (
             <button type="button" className="btn sec" disabled={fetching} onClick={() => void refreshAll()}>
               <Icon name="rotate" size="s" />
-              به‌روزرسانی
+              {t("reviewsAdmin.refresh")}
             </button>
           ) : null
         }
       />
       {!staff ? (
-        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" text="این صفحه فقط برای مدیر و کارمندان مؤسسه است." />
+        <Empty icon="lock" title={t("reviewsAdmin.staffOnlyT")} text={t("reviewsAdmin.staffOnlyS")} />
       ) : (
         <>
           <Tabs<TabKey>
             items={[
-              { value: "Pending", label: "در انتظار", count: pending.data?.length },
-              { value: "Approved", label: "تأییدشده", count: approved.data?.length },
-              { value: "Rejected", label: "ردشده", count: rejected.data?.length },
-              { value: "all", label: "همه", count: allLoaded ? lists.Pending.length + lists.Approved.length + lists.Rejected.length : undefined },
+              { value: "Pending", label: t("reviewsAdmin.status.Pending"), count: pending.data?.length },
+              { value: "Approved", label: t("reviewsAdmin.status.Approved"), count: approved.data?.length },
+              { value: "Rejected", label: t("reviewsAdmin.status.Rejected"), count: rejected.data?.length },
+              { value: "all", label: t("reviewsAdmin.all"), count: allLoaded ? lists.Pending.length + lists.Approved.length + lists.Rejected.length : undefined },
             ]}
             value={tab}
             onChange={setTab}
-            label="وضعیت نظر"
+            label={t("reviewsAdmin.statusLabel")}
           />
           <div className="toolbar">
-            <SearchBox value={q} onChange={setQ} placeholder="نویسنده، استاد یا متن نظر" className="search" />
+            <SearchBox value={q} onChange={setQ} placeholder={t("reviewsAdmin.search")} className="search" />
             <Chips<Target>
               items={[
-                { value: "all", label: "همه", count: inTab.length },
-                { value: "Teacher", label: "دربارهٔ استاد", count: inTab.filter((r) => r.targetType === "Teacher").length },
-                { value: "Institute", label: "دربارهٔ مؤسسه", count: inTab.filter((r) => r.targetType === "Institute").length },
+                { value: "all", label: t("reviewsAdmin.all"), count: inTab.length },
+                { value: "Teacher", label: t("reviewsAdmin.aboutTeacher"), count: inTab.filter((r) => r.targetType === "Teacher").length },
+                { value: "Institute", label: t("reviewsAdmin.aboutInstitute"), count: inTab.filter((r) => r.targetType === "Institute").length },
               ]}
               value={target}
               onChange={setTarget}
               scroll
-              label="موضوع نظر"
+              label={t("reviewsAdmin.targetLabel")}
             />
           </div>
           {isLoading ? (
             <LoadingCards n={3} h={150} />
           ) : error ? (
-            <ErrorNote text="دریافت نظرات ممکن نشد. دوباره تلاش کنید." onRetry={() => void refreshAll()} />
+            <ErrorNote text={t("reviewsAdmin.loadError")} onRetry={() => void refreshAll()} />
           ) : rows.length === 0 ? (
             inTab.length === 0 && tab === "Pending" ? (
-              <Empty icon="checkC" title="صف بررسی خالی است" text="نظر تازه‌ای در انتظار تأیید نیست." />
+              <Empty icon="checkC" title={t("reviewsAdmin.queueEmptyT")} text={t("reviewsAdmin.queueEmptyS")} />
             ) : (
-              <Empty icon="chat" title={inTab.length ? "نظری با این فیلتر نیست" : "نظری در این وضعیت نیست"} />
+              <Empty icon="chat" title={inTab.length ? t("reviewsAdmin.noneFilter") : t("reviewsAdmin.noneStatus")} />
             )
           ) : (
             <div className="col gap-m">
@@ -161,7 +164,7 @@ export default function ReviewsPage() {
                   onModerate={moderate}
                 />
               ))}
-              {capped ? <p className="xs faint">فقط {fa(TAKE)} نظر آخر هر وضعیت نمایش داده می‌شود.</p> : null}
+              {capped ? <p className="xs faint">{t("reviewsAdmin.capped", { count: TAKE })}</p> : null}
             </div>
           )}
         </>
@@ -183,16 +186,17 @@ function ReviewCard({
   disabled: boolean;
   onModerate: (r: ReviewAdmin, act: Act, note: string) => Promise<void>;
 }) {
+  const { t, fmtFullDate, fmtDayDate, fmtTime, ago } = useI18n();
   const [note, setNote] = useState(r.moderationNote ?? "");
   const [open, setOpen] = useState(Boolean(r.moderationNote));
   const aboutTeacher = r.targetType === "Teacher";
 
   return (
-    <article className="card col gap-m" aria-label={`نظر ${r.authorFullName}`}>
+    <article className="card col gap-m" aria-label={t("reviewsAdmin.cardLabel", { name: r.authorFullName })}>
       <div className="row wrap-r gap-s">
         <Av name={r.authorFullName} size="s" />
         <b className="sm">{r.authorFullName}</b>
-        <span className="xs mut">نام عمومی: {r.authorDisplayName}</span>
+        <span className="xs mut">{t("reviewsAdmin.publicName", { name: r.authorDisplayName })}</span>
         <span className="ms-auto">
           <Stars value={r.rating} />
         </span>
@@ -200,37 +204,37 @@ function ReviewCard({
       <blockquote style={{ fontSize: 15, lineHeight: 1.95, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>«{r.comment}»</blockquote>
       <div className="row wrap-r gap-s">
         <Pill tone="navy" icon={aboutTeacher ? "user" : "award"}>
-          {aboutTeacher ? `دربارهٔ ${r.teacherName ?? "استاد"}` : "دربارهٔ مؤسسه"}
+          {aboutTeacher ? (r.teacherName ? t("reviewsAdmin.aboutName", { name: r.teacherName }) : t("reviewsAdmin.aboutTeacher")) : t("reviewsAdmin.aboutInstitute")}
         </Pill>
         {showStatus ? <StatusPill map={STATUS_TONE} status={r.status} /> : null}
-        <time className="xs faint" dateTime={r.createdAt} title={fullDateFa(r.createdAt)}>
-          {dayDateFa(r.createdAt)} · {timeFa(r.createdAt)}
+        <time className="xs faint" dateTime={r.createdAt} title={fmtFullDate(r.createdAt)}>
+          {fmtDayDate(r.createdAt)} · {fmtTime(r.createdAt)}
         </time>
         {r.moderatedAt && r.status !== "Pending" ? (
           <span className="xs faint">
-            {r.status === "Approved" ? "تأیید" : "رد"} {agoFa(r.moderatedAt)}
+            {t(r.status === "Approved" ? "reviewsAdmin.approvedAgo" : "reviewsAdmin.rejectedAgo", { ago: ago(r.moderatedAt) })}
           </span>
         ) : null}
       </div>
       {open ? (
-        <Field label="یادداشت برای نویسنده" optional hint="نویسنده این یادداشت را کنار نظرش می‌بیند. با تأیید یا رد ذخیره می‌شود.">
-          <input className="inp" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="مثلاً لطفاً نام افراد دیگر را از متن حذف کنید" />
+        <Field label={t("reviewsAdmin.noteLabel")} optional hint={t("reviewsAdmin.noteHint")}>
+          <input className="inp" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder={t("reviewsAdmin.notePh")} />
         </Field>
       ) : null}
       <div className="row wrap-r gap-s">
         <button type="button" className="btn ghost sm" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           <Icon name="note" size="s" />
-          {open ? "بستن یادداشت" : note.trim() ? "ویرایش یادداشت" : "افزودن یادداشت"}
+          {open ? t("reviewsAdmin.closeNote") : note.trim() ? t("reviewsAdmin.editNote") : t("reviewsAdmin.addNote")}
         </button>
         <span className="ms-auto row gap-s">
           {r.status !== "Rejected" ? (
             <button type="button" className="btn bad-o sm" disabled={disabled} onClick={() => void onModerate(r, "reject", note)}>
-              {busyAct === "reject" ? "در حال ثبت…" : r.status === "Approved" ? "رد و پنهان‌کردن" : "رد"}
+              {busyAct === "reject" ? t("reviewsAdmin.saving") : r.status === "Approved" ? t("reviewsAdmin.rejectHide") : t("reviewsAdmin.reject")}
             </button>
           ) : null}
           {r.status !== "Approved" ? (
             <button type="button" className="btn pri sm" disabled={disabled} onClick={() => void onModerate(r, "approve", note)}>
-              {busyAct === "approve" ? "در حال ثبت…" : r.status === "Rejected" ? "تأیید و نمایش" : "تأیید"}
+              {busyAct === "approve" ? t("reviewsAdmin.saving") : r.status === "Rejected" ? t("reviewsAdmin.approveShow") : t("reviewsAdmin.approve")}
             </button>
           ) : null}
         </span>

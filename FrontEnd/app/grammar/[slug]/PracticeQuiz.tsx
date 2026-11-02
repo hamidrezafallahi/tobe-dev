@@ -3,13 +3,14 @@
 import { useState } from "react";
 
 import { Icon, cx } from "@components/ui/kit";
-import { fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import type { GrammarPractice } from "@models/redesign";
 
 const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 
 /** Inline practice: tap an answer for instant feedback, then move on. */
 export default function PracticeQuiz({ questions }: { questions: GrammarPractice[] }) {
+  const { t } = useI18n();
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const q = questions[i];
@@ -23,16 +24,16 @@ export default function PracticeQuiz({ questions }: { questions: GrammarPractice
     <section className="card col gap-m" aria-labelledby="practice-title">
       <div className="row between">
         <b className="h3" id="practice-title">
-          تمرین سریع
+          {t("quiz.title")}
         </b>
         <span className="xs mut">
-          سؤال {fa(i + 1)} از {fa(questions.length)}
+          {t("quiz.progress", { current: i + 1, total: questions.length })}
         </span>
       </div>
       <p className={cx(isLatin(q.prompt) && "lat ltr")} style={{ fontSize: 18 }}>
         {q.prompt}
       </p>
-      <div className="opts" style={{ ["--c" as string]: Math.min(3, q.options.length) }} role="radiogroup" aria-label="گزینه‌ها">
+      <div className="opts" style={{ ["--c" as string]: Math.min(3, q.options.length) }} role="radiogroup" aria-label={t("quiz.options")}>
         {q.options.map((o, k) => {
           const isPicked = picked === k;
           const showRight = answered && k === q.correctIndex;
@@ -56,21 +57,21 @@ export default function PracticeQuiz({ questions }: { questions: GrammarPractice
       {answered ? (
         <div className={cx("note", !correct && "bad")} role="status">
           <Icon name={correct ? "checkC" : "info"} />
-          <span className="sm">{q.explanation || (correct ? "درست است." : "نه کاملاً؛ گزینهٔ سبز درست است.")}</span>
+          <span className="sm">{q.explanation || (correct ? t("quiz.right") : t("quiz.wrong"))}</span>
         </div>
       ) : null}
       <div className="row between">
-        <span className="xs mut">{finished ? `امتیاز شما: ${fa(score)} از ${fa(questions.length)}` : ""}</span>
+        <span className="xs mut">{finished ? t("quiz.score", { score, total: questions.length }) : ""}</span>
         <span className="row gap-s">
           {i > 0 ? (
             <button type="button" className="btn ghost sm" onClick={() => setI(i - 1)}>
               <Icon name="arrowR" size="s" />
-              قبلی
+              {t("quiz.prev")}
             </button>
           ) : null}
           {i < questions.length - 1 ? (
             <button type="button" className="btn sec sm" onClick={() => setI(i + 1)} disabled={!answered}>
-              سؤال بعد
+              {t("quiz.next")}
               <Icon name="arrowL" size="s" />
             </button>
           ) : finished ? (
@@ -83,7 +84,7 @@ export default function PracticeQuiz({ questions }: { questions: GrammarPractice
               }}
             >
               <Icon name="rotate" size="s" />
-              دوباره
+              {t("quiz.again")}
             </button>
           ) : null}
         </span>

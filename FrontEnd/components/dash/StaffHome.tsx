@@ -5,20 +5,22 @@ import Link from "next/link";
 import { Greet } from "@components/dash/common";
 import DataTable from "@components/ui/DataTable";
 import { Av, Bar, ErrorNote, Icon, Kpi, LoadingCards, Pill } from "@components/ui/kit";
-import { agoFa, currencyLabel, fa, grp, millions, pct, timeFa } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useApi } from "@lib/useApi";
 import type { StaffDashboard, StaffSessionRow } from "@models/redesign";
 import { useAppSelector } from "@store/index";
 
-function sessionState(s: StaffSessionRow): [string, "live" | "out" | "navy" | "bad"] {
-  if (s.isLive) return ["زنده", "live"];
-  if (s.status === "Cancelled") return ["لغو شد", "bad"];
+function sessionState(s: StaffSessionRow): [MessageKey, "live" | "out" | "navy" | "bad"] {
+  if (s.isLive) return ["staffHome.state.live", "live"];
+  if (s.status === "Cancelled") return ["staffHome.state.cancelled", "bad"];
   // "Completed" = the room was closed (teacher ended it early, or its time ran out).
-  if (s.status === "Completed" || new Date(s.endsAtUtc).getTime() < Date.now()) return ["برگزار شد", "out"];
-  return ["برنامه‌ریزی‌شده", "navy"];
+  if (s.status === "Completed" || new Date(s.endsAtUtc).getTime() < Date.now()) return ["staffHome.state.held", "out"];
+  return ["staffHome.state.scheduled", "navy"];
 }
 
 export default function StaffHome() {
+  const { t, num, grp, pct, millions, currencyLabel, ago, fmtTime } = useI18n();
   const user = useAppSelector((s) => s.auth.user);
   const { data, isLoading, error, refetch } = useApi<StaffDashboard>("StaffDashboard", { id: "shell-staff" });
 
@@ -28,94 +30,98 @@ export default function StaffHome() {
   const cur = currencyLabel(data.currency);
   const line =
     data.newPlacementRequests || data.overdueInvoices
-      ? `امروز ${data.newPlacementRequests ? `${fa(data.newPlacementRequests)} درخواست تعیین سطح تازه` : ""}${data.newPlacementRequests && data.overdueInvoices ? " و " : ""}${data.overdueInvoices ? `${fa(data.overdueInvoices)} فاکتور معوق` : ""} منتظر شماست.`
-      : "صف درخواست‌ها و معوقه‌ها خالی است.";
+      ? data.newPlacementRequests && data.overdueInvoices
+        ? t("staffHome.waitingBoth", { req: data.newPlacementRequests, inv: data.overdueInvoices })
+        : data.newPlacementRequests
+          ? t("staffHome.waitingReq", { req: data.newPlacementRequests })
+          : t("staffHome.waitingInv", { inv: data.overdueInvoices })
+      : t("staffHome.clear");
 
   return (
     <>
       <Greet name={user?.fullName} line={line} />
 
       <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 2 }}>
-        <Kpi label="ثبت‌نام فعال" value={fa(data.activeEnrollments)} delta={data.activatedThisWeek ? `+${fa(data.activatedThisWeek)} در این هفته` : "بدون تغییر این هفته"} deltaTone={data.activatedThisWeek ? "up" : undefined} icon="users" href="/dashboard/classes" />
-        <Kpi label="کلاس‌های باز" value={fa(data.openClasses)} delta={`میانگین پرشدن ${pct(Math.round(data.avgFillPercent))}`} icon="grid" tone="navy" href="/dashboard/classes" />
+        <Kpi label={t("staffHome.activeEnrollments")} value={num(data.activeEnrollments)} delta={data.activatedThisWeek ? t("staffHome.thisWeek", { count: data.activatedThisWeek }) : t("staffHome.noChange")} deltaTone={data.activatedThisWeek ? "up" : undefined} icon="users" href="/dashboard/classes" />
+        <Kpi label={t("staffHome.openClasses")} value={num(data.openClasses)} delta={t("staffHome.avgFill", { value: pct(Math.round(data.avgFillPercent)) })} icon="grid" tone="navy" href="/dashboard/classes" />
         <Kpi
-          label="درخواست تعیین سطح"
+          label={t("staffHome.placementRequests")}
           value={
             <>
-              {fa(data.newPlacementRequests)} <small>جدید</small>
+              {num(data.newPlacementRequests)} <small>{t("staffHome.new")}</small>
             </>
           }
-          delta={data.oldestNewPlacementAt ? `قدیمی‌ترین: ${agoFa(data.oldestNewPlacementAt)}` : "صف خالی است"}
+          delta={data.oldestNewPlacementAt ? t("staffHome.oldest", { ago: ago(data.oldestNewPlacementAt) }) : t("staffHome.queueEmpty")}
           icon="phone"
           tone="warn"
           href="/dashboard/placement-requests"
         />
-        <Kpi label="فاکتور معوق" value={fa(data.overdueInvoices)} delta={`${millions(data.overdueAmount)} میلیون ${cur}`} deltaTone={data.overdueInvoices ? "dn" : undefined} icon="alert" tone="bad" href="/dashboard/debtors" />
+        <Kpi label={t("staffHome.overdue")} value={num(data.overdueInvoices)} delta={t("staffHome.millions", { value: millions(data.overdueAmount), currency: cur })} deltaTone={data.overdueInvoices ? "dn" : undefined} icon="alert" tone="bad" href="/dashboard/debtors" />
       </div>
 
       <div className="row wrap-r gap-s">
         <Link className="btn pri" href="/dashboard/classes">
           <Icon name="plus" size="s" />
-          ثبت‌نام زبان‌آموز
+          {t("staffHome.enroll")}
         </Link>
         <Link className="btn sec" href="/dashboard/users">
           <Icon name="user" size="s" />
-          کاربر تازه
+          {t("staffHome.newUser")}
         </Link>
         <Link className="btn sec" href="/dashboard/debtors">
           <Icon name="card" size="s" />
-          ثبت پرداخت
+          {t("staffHome.recordPayment")}
         </Link>
         <Link className="btn sec" href="/dashboard/classes">
           <Icon name="grid" size="s" />
-          کلاس تازه
+          {t("staffHome.newClass")}
         </Link>
       </div>
 
       <div className="split t-stack" style={{ ["--aside" as string]: "420px" }}>
         <section className="col gap-m">
           <div className="row between">
-            <h2 className="h2">جلسات امروز</h2>
+            <h2 className="h2">{t("staffHome.todaySessions")}</h2>
             <Link className="lnk sm" href="/dashboard/calendar">
-              تقویم
+              {t("staffHome.calendar")}
             </Link>
           </div>
           <DataTable
             rows={data.todaySessions}
             rowKey={(r) => r.occurrenceId}
-            empty={<div className="card s sm mut">امروز جلسه‌ای در برنامه نیست.</div>}
+            empty={<div className="card s sm mut">{t("staffHome.noSessions")}</div>}
             columns={[
-              { header: "ساعت", cell: (r) => <b className="num">{timeFa(r.startsAtUtc)}</b> },
+              { header: t("staffHome.colTime"), cell: (r) => <b className="num">{fmtTime(r.startsAtUtc)}</b> },
               {
-                header: "کلاس",
+                header: t("staffHome.colClass"),
                 cell: (r) => (
                   <Link className="lnk" href={`/dashboard/classes/${r.classId}/enrollments`}>
                     {r.classTitle}
                   </Link>
                 ),
               },
-              { header: "استاد", cell: (r) => r.teacherName ?? "—" },
+              { header: t("staffHome.colTeacher"), cell: (r) => r.teacherName ?? "—" },
               {
-                header: "وضعیت",
+                header: t("staffHome.colStatus"),
                 cell: (r) => {
-                  const [t, tone] = sessionState(r);
+                  const [label, tone] = sessionState(r);
                   return (
                     <Pill tone={tone} dot={tone === "live"}>
-                      {t}
+                      {t(label)}
                     </Pill>
                   );
                 },
               },
-              { header: "آنلاین", end: true, cell: (r) => <span className="num">{r.isLive ? `${fa(r.online)}/${fa(r.enrolled)}` : "—"}</span> },
+              { header: t("staffHome.colOnline"), end: true, cell: (r) => <span className="num">{r.isLive ? `${num(r.online)}/${num(r.enrolled)}` : "—"}</span> },
             ]}
           />
         </section>
 
         <section className="card col gap-m">
           <div className="row between">
-            <b className="h3">درخواست‌های تازهٔ تعیین سطح</b>
+            <b className="h3">{t("staffHome.newRequests")}</b>
             <Link className="lnk sm" href="/dashboard/placement-requests">
-              همه
+              {t("staffHome.all")}
             </Link>
           </div>
           {data.newRequests.length ? (
@@ -128,25 +134,25 @@ export default function StaffHome() {
                     <b className="sm">{name}</b>
                     <span className="xs mut">
                       {r.language}
-                      {r.currentLevel ? ` · ${r.currentLevel}` : ""} · {agoFa(r.createdAt)}
+                      {r.currentLevel ? ` · ${r.currentLevel}` : ""} · {ago(r.createdAt)}
                     </span>
                   </div>
                   <span className="xs num ltr dt-only">{r.phone}</span>
-                  <a className="btn soft sm ic" href={`tel:${r.phone}`} aria-label={`تماس با ${name}`}>
+                  <a className="btn soft sm ic" href={`tel:${r.phone}`} aria-label={t("staffHome.call", { name })}>
                     <Icon name="phone" size="s" />
                   </a>
                 </div>
               );
             })
           ) : (
-            <p className="sm mut">درخواست تازه‌ای نیست.</p>
+            <p className="sm mut">{t("staffHome.noRequests")}</p>
           )}
         </section>
       </div>
 
       <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
         <section className="card col gap-m">
-          <b className="h3">کلاس‌های نزدیک به تکمیل</b>
+          <b className="h3">{t("staffHome.almostFull")}</b>
           {data.almostFull.length ? (
             data.almostFull.map((c) => {
               const fill = Math.round((c.active / Math.max(1, c.capacity)) * 100);
@@ -159,21 +165,21 @@ export default function StaffHome() {
                     <Bar value={fill} tone={fill >= 100 ? "bad" : "warn"} />
                   </div>
                   <span className="xs num" style={{ whiteSpace: "nowrap" }}>
-                    {fa(c.active)}/{fa(c.capacity)}
+                    {num(c.active)}/{num(c.capacity)}
                   </span>
-                  {c.waitlist ? <Pill tone="navy">{fa(c.waitlist)} در انتظار</Pill> : null}
+                  {c.waitlist ? <Pill tone="navy">{t("staffHome.waiting", { count: c.waitlist })}</Pill> : null}
                 </Link>
               );
             })
           ) : (
-            <p className="sm mut">کلاسی به ظرفیت نزدیک نیست.</p>
+            <p className="sm mut">{t("staffHome.noneFull")}</p>
           )}
         </section>
         <section className="card col gap-m">
           <div className="row between">
-            <b className="h3">بیشترین معوقه</b>
+            <b className="h3">{t("staffHome.topDebts")}</b>
             <Link className="lnk sm" href="/dashboard/debtors">
-              همه
+              {t("staffHome.all")}
             </Link>
           </div>
           {data.topDebtors.length ? (
@@ -187,11 +193,11 @@ export default function StaffHome() {
                 <span className="num sm">
                   {grp(d.remaining)} <small>{cur}</small>
                 </span>
-                <Pill tone={d.daysOverdue > 14 ? "bad" : "warn"}>{fa(d.daysOverdue)} روز</Pill>
+                <Pill tone={d.daysOverdue > 14 ? "bad" : "warn"}>{t("staffHome.days", { count: d.daysOverdue })}</Pill>
               </div>
             ))
           ) : (
-            <p className="sm mut">فاکتور معوقی نیست.</p>
+            <p className="sm mut">{t("staffHome.noOverdue")}</p>
           )}
         </section>
       </div>

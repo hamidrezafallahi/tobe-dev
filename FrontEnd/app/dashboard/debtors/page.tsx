@@ -7,11 +7,12 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, Empty, ErrorNote, Field, Icon, Kpi, LoadingCards, Money, PageHead, Pill, SearchBox, Seg, Tabs } from "@components/ui/kit";
 import { Modal, useToast } from "@components/ui/overlay";
-import { currencyLabel, dayDateFa, fa, grp, millions, toLatinDigits } from "@lib/fa";
+import { toLatinDigits } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { downloadApiFile } from "@lib/download";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
-import { PAYMENT_METHOD_LABELS, type InvoiceItem } from "@models/index";
+import { PAYMENT_METHOD_KEYS, type InvoiceItem } from "@models/index";
 import { useAppSelector } from "@store/index";
 
 type View = "overdue" | "unpaid";
@@ -26,6 +27,7 @@ function daysOverdue(i: InvoiceItem) {
 
 /** Chase overdue invoices and record payments (partial allowed; payments are never deleted). */
 export default function DashboardDebtorsPage() {
+  const { t, num, grp, millions, currencyLabel, fmtDayDate } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const toast = useToast();
   const staff = hasStaffAccess(role);
@@ -39,8 +41,8 @@ export default function DashboardDebtorsPage() {
   const overdue = open.filter((i) => String(i.status) === "Overdue" || daysOverdue(i) > 0);
   const list = (view === "overdue" ? overdue : open)
     .filter((i) => {
-      const t = toLatinDigits(q.trim()).toLowerCase();
-      return !t || i.studentName.toLowerCase().includes(t) || i.studentEmail.toLowerCase().includes(t) || (i.studentPhone ?? "").includes(t) || (i.classTitle ?? "").toLowerCase().includes(t);
+      const term = toLatinDigits(q.trim()).toLowerCase();
+      return !term || i.studentName.toLowerCase().includes(term) || i.studentEmail.toLowerCase().includes(term) || (i.studentPhone ?? "").includes(term) || (i.classTitle ?? "").toLowerCase().includes(term);
     })
     .sort((a, b) => daysOverdue(b) - daysOverdue(a) || remainingOf(b) - remainingOf(a));
   const cur = open[0]?.currency ?? "IRR";
@@ -52,8 +54,8 @@ export default function DashboardDebtorsPage() {
   async function record() {
     if (!pay) return;
     const amount = Number(toLatinDigits(pay.amount).replace(/[^\d]/g, ""));
-    if (!amount) return toast("مبلغ را وارد کنید.", true);
-    const r = await run(`Invoices/${pay.inv.id}/payments`, "POST", { amount, method: pay.method, referenceCode: pay.ref.trim() || null }, "پرداخت ثبت شد؛ رسید صادر شد.");
+    if (!amount) return toast(t("billing.enterAmount"), true);
+    const r = await run(`Invoices/${pay.inv.id}/payments`, "POST", { amount, method: pay.method, referenceCode: pay.ref.trim() || null }, t("debtors.paymentRecorded"));
     if (r.ok) {
       setPay(null);
       void refetch();
@@ -73,18 +75,18 @@ export default function DashboardDebtorsPage() {
   }
 
   return (
-    <DashShell title="بدهکاران">
+    <DashShell title={t("debtors.shellTitle")}>
       <PageHead
-        title="بدهکاران و معوقه"
+        title={t("debtors.title")}
         actions={
           <button type="button" className="btn sec" disabled={!list.length} onClick={exportCsv}>
             <Icon name="download" size="s" />
-            خروجی CSV
+            {t("debtors.csv")}
           </button>
         }
       />
       {!staff ? (
-        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" />
+        <Empty icon="lock" title={t("debtors.staffOnly")} />
       ) : isLoading ? (
         <LoadingCards n={3} />
       ) : error ? (
@@ -92,16 +94,16 @@ export default function DashboardDebtorsPage() {
       ) : (
         <>
           <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
-            <Kpi label="کل مانده" value={<Money amount={total} currency={cur} />} delta={`${fa(open.length)} فاکتور باز`} icon="receipt" tone="navy" />
-            <Kpi label="معوق (سررسید گذشته)" value={`${millions(overdueSum)} م`} delta={`${fa(overdue.length)} فاکتور · میلیون ${currencyLabel(cur)}`} deltaTone={overdue.length ? "dn" : undefined} icon="alert" tone="bad" />
+            <Kpi label={t("debtors.total")} value={<Money amount={total} currency={cur} />} delta={t("debtors.openInvoices", { count: open.length })} icon="receipt" tone="navy" />
+            <Kpi label={t("debtors.overdue")} value={t("debtors.overdueValue", { value: millions(overdueSum) })} delta={t("debtors.overdueDelta", { count: overdue.length, currency: currencyLabel(cur) })} deltaTone={overdue.length ? "dn" : undefined} icon="alert" tone="bad" />
             <Kpi
-              label="بدهکاران"
+              label={t("debtors.debtors")}
               value={
                 <>
-                  {fa(debtors)} <small>نفر</small>
+                  {num(debtors)} <small>{t("debtors.people")}</small>
                 </>
               }
-              delta={late14 ? `${fa(late14)} نفر بیش از ۱۴ روز` : "کسی بیش از ۱۴ روز معوق نیست"}
+              delta={late14 ? t("debtors.late14", { count: late14 }) : t("debtors.noneLate14")}
               icon="users"
               tone="warn"
             />
@@ -109,24 +111,24 @@ export default function DashboardDebtorsPage() {
           <div className="row between wrap-r gap-s">
             <Tabs<View>
               items={[
-                { value: "overdue", label: "معوق", count: overdue.length },
-                { value: "unpaid", label: "همهٔ پرداخت‌نشده‌ها", count: open.length },
+                { value: "overdue", label: t("debtors.tabOverdue"), count: overdue.length },
+                { value: "unpaid", label: t("debtors.tabUnpaid"), count: open.length },
               ]}
               value={view}
               onChange={setView}
-              label="نمای بدهکاران"
+              label={t("debtors.viewLabel")}
             />
           </div>
           <div className="toolbar">
-            <SearchBox value={q} onChange={setQ} placeholder="نام، ایمیل، تلفن یا کلاس" className="search" />
+            <SearchBox value={q} onChange={setQ} placeholder={t("debtors.search")} className="search" />
           </div>
           <DataTable
             rows={list}
             rowKey={(i) => i.id}
-            empty={<Empty icon="checkC" title={view === "overdue" ? "فاکتور معوقی نیست" : "فاکتور پرداخت‌نشده‌ای نیست"} />}
+            empty={<Empty icon="checkC" title={view === "overdue" ? t("debtors.noneOverdue") : t("debtors.noneUnpaid")} />}
             columns={[
               {
-                header: "زبان‌آموز",
+                header: t("debtors.colStudent"),
                 cell: (i) => (
                   <span className="row gap-s">
                     <Av name={i.studentName} size="s" />
@@ -140,7 +142,7 @@ export default function DashboardDebtorsPage() {
                 ),
               },
               {
-                header: "کلاس",
+                header: t("debtors.colClass"),
                 cell: (i) =>
                   i.classId ? (
                     <Link className="xs lnk" href={`/dashboard/classes/${i.classId}/enrollments`}>
@@ -150,24 +152,24 @@ export default function DashboardDebtorsPage() {
                     <span className="xs mut">—</span>
                   ),
               },
-              { header: "فاکتور", cell: (i) => <span className="xs num ltr">INV-{fa(i.id)}</span> },
+              { header: t("debtors.colInvoice"), cell: (i) => <span className="xs num ltr">INV-{num(i.id)}</span> },
               {
-                header: "سررسید",
+                header: t("debtors.colDue"),
                 cell: (i) => {
                   const d = daysOverdue(i);
-                  return d ? <Pill tone={d > 14 ? "bad" : "warn"}>{fa(d)} روز گذشته</Pill> : <Pill tone="out">سررسید {dayDateFa(i.dueDate)}</Pill>;
+                  return d ? <Pill tone={d > 14 ? "bad" : "warn"}>{t("debtors.daysPast", { count: d })}</Pill> : <Pill tone="out">{t("debtors.dueOn", { date: fmtDayDate(i.dueDate) })}</Pill>;
                 },
               },
-              { header: "مانده", end: true, cell: (i) => <b className="num">{grp(remainingOf(i))}</b> },
+              { header: t("debtors.colRemaining"), end: true, cell: (i) => <b className="num">{grp(remainingOf(i))}</b> },
               {
                 header: "",
                 end: true,
                 cell: (i) => (
                   <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
                     <button type="button" className="btn pri xs" onClick={() => setPay({ inv: i, amount: String(remainingOf(i)), method: "Card", ref: "" })}>
-                      ثبت پرداخت
+                      {t("debtors.record")}
                     </button>
-                    <button type="button" className="btn ghost xs ic" aria-label="PDF فاکتور" onClick={() => void downloadApiFile(`Invoices/${i.id}/invoice.pdf`, `invoice-${i.id}.pdf`).then((ok) => !ok && toast("دانلود ممکن نشد.", true))}>
+                    <button type="button" className="btn ghost xs ic" aria-label={t("debtors.invoicePdf")} onClick={() => void downloadApiFile(`Invoices/${i.id}/invoice.pdf`, `invoice-${i.id}.pdf`).then((ok) => !ok && toast(t("billing.downloadFailed"), true))}>
                       <Icon name="download" size="s" />
                     </button>
                   </span>
@@ -181,14 +183,14 @@ export default function DashboardDebtorsPage() {
       <Modal
         open={pay !== null}
         onClose={() => setPay(null)}
-        title="ثبت پرداخت"
+        title={t("debtors.record")}
         footer={
           <>
             <button type="button" className="btn sec grow" onClick={() => setPay(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn pri grow" disabled={busy} onClick={() => void record()}>
-              ثبت پرداخت
+              {t("debtors.record")}
             </button>
           </>
         }
@@ -197,23 +199,23 @@ export default function DashboardDebtorsPage() {
           <div className="col gap-m">
             <div className="well row between sm wrap-r gap-s">
               <span>
-                {pay.inv.studentName} · INV-{fa(pay.inv.id)}
+                {pay.inv.studentName} · INV-{num(pay.inv.id)}
               </span>
               <b>
-                مانده <Money amount={remainingOf(pay.inv)} currency={pay.inv.currency} />
+                {t("debtors.remaining")} <Money amount={remainingOf(pay.inv)} currency={pay.inv.currency} />
               </b>
             </div>
-            <Field label="مبلغ پرداخت" hint={`پرداخت جزئی مجاز است · ${grp(Number(toLatinDigits(pay.amount).replace(/[^\d]/g, "")) || 0)} ${currencyLabel(pay.inv.currency)}`}>
+            <Field label={t("debtors.amount")} hint={t("debtors.amountHint", { amount: grp(Number(toLatinDigits(pay.amount).replace(/[^\d]/g, "")) || 0), currency: currencyLabel(pay.inv.currency) })}>
               <input className="inp num ltr" inputMode="numeric" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} autoFocus />
             </Field>
             <div className="col gap-s">
-              <span className="lbl">روش</span>
-              <Seg<string> items={Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => ({ value, label }))} value={pay.method} onChange={(v) => setPay({ ...pay, method: v })} label="روش پرداخت" stretch />
+              <span className="lbl">{t("debtors.method")}</span>
+              <Seg<string> items={Object.entries(PAYMENT_METHOD_KEYS).map(([value, label]) => ({ value, label: t(label) }))} value={pay.method} onChange={(v) => setPay({ ...pay, method: v })} label={t("debtors.methodLabel")} stretch />
             </div>
-            <Field label="کد پیگیری" optional>
+            <Field label={t("debtors.ref")} optional>
               <input className="inp ltr" value={pay.ref} onChange={(e) => setPay({ ...pay, ref: e.target.value })} maxLength={100} />
             </Field>
-            <p className="xs mut">دریافت‌کننده شما ثبت می‌شوید. پرداخت ثبت‌شده حذف نمی‌شود؛ اشتباه را با باطل کردن فاکتور و سند بستانکار اصلاح کنید.</p>
+            <p className="xs mut">{t("debtors.receiverNote")}</p>
           </div>
         ) : null}
       </Modal>

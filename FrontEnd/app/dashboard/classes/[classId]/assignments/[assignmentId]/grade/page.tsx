@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import DashShell from "@components/shell/DashShell";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, Switch, cx } from "@components/ui/kit";
-import { fa, fullDateFa, timeFa } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { isSubmittedStatus, isTextSubmissionType, type AssignmentSubmissionItem, type ClassAssignmentItem } from "@models/index";
@@ -13,16 +14,17 @@ import { useAppSelector } from "@store/index";
 
 type ClassInfo = { id: number; title: string };
 type Draft = { content: number; organization: number; language: number; score: number; feedback: string; rubric: boolean };
-const CRITERIA: Array<[keyof Pick<Draft, "content" | "organization" | "language">, string]> = [
-  ["content", "محتوا"],
-  ["organization", "سازمان‌دهی"],
-  ["language", "زبان"],
+const CRITERIA: Array<[keyof Pick<Draft, "content" | "organization" | "language">, MessageKey]> = [
+  ["content", "grade.content"],
+  ["organization", "grade.organization"],
+  ["language", "grade.language"],
 ];
 const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 const waiting = (r: AssignmentSubmissionItem) => r.score == null && (isSubmittedStatus(r.status) || r.status === "Resubmitted" || r.status === 3);
 
 /** Teacher: grade hand-ins one by one — list · submission · rubric/feedback with "save & next". */
 export default function AssignmentGradePage() {
+  const { t, num, fmtFullDate, fmtTime } = useI18n();
   const params = useParams<{ classId: string; assignmentId: string }>();
   const classId = Number(params?.classId ?? 0);
   const assignmentId = Number(params?.assignmentId ?? 0);
@@ -61,7 +63,7 @@ export default function AssignmentGradePage() {
     const body = draft.rubric
       ? { score: total, feedback: draft.feedback.trim() || null, rubricContent: draft.content, rubricOrganization: draft.organization, rubricLanguage: draft.language }
       : { score: draft.score, feedback: draft.feedback.trim() || null, rubricContent: null, rubricOrganization: null, rubricLanguage: null };
-    const r = await run(`Assignments/${assignmentId}/submissions/${current.id}/grade`, "POST", body, "نمره ثبت شد");
+    const r = await run(`Assignments/${assignmentId}/submissions/${current.id}/grade`, "POST", body, t("grade.saved"));
     if (!r.ok) return;
     await queue.refetch();
     if (next) {
@@ -72,29 +74,36 @@ export default function AssignmentGradePage() {
 
 
   return (
-    <DashShell title="تصحیح" back={`/dashboard/classes/${classId}/assignments`}>
+    <DashShell title={t("grade.shellTitle")} back={`/dashboard/classes/${classId}/assignments`}>
       <PageHead
-        title={assignment?.title ?? "تصحیح تکلیف"}
+        title={assignment?.title ?? t("grade.title")}
         latin={assignment ? isLatin(assignment.title) : false}
-        sub={`${cls?.title ?? ""}${cls ? " · " : ""}${fa(rows.length)} تحویل${assignment?.studentCount ? ` از ${fa(assignment.studentCount)}` : ""} · ${fa(pending)} منتظر تصحیح · نمرهٔ کل ${fa(max)}`}
-        crumbs={[[cls?.title ?? "کلاس", `/dashboard/classes/${classId}/modules`], ["تکالیف", `/dashboard/classes/${classId}/assignments`], ["تصحیح"]]}
+        sub={[
+          cls?.title,
+          assignment?.studentCount ? t("grade.handinsOf", { count: rows.length, total: assignment.studentCount }) : t("grade.handins", { count: rows.length }),
+          t("grade.waitingN", { count: pending }),
+          t("grade.maxScore", { max }),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        crumbs={[[cls?.title ?? t("grade.crumbClass"), `/dashboard/classes/${classId}/modules`], [t("grade.crumbAssignments"), `/dashboard/classes/${classId}/assignments`], [t("grade.shellTitle")]]}
       />
       {!canGrade ? (
-        <Empty icon="lock" title="فقط استاد و پذیرش می‌توانند تصحیح کنند" />
+        <Empty icon="lock" title={t("grade.noAccess")} />
       ) : queue.isLoading ? (
         <LoadingCards n={2} h={220} />
       ) : queue.error ? (
         <ErrorNote onRetry={() => void queue.refetch()} />
       ) : rows.length === 0 ? (
-        <Empty icon="inbox" title="هنوز تحویلی نرسیده است" text="بعد از ارسال زبان‌آموزان، تحویل‌ها اینجا صف می‌شوند." />
+        <Empty icon="inbox" title={t("grade.emptyT")} text={t("grade.emptyS")} />
       ) : (
         <>
           <div className="t-only" style={{ maxWidth: 420 }}>
-            <Field label="زبان‌آموز">
+            <Field label={t("grade.student")}>
               <select className="inp" value={current?.id ?? ""} onChange={(e) => setCurrentId(Number(e.target.value))}>
                 {rows.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.studentName} · {r.score != null ? `${fa(r.score)}` : waiting(r) ? "منتظر" : "—"}
+                    {r.studentName} · {r.score != null ? num(r.score) : waiting(r) ? t("grade.waiting") : "—"}
                   </option>
                 ))}
               </select>
@@ -103,7 +112,7 @@ export default function AssignmentGradePage() {
           <div className="gradegrid">
             <aside className="card s col gap-xs d-only">
               <b className="sm" style={{ padding: "4px 6px 8px" }}>
-                تحویل‌ها
+                {t("grade.handinsList")}
               </b>
               {rows.map((r) => (
                 <button key={r.id} type="button" className="row gap-s" onClick={() => setCurrentId(r.id)} style={{ padding: 8, borderRadius: 10, background: current?.id === r.id ? "var(--teal-1)" : undefined, textAlign: "start" }} aria-current={current?.id === r.id ? "true" : undefined}>
@@ -111,12 +120,12 @@ export default function AssignmentGradePage() {
                   <span className="sm m6 grow" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {r.studentName}
                   </span>
-                  {r.score != null ? <Pill tone="ok">{fa(r.score)}</Pill> : r.isLate ? <Pill tone="bad">با تأخیر</Pill> : <Pill tone="warn">منتظر</Pill>}
+                  {r.score != null ? <Pill tone="ok">{num(r.score)}</Pill> : r.isLate ? <Pill tone="bad">{t("grade.late")}</Pill> : <Pill tone="warn">{t("grade.waiting")}</Pill>}
                 </button>
               ))}
               {assignment?.studentCount && assignment.studentCount > rows.length ? (
                 <span className="xs mut" style={{ padding: "8px 6px 0" }}>
-                  {fa(assignment.studentCount - rows.length)} نفر هنوز تحویل نداده‌اند.
+                  {t("grade.notSubmitted", { count: assignment.studentCount - rows.length })}
                 </span>
               ) : null}
             </aside>
@@ -128,11 +137,11 @@ export default function AssignmentGradePage() {
                   <div className="col grow" style={{ gap: 0 }}>
                     <b>{current.studentName}</b>
                     <span className="xs mut">
-                      {current.submittedAt ? `ارسال: ${fullDateFa(current.submittedAt)} ${timeFa(current.submittedAt)}` : ""}
-                      {words ? ` · ${fa(words)} کلمه` : ""}
+                      {current.submittedAt ? t("grade.submittedAt", { date: fmtFullDate(current.submittedAt), time: fmtTime(current.submittedAt) }) : ""}
+                      {words ? t("grade.words", { count: words }) : ""}
                     </span>
                   </div>
-                  {current.isLate ? <Pill tone="bad">با تأخیر</Pill> : <Pill tone="ok">به‌موقع</Pill>}
+                  {current.isLate ? <Pill tone="bad">{t("grade.late")}</Pill> : <Pill tone="ok">{t("grade.onTime")}</Pill>}
                 </div>
                 {current.bodyText ? (
                   <div className={cx("prose", isLatin(current.bodyText) && "lat ltr")} style={{ textAlign: isLatin(current.bodyText) ? "left" : "start", fontSize: 16, lineHeight: 1.9, maxWidth: "none", whiteSpace: "pre-wrap" }}>
@@ -151,41 +160,41 @@ export default function AssignmentGradePage() {
                 {current.filePath ? (
                   <a className="row gap-s well" href={current.filePath} target="_blank" rel="noopener noreferrer">
                     <Icon name="clip" size="s" />
-                    <span className="sm grow ltr">{current.originalFileName || "فایل تحویل"}</span>
+                    <span className="sm grow ltr">{current.originalFileName || t("grade.file")}</span>
                     <Icon name="download" size="s" />
                   </a>
                 ) : null}
-                {!current.bodyText && !current.linkUrl && !current.filePath ? <p className="sm mut">تحویل خالی است.</p> : null}
+                {!current.bodyText && !current.linkUrl && !current.filePath ? <p className="sm mut">{t("grade.emptySubmission")}</p> : null}
               </article>
             ) : null}
 
             {current && draft ? (
               <aside className="card col gap-m sticky">
                 <div className="row between">
-                  <b className="h3">{draft.rubric ? "روبریک نگارش" : "نمره"}</b>
+                  <b className="h3">{draft.rubric ? t("grade.rubric") : t("grade.score")}</b>
                   <b className="h2 num">
-                    {fa(total)} <small className="sm mut">از {fa(max)}</small>
+                    {num(total)} <small className="sm mut">{t("grade.outOf", { max })}</small>
                   </b>
                 </div>
                 <div className="row between sm">
-                  <span>استفاده از روبریک (محتوا، سازمان‌دهی، زبان)</span>
-                  <Switch on={draft.rubric} onChange={(v) => setDraft({ ...draft, rubric: v })} label="روبریک نگارش" />
+                  <span>{t("grade.useRubric")}</span>
+                  <Switch on={draft.rubric} onChange={(v) => setDraft({ ...draft, rubric: v })} label={t("grade.rubric")} />
                 </div>
                 {draft.rubric ? (
-                  CRITERIA.map(([k, t]) => (
+                  CRITERIA.map(([k, label]) => (
                     <div key={k} className="col gap-xs">
                       <div className="row between sm">
-                        <b>{t}</b>
+                        <b>{t(label)}</b>
                         <span className="num mut">
-                          {fa(draft[k])} از {fa(max)}
+                          {t("grade.scoreOf", { score: draft[k], max })}
                         </span>
                       </div>
-                      <div className="seg" style={{ width: "100%" }} role="radiogroup" aria-label={t}>
+                      <div className="seg" style={{ width: "100%" }} role="radiogroup" aria-label={t(label)}>
                         {[1, 2, 3, 4, 5].map((n) => {
                           const val = Math.round((max * n) / 5);
                           return (
                             <button key={n} type="button" role="radio" aria-checked={draft[k] === val} className={cx("grow", draft[k] === val && "on")} style={{ justifyContent: "center" }} onClick={() => setDraft({ ...draft, [k]: val })}>
-                              {fa(val)}
+                              {num(val)}
                             </button>
                           );
                         })}
@@ -193,20 +202,20 @@ export default function AssignmentGradePage() {
                     </div>
                   ))
                 ) : (
-                  <Field label="نمره">
+                  <Field label={t("grade.score")}>
                     <input className="inp num" type="number" min={0} max={max} value={draft.score} onChange={(e) => setDraft({ ...draft, score: Math.max(0, Math.min(max, Number(e.target.value) || 0)) })} />
                   </Field>
                 )}
-                {draft.rubric ? <span className="xs mut">نمرهٔ نهایی میانگین سه معیار است.</span> : null}
-                <Field label="بازخورد">
-                  <textarea className="inp" rows={4} value={draft.feedback} onChange={(e) => setDraft({ ...draft, feedback: e.target.value })} maxLength={4000} placeholder="نکتهٔ مثبت + یک مورد برای بهتر شدن" />
+                {draft.rubric ? <span className="xs mut">{t("grade.rubricNote")}</span> : null}
+                <Field label={t("grade.feedback")}>
+                  <textarea className="inp" rows={4} value={draft.feedback} onChange={(e) => setDraft({ ...draft, feedback: e.target.value })} maxLength={4000} placeholder={t("grade.feedbackPh")} />
                 </Field>
                 <div className="row gap-s">
                   <button type="button" className="btn sec grow" disabled={busy} onClick={() => void grade(false)}>
-                    ذخیره
+                    {t("common.save")}
                   </button>
                   <button type="button" className="btn pri grow" disabled={busy} onClick={() => void grade(true)}>
-                    ثبت و بعدی
+                    {t("grade.saveNext")}
                     <Icon name="arrowL" size="s" />
                   </button>
                 </div>

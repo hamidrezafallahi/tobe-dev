@@ -2,22 +2,24 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { CANDO } from "@components/site/blocks";
+import { CANDO } from "@components/site/levels";
 import { Icon, Money, cx, lvlTone, type IconName } from "@components/ui/kit";
-import { fa } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { getI18n } from "@lib/i18n/server";
 import type { PublicCourseCard } from "@models/index";
 import type { GrammarListItem } from "@models/redesign";
 
-/* Home page blocks from the 2b landing prototype. Colours come from the theme tokens, so the panel's palette
+/* Home page blocks from the 2b landing prototype (server components: they read the visitor's language). Colours come from the theme tokens, so the panel's palette
    (Theme Studio) repaints them; the "2b" preset in lib/theme.ts is the prototype's own palette. */
 
-/** "B1" → "متوسط"; Pre-A1 and unknown codes have no name. */
-export function levelName(level?: string | null) {
+/** "B1" → key of "Intermediate"; Pre-A1 and unknown codes have no name. */
+export function levelName(level?: string | null): MessageKey | null {
   return CANDO.find(([l]) => l === level)?.[1] ?? null;
 }
 
 /** Section title with an optional "see all" link on the far side. */
-export function SectionHead({ id, title, href, more = "مشاهده همه", sub }: { id?: string; title: string; href?: string; more?: string; sub?: ReactNode }) {
+export async function SectionHead({ id, title, href, more, sub }: { id?: string; title: string; href?: string; more?: string; sub?: ReactNode }) {
+  const { t } = await getI18n();
   return (
     <div className="shead">
       <div className="col" style={{ gap: 6, minWidth: 0 }}>
@@ -26,7 +28,7 @@ export function SectionHead({ id, title, href, more = "مشاهده همه", sub
       </div>
       {href ? (
         <Link className="shead-more" href={href}>
-          {more}
+          {more ?? t("landing.seeAll")}
           <Icon name="arrowL" size="s" />
         </Link>
       ) : null}
@@ -207,20 +209,23 @@ function CourseCover({ c }: { c: PublicCourseCard }) {
 }
 
 /** Course card of the prototype: picture with a level badge, title, short text and a "view course" link. */
-export function CourseTile({ c }: { c: PublicCourseCard }) {
+export async function CourseTile({ c }: { c: PublicCourseCard }) {
+  const { t } = await getI18n();
   const name = levelName(c.levelCode);
-  const blurb = c.shortDescription?.trim() || `${c.programName} · ${c.sessionCount ? `${fa(c.sessionCount)} جلسه، ` : ""}کلاس‌های تا ${fa(c.capacity)} نفر`;
+  const blurb =
+    c.shortDescription?.trim() ||
+    t("landing.blurb", { program: c.programName, sessions: c.sessionCount ? t("landing.blurbSessions", { count: c.sessionCount }) : "", capacity: c.capacity });
   return (
     <Link className="ctile" href={`/courses/${c.id}`}>
       <div className="ctile-m">
         {c.imageUrl ? (
-          <Image src={c.imageUrl} alt={`تصویر دورهٔ ${c.name}`} fill sizes="(max-width: 639px) 100vw, (max-width: 1199px) 50vw, 300px" unoptimized />
+          <Image src={c.imageUrl} alt={t("landing.courseImage", { name: c.name })} fill sizes="(max-width: 639px) 100vw, (max-width: 1199px) 50vw, 300px" unoptimized />
         ) : (
           <CourseCover c={c} />
         )}
         <span className="ctile-b">
           <span className="ltr">{c.levelCode}</span>
-          {name ? ` · ${name}` : null}
+          {name ? ` · ${t(name)}` : null}
         </span>
       </div>
       <div className="ctile-t">
@@ -228,7 +233,7 @@ export function CourseTile({ c }: { c: PublicCourseCard }) {
         <p className="clamp2">{blurb}</p>
         <div className="ctile-f">
           <span className="more">
-            مشاهده دوره
+            {t("landing.viewCourse")}
             <Icon name="arrowL" size="s" />
           </span>
           {c.feeAmount != null ? (
@@ -251,7 +256,8 @@ function latinTerm(g: GrammarListItem) {
 }
 
 /** Article card of the prototype, filled from a grammar lesson. */
-export function ArticleCard({ g }: { g: GrammarListItem }) {
+export async function ArticleCard({ g }: { g: GrammarListItem }) {
+  const { t } = await getI18n();
   return (
     <Link className="acard" href={`/grammar/${g.slug}`}>
       <div className="acard-m" aria-hidden="true">
@@ -263,9 +269,9 @@ export function ArticleCard({ g }: { g: GrammarListItem }) {
         <p className="clamp2">{g.summary}</p>
         <div className="acard-f">
           <span>
-            گرامر · <span className="ltr">{g.level}</span>
+            {t("landing.grammar")} · <span className="ltr">{g.level}</span>
           </span>
-          <span>{fa(g.readMinutes)} دقیقه مطالعه</span>
+          <span>{t("landing.readMinutes", { count: g.readMinutes })}</span>
         </div>
       </div>
     </Link>

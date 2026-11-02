@@ -6,17 +6,18 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Bar, ColsChart, Empty, ErrorNote, Field, Icon, Kpi, LoadingCards, PageHead } from "@components/ui/kit";
 import { DateField } from "@components/ui/DateTime";
-import { currencyLabel, fa, millions, pct } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useApi } from "@lib/useApi";
 import { hasDirectorAccess } from "@lib/utils";
-import { PAYMENT_METHOD_LABELS, type TermRevenueReport } from "@models/index";
+import { PAYMENT_METHOD_KEYS, type TermRevenueReport } from "@models/index";
 import { useAppSelector } from "@store/index";
 
 type Term = { id: number; name: string; startDate: string; endDate: string; status: string };
-const M = (n?: number | null) => millions(n ?? 0);
 
 /** Director: invoiced vs collected vs outstanding for a term; discounts and credit notes shown apart from income. */
 export default function DashboardRevenuePage() {
+  const { t, pct, millions, currencyLabel } = useI18n();
+  const M = (n?: number | null) => millions(n ?? 0);
   const role = useAppSelector((s) => s.auth.role);
   const canView = hasDirectorAccess(role);
   const terms = useApi<Term[]>(canView ? "Terms" : null, { id: "terms" });
@@ -26,10 +27,10 @@ export default function DashboardRevenuePage() {
   const [to, setTo] = useState("");
   useEffect(() => {
     if (!termId && termList.length) {
-      const t = termList.find((x) => x.status === "Open") ?? termList[0];
-      setTermId(String(t.id));
-      setFrom(t.startDate.slice(0, 10));
-      setTo(t.endDate.slice(0, 10));
+      const term = termList.find((x) => x.status === "Open") ?? termList[0];
+      setTermId(String(term.id));
+      setFrom(term.startDate.slice(0, 10));
+      setTo(term.endDate.slice(0, 10));
     }
   }, [termList, termId]);
   const url = termId ? `Invoices/revenue?termId=${termId}${from ? `&from=${from}` : ""}${to ? `&to=${to}` : ""}` : null;
@@ -40,10 +41,10 @@ export default function DashboardRevenuePage() {
 
   function pickTerm(id: string) {
     setTermId(id);
-    const t = termList.find((x) => String(x.id) === id);
-    if (t) {
-      setFrom(t.startDate.slice(0, 10));
-      setTo(t.endDate.slice(0, 10));
+    const term = termList.find((x) => String(x.id) === id);
+    if (term) {
+      setFrom(term.startDate.slice(0, 10));
+      setTo(term.endDate.slice(0, 10));
     }
   }
   function exportCsv() {
@@ -58,18 +59,18 @@ export default function DashboardRevenuePage() {
   }
 
   return (
-    <DashShell title="درآمد ترم">
+    <DashShell title={t("revenue.title")}>
       <PageHead
-        title="درآمد ترم"
-        sub={r ? `${r.termName} · ارقام به میلیون ${cur}` : "ارقام به میلیون ریال"}
+        title={t("revenue.title")}
+        sub={r ? t("revenue.sub", { term: r.termName, currency: cur }) : t("revenue.subDefault")}
         actions={
           <>
             <label className="inpw" style={{ minWidth: 200 }}>
-              <span className="sr">ترم</span>
+              <span className="sr">{t("revenue.term")}</span>
               <select className="inp" value={termId} onChange={(e) => pickTerm(e.target.value)}>
-                {termList.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
+                {termList.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
                   </option>
                 ))}
               </select>
@@ -82,14 +83,14 @@ export default function DashboardRevenuePage() {
         }
       />
       {!canView ? (
-        <Empty icon="lock" title="گزارش درآمد فقط برای مدیر است" />
+        <Empty icon="lock" title={t("revenue.directorOnly")} />
       ) : (
         <>
           <div className="row wrap-r gap-s" style={{ alignItems: "flex-end" }}>
-            <Field label="از (پرداخت‌ها)">
+            <Field label={t("revenue.from")}>
               <DateField value={from} onChange={setFrom} style={{ height: 40, width: 160 }} />
             </Field>
-            <Field label="تا">
+            <Field label={t("revenue.to")}>
               <DateField value={to} onChange={setTo} style={{ height: 40, width: 160 }} />
             </Field>
           </div>
@@ -98,28 +99,28 @@ export default function DashboardRevenuePage() {
           ) : error ? (
             <ErrorNote onRetry={() => void refetch()} />
           ) : !r ? (
-            <Empty icon="trend" title="ترمی برای گزارش نیست" />
+            <Empty icon="trend" title={t("revenue.noTerm")} />
           ) : (
             <>
               <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 2 }}>
-                <Kpi label="صادرشده" value={M(r.invoicedTotal)} delta={`میلیون ${cur} · ${fa(r.invoiceCount ?? 0)} فاکتور`} icon="receipt" />
-                <Kpi label="وصول‌شده" value={M(r.paidTotal)} delta={r.invoicedTotal ? `${pct(Math.round((r.paidTotal / r.invoicedTotal) * 100))} از صادرشده · ${fa(r.paymentCount)} پرداخت` : `${fa(r.paymentCount)} پرداخت`} deltaTone="up" icon="checkC" tone="ok" />
-                <Kpi label="مانده" value={M(r.outstandingTotal)} delta={`${M(r.overdueTotal)} معوق`} icon="alert" tone="warn" />
-                <Kpi label="تخفیف و بستانکار" value={M((r.discountTotal ?? 0) + r.creditNoteTotal)} delta={`${fa(r.discountCount ?? 0)} تخفیف · ${fa(r.creditNoteCount)} سند بستانکار`} icon="receipt" tone="navy" />
+                <Kpi label={t("revenue.invoiced")} value={M(r.invoicedTotal)} delta={t("revenue.invoicedDelta", { currency: cur, count: r.invoiceCount ?? 0 })} icon="receipt" />
+                <Kpi label={t("revenue.collected")} value={M(r.paidTotal)} delta={r.invoicedTotal ? t("revenue.collectedDelta", { pct: pct(Math.round((r.paidTotal / r.invoicedTotal) * 100)), count: r.paymentCount }) : t("revenue.payments", { count: r.paymentCount })} deltaTone="up" icon="checkC" tone="ok" />
+                <Kpi label={t("revenue.remaining")} value={M(r.outstandingTotal)} delta={t("revenue.overdue", { value: M(r.overdueTotal) })} icon="alert" tone="warn" />
+                <Kpi label={t("revenue.discounts")} value={M((r.discountTotal ?? 0) + r.creditNoteTotal)} delta={t("revenue.discountsDelta", { discounts: r.discountCount ?? 0, credits: r.creditNoteCount })} icon="receipt" tone="navy" />
               </div>
 
               {courses.length ? (
                 <section className="card col gap-m">
                   <div className="row between wrap-r">
-                    <b className="h3">به تفکیک دوره</b>
+                    <b className="h3">{t("revenue.byCourse")}</b>
                     <span className="row gap-m xs mut">
                       <span className="row gap-xs">
                         <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--teal)" }} />
-                        وصول‌شده
+                        {t("revenue.collectedLegend")}
                       </span>
                       <span className="row gap-xs">
                         <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--line)" }} />
-                        مانده
+                        {t("revenue.remainingLegend")}
                       </span>
                     </span>
                   </div>
@@ -128,7 +129,7 @@ export default function DashboardRevenuePage() {
                     max={Math.ceil(max)}
                     height={200}
                     ticks={[0, Math.ceil(max / 2), Math.ceil(max)]}
-                    label="درآمد وصول‌شده و مانده به تفکیک دوره (میلیون)"
+                    label={t("revenue.chartLabel")}
                   />
                 </section>
               ) : null}
@@ -136,14 +137,14 @@ export default function DashboardRevenuePage() {
               <DataTable
                 rows={courses}
                 rowKey={(c) => c.courseName}
-                empty={<p className="sm mut">در این ترم فاکتوری صادر نشده است.</p>}
+                empty={<p className="sm mut">{t("revenue.noInvoices")}</p>}
                 columns={[
-                  { header: "دوره", cell: (c) => <b className="sm">{c.courseName}</b> },
-                  { header: "صادرشده", end: true, cell: (c) => <span className="num">{M(c.invoiced)}</span> },
-                  { header: "وصول‌شده", end: true, cell: (c) => <span className="num">{M(c.collected)}</span> },
-                  { header: "مانده", end: true, cell: (c) => <span className="num">{M(c.outstanding)}</span> },
+                  { header: t("revenue.colCourse"), cell: (c) => <b className="sm">{c.courseName}</b> },
+                  { header: t("revenue.invoiced"), end: true, cell: (c) => <span className="num">{M(c.invoiced)}</span> },
+                  { header: t("revenue.collected"), end: true, cell: (c) => <span className="num">{M(c.collected)}</span> },
+                  { header: t("revenue.remaining"), end: true, cell: (c) => <span className="num">{M(c.outstanding)}</span> },
                   {
-                    header: "وصول",
+                    header: t("revenue.colCollection"),
                     cell: (c) => {
                       const p = c.invoiced ? Math.round((c.collected / c.invoiced) * 100) : 0;
                       return (
@@ -159,18 +160,21 @@ export default function DashboardRevenuePage() {
 
               {r.byMethod.length ? (
                 <section className="card col gap-s" style={{ maxWidth: 520 }}>
-                  <b className="h4">روش پرداخت در بازه</b>
+                  <b className="h4">{t("revenue.byMethod")}</b>
                   {r.byMethod.map((m) => (
                     <div key={m.method} className="row between sm">
                       <span>
-                        {PAYMENT_METHOD_LABELS[m.method as keyof typeof PAYMENT_METHOD_LABELS] ?? (m.method === "OnlineGateway" ? "درگاه آنلاین" : m.method)} · {fa(m.count)} پرداخت
+                        {t("revenue.methodLine", {
+                          method: m.method in PAYMENT_METHOD_KEYS ? t(PAYMENT_METHOD_KEYS[m.method as keyof typeof PAYMENT_METHOD_KEYS]) : m.method === "OnlineGateway" ? t("billing.gatewayMethod") : m.method,
+                          count: m.count,
+                        })}
                       </span>
                       <b className="num">{M(m.amount)}</b>
                     </div>
                   ))}
                   <div className="hr" />
                   <div className="row between sm">
-                    <span>خالص (وصول − بستانکار)</span>
+                    <span>{t("revenue.net")}</span>
                     <b className="num">{M(r.netTotal)}</b>
                   </div>
                 </section>

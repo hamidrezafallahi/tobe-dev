@@ -6,7 +6,9 @@ import { useEffect, useMemo, useState } from "react";
 import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, ENROLL_TONE, Empty, ErrorNote, Icon, LoadingCards, Lvl, Money, PageHead, Pill, SearchBox, Skeleton, cx } from "@components/ui/kit";
-import { agoFa, dayDateFa, fa, relDayFa, timeFa, toLatinDigits } from "@lib/fa";
+import { toLatinDigits } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import type { PlacementAdmission, PlacementClassSuggestion } from "@models/index";
@@ -30,23 +32,25 @@ type Enrolled = { id: number; classId: number; status: string };
 type Done = { classId: number; title: string; status?: string };
 
 /** Why a matching class cannot take this student (shown in the row, not only on hover). */
-function blockReason(c: PlacementClassSuggestion): string | null {
-  if (c.alreadyEnrolled) return "این زبان‌آموز قبلاً در این کلاس ثبت‌نام شده است.";
-  if (c.termClosed) return "ترم این کلاس بسته شده؛ ثبت‌نام ممکن نیست.";
-  if (c.seatsRemaining <= 0) return "ظرفیت کلاس تکمیل است.";
+function blockReason(c: PlacementClassSuggestion): MessageKey | null {
+  if (c.alreadyEnrolled) return "admit.blockEnrolled";
+  if (c.termClosed) return "admit.blockTerm";
+  if (c.seatsRemaining <= 0) return "admit.blockFull";
   return null;
 }
 
 /** Fee resolved from the class/course fee plan for this term. */
 function FeeCell({ classId }: { classId: number }) {
+  const { t } = useI18n();
   const { data, isLoading } = useApi<ResolvedFee>(`FeePlans/resolve?classId=${classId}`, { id: `fee-resolve-${classId}` });
   if (isLoading) return <Skeleton h={14} w={72} />;
-  if (!data?.exists || data.amount === null || data.amount === undefined) return <span className="xs mut">تعیین نشده</span>;
+  if (!data?.exists || data.amount === null || data.amount === undefined) return <span className="xs mut">{t("admit.feeUnset")}</span>;
   return <Money amount={data.amount} currency={data.currency} />;
 }
 
 /** Placement result → enrollment in a same-level class with free seats, in one screen. */
 export default function PlacementAdmitPage() {
+  const { t, num, ago, fmtDayDate, relDay, fmtTime } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const [studentId, setStudentId] = useState("");
@@ -118,30 +122,30 @@ export default function PlacementAdmitPage() {
   }
 
   return (
-    <DashShell title="پذیرش از تعیین سطح">
+    <DashShell title={t("admit.shellTitle")}>
       <PageHead
-        title="پذیرش از روی تعیین سطح"
-        sub="آخرین نتیجهٔ آزمون و کلاس‌های هم‌سطح با جای خالی. تصمیم نهایی با پذیرش است."
+        title={t("admit.title")}
+        sub={t("admit.sub")}
         actions={
           <Link className="btn sec" href="/dashboard/placement">
             <Icon name="target" size="s" />
-            آزمون تعیین سطح
+            {t("admit.placementTest")}
           </Link>
         }
       />
       {!staff ? (
-        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" text="فقط کارکنان مؤسسه می‌توانند از نتیجهٔ تعیین سطح، کلاس پیشنهاد دهند." />
+        <Empty icon="lock" title={t("admit.staffOnlyT")} text={t("admit.staffOnlyS")} />
       ) : (
         <div className="split rev t-stack" style={{ ["--aside" as string]: "340px" }}>
           <aside className="col gap-m">
             <div className="col gap-s">
-              <SearchBox value={q} onChange={setQ} placeholder="جستجوی زبان‌آموز با نام، ایمیل یا تلفن" />
+              <SearchBox value={q} onChange={setQ} placeholder={t("admit.search")} />
               {term ? (
-                <div className="card s col gap-xs" role="radiogroup" aria-label="نتیجهٔ جستجوی زبان‌آموز" style={{ maxHeight: 320, overflow: "auto" }}>
+                <div className="card s col gap-xs" role="radiogroup" aria-label={t("admit.searchResults")} style={{ maxHeight: 320, overflow: "auto" }}>
                   {students.isLoading ? (
                     <LoadingCards n={2} h={44} />
                   ) : students.error ? (
-                    <ErrorNote text="فهرست زبان‌آموزان دریافت نشد." onRetry={() => void students.refetch()} />
+                    <ErrorNote text={t("admit.studentsFailed")} onRetry={() => void students.refetch()} />
                   ) : matches.length ? (
                     matches.map((s) => (
                       <button
@@ -160,12 +164,12 @@ export default function PlacementAdmitPage() {
                             {s.email}
                           </span>
                         </span>
-                        {s.isActive === false ? <Pill tone="out">غیرفعال</Pill> : null}
+                        {s.isActive === false ? <Pill tone="out">{t("admit.inactive")}</Pill> : null}
                       </button>
                     ))
                   ) : (
                     <p className="sm mut" style={{ padding: 8 }}>
-                      زبان‌آموزی پیدا نشد. ابتدا از «کاربران» حساب بسازید.
+                      {t("admit.noStudent")}
                     </p>
                   )}
                 </div>
@@ -173,7 +177,7 @@ export default function PlacementAdmitPage() {
             </div>
 
             {studentId ? (
-              <section className="card col gap-m" aria-label="زبان‌آموز انتخاب‌شده">
+              <section className="card col gap-m" aria-label={t("admit.selected")}>
                 <div className="row gap-m">
                   <Av name={info?.studentName ?? picked?.fullName ?? pickedRecent?.studentName ?? "?"} size="l" />
                   <div className="col grow" style={{ gap: 0 }}>
@@ -182,24 +186,24 @@ export default function PlacementAdmitPage() {
                       {phone || info?.studentEmail || picked?.email || ""}
                     </span>
                   </div>
-                  <button type="button" className="btn ghost sm ic" aria-label="تغییر زبان‌آموز" onClick={() => { setStudentId(""); setDone(null); }}>
+                  <button type="button" className="btn ghost sm ic" aria-label={t("admit.change")} onClick={() => { setStudentId(""); setDone(null); }}>
                     <Icon name="x" size="s" />
                   </button>
                 </div>
                 {admission.isLoading ? (
                   <Skeleton h={64} />
                 ) : admission.error ? (
-                  <ErrorNote text="نتیجهٔ آزمون این زبان‌آموز دریافت نشد." onRetry={() => void admission.refetch()} />
+                  <ErrorNote text={t("admit.resultFailed")} onRetry={() => void admission.refetch()} />
                 ) : attempt ? (
                   <>
                     <div className="well row gap-m">
-                      {attempt.recommendedLevel ? <Lvl level={attempt.recommendedLevel} large /> : <Pill tone="out">بدون سطح</Pill>}
+                      {attempt.recommendedLevel ? <Lvl level={attempt.recommendedLevel} large /> : <Pill tone="out">{t("admit.noLevel")}</Pill>}
                       <div className="col" style={{ gap: 0, minWidth: 0 }}>
-                        <b className="sm">سطح پیشنهادی آزمون</b>
+                        <b className="sm">{t("admit.suggested")}</b>
                         <span className="xs mut">
-                          {dayDateFa(attempt.completedAt ?? attempt.startedAt)}
+                          {fmtDayDate(attempt.completedAt ?? attempt.startedAt)}
                           {attempt.rawScore !== null && attempt.rawScore !== undefined && attempt.totalQuestions
-                            ? ` · ${fa(attempt.rawScore)} از ${fa(attempt.totalQuestions)} پاسخ درست`
+                            ? t("admit.correctOf", { score: attempt.rawScore, total: attempt.totalQuestions })
                             : ""}
                         </span>
                         {attempt.testTitle ? <span className="xs faint">{attempt.testTitle}</span> : null}
@@ -207,26 +211,26 @@ export default function PlacementAdmitPage() {
                     </div>
                     <span className="xs mut row gap-xs">
                       <Icon name="info" size="s" />
-                      تلاش‌های تکمیل‌شده تغییرناپذیرند.
+                      {t("admit.immutable")}
                     </span>
                   </>
                 ) : (
                   <div className="note warn">
                     <Icon name="alert" />
-                    <span className="sm">این زبان‌آموز هنوز آزمون تکمیل‌شده ندارد.</span>
+                    <span className="sm">{t("admit.noAttempt")}</span>
                   </div>
                 )}
               </section>
             ) : null}
 
-            <section className="card s col gap-xs" aria-label="آزمون‌های اخیر">
+            <section className="card s col gap-xs" aria-label={t("admit.recent")}>
               <b className="sm" style={{ padding: "2px 4px 6px" }}>
-                آزمون‌های اخیر
+                {t("admit.recent")}
               </b>
               {recent.isLoading ? (
                 <LoadingCards n={3} h={40} />
               ) : recent.error ? (
-                <ErrorNote text="آزمون‌های اخیر دریافت نشد." onRetry={() => void recent.refetch()} />
+                <ErrorNote text={t("admit.recentFailed")} onRetry={() => void recent.refetch()} />
               ) : recentList.length ? (
                 recentList.map((a) => {
                   const on = String(a.studentUserId) === studentId;
@@ -243,8 +247,8 @@ export default function PlacementAdmitPage() {
                       <span className="col grow" style={{ gap: 0 }}>
                         <span className="sm">{a.studentName}</span>
                         <span className="xs faint">
-                          {agoFa(a.completedAt)}
-                          {a.rawScore !== null && a.rawScore !== undefined && a.totalQuestions ? ` · ${fa(a.rawScore)} از ${fa(a.totalQuestions)}` : ""}
+                          {ago(a.completedAt)}
+                          {a.rawScore !== null && a.rawScore !== undefined && a.totalQuestions ? t("admit.scoreOf", { score: a.rawScore, total: a.totalQuestions }) : ""}
                         </span>
                       </span>
                       {a.recommendedLevel ? <Lvl level={a.recommendedLevel} /> : <Pill tone="out">—</Pill>}
@@ -253,16 +257,16 @@ export default function PlacementAdmitPage() {
                 })
               ) : (
                 <p className="xs mut" style={{ padding: "0 4px 4px" }}>
-                  هنوز آزمونی تکمیل نشده است.
+                  {t("admit.noRecent")}
                 </p>
               )}
             </section>
           </aside>
 
-          <section className="col gap-m" aria-label="کلاس‌های هم‌سطح">
+          <section className="col gap-m" aria-label={t("admit.sameLevel")}>
             {!studentId ? (
               <div className="card">
-                <Empty icon="users" title="زبان‌آموز را انتخاب کنید" text="از جستجو یا فهرست آزمون‌های اخیر یک زبان‌آموز را انتخاب کنید تا کلاس‌های هم‌سطح با جای خالی نمایش داده شود." />
+                <Empty icon="users" title={t("admit.pickT")} text={t("admit.pickS")} />
               </div>
             ) : admission.isLoading ? (
               <LoadingCards n={3} h={64} />
@@ -270,31 +274,34 @@ export default function PlacementAdmitPage() {
               <ErrorNote onRetry={() => void admission.refetch()} />
             ) : !attempt ? (
               <div className="card">
-                <Empty icon="target" title="نتیجهٔ آزمونی نیست" text="وقتی زبان‌آموز آزمون تعیین سطح را کامل کند، کلاس‌های هم‌سطح اینجا پیشنهاد می‌شود." />
+                <Empty icon="target" title={t("admit.noResultT")} text={t("admit.noResultS")} />
               </div>
             ) : !level ? (
               <div className="card">
-                <Empty icon="alert" title="سطحی برای این آزمون ثبت نشده" text="سطح را با مدرس بررسی کنید و از صفحهٔ کلاس‌ها ثبت‌نام کنید." />
+                <Empty icon="alert" title={t("admit.noLevelT")} text={t("admit.noLevelS")} />
               </div>
             ) : (
               <>
                 <div className="row between wrap-r gap-s">
                   <h2 className="h2 row gap-s">
-                    کلاس‌های <Lvl level={level} /> با جای خالی
+                    {t("admit.classesOf")} <Lvl level={level} /> {t("admit.withSeats")}
                   </h2>
-                  <span className="sm mut">{fa(rows.length)} کلاس</span>
+                  <span className="sm mut">{t("admit.classCount", { count: rows.length })}</span>
                 </div>
 
                 {done ? (
                   <div className="note ok" role="status">
                     <Icon name="checkC" />
                     <span className="sm grow">
-                      {info?.studentName} در {done.title} ثبت‌نام شد
-                      {done.status ? ` (${ENROLL_TONE[done.status]?.[0] ?? done.status})` : ""}. فاکتور و پرداخت را از{" "}
+                      {t("admit.doneLine", {
+                        student: info?.studentName ?? "",
+                        class: done.title,
+                        status: done.status ? ` (${ENROLL_TONE[done.status] ? t(ENROLL_TONE[done.status][0]) : done.status})` : "",
+                      })}{" "}
                       <Link className="lnk" href={`/dashboard/classes/${done.classId}/enrollments`}>
-                        صفحهٔ ثبت‌نام‌های کلاس
+                        {t("admit.doneLink")}
                       </Link>{" "}
-                      پیگیری کنید.
+                      {t("admit.doneEnd")}
                     </span>
                   </div>
                 ) : null}
@@ -302,16 +309,16 @@ export default function PlacementAdmitPage() {
                 <DataTable
                   rows={rows}
                   rowKey={(c) => c.classId}
-                  caption={`کلاس‌های ${level} با جای خالی`}
+                  caption={t("admit.caption", { level })}
                   empty={
                     <div className="card">
                       <Empty
                         icon="users"
-                        title={`کلاس فعالی با سطح ${level} و جای خالی نیست`}
-                        text="کلاس هم‌سطح بسازید یا زبان‌آموز را در لیست انتظار یک کلاس پر بگذارید، سپس اینجا ثبت‌نام کنید."
+                        title={t("admit.emptyT", { level })}
+                        text={t("admit.emptyS")}
                         action={
                           <Link className="btn sec sm" href="/dashboard/classes">
-                            کلاس‌ها
+                            {t("admit.classes")}
                           </Link>
                         }
                       />
@@ -319,7 +326,7 @@ export default function PlacementAdmitPage() {
                   }
                   columns={[
                     {
-                      header: "کلاس",
+                      header: t("admit.colClass"),
                       cell: (c) => {
                         const why = blockReason(c);
                         return (
@@ -329,33 +336,33 @@ export default function PlacementAdmitPage() {
                             {why ? (
                               <span className="xs row gap-xs" style={{ color: c.alreadyEnrolled ? "var(--muted)" : "var(--warn)" }}>
                                 <Icon name={c.alreadyEnrolled ? "checkC" : "lock"} size="s" />
-                                {why}
+                                {t(why)}
                               </span>
                             ) : null}
                           </span>
                         );
                       },
                     },
-                    { header: "استاد", cell: (c) => <span className="sm">{classOf.get(c.classId)?.teacherName || "—"}</span> },
+                    { header: t("admit.colTeacher"), cell: (c) => <span className="sm">{classOf.get(c.classId)?.teacherName || "—"}</span> },
                     {
-                      header: "جلسهٔ بعد",
+                      header: t("admit.colNext"),
                       cell: (c) => {
                         const next = classOf.get(c.classId)?.nextSessionAtUtc;
-                        return <span className="xs">{next ? `${relDayFa(next)} ${timeFa(next)}` : "—"}</span>;
+                        return <span className="xs">{next ? `${relDay(next)} ${fmtTime(next)}` : "—"}</span>;
                       },
                     },
                     {
-                      header: "جای خالی",
+                      header: t("admit.colSeats"),
                       cell: (c) => (
                         <span className="row wrap-r gap-xs">
-                          {c.seatsRemaining > 0 ? <Pill tone={c.seatsRemaining < 3 ? "warn" : "teal"}>{fa(c.seatsRemaining)} جا</Pill> : <Pill tone="bad">پر</Pill>}
+                          {c.seatsRemaining > 0 ? <Pill tone={c.seatsRemaining < 3 ? "warn" : "teal"}>{t("admit.seats", { count: c.seatsRemaining })}</Pill> : <Pill tone="bad">{t("admit.full")}</Pill>}
                           <span className="xs faint">
-                            {fa(c.enrollmentCount)} از {fa(c.capacity)} نفر
+                            {t("admit.ofCapacity", { count: c.enrollmentCount, capacity: c.capacity })}
                           </span>
                         </span>
                       ),
                     },
-                    { header: "شهریه", end: true, cell: (c) => <FeeCell classId={c.classId} /> },
+                    { header: t("admit.colFee"), end: true, cell: (c) => <FeeCell classId={c.classId} /> },
                     {
                       header: "",
                       end: true,
@@ -364,16 +371,16 @@ export default function PlacementAdmitPage() {
                         return (
                           <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
                             <Link className="btn ghost xs" href={`/dashboard/classes/${c.classId}/enrollments`}>
-                              ثبت‌نام‌ها
+                              {t("admit.enrollments")}
                             </Link>
                             <button
                               type="button"
                               className="btn pri xs"
                               disabled={Boolean(why) || busyId !== null}
-                              title={why ?? undefined}
+                              title={why ? t(why) : undefined}
                               onClick={() => void enroll(c)}
                             >
-                              {busyId === c.classId ? "در حال ثبت…" : c.alreadyEnrolled ? "ثبت‌نام شده" : c.termClosed ? "ترم بسته" : "ثبت‌نام"}
+                              {busyId === c.classId ? t("admit.enrolling") : c.alreadyEnrolled ? t("admit.enrolled") : c.termClosed ? t("admit.termClosed") : t("admit.enroll")}
                             </button>
                           </span>
                         );
@@ -386,10 +393,10 @@ export default function PlacementAdmitPage() {
                   <div className="note navy">
                     <Icon name="info" />
                     <span className="sm">
-                      {fa(full.length)} کلاس هم‌سطح دیگر پر است و در جدول نیامده؛ برای لیست انتظار به صفحهٔ ثبت‌نام‌های آن بروید:{" "}
+                      {t("admit.fullNote", { count: full.length })}{" "}
                       {full.map((c, i) => (
                         <span key={c.classId}>
-                          {i ? "، " : ""}
+                          {i ? t("fmt.listSep") : ""}
                           <Link className="lnk" href={`/dashboard/classes/${c.classId}/enrollments`}>
                             {c.title}
                           </Link>

@@ -9,7 +9,8 @@ import WeekGrid, { addDays, weekStart, type WeekEvent } from "@components/ui/Wee
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, Seg, cx } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
 import { DateTimeField } from "@components/ui/DateTime";
-import { fa, relDayFa, satIndex, timeFa, timeRangeFa, WEEKDAYS_FA } from "@lib/fa";
+import { satIndex } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useOpenLiveSession } from "@lib/liveSession";
 import { isOccurrenceJoinDay } from "@lib/occurrenceJoin";
 import { useAction, useApi } from "@lib/useApi";
@@ -18,8 +19,6 @@ import type { OccurrenceItem } from "@models/index";
 import { useAppSelector } from "@store/index";
 
 type View = "week" | "list";
-const dayLabel = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" });
-const rangeLabel = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long", year: "numeric" });
 const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
 
 function localInput(d: Date) {
@@ -28,6 +27,9 @@ function localInput(d: Date) {
 }
 
 export default function DashboardCalendarPage() {
+  const { t, num, weekdays, fmtIntl, fmtTime, fmtTimeRange, relDay } = useI18n();
+  const dayLabel = (d: Date) => fmtIntl(d, { day: "numeric", month: "long" });
+  const rangeLabel = (d: Date) => fmtIntl(d, { day: "numeric", month: "long", year: "numeric" });
   const role = useAppSelector((s) => s.auth.role);
   const teaching = role === "Teacher" || hasStaffAccess(role);
   const canOpen = canOpenLiveSession(role);
@@ -62,13 +64,13 @@ export default function DashboardCalendarPage() {
       day: satIndex(s.getDay()),
       start: hours(s),
       end: Math.max(hours(s) + 0.5, hours(e)),
-      title: o.titleOverride || o.classTitle || "جلسه",
-      line: `${timeFa(s)}${live ? " · زنده" : o.status === "Cancelled" ? " · لغو" : ""}`,
-      extra: `جلسهٔ ${fa(o.sequenceNo)}${o.isMakeup ? " · جبرانی" : ""}`,
+      title: o.titleOverride || o.classTitle || t("cal.session"),
+      line: `${fmtTime(s)}${live ? t("cal.live") : o.status === "Cancelled" ? t("cal.cancelled") : ""}`,
+      extra: `${t("cal.sessionN", { n: o.sequenceNo })}${o.isMakeup ? t("cal.makeupTag") : ""}`,
       tone: live ? "live" : o.isMakeup ? "c" : (["a", "b", "a"] as const)[classIds.indexOf(o.classId) % 3],
       selected: selected?.id === o.id,
       onClick: () => setSelectedId(o.id),
-      label: `${o.classTitle ?? ""} ${relDayFa(o.startsAtUtc)} ${timeRangeFa(o.startsAtUtc, o.endsAtUtc)}`,
+      label: `${o.classTitle ?? ""} ${relDay(o.startsAtUtc)} ${fmtTimeRange(o.startsAtUtc, o.endsAtUtc)}`,
     };
   });
 
@@ -82,7 +84,7 @@ export default function DashboardCalendarPage() {
     if (!makeup?.classId || !makeup.start) return;
     const s = new Date(makeup.start);
     const en = new Date(s.getTime() + Number(makeup.minutes || 90) * 60_000);
-    const r = await run("Occurrences/makeup", "POST", { classId: Number(makeup.classId), startsAtUtc: s.toISOString(), endsAtUtc: en.toISOString(), title: makeup.title.trim() || null }, "جلسهٔ جبرانی ساخته شد");
+    const r = await run("Occurrences/makeup", "POST", { classId: Number(makeup.classId), startsAtUtc: s.toISOString(), endsAtUtc: en.toISOString(), title: makeup.title.trim() || null }, t("cal.makeupCreated"));
     if (r.ok) {
       setMakeup(null);
       setStart(weekStart(s));
@@ -90,8 +92,8 @@ export default function DashboardCalendarPage() {
     }
   }
   async function cancel(o: OccurrenceItem) {
-    if (!window.confirm("این جلسه لغو شود؟ زبان‌آموزان در تقویمشان «لغو شد» می‌بینند.")) return;
-    const r = await run(`Occurrences/${o.id}/cancel`, "POST", {}, "جلسه لغو شد");
+    if (!window.confirm(t("cal.confirmCancel"))) return;
+    const r = await run(`Occurrences/${o.id}/cancel`, "POST", {}, t("cal.cancelledToast"));
     if (r.ok) void occ.refetch();
   }
 
@@ -100,27 +102,27 @@ export default function DashboardCalendarPage() {
       <div className="row between">
         {isLive(selected) ? (
           <Pill tone="live" dot>
-            در حال برگزاری
+            {t("cal.inProgress")}
           </Pill>
         ) : selected.status === "Cancelled" ? (
-          <Pill tone="bad">لغو شد</Pill>
+          <Pill tone="bad">{t("cal.cancelledPill")}</Pill>
         ) : held(selected) ? (
-          <Pill tone="out">برگزار شد</Pill>
+          <Pill tone="out">{t("cal.held")}</Pill>
         ) : (
-          <Pill tone="navy">{relDayFa(selected.startsAtUtc)}</Pill>
+          <Pill tone="navy">{relDay(selected.startsAtUtc)}</Pill>
         )}
-        {selected.isMakeup ? <Pill tone="out">جبرانی</Pill> : null}
+        {selected.isMakeup ? <Pill tone="out">{t("cal.makeup")}</Pill> : null}
       </div>
       <b className="h3">
-        {selected.titleOverride || selected.classTitle} · جلسهٔ {fa(selected.sequenceNo)}
+        {t("cal.titleN", { title: selected.titleOverride || selected.classTitle || "", n: selected.sequenceNo })}
       </b>
       <dl className="kv">
-        <dt>زمان</dt>
+        <dt>{t("cal.time")}</dt>
         <dd>
-          {relDayFa(selected.startsAtUtc)} · {timeRangeFa(selected.startsAtUtc, selected.endsAtUtc)}
+          {relDay(selected.startsAtUtc)} · {fmtTimeRange(selected.startsAtUtc, selected.endsAtUtc)}
         </dd>
-        <dt>برگزاری</dt>
-        <dd>آنلاین</dd>
+        <dt>{t("cal.mode")}</dt>
+        <dd>{t("cal.online")}</dd>
       </dl>
       {selected.status === "Cancelled" ? null : (() => {
         const liveId = liveIdOf(selected);
@@ -131,23 +133,23 @@ export default function DashboardCalendarPage() {
             {liveId && joinDay ? (
               <Link className="btn pri block" href={`/classroom/${liveId}`}>
                 <Icon name="video" />
-                {teaching ? "ادامهٔ جلسهٔ زنده" : "ورود به کلاس"}
+                {teaching ? t("cal.continueLive") : t("cal.join")}
               </Link>
             ) : canOpen && joinDay && !past ? (
               <button type="button" className="btn pri block" disabled={opening === selected.classId} onClick={() => void open(selected.classId, selected.id)}>
                 <Icon name="video" />
-                شروع کلاس آنلاین
+                {t("cal.start")}
               </button>
             ) : !teaching && !past ? (
               <span className="btn sec block" aria-disabled="true" style={{ cursor: "default" }}>
-                {joinDay ? "استاد هنوز کلاس را شروع نکرده است" : "ورود از روز کلاس فعال می‌شود"}
+                {joinDay ? t("cal.notStarted") : t("cal.fromClassDay")}
               </span>
             ) : null}
             {teaching ? (
               <div className="row gap-s">
                 <Link className="btn sec sm grow" href={`/dashboard/attendance/${selected.id}`}>
                   <Icon name="checkC" size="s" />
-                  حضور و غیاب
+                  {t("cal.attendance")}
                 </Link>
                 <button
                   type="button"
@@ -159,13 +161,13 @@ export default function DashboardCalendarPage() {
                   }}
                 >
                   <Icon name="plus" size="s" />
-                  جلسهٔ جبرانی
+                  {t("cal.makeupSession")}
                 </button>
               </div>
             ) : null}
             {teaching && !past && !liveId ? (
               <button type="button" className="lnk xs" style={{ color: "var(--bad)", alignSelf: "flex-start" }} onClick={() => void cancel(selected)}>
-                لغو این جلسه
+                {t("cal.cancelThis")}
               </button>
             ) : null}
           </>
@@ -175,29 +177,29 @@ export default function DashboardCalendarPage() {
   ) : null;
 
   return (
-    <DashShell title="تقویم">
+    <DashShell title={t("cal.title")}>
       <PageHead
-        title="تقویم"
-        sub={`هفتهٔ ${dayLabel.format(start)} تا ${rangeLabel.format(addDays(start, 6))}`}
+        title={t("cal.title")}
+        sub={t("cal.weekOf", { from: dayLabel(start), to: rangeLabel(addDays(start, 6)) })}
         actions={
           <>
             <Seg<View>
               items={[
-                { value: "week", label: "هفته" },
-                { value: "list", label: "فهرست" },
+                { value: "week", label: t("cal.week") },
+                { value: "list", label: t("cal.list") },
               ]}
               value={view}
               onChange={setView}
-              label="نمای تقویم"
+              label={t("cal.view")}
             />
             <span className="row gap-xs">
-              <button type="button" className="btn sec sm ic" aria-label="هفتهٔ قبل" onClick={() => setStart((d) => addDays(d, -7))}>
+              <button type="button" className="btn sec sm ic" aria-label={t("cal.prevWeek")} onClick={() => setStart((d) => addDays(d, -7))}>
                 <Icon name="chevR" size="s" />
               </button>
               <button type="button" className="btn sec sm" onClick={() => setStart(weekStart(new Date()))}>
-                امروز
+                {t("cal.today")}
               </button>
-              <button type="button" className="btn sec sm ic" aria-label="هفتهٔ بعد" onClick={() => setStart((d) => addDays(d, 7))}>
+              <button type="button" className="btn sec sm ic" aria-label={t("cal.nextWeek")} onClick={() => setStart((d) => addDays(d, 7))}>
                 <Icon name="chevL" size="s" />
               </button>
             </span>
@@ -208,14 +210,14 @@ export default function DashboardCalendarPage() {
         <div className="row wrap-r gap-s">
           <button type="button" className="btn sec sm" disabled={busy} onClick={() => void generate()}>
             <Icon name="rotate" size="s" />
-            ساخت جلسه‌های ۴ هفتهٔ آینده از برنامهٔ هفتگی
+            {t("cal.generate")}
           </button>
           <button type="button" className="btn sec sm" disabled={!classes.data?.length} onClick={() => setMakeup({ classId: String(classes.data?.[0]?.id ?? ""), start: localInput(new Date(Date.now() + 86_400_000)), minutes: "90", title: "" })}>
             <Icon name="plus" size="s" />
-            جلسهٔ جبرانی
+            {t("cal.makeupSession")}
           </button>
           <Link className="lnk sm" href="/dashboard/schedules" style={{ alignSelf: "center" }}>
-            برنامهٔ هفتگی کلاس‌ها
+            {t("cal.weekly")}
           </Link>
         </div>
       ) : null}
@@ -228,45 +230,45 @@ export default function DashboardCalendarPage() {
         <div className="split t-stack" style={{ ["--aside" as string]: "320px" }}>
           <div className="col gap-m">
             {rows.length === 0 ? (
-              <Empty icon="cal" title="این هفته جلسه‌ای نیست" text={teaching ? "اگر کلاس برنامهٔ هفتگی دارد، «ساخت جلسه‌ها» را بزنید." : "هفته‌های دیگر را ببینید."} />
+              <Empty icon="cal" title={t("cal.emptyT")} text={teaching ? t("cal.emptyTeacher") : t("cal.emptyStudent")} />
             ) : (
               <>
                 {view === "week" ? (
-                  <WeekGrid days={WEEKDAYS_FA.map((_, i) => dayLabel.format(addDays(start, i)))} todayIndex={todayIdx} events={events} />
+                  <WeekGrid days={weekdays.map((_, i) => dayLabel(addDays(start, i)))} todayIndex={todayIdx} events={events} />
                 ) : null}
                 <div className={cx("col gap-m", view === "week" && "m-only")}>
-                  {WEEKDAYS_FA.map((d, i) => {
+                  {weekdays.map((d, i) => {
                     const day = addDays(start, i);
                     const list = rows.filter((r) => new Date(r.startsAtUtc).toDateString() === day.toDateString());
                     if (!list.length) return null;
                     return (
                       <div key={d} className="col gap-s">
                         <b className={cx("sm", todayIdx === i && "tl")}>
-                          {d} {dayLabel.format(day)}
-                          {todayIdx === i ? " · امروز" : ""}
+                          {d} {dayLabel(day)}
+                          {todayIdx === i ? t("cal.todayTag") : ""}
                         </b>
                         {list.map((o) => {
                           const live = isLive(o);
                           return (
                             <button key={o.id} type="button" className="card s row gap-m" onClick={() => setSelectedId(o.id)} style={{ textAlign: "start", width: "100%", borderColor: live ? "var(--live)" : selected?.id === o.id ? "var(--teal)" : undefined, opacity: o.status === "Cancelled" ? 0.6 : 1 }}>
                               <span className="col" style={{ minWidth: 48, gap: 0 }}>
-                                <b className="num">{timeFa(o.startsAtUtc)}</b>
-                                <span className="xs mut num">{timeFa(o.endsAtUtc)}</span>
+                                <b className="num">{fmtTime(o.startsAtUtc)}</b>
+                                <span className="xs mut num">{fmtTime(o.endsAtUtc)}</span>
                               </span>
                               <span className="vline" />
                               <span className="col grow" style={{ gap: 2 }}>
                                 <b className="sm">{o.titleOverride || o.classTitle}</b>
                                 <span className="xs mut">
-                                  جلسهٔ {fa(o.sequenceNo)}
-                                  {o.isMakeup ? " · جبرانی" : ""}
+                                  {t("cal.sessionN", { n: o.sequenceNo })}
+                                  {o.isMakeup ? t("cal.makeupTag") : ""}
                                 </span>
                               </span>
                               {live ? (
                                 <Pill tone="live" dot>
-                                  زنده
+                                  {t("cal.livePill")}
                                 </Pill>
                               ) : o.status === "Cancelled" ? (
-                                <Pill tone="bad">لغو</Pill>
+                                <Pill tone="bad">{t("cal.cancelPill")}</Pill>
                               ) : null}
                             </button>
                           );
@@ -281,14 +283,14 @@ export default function DashboardCalendarPage() {
           <aside className="col gap-m sticky">
             {detail}
             <div className="card col gap-s">
-              <b className="h4">این هفته</b>
+              <b className="h4">{t("cal.thisWeek")}</b>
               <div className="row between sm">
-                <span>جلسه</span>
-                <b className="num">{fa(active.length)}</b>
+                <span>{t("cal.sessions")}</span>
+                <b className="num">{num(active.length)}</b>
               </div>
               <div className="row between sm">
-                <span>{teaching ? "ساعت تدریس" : "ساعت کلاس"}</span>
-                <b className="num">{fa(Math.round(teachingHours * 10) / 10)}</b>
+                <span>{teaching ? t("cal.teachingHours") : t("cal.classHours")}</span>
+                <b className="num">{num(Math.round(teachingHours * 10) / 10)}</b>
               </div>
             </div>
           </aside>
@@ -298,21 +300,21 @@ export default function DashboardCalendarPage() {
       <Modal
         open={makeup !== null}
         onClose={() => setMakeup(null)}
-        title="جلسهٔ جبرانی"
+        title={t("cal.makeupSession")}
         footer={
           <>
             <button type="button" className="btn ghost" onClick={() => setMakeup(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="submit" form="makeup-form" className="btn pri" disabled={busy}>
-              ساخت جلسه
+              {t("cal.createSession")}
             </button>
           </>
         }
       >
         {makeup ? (
           <form id="makeup-form" className="col gap-m" onSubmit={(e) => void createMakeup(e)}>
-            <Field label="کلاس">
+            <Field label={t("cal.class")}>
               <select className="inp" value={makeup.classId} onChange={(e) => setMakeup({ ...makeup, classId: e.target.value })} required>
                 {(classes.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -322,17 +324,17 @@ export default function DashboardCalendarPage() {
               </select>
             </Field>
             <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1, gap: 12 }}>
-              <Field label="شروع">
+              <Field label={t("cal.startLabel")}>
                 <DateTimeField value={makeup.start} onChange={(v) => setMakeup({ ...makeup, start: v })} required />
               </Field>
-              <Field label="مدت (دقیقه)">
+              <Field label={t("cal.minutes")}>
                 <input className="inp num" type="number" min={15} max={240} step={15} value={makeup.minutes} onChange={(e) => setMakeup({ ...makeup, minutes: e.target.value })} required />
               </Field>
             </div>
-            <Field label="عنوان" optional hint="مثلاً «جبرانی جلسهٔ ۵»">
+            <Field label={t("cal.titleLabel")} optional hint={t("cal.titleHint")}>
               <input className="inp" value={makeup.title} onChange={(e) => setMakeup({ ...makeup, title: e.target.value })} maxLength={120} />
             </Field>
-            <p className="xs mut">جلسه در تقویم زبان‌آموزان این کلاس نمایش داده می‌شود.</p>
+            <p className="xs mut">{t("cal.makeupNote")}</p>
           </form>
         ) : null}
       </Modal>

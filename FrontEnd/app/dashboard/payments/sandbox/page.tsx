@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { Icon, Logo, Money } from "@components/ui/kit";
-import { fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { hasStaffAccess } from "@lib/utils";
 import { useAction, useApi } from "@lib/useApi";
 import type { InvoiceItem } from "@models/index";
@@ -15,6 +15,7 @@ type Outcome = "" | "ok" | "no";
 
 /** Local test gateway (no real PSP). Students verify their own payment; staff can verify any. */
 function SandboxInner() {
+  const { t, num } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const isStudent = role === "Student";
   const staff = hasStaffAccess(role);
@@ -40,18 +41,18 @@ function SandboxInner() {
   return (
     <div style={{ minHeight: "100dvh", background: "var(--paper)" }}>
       <div role="note" style={{ background: "var(--warn-1)", color: "var(--warn)", padding: "10px 16px", textAlign: "center", fontWeight: 600, fontSize: 13.5 }}>
-        <Icon name="alert" size="s" /> درگاه آزمایشی محلی · بدون پرداخت واقعی · فقط برای تست
+        <Icon name="alert" size="s" /> {t("sandbox.banner")}
       </div>
       <main className="col gap-l" style={{ maxWidth: 520, margin: "0 auto", padding: "40px 16px" }}>
         <div className="row between wrap-r gap-s">
-          <Logo sub="درگاه پرداخت" href={null} />
+          <Logo sub={t("sandbox.gateway")} href={null} />
           <span className="xs mut ltr num">Authority: {authority || "—"}</span>
         </div>
         {!isStudent && !staff ? (
           <div className="card col gap-m" style={{ textAlign: "center" }}>
-            <b className="h3">به این درگاه دسترسی ندارید</b>
+            <b className="h3">{t("sandbox.noAccess")}</b>
             <Link className="btn sec" href="/dashboard">
-              بازگشت
+              {t("sandbox.back")}
             </Link>
           </div>
         ) : !authority ? (
@@ -59,10 +60,10 @@ function SandboxInner() {
             <span className="ico l warn" style={{ width: 64, height: 64, borderRadius: "50%" }}>
               <Icon name="alert" size="l" />
             </span>
-            <b className="h3">شناسهٔ پرداخت در نشانی نیست</b>
-            <p className="sm mut">از صفحهٔ فاکتورها دوباره «پرداخت آنلاین» را بزنید.</p>
+            <b className="h3">{t("sandbox.noAuthorityT")}</b>
+            <p className="sm mut">{t("sandbox.noAuthorityS")}</p>
             <Link className="btn pri block" href={back}>
-              بازگشت به فاکتورها
+              {t("sandbox.backToInvoices")}
             </Link>
           </div>
         ) : outcome === "ok" ? (
@@ -70,12 +71,13 @@ function SandboxInner() {
             <span className="ico l ok" style={{ width: 64, height: 64, borderRadius: "50%" }}>
               <Icon name="check" size="l" />
             </span>
-            <b className="h2">پرداخت با موفقیت ثبت شد</b>
+            <b className="h2">{t("sandbox.successT")}</b>
             <p className="sm mut">
-              {invoice ? `فاکتور INV-${fa(invoice.id)} به‌روز شد` : "فاکتور به‌روز شد"}؛ اگر شهریه کامل پرداخت شده باشد، ثبت‌نام فعال می‌شود.
+              {invoice ? t("sandbox.invoiceUpdated", { id: invoice.id }) : t("sandbox.updated")}
+              {t("sandbox.successTail")}
             </p>
             <Link className="btn pri block" href={back}>
-              بازگشت به فاکتورها
+              {t("sandbox.backToInvoices")}
             </Link>
           </div>
         ) : outcome === "no" ? (
@@ -83,35 +85,35 @@ function SandboxInner() {
             <span className="ico l bad" style={{ width: 64, height: 64, borderRadius: "50%" }}>
               <Icon name="x" size="l" />
             </span>
-            <b className="h2">پرداخت لغو شد</b>
-            <p className="sm mut">فاکتور بدون تغییر ماند. می‌توانید از صفحهٔ فاکتورها دوباره تلاش کنید.</p>
+            <b className="h2">{t("sandbox.cancelledT")}</b>
+            <p className="sm mut">{t("sandbox.cancelledS")}</p>
             <Link className="btn pri block" href={back}>
-              فاکتورها
+              {t("sandbox.invoices")}
             </Link>
           </div>
         ) : (
           <div className="card col gap-l" style={{ boxShadow: "var(--sh-l)" }}>
             {shown ? (
               <div className="col gap-xs" style={{ alignItems: "center", textAlign: "center" }}>
-                <span className="xs mut">مبلغ قابل پرداخت</span>
+                <span className="xs mut">{t("sandbox.payable")}</span>
                 <b className="h-xl" style={{ fontSize: 34 }}>
                   <Money amount={shown.remainingAmount ?? shown.netAmount} currency={shown.currency} />
                 </b>
               </div>
             ) : null}
             <dl className="kv">
-              <dt>پذیرنده</dt>
-              <dd>کالج زبان tobe</dd>
+              <dt>{t("sandbox.merchant")}</dt>
+              <dd>{t("sandbox.merchantName")}</dd>
               {shown ? (
                 <>
-                  <dt>فاکتور</dt>
+                  <dt>{t("sandbox.invoice")}</dt>
                   <dd className="ltr num" style={{ textAlign: "left" }}>
-                    INV-{fa(shown.id)}
+                    INV-{num(shown.id)}
                   </dd>
                   {shown.classTitle ? (
                     <>
-                      <dt>بابت</dt>
-                      <dd>شهریهٔ {shown.classTitle}</dd>
+                      <dt>{t("sandbox.for")}</dt>
+                      <dd>{t("sandbox.tuitionFor", { title: shown.classTitle })}</dd>
                     </>
                   ) : null}
                 </>
@@ -119,10 +121,10 @@ function SandboxInner() {
             </dl>
             <div className="col gap-s">
               <button type="button" className="btn pri lg block" disabled={busy} onClick={() => void finish(true)}>
-                پرداخت موفق
+                {t("sandbox.succeed")}
               </button>
               <button type="button" className="btn sec lg block" disabled={busy} onClick={() => void finish(false)}>
-                لغو / ناموفق
+                {t("sandbox.fail")}
               </button>
             </div>
           </div>

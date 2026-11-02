@@ -9,7 +9,8 @@ import NotificationsMenu from "@components/shell/NotificationsMenu";
 import SearchMenu from "@components/shell/SearchMenu";
 import { Av, Icon, LoadingCards, Logo, Skeleton, cx, type IconName } from "@components/ui/kit";
 import { Sheet } from "@components/ui/overlay";
-import { fa, ROLE_FA } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useApi } from "@lib/useApi";
 import type { HomeworkInbox, ReviewAdmin } from "@models/index";
 import type { StaffDashboard } from "@models/redesign";
@@ -18,8 +19,8 @@ import { clearSession } from "@store/authSlice";
 import { useAppDispatch, useAppSelector } from "@store/index";
 import { useAuthReady } from "@store/provider";
 
-type NavItem = { href: string; label: string; icon: IconName; badge?: number; directorOnly?: boolean };
-type NavGroup = { title?: string; items: NavItem[] };
+type NavItem = { href: string; label: MessageKey; icon: IconName; badge?: number; directorOnly?: boolean };
+type NavGroup = { title?: MessageKey; items: NavItem[] };
 export type ShellRole = "student" | "teacher" | "staff" | "director" | "dev";
 
 export function shellRole(role?: string | null): ShellRole {
@@ -30,29 +31,21 @@ export function shellRole(role?: string | null): ShellRole {
   return "student";
 }
 
-const CTX: Record<ShellRole, string> = {
-  student: "پنل زبان‌آموز",
-  teacher: "پنل استاد",
-  staff: "پنل کارمند",
-  director: "پنل مدیر",
-  dev: "ابزار فنی",
-};
-
 function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
   if (role === "student")
     return [
       {
         items: [
-          { href: "/dashboard", label: "خانه", icon: "home" },
-          { href: "/dashboard/calendar", label: "تقویم", icon: "cal" },
-          { href: "/dashboard/homework", label: "تکالیف", icon: "inbox", badge: badges.homework },
-          { href: "/dashboard/learn", label: "مسیر یادگیری", icon: "route" },
-          { href: "/dashboard/words", label: "واژه‌های من", icon: "words", badge: badges.words },
-          { href: "/dashboard/my-grammar", label: "گرامر من", icon: "note" },
-          { href: "/dashboard/placement", label: "آزمون تعیین سطح", icon: "target" },
-          { href: "/library", label: "کتابخانه", icon: "folder" },
-          { href: "/grammar", label: "درس‌های گرامر", icon: "book" },
-          { href: "/dashboard/invoices", label: "فاکتورها", icon: "receipt" },
+          { href: "/dashboard", label: "shell.nav.home", icon: "home" },
+          { href: "/dashboard/calendar", label: "shell.nav.calendar", icon: "cal" },
+          { href: "/dashboard/homework", label: "shell.nav.homework", icon: "inbox", badge: badges.homework },
+          { href: "/dashboard/learn", label: "shell.nav.learn", icon: "route" },
+          { href: "/dashboard/words", label: "shell.nav.myWords", icon: "words", badge: badges.words },
+          { href: "/dashboard/my-grammar", label: "shell.nav.myGrammar", icon: "note" },
+          { href: "/dashboard/placement", label: "shell.nav.placementTest", icon: "target" },
+          { href: "/library", label: "shell.nav.library", icon: "folder" },
+          { href: "/grammar", label: "shell.nav.grammarLessons", icon: "book" },
+          { href: "/dashboard/invoices", label: "shell.nav.invoices", icon: "receipt" },
         ],
       },
     ];
@@ -60,81 +53,81 @@ function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
     return [
       {
         items: [
-          { href: "/dashboard", label: "کلاس‌های من", icon: "home" },
-          { href: "/dashboard/calendar", label: "تقویم", icon: "cal" },
+          { href: "/dashboard", label: "shell.nav.myClasses", icon: "home" },
+          { href: "/dashboard/calendar", label: "shell.nav.calendar", icon: "cal" },
         ],
       },
       {
-        title: "منابع",
+        title: "shell.group.resources",
         items: [
-          { href: "/dashboard/question-bank", label: "بانک سؤال", icon: "layers" },
-          { href: "/dashboard/grammar", label: "گرامر", icon: "note" },
-          { href: "/dashboard/vocabulary", label: "واژه‌ها", icon: "words" },
-          { href: "/dashboard/library", label: "کتابخانه", icon: "folder" },
+          { href: "/dashboard/question-bank", label: "shell.nav.questionBank", icon: "layers" },
+          { href: "/dashboard/grammar", label: "shell.nav.grammar", icon: "note" },
+          { href: "/dashboard/vocabulary", label: "shell.nav.vocabulary", icon: "words" },
+          { href: "/dashboard/library", label: "shell.nav.library", icon: "folder" },
         ],
       },
     ];
   if (role === "dev")
     return [
       {
-        title: "ابزار فنی",
+        title: "shell.group.devTools",
         items: [
-          { href: "/dashboard/session-quality", label: "کیفیت جلسه", icon: "signal" },
-          { href: "/dashboard/features", label: "پرچم‌ها و تنظیمات", icon: "toggle" },
-          { href: "/dashboard/backup", label: "بک‌آپ و بازیابی", icon: "db" },
+          { href: "/dashboard/session-quality", label: "shell.nav.sessionQuality", icon: "signal" },
+          { href: "/dashboard/features", label: "shell.nav.features", icon: "toggle" },
+          { href: "/dashboard/backup", label: "shell.nav.backup", icon: "db" },
         ],
       },
     ];
   const groups: NavGroup[] = [
     {
-      title: "عملیات",
+      title: "shell.group.ops",
       items: [
-        { href: "/dashboard", label: "نمای کلی", icon: "home" },
-        { href: "/dashboard/director", label: "نمای مدیر", icon: "chart", directorOnly: true },
-        { href: "/dashboard/users", label: "کاربران", icon: "users" },
-        { href: "/dashboard/classes", label: "کلاس‌ها", icon: "grid" },
-        { href: "/dashboard/calendar", label: "تقویم", icon: "cal" },
-        { href: "/dashboard/terms", label: "ترم‌ها", icon: "flag" },
-        { href: "/dashboard/programs", label: "کاتالوگ دوره‌ها", icon: "layers" },
-        { href: "/dashboard/schedules", label: "برنامهٔ هفتگی", icon: "clock" },
+        { href: "/dashboard", label: "shell.nav.overview", icon: "home" },
+        { href: "/dashboard/director", label: "shell.nav.director", icon: "chart", directorOnly: true },
+        { href: "/dashboard/users", label: "shell.nav.users", icon: "users" },
+        { href: "/dashboard/classes", label: "shell.nav.classes", icon: "grid" },
+        { href: "/dashboard/calendar", label: "shell.nav.calendar", icon: "cal" },
+        { href: "/dashboard/terms", label: "shell.nav.terms", icon: "flag" },
+        { href: "/dashboard/programs", label: "shell.nav.programs", icon: "layers" },
+        { href: "/dashboard/schedules", label: "shell.nav.schedules", icon: "clock" },
       ],
     },
     {
-      title: "مالی",
+      title: "shell.group.money",
       items: [
-        { href: "/dashboard/fees", label: "شهریه", icon: "card" },
-        { href: "/dashboard/debtors", label: "بدهکاران", icon: "alert", badge: badges.debtors },
-        { href: "/dashboard/revenue", label: "درآمد ترم", icon: "trend", directorOnly: true },
+        { href: "/dashboard/fees", label: "shell.nav.fees", icon: "card" },
+        { href: "/dashboard/debtors", label: "shell.nav.debtors", icon: "alert", badge: badges.debtors },
+        { href: "/dashboard/revenue", label: "shell.nav.revenue", icon: "trend", directorOnly: true },
       ],
     },
     {
-      title: "تدریس",
+      title: "shell.group.teaching",
       items: [
-        { href: "/dashboard/library", label: "کتابخانه", icon: "folder" },
-        { href: "/dashboard/grammar", label: "گرامر", icon: "note" },
-        { href: "/dashboard/vocabulary", label: "واژه‌ها", icon: "words" },
-        { href: "/dashboard/placement/admit", label: "پذیرش از تعیین سطح", icon: "target" },
-        { href: "/dashboard/question-bank", label: "بانک سؤال", icon: "quiz" },
+        { href: "/dashboard/library", label: "shell.nav.library", icon: "folder" },
+        { href: "/dashboard/grammar", label: "shell.nav.grammar", icon: "note" },
+        { href: "/dashboard/vocabulary", label: "shell.nav.vocabulary", icon: "words" },
+        { href: "/dashboard/placement/admit", label: "shell.nav.admit", icon: "target" },
+        { href: "/dashboard/question-bank", label: "shell.nav.questionBank", icon: "quiz" },
       ],
     },
     {
-      title: "سایت عمومی",
+      title: "shell.group.publicSite",
       items: [
-        { href: "/dashboard/placement-requests", label: "درخواست‌های تعیین سطح", icon: "phone", badge: badges.requests },
-        { href: "/dashboard/contact-requests", label: "درخواست‌های تماس", icon: "mail", badge: badges.contacts },
-        { href: "/dashboard/reviews", label: "نظرات", icon: "star", badge: badges.reviews },
-        { href: "/dashboard/faqs", label: "پرسش‌های پرتکرار", icon: "faq" },
-        { href: "/dashboard/announcement-bars", label: "نوار اعلان", icon: "megaphone" },
-        { href: "/dashboard/teacher-profiles", label: "صفحهٔ اساتید", icon: "user" },
-        { href: "/dashboard/course-pages", label: "صفحهٔ دوره‌ها", icon: "file" },
-        { href: "/dashboard/theme-settings", label: "تم سایت", icon: "palette", directorOnly: true },
+        { href: "/dashboard/placement-requests", label: "shell.nav.placementRequests", icon: "phone", badge: badges.requests },
+        { href: "/dashboard/contact-requests", label: "shell.nav.contactRequests", icon: "mail", badge: badges.contacts },
+        { href: "/dashboard/reviews", label: "shell.nav.reviews", icon: "star", badge: badges.reviews },
+        { href: "/dashboard/faqs", label: "shell.nav.faqs", icon: "faq" },
+        { href: "/dashboard/announcement-bars", label: "shell.nav.announcementBars", icon: "megaphone" },
+        { href: "/dashboard/teacher-profiles", label: "shell.nav.teacherProfiles", icon: "user" },
+        { href: "/dashboard/course-pages", label: "shell.nav.coursePages", icon: "file" },
+        { href: "/dashboard/theme-settings", label: "shell.nav.theme", icon: "palette", directorOnly: true },
       ],
     },
     {
-      title: "ابزار",
+      title: "shell.group.tools",
       items: [
-        { href: "/dashboard/audit", label: "حسابرسی", icon: "hist", directorOnly: true },
-        { href: "/dashboard/backup", label: "بک‌آپ و بازیابی", icon: "db", directorOnly: true },
+        { href: "/dashboard/audit", label: "shell.nav.audit", icon: "hist", directorOnly: true },
+        { href: "/dashboard/backup", label: "shell.nav.backup", icon: "db", directorOnly: true },
       ],
     },
   ];
@@ -143,12 +136,12 @@ function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
     .filter((g) => g.items.length > 0);
 }
 
-const TABS: Record<ShellRole, Array<[string, string, IconName]>> = {
-  student: [["/dashboard", "خانه", "home"], ["/dashboard/calendar", "تقویم", "cal"], ["/dashboard/homework", "تکالیف", "inbox"], ["/dashboard/learn", "یادگیری", "route"]],
-  teacher: [["/dashboard", "کلاس‌ها", "home"], ["/dashboard/calendar", "تقویم", "cal"], ["/dashboard/question-bank", "سؤال‌ها", "layers"], ["/dashboard/library", "کتابخانه", "folder"]],
-  staff: [["/dashboard", "خانه", "home"], ["/dashboard/classes", "کلاس‌ها", "grid"], ["/dashboard/users", "کاربران", "users"], ["/dashboard/debtors", "مالی", "card"]],
-  director: [["/dashboard", "خانه", "home"], ["/dashboard/director", "مدیر", "chart"], ["/dashboard/classes", "کلاس‌ها", "grid"], ["/dashboard/debtors", "مالی", "card"]],
-  dev: [["/dashboard/session-quality", "کیفیت", "signal"], ["/dashboard/features", "پرچم‌ها", "toggle"], ["/", "سایت", "globe"], ["/account/password", "رمز", "key"]],
+const TABS: Record<ShellRole, Array<[string, MessageKey, IconName]>> = {
+  student: [["/dashboard", "shell.tab.home", "home"], ["/dashboard/calendar", "shell.tab.calendar", "cal"], ["/dashboard/homework", "shell.tab.homework", "inbox"], ["/dashboard/learn", "shell.tab.learn", "route"]],
+  teacher: [["/dashboard", "shell.tab.classes", "home"], ["/dashboard/calendar", "shell.tab.calendar", "cal"], ["/dashboard/question-bank", "shell.tab.questions", "layers"], ["/dashboard/library", "shell.tab.library", "folder"]],
+  staff: [["/dashboard", "shell.tab.home", "home"], ["/dashboard/classes", "shell.tab.classes", "grid"], ["/dashboard/users", "shell.tab.users", "users"], ["/dashboard/debtors", "shell.tab.money", "card"]],
+  director: [["/dashboard", "shell.tab.home", "home"], ["/dashboard/director", "shell.tab.director", "chart"], ["/dashboard/classes", "shell.tab.classes", "grid"], ["/dashboard/debtors", "shell.tab.money", "card"]],
+  dev: [["/dashboard/session-quality", "shell.tab.quality", "signal"], ["/dashboard/features", "shell.tab.flags", "toggle"], ["/", "shell.tab.site", "globe"], ["/account/password", "shell.tab.password", "key"]],
 };
 
 function isActive(pathname: string, href: string, all: string[]) {
@@ -213,6 +206,7 @@ export default function DashShell({
   back?: string;
   children: ReactNode;
 }) {
+  const { t, num, roleLabel } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
   const dispatch = useAppDispatch();
@@ -242,7 +236,7 @@ export default function DashShell({
 
   const groups = useMemo(() => (role ? navFor(role, badges) : []), [role, badges]);
   const allHrefs = useMemo(() => groups.flatMap((g) => g.items.map((i) => i.href)), [groups]);
-  const name = user?.fullName || ROLE_FA[rawRole ?? ""] || "کاربر";
+  const name = user?.fullName || roleLabel(rawRole) || t("shell.userFallback");
 
   async function logout() {
     await fetch("/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
@@ -253,10 +247,10 @@ export default function DashShell({
   const link = (it: NavItem) => {
     const on = isActive(pathname, it.href, allHrefs);
     return (
-      <Link key={it.href} href={it.href} className={cx("s-i", on && "on", it.badge ? "dot" : "")} title={it.label} aria-current={on ? "page" : undefined}>
+      <Link key={it.href} href={it.href} className={cx("s-i", on && "on", it.badge ? "dot" : "")} title={t(it.label)} aria-current={on ? "page" : undefined}>
         <Icon name={it.icon} />
-        <span className="lx">{it.label}</span>
-        {it.badge ? <span className="cnt">{fa(it.badge)}</span> : null}
+        <span className="lx">{t(it.label)}</span>
+        {it.badge ? <span className="cnt">{num(it.badge)}</span> : null}
       </Link>
     );
   };
@@ -264,17 +258,17 @@ export default function DashShell({
   return (
     <div className="dash">
       <a className="skip-link" href="#main">
-        پرش به محتوا
+        {t("shell.skip")}
       </a>
       <aside className="side">
         <div className="s-brand">
-          <Logo sub={role ? CTX[role] : undefined} />
+          <Logo sub={role ? t(`shell.ctx.${role}`) : undefined} />
         </div>
-        <nav aria-label="ناوبری داشبورد">
+        <nav aria-label={t("shell.sidebar")}>
           {role ? (
             groups.map((g, gi) => (
               <div key={g.title ?? gi}>
-                {g.title ? <div className="s-g">{g.title}</div> : null}
+                {g.title ? <div className="s-g">{t(g.title)}</div> : null}
                 {gi ? <div className="s-gsep" aria-hidden="true" /> : null}
                 {g.items.map(link)}
               </div>
@@ -289,12 +283,12 @@ export default function DashShell({
             <b className="sm" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               {name}
             </b>
-            <span className="xs mut">{ROLE_FA[rawRole ?? ""] ?? ""}</span>
+            <span className="xs mut">{roleLabel(rawRole)}</span>
           </div>
-          <Link className="btn ghost sm ic lx" href="/account/password" aria-label="تغییر رمز">
+          <Link className="btn ghost sm ic lx" href="/account/password" aria-label={t("shell.changePassword")}>
             <Icon name="key" size="s" />
           </Link>
-          <button type="button" className="btn ghost sm ic lx" onClick={() => void logout()} aria-label="خروج">
+          <button type="button" className="btn ghost sm ic lx" onClick={() => void logout()} aria-label={t("shell.logout")}>
             <Icon name="logout" className="flip" />
           </button>
         </div>
@@ -304,7 +298,7 @@ export default function DashShell({
         <header className="dtop">
           <div className="mtitle">
             {back ? (
-              <Link className="btn ghost sm ic" href={back} aria-label="بازگشت">
+              <Link className="btn ghost sm ic" href={back} aria-label={t("shell.back")}>
                 <Icon name="arrowR" />
               </Link>
             ) : (
@@ -321,7 +315,7 @@ export default function DashShell({
               <Av name={name} size="s" />
               <span className="sm m6">{name}</span>
             </span>
-            <button type="button" className="tm-only" onClick={() => setMore(true)} aria-label="حساب کاربری">
+            <button type="button" className="tm-only" onClick={() => setMore(true)} aria-label={t("shell.account")}>
               <Av name={name} size="s" />
             </button>
           </div>
@@ -333,12 +327,12 @@ export default function DashShell({
         </div>
       </div>
 
-      <nav className="tabbar" aria-label="ناوبری پایین">
+      <nav className="tabbar" aria-label={t("shell.bottomNav")}>
         {role
           ? TABS[role].map(([href, label, icon]) => (
               <Link key={href} href={href} className={isActive(pathname, href, allHrefs) ? "on" : ""}>
                 <Icon name={icon} />
-                {label}
+                {t(label)}
               </Link>
             ))
           : [0, 1, 2, 3].map((i) => (
@@ -349,14 +343,14 @@ export default function DashShell({
             ))}
         <button type="button" onClick={() => setMore(true)}>
           <Icon name="menu" />
-          بیشتر
+          {t("shell.more")}
         </button>
       </nav>
 
-      <Sheet open={more} onClose={() => setMore(false)} label="همهٔ بخش‌ها">
+      <Sheet open={more} onClose={() => setMore(false)} label={t("shell.allSections")}>
         <div className="row between">
-          <div className="h3">همهٔ بخش‌ها</div>
-          <button type="button" className="btn ghost sm ic" onClick={() => setMore(false)} aria-label="بستن">
+          <div className="h3">{t("shell.allSections")}</div>
+          <button type="button" className="btn ghost sm ic" onClick={() => setMore(false)} aria-label={t("shell.close")}>
             <Icon name="x" />
           </button>
         </div>
@@ -364,7 +358,7 @@ export default function DashShell({
           <div key={g.title ?? gi}>
             {g.title ? (
               <div className="xs faint m6" style={{ margin: "14px 4px 6px" }}>
-                {g.title}
+                {t(g.title)}
               </div>
             ) : (
               <div style={{ height: 10 }} />
@@ -380,10 +374,10 @@ export default function DashShell({
                     style={{ alignItems: "center", textAlign: "center", padding: "12px 6px", borderRadius: 14, background: on ? "var(--teal-1)" : "var(--paper)", fontSize: 12.5, fontWeight: 600, position: "relative" }}
                   >
                     <Icon name={it.icon} />
-                    {it.label}
+                    {t(it.label)}
                     {it.badge ? (
                       <span className="pill bad" style={{ position: "absolute", top: 6, insetInlineEnd: 6, height: 18, paddingInline: 6 }}>
-                        {fa(it.badge)}
+                        {num(it.badge)}
                       </span>
                     ) : null}
                   </Link>
@@ -396,14 +390,14 @@ export default function DashShell({
           <Av name={name} />
           <div className="grow">
             <div className="m6 sm">{name}</div>
-            <div className="xs mut">{ROLE_FA[rawRole ?? ""] ?? ""}</div>
+            <div className="xs mut">{roleLabel(rawRole)}</div>
           </div>
           <Link className="btn sec sm" href="/account/password">
             <Icon name="key" size="s" />
-            رمز
+            {t("shell.password")}
           </Link>
           <button type="button" className="btn bad-o sm" onClick={() => void logout()}>
-            خروج
+            {t("shell.logout")}
           </button>
         </div>
         <div className="row" style={{ marginTop: 10, justifyContent: "center" }}>

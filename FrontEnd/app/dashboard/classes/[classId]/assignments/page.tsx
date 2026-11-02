@@ -11,10 +11,10 @@ import DataTable from "@components/ui/DataTable";
 import { Bar, Empty, ErrorNote, Field, Icon, LoadingCards, Pill, Seg, Switch, cx } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
 import { DateTimeField } from "@components/ui/DateTime";
-import { dayDateFa, fa, leftFa, timeFa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
-import { isDraftStatus, submissionStatusLabel, submissionTypeLabel, type ClassAssignmentItem, type HomeworkInbox } from "@models/index";
+import { isDraftStatus, submissionStatusKey, submissionTypeKey, type ClassAssignmentItem, type HomeworkInbox } from "@models/index";
 import { useAppSelector } from "@store/index";
 
 type Form = { id?: number; title: string; instructions: string; dueAt: string; maxScore: string; submissionType: string; allowLate: boolean };
@@ -30,6 +30,7 @@ function localInput(iso?: string) {
 const blank = (): Form => ({ title: "", instructions: "", dueAt: localInput(), maxScore: "20", submissionType: "3", allowLate: true });
 
 export default function ClassAssignmentsPage() {
+  const { t, num, fmtDayDate, fmtTime, timeLeft } = useI18n();
   const params = useParams<{ classId: string }>();
   const classId = Number(params?.classId ?? 0);
   const role = useAppSelector((s) => s.auth.role);
@@ -58,15 +59,15 @@ export default function ClassAssignmentsPage() {
       allowLate: form.allowLate,
       moduleId: null,
     };
-    const r = form.id ? await run(`Assignments/${form.id}`, "PUT", body, "تکلیف به‌روز شد") : await run("Assignments", "POST", body, "تکلیف منتشر شد");
+    const r = form.id ? await run(`Assignments/${form.id}`, "PUT", body, t("hw.updated")) : await run("Assignments", "POST", body, t("hw.published"));
     if (r.ok) {
       setForm(null);
       void list.refetch();
     }
   }
   async function remove() {
-    if (!form?.id || !window.confirm("این تکلیف و تحویل‌هایش حذف شود؟")) return;
-    const r = await run(`Assignments/${form.id}`, "DELETE", undefined, "تکلیف حذف شد");
+    if (!form?.id || !window.confirm(t("hw.confirmDelete"))) return;
+    const r = await run(`Assignments/${form.id}`, "DELETE", undefined, t("hw.deleted"));
     if (r.ok) {
       setForm(null);
       void list.refetch();
@@ -84,14 +85,14 @@ export default function ClassAssignmentsPage() {
     });
 
   return (
-    <DashShell title="تکالیف" back={isStudent ? `/dashboard/classes/${classId}/learn` : "/dashboard"}>
+    <DashShell title={t("hw.title")} back={isStudent ? `/dashboard/classes/${classId}/learn` : "/dashboard"}>
       <ClassHead classId={classId} active="assignments" />
       <div className="row between wrap-r gap-s">
-        <h2 className="h2">تکالیف</h2>
+        <h2 className="h2">{t("hw.title")}</h2>
         {canManage ? (
           <button type="button" className="btn pri" onClick={() => setForm(blank())}>
             <Icon name="plus" size="s" />
-            تکلیف تازه
+            {t("hw.new")}
           </button>
         ) : null}
       </div>
@@ -100,27 +101,27 @@ export default function ClassAssignmentsPage() {
       ) : list.error ? (
         <ErrorNote onRetry={() => void list.refetch()} />
       ) : rows.length === 0 ? (
-        <Empty icon="inbox" title="هنوز تکلیفی ثبت نشده است" action={canManage ? <button type="button" className="btn pri" onClick={() => setForm(blank())}>تکلیف تازه</button> : undefined} />
+        <Empty icon="inbox" title={t("hw.emptyT")} action={canManage ? <button type="button" className="btn pri" onClick={() => setForm(blank())}>{t("hw.new")}</button> : undefined} />
       ) : canManage ? (
         <DataTable
           rows={rows}
           rowKey={(a) => a.id}
           columns={[
             {
-              header: "عنوان",
+              header: t("hw.colTitle"),
               cell: (a) => (
                 <span className="col" style={{ gap: 0 }}>
                   <b className={cx(isLatin(a.title) && "lat ltr")} style={{ textAlign: "start" }}>
                     {a.title}
                   </b>
-                  <span className="xs mut">{submissionTypeLabel(a.submissionType)}</span>
+                  <span className="xs mut">{t(submissionTypeKey(a.submissionType))}</span>
                 </span>
               ),
             },
-            { header: "مهلت", cell: (a) => <span className="sm">{dayDateFa(a.dueAtUtc)} · {timeFa(a.dueAtUtc)}</span> },
-            { header: "نمرهٔ کل", cell: (a) => <span className="num">{fa(a.maxScore)}</span> },
+            { header: t("hw.colDue"), cell: (a) => <span className="sm">{fmtDayDate(a.dueAtUtc)} · {fmtTime(a.dueAtUtc)}</span> },
+            { header: t("hw.colMax"), cell: (a) => <span className="num">{num(a.maxScore)}</span> },
             {
-              header: "تحویل‌شده",
+              header: t("hw.colSubmitted"),
               cell: (a) => {
                 const total = a.studentCount ?? 0;
                 const done = a.submittedCount ?? 0;
@@ -128,7 +129,7 @@ export default function ClassAssignmentsPage() {
                   <span className="row gap-s" style={{ minWidth: 120 }}>
                     <Bar value={(done / total) * 100} small />
                     <span className="xs num">
-                      {fa(done)}/{fa(total)}
+                      {num(done)}/{num(total)}
                     </span>
                   </span>
                 ) : (
@@ -136,10 +137,10 @@ export default function ClassAssignmentsPage() {
                 );
               },
             },
-            { header: "منتظر تصحیح", cell: (a) => <Pill tone={a.ungradedCount ? "warn" : ""}>{fa(a.ungradedCount ?? 0)}</Pill> },
+            { header: t("hw.colUngraded"), cell: (a) => <Pill tone={a.ungradedCount ? "warn" : ""}>{num(a.ungradedCount ?? 0)}</Pill> },
             {
-              header: "وضعیت",
-              cell: (a) => (new Date(a.dueAtUtc).getTime() > Date.now() ? <Pill tone="ok">باز</Pill> : a.allowLate ? <Pill tone="warn">مهلت گذشته · تأخیر مجاز</Pill> : <Pill tone="out">بسته</Pill>),
+              header: t("hw.colStatus"),
+              cell: (a) => (new Date(a.dueAtUtc).getTime() > Date.now() ? <Pill tone="ok">{t("hw.open")}</Pill> : a.allowLate ? <Pill tone="warn">{t("hw.pastLate")}</Pill> : <Pill tone="out">{t("hw.closed")}</Pill>),
             },
             {
               header: "",
@@ -147,10 +148,10 @@ export default function ClassAssignmentsPage() {
               cell: (a) => (
                 <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
                   <Link className={cx("btn xs", a.ungradedCount ? "pri" : "sec")} href={`/dashboard/classes/${classId}/assignments/${a.id}/grade`}>
-                    {a.ungradedCount ? "تصحیح" : "تحویل‌ها"}
+                    {a.ungradedCount ? t("hw.grade") : t("hw.submissions")}
                   </Link>
                   <button type="button" className="btn ghost xs" onClick={() => edit(a)}>
-                    ویرایش
+                    {t("hw.edit")}
                   </button>
                 </span>
               ),
@@ -172,23 +173,23 @@ export default function ClassAssignmentsPage() {
                     {a.title}
                   </b>
                   <span className="xs mut">
-                    مهلت {dayDateFa(a.dueAtUtc)} · نمرهٔ کل {fa(a.maxScore)} · {submissionTypeLabel(a.submissionType)}
-                    {a.allowLate ? " · تأخیر مجاز" : ""}
+                    {t("hw.meta", { due: fmtDayDate(a.dueAtUtc), max: a.maxScore, type: t(submissionTypeKey(a.submissionType)) })}
+                    {a.allowLate ? t("hw.lateOk") : ""}
                   </span>
                 </div>
                 <div className="row gap-s wrap-r">
-                  {open ? <Pill tone="teal">{leftFa(a.dueAtUtc)}</Pill> : null}
+                  {open ? <Pill tone="teal">{timeLeft(a.dueAtUtc)}</Pill> : null}
                   {h?.score != null ? (
                     <Pill tone="ok">
-                      نمره: {fa(h.score)} از {fa(a.maxScore)}
+                      {t("hw.scoreOf", { score: h.score, max: a.maxScore })}
                     </Pill>
                   ) : h?.submissionStatus != null ? (
-                    <Pill tone={isDraftStatus(h.submissionStatus) ? "navy" : "teal"}>{submissionStatusLabel(h.submissionStatus)}</Pill>
+                    <Pill tone={isDraftStatus(h.submissionStatus) ? "navy" : "teal"}>{t(submissionStatusKey(h.submissionStatus))}</Pill>
                   ) : (
-                    <Pill>{open ? "تحویل نشده" : "تحویل نشد"}</Pill>
+                    <Pill>{open ? t("hw.notSubmitted") : t("hw.missed")}</Pill>
                   )}
                   <button type="button" className={cx("btn sm", open ? "pri" : "sec")} onClick={() => setTarget({ ...a, classTitle: null, instructions: a.instructions ?? null })}>
-                    {open ? "مشاهده و تحویل" : "دیدن تحویل"}
+                    {open ? t("hw.viewSubmit") : t("hw.viewSubmission")}
                   </button>
                 </div>
               </div>
@@ -200,56 +201,56 @@ export default function ClassAssignmentsPage() {
       <Drawer
         open={form !== null}
         onClose={() => setForm(null)}
-        title={form?.id ? "ویرایش تکلیف" : "تکلیف تازه"}
+        title={form?.id ? t("hw.editTitle") : t("hw.new")}
         footer={
           <>
             {form?.id ? (
               <button type="button" className="btn bad-o" onClick={() => void remove()} disabled={busy}>
-                حذف
+                {t("common.delete")}
               </button>
             ) : null}
             <button type="submit" form="assignment-form" className="btn pri grow" disabled={busy || !form?.title.trim()}>
-              {form?.id ? "ذخیره" : "انتشار"}
+              {form?.id ? t("common.save") : t("hw.publish")}
             </button>
           </>
         }
       >
         {form ? (
           <form id="assignment-form" className="col gap-m" onSubmit={(e) => void save(e)}>
-            <Field label="عنوان">
+            <Field label={t("hw.titleLabel")}>
               <input className="inp" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={200} placeholder="Writing · Plan your dream trip" required />
             </Field>
-            <Field label="دستور کار" optional>
+            <Field label={t("hw.instructions")} optional>
               <textarea className="inp" rows={4} value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} maxLength={4000} />
             </Field>
             <div className="fgrid">
-              <Field label="مهلت">
+              <Field label={t("hw.due")}>
                 <DateTimeField value={form.dueAt} onChange={(v) => setForm({ ...form, dueAt: v })} required />
               </Field>
-              <Field label="نمرهٔ کل">
+              <Field label={t("hw.max")}>
                 <input className="inp num" type="number" min={1} max={1000} value={form.maxScore} onChange={(e) => setForm({ ...form, maxScore: e.target.value })} required />
               </Field>
             </div>
             <div className="col gap-s">
-              <span className="lbl">نوع تحویل</span>
+              <span className="lbl">{t("hw.type")}</span>
               <Seg<string>
                 items={[
-                  { value: "0", label: "فایل" },
-                  { value: "1", label: "متن" },
-                  { value: "2", label: "لینک" },
-                  { value: "3", label: "ترکیبی" },
+                  { value: "0", label: t("models.submissionType.File") },
+                  { value: "1", label: t("models.submissionType.Text") },
+                  { value: "2", label: t("models.submissionType.Link") },
+                  { value: "3", label: t("models.submissionType.Mixed") },
                 ]}
                 value={form.submissionType}
                 onChange={(v) => setForm({ ...form, submissionType: v })}
-                label="نوع تحویل"
+                label={t("hw.type")}
                 stretch
               />
             </div>
             <div className="row between sm m6">
-              <span>تحویل با تأخیر مجاز است</span>
-              <Switch on={form.allowLate} onChange={(v) => setForm({ ...form, allowLate: v })} label="تحویل با تأخیر" />
+              <span>{t("hw.allowLate")}</span>
+              <Switch on={form.allowLate} onChange={(v) => setForm({ ...form, allowLate: v })} label={t("hw.allowLateSwitch")} />
             </div>
-            <p className="xs mut">برای تکالیف نوشتاری، هنگام تصحیح روبریک (محتوا، سازمان‌دهی، زبان) در دسترس است.</p>
+            <p className="xs mut">{t("hw.rubricNote")}</p>
           </form>
         ) : null}
       </Drawer>

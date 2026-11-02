@@ -6,7 +6,7 @@ import PublicShell from "@components/shell/PublicShell";
 import { JsonLd } from "@components/site/blocks";
 import { Crumbs, Icon, Lvl } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
-import { fa } from "@lib/fa";
+import { getI18n } from "@lib/i18n/server";
 import { renderLesson } from "@lib/grammarMd";
 import { serverGet } from "@lib/serverApi";
 import type { GrammarLessonFull } from "@models/redesign";
@@ -24,9 +24,10 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const l = await load(slug);
-  if (!l) return { title: "درس پیدا نشد" };
+  const { t } = await getI18n();
+  if (!l) return { title: t("lessonPage.notFound") };
   return {
-    title: `${l.title} — آموزش گرامر سطح ${l.level}`,
+    title: t("lessonPage.metaTitle", { title: l.title, level: l.level }),
     description: l.summary,
     alternates: { canonical: `/grammar/${l.slug}` },
     openGraph: { type: "article", title: l.title, description: l.summary },
@@ -37,6 +38,7 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
   const { slug } = await params;
   const lesson = await load(slug);
   if (!lesson) notFound();
+  const { t } = await getI18n();
 
   const fromMd = lesson.contentMd ? renderLesson(lesson.contentMd) : null;
   const html = fromMd?.html ?? lesson.contentHtml ?? `<p>${lesson.summary}</p>`;
@@ -75,12 +77,12 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
       />
       <section className="phead">
         <div className="wrap col gap-m">
-          <Crumbs items={[["خانه", "/"], ["گرامر", "/grammar"], [lesson.title]]} />
+          <Crumbs items={[[t("crumbs.home"), "/"], [t("grammarPage.crumb"), "/grammar"], [lesson.title]]} />
           <div className="row gap-s">
             <Lvl level={lesson.level} />
             <span className="sm mut row gap-xs">
               <Icon name="clock" size="s" />
-              {fa(lesson.readMinutes)} دقیقه مطالعه
+              {t("lessonPage.readMinutes", { count: lesson.readMinutes })}
             </span>
           </div>
           <h1 className="h-xl lat" style={{ fontWeight: 600 }}>
@@ -91,7 +93,7 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
             {lesson.pdfPath ? (
               <a className="btn sec sm" href={lesson.pdfPath} target="_blank" rel="noopener noreferrer" download>
                 <Icon name="download" size="s" />
-                دانلود PDF
+                {t("lessonPage.pdf")}
               </a>
             ) : null}
             <CopyLink />
@@ -104,16 +106,16 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
           <aside className="sticky dt-only col gap-s">
             {toc.length > 0 ? (
               <>
-                <b className="sm">در این درس</b>
-                <nav className="col" aria-label="فهرست درس">
-                  {toc.map((t) => (
-                    <a key={t.id} className="sm mut" style={{ padding: "4px 0" }} href={`#${t.id}`}>
-                      {t.text}
+                <b className="sm">{t("lessonPage.inLesson")}</b>
+                <nav className="col" aria-label={t("lessonPage.toc")}>
+                  {toc.map((item) => (
+                    <a key={item.id} className="sm mut" style={{ padding: "4px 0" }} href={`#${item.id}`}>
+                      {item.text}
                     </a>
                   ))}
                   {practice.length ? (
                     <a className="sm tl m6" style={{ padding: "4px 0" }} href="#practice">
-                      تمرین
+                      {t("lessonPage.practice")}
                     </a>
                   ) : null}
                 </nav>
@@ -135,7 +137,7 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
                   <Link className="card s hov row gap-s grow" href={`/grammar/${lesson.previous.slug}`}>
                     <Icon name="arrowR" size="s" />
                     <span className="col" style={{ gap: 0 }}>
-                      <span className="xs mut">درس قبل</span>
+                      <span className="xs mut">{t("lessonPage.prev")}</span>
                       <b className="lat">{lesson.previous.title}</b>
                     </span>
                   </Link>
@@ -145,7 +147,7 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
                 {lesson.next ? (
                   <Link className="card s hov row gap-s grow" style={{ justifyContent: "flex-end" }} href={`/grammar/${lesson.next.slug}`}>
                     <span className="col" style={{ gap: 0, textAlign: "end" }}>
-                      <span className="xs mut">درس بعد</span>
+                      <span className="xs mut">{t("lessonPage.next")}</span>
                       <b className="lat">{lesson.next.title}</b>
                     </span>
                     <Icon name="arrowL" size="s" />
@@ -156,20 +158,20 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
 
             <div className="card navy row between wrap-r gap-m">
               <div className="col gap-xs">
-                <b className="h3">می‌خواهید در کلاس تمرینش کنید؟</b>
+                <b className="h3">{t("lessonPage.classH")}</b>
                 <span className="sm">
                   {lesson.relatedCourseName
-                    ? `این ساختار در دورهٔ «${lesson.relatedCourseName}» تدریس می‌شود؛ با استاد و در گروه‌های کوچک.`
-                    : "در کلاس‌های زندهٔ ما این ساختار را با استاد و در گروه‌های کوچک تمرین می‌کنید."}
+                    ? t("lessonPage.classCourse", { course: lesson.relatedCourseName })
+                    : t("lessonPage.classAny")}
                 </span>
               </div>
               {lesson.relatedCourseId ? (
                 <Link className="btn pri" href={`/courses/${lesson.relatedCourseId}`}>
-                  دیدن دورهٔ {lesson.relatedCourseLevel ?? lesson.level}
+                  {t("lessonPage.seeCourse", { level: lesson.relatedCourseLevel ?? lesson.level })}
                 </Link>
               ) : (
                 <Link className="btn pri" href={`/courses?level=${encodeURIComponent(lesson.level)}`}>
-                  دوره‌های سطح {lesson.level}
+                  {t("lessonPage.levelCourses", { level: lesson.level })}
                 </Link>
               )}
             </div>

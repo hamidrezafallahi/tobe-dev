@@ -6,7 +6,8 @@ import DashShell from "@components/shell/DashShell";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
 import { DateField } from "@components/ui/DateTime";
-import { dayDateFa, fa } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 
 type Term = { id: number; name: string; code: string; startDate: string; endDate: string; status: string };
@@ -15,6 +16,7 @@ type Form = { id?: number; name: string; code: string; startDate: string; endDat
 
 /** Open and close terms safely — closing explains every effect first. */
 export default function TermsPage() {
+  const { t, num, fmtDayDate } = useI18n();
   const terms = useApi<Term[]>("Terms", { id: "terms" });
   const classes = useApi<ClassRow[]>("Classes", { id: "classes-all" });
   const { run, busy } = useAction();
@@ -32,14 +34,14 @@ export default function TermsPage() {
     if (!form) return;
     if (form.endDate < form.startDate) return;
     const body = { name: form.name.trim(), code: form.code.trim(), startDate: form.startDate, endDate: form.endDate };
-    const r = form.id ? await run(`Terms/${form.id}`, "PUT", body, "ترم به‌روز شد") : await run("Terms", "POST", body, "ترم ساخته شد");
+    const r = form.id ? await run(`Terms/${form.id}`, "PUT", body, t("terms.updated")) : await run("Terms", "POST", body, t("terms.created"));
     if (r.ok) {
       setForm(null);
       void terms.refetch();
     }
   }
-  async function setOpen(t: Term, open: boolean) {
-    const r = await run(`Terms/${t.id}/${open ? "open" : "close"}`, "POST", {}, open ? "ترم باز شد" : "ترم بسته شد");
+  async function setOpen(term: Term, open: boolean) {
+    const r = await run(`Terms/${term.id}/${open ? "open" : "close"}`, "POST", {}, open ? t("terms.opened") : t("terms.closed"));
     if (r.ok) {
       setClosing(null);
       void terms.refetch();
@@ -47,14 +49,14 @@ export default function TermsPage() {
   }
 
   return (
-    <DashShell title="ترم‌ها">
+    <DashShell title={t("terms.title")}>
       <PageHead
-        title="ترم‌ها"
-        sub="ثبت‌نام و انتقال فقط در ترم باز ممکن است."
+        title={t("terms.title")}
+        sub={t("terms.sub")}
         actions={
           <button type="button" className="btn pri" onClick={() => setForm({ name: "", code: "", startDate: "", endDate: "" })}>
             <Icon name="plus" size="s" />
-            ترم تازه
+            {t("terms.new")}
           </button>
         }
       />
@@ -63,48 +65,48 @@ export default function TermsPage() {
       ) : terms.error ? (
         <ErrorNote onRetry={() => void terms.refetch()} />
       ) : rows.length === 0 ? (
-        <Empty icon="flag" title="هنوز ترمی نساخته‌اید" action={<button type="button" className="btn pri" onClick={() => setForm({ name: "", code: "", startDate: "", endDate: "" })}>ترم تازه</button>} />
+        <Empty icon="flag" title={t("terms.empty")} action={<button type="button" className="btn pri" onClick={() => setForm({ name: "", code: "", startDate: "", endDate: "" })}>{t("terms.new")}</button>} />
       ) : (
         <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
-          {rows.map((t) => {
-            const open = t.status === "Open";
-            const s = stats(t.id);
+          {rows.map((term) => {
+            const open = term.status === "Open";
+            const s = stats(term.id);
             return (
-              <div key={t.id} className="card col gap-m">
+              <div key={term.id} className="card col gap-m">
                 <div className="row between">
                   {open ? (
                     <Pill tone="ok" dot>
-                      باز
+                      {t("terms.open")}
                     </Pill>
                   ) : (
-                    <Pill tone="out">بسته</Pill>
+                    <Pill tone="out">{t("terms.closedPill")}</Pill>
                   )}
-                  <span className="xs mut ltr">{t.code}</span>
+                  <span className="xs mut ltr">{term.code}</span>
                 </div>
-                <b className="h2">{t.name}</b>
+                <b className="h2">{term.name}</b>
                 <span className="sm mut">
-                  {dayDateFa(t.startDate)} تا {dayDateFa(t.endDate)}
+                  {t("fmt.range", { from: fmtDayDate(term.startDate), to: fmtDayDate(term.endDate) })}
                 </span>
                 <div className="row gap-l sm">
                   <span>
-                    <b className="num">{fa(s.classes)}</b> کلاس
+                    <b className="num">{num(s.classes)}</b> {t("terms.classes")}
                   </span>
                   <span>
-                    <b className="num">{fa(s.enrolled)}</b> ثبت‌نام فعال
+                    <b className="num">{num(s.enrolled)}</b> {t("terms.enrolled")}
                   </span>
                 </div>
                 <div className="row gap-s">
                   {open ? (
-                    <button type="button" className="btn bad-o sm" onClick={() => setClosing(t)}>
-                      بستن ترم
+                    <button type="button" className="btn bad-o sm" onClick={() => setClosing(term)}>
+                      {t("terms.close")}
                     </button>
                   ) : (
-                    <button type="button" className="btn sec sm" disabled={busy} onClick={() => void setOpen(t, true)}>
-                      بازگشایی
+                    <button type="button" className="btn sec sm" disabled={busy} onClick={() => void setOpen(term, true)}>
+                      {t("terms.reopen")}
                     </button>
                   )}
-                  <button type="button" className="btn ghost sm" onClick={() => setForm({ id: t.id, name: t.name, code: t.code, startDate: t.startDate.slice(0, 10), endDate: t.endDate.slice(0, 10) })}>
-                    ویرایش
+                  <button type="button" className="btn ghost sm" onClick={() => setForm({ id: term.id, name: term.name, code: term.code, startDate: term.startDate.slice(0, 10), endDate: term.endDate.slice(0, 10) })}>
+                    {t("terms.edit")}
                   </button>
                 </div>
               </div>
@@ -116,23 +118,23 @@ export default function TermsPage() {
       <Modal
         open={closing !== null}
         onClose={() => setClosing(null)}
-        title={`بستن ترم ${closing?.name ?? ""}؟`}
+        title={t("terms.closeTitle", { name: closing?.name ?? "" })}
         footer={
           <>
             <button type="button" className="btn sec grow" onClick={() => setClosing(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn bad grow" disabled={busy} onClick={() => closing && void setOpen(closing, false)}>
-              بستن ترم
+              {t("terms.close")}
             </button>
           </>
         }
       >
         <ul className="col gap-s sm">
-          {["ثبت‌نام تازه، انتقال و لیست انتظار برای کلاس‌های این ترم متوقف می‌شود.", "کلاس‌های این ترم از سایت عمومی برداشته می‌شوند.", "هیچ داده‌ای پاک نمی‌شود و می‌توانید ترم را دوباره باز کنید."].map((x) => (
+          {(["terms.effect1", "terms.effect2", "terms.effect3"] as MessageKey[]).map((x) => (
             <li key={x} className="row top gap-s">
               <Icon name="info" size="s" />
-              {x}
+              {t(x)}
             </li>
           ))}
         </ul>
@@ -141,14 +143,14 @@ export default function TermsPage() {
       <Modal
         open={form !== null}
         onClose={() => setForm(null)}
-        title={form?.id ? "ویرایش ترم" : "ترم تازه"}
+        title={form?.id ? t("terms.editTitle") : t("terms.new")}
         footer={
           <>
             <button type="button" className="btn ghost" onClick={() => setForm(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="submit" form="term-form" className="btn pri" disabled={busy}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
@@ -156,16 +158,16 @@ export default function TermsPage() {
         {form ? (
           <form id="term-form" className="col gap-m" onSubmit={(e) => void save(e)}>
             <div className="fgrid">
-              <Field label="نام">
-                <input className="inp" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="پاییز ۱۴۰۵" maxLength={100} required />
+              <Field label={t("terms.name")}>
+                <input className="inp" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t("terms.namePh")} maxLength={100} required />
               </Field>
-              <Field label="کد">
+              <Field label={t("terms.code")}>
                 <input className="inp ltr" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="FALL-1405" maxLength={30} required />
               </Field>
-              <Field label="شروع">
+              <Field label={t("terms.start")}>
                 <DateField value={form.startDate} onChange={(v) => setForm({ ...form, startDate: v })} required />
               </Field>
-              <Field label="پایان" error={form.endDate && form.startDate && form.endDate < form.startDate ? "پایان باید بعد از شروع باشد" : undefined}>
+              <Field label={t("terms.end")} error={form.endDate && form.startDate && form.endDate < form.startDate ? t("terms.endAfterStart") : undefined}>
                 <DateField value={form.endDate} onChange={(v) => setForm({ ...form, endDate: v })} required />
               </Field>
             </div>

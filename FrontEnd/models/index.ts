@@ -1,3 +1,5 @@
+import type { MessageKey } from "@lib/i18n/messages";
+
 export const CEFR_LEVELS = [
   "Pre-A1",
   "A1",
@@ -149,11 +151,12 @@ export interface ClassAssignmentItem {
   studentCount?: number | null;
 }
 
-export function submissionTypeLabel(type: SubmissionType): string {
-  if (type === "Text" || type === 1) return "متن";
-  if (type === "Link" || type === 2) return "لینک";
-  if (type === "Mixed" || type === 3) return "ترکیبی";
-  return "فایل";
+/** Label key of a submission type (models.submissionType.*). */
+export function submissionTypeKey(type: SubmissionType): MessageKey {
+  if (type === "Text" || type === 1) return "models.submissionType.Text";
+  if (type === "Link" || type === 2) return "models.submissionType.Link";
+  if (type === "Mixed" || type === 3) return "models.submissionType.Mixed";
+  return "models.submissionType.File";
 }
 
 export function isTextSubmissionType(type?: SubmissionType | null): boolean {
@@ -264,11 +267,12 @@ export interface MyAssignmentSubmission {
   submission?: AssignmentSubmissionItem | null;
 }
 
-export function submissionStatusLabel(status: SubmissionStatus): string {
-  if (status === "Submitted" || status === 1) return "تحویل‌شده";
-  if (status === "Returned" || status === 2) return "برگشت‌خورده";
-  if (status === "Resubmitted" || status === 3) return "تحویل مجدد";
-  return "پیش‌نویس";
+/** Label key of a submission status (models.submissionStatus.*). */
+export function submissionStatusKey(status: SubmissionStatus): MessageKey {
+  if (status === "Submitted" || status === 1) return "models.submissionStatus.Submitted";
+  if (status === "Returned" || status === 2) return "models.submissionStatus.Returned";
+  if (status === "Resubmitted" || status === 3) return "models.submissionStatus.Resubmitted";
+  return "models.submissionStatus.Draft";
 }
 
 export function isDraftStatus(status: SubmissionStatus): boolean {
@@ -350,13 +354,13 @@ export const ENROLLMENT_STATUSES: EnrollmentStatus[] = [
   "TransferredOut",
 ];
 
-export const ENROLLMENT_STATUS_LABELS: Record<EnrollmentStatus, string> = {
-  PendingPayment: "در انتظار پرداخت",
-  Active: "فعال",
-  Suspended: "معلق",
-  Dropped: "انصراف",
-  Completed: "تکمیل‌شده",
-  TransferredOut: "انتقال‌یافته",
+export const ENROLLMENT_STATUS_KEYS: Record<EnrollmentStatus, MessageKey> = {
+  PendingPayment: "models.enrollment.PendingPayment",
+  Active: "models.enrollment.Active",
+  Suspended: "models.enrollment.Suspended",
+  Dropped: "models.enrollment.Dropped",
+  Completed: "models.enrollment.Completed",
+  TransferredOut: "models.enrollment.TransferredOut",
 };
 
 export interface ScheduleItem {
@@ -384,11 +388,11 @@ export const ATTENDANCE_STATUSES: AttendanceStatus[] = [
   "Excused",
 ];
 
-export const ATTENDANCE_STATUS_LABELS: Record<AttendanceStatus, string> = {
-  Present: "حاضر",
-  Late: "تأخیر",
-  Absent: "غایب",
-  Excused: "موجه",
+export const ATTENDANCE_STATUS_KEYS: Record<AttendanceStatus, MessageKey> = {
+  Present: "models.attendance.Present",
+  Late: "models.attendance.Late",
+  Absent: "models.attendance.Absent",
+  Excused: "models.attendance.Excused",
 };
 
 export interface AttendanceRosterRow {
@@ -753,12 +757,12 @@ export type WaitlistStatus =
   | "Expired"
   | "Cancelled";
 
-export const WAITLIST_STATUS_LABELS: Record<WaitlistStatus, string> = {
-  Waiting: "در صف",
-  Offered: "پیشنهاد شده",
-  Accepted: "پذیرفته‌شده",
-  Expired: "منقضی",
-  Cancelled: "لغو شده",
+export const WAITLIST_STATUS_KEYS: Record<WaitlistStatus, MessageKey> = {
+  Waiting: "models.waitlist.Waiting",
+  Offered: "models.waitlist.Offered",
+  Accepted: "models.waitlist.Accepted",
+  Expired: "models.waitlist.Expired",
+  Cancelled: "models.waitlist.Cancelled",
 };
 
 export interface WaitlistEntryItem {
@@ -810,13 +814,13 @@ export type InvoiceStatus =
   | "Void"
   | "Overdue";
 
-export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
-  Draft: "پیش‌نویس",
-  Issued: "صادرشده",
-  PartiallyPaid: "نیمه‌پرداخت",
-  Paid: "پرداخت‌شده",
-  Void: "باطل",
-  Overdue: "سررسیدگذشته",
+export const INVOICE_STATUS_KEYS: Record<InvoiceStatus, MessageKey> = {
+  Draft: "models.invoice.Draft",
+  Issued: "models.invoice.Issued",
+  PartiallyPaid: "models.invoice.PartiallyPaid",
+  Paid: "models.invoice.Paid",
+  Void: "models.invoice.Void",
+  Overdue: "models.invoice.Overdue",
 };
 
 export interface InvoiceLineItem {
@@ -855,10 +859,10 @@ export interface InvoiceItem {
 
 export type PaymentMethod = "Cash" | "Card" | "Transfer" | "OnlineGateway";
 
-export const PAYMENT_METHOD_LABELS: Record<Exclude<PaymentMethod, "OnlineGateway">, string> = {
-  Cash: "نقد",
-  Card: "کارت",
-  Transfer: "واریز",
+export const PAYMENT_METHOD_KEYS: Record<Exclude<PaymentMethod, "OnlineGateway">, MessageKey> = {
+  Cash: "models.paymentMethod.Cash",
+  Card: "models.paymentMethod.Card",
+  Transfer: "models.paymentMethod.Transfer",
 };
 
 export interface PaymentRecordItem {

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import Icon from "@components/ui/Icon";
+import { useI18n } from "@lib/i18n/useI18n";
 
 function useEscape(onClose: () => void, open: boolean) {
   useEffect(() => {
@@ -38,6 +39,7 @@ export function Drawer({
   footer?: ReactNode;
   label?: string;
 }) {
+  const { t } = useI18n();
   useEscape(onClose, open);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -53,7 +55,7 @@ export function Drawer({
             {sub ? <span className="xs mut">{sub}</span> : null}
             <b className="h2">{title}</b>
           </div>
-          <button type="button" className="btn ghost ic" onClick={onClose} aria-label="بستن">
+          <button type="button" className="btn ghost ic" onClick={onClose} aria-label={t("common.close")}>
             <Icon name="x" />
           </button>
         </div>
@@ -77,6 +79,7 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const { t } = useI18n();
   useEscape(onClose, open);
   if (!open) return null;
   return (
@@ -85,7 +88,7 @@ export function Modal({
       <div className="modal">
         <div className="row between">
           <b className="h2">{title}</b>
-          <button type="button" className="btn ghost ic" onClick={onClose} aria-label="بستن">
+          <button type="button" className="btn ghost ic" onClick={onClose} aria-label={t("common.close")}>
             <Icon name="x" />
           </button>
         </div>

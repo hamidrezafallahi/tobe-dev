@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { CourseCard, MODE_FA } from "@components/site/blocks";
+import { CourseCard, MODE_KEY } from "@components/site/blocks";
 import { Chips, Empty, Icon, SearchBox, Switch, cx } from "@components/ui/kit";
 import { Sheet } from "@components/ui/overlay";
-import { fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import type { PublicCourseCard } from "@models/index";
 
 type Band = "all" | "Pre" | "A" | "B" | "C";
@@ -28,6 +28,7 @@ export default function CoursesClient({
   initialLevel: string | null;
   initialLanguage: string | null;
 }) {
+  const { t, num } = useI18n();
   const languages = useMemo(() => [...new Set(courses.map((c) => c.language).filter(Boolean))], [courses]);
   const [lang, setLang] = useState<string>(initialLanguage && languages.includes(initialLanguage) ? initialLanguage : "all");
   const [band, setBand] = useState<Band>(initialLevel ? bandOf(initialLevel) : "all");
@@ -62,19 +63,19 @@ export default function CoursesClient({
     <div className="col gap-l">
       {languages.length > 1 ? (
         <div className="col gap-s">
-          <b className="sm">زبان</b>
+          <b className="sm">{t("coursesPage.language")}</b>
           <Chips
-            items={[{ value: "all", label: "همه", count: courses.length }, ...languages.map((l) => ({ value: l, label: l, count: courses.filter((c) => c.language === l).length }))]}
+            items={[{ value: "all", label: t("coursesPage.all"), count: courses.length }, ...languages.map((l) => ({ value: l, label: l, count: courses.filter((c) => c.language === l).length }))]}
             value={lang}
             onChange={setLang}
           />
         </div>
       ) : null}
       <div className="col gap-s">
-        <b className="sm">سطح</b>
+        <b className="sm">{t("coursesPage.level")}</b>
         <Chips<Band>
           items={[
-            { value: "all", label: "همه" },
+            { value: "all", label: t("coursesPage.all") },
             { value: "Pre", label: "Pre-A1" },
             { value: "A", label: "A1–A2" },
             { value: "B", label: "B1–B2" },
@@ -86,13 +87,13 @@ export default function CoursesClient({
       </div>
       {modes.length > 0 ? (
         <div className="col gap-s">
-          <b className="sm">نوع کلاس</b>
-          <Chips items={[{ value: "all", label: "همه" }, ...modes.map((m) => ({ value: m, label: MODE_FA[m] ?? m }))]} value={mode} onChange={setMode} />
+          <b className="sm">{t("coursesPage.mode")}</b>
+          <Chips items={[{ value: "all", label: t("coursesPage.all") }, ...modes.map((m) => ({ value: m, label: MODE_KEY[m] ? t(MODE_KEY[m]) : m }))]} value={mode} onChange={setMode} />
         </div>
       ) : null}
       <label className="row between sm m6" style={{ cursor: "pointer" }}>
-        فقط کلاس‌های در حال ثبت‌نام
-        <Switch on={openOnly} onChange={setOpenOnly} label="فقط کلاس‌های در حال ثبت‌نام" />
+        {t("coursesPage.openOnly")}
+        <Switch on={openOnly} onChange={setOpenOnly} label={t("coursesPage.openOnly")} />
       </label>
     </div>
   );
@@ -105,10 +106,10 @@ export default function CoursesClient({
       <span className="ico" style={{ background: "rgba(255,255,255,.08)", color: "var(--teal-l)" }}>
         <Icon name="target" />
       </span>
-      <h3 className="h2">سطح‌تان را نمی‌دانید؟</h3>
-      <p className="sm">تعیین سطح رایگان است و کمتر از ۲۰ دقیقه طول می‌کشد.</p>
+      <h3 className="h2">{t("coursesPage.notSureH")}</h3>
+      <p className="sm">{t("coursesPage.notSureS")}</p>
       <Link className="btn pri" href="/placement-request">
-        درخواست تعیین سطح
+        {t("coursesPage.placement")}
       </Link>
     </div>
   );
@@ -117,7 +118,7 @@ export default function CoursesClient({
     <section className="sect s">
       <div className="wrap split rev" style={{ ["--aside" as string]: "268px" }}>
         <aside className="card col gap-l d-only sticky">
-          <b className="h3">فیلترها</b>
+          <b className="h3">{t("coursesPage.filters")}</b>
           {filters}
         </aside>
         <div className="col gap-l">
@@ -125,45 +126,40 @@ export default function CoursesClient({
             <Chips<Band>
               scroll
               items={[
-                { value: "all", label: "همهٔ سطح‌ها" },
+                { value: "all", label: t("coursesPage.allLevels") },
                 { value: "A", label: "A1–A2" },
                 { value: "B", label: "B1–B2" },
                 { value: "C", label: "C1–C2" },
-                { value: "Pre", label: "کودکان و Pre-A1" },
+                { value: "Pre", label: t("coursesPage.kidsPre") },
               ]}
               value={band}
               onChange={setBand}
             />
             {languages.length > 1 ? (
-              <Chips scroll items={[{ value: "all", label: "همهٔ زبان‌ها" }, ...languages.map((l) => ({ value: l, label: l }))]} value={lang} onChange={setLang} />
+              <Chips scroll items={[{ value: "all", label: t("coursesPage.allLanguages") }, ...languages.map((l) => ({ value: l, label: l }))]} value={lang} onChange={setLang} />
             ) : null}
           </div>
           <div className="row between gap-s wrap-r">
-            <span className="sm mut">
-              <b className="num" style={{ color: "var(--ink)" }}>
-                {fa(list.length)}
-              </b>{" "}
-              دوره
-            </span>
+            <span className="sm mut">{t("coursesPage.count", { count: list.length })}</span>
             <span className="row gap-s grow" style={{ justifyContent: "flex-end", minWidth: 0 }}>
-              <SearchBox value={q} onChange={setQ} placeholder="جستجوی دوره، مثلاً آیلتس" className="dt-only" />
+              <SearchBox value={q} onChange={setQ} placeholder={t("coursesPage.searchPlaceholder")} className="dt-only" />
               <button type="button" className="btn sec sm m-only" onClick={() => setSheet(true)}>
                 <Icon name="filter" size="s" />
-                فیلترها{activeFilters ? ` (${fa(activeFilters)})` : ""}
+                {activeFilters ? t("coursesPage.filtersCount", { count: activeFilters }) : t("coursesPage.filters")}
               </button>
               <label className="inpw">
-                <span className="sr">مرتب‌سازی</span>
+                <span className="sr">{t("coursesPage.sort")}</span>
                 <select className="inp" style={{ height: 36, fontSize: 13.5, width: "auto" }} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-                  <option value="suggested">پیشنهادی</option>
-                  <option value="open">بیشترین کلاس باز</option>
-                  <option value="fee">کمترین شهریه</option>
-                  <option value="level">سطح</option>
+                  <option value="suggested">{t("coursesPage.sortSuggested")}</option>
+                  <option value="open">{t("coursesPage.sortOpen")}</option>
+                  <option value="fee">{t("coursesPage.sortFee")}</option>
+                  <option value="level">{t("coursesPage.sortLevel")}</option>
                 </select>
               </label>
             </span>
           </div>
           {list.length === 0 ? (
-            <Empty icon="book" title="دوره‌ای با این فیلترها نیست" text="فیلترها را تغییر دهید یا درخواست تعیین سطح بدهید تا پذیرش کمکتان کند." />
+            <Empty icon="book" title={t("coursesPage.emptyT")} text={t("coursesPage.emptyS")} />
           ) : (
             <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
               {cards}
@@ -171,9 +167,9 @@ export default function CoursesClient({
           )}
         </div>
       </div>
-      <Sheet open={sheet} onClose={() => setSheet(false)} label="فیلترها">
+      <Sheet open={sheet} onClose={() => setSheet(false)} label={t("coursesPage.filters")}>
         <div className="row between" style={{ marginBottom: 14 }}>
-          <b className="h3">فیلترها</b>
+          <b className="h3">{t("coursesPage.filters")}</b>
           <button
             type="button"
             className={cx("btn ghost sm")}
@@ -184,14 +180,14 @@ export default function CoursesClient({
               setOpenOnly(false);
             }}
           >
-            پاک کردن
+            {t("coursesPage.clear")}
           </button>
         </div>
-        <SearchBox value={q} onChange={setQ} placeholder="جستجوی دوره" />
+        <SearchBox value={q} onChange={setQ} placeholder={t("coursesPage.searchShort")} />
         <div style={{ height: 14 }} />
         {filters}
         <button type="button" className="btn pri lg block" style={{ marginTop: 20 }} onClick={() => setSheet(false)}>
-          نمایش {fa(list.length)} دوره
+          {t("coursesPage.show", { count: list.length })}
         </button>
       </Sheet>
     </section>

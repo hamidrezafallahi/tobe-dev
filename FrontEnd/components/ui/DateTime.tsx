@@ -2,12 +2,14 @@
 
 import dynamic from "next/dynamic";
 
+import { useI18n } from "@lib/i18n/useI18n";
+
 // The library reads `window` while rendering, so it can only run in the browser.
 const DatePicker = dynamic(() => import("react-persian-range-picker").then((m) => m.DatePicker), { ssr: false });
 const TimePicker = dynamic(() => import("react-persian-range-picker").then((m) => m.TimePicker), { ssr: false });
 
 /*
- * Jalali pickers that read and write the same strings the native inputs used, so callers and
+ * Jalali (Persian UI) or Gregorian (English UI) pickers that read and write the same strings the native inputs used, so callers and
  * API payloads stay Gregorian: "YYYY-MM-DD" (date), "YYYY-MM-DDTHH:mm" (date + time) and "HH:mm"
  * (time), all in the viewer's local time. The library works in Unix ms; conversion happens here.
  */
@@ -50,12 +52,19 @@ function RequiredProxy({ value, required }: { value: string; required?: boolean 
 
 type Props = { value: string; onChange: (v: string) => void; required?: boolean; disabled?: boolean; placeholder?: string; className?: string; style?: React.CSSProperties };
 
-/** Jalali date picker; value is a Gregorian "YYYY-MM-DD" string ("" when empty). */
-export function DateField({ value, onChange, required, disabled, placeholder = "انتخاب تاریخ", className, style }: Props) {
+/** The picker calendar follows the UI language. */
+function useCalendar() {
+  const { t, locale } = useI18n();
+  return { t, calendarType: locale === "fa" ? ("jalali" as const) : ("gregorian" as const) };
+}
+
+/** Date picker; value is a Gregorian "YYYY-MM-DD" string ("" when empty). */
+export function DateField({ value, onChange, required, disabled, placeholder, className, style }: Props) {
+  const { t, calendarType } = useCalendar();
   return (
     <div className={`inp dtp ${className ?? ""}`} style={style}>
       <DatePicker
-        calendarType="jalali"
+        calendarType={calendarType}
         exportType="timeStamp"
         value={dateToMs(value)}
         onChange={(v) => {
@@ -64,7 +73,7 @@ export function DateField({ value, onChange, required, disabled, placeholder = "
         }}
         allowClear={!required}
         disabled={disabled}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t("kit.pickDate")}
         {...COLORS}
       />
       <RequiredProxy value={value} required={required} />
@@ -72,12 +81,13 @@ export function DateField({ value, onChange, required, disabled, placeholder = "
   );
 }
 
-/** Jalali date + time picker; value is a local "YYYY-MM-DDTHH:mm" string ("" when empty). */
-export function DateTimeField({ value, onChange, required, disabled, placeholder = "انتخاب تاریخ و ساعت", className, style }: Props) {
+/** Date + time picker; value is a local "YYYY-MM-DDTHH:mm" string ("" when empty). */
+export function DateTimeField({ value, onChange, required, disabled, placeholder, className, style }: Props) {
+  const { t, calendarType } = useCalendar();
   return (
     <div className={`inp dtp ${className ?? ""}`} style={style}>
       <DatePicker
-        calendarType="jalali"
+        calendarType={calendarType}
         exportType="timeStamp"
         showTime
         value={dateToMs(value)}
@@ -87,7 +97,7 @@ export function DateTimeField({ value, onChange, required, disabled, placeholder
         }}
         allowClear={!required}
         disabled={disabled}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t("kit.pickDateTime")}
         {...COLORS}
       />
       <RequiredProxy value={value} required={required} />
@@ -96,11 +106,12 @@ export function DateTimeField({ value, onChange, required, disabled, placeholder
 }
 
 /** Time-of-day picker; value is "HH:mm" ("" when empty). */
-export function TimeField({ value, onChange, required, disabled, placeholder = "انتخاب ساعت", className, style }: Props) {
+export function TimeField({ value, onChange, required, disabled, placeholder, className, style }: Props) {
+  const { t, calendarType } = useCalendar();
   return (
     <div className={`inp dtp ${className ?? ""}`} style={style}>
       <TimePicker
-        calendarType="jalali"
+        calendarType={calendarType}
         exportType="timeStamp"
         value={timeToMs(value)}
         onChange={(v) => {
@@ -110,7 +121,7 @@ export function TimeField({ value, onChange, required, disabled, placeholder = "
           onChange(`${p2(d.getHours())}:${p2(d.getMinutes())}`);
         }}
         disabled={disabled}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t("kit.pickTime")}
         {...COLORS}
       />
       <RequiredProxy value={value} required={required} />

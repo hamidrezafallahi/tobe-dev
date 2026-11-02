@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { Icon, cx, type IconName } from "@components/ui/kit";
-import { agoFa, fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import type { InAppNotificationItem, InAppNotificationSummary } from "@models/index";
 
@@ -25,6 +25,7 @@ function iconFor(item: InAppNotificationItem): IconName {
 
 /** Top-bar bell with a dropdown of in-app notifications (existing Notifications API). */
 export default function NotificationsMenu() {
+  const { t, ago } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { data, refetch } = useApi<InAppNotificationSummary>("Notifications/mine", { id: "shell-notifs" });
@@ -58,7 +59,7 @@ export default function NotificationsMenu() {
       <button
         type="button"
         className={cx("btn ghost ic bell", unread > 0 && "dot")}
-        aria-label={unread > 0 ? `اعلان‌ها، ${fa(unread)} مورد جدید` : "اعلان‌ها"}
+        aria-label={unread > 0 ? t("notif.unread", { count: unread }) : t("notif.title")}
         aria-expanded={open}
         aria-haspopup="true"
         onClick={() => {
@@ -69,19 +70,19 @@ export default function NotificationsMenu() {
         <Icon name="bell" />
       </button>
       {open ? (
-        <div className="card raise notif-pop" role="region" aria-label="اعلان‌ها">
+        <div className="card raise notif-pop" role="region" aria-label={t("notif.title")}>
           <div className="row between" style={{ padding: "14px 16px", borderBottom: "1px solid var(--line-2)" }}>
-            <b className="h4">اعلان‌ها</b>
+            <b className="h4">{t("notif.title")}</b>
             {unread > 0 ? (
               <button type="button" className="lnk sm" onClick={() => void readAll()}>
-                همه را خواندم
+                {t("notif.readAll")}
               </button>
             ) : null}
           </div>
           <div style={{ maxHeight: 380, overflow: "auto" }}>
             {items.length === 0 ? (
               <p className="sm mut" style={{ padding: 16 }}>
-                اعلان تازه‌ای ندارید.
+                {t("notif.empty")}
               </p>
             ) : (
               items.slice(0, 20).map((item) => (
@@ -101,7 +102,7 @@ export default function NotificationsMenu() {
                   <span className="col gap-xs grow" style={{ gap: 2 }}>
                     <b className="sm">{item.title}</b>
                     <span className="xs mut">{item.body}</span>
-                    <span className="xs faint">{agoFa(item.sentAt)}</span>
+                    <span className="xs faint">{ago(item.sentAt)}</span>
                   </span>
                 </Link>
               ))

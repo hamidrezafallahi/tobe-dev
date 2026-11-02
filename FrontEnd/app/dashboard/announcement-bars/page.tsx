@@ -9,7 +9,8 @@ import { AnnouncementView, resolveAnnouncementHref } from "@components/site/Anno
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, Switch, type Tone } from "@components/ui/kit";
 import { Drawer, Modal } from "@components/ui/overlay";
 import { DateTimeField } from "@components/ui/DateTime";
-import { dayDateFa, fa, timeFa } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { refreshSite } from "@lib/refreshSite";
 import { SITE_TAGS } from "@lib/siteTags";
 import { contrastRatio, HEX } from "@lib/theme";
@@ -48,20 +49,21 @@ function localInput(iso?: string | null) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-const whenFa = (iso: string) => `${dayDateFa(iso)} · ${timeFa(iso)}`;
+type L = ReturnType<typeof useI18n>;
+const whenFa = (L: L, iso: string) => `${L.fmtDayDate(iso)} · ${L.fmtTime(iso)}`;
 
-function statusOf(b: AnnouncementBar, currentId: number | null, now: number): [string, Tone, boolean] {
-  if (!b.isActive) return ["پنهان", "", false];
-  if (b.startsAt && new Date(b.startsAt).getTime() > now) return ["زمان‌بندی‌شده", "navy", false];
-  if (b.endsAt && new Date(b.endsAt).getTime() < now) return ["پایان‌یافته", "out", false];
-  if (b.id === currentId) return ["الان روی سایت", "ok", true];
-  return ["معتبر؛ پشت نوار دیگر", "warn", false];
+function statusOf(b: AnnouncementBar, currentId: number | null, now: number): [MessageKey, Tone, boolean] {
+  if (!b.isActive) return ["abar.status.hidden", "", false];
+  if (b.startsAt && new Date(b.startsAt).getTime() > now) return ["abar.status.scheduled", "navy", false];
+  if (b.endsAt && new Date(b.endsAt).getTime() < now) return ["abar.status.ended", "out", false];
+  if (b.id === currentId) return ["abar.status.live", "ok", true];
+  return ["abar.status.behind", "warn", false];
 }
 
-function scheduleText(b: AnnouncementBar) {
-  if (!b.startsAt && !b.endsAt) return "بدون زمان‌بندی";
-  if (b.startsAt && b.endsAt) return `${whenFa(b.startsAt)} تا ${whenFa(b.endsAt)}`;
-  return b.startsAt ? `از ${whenFa(b.startsAt)} · بدون پایان` : `تا ${whenFa(b.endsAt!)}`;
+function scheduleText(L: L, b: AnnouncementBar) {
+  if (!b.startsAt && !b.endsAt) return L.t("abar.noSchedule");
+  if (b.startsAt && b.endsAt) return L.t("fmt.range", { from: whenFa(L, b.startsAt), to: whenFa(L, b.endsAt) });
+  return b.startsAt ? L.t("abar.fromNoEnd", { from: whenFa(L, b.startsAt) }) : L.t("abar.until", { to: whenFa(L, b.endsAt!) });
 }
 
 const blank = (order: number): Draft => ({
@@ -100,19 +102,22 @@ function fromBar(b: AnnouncementBar): Draft {
   };
 }
 
-function validate(d: Draft): string | null {
-  if (!d.messageFa.trim()) return "متن فارسی نوار را بنویسید.";
-  if (d.messageFa.length > MESSAGE_MAX || d.messageEn.length > MESSAGE_MAX) return `متن نوار حداکثر ${fa(MESSAGE_MAX)} نویسه است.`;
-  if (d.linkUrl.trim() && !resolveAnnouncementHref(d.linkUrl)) return "لینک باید مسیری از سایت (مثل /placement-request) یا نشانی کامل http(s) باشد.";
-  if (!HEX.test(d.backgroundColor) || !HEX.test(d.textColor)) return "رنگ‌ها باید کد شش‌رقمی مثل #0b2340 باشند.";
-  if (d.startsAt && d.endsAt && new Date(d.endsAt) < new Date(d.startsAt)) return "پایان نمایش نمی‌تواند قبل از شروع آن باشد.";
-  if (d.file && !IMAGE_TYPES.includes(d.file.type)) return "تصویر باید JPG، PNG، WebP یا GIF باشد.";
-  if (d.file && d.file.size > IMAGE_MAX) return "حجم تصویر حداکثر ۲ مگابایت است.";
+/** First problem with the draft, as a dictionary key (abar.err.*). */
+function validate(d: Draft): MessageKey | null {
+  if (!d.messageFa.trim()) return "abar.err.fa";
+  if (d.messageFa.length > MESSAGE_MAX || d.messageEn.length > MESSAGE_MAX) return "abar.err.length";
+  if (d.linkUrl.trim() && !resolveAnnouncementHref(d.linkUrl)) return "abar.err.link";
+  if (!HEX.test(d.backgroundColor) || !HEX.test(d.textColor)) return "abar.err.color";
+  if (d.startsAt && d.endsAt && new Date(d.endsAt) < new Date(d.startsAt)) return "abar.err.dates";
+  if (d.file && !IMAGE_TYPES.includes(d.file.type)) return "abar.err.imageType";
+  if (d.file && d.file.size > IMAGE_MAX) return "abar.err.imageSize";
   return null;
 }
 
 /** One short message above every public page, for a set time. */
 export default function AnnouncementBarsPage() {
+  const L = useI18n();
+  const { t, num, fileSize } = L;
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const list = useApi<PagedList<AnnouncementBar>>(staff ? "AnnouncementBars?pageSize=200" : null, { id: "announcement-bars" });
@@ -149,7 +154,7 @@ export default function AnnouncementBarsPage() {
   }
 
   async function toggle(b: AnnouncementBar) {
-    const r = await run("AnnouncementBars/active", "PUT", { id: b.id, isActive: !b.isActive }, b.isActive ? "نوار پنهان شد" : "نوار نمایش داده می‌شود");
+    const r = await run("AnnouncementBars/active", "PUT", { id: b.id, isActive: !b.isActive }, b.isActive ? t("abar.hidden") : t("abar.shown"));
     await changed(r.ok);
   }
 
@@ -169,14 +174,14 @@ export default function AnnouncementBarsPage() {
     fd.append("isActive", String(draft.isActive));
     if (draft.file) fd.append("backgroundImage", draft.file);
     if (draft.removeImage) fd.append("removeBackgroundImage", "true");
-    const r = await run("AnnouncementBars", draft.id ? "PUT" : "POST", fd, draft.id ? "نوار ذخیره شد" : "نوار تازه اضافه شد");
+    const r = await run("AnnouncementBars", draft.id ? "PUT" : "POST", fd, draft.id ? t("abar.saved") : t("abar.added"));
     if (r.ok) openEditor(null);
     await changed(r.ok);
   }
 
   async function remove() {
     if (!toDelete) return;
-    const r = await run(`AnnouncementBars/${toDelete.id}`, "DELETE", undefined, "نوار حذف شد");
+    const r = await run(`AnnouncementBars/${toDelete.id}`, "DELETE", undefined, t("abar.deleted"));
     if (r.ok) setToDelete(null);
     await changed(r.ok);
   }
@@ -187,49 +192,49 @@ export default function AnnouncementBarsPage() {
   const previewImage = draft ? (draft.file ? filePreview : draft.removeImage ? "" : draft.imageUrl) : "";
 
   return (
-    <DashShell title="نوار اعلان">
+    <DashShell title={t("abar.shellTitle")}>
       <PageHead
-        title="نوار اعلان سایت"
-        sub="یک پیام کوتاه بالای همهٔ صفحه‌های سایت عمومی، برای زمانی که تعیین می‌کنید."
+        title={t("abar.title")}
+        sub={t("abar.sub")}
         actions={
           staff ? (
             <>
               <Link className="btn ghost" href="/" target="_blank">
                 <Icon name="ext" size="s" />
-                دیدن در سایت
+                {t("abar.viewSite")}
               </Link>
               <button type="button" className="btn pri" onClick={() => openEditor(blank(nextOrder))}>
                 <Icon name="plus" size="s" />
-                نوار تازه
+                {t("abar.new")}
               </button>
             </>
           ) : null
         }
       />
       {!staff ? (
-        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" text="این صفحه فقط برای مدیر و کارمندان مؤسسه است." />
+        <Empty icon="lock" title={t("abar.staffOnlyT")} text={t("abar.staffOnlyS")} />
       ) : list.isLoading ? (
         <LoadingCards n={3} />
       ) : list.error ? (
-        <ErrorNote text="دریافت نوارها ممکن نشد." onRetry={() => void list.refetch()} />
+        <ErrorNote text={t("abar.loadFailed")} onRetry={() => void list.refetch()} />
       ) : (
         <>
           {currentBar ? (
             <div className="note ok">
               <Icon name="checkC" />
               <span className="sm">
-                الان روی سایت: «{currentBar.messageFa}»{currentBar.endsAt ? ` · تا ${whenFa(currentBar.endsAt)}` : ""}. اگر چند نوار هم‌زمان معتبر باشند، نوار با ترتیب کوچک‌تر نمایش داده می‌شود.
+                {t("abar.liveNow", { message: currentBar.messageFa, until: currentBar.endsAt ? t("abar.liveUntil", { to: whenFa(L, currentBar.endsAt) }) : "" })}
               </span>
             </div>
           ) : (
             <div className="note navy">
               <Icon name="info" />
-              <span className="sm">الان هیچ نواری روی سایت نیست. یک نوار را روشن کنید یا نوار تازه بسازید.</span>
+              <span className="sm">{t("abar.noneLive")}</span>
             </div>
           )}
           {bars.length === 0 ? (
             <div className="card">
-              <Empty icon="megaphone" title="هنوز نواری ندارید" text="با «نوار تازه» اولین اعلان را بسازید." />
+              <Empty icon="megaphone" title={t("abar.emptyT")} text={t("abar.emptyS")} />
             </div>
           ) : (
             <div className="col gap-m">
@@ -242,11 +247,11 @@ export default function AnnouncementBarsPage() {
                     </div>
                     <div className="row wrap-r gap-s">
                       <Pill tone={tone} dot={dot}>
-                        {label}
+                        {t(label)}
                       </Pill>
                       <span className="xs mut row gap-xs">
                         <Icon name="cal" size="s" />
-                        {scheduleText(b)}
+                        {scheduleText(L, b)}
                       </span>
                       {b.linkUrl ? (
                         <span className="xs mut row gap-xs">
@@ -254,17 +259,17 @@ export default function AnnouncementBarsPage() {
                           <span className="ltr">{b.linkUrl}</span>
                         </span>
                       ) : null}
-                      <span className="xs mut">ترتیب {fa(b.displayOrder)}</span>
+                      <span className="xs mut">{t("abar.order", { count: b.displayOrder })}</span>
                       <span className="ms-auto row gap-s">
                         <span className="row gap-xs xs m6">
-                          نمایش
-                          <Switch on={b.isActive} onChange={() => void toggle(b)} label={`نمایش نوار «${b.messageFa}»`} disabled={busy} />
+                          {t("abar.show")}
+                          <Switch on={b.isActive} onChange={() => void toggle(b)} label={t("abar.showBar", { message: b.messageFa })} disabled={busy} />
                         </span>
                         <button type="button" className="btn sec xs" onClick={() => openEditor(fromBar(b))}>
                           <Icon name="edit" size="s" />
-                          ویرایش
+                          {t("abar.edit")}
                         </button>
-                        <button type="button" className="btn ghost xs ic" aria-label={`حذف نوار «${b.messageFa}»`} style={{ color: "var(--bad)" }} onClick={() => setToDelete(b)}>
+                        <button type="button" className="btn ghost xs ic" aria-label={t("abar.deleteBar", { message: b.messageFa })} style={{ color: "var(--bad)" }} onClick={() => setToDelete(b)}>
                           <Icon name="trash" size="s" />
                         </button>
                       </span>
@@ -280,15 +285,15 @@ export default function AnnouncementBarsPage() {
       <Drawer
         open={draft !== null}
         onClose={() => openEditor(null)}
-        title={draft?.id ? "ویرایش نوار" : "نوار تازه"}
-        sub="نوار اعلان"
+        title={draft?.id ? t("abar.editTitle") : t("abar.new")}
+        sub={t("abar.shellTitle")}
         footer={
           <>
             <button type="button" className="btn sec grow" onClick={() => openEditor(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn pri grow" disabled={busy || Boolean(error)} onClick={() => void save()}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
@@ -296,57 +301,57 @@ export default function AnnouncementBarsPage() {
         {draft ? (
           <>
             <div className="col gap-xs">
-              <span className="lbl">پیش‌نمایش</span>
+              <span className="lbl">{t("abar.preview")}</span>
               <div style={{ borderRadius: 12, overflow: "hidden", border: "1px solid var(--line)" }}>
                 <AnnouncementView
-                  bar={{ ...draft, messageFa: draft.messageFa || "متن نوار اینجا دیده می‌شود", backgroundImageUrl: previewImage ?? "" }}
+                  bar={{ ...draft, messageFa: draft.messageFa || t("abar.previewText"), backgroundImageUrl: previewImage ?? "" }}
                   interactive={false}
                 />
               </div>
             </div>
-            <Field label="متن فارسی" hint={`${fa(draft.messageFa.length)} از ${fa(MESSAGE_MAX)} نویسه`}>
-              <input className="inp" value={draft.messageFa} maxLength={MESSAGE_MAX} placeholder="مثلاً ثبت‌نام ترم زمستان آغاز شد" onChange={(e) => setDraft({ ...draft, messageFa: e.target.value })} />
+            <Field label={t("abar.textFa")} hint={t("abar.count", { count: draft.messageFa.length, max: MESSAGE_MAX })}>
+              <input className="inp" value={draft.messageFa} maxLength={MESSAGE_MAX} placeholder={t("abar.faPlaceholder")} onChange={(e) => setDraft({ ...draft, messageFa: e.target.value })} />
             </Field>
-            <Field label="متن انگلیسی" optional hint="برای نسخهٔ انگلیسی سایت؛ اگر خالی باشد متن فارسی نشان داده می‌شود.">
+            <Field label={t("abar.textEn")} optional hint={t("abar.enHint")}>
               <input className="inp ltr" value={draft.messageEn} maxLength={MESSAGE_MAX} placeholder="English message" onChange={(e) => setDraft({ ...draft, messageEn: e.target.value })} />
             </Field>
-            <Field label="لینک" optional hint="کلیک روی نوار به این نشانی می‌رود؛ خالی یعنی بدون لینک.">
-              <input className="inp ltr" value={draft.linkUrl} maxLength={500} placeholder="/placement-request یا https://…" onChange={(e) => setDraft({ ...draft, linkUrl: e.target.value })} />
+            <Field label={t("abar.link")} optional hint={t("abar.linkHint")}>
+              <input className="inp ltr" value={draft.linkUrl} maxLength={500} placeholder={t("abar.linkPlaceholder")} onChange={(e) => setDraft({ ...draft, linkUrl: e.target.value })} />
             </Field>
             <div className="fgrid">
               <div className="fld">
-                <span className="lbl">رنگ پس‌زمینه</span>
-                <ColorField label="رنگ پس‌زمینه" value={draft.backgroundColor} onChange={(v) => setDraft({ ...draft, backgroundColor: v })} />
+                <span className="lbl">{t("abar.bg")}</span>
+                <ColorField label={t("abar.bg")} value={draft.backgroundColor} onChange={(v) => setDraft({ ...draft, backgroundColor: v })} />
               </div>
               <div className="fld">
-                <span className="lbl">رنگ متن</span>
-                <ColorField label="رنگ متن" value={draft.textColor} onChange={(v) => setDraft({ ...draft, textColor: v })} />
+                <span className="lbl">{t("abar.fg")}</span>
+                <ColorField label={t("abar.fg")} value={draft.textColor} onChange={(v) => setDraft({ ...draft, textColor: v })} />
               </div>
             </div>
             {ratio ? (
               <span className="xs row gap-xs" style={{ color: ratio >= 4.5 ? "var(--ok)" : "var(--warn)" }}>
                 <Icon name={ratio >= 4.5 ? "checkC" : "alert"} size="s" />
-                خوانایی متن روی پس‌زمینه: {fa(Math.round(ratio * 10) / 10)} به ۱ {ratio >= 4.5 ? "(قبول)" : "(کمتر از ۴٫۵؛ رنگ‌ها را پررنگ‌تر کنید)"}
+                {t("abar.contrast", { ratio: num(Math.round(ratio * 10) / 10), verdict: ratio >= 4.5 ? t("abar.pass") : t("abar.fail") })}
               </span>
             ) : null}
             <div className="fld">
               <span className="row between">
-                <span className="lbl">ارتفاع نوار</span>
-                <b className="num sm">{fa(draft.heightPx)} پیکسل</b>
+                <span className="lbl">{t("abar.height")}</span>
+                <b className="num sm">{t("abar.px", { count: draft.heightPx })}</b>
               </span>
-              <input type="range" min={24} max={160} value={draft.heightPx} onChange={(e) => setDraft({ ...draft, heightPx: Number(e.target.value) })} aria-label="ارتفاع نوار" />
-              <span className="hint">بین ۲۴ تا ۱۶۰ پیکسل؛ متن بلند در گوشی دو خط می‌شود.</span>
+              <input type="range" min={24} max={160} value={draft.heightPx} onChange={(e) => setDraft({ ...draft, heightPx: Number(e.target.value) })} aria-label={t("abar.height")} />
+              <span className="hint">{t("abar.heightHint")}</span>
             </div>
             <div className="fld">
               <span className="lbl">
-                تصویر پس‌زمینه <span className="opt">(اختیاری)</span>
+                {t("abar.bgImage")} <span className="opt">{t("abar.optional")}</span>
               </span>
               {previewImage ? (
                 <div className="row gap-m well">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={previewImage} alt="" style={{ width: 96, height: 40, objectFit: "cover", borderRadius: 8, flex: "none" }} />
                   <span className="xs mut grow" style={{ overflowWrap: "anywhere" }}>
-                    {draft.file ? `${draft.file.name} · ${fa(Math.round(draft.file.size / 1024))} کیلوبایت` : "تصویر فعلی"}
+                    {draft.file ? t("abar.fileInfo", { name: draft.file.name, size: fileSize(draft.file.size) }) : t("abar.currentImage")}
                   </span>
                   <button
                     type="button"
@@ -356,14 +361,14 @@ export default function AnnouncementBarsPage() {
                       setDraft({ ...draft, file: null, removeImage: Boolean(draft.imageUrl) });
                     }}
                   >
-                    حذف تصویر
+                    {t("abar.removeImage")}
                   </button>
                 </div>
               ) : (
                 <label className="drop" style={{ padding: 16, cursor: "pointer" }}>
                   <Icon name="upload" />
-                  <span className="sm">تصویر افقی و کم‌حجم (JPG، PNG، WebP یا GIF، تا ۲ مگابایت)</span>
-                  <span className="btn sec xs">انتخاب تصویر</span>
+                  <span className="sm">{t("abar.imageHint")}</span>
+                  <span className="btn sec xs">{t("abar.pickImage")}</span>
                   <input
                     type="file"
                     accept={IMAGE_TYPES.join(",")}
@@ -379,27 +384,27 @@ export default function AnnouncementBarsPage() {
               )}
             </div>
             <div className="fgrid">
-              <Field label="شروع نمایش" optional hint={draft.startsAt ? whenFa(new Date(draft.startsAt).toISOString()) : "خالی = از همین حالا"}>
+              <Field label={t("abar.start")} optional hint={draft.startsAt ? whenFa(L, new Date(draft.startsAt).toISOString()) : t("abar.startEmpty")}>
                 <DateTimeField value={draft.startsAt} onChange={(v) => setDraft({ ...draft, startsAt: v })} />
               </Field>
-              <Field label="پایان نمایش" optional hint={draft.endsAt ? whenFa(new Date(draft.endsAt).toISOString()) : "خالی = بدون پایان"}>
+              <Field label={t("abar.end")} optional hint={draft.endsAt ? whenFa(L, new Date(draft.endsAt).toISOString()) : t("abar.endEmpty")}>
                 <DateTimeField value={draft.endsAt} onChange={(v) => setDraft({ ...draft, endsAt: v })} />
               </Field>
-              <Field label="ترتیب" hint="کوچک‌تر = اولویت بیشتر">
+              <Field label={t("abar.orderLabel")} hint={t("abar.orderHint")}>
                 <input className="inp ltr" inputMode="numeric" value={draft.displayOrder} onChange={(e) => setDraft({ ...draft, displayOrder: e.target.value.replace(/[^\d-]/g, "") })} />
               </Field>
               <div className="fld">
-                <span className="lbl">نمایش</span>
+                <span className="lbl">{t("abar.show")}</span>
                 <span className="row gap-s" style={{ height: 46 }}>
-                  <Switch on={draft.isActive} onChange={(v) => setDraft({ ...draft, isActive: v })} label="نمایش نوار" />
-                  <span className="sm m6">{draft.isActive ? "روشن" : "خاموش"}</span>
+                  <Switch on={draft.isActive} onChange={(v) => setDraft({ ...draft, isActive: v })} label={t("abar.show")} />
+                  <span className="sm m6">{draft.isActive ? t("abar.on") : t("abar.off")}</span>
                 </span>
               </div>
             </div>
             {error && (draft.messageFa || draft.linkUrl || draft.file) ? (
               <div className="note bad" role="alert">
                 <Icon name="alert" />
-                <span className="sm">{error}</span>
+                <span className="sm">{t(error, { max: num(MESSAGE_MAX) })}</span>
               </div>
             ) : null}
           </>
@@ -409,19 +414,19 @@ export default function AnnouncementBarsPage() {
       <Modal
         open={toDelete !== null}
         onClose={() => setToDelete(null)}
-        title="حذف نوار"
+        title={t("abar.deleteTitle")}
         footer={
           <>
             <button type="button" className="btn sec grow" onClick={() => setToDelete(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn bad grow" disabled={busy} onClick={() => void remove()}>
-              حذف
+              {t("common.delete")}
             </button>
           </>
         }
       >
-        <p className="sm">«{toDelete?.messageFa}» حذف می‌شود و دیگر روی سایت نمایش داده نمی‌شود.</p>
+        <p className="sm">{t("abar.deleteText", { message: toDelete?.messageFa ?? "" })}</p>
       </Modal>
     </DashShell>
   );

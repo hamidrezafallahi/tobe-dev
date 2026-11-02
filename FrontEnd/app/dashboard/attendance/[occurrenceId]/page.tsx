@@ -6,17 +6,17 @@ import { useEffect, useState, type FormEvent } from "react";
 import DashShell from "@components/shell/DashShell";
 import { Av, Bar, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Seg } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
-import { fa, fullDateFa, timeRangeFa, weekdayFa } from "@lib/fa";
 import { apiGet } from "@lib/fetchJson";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
-import { ATTENDANCE_STATUSES, ATTENDANCE_STATUS_LABELS, type AttendanceStatus, type AttendanceSuggestions, type OccurrenceAttendanceRoster } from "@models/index";
+import { ATTENDANCE_STATUSES, ATTENDANCE_STATUS_KEYS, type AttendanceStatus, type AttendanceSuggestions, type OccurrenceAttendanceRoster } from "@models/index";
 import { useAppSelector } from "@store/index";
-
-const label = (s?: string | null) => (s ? ATTENDANCE_STATUS_LABELS[s as AttendanceStatus] ?? s : "—");
 
 /** Confirm attendance for one session; the live-class suggestion fills it in one tap (manual marks are never overwritten). */
 export default function OccurrenceAttendancePage() {
+  const { t, num, fmtFullDate, fmtTimeRange, fmtWeekday } = useI18n();
+  const label = (s?: string | null) => (s ? (ATTENDANCE_STATUS_KEYS[s as AttendanceStatus] ? t(ATTENDANCE_STATUS_KEYS[s as AttendanceStatus]) : s) : "—");
   const params = useParams<{ occurrenceId: string }>();
   const occurrenceId = Number(params?.occurrenceId ?? 0);
   const role = useAppSelector((s) => s.auth.role);
@@ -61,42 +61,42 @@ export default function OccurrenceAttendancePage() {
   }
 
   return (
-    <DashShell title="حضور و غیاب" back="/dashboard/calendar">
+    <DashShell title={t("attendance.title")} back="/dashboard/calendar">
       <PageHead
-        title="حضور و غیاب"
-        sub={data ? `${data.classTitle ?? ""} · ${weekdayFa(data.startsAtUtc)} ${fullDateFa(data.startsAtUtc)} · ${timeRangeFa(data.startsAtUtc, data.endsAtUtc)}` : undefined}
-        crumbs={[["تقویم", "/dashboard/calendar"], [data?.classTitle ?? "جلسه"]]}
+        title={t("attendance.title")}
+        sub={data ? `${data.classTitle ?? ""} · ${fmtWeekday(data.startsAtUtc)} ${fmtFullDate(data.startsAtUtc)} · ${fmtTimeRange(data.startsAtUtc, data.endsAtUtc)}` : undefined}
+        crumbs={[[t("attendance.calendar"), "/dashboard/calendar"], [data?.classTitle ?? t("attendance.session")]]}
       />
       {!canMark ? (
-        <Empty icon="lock" title="فقط استاد کلاس و پذیرش حضور ثبت می‌کنند" />
+        <Empty icon="lock" title={t("attendance.noAccess")} />
       ) : roster.isLoading ? (
         <LoadingCards n={2} />
       ) : roster.error ? (
         <ErrorNote onRetry={() => void roster.refetch()} />
       ) : rows.length === 0 ? (
-        <Empty icon="users" title="زبان‌آموز فعالی در این کلاس نیست" />
+        <Empty icon="users" title={t("attendance.empty")} />
       ) : (
         <>
           {sugg && sugg.rows.length ? (
             <div className="note row wrap-r">
               <Icon name="sparkle" />
               <span className="sm grow" style={{ minWidth: 220 }}>
-                پیشنهاد از کلاس آنلاین:{" "}
+                {t("attendance.suggestion")}{" "}
                 <b>
                   {Object.entries(summary)
-                    .map(([s, n]) => `${fa(n)} ${label(s)}`)
-                    .join("، ")}
+                    .map(([s, n]) => `${num(n)} ${label(s)}`)
+                    .join(t("fmt.listSep"))}
                 </b>
-                . ملاک: حضور حداقل یک‌چهارم جلسه یا ۵ دقیقه. {applicable < sugg.rows.length ? "ثبت‌های دستی شما تغییر نمی‌کنند." : ""}
+                {t("attendance.rule")} {applicable < sugg.rows.length ? t("attendance.manualKept") : ""}
               </span>
               <button type="button" className="btn pri sm" disabled={busy || applicable === 0} onClick={() => void acceptAll()}>
-                {applicable ? `پذیرش ${fa(applicable)} پیشنهاد` : "همه ثبت شده"}
+                {applicable ? t("attendance.acceptN", { count: applicable }) : t("attendance.allDone")}
               </button>
             </div>
           ) : (
             <div className="note navy">
               <Icon name="info" />
-              <span className="sm">برای این جلسه کلاس آنلاینی ثبت نشده است؛ حضور را دستی وارد کنید.</span>
+              <span className="sm">{t("attendance.noLive")}</span>
             </div>
           )}
 
@@ -110,7 +110,7 @@ export default function OccurrenceAttendancePage() {
                     <Av name={r.studentName} size="s" />
                     <span className="col" style={{ gap: 0 }}>
                       <b className="sm">{r.studentName}</b>
-                      {r.status && r.source != null ? <span className="xs faint">{String(r.source) === "Manual" || String(r.source) === "0" ? "ثبت دستی" : "از پیشنهاد کلاس آنلاین"}</span> : null}
+                      {r.status && r.source != null ? <span className="xs faint">{String(r.source) === "Manual" || String(r.source) === "0" ? t("attendance.manual") : t("attendance.fromLive")}</span> : null}
                     </span>
                   </span>
                   <span className="col gap-xs" style={{ minWidth: 160, flex: 1 }}>
@@ -118,19 +118,19 @@ export default function OccurrenceAttendancePage() {
                       <span className="row gap-s">
                         <Bar value={(s.presentSeconds / total) * 100} tone={s.presentSeconds < s.thresholdSeconds ? "warn" : ""} small />
                         <span className="xs num mut" style={{ whiteSpace: "nowrap" }}>
-                          {fa(minutes ?? 0)} از {fa(Math.round(total / 60))} دقیقه
+                          {t("attendance.minutesOf", { present: minutes ?? 0, total: Math.round(total / 60) })}
                         </span>
                       </span>
                     ) : null}
-                    {s ? <span className="xs faint">پیشنهاد: {label(s.suggestedStatus)}</span> : null}
+                    {s ? <span className="xs faint">{t("attendance.suggested", { status: label(s.suggestedStatus) })}</span> : null}
                   </span>
                   <Seg<string>
-                    items={ATTENDANCE_STATUSES.map((st) => ({ value: st, label: ATTENDANCE_STATUS_LABELS[st] }))}
+                    items={ATTENDANCE_STATUSES.map((st) => ({ value: st, label: t(ATTENDANCE_STATUS_KEYS[st]) }))}
                     value={String(r.status ?? "")}
                     onChange={(v) => void mark(r.studentUserId, v, r.note)}
-                    label={`حضور ${r.studentName}`}
+                    label={t("attendance.rowLabel", { name: r.studentName })}
                   />
-                  <button type="button" className="btn ghost sm ic" disabled={!r.status || pending === r.studentUserId} aria-label={`یادداشت برای ${r.studentName}`} title={r.note ?? "یادداشت"} onClick={() => setNote({ studentUserId: r.studentUserId, name: r.studentName, status: String(r.status), text: r.note ?? "" })} style={r.note ? { color: "var(--teal-7)" } : undefined}>
+                  <button type="button" className="btn ghost sm ic" disabled={!r.status || pending === r.studentUserId} aria-label={t("attendance.noteFor", { name: r.studentName })} title={r.note ?? t("attendance.note")} onClick={() => setNote({ studentUserId: r.studentUserId, name: r.studentName, status: String(r.status), text: r.note ?? "" })} style={r.note ? { color: "var(--teal-7)" } : undefined}>
                     <Icon name="note" size="s" />
                   </button>
                 </div>
@@ -139,9 +139,9 @@ export default function OccurrenceAttendancePage() {
           </div>
           <div className="row between wrap-r gap-s">
             <span className="sm mut">
-              {fa(marked)} از {fa(rows.length)} ثبت شده
+              {t("attendance.markedOf", { marked, total: rows.length })}
             </span>
-            <span className="xs mut">هر انتخاب همان لحظه ذخیره می‌شود.</span>
+            <span className="xs mut">{t("attendance.autosave")}</span>
           </div>
         </>
       )}
@@ -149,21 +149,21 @@ export default function OccurrenceAttendancePage() {
       <Modal
         open={note !== null}
         onClose={() => setNote(null)}
-        title={`یادداشت حضور · ${note?.name ?? ""}`}
+        title={t("attendance.noteTitle", { name: note?.name ?? "" })}
         footer={
           <>
             <button type="button" className="btn ghost" onClick={() => setNote(null)}>
-              انصراف
+              {t("common.cancel")}
             </button>
             <button type="submit" form="note-form" className="btn pri" disabled={busy}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
       >
         {note ? (
           <form id="note-form" onSubmit={(e) => void saveNote(e)}>
-            <Field label="یادداشت" hint="مثلاً «با اطلاع قبلی، بیماری»">
+            <Field label={t("attendance.note")} hint={t("attendance.noteHint")}>
               <textarea className="inp" rows={3} value={note.text} onChange={(e) => setNote({ ...note, text: e.target.value })} maxLength={500} autoFocus />
             </Field>
           </form>

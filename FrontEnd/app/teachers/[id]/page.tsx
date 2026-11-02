@@ -3,11 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import PublicShell from "@components/shell/PublicShell";
-import { JsonLd, MODE_FA, ReviewCard } from "@components/site/blocks";
+import { JsonLd, MODE_KEY, ReviewCard } from "@components/site/blocks";
 import ReviewForm from "@components/site/ReviewForm";
 import { Bar, Crumbs, Icon, Lvl, Ph, Pill, Stars } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
-import { fa, pct, slotsFa } from "@lib/fa";
+import { getI18n } from "@lib/i18n/server";
 import { serverGet } from "@lib/serverApi";
 import type { PublicTeacherDetailFull } from "@models/redesign";
 
@@ -22,14 +22,15 @@ async function load(id: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const t = await load(id);
-  if (!t) return { title: "استاد پیدا نشد" };
-  const description = t.headline || `پروفایل ${t.fullName}، استاد زبان در ${siteName}.`;
+  const tp = await load(id);
+  const { t } = await getI18n();
+  if (!tp) return { title: t("teacherPage.notFound") };
+  const description = tp.headline || `پروفایل ${tp.fullName}، استاد زبان در ${siteName}.`;
   return {
-    title: t.fullName,
+    title: tp.fullName,
     description,
-    alternates: { canonical: `/teachers/${t.id}` },
-    openGraph: { title: t.fullName, description, images: t.photoUrl ? [t.photoUrl] : undefined, type: "profile" },
+    alternates: { canonical: `/teachers/${tp.id}` },
+    openGraph: { title: tp.fullName, description, images: tp.photoUrl ? [tp.photoUrl] : undefined, type: "profile" },
   };
 }
 
@@ -47,13 +48,14 @@ function embedUrl(url: string) {
 
 export default async function TeacherDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const t = await load(id);
-  if (!t) notFound();
+  const tp = await load(id);
+  if (!tp) notFound();
+  const { t, num, pct, fmtSlots } = await getI18n();
 
-  const breakdown = t.ratingBreakdown ?? [0, 0, 0, 0, 0];
+  const breakdown = tp.ratingBreakdown ?? [0, 0, 0, 0, 0];
   const total = breakdown.reduce((a, b) => a + b, 0);
-  const open = t.openClasses ?? [];
-  const yearsLine = t.yearsOfExperience ? `${fa(t.yearsOfExperience)} سال سابقهٔ تدریس` : null;
+  const open = tp.openClasses ?? [];
+  const yearsLine = tp.yearsOfExperience ? t("teacherPage.years", { count: tp.yearsOfExperience }) : null;
 
   return (
     <PublicShell active="teachers">
@@ -61,37 +63,37 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
         data={{
           "@context": "https://schema.org",
           "@type": "Person",
-          name: t.fullName,
+          name: tp.fullName,
           jobTitle: "استاد زبان",
-          description: t.headline ?? undefined,
-          image: t.photoUrl ?? undefined,
-          url: `${siteBaseUrl}/teachers/${t.id}`,
+          description: tp.headline ?? undefined,
+          image: tp.photoUrl ?? undefined,
+          url: `${siteBaseUrl}/teachers/${tp.id}`,
           worksFor: { "@type": "EducationalOrganization", name: siteName, url: siteBaseUrl },
-          knowsLanguage: t.languages.map((l) => l.language),
+          knowsLanguage: tp.languages.map((l) => l.language),
         }}
       />
       <section className="phead">
         <div className="wrap col gap-l">
-          <Crumbs items={[["خانه", "/"], ["اساتید", "/teachers"], [t.fullName]]} />
+          <Crumbs items={[[t("crumbs.home"), "/"], [t("teachersPage.crumb"), "/teachers"], [tp.fullName]]} />
           <div className="row gap-l wrap-r">
-            <Ph icon="user" src={t.photoUrl} alt={t.fullName} style={{ width: 112, height: 112, borderRadius: "50%", flex: "none" }} />
+            <Ph icon="user" src={tp.photoUrl} alt={tp.fullName} style={{ width: 112, height: 112, borderRadius: "50%", flex: "none" }} />
             <div className="col gap-s grow">
-              <h1 className="h1">{t.fullName}</h1>
+              <h1 className="h1">{tp.fullName}</h1>
               <p className="lead" style={{ fontSize: 16 }}>
-                {[t.headline, yearsLine].filter(Boolean).join(" · ")}
+                {[tp.headline, yearsLine].filter(Boolean).join(" · ")}
               </p>
               <div className="row wrap-r gap-s">
-                {t.rating.count > 0 ? (
+                {tp.rating.count > 0 ? (
                   <>
-                    <Stars value={t.rating.average} />
-                    <b className="num">{fa(t.rating.average)}</b>
-                    <span className="sm mut">از {fa(t.rating.count)} نظر</span>
+                    <Stars value={tp.rating.average} />
+                    <b className="num">{num(tp.rating.average)}</b>
+                    <span className="sm mut">{t("teacherPage.fromReviews", { count: tp.rating.count })}</span>
                     <span className="vline dt-only" />
                   </>
                 ) : null}
-                {t.teachingModes.map((m) => (
+                {tp.teachingModes.map((m) => (
                   <Pill key={m} tone="navy">
-                    {MODE_FA[m] ?? m}
+                    {MODE_KEY[m] ? t(MODE_KEY[m]) : m}
                   </Pill>
                 ))}
               </div>
@@ -99,11 +101,11 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
             <div className="row wrap-r gap-s m-col">
               {open.length > 0 ? (
                 <a className="btn pri" href="#open-classes">
-                  کلاس‌های باز این استاد
+                  {t("teacherPage.openClasses")}
                 </a>
               ) : null}
-              <Link className="btn sec" href={`/placement-request?mode=Private&teacher=${encodeURIComponent(t.fullName)}`}>
-                درخواست کلاس خصوصی
+              <Link className="btn sec" href={`/placement-request?mode=Private&teacher=${encodeURIComponent(tp.fullName)}`}>
+                {t("teacherPage.privateRequest")}
               </Link>
             </div>
           </div>
@@ -113,53 +115,53 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
       <section className="sect s">
         <div className="wrap split" style={{ ["--aside" as string]: "360px", ["--aside-t" as string]: "300px" }}>
           <div className="col gap-xl">
-            {t.introVideoUrl ? (
+            {tp.introVideoUrl ? (
               <div className="col gap-s">
-                {isEmbeddable(t.introVideoUrl) ? (
+                {isEmbeddable(tp.introVideoUrl) ? (
                   <iframe
-                    src={embedUrl(t.introVideoUrl)}
-                    title={`ویدیوی معرفی ${t.fullName}`}
+                    src={embedUrl(tp.introVideoUrl)}
+                    title={t("teacherPage.introVideo", { name: tp.fullName })}
                     style={{ width: "100%", aspectRatio: "16/9", border: 0, borderRadius: 18, background: "var(--stage)" }}
                     loading="lazy"
                     allow="encrypted-media; picture-in-picture"
                     allowFullScreen
                   />
                 ) : (
-                  <video src={t.introVideoUrl} controls preload="metadata" style={{ width: "100%", aspectRatio: "16/9", borderRadius: 18, background: "var(--stage)" }} />
+                  <video src={tp.introVideoUrl} controls preload="metadata" style={{ width: "100%", aspectRatio: "16/9", borderRadius: 18, background: "var(--stage)" }} />
                 )}
               </div>
             ) : null}
 
-            {t.bio ? (
+            {tp.bio ? (
               <div className="col gap-m">
-                <h2 className="h2">دربارهٔ استاد</h2>
+                <h2 className="h2">{t("teacherPage.about")}</h2>
                 <div className="prose">
-                  {t.bio.split(/\n{2,}/).map((p, i) => (
+                  {tp.bio.split(/\n{2,}/).map((p, i) => (
                     <p key={i}>{p}</p>
                   ))}
                 </div>
               </div>
             ) : null}
 
-            {t.teachingStyle ? (
+            {tp.teachingStyle ? (
               <div className="col gap-m">
-                <h2 className="h2">روش تدریس</h2>
+                <h2 className="h2">{t("teacherPage.style")}</h2>
                 <div className="prose">
-                  {t.teachingStyle.split(/\n{2,}/).map((p, i) => (
+                  {tp.teachingStyle.split(/\n{2,}/).map((p, i) => (
                     <p key={i}>{p}</p>
                   ))}
                 </div>
               </div>
             ) : null}
 
-            {t.languages.length > 0 ? (
+            {tp.languages.length > 0 ? (
               <div className="col gap-m">
-                <h2 className="h2">زبان‌ها و سطح‌ها</h2>
+                <h2 className="h2">{t("teacherPage.languages")}</h2>
                 <div className="tbl-w">
                   <table className="tbl" style={{ minWidth: 520 }}>
                     <thead>
                       <tr>
-                        <th scope="col">زبان</th>
+                        <th scope="col">{t("teacherPage.language")}</th>
                         {LEVELS.map((l) => (
                           <th key={l} scope="col" className="ltr" style={{ textAlign: "center" }}>
                             {l}
@@ -168,7 +170,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                       </tr>
                     </thead>
                     <tbody>
-                      {t.languages.map((lang) => (
+                      {tp.languages.map((lang) => (
                         <tr key={lang.language}>
                           <td>
                             <b>{lang.language}</b>
@@ -178,11 +180,11 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                             return (
                               <td key={l} style={{ textAlign: "center" }}>
                                 {has ? (
-                                  <span className="tl" aria-label="بله">
+                                  <span className="tl" aria-label={t("teacherPage.yes")}>
                                     <Icon name="check" size="s" />
                                   </span>
                                 ) : (
-                                  <span className="faint" aria-label="خیر">
+                                  <span className="faint" aria-label={t("teacherPage.no")}>
                                     —
                                   </span>
                                 )}
@@ -198,15 +200,15 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
             ) : null}
 
             <div className="col gap-m" id="reviews">
-              <h2 className="h2">نظرات زبان‌آموزان</h2>
-              {t.rating.count > 0 ? (
+              <h2 className="h2">{t("teacherPage.reviews")}</h2>
+              {tp.rating.count > 0 ? (
                 <div className="card row gap-xl wrap-r">
                   <div className="col gap-xs" style={{ alignItems: "center" }}>
                     <span className="h-xl num" style={{ fontSize: 48 }}>
-                      {fa(t.rating.average)}
+                      {num(tp.rating.average)}
                     </span>
-                    <Stars value={t.rating.average} />
-                    <span className="xs mut">{fa(t.rating.count)} نظر</span>
+                    <Stars value={tp.rating.average} />
+                    <span className="xs mut">{t("teacherPage.reviewCount", { count: tp.rating.count })}</span>
                   </div>
                   <div className="col gap-s grow" style={{ minWidth: 220 }}>
                     {[5, 4, 3, 2, 1].map((s) => {
@@ -214,7 +216,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                       return (
                         <div key={s} className="row gap-s xs">
                           <span className="num" style={{ width: 12 }}>
-                            {fa(s)}
+                            {num(s)}
                           </span>
                           <Icon name="star" size="s" className="fill" style={{ color: "#E2A429" }} />
                           <div className="grow">
@@ -229,24 +231,24 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                   </div>
                 </div>
               ) : (
-                <p className="sm mut">هنوز نظری برای این استاد منتشر نشده است.</p>
+                <p className="sm mut">{t("teacherPage.noReviews")}</p>
               )}
-              {t.reviews.length > 0 ? (
+              {tp.reviews.length > 0 ? (
                 <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 1, ["--cm" as string]: 1 }}>
-                  {t.reviews.slice(0, 8).map((r) => (
+                  {tp.reviews.slice(0, 8).map((r) => (
                     <ReviewCard key={r.id} r={r} />
                   ))}
                 </div>
               ) : null}
-              <ReviewForm teacherProfileId={t.id} />
+              <ReviewForm teacherProfileId={tp.id} />
             </div>
           </div>
 
           <aside className="col gap-m sticky" id="open-classes">
             <div className="card col gap-m">
-              <b className="h3">کلاس‌های باز</b>
+              <b className="h3">{t("teacherPage.open")}</b>
               {open.length === 0 ? (
-                <p className="sm mut">این ترم کلاس بازی ندارد.</p>
+                <p className="sm mut">{t("teacherPage.noOpen")}</p>
               ) : (
                 open.map((k) => (
                   <Link
@@ -258,33 +260,33 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                     <Lvl level={k.level} />
                     <span className="col grow" style={{ gap: 2 }}>
                       <b className="sm">{k.courseName ?? k.title}</b>
-                      <span className="xs mut num">{k.slots?.length ? slotsFa(k.slots) : k.termName}</span>
+                      <span className="xs mut num">{k.slots?.length ? fmtSlots(k.slots) : k.termName}</span>
                     </span>
-                    <Pill tone={k.seatsLeft < 3 ? "warn" : "teal"}>{k.seatsLeft > 0 ? `${fa(k.seatsLeft)} جا` : "تکمیل"}</Pill>
+                    <Pill tone={k.seatsLeft < 3 ? "warn" : "teal"}>{k.seatsLeft > 0 ? t("teacherPage.seats", { count: k.seatsLeft }) : t("teacherPage.full")}</Pill>
                   </Link>
                 ))
               )}
               <Link className="btn sec block" href="/schedule">
-                برنامهٔ کامل
+                {t("teacherPage.fullSchedule")}
               </Link>
             </div>
             <div className="card col gap-s">
-              <b className="h4">اطلاعات</b>
+              <b className="h4">{t("teacherPage.info")}</b>
               <dl className="kv">
-                <dt>زبان</dt>
-                <dd>{t.languages.map((l) => l.language).join("، ") || "—"}</dd>
-                {t.yearsOfExperience ? (
+                <dt>{t("teacherPage.language")}</dt>
+                <dd>{tp.languages.map((l) => l.language).join(t("fmt.listSep")) || "—"}</dd>
+                {tp.yearsOfExperience ? (
                   <>
-                    <dt>سابقه</dt>
-                    <dd>{fa(t.yearsOfExperience)} سال</dd>
+                    <dt>{t("teacherPage.experience")}</dt>
+                    <dd>{t("teacherPage.yearsShort", { count: tp.yearsOfExperience })}</dd>
                   </>
                 ) : null}
-                <dt>کلاس خصوصی</dt>
-                <dd>{t.teachingModes.includes("Private") ? "دارد" : "ندارد"}</dd>
-                {t.courses.length > 0 ? (
+                <dt>{t("teacherPage.privateClass")}</dt>
+                <dd>{tp.teachingModes.includes("Private") ? t("teacherPage.has") : t("teacherPage.hasNot")}</dd>
+                {tp.courses.length > 0 ? (
                   <>
-                    <dt>دوره‌ها</dt>
-                    <dd>{fa(t.courses.length)}</dd>
+                    <dt>{t("teacherPage.courses")}</dt>
+                    <dd>{num(tp.courses.length)}</dd>
                   </>
                 ) : null}
               </dl>

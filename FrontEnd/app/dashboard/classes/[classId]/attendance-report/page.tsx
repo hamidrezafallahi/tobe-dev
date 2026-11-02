@@ -9,9 +9,10 @@ import DataTable from "@components/ui/DataTable";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, Pill } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
 import { DateField } from "@components/ui/DateTime";
-import { dayDateFa, fa, pct } from "@lib/fa";
 import { downloadApiFile } from "@lib/download";
 import { apiGet } from "@lib/fetchJson";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import type { CertificateEligibilityItem, ClassAttendanceReport, OccurrenceAttendanceRoster, OccurrenceItem } from "@models/index";
@@ -20,11 +21,12 @@ import { useAppSelector } from "@store/index";
 type Cell = { status?: string | null; note?: string | null };
 type Matrix = { sessions: Array<{ id: number; seq: number; at: string }>; students: Array<{ id: number; name: string; cells: Record<number, Cell> }> };
 
-const CELL: Record<string, [string, string, string, string]> = {
-  Present: ["ح", "var(--ok-1)", "var(--ok)", "حاضر"],
-  Late: ["ت", "var(--warn-1)", "var(--warn)", "با تأخیر"],
-  Absent: ["غ", "var(--bad-1)", "var(--bad)", "غایب"],
-  Excused: ["م", "var(--navy-1)", "var(--navy)", "غیبت موجه"],
+/** Status → [letter key, background, colour, label key]. */
+const CELL: Record<string, [MessageKey, string, string, MessageKey]> = {
+  Present: ["attReport.letter.Present", "var(--ok-1)", "var(--ok)", "attReport.label.Present"],
+  Late: ["attReport.letter.Late", "var(--warn-1)", "var(--warn)", "attReport.label.Late"],
+  Absent: ["attReport.letter.Absent", "var(--bad-1)", "var(--bad)", "attReport.label.Absent"],
+  Excused: ["attReport.letter.Excused", "var(--navy-1)", "var(--navy)", "attReport.label.Excused"],
 };
 
 function fromReport(r: ClassAttendanceReport): Matrix {
@@ -58,6 +60,7 @@ async function fromRosters(classId: number, fromUtc: string, toUtc: string): Pro
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 export default function ClassAttendanceReportPage() {
+  const { t, pct, fmtDayDate } = useI18n();
   const params = useParams<{ classId: string }>();
   const classId = Number(params?.classId ?? 0);
   const role = useAppSelector((s) => s.auth.role);
@@ -92,12 +95,12 @@ export default function ClassAttendanceReportPage() {
     setDownloading(key);
     const ok = await downloadApiFile(path, name);
     setDownloading(null);
-    if (!ok) toast("دانلود ممکن نشد.", true);
+    if (!ok) toast(t("attReport.downloadFailed"), true);
   }
   async function issue(enrollmentId: number) {
     const r = await run<{ serialNumber?: string }>("Certificates/attendance", "POST", { enrollmentId });
     if (r.ok) {
-      toast(r.data?.serialNumber ? `گواهی حضور صادر شد: ${r.data.serialNumber}` : "گواهی حضور صادر شد");
+      toast(r.data?.serialNumber ? t("attReport.issuedSerial", { serial: r.data.serialNumber }) : t("attReport.issued"));
       void elig.refetch();
     }
   }
@@ -106,25 +109,25 @@ export default function ClassAttendanceReportPage() {
   const sessions = matrix?.sessions ?? [];
 
   return (
-    <DashShell title="گزارش حضور" back="/dashboard">
+    <DashShell title={t("attReport.title")} back="/dashboard">
       <ClassHead classId={classId} active="attendance-report" />
       {!staff && !teacher ? (
-        <Empty icon="lock" title="گزارش حضور برای استاد و پذیرش است" />
+        <Empty icon="lock" title={t("attReport.noAccess")} />
       ) : (
         <>
           <div className="row between wrap-r gap-s" style={{ alignItems: "flex-end" }}>
             <div className="row wrap-r gap-s">
-              <Field label="از">
+              <Field label={t("attReport.from")}>
                 <DateField value={from} onChange={setFrom} style={{ height: 40, width: 160 }} />
               </Field>
-              <Field label="تا">
+              <Field label={t("attReport.to")}>
                 <DateField value={to} onChange={setTo} style={{ height: 40, width: 160 }} />
               </Field>
             </div>
             {staff ? (
               <button type="button" className="btn sec sm" disabled={downloading === "csv"} onClick={() => void download(`Attendance/report.csv?classId=${classId}&fromUtc=${encodeURIComponent(fromUtc)}&toUtc=${encodeURIComponent(toUtc)}`, `attendance-class-${classId}.csv`, "csv")}>
                 <Icon name="download" size="s" />
-                خروجی CSV
+                {t("attReport.csv")}
               </button>
             ) : null}
           </div>
@@ -133,7 +136,7 @@ export default function ClassAttendanceReportPage() {
           ) : staff && report.error ? (
             <ErrorNote onRetry={() => void report.refetch()} />
           ) : sessions.length === 0 ? (
-            <Empty icon="cal" title="در این بازه جلسه‌ای برگزار نشده است" />
+            <Empty icon="cal" title={t("attReport.noSessions")} />
           ) : (
             <DataTable
               rows={rows}
@@ -141,7 +144,7 @@ export default function ClassAttendanceReportPage() {
               scroll={Math.max(640, 220 + sessions.length * 44)}
               columns={[
                 {
-                  header: "زبان‌آموز",
+                  header: t("attReport.colStudent"),
                   cell: (r) => (
                     <span className="row gap-s" style={{ whiteSpace: "nowrap" }}>
                       <Av name={r.name} size="s" />
@@ -151,26 +154,26 @@ export default function ClassAttendanceReportPage() {
                 },
                 ...sessions.map((s) => ({
                   header: (
-                    <span title={dayDateFa(s.at)} className="num">
-                      ج{fa(s.seq)}
+                    <span title={fmtDayDate(s.at)} className="num">
+                      {t("attReport.sessionN", { n: s.seq })}
                     </span>
                   ),
                   cell: (r: Matrix["students"][number]) => {
                     const c = r.cells[s.id];
                     const k = c?.status ? CELL[String(c.status)] : null;
                     return k ? (
-                      <span title={`${k[3]} · ${dayDateFa(s.at)}${c?.note ? ` · ${c.note}` : ""}`} style={{ display: "inline-grid", placeItems: "center", width: 30, height: 30, borderRadius: 8, background: k[1], color: k[2], fontWeight: 700, fontSize: 13 }}>
-                        {k[0]}
+                      <span title={`${t(k[3])} · ${fmtDayDate(s.at)}${c?.note ? ` · ${c.note}` : ""}`} style={{ display: "inline-grid", placeItems: "center", width: 30, height: 30, borderRadius: 8, background: k[1], color: k[2], fontWeight: 700, fontSize: 13 }}>
+                        {t(k[0])}
                       </span>
                     ) : (
-                      <span className="faint" title="ثبت نشده">
+                      <span className="faint" title={t("attReport.notMarked")}>
                         —
                       </span>
                     );
                   },
                 })),
                 {
-                  header: "حضور",
+                  header: t("attReport.colAttendance"),
                   end: true,
                   cell: (r) => {
                     const marked = sessions.filter((s) => r.cells[s.id]?.status);
@@ -181,7 +184,7 @@ export default function ClassAttendanceReportPage() {
                 ...(staff
                   ? [
                       {
-                        header: "گواهی حضور",
+                        header: t("attReport.colCertificate"),
                         cell: (r: Matrix["students"][number]) => {
                           const e = eligBy.get(r.id);
                           if (!e) return <span className="faint">—</span>;
@@ -194,7 +197,7 @@ export default function ClassAttendanceReportPage() {
                             );
                           return e.eligible ? (
                             <button type="button" className="btn soft xs" disabled={busy} onClick={() => void issue(e.enrollmentId)}>
-                              صدور
+                              {t("attReport.issue")}
                             </button>
                           ) : (
                             <Pill tone="out">{pct(Math.round(e.attendancePercent))}</Pill>
@@ -207,13 +210,13 @@ export default function ClassAttendanceReportPage() {
             />
           )}
           <div className="row wrap-r gap-l xs mut">
-            {Object.entries(CELL).map(([k, [l, bg, fg, t]]) => (
+            {Object.entries(CELL).map(([k, [l, bg, fg, label]]) => (
               <span key={k} className="row gap-xs">
-                <span style={{ display: "inline-grid", placeItems: "center", width: 22, height: 22, borderRadius: 6, background: bg, color: fg, fontWeight: 700 }}>{l}</span>
-                {t}
+                <span style={{ display: "inline-grid", placeItems: "center", width: 22, height: 22, borderRadius: 6, background: bg, color: fg, fontWeight: 700 }}>{t(l)}</span>
+                {t(label)}
               </span>
             ))}
-            {!staff ? <span>خروجی CSV و گواهی‌ها را پذیرش صادر می‌کند.</span> : null}
+            {!staff ? <span>{t("attReport.staffIssues")}</span> : null}
           </div>
         </>
       )}

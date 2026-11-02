@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cx } from "@components/ui/kit";
-import { faT, WEEKDAYS_FA } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 
 export type WeekEvent = {
   key: string | number;
@@ -26,14 +26,15 @@ export type WeekEvent = {
 
 const PX = 56;
 
-export const hhmm = (h: number) => faT(`${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`);
+/** Hours as "HH:MM" in Latin digits; show it through the locale's digits(). */
+export const clockHM = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
 
 /** Saturday-first week grid (desktop/tablet). Phones use an agenda list instead. */
 export default function WeekGrid({
   days,
   todayIndex,
   events,
-  label = "برنامهٔ هفته",
+  label,
 }: {
   /** Seven date labels (e.g. "۲۵ مهر"), Saturday first. */
   days: string[];
@@ -41,6 +42,7 @@ export default function WeekGrid({
   events: WeekEvent[];
   label?: string;
 }) {
+  const { t, weekdays, digits } = useI18n();
   const minH = Math.min(9, ...events.map((e) => Math.floor(e.start)));
   const maxH = Math.max(21, ...events.map((e) => Math.ceil(e.end)));
   const h0 = Math.max(0, minH);
@@ -48,9 +50,9 @@ export default function WeekGrid({
   const height = (h1 - h0) * PX;
 
   return (
-    <div className="week" role="grid" aria-label={label}>
+    <div className="week" role="grid" aria-label={label ?? t("kit.weekGrid")}>
       <div className="wh" />
-      {WEEKDAYS_FA.map((d, i) => (
+      {weekdays.map((d, i) => (
         <div key={d} className={cx("wh", todayIndex === i && "today")} role="columnheader">
           {d}
           <small>{days[i]}</small>
@@ -59,11 +61,11 @@ export default function WeekGrid({
       <div style={{ height, position: "relative" }}>
         {Array.from({ length: h1 - h0 }, (_, i) => (
           <div key={i} className="wt" style={{ position: "absolute", top: i * PX, insetInline: 0, border: 0 }}>
-            {hhmm(h0 + i)}
+            {digits(clockHM(h0 + i))}
           </div>
         ))}
       </div>
-      {WEEKDAYS_FA.map((_, d) => (
+      {weekdays.map((_, d) => (
         <div key={d} className="wc" style={{ height }} role="gridcell">
           {events
             .filter((e) => e.day === d)

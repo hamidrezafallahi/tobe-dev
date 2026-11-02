@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Icon } from "@components/ui/kit";
+import { useI18n } from "@lib/i18n/useI18n";
 import { HEX } from "@lib/theme";
 
 /**
@@ -21,6 +22,7 @@ export default function ColorField({
   /** When set and different from `value`, a revert button appears. */
   original?: string;
 }) {
+  const { t } = useI18n();
   // What is typed while it is not a complete colour yet; once `value` changes the box shows `value` again.
   const [typing, setTyping] = useState<{ base: string; text: string } | null>(null);
   const text = typing && typing.base === value ? typing.text : value;
@@ -44,14 +46,14 @@ export default function ColorField({
         maxLength={7}
         spellCheck={false}
         autoComplete="off"
-        aria-label={`کد رنگ ${label}`}
+        aria-label={t("theme.hexOf", { label })}
         aria-invalid={!valid}
         onChange={(e) => commit(e.target.value)}
         onBlur={() => setTyping(null)}
       />
       {original !== undefined ? (
         changed ? (
-          <button type="button" className="btn ghost sm ic" onClick={() => onChange(original)} aria-label={`بازگرداندن ${label}`} title="بازگرداندن این رنگ">
+          <button type="button" className="btn ghost sm ic" onClick={() => onChange(original)} aria-label={t("theme.restoreOf", { label })} title={t("theme.restore")}>
             <Icon name="undo" size="s" />
           </button>
         ) : (

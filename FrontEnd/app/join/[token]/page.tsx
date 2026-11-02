@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 
+import { getI18n } from "@lib/i18n/server";
+
 import JoinClient from "./JoinClient";
 
-export const metadata: Metadata = {
-  title: "ورود به کلاس زنده",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t("joinPage.title"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function JoinPage({ params }: { params: Promise<{ token: string }> }) {
   const token = String((await params).token ?? "").trim();

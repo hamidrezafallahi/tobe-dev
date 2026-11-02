@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { Bar, Icon, Lvl, cx } from "@components/ui/kit";
-import { fa, slotsFa } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useOpenLiveSession } from "@lib/liveSession";
 import { useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
@@ -38,6 +39,7 @@ export function scheduleToSlots(rows: ScheduleRow[] | undefined): ClassSlot[] {
 
 /** Class workspace header — the same tabs on every class page (students get learn / homework / quizzes). */
 export default function ClassHead({ classId, active }: { classId: number; active: ClassTab }) {
+  const { t, fmtSlots } = useI18n();
   const pathname = usePathname();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
@@ -47,22 +49,22 @@ export default function ClassHead({ classId, active }: { classId: number; active
 
   const base = `/dashboard/classes/${classId}`;
   const student = role === "Student";
-  const tabs: Array<[ClassTab, string]> = student
+  const tabs: Array<[ClassTab, MessageKey]> = student
     ? [
-        ["learn", "مسیر یادگیری"],
-        ["assignments", "تکالیف"],
-        ["quizzes", "آزمون‌ها"],
+        ["learn", "classHead.learn"],
+        ["assignments", "classHead.assignments"],
+        ["quizzes", "classHead.quizzes"],
       ]
     : [
-    ["modules", "ماژول‌ها"],
-    ["assignments", "تکالیف"],
-    ["quizzes", "آزمون‌ها"],
-    ["gradebook", "دفتر نمره"],
-    ["attendance-report", "حضور و غیاب"],
-    ...(staff || role === "Teacher" ? ([["enrollments", "ثبت‌نام‌ها"]] as Array<[ClassTab, string]>) : []),
+        ["modules", "classHead.modules"],
+        ["assignments", "classHead.assignments"],
+        ["quizzes", "classHead.quizzes"],
+        ["gradebook", "classHead.gradebook"],
+        ["attendance-report", "classHead.attendance"],
+        ...(staff || role === "Teacher" ? ([["enrollments", "classHead.enrollments"]] as Array<[ClassTab, MessageKey]>) : []),
       ];
   const fill = cls ? Math.round((cls.enrollmentCount / Math.max(1, cls.capacity)) * 100) : 0;
-  const when = slotsFa(scheduleToSlots(schedules));
+  const when = fmtSlots(scheduleToSlots(schedules));
 
   return (
     <section className="card chead">
@@ -77,9 +79,9 @@ export default function ClassHead({ classId, active }: { classId: number; active
         {student ? null : (
         <div className="col gap-xs" style={{ minWidth: 150 }}>
           <div className="row between xs mut">
-            <span>ظرفیت</span>
+            <span>{t("classHead.capacity")}</span>
             <b className="num" style={{ color: "var(--ink)" }}>
-              {fa(cls?.enrollmentCount ?? 0)} از {fa(cls?.capacity ?? 0)}
+              {t("classHead.ofCapacity", { count: cls?.enrollmentCount ?? 0, capacity: cls?.capacity ?? 0 })}
             </b>
           </div>
           <Bar value={fill} tone={fill >= 100 ? "warn" : ""} />
@@ -88,22 +90,22 @@ export default function ClassHead({ classId, active }: { classId: number; active
         {staff ? (
           <Link className="btn pri" href={`${base}/enrollments`}>
             <Icon name="plus" />
-            ثبت‌نام زبان‌آموز
+            {t("classHead.enroll")}
           </Link>
         ) : student ? null : (
           <button type="button" className="btn pri" disabled={busy === classId} onClick={() => void open(classId)}>
             <Icon name="video" />
-            شروع کلاس آنلاین
+            {t("classHead.startOnline")}
           </button>
         )}
       </div>
-      <nav className="tabs" aria-label="بخش‌های کلاس">
+      <nav className="tabs" aria-label={t("classHead.tabs")}>
         {tabs.map(([key, label]) => {
           const href = `${base}/${key}`;
           const on = key === active || pathname.startsWith(`${href}/`);
           return (
             <Link key={key} href={href} className={cx(on && "on")} aria-current={on ? "page" : undefined}>
-              {label}
+              {t(label)}
             </Link>
           );
         })}

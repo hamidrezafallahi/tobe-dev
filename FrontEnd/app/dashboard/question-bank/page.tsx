@@ -2,11 +2,11 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 
-import QuestionEditor, { emptyMcq, questionBody, questionError, type DraftQuestion } from "@components/learn/QuestionEditor";
+import QuestionEditor, { emptyMcq, questionBody, questionErrorKey, type DraftQuestion } from "@components/learn/QuestionEditor";
 import DashShell from "@components/shell/DashShell";
 import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, SearchBox, cx } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
-import { fa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { CEFR_LEVELS, isTrueFalseType, type QuestionBankItem } from "@models/index";
 import { useAppSelector } from "@store/index";
@@ -16,6 +16,7 @@ const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 
 /** Shared, CEFR-tagged questions reused by class quizzes. */
 export default function QuestionBankPage() {
+  const { t } = useI18n();
   const user = useAppSelector((s) => s.auth.user);
   const role = useAppSelector((s) => s.auth.role);
   const staff = role === "Director" || role === "Staff" || role === "Developer";
@@ -34,10 +35,10 @@ export default function QuestionBankPage() {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!edit) return;
-    const message = questionError(edit.q);
-    if (message) return setErr(message);
+    const message = questionErrorKey(edit.q);
+    if (message) return setErr(t(message));
     const body = { ...questionBody(edit.q), levelCode: edit.level };
-    const r = edit.id ? await run(`QuestionBank/${edit.id}`, "PUT", body, "سؤال به‌روز شد") : await run("QuestionBank", "POST", body, "سؤال به بانک اضافه شد");
+    const r = edit.id ? await run(`QuestionBank/${edit.id}`, "PUT", body, t("qbank.updated")) : await run("QuestionBank", "POST", body, t("qbank.added"));
     if (r.ok) {
       setEdit(null);
       setErr("");
@@ -45,8 +46,8 @@ export default function QuestionBankPage() {
     }
   }
   async function remove() {
-    if (!edit?.id || !window.confirm("این سؤال از بانک حذف شود؟ آزمون‌هایی که قبلاً از آن استفاده کرده‌اند تغییری نمی‌کنند.")) return;
-    const r = await run(`QuestionBank/${edit.id}`, "DELETE", undefined, "سؤال حذف شد");
+    if (!edit?.id || !window.confirm(t("qbank.confirmDelete"))) return;
+    const r = await run(`QuestionBank/${edit.id}`, "DELETE", undefined, t("qbank.deleted"));
     if (r.ok) {
       setEdit(null);
       void refetch();
@@ -61,14 +62,14 @@ export default function QuestionBankPage() {
   const canEdit = (i: QuestionBankItem) => staff || Number(user?.id) === i.createdByUserId;
 
   return (
-    <DashShell title="بانک سؤال">
+    <DashShell title={t("qbank.title")}>
       <PageHead
-        title="بانک سؤال"
-        sub="سؤال‌های مشترک آموزشگاه برای آزمون‌های کلاس"
+        title={t("qbank.title")}
+        sub={t("qbank.sub")}
         actions={
           <button type="button" className="btn pri" onClick={() => { setErr(""); setEdit({ level: level === "all" ? "B1" : level, q: emptyMcq() }); }}>
             <Icon name="plus" size="s" />
-            سؤال تازه
+            {t("qbank.new")}
           </button>
         }
       />
@@ -79,11 +80,11 @@ export default function QuestionBankPage() {
       ) : (
         <>
           <div className="toolbar">
-            <SearchBox value={q} onChange={setQ} placeholder="جستجو در صورت سؤال" className="search" />
-            <Chips<string> items={[{ value: "all", label: "همه", count: items.length }, ...levels.map((l) => ({ value: l, label: l, count: counts[l] }))]} value={level} onChange={setLevel} scroll label="سطح" />
+            <SearchBox value={q} onChange={setQ} placeholder={t("qbank.search")} className="search" />
+            <Chips<string> items={[{ value: "all", label: t("qbank.all"), count: items.length }, ...levels.map((l) => ({ value: l, label: l, count: counts[l] }))]} value={level} onChange={setLevel} scroll label={t("qbank.level")} />
           </div>
           {rows.length === 0 ? (
-            <Empty icon="layers" title={items.length ? "سؤالی با این فیلتر نیست" : "بانک سؤال خالی است"} text="سؤال‌های چندگزینه‌ای و درست/نادرست را با سطح CEFR ذخیره کنید تا در آزمون‌های همه کلاس‌ها استفاده شوند." />
+            <Empty icon="layers" title={items.length ? t("qbank.noneFilter") : t("qbank.emptyT")} text={t("qbank.emptyS")} />
           ) : (
             <div className="col gap-s">
               {rows.map((i) => (
@@ -92,7 +93,7 @@ export default function QuestionBankPage() {
                     <span className="row gap-s">
                       <Lvl level={i.levelCode} />
                       <span className="xs mut">
-                        {isTrueFalseType(i.type) ? "درست / نادرست" : "چندگزینه‌ای"} · {i.usageCount ? `در ${fa(i.usageCount)} آزمون` : "هنوز استفاده نشده"}
+                        {isTrueFalseType(i.type) ? t("qedit.tf") : t("qedit.mcq")} · {i.usageCount ? t("qbank.usedIn", { count: i.usageCount }) : t("qbank.unused")}
                       </span>
                     </span>
                     <p className={cx(isLatin(i.prompt) && "lat ltr")} style={{ textAlign: isLatin(i.prompt) ? "left" : "start" }}>
@@ -110,7 +111,7 @@ export default function QuestionBankPage() {
                   {canEdit(i) ? (
                     <button type="button" className="btn ghost sm" onClick={() => { setErr(""); open(i); }}>
                       <Icon name="edit" size="s" />
-                      ویرایش
+                      {t("qbank.edit")}
                     </button>
                   ) : null}
                 </div>
@@ -123,23 +124,23 @@ export default function QuestionBankPage() {
       <Drawer
         open={edit !== null}
         onClose={() => setEdit(null)}
-        title={edit?.id ? "ویرایش سؤال" : "سؤال تازه"}
+        title={edit?.id ? t("qbank.editTitle") : t("qbank.new")}
         footer={
           <>
             {edit?.id ? (
               <button type="button" className="btn bad-o" disabled={busy} onClick={() => void remove()}>
-                حذف
+                {t("common.delete")}
               </button>
             ) : null}
             <button type="submit" form="bank-form" className="btn pri grow" disabled={busy}>
-              ذخیره
+              {t("common.save")}
             </button>
           </>
         }
       >
         {edit ? (
           <form id="bank-form" className="col gap-m" onSubmit={(e) => void save(e)}>
-            <Field label="سطح">
+            <Field label={t("qbank.level")}>
               <select className="inp" value={edit.level} onChange={(e) => setEdit({ ...edit, level: e.target.value })}>
                 {CEFR_LEVELS.map((l) => (
                   <option key={l} value={l}>
@@ -150,7 +151,7 @@ export default function QuestionBankPage() {
             </Field>
             <QuestionEditor value={edit.q} onChange={(qq) => setEdit({ ...edit, q: qq })} />
             {err ? <span className="errmsg">{err}</span> : null}
-            {edit.id ? <p className="xs mut">آزمون‌هایی که قبلاً این سؤال را برداشته‌اند نسخهٔ خودشان را نگه می‌دارند.</p> : null}
+            {edit.id ? <p className="xs mut">{t("qbank.keepCopy")}</p> : null}
           </form>
         ) : null}
       </Drawer>

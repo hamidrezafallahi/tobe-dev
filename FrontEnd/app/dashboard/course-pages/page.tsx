@@ -6,7 +6,10 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import DashShell from "@components/shell/DashShell";
 import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, Money, PageHead, Pill, SearchBox, Switch, cx, type Tone } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
-import { fa, toLatinDigits } from "@lib/fa";
+import { MODE_KEY } from "@components/site/levels";
+import { toLatinDigits } from "@lib/fa";
+import type { MessageKey } from "@lib/i18n/messages";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { TEACHING_MODES, type CoursePublicProfileAdmin, type TeachingMode } from "@models/index";
@@ -36,7 +39,6 @@ type FormState = {
   sortOrder: string;
 };
 
-const MODE_FA: Record<TeachingMode, string> = { Online: "آنلاین", Group: "گروهی", Private: "خصوصی", SemiPrivate: "نیمه‌خصوصی" };
 const HIGHLIGHTS_MAX = 2000;
 const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 /** Same rule as the backend (PublicUrl.Normalize): an http(s) link or a site path starting with a single "/". */
@@ -78,14 +80,15 @@ const highlightsText = (rows: string[]) =>
 /** Same shape as the saved profile so "unsaved changes" ignores blank highlight rows. */
 const snapshot = (f: FormState) => JSON.stringify({ ...f, highlights: highlightsText(f.highlights), sortOrder: sortNum(f.sortOrder) });
 
-function statusOf(c: CoursePublicProfileAdmin): [string, Tone] {
-  if (c.isPublished) return ["منتشرشده", "ok"];
-  if (c.hasProfile) return ["پیش‌نویس", "warn"];
-  return ["بدون معرفی", "out"];
+function statusOf(c: CoursePublicProfileAdmin): [MessageKey, Tone] {
+  if (c.isPublished) return ["cpages.published", "ok"];
+  if (c.hasProfile) return ["cpages.draft", "warn"];
+  return ["cpages.noIntro", "out"];
 }
 
 /** Public text of each catalog course (only active + published courses appear on /courses). */
 export default function CoursePagesDashboardPage() {
+  const { t, num } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const toast = useToast();
@@ -109,8 +112,8 @@ export default function CoursePagesDashboardPage() {
   const published = courses.filter((c) => c.isPublished).length;
   const drafts = courses.filter((c) => !c.isPublished && c.hasProfile).length;
   const shown = courses.filter((c) => {
-    const t = q.trim().toLowerCase();
-    return !t || c.courseName.toLowerCase().includes(t) || c.programName.toLowerCase().includes(t) || c.levelCode.toLowerCase().includes(t);
+    const term = q.trim().toLowerCase();
+    return !term || c.courseName.toLowerCase().includes(term) || c.programName.toLowerCase().includes(term) || c.levelCode.toLowerCase().includes(term);
   });
   const highlightsLength = form ? highlightsText(form.highlights).length : 0;
 
@@ -141,7 +144,7 @@ export default function CoursePagesDashboardPage() {
 
   function select(c: CoursePublicProfileAdmin | null) {
     if (c?.courseId === selectedId) return;
-    if (dirty && !window.confirm("تغییرات ذخیره‌نشده از بین می‌رود. ادامه می‌دهید؟")) return;
+    if (dirty && !window.confirm(t("cpages.discard"))) return;
     setSelectedId(c?.courseId ?? null);
     setForm(c ? toForm(c) : null);
     try {
@@ -157,10 +160,10 @@ export default function CoursePagesDashboardPage() {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form || !selected || busy) return;
-    if (!form.language.trim()) return toast("زبان دوره الزامی است.", true);
-    if (!validImageUrl(form.imageUrl)) return toast("آدرس تصویر باید با http(s) یا / شروع شود.", true);
+    if (!form.language.trim()) return toast(t("cpages.langRequired"), true);
+    if (!validImageUrl(form.imageUrl)) return toast(t("cpages.imageUrl"), true);
     const highlights = highlightsText(form.highlights);
-    if (highlights.length > HIGHLIGHTS_MAX) return toast(`ویژگی‌ها روی هم حداکثر ${fa(HIGHLIGHTS_MAX)} نویسه است.`, true);
+    if (highlights.length > HIGHLIGHTS_MAX) return toast(t("cpages.highlightsMax", { max: HIGHLIGHTS_MAX }), true);
     const r = await run<CoursePublicProfileAdmin>(
       `PublicCourses/${selected.courseId}/profile`,
       "PUT",
@@ -175,7 +178,7 @@ export default function CoursePagesDashboardPage() {
         isPublished: form.isPublished,
         sortOrder: sortNum(form.sortOrder),
       },
-      "ذخیره شد"
+      t("cpages.saved")
     );
     if (!r.ok) return;
     // The server trims/normalizes the text; show exactly what was saved so "unsaved" clears.
@@ -196,10 +199,10 @@ export default function CoursePagesDashboardPage() {
     form && set("teachingModes", form.teachingModes.includes(m) ? form.teachingModes.filter((x) => x !== m) : TEACHING_MODES.filter((x) => x === m || form.teachingModes.includes(x)));
 
   const listPanel = (
-    <aside className={cx("card s col gap-xs", selected && "dt-only")} style={{ maxHeight: "calc(100dvh - 180px)", overflow: "auto" }} aria-label="دوره‌های کاتالوگ">
-      <SearchBox value={q} onChange={setQ} placeholder="جستجوی دوره" />
+    <aside className={cx("card s col gap-xs", selected && "dt-only")} style={{ maxHeight: "calc(100dvh - 180px)", overflow: "auto" }} aria-label={t("cpages.catalog")}>
+      <SearchBox value={q} onChange={setQ} placeholder={t("cpages.search")} />
       <span className="xs mut" style={{ padding: "4px 8px" }}>
-        {fa(published)} منتشرشده · {fa(drafts)} پیش‌نویس · {fa(courses.length - published - drafts)} بدون معرفی
+        {t("cpages.counts", { published, drafts, none: courses.length - published - drafts })}
       </span>
       {shown.map((c) => {
         const [label, tone] = statusOf(c);
@@ -215,38 +218,38 @@ export default function CoursePagesDashboardPage() {
           >
             <Lvl level={c.levelCode} />
             <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
-              <span className={cx("sm m6", isLatin(c.courseName) && "lat ltr")} style={{ textAlign: "right" }}>
+              <span className={cx("sm m6", isLatin(c.courseName) && "lat ltr")} style={{ textAlign: "start" }}>
                 {c.courseName}
               </span>
               <span className="xs mut">
                 {c.programName}
-                {c.courseIsActive ? "" : " · غیرفعال"}
+                {c.courseIsActive ? "" : t("cpages.inactive")}
               </span>
             </span>
-            <Pill tone={tone}>{label}</Pill>
+            <Pill tone={tone}>{t(label)}</Pill>
           </button>
         );
       })}
-      {shown.length === 0 ? <p className="sm mut" style={{ padding: 8 }}>دوره‌ای پیدا نشد.</p> : null}
+      {shown.length === 0 ? <p className="sm mut" style={{ padding: 8 }}>{t("cpages.notFound")}</p> : null}
     </aside>
   );
 
   return (
-    <DashShell title="صفحهٔ دوره‌ها">
+    <DashShell title={t("cpages.title")}>
       <PageHead
-        title="صفحهٔ دوره‌ها"
-        sub="متن عمومی هر دورهٔ کاتالوگ؛ فقط دوره‌های فعالِ منتشرشده در سایت دیده می‌شوند."
+        title={t("cpages.title")}
+        sub={t("cpages.sub")}
         actions={
           staff ? (
             <Link className="btn sec" href="/courses" target="_blank" rel="noopener noreferrer">
               <Icon name="ext" size="s" />
-              دوره‌ها در سایت
+              {t("cpages.onSite")}
             </Link>
           ) : undefined
         }
       />
       {!staff ? (
-        <Empty icon="lock" title="این بخش برای پذیرش و مدیر است" />
+        <Empty icon="lock" title={t("cpages.staffOnly")} />
       ) : isLoading ? (
         <LoadingCards n={2} h={220} />
       ) : error ? (
@@ -254,11 +257,11 @@ export default function CoursePagesDashboardPage() {
       ) : courses.length === 0 ? (
         <Empty
           icon="book"
-          title="هنوز دوره‌ای در کاتالوگ تعریف نشده است"
-          text="اول دوره را در کاتالوگ بسازید؛ بعد متن معرفی‌اش را اینجا بنویسید."
+          title={t("cpages.emptyT")}
+          text={t("cpages.emptyS")}
           action={
             <Link className="btn pri sm" href="/dashboard/programs">
-              رفتن به کاتالوگ
+              {t("cpages.toCatalog")}
             </Link>
           }
         />
@@ -267,63 +270,63 @@ export default function CoursePagesDashboardPage() {
           {listPanel}
           {!selected || !form ? (
             <div className="card dt-only">
-              <Empty icon="book" title="یک دوره را از فهرست انتخاب کنید" text="سطح، تعداد جلسات، ظرفیت، شهریه و کلاس‌های باز از اطلاعات خود دوره خوانده می‌شود؛ اینجا فقط متن معرفی را می‌نویسید." />
+              <Empty icon="book" title={t("cpages.pickT")} text={t("cpages.pickS")} />
             </div>
           ) : (
-            <form className="card col gap-l" onSubmit={(e) => void save(e)} aria-label={`معرفی ${selected.courseName}`}>
+            <form className="card col gap-l" onSubmit={(e) => void save(e)} aria-label={t("cpages.introOf", { name: selected.courseName })}>
               <button type="button" className="btn ghost sm m-only" style={{ alignSelf: "flex-start" }} onClick={() => select(null)}>
                 <Icon name="arrowR" size="s" />
-                فهرست دوره‌ها
+                {t("cpages.backList")}
               </button>
               <div className="row wrap-r gap-s">
                 <Lvl level={selected.levelCode} large />
                 <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                  <b className={cx("h3", isLatin(selected.courseName) && "lat ltr")} style={{ textAlign: "right" }}>
+                  <b className={cx("h3", isLatin(selected.courseName) && "lat ltr")} style={{ textAlign: "start" }}>
                     {selected.courseName}
                   </b>
                   <span className="xs mut">{selected.programName}</span>
                 </span>
-                {dirty ? <Pill tone="warn">ذخیره‌نشده</Pill> : <Pill tone={statusOf(selected)[1]}>{statusOf(selected)[0]}</Pill>}
+                {dirty ? <Pill tone="warn">{t("cpages.unsaved")}</Pill> : <Pill tone={statusOf(selected)[1]}>{t(statusOf(selected)[0])}</Pill>}
               </div>
 
-              <div className="well row wrap-r gap-l sm" aria-label="اطلاعات کاتالوگ (فقط خواندنی)">
+              <div className="well row wrap-r gap-l sm" aria-label={t("cpages.facts")}>
                 <Lvl level={selected.levelCode} />
                 {facts ? (
                   <>
-                    {facts.defaultSessionCount ? <span>{fa(facts.defaultSessionCount)} جلسه</span> : null}
-                    <span>{fa(facts.defaultDurationMinutes)} دقیقه</span>
-                    <span>تا {fa(facts.defaultCapacity)} نفر</span>
+                    {facts.defaultSessionCount ? <span>{t("cpages.sessions", { count: facts.defaultSessionCount })}</span> : null}
+                    <span>{t("cpages.minutes", { count: facts.defaultDurationMinutes })}</span>
+                    <span>{t("cpages.upTo", { count: facts.defaultCapacity })}</span>
                   </>
                 ) : catalog.isLoading ? (
-                  <span className="mut">در حال دریافت…</span>
+                  <span className="mut">{t("cpages.fetching")}</span>
                 ) : null}
-                {fee ? <Money amount={fee.amount} currency={fee.currency} /> : feePending ? null : <span className="mut">شهریهٔ دوره تعیین نشده</span>}
+                {fee ? <Money amount={fee.amount} currency={fee.currency} /> : feePending ? null : <span className="mut">{t("cpages.noFee")}</span>}
                 <span className="xs mut ms-auto row gap-xs">
                   <Icon name="lock" size="s" />
-                  از کاتالوگ و شهریه
+                  {t("cpages.fromCatalog")}
                 </span>
               </div>
 
               {!selected.courseIsActive ? (
                 <div className="note warn">
                   <Icon name="alert" />
-                  <span className="sm">این دوره در کاتالوگ غیرفعال است و تا فعال‌سازی در سایت نمایش داده نمی‌شود.</span>
+                  <span className="sm">{t("cpages.inactiveNote")}</span>
                 </div>
               ) : null}
 
               <div className="fgrid">
-                <Field label="زبان" hint="مثلاً انگلیسی؛ برای فیلتر صفحهٔ دوره‌ها">
+                <Field label={t("cpages.language")} hint={t("cpages.languageHint")}>
                   <input className="inp" value={form.language} onChange={(e) => set("language", e.target.value)} maxLength={60} required />
                 </Field>
-                <Field label="ترتیب نمایش" hint="عدد کوچک‌تر بالاتر نمایش داده می‌شود">
+                <Field label={t("cpages.order")} hint={t("cpages.orderHint")}>
                   <input className="inp ltr num" inputMode="numeric" value={form.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} maxLength={6} />
                 </Field>
                 <Field
-                  label="آدرس تصویر"
+                  label={t("cpages.image")}
                   optional
                   className="full"
-                  hint="لینک http(s) یا مسیری در سایت که با / شروع می‌شود"
-                  error={validImageUrl(form.imageUrl) ? null : "آدرس تصویر باید با http(s) یا / شروع شود."}
+                  hint={t("cpages.imageHint")}
+                  error={validImageUrl(form.imageUrl) ? null : t("cpages.imageUrl")}
                 >
                   <input
                     className={cx("inp ltr", !validImageUrl(form.imageUrl) && "err")}
@@ -339,27 +342,27 @@ export default function CoursePagesDashboardPage() {
                 </Field>
               </div>
 
-              <Field label="خلاصه" hint="روی کارت دوره در فهرست دوره‌ها نمایش داده می‌شود">
+              <Field label={t("cpages.summary")} hint={t("cpages.summaryHint")}>
                 <textarea className="inp" rows={2} value={form.shortDescription} onChange={(e) => set("shortDescription", e.target.value)} maxLength={500} />
               </Field>
-              <Field label="دربارهٔ دوره">
+              <Field label={t("cpages.about")}>
                 <textarea className="inp" rows={6} value={form.description} onChange={(e) => set("description", e.target.value)} maxLength={8000} />
               </Field>
 
               <div className="col gap-s" role="group" aria-labelledby="cp-highlights">
                 <span className="lbl" id="cp-highlights">
-                  ویژگی‌ها
+                  {t("cpages.highlights")}
                 </span>
                 {form.highlights.map((h, i) => (
                   <div key={i} className="row gap-xs">
                     <label className="grow" style={{ minWidth: 0 }}>
-                      <span className="sr">ویژگی {fa(i + 1)}</span>
+                      <span className="sr">{t("cpages.highlightN", { n: i + 1 })}</span>
                       <input className="inp" value={h} onChange={(e) => setHighlight(i, e.target.value)} maxLength={300} />
                     </label>
-                    <button type="button" className="btn ghost sm ic" aria-label={`بالا بردن ویژگی ${fa(i + 1)}`} disabled={i === 0} onClick={() => moveHighlight(i)}>
+                    <button type="button" className="btn ghost sm ic" aria-label={t("cpages.moveUp", { n: i + 1 })} disabled={i === 0} onClick={() => moveHighlight(i)}>
                       <Icon name="chevU" size="s" />
                     </button>
-                    <button type="button" className="btn ghost sm ic" aria-label={`حذف ویژگی ${fa(i + 1)}`} onClick={() => removeHighlight(i)}>
+                    <button type="button" className="btn ghost sm ic" aria-label={t("cpages.remove", { n: i + 1 })} onClick={() => removeHighlight(i)}>
                       <Icon name="x" size="s" />
                     </button>
                   </div>
@@ -367,41 +370,41 @@ export default function CoursePagesDashboardPage() {
                 <div className="row between wrap-r gap-s">
                   <button type="button" className="btn ghost sm" onClick={() => set("highlights", [...form.highlights, ""])} disabled={form.highlights.length >= 20}>
                     <Icon name="plus" size="s" />
-                    ویژگی تازه
+                    {t("cpages.newHighlight")}
                   </button>
                   <span className={cx("xs", highlightsLength > HIGHLIGHTS_MAX ? "" : "faint")} style={highlightsLength > HIGHLIGHTS_MAX ? { color: "var(--bad)" } : undefined}>
-                    {fa(highlightsLength)} از {fa(HIGHLIGHTS_MAX)} نویسه
+                    {t("cpages.chars", { count: highlightsLength, max: num(HIGHLIGHTS_MAX) })}
                   </span>
                 </div>
               </div>
 
-              <Field label="مناسب برای" optional hint="چه کسانی این دوره را بردارند">
+              <Field label={t("cpages.audience")} optional hint={t("cpages.audienceHint")}>
                 <textarea className="inp" rows={2} value={form.audience} onChange={(e) => set("audience", e.target.value)} maxLength={1000} />
               </Field>
 
               <div className="col gap-s">
-                <span className="lbl">نحوهٔ برگزاری</span>
+                <span className="lbl">{t("cpages.modes")}</span>
                 <Chips<TeachingMode>
-                  items={TEACHING_MODES.map((m) => ({ value: m, label: MODE_FA[m], icon: form.teachingModes.includes(m) ? "check" : undefined }))}
+                  items={TEACHING_MODES.map((m) => ({ value: m, label: MODE_KEY[m] ? t(MODE_KEY[m]) : m, icon: form.teachingModes.includes(m) ? "check" : undefined }))}
                   value={form.teachingModes}
                   onChange={toggleMode}
-                  label="نحوهٔ برگزاری"
+                  label={t("cpages.modes")}
                 />
               </div>
 
               <div className="row wrap-r gap-s">
                 <button type="submit" className="btn pri" disabled={busy}>
-                  {busy ? "در حال ذخیره…" : "ذخیره"}
+                  {busy ? t("common.saving") : t("common.save")}
                 </button>
                 {selected.isPublished && selected.courseIsActive ? (
                   <Link className="btn ghost" href={`/courses/${selected.courseId}`} target="_blank" rel="noopener noreferrer">
                     <Icon name="ext" size="s" />
-                    مشاهده در سایت
+                    {t("cpages.viewOnSite")}
                   </Link>
                 ) : null}
                 <span className="ms-auto row gap-s sm m6">
-                  منتشرشده
-                  <Switch on={form.isPublished} onChange={(v) => set("isPublished", v)} label="نمایش در سایت (منتشرشده)" />
+                  {t("cpages.published")}
+                  <Switch on={form.isPublished} onChange={(v) => set("isPublished", v)} label={t("cpages.publishSwitch")} />
                 </span>
               </div>
             </form>

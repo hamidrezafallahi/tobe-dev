@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useEffect } from "react";
 
-import { contactPhone } from "@components/site/contact";
+import { contactDetails } from "@components/site/contact";
 import { Icon } from "@components/ui/kit";
 import { clearAllClassroomKickedFlags } from "@lib/classroomKick";
+import { useI18n } from "@lib/i18n/useI18n";
 
 export default function ClassroomRemovedPage() {
+  const { t } = useI18n();
   useEffect(() => {
     clearAllClassroomKickedFlags();
   }, []);
@@ -18,13 +20,13 @@ export default function ClassroomRemovedPage() {
         <span className="ico l bad" style={{ width: 64, height: 64, borderRadius: "50%" }}>
           <Icon name="door" size="l" />
         </span>
-        <h1 className="h2">از کلاس خارج شدید</h1>
-        <p className="mut">استاد شما را از جلسه حذف کرد. دیگر به صدا، تصویر و محتوای در حال پخش دسترسی ندارید.</p>
+        <h1 className="h2">{t("roomPage.removedH")}</h1>
+        <p className="mut">{t("roomPage.removedS")}</p>
         <Link className="btn pri block" href="/dashboard/classes">
-          بازگشت به کلاس‌ها
+          {t("roomPage.backClasses")}
         </Link>
         <p className="xs mut">
-          اگر فکر می‌کنید اشتباهی رخ داده، با پذیرش تماس بگیرید: <b className="num">{contactPhone}</b>
+          {t("roomPage.removedContact")} <b className="num">{contactDetails(t).phone}</b>
         </p>
       </div>
     </main>

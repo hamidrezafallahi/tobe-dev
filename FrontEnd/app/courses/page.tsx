@@ -4,6 +4,7 @@ import PublicShell from "@components/shell/PublicShell";
 import { JsonLd } from "@components/site/blocks";
 import { Crumbs } from "@components/ui/kit";
 import { siteBaseUrl } from "@lib/api";
+import { getI18n } from "@lib/i18n/server";
 import { serverGet } from "@lib/serverApi";
 import type { PublicCourseCard } from "@models/index";
 import type { PublicSchedule } from "@models/redesign";
@@ -12,11 +13,14 @@ import CoursesClient from "./CoursesClient";
 
 export const revalidate = 300;
 
-export const metadata: Metadata = {
-  title: "دوره‌های آموزش زبان آنلاین",
-  description: "دوره‌های فعال ترم با سطح، تعداد جلسه، ظرفیت، استاد و شهریه؛ کلاس زبان آنلاین ترمی در گروه‌های حداکثر ۱۰ نفره.",
-  alternates: { canonical: "/courses" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t("coursesPage.title"),
+    description: "دوره‌های فعال ترم با سطح، تعداد جلسه، ظرفیت، استاد و شهریه؛ کلاس زبان آنلاین ترمی در گروه‌های حداکثر ۱۰ نفره.",
+    alternates: { canonical: "/courses" },
+  };
+}
 
 export default async function CoursesPage({ searchParams }: { searchParams: Promise<{ level?: string; lang?: string }> }) {
   const [courses, schedule, sp] = await Promise.all([
@@ -25,6 +29,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
     searchParams,
   ]);
   const list = courses ?? [];
+  const { t } = await getI18n();
 
   return (
     <PublicShell active="courses">
@@ -37,11 +42,11 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       />
       <section className="phead">
         <div className="wrap col gap-m">
-          <Crumbs items={[["خانه", "/"], ["دوره‌ها"]]} />
+          <Crumbs items={[[t("crumbs.home"), "/"], [t("coursesPage.crumb")]]} />
           <div className="col gap-s">
-            <h1 className="h1">دوره‌های آموزشی</h1>
+            <h1 className="h1">{t("coursesPage.h1")}</h1>
             <p className="lead">
-              {schedule?.termName ? `دوره‌های فعال ترم ${schedule.termName}.` : "دوره‌های فعال این ترم."} سطح، ساعت و استاد را مقایسه کنید.
+              {schedule?.termName ? t("coursesPage.leadTerm", { term: schedule.termName }) : t("coursesPage.leadNoTerm")} {t("coursesPage.leadCompare")}
             </p>
           </div>
         </div>
