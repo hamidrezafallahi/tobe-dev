@@ -88,5 +88,5 @@ dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter TurnConfigTest
 
 - ICE restart / reconnect UX → **P070**
 - mute / kick → **P071+**
-- SFU / LiveKit / Agora
+- SFU / LiveKit / Agora — LiveKit اکنون پشت `Media__Provider=livekit` آماده است و TURN خودش را دارد؛ coturn فقط برای مسیر legacy می‌ماند. ← [docs/architecture/livekit-architecture.md](docs/architecture/livekit-architecture.md)
 - `turns:` (TLS) اجباری

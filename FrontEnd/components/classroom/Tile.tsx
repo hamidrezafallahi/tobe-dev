@@ -24,6 +24,8 @@ export type TileModel = {
   requestedAv?: boolean;
   /** Show the screen-share stream (contain, not mirrored). */
   screen?: boolean;
+  /** LiveKit adaptive stream: report this tile's video size and visibility; returns the cleanup. */
+  observeVideo?: (el: HTMLVideoElement) => () => void;
 };
 
 /**
@@ -115,6 +117,13 @@ export default function Tile({
     audio.muted = false;
     void applyMediaSink(audio, audioSinkId ?? null);
   }, [audioSinkId, p.isLocal, p.screen, p.stream, muted]);
+
+  const observeVideo = p.observeVideo;
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !observeVideo) return;
+    return observeVideo(video);
+  }, [observeVideo]);
 
   const showFace = !p.stream || !streamHasEnabledVideo(p.stream);
   const linkIssue = p.linkState === "reconnecting" || p.linkState === "failed";

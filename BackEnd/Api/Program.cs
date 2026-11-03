@@ -4,6 +4,7 @@ using LanguageInstitute.Application;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Infrastructure;
 using LanguageInstitute.Infrastructure.Persistence;
+using LanguageInstitute.Infrastructure.Services.LiveKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -42,6 +43,7 @@ public class Program
 
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(builder.Configuration);
+        builder.Services.AddLiveKitMedia(builder.Configuration);
         if (RateLimitingSetup.IsEnabled(builder.Configuration, builder.Environment))
             builder.Services.AddInstituteRateLimiting(builder.Configuration);
         if (!builder.Environment.IsEnvironment("Testing"))

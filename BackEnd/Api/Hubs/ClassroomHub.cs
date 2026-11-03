@@ -682,6 +682,8 @@ public partial class ClassroomHub(
         }
 
         await db.SaveChangesAsync();
+        // LiveKit provider: revoke the microphones on the media server too (no-op for the legacy mesh).
+        await mediator.Send(new SyncLiveKitSessionPermissionsCommand(conn.SessionId));
     }
 
     public async Task Kick(int userId)
