@@ -1,19 +1,25 @@
 using Common;
 using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Common.Settings;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Common;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace LanguageInstitute.Application.Features.LiveSessions;
 
-public class StartRecordingFileCommandHandler(IUnitOfWork db, IRecordingFileStore files)
+public class StartRecordingFileCommandHandler(IUnitOfWork db, IRecordingFileStore files, IOptions<RecordingOptions> options)
     : IRequestHandler<StartRecordingFileCommand, ServiceResult<SessionRecordingChangeDto>>
 {
     public async Task<ServiceResult<SessionRecordingChangeDto>> Handle(StartRecordingFileCommand request, CancellationToken cancellationToken)
     {
+        if (!options.Value.Enabled)
+            return ServiceResult<SessionRecordingChangeDto>.Conflict(
+                "Class recording is turned off on this server (Recordings__Mode=off).");
+
         var session = await db.LiveSessions
             .Include(s => s.Class)
             .Include(s => s.Teacher)

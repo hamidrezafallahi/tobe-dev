@@ -36,7 +36,9 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
                 ["Smtp:Enabled"] = "true",
                 ["Smtp:SiteUrl"] = "http://localhost:8088",
                 ["Billing:ActivateOnPay"] = "false",
-                ["Recordings:Directory"] = Path.Combine(Path.GetTempPath(), $"li-rec-{Guid.NewGuid():N}")
+                ["Recordings:Directory"] = Path.Combine(Path.GetTempPath(), $"li-rec-{Guid.NewGuid():N}"),
+                // Production default is "off" (RecordingModeTests); the recording tests need it on.
+                ["Recordings:Mode"] = "browser"
             };
             foreach (var kv in ExtraConfig)
                 values[kv.Key] = kv.Value;

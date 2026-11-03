@@ -2,7 +2,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Features.LiveSessions;
+using LanguageInstitute.Domain.Interfaces;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace LanguageInstitute.Tests;
@@ -142,7 +146,42 @@ public class ClassroomFixesTests : IClassFixture<InstituteApiFactory>
         Assert.DoesNotContain(after, r => r.GetProperty("id").GetInt32() == recordingId);
     }
 
+    [Fact]
+    public async Task Recording_whose_recorder_went_silent_is_ended_with_what_was_saved()
+    {
+        var (teacher, _, sessionId, _) = await OpenClassAsync(0);
+        var started = await SendAsync(teacher, HttpMethod.Post, $"/api/LiveSessions/{sessionId}/recordings",
+            JsonContent.Create(new { mimeType = "video/webm" }));
+        Assert.Equal(HttpStatusCode.OK, started.Status);
+        var recordingId = started.Data.GetProperty("recording").GetProperty("id").GetInt32();
+        await PutChunkAsync(teacher, sessionId, recordingId, 0, [1, 2, 3, 4]);
+
+        // Parts still arriving: left alone.
+        Assert.DoesNotContain(await SweepSilentRecordingsAsync(DateTime.UtcNow), e => e.Session.Id == sessionId);
+
+        // The teacher closed the tab: no part for longer than the recorder retries one.
+        var later = DateTime.UtcNow + LiveSessionAutoClose.RecorderSilence + TimeSpan.FromSeconds(5);
+        var ended = Assert.Single(await SweepSilentRecordingsAsync(later), e => e.Session.Id == sessionId);
+        Assert.Equal("Available", ended.Session.RecordingStatus);
+        var rec = (await SendAsync(teacher, HttpMethod.Get, "/api/Recordings", null)).Data.EnumerateArray()
+            .Single(r => r.GetProperty("id").GetInt32() == recordingId);
+        Assert.Equal("Available", rec.GetProperty("status").GetString());
+        Assert.Equal(4, rec.GetProperty("sizeBytes").GetInt64());
+        Assert.Contains("stopped sending", rec.GetProperty("failureReason").GetString() ?? "");
+        // Once ended, the next sweep has nothing to do.
+        Assert.DoesNotContain(await SweepSilentRecordingsAsync(later), e => e.Session.Id == sessionId);
+    }
+
     // ─── helpers ────────────────────────────────────────────────────────────
+
+    private async Task<List<LiveSessionAutoClose.EndedRecording>> SweepSilentRecordingsAsync(DateTime nowUtc)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        return await LiveSessionAutoClose.FinishSilentRecordingsAsync(
+            scope.ServiceProvider.GetRequiredService<IUnitOfWork>(),
+            scope.ServiceProvider.GetRequiredService<IRecordingFileStore>(),
+            nowUtc);
+    }
 
     private async Task<(string Teacher, int TeacherId, int SessionId, List<(int Id, string Token)> Students)> OpenClassAsync(int studentCount)
     {

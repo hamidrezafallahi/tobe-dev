@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.SessionQuality;
+using LanguageInstitute.Application.Common.Settings;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Application.Features.LiveSessions;
 using LanguageInstitute.Domain.Enums;
@@ -9,6 +10,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Api.Hubs;
 
@@ -17,6 +19,7 @@ public partial class ClassroomHub(
     IMediator mediator,
     IUnitOfWork db,
     ISessionQualityStore qualityStore,
+    IOptions<RecordingOptions> recordingOptions,
     ILogger<ClassroomHub> logger) : Hub
 {
     private IMediator Mediator => mediator;
@@ -578,9 +581,9 @@ public partial class ClassroomHub(
             throw new HubException("Invalid classroom playback command.");
         if (!ClassroomMediaShares.TryGetValue(conn.RoomCode, out var shared) || shared.Payload is null)
             throw new HubException("No classroom media is active.");
-        var playback = new { action, position, revision };
         shared.SetPlayback(action, position, revision);
-        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaPlaybackState", playback);
+        // Same shape as for someone joining later: "playing" says whether a seek leaves the media running.
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaPlaybackState", shared.Playback);
     }
 
     public async Task RequestMedia(bool audio, bool video)
@@ -1112,6 +1115,8 @@ public partial class ClassroomHub(
             recordingEndedAt = session.RecordingEndedAt,
             recordingPath = session.RecordingPath,
             recordingFailureReason = session.RecordingFailureReason,
+            // "off": the teacher's record button is shown disabled with the reason (Recordings__Mode).
+            recordingMode = recordingOptions.Value.Current,
             tools = await BuildToolsStateAsync(session, userId, admitted)
         };
     }
@@ -1368,6 +1373,8 @@ public partial class ClassroomHub(
         private object? _payload = payload;
         private int? _itemId = itemId;
         private string? _action;
+        /// <summary>A seek keeps whatever play/pause was before it.</summary>
+        private bool _playing;
         private double _position;
         private long _revision;
         private DateTime _setAtUtc;
@@ -1431,10 +1438,10 @@ public partial class ClassroomHub(
                 {
                     if (_action is null)
                         return null;
-                    var position = _action == "play"
+                    var position = _playing
                         ? _position + (DateTime.UtcNow - _setAtUtc).TotalSeconds
                         : _position;
-                    return new { action = _action, position, revision = _revision };
+                    return new { action = _action, position, revision = _revision, playing = _playing };
                 }
             }
         }
@@ -1443,6 +1450,7 @@ public partial class ClassroomHub(
         {
             lock (_gate)
             {
+                _playing = action switch { "play" => true, "pause" => false, _ => _playing };
                 _action = action;
                 _position = position;
                 _revision = revision;

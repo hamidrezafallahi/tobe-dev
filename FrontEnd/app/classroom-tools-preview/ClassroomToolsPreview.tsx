@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import Board from "@components/classroom/Board";
 import { FilesTab, type SessionFile } from "@components/classroom/Panels";
-import { PersonalPlayer } from "@components/classroom/SyncedMedia";
+import SyncedMedia, { PersonalPlayer } from "@components/classroom/SyncedMedia";
 import Tile from "@components/classroom/Tile";
+import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
 import type { WhiteboardOp } from "@lib/whiteboard";
 
 const PREVIEW_FILES: SessionFile[] = [
@@ -45,6 +46,73 @@ function FilesPreview() {
   );
 }
 
+/** A 40-second tone as a WAV file made in the page: the shared player needs a real, seekable media file. */
+function toneWavUrl(): string {
+  const rate = 8000;
+  const samples = rate * 40;
+  const view = new DataView(new ArrayBuffer(44 + samples * 2));
+  const text = (at: number, s: string) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples * 2, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, samples * 2, true);
+  for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, Math.sin((2 * Math.PI * 440 * i) / rate) * 3000, true);
+  return URL.createObjectURL(new Blob([view], { type: "audio/wav" }));
+}
+
+/**
+ * Class media as a student sees it (SyncedMedia, synchronized, no controls), with buttons standing in for the
+ * teacher. `?autoplay` sends "play" on load without a tap, which browsers block: the page must offer a tap.
+ */
+function ClassMediaPreview() {
+  const [url, setUrl] = useState("");
+  const [playback, setPlayback] = useState<LibraryPlaybackState | null>(null);
+  const now = (p: LibraryPlaybackState | null) =>
+    p ? p.position + (p.playing && p.receivedAt ? (Date.now() - p.receivedAt) / 1000 : 0) : 0;
+  const send = (action: LibraryPlaybackState["action"], position: number, playing: boolean) =>
+    setPlayback({ action, position, playing, revision: Date.now(), receivedAt: Date.now() });
+
+  useEffect(() => {
+    const made = toneWavUrl();
+    setUrl(made);
+    if (new URLSearchParams(window.location.search).has("autoplay")) send("play", 5, true);
+    return () => URL.revokeObjectURL(made);
+  }, []);
+
+  if (!url) return null;
+  return (
+    <div className="col gap-s" data-testid="class-media-preview">
+      <div className="row gap-s wrap-r">
+        <button type="button" className="btn sec sm" onClick={() => send("play", now(playback), true)}>
+          استاد: پخش
+        </button>
+        <button type="button" className="btn sec sm" onClick={() => send("pause", now(playback), false)}>
+          استاد: توقف
+        </button>
+        <button type="button" className="btn sec sm" onClick={() => send("seek", now(playback) + 10, Boolean(playback?.playing))}>
+          استاد: ۱۰ ثانیه جلو
+        </button>
+      </div>
+      <div style={{ height: 260, display: "flex" }}>
+        <SyncedMedia
+          item={{ id: "tone", title: "Listening track", mediaType: "audio", fileUrl: url, playbackStatus: "Ready" }}
+          canControl={false}
+          synchronized
+          playback={playback}
+        />
+      </div>
+    </div>
+  );
+}
+
 /** Local-only preview of the teacher's tile controls and the whiteboard (used by classroom-teacher-tools-smoke). */
 export default function ClassroomToolsPreview() {
   const [ops, setOps] = useState<WhiteboardOp[]>([]);
@@ -76,6 +144,7 @@ export default function ClassroomToolsPreview() {
           />
         </div>
         <FilesPreview />
+        <ClassMediaPreview />
         <button type="button" className="btn sec sm" style={{ alignSelf: "flex-start" }} onClick={() => setStrip((v) => !v)} aria-pressed={strip}>
           {strip ? "بدون نوار کارت‌ها" : "نوار کارت‌ها بالای وایت‌برد"}
         </button>

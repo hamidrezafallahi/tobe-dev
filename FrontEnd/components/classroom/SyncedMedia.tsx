@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
 import { Icon } from "@components/ui/kit";
 import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
@@ -23,37 +23,89 @@ async function probeStatus(url: string): Promise<{ status: number; tokenRejected
   }
 }
 
+/** Waits between quiet reloads after a dropped connection; the last one repeats for as long as it takes. */
+const RELOAD_DELAYS_MS = [1000, 2000, 4000, 8000, 15000];
+
+type SourceState = { url: string; attempt: number; failure: LoadFailure | null; refreshed: boolean; reloading: boolean };
+
 /**
  * Media elements report every failed load as "format not supported", even a 401/403/404. On error,
  * ask the server what happened, refresh an expired session and try once more; only a file the server
- * did deliver is called an unsupported format.
+ * did deliver is called an unsupported format. A dropped connection or a busy server is never shown as
+ * an error: the player reloads quietly, again and again, and picks up where the class is.
  */
 function useMediaSource(url: string) {
-  const [state, setState] = useState({ url, attempt: 0, failure: null as LoadFailure | null });
-  const current = state.url === url ? state : { url, attempt: 0, failure: null };
+  const fresh: SourceState = { url, attempt: 0, failure: null, refreshed: false, reloading: false };
+  const [state, setState] = useState<SourceState>(fresh);
+  const current = state.url === url ? state : fresh;
   const src = current.attempt ? `${url}${url.includes("?") ? "&" : "?"}attempt=${current.attempt}` : url;
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  async function onError() {
+  function reload(after: number, patch: Partial<SourceState> = {}) {
+    window.clearTimeout(timer.current);
+    setState({ ...current, ...patch, failure: null, reloading: after > 0 });
+    timer.current = window.setTimeout(
+      () => setState((s) => (s.url === url ? { ...s, attempt: s.attempt + 1, failure: null, reloading: false } : s)),
+      after
+    );
+  }
+  const reloadLater = () => reload(RELOAD_DELAYS_MS[Math.min(current.attempt, RELOAD_DELAYS_MS.length - 1)]);
+
+  async function onError(code: number | undefined) {
+    if (code === 1 || code === 2) {
+      // MEDIA_ERR_ABORTED / MEDIA_ERR_NETWORK: the download was cut.
+      reloadLater();
+      return;
+    }
     const { status, tokenRejected } = await probeStatus(url);
     const delivered = status >= 200 && status < 300;
+    if (status === 0 || status === 408 || status === 429 || status >= 500) {
+      reloadLater();
+      return;
+    }
     // A session that can no longer be renewed goes to the login page, not to an "expired" note on the player.
     const signedIn = hasSessionFlag();
-    if (current.attempt === 0 && (delivered || status === 400 || status === 401)) {
+    if (!current.refreshed && (delivered || status === 400 || status === 401)) {
       if (!delivered && (await refreshSession()) === "ended") {
         void endSession(signedIn);
         return;
       }
-      setState({ url, attempt: 1, failure: null });
+      reload(0, { refreshed: true });
       return;
     }
     if (tokenRejected) void endSession(signedIn);
     const kind = delivered ? "format" : status === 401 ? "auth" : status === 403 ? "forbidden" : status === 404 ? "missing" : "other";
-    setState({ url, attempt: current.attempt, failure: { kind, status } });
+    setState({ ...current, failure: { kind, status }, reloading: false });
   }
 
-  const retry = () => setState({ url, attempt: current.attempt + 1, failure: null });
-  return { src, failure: current.failure, onError: () => void onError(), retry };
+  const retry = () => reload(0);
+  return {
+    src,
+    failure: current.failure,
+    reloading: current.reloading,
+    onError: (e: SyntheticEvent<HTMLMediaElement>) => void onError(e.currentTarget.error?.code),
+    retry,
+  };
 }
+
+/** Where the class media is now: the last action's position plus how long it has been running since it arrived. */
+function livePosition(p: LibraryPlaybackState): number {
+  const playing = p.playing ?? p.action === "play";
+  return p.position + (playing && p.receivedAt ? (Date.now() - p.receivedAt) / 1000 : 0);
+}
+
+function seekTo(media: HTMLMediaElement, position: number, tolerance: number) {
+  if (Math.abs(media.currentTime - position) <= tolerance) return;
+  try {
+    media.currentTime = position;
+  } catch {
+    /* not seekable yet: loadedmetadata follows again */
+  }
+}
+
+/** A student this far behind the class (after buffering) is moved to where the class is. */
+const DRIFT_SECONDS = 1.5;
 
 /**
  * Shown instead of a player when the file could not be loaded or this browser cannot decode it. A file the
@@ -126,41 +178,86 @@ export default function SyncedMedia({
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const applyingRemote = useRef(false);
   const source = useMediaSource(item.playUrl ?? item.fileUrl);
+  // The browser refused to start sound without a tap (phones, Safari): a button replaces the error it would be.
+  const [needsTap, setNeedsTap] = useState(false);
+  const [buffering, setBuffering] = useState(false);
+  const locked = synchronized && !canControl;
+  const playbackRef = useRef(playback);
+  playbackRef.current = playback;
 
   useEffect(() => {
     if (!mediaRef.current || audioSinkId == null) return;
     void applyMediaSink(mediaRef.current, audioSinkId);
   }, [audioSinkId, source.src, source.failure, audioOutputMode]);
 
-  useEffect(() => {
+  /** Put this device where the teacher is: same moment, playing or paused. */
+  function follow() {
     const media = mediaRef.current;
-    if (!media || !playback || !synchronized) return;
+    const p = playbackRef.current;
+    if (!media || !p || !synchronized) return;
     applyingRemote.current = true;
-    if (Math.abs(media.currentTime - playback.position) > 0.35) media.currentTime = playback.position;
-    if (playback.action === "play") playMediaElement(media);
-    if (playback.action === "pause") media.pause();
+    seekTo(media, livePosition(p), 0.35);
+    if (p.playing ?? p.action === "play") {
+      void media
+        .play()
+        .then(() => setNeedsTap(false))
+        .catch((e: unknown) => {
+          if ((e as { name?: string })?.name === "NotAllowedError" && !canControl) setNeedsTap(true);
+        });
+    } else {
+      media.pause();
+      setNeedsTap(false);
+    }
     window.setTimeout(() => {
       applyingRemote.current = false;
     }, 0);
-  }, [playback, synchronized]);
+  }
+
+  useEffect(follow, [playback, synchronized]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Buffering leaves a student behind; every few seconds, catch up with the class if needed.
+  useEffect(() => {
+    if (!locked || !(playback?.playing ?? playback?.action === "play")) return;
+    const t = window.setInterval(() => {
+      const media = mediaRef.current;
+      const p = playbackRef.current;
+      if (media && p && !media.paused && !media.seeking) seekTo(media, livePosition(p), DRIFT_SECONDS);
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, [locked, playback]);
+
+  function tapToPlay() {
+    const media = mediaRef.current;
+    if (!media) return;
+    if (playbackRef.current) seekTo(media, livePosition(playbackRef.current), 0.35);
+    // Called inside the tap, so the browser allows sound.
+    playMediaElement(media);
+    setNeedsTap(false);
+  }
 
   function notify(action: LibraryPlaybackState["action"]) {
     if (canControl && !applyingRemote.current) onPlaybackChange?.(action, mediaRef.current?.currentTime ?? 0);
   }
 
-  const locked = synchronized && !canControl;
   const common = {
     controls: !locked,
     "data-classroom-media": synchronized ? "true" : undefined,
     src: source.src,
     dir: "ltr" as const,
     muted: audioOutputMode === "muted",
+    preload: "auto" as const,
     onPlay: () => synchronized && notify("play"),
     onPause: () => synchronized && notify("pause"),
     onSeeking: () => synchronized && notify("seek"),
+    // A reloaded or late-loading file starts where the class is, not at the beginning.
+    onLoadedMetadata: follow,
+    onWaiting: () => setBuffering(true),
+    onPlaying: () => setBuffering(false),
+    onCanPlay: () => setBuffering(false),
     onError: source.onError,
     style: locked ? { pointerEvents: "none" as const } : undefined,
   };
+  const status = source.reloading ? "اتصال ضعیف است؛ پخش دوباره وصل می‌شود…" : buffering && locked ? "در حال بارگذاری…" : null;
 
   return (
     <div className="board" style={{ display: "flex", flexDirection: "column", background: "var(--tile)", color: "var(--stext)" }}>
@@ -185,7 +282,19 @@ export default function SyncedMedia({
           </button>
         ) : null}
       </div>
-      <div style={{ flex: 1, minHeight: 0, display: "grid", placeItems: "center", padding: 16 }}>
+      <div style={{ flex: 1, minHeight: 0, display: "grid", placeItems: "center", padding: 16, position: "relative" }}>
+        {needsTap && !source.failure ? (
+          <button type="button" className="btn pri" onClick={tapToPlay} style={{ position: "absolute", zIndex: 2, insetInline: 0, margin: "0 auto", width: "fit-content" }}>
+            <Icon name="play" size="s" />
+            {item.mediaType === "audio" ? "شنیدن فایل استاد" : "دیدن فایل استاد"}
+          </button>
+        ) : null}
+        {status && !source.failure ? (
+          <span className="rchip" role="status" style={{ position: "absolute", top: 8, zIndex: 2, background: "rgba(5,12,20,.82)" }}>
+            <span className="lv" />
+            {status}
+          </span>
+        ) : null}
         {source.failure ? (
           <LoadProblem item={item} failure={source.failure} onRetry={source.retry} />
         ) : item.mediaType === "audio" ? (
@@ -225,6 +334,8 @@ export function PersonalPlayer({
 }) {
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const source = useMediaSource(item.playUrl ?? item.fileUrl);
+  // A quiet reload restarts the file: keep the listener's place.
+  const resumeAt = useRef(0);
 
   useEffect(() => {
     if (!mediaRef.current || audioSinkId == null) return;
@@ -237,6 +348,10 @@ export function PersonalPlayer({
     src: source.src,
     dir: "ltr" as const,
     muted,
+    onTimeUpdate: (e: SyntheticEvent<HTMLMediaElement>) => {
+      resumeAt.current = e.currentTarget.currentTime;
+    },
+    onLoadedMetadata: (e: SyntheticEvent<HTMLMediaElement>) => seekTo(e.currentTarget, resumeAt.current, 0.5),
     onError: source.onError,
   };
 

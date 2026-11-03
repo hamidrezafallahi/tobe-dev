@@ -90,6 +90,8 @@ export function useClassRecorder({
     dest: MediaStreamAudioDestinationNode;
     sources: Map<string, MediaStreamAudioSourceNode>;
     startedAt: number;
+    /** When the last part reached the server: the length of what is saved if the page closes. */
+    lastSentAt: number;
     queue: Blob[];
     offset: number;
     pump: Promise<void> | null;
@@ -147,6 +149,7 @@ export function useClassRecorder({
         });
         if (res.ok && res.data) {
           r.offset = res.data.sizeBytes;
+          r.lastSentAt = Date.now();
           sent = true;
         } else if (res.status === 401 || res.status === 403 || res.status === 404 || res.status === 409) {
           break;
@@ -244,6 +247,7 @@ export function useClassRecorder({
       dest,
       sources: new Map(),
       startedAt: now,
+      lastSentAt: now,
       queue: [],
       offset: 0,
       pump: null,
@@ -291,7 +295,28 @@ export function useClassRecorder({
   );
   stopRef.current = stop;
 
-  // Leaving the page mid-recording: everything sent so far stays; the server closes it on the next start or class end.
+  // Tab closed or navigated away mid-recording: end it on the server now (a keepalive request outlives the
+  // page), so the room stops showing "recording". A crash or lost connection is ended by the server's sweep.
+  useEffect(() => {
+    const onHide = (e: PageTransitionEvent) => {
+      const r = rec.current;
+      if (!r || phaseRef.current !== "recording" || e.persisted) return;
+      void fetch(`${browserApiBaseUrl}/LiveSessions/${sessionId}/recordings/${r.id}/finish`, {
+        method: "POST",
+        credentials: "include",
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          durationSeconds: Math.max(1, Math.round((r.lastSentAt - r.startedAt) / 1000)),
+          note: "The teacher closed the page while recording.",
+        }),
+      }).catch(() => undefined);
+    };
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+  }, [sessionId]);
+
+  // Leaving the page mid-recording: everything sent so far stays (see above for how it is ended).
   useEffect(
     () => () => {
       const r = rec.current;

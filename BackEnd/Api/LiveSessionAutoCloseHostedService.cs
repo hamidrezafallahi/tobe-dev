@@ -8,7 +8,8 @@ namespace Api;
 
 /// <summary>
 /// Every minute, closes live sessions whose class time ended (plus <see cref="LiveSessionAutoClose.Grace"/>)
-/// and tells anyone still in the room, exactly as when the teacher ends it. Lives in Api for the hub context.
+/// and tells anyone still in the room, exactly as when the teacher ends it; then ends recordings whose recorder
+/// went silent (<see cref="LiveSessionAutoClose.RecorderSilence"/>). Lives in Api for the hub context.
 /// Not registered in Testing.
 /// </summary>
 public class LiveSessionAutoCloseHostedService(
@@ -31,6 +32,12 @@ public class LiveSessionAutoCloseHostedService(
                     await ClassroomHub.BroadcastSessionEndedAsync(hub, s.RoomCode, s.Id);
                 if (closed.Count > 0)
                     logger.LogInformation("Auto-closed {Count} live sessions past their class time.", closed.Count);
+
+                var silent = await LiveSessionAutoClose.FinishSilentRecordingsAsync(db, recordings, DateTime.UtcNow, stoppingToken);
+                foreach (var r in silent)
+                    await ClassroomHub.BroadcastRecordingChangedAsync(hub, r.RoomCode, r.Session);
+                if (silent.Count > 0)
+                    logger.LogInformation("Ended {Count} recordings whose recorder stopped sending.", silent.Count);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

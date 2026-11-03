@@ -98,6 +98,7 @@ public static class DependencyInjection
         services.AddScoped<IPasswordHasherService, PasswordHasherService>();
         services.AddScoped<ISubmissionFileStore, LocalSubmissionFileStore>();
         services.AddSingleton<IRecordingFileStore, LocalRecordingFileStore>();
+        services.Configure<RecordingOptions>(configuration.GetSection(RecordingOptions.SectionName));
         services.AddSingleton<IMediaConverter, FfmpegMediaConverter>();
         services.AddScoped<ISiteMediaStore, LocalSiteMediaStore>();
         // Singleton: backup, restore and the schedule share one lock, and the scheduler runs outside any request scope.

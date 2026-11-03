@@ -76,6 +76,8 @@ const OUTPUT_FA: Record<AudioOutputMode, string> = {
 };
 const OUTPUT_ICON: Record<AudioOutputMode, IconName> = { auto: "vol", headset: "headset", smallSpeaker: "vol", largeSpeaker: "vol", muted: "volOff" };
 const REACTIONS: ReactionKind[] = ["got", "repeat", "slower", "question", "bravo"];
+/** Why "record session" is disabled (Recordings__Mode=off): server-side recording needs a bigger server. */
+const RECORDING_OFF_NOTE = "ضبط کلاس فعلاً غیرفعال است: برای ضبط کلاس‌ها، CPU و RAM سرور باید افزایش یابد.";
 
 function useMedia(query: string) {
   const [match, setMatch] = useState(false);
@@ -855,7 +857,13 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   // Room-wide: everyone sees that the class is being recorded.
   const recording = recStatus === "Pending";
   const selfRecording = recorder.phase === "recording" || recorder.phase === "stopping";
+  // Recordings__Mode=off on the server: the button stays visible but disabled, with the reason.
+  const recordingOff = (rs?.recordingMode ?? "off") === "off";
   function toggleRecording() {
+    if (recordingOff && !selfRecording) {
+      toast(RECORDING_OFF_NOTE, true);
+      return;
+    }
     if (recorder.phase === "recording") {
       void recorder.stop().then((saved) => saved && toast("ضبط ذخیره شد؛ در «ضبط کلاس‌ها» در پنل در دسترس است."));
       return;
@@ -867,6 +875,18 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     }
     // Straight from the click: the browser asks which tab to record ("this tab" is offered first).
     void recorder.start().then((ok) => ok && toast("ضبط شروع شد؛ صفحهٔ کلاس با صدای همه ضبط می‌شود."));
+  }
+  /**
+   * Audio/video the server could not convert would fail on some students' phones: it is not put in front of
+   * the class at all, and only the teacher hears why. Files still being converted are fine (students see
+   * "being prepared" until the copy is ready, then it plays from where the class is).
+   */
+  function playsEverywhere(item: { mediaType?: string; playbackStatus?: string }) {
+    if ((item.mediaType === "audio" || item.mediaType === "video") && item.playbackStatus === "Failed") {
+      toast("این فایل برای پخش روی همهٔ دستگاه‌ها آماده نشد و ممکن است روی گوشی بعضی زبان‌آموزان پخش نشود؛ آن را با فرمت MP4 یا MP3 دوباره بارگذاری کنید.", true);
+      return false;
+    }
+    return true;
   }
   function toggleCaptions() {
     if (!ccOn && canModerate && !captionsSupported()) {
@@ -1250,10 +1270,11 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
           ) : null
         }
         onPlayForAll={(item) => {
+          if (!playsEverywhere(item)) return;
           setPersonalFile(null);
           act(hub.startClassroomMedia(item));
         }}
-        onGiveToAll={(item) => act(hub.shareLibrary(item))}
+        onGiveToAll={(item) => playsEverywhere(item) && act(hub.shareLibrary(item))}
         onPlayForMe={(item) => setPersonalFile(item)}
         onStop={() => act(hub.classroomMediaItem ? hub.stopClassroomMedia() : hub.clearSharedLibrary())}
         onDelete={(item) => {
@@ -1274,7 +1295,8 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   ) : null;
 
   /* ── More menu ────────────────────────────────────────────────────── */
-  type MoreItem = { icon: IconName; text: string; onClick: () => void; active?: boolean; danger?: boolean };
+  /** `off`: shown greyed out with `note` as its tooltip; a tap still runs onClick, which explains why. */
+  type MoreItem = { icon: IconName; text: string; onClick: () => void; active?: boolean; danger?: boolean; off?: boolean; note?: string };
   const more: MoreItem[] = [];
   if (isPhone) {
     more.push({ icon: "users", text: "افراد", onClick: () => setPanel("people"), active: panel === "people" });
@@ -1293,7 +1315,14 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     more.push({ icon: "bookmark", text: "سنجاق واژه یا گرامر", onClick: () => openPin(pinKind) });
     if (!isPhone) more.push({ icon: "share", text: webrtc.screenSharing ? "توقف اشتراک صفحه" : "اشتراک صفحه", onClick: () => void toggleScreen(), active: webrtc.screenSharing });
     if (tools.spotlightUserId) more.push({ icon: "spotlight", text: "لغو نمایش برای همه", onClick: () => act(tools.setSpotlight(null)), active: true });
-    more.push({ icon: "rec", text: recorder.phase === "stopping" ? "در حال ذخیرهٔ ضبط…" : selfRecording ? "توقف ضبط" : "ضبط جلسه", onClick: toggleRecording, active: selfRecording });
+    more.push({
+      icon: "rec",
+      text: recorder.phase === "stopping" ? "در حال ذخیرهٔ ضبط…" : selfRecording ? "توقف ضبط" : "ضبط جلسه",
+      onClick: toggleRecording,
+      active: selfRecording,
+      off: recordingOff && !selfRecording,
+      note: recordingOff && !selfRecording ? RECORDING_OFF_NOTE : undefined,
+    });
     more.push({ icon: "micOff", text: "بی‌صدا کردن همه", onClick: () => act(hub.muteAll(), "میکروفون همه بسته شد") });
     more.push({ icon: "door", text: rs?.waitingRoomEnabled ? "اتاق انتظار روشن" : "اتاق انتظار", onClick: () => act(hub.setWaitingRoom(!rs?.waitingRoomEnabled)), active: Boolean(rs?.waitingRoomEnabled) });
     more.push({ icon: rs?.lockJoin ? "lock" : "unlock", text: rs?.lockJoin ? "ورود قفل است" : "قفل ورود", onClick: () => act(rs?.lockJoin ? hub.unlockJoin() : hub.setLockJoin(true)), active: Boolean(rs?.lockJoin) });
@@ -1342,7 +1371,15 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       {moreOpen && !isPhone ? (
         <div className="pop" role="menu" aria-label="ابزارهای بیشتر" style={{ flexDirection: "column", alignItems: "stretch", maxHeight: "60dvh", overflow: "auto", minWidth: 220 }}>
           {more.map((m) => (
-            <button key={m.text} type="button" role="menuitem" onClick={runMore(m.onClick)} style={m.active ? { background: "var(--teal-1)", color: "var(--teal-7)" } : undefined}>
+            <button
+              key={m.text}
+              type="button"
+              role="menuitem"
+              aria-disabled={m.off || undefined}
+              title={m.note}
+              onClick={runMore(m.onClick)}
+              style={m.active ? { background: "var(--teal-1)", color: "var(--teal-7)" } : m.off ? { opacity: 0.5 } : undefined}
+            >
               <Icon name={m.icon} size="s" />
               {m.text}
             </button>
@@ -1376,14 +1413,14 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
         {!isPhone ? <AgendaBar agenda={agenda} canControl={canModerate} onStep={(i) => act(tools.setAgendaStep(i))} onEdit={() => setModal("agenda")} /> : null}
         <span className="ms-auto" />
         {selfRecording && recorder.startedAt ? (
-          <button type="button" className={cx("rchip bad", isPhone && "ico")} onClick={toggleRecording} title="توقف ضبط" aria-label="در حال ضبط؛ برای توقف بزنید">
+          <button type="button" className={cx("rchip bad", isPhone && "solo")} onClick={toggleRecording} title="توقف ضبط" aria-label="در حال ضبط؛ برای توقف بزنید">
             <Icon name="rec" />
             {/* Phone top bar has no room for a second clock next to the class timer. */}
             {!isPhone ? <RecClock since={recorder.startedAt} /> : null}
             {recorder.phase === "stopping" ? <span className="dt-only">ذخیره…</span> : null}
           </button>
         ) : recording ? (
-          <span className={cx("rchip bad", isPhone && "ico")} title="این کلاس ضبط می‌شود">
+          <span className={cx("rchip bad", isPhone && "solo")} title="این کلاس ضبط می‌شود">
             <Icon name="rec" />
             <span className="dt-only">در حال ضبط</span>
           </span>
@@ -1499,7 +1536,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       <Sheet open={isPhone && moreOpen} onClose={() => setMoreOpen(false)} label="ابزارهای بیشتر">
         <div className="g" style={{ ["--cm" as string]: 3, gap: 8 }}>
           {more.map((m) => (
-            <button key={m.text} type="button" className="col gap-xs" onClick={runMore(m.onClick)} style={{ alignItems: "center", padding: "14px 6px", borderRadius: 14, background: m.active ? "var(--teal-1)" : "var(--paper)", color: m.active ? "var(--teal-7)" : undefined, fontSize: 12.5, fontWeight: 600, textAlign: "center" }}>
+            <button key={m.text} type="button" className="col gap-xs" aria-disabled={m.off || undefined} title={m.note} onClick={runMore(m.onClick)} style={{ alignItems: "center", padding: "14px 6px", borderRadius: 14, background: m.active ? "var(--teal-1)" : "var(--paper)", color: m.active ? "var(--teal-7)" : undefined, opacity: m.off ? 0.5 : undefined, fontSize: 12.5, fontWeight: 600, textAlign: "center" }}>
               <Icon name={m.icon} />
               {m.text}
             </button>

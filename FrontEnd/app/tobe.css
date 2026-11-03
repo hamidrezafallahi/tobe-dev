@@ -486,7 +486,7 @@ html[dir="ltr"] .sheet.mnav{animation-name:mnav-in-l}
 .notif-pop{position:absolute;top:66px;inset-inline-end:20px;width:min(380px,calc(100vw - 24px));padding:0;box-shadow:var(--sh-l);z-index:70}
 
 /* classroom */
-.room{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--stage);color:var(--stext);position:relative;overflow:hidden}
+.room{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;background:var(--stage);color:var(--stext);position:relative;overflow:hidden}
 .rtop{display:flex;align-items:center;gap:16px;padding:12px 20px;min-height:64px}
 .rtitle{display:flex;flex-direction:column;line-height:1.35;min-width:0}
 .rtitle b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -985,7 +985,7 @@ html[dir="ltr"] .lbanner{background:radial-gradient(60% 120% at 80% 50%,rgba(255
   .rtop{padding:10px 14px;gap:8px;min-height:56px}
   .rtop>*{flex:none}
   .rtop>.rtitle{flex:1 1 0}
-  .rchip.ico{width:34px;padding:0;justify-content:center;animation:pulse 1.6s infinite}
+  .rchip.solo{width:34px;padding:0;justify-content:center;animation:pulse 1.6s infinite}
   .rmain{padding:0 10px}
   .rbar{padding:10px 12px calc(14px + env(safe-area-inset-bottom));gap:6px}
   .rbar .mid{gap:4px;margin:0 auto}

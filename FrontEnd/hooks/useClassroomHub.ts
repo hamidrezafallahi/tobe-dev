@@ -71,6 +71,8 @@ export type RoomState = {
   recordingEndedAt?: string | null;
   recordingPath?: string | null;
   recordingFailureReason?: string | null;
+  /** Recordings__Mode on the server: "off" shows the record button disabled with the reason. */
+  recordingMode?: string;
 };
 
 export type SignalEnvelope = {
@@ -96,6 +98,10 @@ export type LibraryPlaybackState = {
   action: "play" | "pause" | "seek";
   position: number;
   revision: number;
+  /** Class media: whether it runs after this action (a seek keeps the play/pause before it). */
+  playing?: boolean;
+  /** This device's clock when the state arrived, so the live position needs no clock agreement with the teacher. */
+  receivedAt?: number;
 };
 
 type UseClassroomHubOptions = {
@@ -354,7 +360,12 @@ export function useClassroomHub({
         setClassroomMediaPlayback(null);
       });
       connection.on("ClassroomMediaPlaybackState", (state: LibraryPlaybackState) => {
-        setClassroomMediaPlayback({ ...state, position: Number(state.position) || 0 });
+        setClassroomMediaPlayback({
+          ...state,
+          position: Number(state.position) || 0,
+          playing: typeof state.playing === "boolean" ? state.playing : state.action === "play",
+          receivedAt: Date.now(),
+        });
       });
 
       connection.on("LibraryPlaybackState", (state: LibraryPlaybackState) => {
