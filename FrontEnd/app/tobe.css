@@ -982,7 +982,10 @@ html[dir="ltr"] .lbanner{background:radial-gradient(60% 120% at 80% 50%,rgba(255
   .chead .ch-top{padding:16px}
   .notif-pop{inset-inline-end:8px}
   /* classroom */
-  .rtop{padding:10px 14px;gap:10px;min-height:56px}
+  .rtop{padding:10px 14px;gap:8px;min-height:56px}
+  .rtop>*{flex:none}
+  .rtop>.rtitle{flex:1 1 0}
+  .rchip.ico{width:34px;padding:0;justify-content:center;animation:pulse 1.6s infinite}
   .rmain{padding:0 10px}
   .rbar{padding:10px 12px calc(14px + env(safe-area-inset-bottom));gap:6px}
   .rbar .mid{gap:4px;margin:0 auto}

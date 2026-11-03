@@ -1377,13 +1377,14 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
         {!isPhone ? <AgendaBar agenda={agenda} canControl={canModerate} onStep={(i) => act(tools.setAgendaStep(i))} onEdit={() => setModal("agenda")} /> : null}
         <span className="ms-auto" />
         {selfRecording && recorder.startedAt ? (
-          <button type="button" className="rchip bad" onClick={toggleRecording} title="توقف ضبط" aria-label="در حال ضبط؛ برای توقف بزنید">
+          <button type="button" className={cx("rchip bad", isPhone && "ico")} onClick={toggleRecording} title="توقف ضبط" aria-label="در حال ضبط؛ برای توقف بزنید">
             <Icon name="rec" />
-            <RecClock since={recorder.startedAt} />
+            {/* Phone top bar has no room for a second clock next to the class timer. */}
+            {!isPhone ? <RecClock since={recorder.startedAt} /> : null}
             {recorder.phase === "stopping" ? <span className="dt-only">ذخیره…</span> : null}
           </button>
         ) : recording ? (
-          <span className="rchip bad" title="این کلاس ضبط می‌شود">
+          <span className={cx("rchip bad", isPhone && "ico")} title="این کلاس ضبط می‌شود">
             <Icon name="rec" />
             <span className="dt-only">در حال ضبط</span>
           </span>
