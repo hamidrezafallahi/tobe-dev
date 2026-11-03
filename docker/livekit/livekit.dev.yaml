@@ -1,0 +1,28 @@
+# LiveKit SFU — LOCAL DEVELOPMENT ONLY (docker-compose.dev.yml, profile "livekit").
+# Production uses tobe-prod/docker/livekit/livekit.prod.yaml. Key names: livekit/livekit v1.13.10 config-sample.yaml.
+#
+# No keys here: the container gets LIVEKIT_KEYS ("<key>: <secret>") built from LiveKit__ApiKey and
+# LiveKit__ApiSecret in your .env, which git ignores. The advertised IP comes from --node-ip (LIVEKIT_NODE_IP).
+
+# Signaling (WebSocket) + server API.
+port: 7880
+
+rtc:
+  # ICE over TCP when UDP is blocked.
+  tcp_port: 7881
+  # One UDP port for all media instead of a range: Docker Desktop publishes a single port cheaply.
+  udp_port: 7882
+  # A laptop has no public IP to discover; the browser on the same machine reaches 127.0.0.1.
+  use_external_ip: false
+
+room:
+  empty_timeout: 300
+  departure_timeout: 20
+
+# Embedded TURN stays off locally (browser and SFU share the machine).
+turn:
+  enabled: false
+
+logging:
+  level: info
+  pion_level: error

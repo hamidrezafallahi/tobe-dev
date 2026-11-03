@@ -6,12 +6,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Avs, Field, Icon, Logo, Lvl, Pill, avatarColor, cx } from "@components/ui/kit";
 import { unlockClassroomAudio } from "@lib/classroomAudio";
 import { sameUserId } from "@lib/classroomMediaPermission";
+import { fetchMediaProvider, type MediaProvider } from "@lib/media/classroomMedia";
 import { fa, leftFa, timeRangeFa } from "@lib/fa";
 import { useApi } from "@lib/useApi";
 import type { SessionLobby } from "@models/redesign";
 import { useAppSelector } from "@store/index";
 
-export type PreJoinReady = { iceServers: RTCIceServer[]; mediaStream: MediaStream | null; startMuted: boolean; startCamOff: boolean };
+export type PreJoinReady = {
+  iceServers: RTCIceServer[];
+  mediaStream: MediaStream | null;
+  startMuted: boolean;
+  startCamOff: boolean;
+  /** Media transport chosen by the backend (Media__Provider); fixed for this visit to the room. */
+  mediaProvider: MediaProvider;
+};
 
 type IceServerConfig = { urls: string | string[]; username?: string; credential?: string };
 type NetState = "checking" | "direct" | "relay" | "limited" | "offline";
@@ -95,6 +103,7 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const handedOff = useRef(false);
+  const providerRef = useRef<Promise<MediaProvider> | null>(null);
 
   const acquire = useCallback(async (mId?: string, cId?: string) => {
     setError(null);
@@ -117,6 +126,7 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
 
   useEffect(() => {
     void acquire();
+    providerRef.current ??= fetchMediaProvider();
     void (async () => {
       const { servers, ok } = await loadIce();
       iceRef.current = servers;
@@ -198,9 +208,11 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
   async function join(withDevices = true) {
     setJoining(true);
     await unlockClassroomAudio("headset");
+    // Everyone in a class must use the same transport, so wait for the backend's answer before entering.
+    const mediaProvider = await (providerRef.current ??= fetchMediaProvider());
     handedOff.current = withDevices && Boolean(streamRef.current);
     if (!withDevices) streamRef.current?.getTracks().forEach((t) => t.stop());
-    onReady({ iceServers: iceRef.current, mediaStream: withDevices ? streamRef.current : null, startMuted: startMuted || !mic, startCamOff: startCamOff || !cam });
+    onReady({ iceServers: iceRef.current, mediaStream: withDevices ? streamRef.current : null, startMuted: startMuted || !mic, startCamOff: startCamOff || !cam, mediaProvider });
   }
 
   const name = user?.fullName || "شما";

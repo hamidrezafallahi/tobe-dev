@@ -46,7 +46,7 @@ import { captionsSupported, useCaptionBroadcast } from "@hooks/useCaptionBroadca
 import { useClassroomHub, type RoomPeer, type RoomState, type SignalEnvelope } from "@hooks/useClassroomHub";
 import { useClassroomTools, type ReactionKind } from "@hooks/useClassroomTools";
 import { useSpeaking } from "@hooks/useSpeaking";
-import { useWebRtcMesh } from "@hooks/useWebRtcMesh";
+import { useClassroomMedia } from "@hooks/useClassroomMedia";
 import type { AudioOutputMode } from "@lib/audioOutputRoute";
 import { unlockClassroomAudio } from "@lib/classroomAudio";
 import { leaveClassroomAfterKick } from "@lib/classroomKick";
@@ -243,7 +243,7 @@ function AgendaBar({ agenda, canControl, onStep, onEdit }: { agenda: SessionAgen
 export default function ClassroomRoom({ sessionId }: { sessionId: string }) {
   const [ready, setReady] = useState<PreJoinReady | null>(null);
   if (!ready) return <PreJoin sessionId={sessionId} onReady={setReady} />;
-  return <LiveRoom sessionId={sessionId} ready={ready} onRecheck={() => setReady(null)} />;
+  return <LiveRoom key={ready.mediaProvider} sessionId={sessionId} ready={ready} onRecheck={() => setReady(null)} />;
 }
 
 function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: PreJoinReady; onRecheck: () => void }) {
@@ -263,7 +263,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   const stableSendSignal = useCallback(async (target: string, payload: SignalEnvelope["payload"]) => {
     await sendSignalRef.current(target, payload);
   }, []);
-  const webrtc = useWebRtcMesh({ selfConnectionId, sendSignal: stableSendSignal, iceServers: ready.iceServers });
+  const webrtc = useClassroomMedia(ready.mediaProvider, { sessionId, selfConnectionId, sendSignal: stableSendSignal, iceServers: ready.iceServers });
   const webrtcRef = useRef(webrtc);
   webrtcRef.current = webrtc;
 
@@ -525,6 +525,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       hasAudio: isTeacher || Boolean(permission.audio[r.userId]),
       hasVideo: isTeacher || Boolean(permission.video[r.userId]),
       linkState: r.linkState,
+      observeVideo: r.observeVideo,
       handRaised: Boolean(hub.handRaisedByUserId[r.userId] || peer?.handRaised),
       requestedAv: Boolean(permission.requested[r.userId]),
     };

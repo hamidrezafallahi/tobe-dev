@@ -6,6 +6,7 @@ import * as site from "@lib/i18n/dict/site";
 import * as pages from "@lib/i18n/dict/pages";
 import * as dash from "@lib/i18n/dict/dash";
 import * as dash2 from "@lib/i18n/dict/dash2";
+import * as media from "@lib/i18n/dict/media";
 import type { Locale } from "@lib/i18n/locale";
 import type { Leaves, Shape } from "@lib/i18n/shape";
 
@@ -23,6 +24,7 @@ const faMessages = {
   ...pages.fa,
   ...dash.fa,
   ...dash2.fa,
+  ...media.fa,
 };
 
 const enMessages = {
@@ -33,6 +35,7 @@ const enMessages = {
   ...pages.en,
   ...dash.en,
   ...dash2.en,
+  ...media.en,
 };
 
 export type MessageKey = Leaves<typeof faMessages>;
