@@ -13,8 +13,17 @@ import { useAppSelector } from "@store/index";
 
 const OPEN_INVOICE = new Set(["Issued", "PartiallyPaid", "Overdue"]);
 
+/** Over: its time has passed, or the teacher already ended it (the session id stays on the occurrence). */
+function isOver(o: OccurrenceItem) {
+  return !o.isLive && (Boolean(o.liveSessionId) || new Date(o.endsAtUtc).getTime() < Date.now());
+}
+
+function isToday(iso: string) {
+  return new Date(iso).toDateString() === new Date().toDateString();
+}
+
 export default function StudentHome() {
-  const { t, num, pct, ago, fmtDayDate, timeLeft, relDay, fmtTime, fmtTimeRange } = useI18n();
+  const { t, num, pct, ago, fmtDayDate, fmtIntl, timeLeft, relDay, fmtTime, fmtTimeRange } = useI18n();
   const user = useAppSelector((s) => s.auth.user);
   const { fromUtc, toUtc } = useMemo(() => windowUtc(0, 8), []);
   const classes = useApi<MyClass[]>("Classes/mine", { id: "mine" });
@@ -46,9 +55,12 @@ export default function StudentHome() {
   const unpaid = (invoices.data ?? []).filter((i) => OPEN_INVOICE.has(String(i.status))).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
   const prog = progress.data ?? [];
   const main = prog.find((p) => p.classId === nextClass?.id) ?? prog[0];
-  const dueToday = openHw.filter((h) => new Date(h.dueAtUtc).toDateString() === new Date().toDateString()).length;
+  const dueToday = openHw.filter((h) => isToday(h.dueAtUtc)).length;
 
-  const todayCount = upcoming.filter((o) => new Date(o.startsAtUtc).toDateString() === new Date().toDateString()).length;
+  // Every class of the day, held ones included; the hero card shows `next`, the rest are listed under it.
+  const today = (occ.data ?? []).filter((o) => o.status !== "Cancelled" && isToday(o.startsAtUtc)).sort((a, b) => a.startsAtUtc.localeCompare(b.startsAtUtc));
+  const others = today.filter((o) => o.id !== next?.id);
+  const todayCount = today.length;
   const line =
     todayCount && dueToday
       ? t("studentHome.todayClassesHw", { count: todayCount, hw: dueToday })
@@ -79,80 +91,120 @@ export default function StudentHome() {
       <Greet name={user?.fullName} line={line} />
 
       <div className="split t-stack" style={{ ["--aside" as string]: "360px" }}>
-        {next || liveClass ? (
-          <section className="card navy col gap-l" style={{ padding: 26 }}>
-            <div className="row between wrap-r gap-s">
-              <div className="row gap-s">
-                {live ? (
-                  <Pill tone="live" dot>
-                    {t("studentHome.started")}
-                  </Pill>
+        <div className="col gap-m">
+          {next || liveClass ? (
+            <section className="card navy col gap-l" style={{ padding: 26 }}>
+              <div className="row between wrap-r gap-s">
+                <div className="row gap-s">
+                  {live ? (
+                    <Pill tone="live" dot>
+                      {t("studentHome.started")}
+                    </Pill>
+                  ) : (
+                    <Pill tone="teal">{next ? `${relDay(next.startsAtUtc)} · ${timeLeft(next.startsAtUtc)}` : t("studentHome.nextClass")}</Pill>
+                  )}
+                  <Lvl level={nextClass?.level} />
+                </div>
+                {next ? (
+                  <span className="sm" style={{ color: "#9DB0C2" }}>
+                    {relDay(next.startsAtUtc)} · {fmtTimeRange(next.startsAtUtc, next.endsAtUtc)}
+                  </span>
+                ) : null}
+              </div>
+              <div className="col gap-xs">
+                <h2 className="h1">
+                  {nextClass?.title ?? next?.classTitle ?? t("studentHome.classFallback")}
+                  {next?.sequenceNo ? t("studentHome.session", { count: next.sequenceNo }) : ""}
+                </h2>
+                <span>
+                  {nextClass?.teacherName ?? lobby.data?.teacherName ?? ""}
+                  {lobby.data?.agenda.topic ? (
+                    <>
+                      {" "}
+                      · {t("studentHome.todayTopic")} <span className="lat">{lobby.data.agenda.topic}</span>
+                    </>
+                  ) : null}
+                </span>
+              </div>
+              {lobby.data ? (
+                <div className="row wrap-r gap-l">
+                  {lobby.data.inside.length ? (
+                    <span className="row gap-s">
+                      <Avs names={lobby.data.inside.map((p) => p.fullName)} />
+                      <span className="sm">{t("studentHome.inside", { count: lobby.data.inside.length })}</span>
+                    </span>
+                  ) : null}
+                  {lobby.data.agenda.steps.length ? (
+                    <span className="row gap-s sm" style={{ color: "#9DB0C2" }}>
+                      <Icon name="clock" size="s" />
+                      {lobby.data.agenda.steps.map((s) => s.title).join(" · ")}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="row wrap-r gap-s m-col">
+                {live && sessionId ? (
+                  <Link className="btn pri lg" href={`/classroom/${sessionId}`}>
+                    <Icon name="video" />
+                    {t("studentHome.join")}
+                  </Link>
                 ) : (
-                  <Pill tone="teal">{next ? `${relDay(next.startsAtUtc)} · ${timeLeft(next.startsAtUtc)}` : t("studentHome.nextClass")}</Pill>
+                  <span className="btn onnavy lg" aria-disabled="true" style={{ cursor: "default" }}>
+                    <Icon name="clock" />
+                    {t("studentHome.joinLater")}
+                  </span>
                 )}
-                <Lvl level={nextClass?.level} />
-              </div>
-              {next ? (
-                <span className="sm" style={{ color: "#9DB0C2" }}>
-                  {relDay(next.startsAtUtc)} · {fmtTimeRange(next.startsAtUtc, next.endsAtUtc)}
-                </span>
-              ) : null}
-            </div>
-            <div className="col gap-xs">
-              <h2 className="h1">
-                {nextClass?.title ?? next?.classTitle ?? t("studentHome.classFallback")}
-                {next?.sequenceNo ? t("studentHome.session", { count: next.sequenceNo }) : ""}
-              </h2>
-              <span>
-                {nextClass?.teacherName ?? lobby.data?.teacherName ?? ""}
-                {lobby.data?.agenda.topic ? (
-                  <>
-                    {" "}
-                    · {t("studentHome.todayTopic")} <span className="lat">{lobby.data.agenda.topic}</span>
-                  </>
-                ) : null}
-              </span>
-            </div>
-            {lobby.data ? (
-              <div className="row wrap-r gap-l">
-                {lobby.data.inside.length ? (
-                  <span className="row gap-s">
-                    <Avs names={lobby.data.inside.map((p) => p.fullName)} />
-                    <span className="sm">{t("studentHome.inside", { count: lobby.data.inside.length })}</span>
-                  </span>
-                ) : null}
-                {lobby.data.agenda.steps.length ? (
-                  <span className="row gap-s sm" style={{ color: "#9DB0C2" }}>
-                    <Icon name="clock" size="s" />
-                    {lobby.data.agenda.steps.map((s) => s.title).join(" · ")}
-                  </span>
+                {nextClass ? (
+                  <Link className="btn onnavy lg" href={`/dashboard/classes/${nextClass.id}/learn`}>
+                    {t("studentHome.materials")}
+                  </Link>
                 ) : null}
               </div>
-            ) : null}
-            <div className="row wrap-r gap-s m-col">
-              {live && sessionId ? (
-                <Link className="btn pri lg" href={`/classroom/${sessionId}`}>
-                  <Icon name="video" />
-                  {t("studentHome.join")}
-                </Link>
-              ) : (
-                <span className="btn onnavy lg" aria-disabled="true" style={{ cursor: "default" }}>
-                  <Icon name="clock" />
-                  {t("studentHome.joinLater")}
-                </span>
-              )}
-              {nextClass ? (
-                <Link className="btn onnavy lg" href={`/dashboard/classes/${nextClass.id}/learn`}>
-                  {t("studentHome.materials")}
-                </Link>
-              ) : null}
-            </div>
-          </section>
-        ) : (
-          <section className="card col gap-m">
-            <Empty icon="cal" title={t("studentHome.noClassT")} text={t("studentHome.noClassS")} action={<Link className="btn sec" href="/courses">{t("studentHome.seeCourses")}</Link>} />
-          </section>
-        )}
+            </section>
+          ) : (
+            <section className="card col gap-m">
+              <Empty icon="cal" title={t("studentHome.noClassT")} text={t("studentHome.noClassS")} action={<Link className="btn sec" href="/courses">{t("studentHome.seeCourses")}</Link>} />
+            </section>
+          )}
+
+          {others.length ? (
+            <section className="card col gap-m">
+              <div className="row between">
+                <b className="h3">{next && isToday(next.startsAtUtc) ? t("studentHome.todayMore") : t("studentHome.todayList")}</b>
+                <span className="xs mut">{fmtIntl(new Date(), { weekday: "long", day: "numeric", month: "long" })}</span>
+              </div>
+              {others.map((o) => {
+                const over = isOver(o);
+                const c = myClasses.find((x) => x.id === o.classId);
+                return (
+                  <div key={o.id} className="row gap-m wrap-r" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
+                    <span className="col" style={{ minWidth: 52, gap: 0 }}>
+                      <b className="num">{fmtTime(o.startsAtUtc)}</b>
+                      <span className="xs mut">{o.isLive ? t("studentHome.live") : over ? t("studentHome.held") : t("studentHome.ahead")}</span>
+                    </span>
+                    <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                      <b className="sm">
+                        {c?.title ?? o.classTitle ?? t("studentHome.classFallback")}
+                        {o.sequenceNo ? t("studentHome.session", { count: o.sequenceNo }) : ""}
+                      </b>
+                      <span className="xs mut">{[c?.teacherName, fmtTimeRange(o.startsAtUtc, o.endsAtUtc)].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    {o.isLive && o.liveSessionId ? (
+                      <Link className="btn pri sm" href={`/classroom/${o.liveSessionId}`}>
+                        <Icon name="video" size="s" />
+                        {t("studentHome.join")}
+                      </Link>
+                    ) : !over ? (
+                      <Link className="btn sec sm" href={`/dashboard/classes/${o.classId}/learn`}>
+                        {t("studentHome.materials")}
+                      </Link>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </section>
+          ) : null}
+        </div>
 
         <section className="card col gap-m">
           <div className="row between">
