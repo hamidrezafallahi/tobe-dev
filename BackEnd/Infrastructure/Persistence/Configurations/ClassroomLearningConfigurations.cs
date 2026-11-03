@@ -17,6 +17,22 @@ public class LiveSessionAgendaItemConfiguration : IEntityTypeConfiguration<LiveS
     }
 }
 
+public class SessionRecordingConfiguration : IEntityTypeConfiguration<SessionRecording>
+{
+    public void Configure(EntityTypeBuilder<SessionRecording> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("SessionRecordings");
+        builder.Property(x => x.MimeType).HasMaxLength(SessionRecording.MimeTypeMaxLength).IsRequired();
+        builder.Property(x => x.FilePath).HasMaxLength(SessionRecording.FilePathMaxLength).IsRequired();
+        builder.Property(x => x.FailureReason).HasMaxLength(SessionRecording.FailureReasonMaxLength);
+        builder.HasOne(x => x.LiveSession).WithMany().HasForeignKey(x => x.LiveSessionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.LiveSessionId, x.Status });
+        builder.HasIndex(x => x.StartedAt);
+    }
+}
+
 public class SessionVocabularyItemConfiguration : IEntityTypeConfiguration<SessionVocabularyItem>
 {
     public void Configure(EntityTypeBuilder<SessionVocabularyItem> builder)

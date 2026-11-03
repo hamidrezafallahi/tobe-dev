@@ -102,8 +102,8 @@ public class GetLibraryItemForDownloadQueryHandler(IUnitOfWork db)
         var publicItem = await db.LibraryItems
             .FirstOrDefaultAsync(i => i.Id == request.Id && i.IsPublic, cancellationToken);
         if (publicItem is not null)
-            return ServiceResult<LibraryItemDownloadDto>.Ok(
-                new LibraryItemDownloadDto(publicItem.FilePath, publicItem.MimeType));
+            return ServiceResult<LibraryItemDownloadDto>.Ok(new LibraryItemDownloadDto(
+                publicItem.FilePath, publicItem.MimeType, publicItem.PlaybackPath, publicItem.PlaybackMimeType));
 
         // 401 (not 400) so the BFF refreshes an expired session and retries; audio/video elements
         // load the file directly and cannot refresh it themselves.
@@ -145,8 +145,8 @@ public class GetLibraryItemForDownloadQueryHandler(IUnitOfWork db)
             .FirstOrDefaultAsync(i => i.Id == request.Id, cancellationToken);
         return item is null
             ? ServiceResult<LibraryItemDownloadDto>.NotFound("Library item not found.")
-            : ServiceResult<LibraryItemDownloadDto>.Ok(
-                new LibraryItemDownloadDto(item.FilePath, item.MimeType));
+            : ServiceResult<LibraryItemDownloadDto>.Ok(new LibraryItemDownloadDto(
+                item.FilePath, item.MimeType, item.PlaybackPath, item.PlaybackMimeType));
     }
 }
 

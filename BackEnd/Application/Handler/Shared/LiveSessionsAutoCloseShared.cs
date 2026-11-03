@@ -1,3 +1,4 @@
+using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Domain.Interfaces;
 using LanguageInstitute.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,8 @@ public static class LiveSessionAutoClose
     public static async Task<List<ClosedSession>> ApplyAsync(
         IUnitOfWork db,
         DateTime nowUtc,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IRecordingFileStore? recordings = null)
     {
         var open = await db.LiveSessions
             .Include(s => s.Participants)
@@ -48,6 +50,8 @@ public static class LiveSessionAutoClose
             if (!stale)
                 continue;
 
+            if (recordings is not null)
+                await SessionRecordings.FinishOpenAsync(db, recordings, session, "Recorded until the class was closed.", null, cancellationToken);
             session.Close();
             foreach (var p in session.Participants.Where(p => p.IsPresent))
                 p.Leave();

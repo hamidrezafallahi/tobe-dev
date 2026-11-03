@@ -32,6 +32,8 @@ export type Breakout = {
   words: string[];
   helpGroups: number[];
   teacherFocusGroup?: number | null;
+  /** Teacher is talking to every group at once (from the overview). */
+  teacherBroadcast?: boolean;
   lastMessage?: { text: string; at: string; fromUserId: number } | null;
   groups: Array<{ group: number; userIds: number[] }>;
 };
@@ -214,6 +216,7 @@ export function useClassroomTools({
     callTeacher: () => invoke("CallTeacher"),
     clearBreakoutHelp: (group: number) => invoke("ClearBreakoutHelp", group),
     setTeacherBreakoutFocus: (group: number | null) => invoke("SetTeacherBreakoutFocus", group),
+    setTeacherBreakoutBroadcast: (on: boolean) => invoke("SetTeacherBreakoutBroadcast", on),
     startPoll: (question: string, options: string[], anonymous: boolean) => invoke("StartPoll", question, options, anonymous),
     votePoll: (option: number) => invoke("VotePoll", option),
     endPoll: (reveal: boolean) => invoke("EndPoll", reveal),

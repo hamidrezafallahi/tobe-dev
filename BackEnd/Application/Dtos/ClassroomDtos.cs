@@ -290,4 +290,42 @@ public record SessionFileDto(
     string MimeType,
     int UploadedByUserId,
     string UploadedByName,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    /// <summary>Audio/video: Unchecked/Converting while a copy for every device is being made, then Ready (or Failed).</summary>
+    string PlaybackStatus = "Ready");
+
+// ─── Class recordings ───────────────────────────────────────────────────────
+
+public record SessionRecordingDto(
+    int Id,
+    int SessionId,
+    DateTime StartedAt,
+    DateTime? EndedAt,
+    string Status,
+    string MimeType,
+    long SizeBytes,
+    int DurationSeconds,
+    string? FailureReason);
+
+/// <summary>Start / finish result: the recording and its session (whose RecordingStatus drives the room's "recording" chip).</summary>
+public record SessionRecordingChangeDto(SessionRecordingDto Recording, LiveSessionDto Session);
+
+public record SessionRecordingChunkDto(int Id, long SizeBytes);
+
+public record SessionRecordingListItemDto(
+    int Id,
+    int SessionId,
+    int ClassId,
+    string ClassTitle,
+    string ClassLevel,
+    string TeacherName,
+    DateTime SessionStartedAt,
+    DateTime StartedAt,
+    DateTime? EndedAt,
+    string Status,
+    string MimeType,
+    long SizeBytes,
+    int DurationSeconds,
+    string? FailureReason);
+
+public record SessionRecordingFileDto(string RelativePath, string MimeType, string DownloadName);

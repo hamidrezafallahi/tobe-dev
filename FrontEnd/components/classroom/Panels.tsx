@@ -9,7 +9,7 @@ import type { Reaction } from "@hooks/useClassroomTools";
 import { fa, pct, timeFa } from "@lib/fa";
 import type { MediaAvRequest } from "@lib/classroomMediaPermission";
 import { renderLesson } from "@lib/grammarMd";
-import { libraryDownloadUrl, mapLibraryItem, type LibraryItem } from "@models/index";
+import { isPreparingPlayback, libraryDownloadUrl, mapLibraryItem, type LibraryItem } from "@models/index";
 import type { SessionGrammar, SessionVocabulary } from "@models/redesign";
 
 export type PanelKind = "chat" | "people" | "words" | "grammar" | "files";
@@ -751,6 +751,8 @@ export function FilesTab({
         {items.length === 0 ? <p className="sm mut">هنوز فایلی برای این کلاس نیست. هر کس می‌تواند فایل بفرستد.</p> : null}
         {items.map((item) => {
           const active = activeId === item.id;
+          // Until the server has a copy that plays on every device, the teacher cannot put it on everyone's screen.
+          const preparing = isPreparingPlayback(item);
           return (
             <div key={item.id} className="card s col gap-s" style={active ? { borderColor: "var(--teal)" } : undefined}>
               <div className="row gap-m">
@@ -765,6 +767,12 @@ export function FilesTab({
                     {kind(item.mediaType)}
                     {item.uploadedByName ? ` · ${item.uploadedByName}` : ""}
                   </span>
+                  {preparing ? (
+                    <span className="xs row gap-xs" role="status" style={{ color: "var(--warn)" }}>
+                      <span className="lv" />
+                      آماده‌سازی برای پخش روی همهٔ دستگاه‌ها…
+                    </span>
+                  ) : null}
                 </span>
                 {canModerate ? (
                   <button type="button" className="btn ghost xs ic" onClick={() => onDelete(item)} aria-label={`حذف ${item.title}`}>
@@ -793,11 +801,11 @@ export function FilesTab({
                       </button>
                       {canModerate ? (
                         <>
-                          <button type="button" className="btn pri xs" onClick={() => onPlayForAll(item)}>
+                          <button type="button" className="btn pri xs" disabled={preparing} title={preparing ? "چند لحظه صبر کنید تا فایل برای همهٔ دستگاه‌ها آماده شود" : undefined} onClick={() => onPlayForAll(item)}>
                             <Icon name="play" size="s" />
                             پخش برای همه
                           </button>
-                          <button type="button" className="btn soft xs" onClick={() => onGiveToAll(item)}>
+                          <button type="button" className="btn soft xs" disabled={preparing} onClick={() => onGiveToAll(item)}>
                             <Icon name="users" size="s" />
                             در اختیار همه
                           </button>

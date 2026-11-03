@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<IPlacementRequestRepository, PlacementRequestRepository>();
         services.AddScoped<ILiveSessionAgendaItemRepository, LiveSessionAgendaItemRepository>();
+        services.AddScoped<ISessionRecordingRepository, SessionRecordingRepository>();
         services.AddScoped<ISessionVocabularyItemRepository, SessionVocabularyItemRepository>();
         services.AddScoped<IStudentWordRepository, StudentWordRepository>();
         services.AddScoped<ISessionGrammarItemRepository, SessionGrammarItemRepository>();
@@ -96,6 +97,8 @@ public static class DependencyInjection
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<IPasswordHasherService, PasswordHasherService>();
         services.AddScoped<ISubmissionFileStore, LocalSubmissionFileStore>();
+        services.AddSingleton<IRecordingFileStore, LocalRecordingFileStore>();
+        services.AddSingleton<IMediaConverter, FfmpegMediaConverter>();
         services.AddScoped<ISiteMediaStore, LocalSiteMediaStore>();
         // Singleton: backup, restore and the schedule share one lock, and the scheduler runs outside any request scope.
         services.AddSingleton<IBackupService, PostgresBackupService>();

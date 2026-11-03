@@ -7,7 +7,7 @@ import AudioCard from "@components/site/AudioCard";
 import { Empty, ErrorNote, Icon, LoadingCards, Lvl, Pill, SearchBox, Tabs } from "@components/ui/kit";
 import { dateFa, sizeFa } from "@lib/fa";
 import { useApi } from "@lib/useApi";
-import { libraryDownloadUrl } from "@models/index";
+import { libraryDownloadUrl, libraryPlayUrl } from "@models/index";
 import { MEDIA_LABEL, mediaKind, type LibraryCatalogItem } from "@models/redesign";
 
 type Kind = "all" | ReturnType<typeof mediaKind>;
@@ -59,6 +59,8 @@ export default function LibraryClient() {
             {list.map((i) => {
               const k = mediaKind(i.mediaType);
               const url = libraryDownloadUrl(i.id);
+              // Audio and video play from the copy the server makes for every device.
+              const playUrl = libraryPlayUrl(i.id);
               const meta = [MEDIA_LABEL[k], sizeFa(i.sizeBytes)].filter(Boolean).join(" · ");
               return (
                 <div key={i.id} className="card col gap-m">
@@ -75,7 +77,7 @@ export default function LibraryClient() {
                     <Lvl level={i.level} />
                   </div>
                   {i.description ? <p className="sm mut brk">{i.description}</p> : null}
-                  {k === "audio" && i.canOpen && playing === i.id ? <AudioCard src={url} autoPlay /> : null}
+                  {k === "audio" && i.canOpen && playing === i.id ? <AudioCard src={playUrl} autoPlay /> : null}
                   <div className="row between">
                     {i.canOpen ? (
                       <span className="xs mut">{i.isPublic ? "عمومی" : `کلاس: ${i.classTitles.join("، ") || "—"}`} · {dateFa(i.createdAt, false)}</span>
@@ -94,7 +96,7 @@ export default function LibraryClient() {
                         {playing === i.id ? "بستن" : "پخش"}
                       </button>
                     ) : (
-                      <a className="btn ghost sm" href={url} target="_blank" rel="noopener noreferrer">
+                      <a className="btn ghost sm" href={k === "video" ? playUrl : url} target="_blank" rel="noopener noreferrer">
                         <Icon name={k === "video" ? "play" : "download"} size="s" />
                         {k === "video" ? "پخش" : "دانلود"}
                       </a>

@@ -57,6 +57,7 @@ public interface IOnlinePaymentIntentRepository : IRepository<OnlinePaymentInten
 public interface IAuditLogRepository : IRepository<AuditLog> { }
 public interface ICertificateRepository : IRepository<Certificate> { }
 public interface ILiveSessionAgendaItemRepository : IRepository<LiveSessionAgendaItem> { }
+public interface ISessionRecordingRepository : IRepository<SessionRecording> { }
 public interface ISessionVocabularyItemRepository : IRepository<SessionVocabularyItem> { }
 public interface IStudentWordRepository : IRepository<StudentWord> { }
 public interface ISessionGrammarItemRepository : IRepository<SessionGrammarItem> { }

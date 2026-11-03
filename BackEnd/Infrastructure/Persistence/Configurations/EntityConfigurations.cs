@@ -196,6 +196,10 @@ public class LibraryItemConfiguration : IEntityTypeConfiguration<LibraryItem>
         builder.Property(x => x.FilePath).HasMaxLength(500).IsRequired();
         builder.Property(x => x.MimeType).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Level).HasMaxLength(20);
+        builder.Property(x => x.PlaybackPath).HasMaxLength(LibraryItem.PlaybackPathMaxLength);
+        builder.Property(x => x.PlaybackMimeType).HasMaxLength(100);
+        // The background converter looks for audio/video still to check.
+        builder.HasIndex(x => new { x.PlaybackStatus, x.MediaType });
         builder.HasOne(x => x.UploadedBy).WithMany().HasForeignKey(x => x.UploadedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
     }

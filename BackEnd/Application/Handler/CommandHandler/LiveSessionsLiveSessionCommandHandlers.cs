@@ -98,7 +98,7 @@ public class OpenLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Ope
     }
 }
 
-public class CloseLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<CloseLiveSessionCommand, ServiceResult<LiveSessionDto>>
+public class CloseLiveSessionCommandHandler(IUnitOfWork db, IRecordingFileStore recordings) : IRequestHandler<CloseLiveSessionCommand, ServiceResult<LiveSessionDto>>
 {
     public async Task<ServiceResult<LiveSessionDto>> Handle(CloseLiveSessionCommand request, CancellationToken cancellationToken)
     {
@@ -122,6 +122,9 @@ public class CloseLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Cl
 
         try
         {
+            // A recording still running keeps what was uploaded up to the end of the class.
+            if (session.Status == LiveSessionStatus.Open)
+                await SessionRecordings.FinishOpenAsync(db, recordings, session, "Recorded until the class was closed.", request.TeacherUserId, cancellationToken);
             session.Close(request.TeacherUserId);
         }
         catch (LanguageInstitute.Domain.Common.DomainException ex)
@@ -197,10 +200,8 @@ public class JoinLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Joi
             {
                 return ServiceResult<LiveSessionParticipantDto>.Forbidden(ex.Message);
             }
-            // Students must request AV again after leave/rejoin. Mute-all keeps
-            // HasVideo; without this reset the camera dock unlocks on RoomState.
-            if (!isSessionTeacher)
-                previous.SetMediaPermission(false, false, request.UserId);
+            // HasAudio/HasVideo stay as they were: a mic or camera the teacher turned off stays off
+            // after leave/rejoin (the student asks again); one never turned off stays allowed.
             await db.SaveChangesAsync(cancellationToken);
             return ServiceResult<LiveSessionParticipantDto>.Ok(MapParticipant(previous, user.FullName));
         }

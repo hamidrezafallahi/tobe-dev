@@ -8,7 +8,7 @@ import type { AudioOutputMode } from "@lib/audioOutputRoute";
 import { applyMediaSink, playMediaElement } from "@lib/classroomAudio";
 import { fa } from "@lib/fa";
 import { endSession, hasSessionFlag, isTokenRejected, refreshSession } from "@lib/session";
-import type { LibraryItem } from "@models/index";
+import { isPreparingPlayback, type LibraryItem } from "@models/index";
 
 type LoadFailure = { kind: "format" | "auth" | "forbidden" | "missing" | "other"; status: number };
 
@@ -55,11 +55,22 @@ function useMediaSource(url: string) {
   return { src, failure: current.failure, onError: () => void onError(), retry };
 }
 
-/** Shown instead of a player when the file could not be loaded or this browser cannot decode it. */
+/**
+ * Shown instead of a player when the file could not be loaded or this browser cannot decode it. A file the
+ * server is still converting for every device gets a "being prepared" note: the player reloads on its own
+ * when the copy is ready (LibraryPlaybackReady changes the source).
+ */
 function LoadProblem({ item, failure, onRetry }: { item: LibraryItem; failure: LoadFailure; onRetry: () => void }) {
+  if (failure.kind === "format" && isPreparingPlayback(item))
+    return (
+      <div className="col gap-s" role="status" style={{ alignItems: "center", textAlign: "center", maxWidth: 420 }}>
+        <span className="lv" />
+        <span className="sm">این فایل در حال آماده‌سازی برای پخش روی همهٔ دستگاه‌هاست؛ به‌محض آماده شدن، خودکار پخش می‌شود.</span>
+      </div>
+    );
   const text =
     failure.kind === "format"
-      ? "این قالب در مرورگر شما پخش نمی‌شود."
+      ? "این فایل روی این دستگاه پخش نشد."
       : failure.kind === "auth"
         ? "نشست شما تمام شده است؛ صفحه را تازه کنید یا دوباره وارد شوید."
         : failure.kind === "forbidden"
@@ -97,7 +108,7 @@ export default function SyncedMedia({
   synchronized,
   playback,
   audioSinkId,
-  audioOutputMode = "headset",
+  audioOutputMode = "auto",
   onPlaybackChange,
   onClose,
   closeLabel,
@@ -114,7 +125,7 @@ export default function SyncedMedia({
 }) {
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const applyingRemote = useRef(false);
-  const source = useMediaSource(item.fileUrl);
+  const source = useMediaSource(item.playUrl ?? item.fileUrl);
 
   useEffect(() => {
     if (!mediaRef.current || audioSinkId == null) return;
@@ -213,7 +224,7 @@ export function PersonalPlayer({
   onClose: () => void;
 }) {
   const mediaRef = useRef<HTMLMediaElement | null>(null);
-  const source = useMediaSource(item.fileUrl);
+  const source = useMediaSource(item.playUrl ?? item.fileUrl);
 
   useEffect(() => {
     if (!mediaRef.current || audioSinkId == null) return;

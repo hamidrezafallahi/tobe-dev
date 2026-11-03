@@ -33,9 +33,12 @@ services:
       - .env
     environment:
       Backup__Directory: /src/Api/backups
+      Recordings__Directory: /src/Api/recordings
     volumes:
       - uploads:/src/Api/wwwroot/uploads
       - backups:/src/Api/backups
+      # Class recordings: not under uploads (nginx serves that publicly)
+      - recordings:/src/Api/recordings
     depends_on:
       postgres:
         condition: service_healthy
@@ -140,4 +143,5 @@ volumes:
   postgres_data:
   uploads:
   backups:
+  recordings:
   pgadmin_data:

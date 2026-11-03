@@ -39,7 +39,8 @@ public class AddSessionFileCommandHandler(IUnitOfWork db)
         await db.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<SessionFileDto>.Ok(new SessionFileDto(
-            item.Id, item.Title, item.MediaType.ToString(), item.MimeType, item.UploadedByUserId, access.User.FullName, item.CreatedAt));
+            item.Id, item.Title, item.MediaType.ToString(), item.MimeType, item.UploadedByUserId, access.User.FullName, item.CreatedAt,
+            item.PlaybackStatus.ToString()));
     }
 }
 

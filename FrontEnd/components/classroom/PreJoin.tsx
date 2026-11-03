@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { AgendaEditor } from "@components/classroom/Tools";
 import { Avs, Field, Icon, Logo, Lvl, Pill, avatarColor, cx } from "@components/ui/kit";
 import { unlockClassroomAudio } from "@lib/classroomAudio";
 import { sameUserId } from "@lib/classroomMediaPermission";
 import { fa, leftFa, timeRangeFa } from "@lib/fa";
-import { useApi } from "@lib/useApi";
-import type { SessionLobby } from "@models/redesign";
+import { useAction, useApi } from "@lib/useApi";
+import type { SessionAgenda, SessionLobby } from "@models/redesign";
 import { useAppSelector } from "@store/index";
 
 export type PreJoinReady = { iceServers: RTCIceServer[]; mediaStream: MediaStream | null; startMuted: boolean; startCamOff: boolean };
@@ -72,9 +73,13 @@ function errorText(err: unknown): string {
 
 export default function PreJoin({ sessionId, onReady }: { sessionId: string; onReady: (r: PreJoinReady) => void }) {
   const { user, role } = useAppSelector((s) => s.auth);
-  const { data: lobby, error: lobbyError } = useApi<SessionLobby>(`LiveSessions/${sessionId}/lobby`, { id: `lobby-${sessionId}` });
-  // The teacher enters with mic and camera off unless they untick it; students keep the old defaults.
+  const { data: lobby, error: lobbyError, refetch: refetchLobby } = useApi<SessionLobby>(`LiveSessions/${sessionId}/lobby`, { id: `lobby-${sessionId}` });
   const isTeacher = role === "Teacher" || (lobby != null && sameUserId(user?.id, lobby.teacherUserId));
+  // The teacher (or management) can plan the lesson before going in; the room shows the plan in its top bar.
+  const canEditAgenda = isTeacher || role === "Director" || role === "Developer";
+  const { run } = useAction();
+  const [agendaOpen, setAgendaOpen] = useState(false);
+  const [agendaSaving, setAgendaSaving] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [mic, setMic] = useState(true);
   const [cam, setCam] = useState(true);
@@ -88,8 +93,9 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
   const [serverOk, setServerOk] = useState<boolean | null>(null);
   const [startMutedChoice, setStartMuted] = useState<boolean | null>(null);
   const [startCamOffChoice, setStartCamOff] = useState<boolean | null>(null);
-  const startMuted = startMutedChoice ?? isTeacher;
-  const startCamOff = startCamOffChoice ?? isTeacher;
+  // Everyone enters with mic and camera off unless they untick it (so the ticks match what happens in the room).
+  const startMuted = startMutedChoice ?? true;
+  const startCamOff = startCamOffChoice ?? true;
   const [joining, setJoining] = useState(false);
   const iceRef = useRef<RTCIceServer[]>(mapIce());
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -195,9 +201,19 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
     window.setTimeout(() => void ctx.close(), 1200);
   }
 
+  async function saveAgenda(topic: string, steps: Array<{ title: string; minutes: number }>) {
+    setAgendaSaving(true);
+    const r = await run<SessionAgenda>(`LiveSessions/${sessionId}/agenda`, "PUT", { topic, steps }, "برنامهٔ جلسه ذخیره شد");
+    setAgendaSaving(false);
+    if (r.ok) {
+      setAgendaOpen(false);
+      void refetchLobby();
+    }
+  }
+
   async function join(withDevices = true) {
     setJoining(true);
-    await unlockClassroomAudio("headset");
+    await unlockClassroomAudio("auto");
     handedOff.current = withDevices && Boolean(streamRef.current);
     if (!withDevices) streamRef.current?.getTracks().forEach((t) => t.stop());
     onReady({ iceServers: iceRef.current, mediaStream: withDevices ? streamRef.current : null, startMuted: startMuted || !mic, startCamOff: startCamOff || !cam });
@@ -386,9 +402,18 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
                   </Pill>
                 </div>
               ) : null}
+              {lobby && canEditAgenda && !closed ? (
+                <div className="row between gap-s">
+                  <b className="sm">برنامهٔ امروز</b>
+                  <button type="button" className="btn sec xs" onClick={() => setAgendaOpen(true)}>
+                    <Icon name={lobby.agenda.steps.length ? "edit" : "plus"} size="s" />
+                    {lobby.agenda.steps.length ? "ویرایش برنامه" : "نوشتن برنامهٔ جلسه"}
+                  </button>
+                </div>
+              ) : null}
               {lobby?.agenda.steps.length ? (
                 <div className="col gap-s">
-                  <b className="sm">برنامهٔ امروز</b>
+                  {canEditAgenda && !closed ? null : <b className="sm">برنامهٔ امروز</b>}
                   {lobby.agenda.steps.map((s) => (
                     <div key={s.id} className="row between sm">
                       <span className="row gap-s">
@@ -426,6 +451,9 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
               <div className="dt-only">{joinBtn}</div>
             </div>
           </aside>
+          {canEditAgenda ? (
+            <AgendaEditor open={agendaOpen} agenda={lobby?.agenda ?? null} onClose={() => setAgendaOpen(false)} onSave={(topic, steps) => void saveAgenda(topic, steps)} saving={agendaSaving} />
+          ) : null}
         </div>
       </main>
       <div className="mcta m-only">{joinBtn}</div>

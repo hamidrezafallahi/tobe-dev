@@ -283,7 +283,8 @@ public record LibraryItemDto(
     string UploadedByName,
     DateTime CreatedAt);
 
-public record LibraryItemDownloadDto(string FilePath, string MimeType);
+/// <param name="PlaybackPath">Copy that plays on every device, when one was made (see LibraryItem.PlaybackPath).</param>
+public record LibraryItemDownloadDto(string FilePath, string MimeType, string? PlaybackPath = null, string? PlaybackMimeType = null);
 
 public record GrammarLessonListDto(
     int Id,

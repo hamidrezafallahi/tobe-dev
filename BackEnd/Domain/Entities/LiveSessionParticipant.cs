@@ -46,12 +46,13 @@ public class LiveSessionParticipant : BaseEntity
         if (userId <= 0)
             throw new DomainException("User is required.");
 
+        // Mic and camera are allowed from the start; the student has to ask only after the teacher turns them off.
         var participant = new LiveSessionParticipant
         {
             LiveSessionId = liveSessionId,
             UserId = userId,
-            HasAudio = false,
-            HasVideo = false,
+            HasAudio = true,
+            HasVideo = true,
             IsKicked = false,
             IsHandRaised = false,
             IsAdmitted = admitted,

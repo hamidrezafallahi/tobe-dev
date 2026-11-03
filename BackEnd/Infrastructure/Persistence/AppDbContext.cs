@@ -60,6 +60,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<PlacementRequest> PlacementRequests => Set<PlacementRequest>();
     public DbSet<LiveSessionAgendaItem> LiveSessionAgendaItems => Set<LiveSessionAgendaItem>();
+    public DbSet<SessionRecording> SessionRecordings => Set<SessionRecording>();
     public DbSet<SessionVocabularyItem> SessionVocabularyItems => Set<SessionVocabularyItem>();
     public DbSet<StudentWord> StudentWords => Set<StudentWord>();
     public DbSet<SessionGrammarItem> SessionGrammarItems => Set<SessionGrammarItem>();
@@ -132,6 +133,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<Review>(modelBuilder);
         ApplySoftDeleteFilter<PlacementRequest>(modelBuilder);
         ApplySoftDeleteFilter<LiveSessionAgendaItem>(modelBuilder);
+        ApplySoftDeleteFilter<SessionRecording>(modelBuilder);
         ApplySoftDeleteFilter<SessionVocabularyItem>(modelBuilder);
         ApplySoftDeleteFilter<StudentWord>(modelBuilder);
         ApplySoftDeleteFilter<SessionGrammarItem>(modelBuilder);
