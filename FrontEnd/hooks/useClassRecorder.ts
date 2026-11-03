@@ -20,6 +20,29 @@ const VIDEO_BPS = 4_000_000;
 const AUDIO_BPS = 128_000;
 /** Retries for one part (about two minutes in all) before the recording stops with what was saved. */
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000, 30000, 30000, 30000];
+/** How often the mix picks up media the teacher starts or stops for the class. */
+const MIX_SYNC_MS = 2000;
+
+/** Sound of the media played for the whole class (SyncedMedia marks its element). Chrome/Edge only. */
+const mediaCaptures = new WeakMap<HTMLMediaElement, MediaStream>();
+function classMediaAudioTracks(): MediaStreamTrack[] {
+  const tracks: MediaStreamTrack[] = [];
+  for (const el of document.querySelectorAll<HTMLMediaElement>("[data-classroom-media]")) {
+    const capture = (el as HTMLMediaElement & { captureStream?: () => MediaStream }).captureStream;
+    if (typeof capture !== "function") continue;
+    try {
+      let s = mediaCaptures.get(el);
+      if (!s) {
+        s = capture.call(el);
+        mediaCaptures.set(el, s);
+      }
+      tracks.push(...s.getAudioTracks());
+    } catch {
+      /* not capturable */
+    }
+  }
+  return tracks;
+}
 
 export function classRecordingSupported() {
   return typeof window !== "undefined" && typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
@@ -38,9 +61,11 @@ async function call<T>(path: string, init: RequestInit): Promise<{ ok: boolean; 
 }
 
 /**
- * Records the class as the teacher sees it: the class tab (Chrome/Edge offer "this tab" first) with the room's
- * sound plus the teacher's own mic, mixed in the browser, at 1080p/30 and about 4 Mbps. Parts upload while
- * recording, in order; the server keeps everything that arrived even if the tab is closed.
+ * Records the class as the teacher sees it: the class tab (Chrome/Edge offer "this tab" first) at 1080p/30 and
+ * about 4 Mbps. Sound is mixed in the browser from the teacher's mic, every participant's stream and the class
+ * media. The tab's own sound is not used: participants and class media play through elements routed with
+ * setSinkId, which Chrome's tab capture leaves out. Parts upload while recording, in order; the server keeps
+ * everything that arrived even if the tab is closed.
  */
 export function useClassRecorder({
   sessionId,
@@ -50,7 +75,7 @@ export function useClassRecorder({
   sessionId: string;
   /** The teacher's own mic: never part of the tab's sound. */
   localStream: MediaStream | null;
-  /** Everyone else, mixed in directly when the captured surface brought no sound. */
+  /** Everyone else, always mixed in directly. */
   remoteStreams: MediaStream[];
 }) {
   const [phase, setPhase] = useState<RecorderPhase>("idle");
@@ -64,7 +89,6 @@ export function useClassRecorder({
     ctx: AudioContext;
     dest: MediaStreamAudioDestinationNode;
     sources: Map<string, MediaStreamAudioSourceNode>;
-    tabAudio: boolean;
     startedAt: number;
     queue: Blob[];
     offset: number;
@@ -84,8 +108,8 @@ export function useClassRecorder({
     if (!r) return;
     const wanted = new Map<string, MediaStreamTrack>();
     for (const t of localStream?.getAudioTracks() ?? []) wanted.set(t.id, t);
-    for (const t of r.display.getAudioTracks()) wanted.set(t.id, t);
-    if (!r.tabAudio) for (const s of remoteStreams) for (const t of s.getAudioTracks()) wanted.set(t.id, t);
+    for (const s of remoteStreams) for (const t of s.getAudioTracks()) wanted.set(t.id, t);
+    for (const t of classMediaAudioTracks()) wanted.set(t.id, t);
     for (const [id, node] of r.sources) {
       if (!wanted.has(id) || wanted.get(id)!.readyState === "ended") {
         node.disconnect();
@@ -102,7 +126,11 @@ export function useClassRecorder({
 
   useEffect(() => {
     syncSources();
-  }, [syncSources]);
+    if (phase !== "recording") return;
+    // Class media and replaced tracks change without a new remoteStreams array.
+    const t = window.setInterval(syncSources, MIX_SYNC_MS);
+    return () => window.clearInterval(t);
+  }, [syncSources, phase]);
 
   const pump = useCallback(async () => {
     const r = rec.current;
@@ -161,12 +189,12 @@ export function useClassRecorder({
     try {
       display = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: 30, max: 30 }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: true,
+        // Sound is mixed from the streams themselves (see above), so the tab's sound is not asked for.
+        audio: false,
         // Chrome/Edge: offer this tab first, so the recording is the class exactly as the teacher sees it.
         preferCurrentTab: true,
         selfBrowserSurface: "include",
         surfaceSwitching: "exclude",
-        systemAudio: "exclude",
       } as DisplayMediaStreamOptions);
     } catch {
       setPhaseBoth("idle");
@@ -215,7 +243,6 @@ export function useClassRecorder({
       ctx,
       dest,
       sources: new Map(),
-      tabAudio: display.getAudioTracks().length > 0,
       startedAt: now,
       queue: [],
       offset: 0,

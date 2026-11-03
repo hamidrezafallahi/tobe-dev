@@ -1293,8 +1293,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     more.push({ icon: "bookmark", text: "سنجاق واژه یا گرامر", onClick: () => openPin(pinKind) });
     if (!isPhone) more.push({ icon: "share", text: webrtc.screenSharing ? "توقف اشتراک صفحه" : "اشتراک صفحه", onClick: () => void toggleScreen(), active: webrtc.screenSharing });
     if (tools.spotlightUserId) more.push({ icon: "spotlight", text: "لغو نمایش برای همه", onClick: () => act(tools.setSpotlight(null)), active: true });
-    if (!isPhone || selfRecording)
-      more.push({ icon: "rec", text: recorder.phase === "stopping" ? "در حال ذخیرهٔ ضبط…" : selfRecording ? "توقف ضبط" : "ضبط جلسه", onClick: toggleRecording, active: selfRecording });
+    more.push({ icon: "rec", text: recorder.phase === "stopping" ? "در حال ذخیرهٔ ضبط…" : selfRecording ? "توقف ضبط" : "ضبط جلسه", onClick: toggleRecording, active: selfRecording });
     more.push({ icon: "micOff", text: "بی‌صدا کردن همه", onClick: () => act(hub.muteAll(), "میکروفون همه بسته شد") });
     more.push({ icon: "door", text: rs?.waitingRoomEnabled ? "اتاق انتظار روشن" : "اتاق انتظار", onClick: () => act(hub.setWaitingRoom(!rs?.waitingRoomEnabled)), active: Boolean(rs?.waitingRoomEnabled) });
     more.push({ icon: rs?.lockJoin ? "lock" : "unlock", text: rs?.lockJoin ? "ورود قفل است" : "قفل ورود", onClick: () => act(rs?.lockJoin ? hub.unlockJoin() : hub.setLockJoin(true)), active: Boolean(rs?.lockJoin) });
