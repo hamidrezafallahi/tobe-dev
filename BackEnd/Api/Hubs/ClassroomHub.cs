@@ -150,13 +150,14 @@ public partial class ClassroomHub(
                     connectionId = Context.ConnectionId,
                     role,
                     breakoutGroup,
-                    hasAudio = false,
-                    hasVideo = false
+                    hasAudio = userId == session.TeacherUserId || joinResult.Data.HasAudio,
+                    hasVideo = userId == session.TeacherUserId || joinResult.Data.HasVideo
                 });
         }
 
         await Clients.Caller.SendAsync("RoomState", await BuildRoomStateAsync(
             session, userId, admitted: true));
+        await SendChatHistoryAsync(Context.ConnectionId, sessionId);
         if (Breakouts.TryGetValue(roomCode, out var joinedBo) && joinedBo.Active)
             await Clients.Caller.SendAsync("BreakoutChanged", BuildBreakoutPayload(joinedBo));
 
@@ -381,6 +382,7 @@ public partial class ClassroomHub(
                 .ToList();
             state.HelpGroups.Clear();
             state.TeacherFocusGroup = null;
+            state.TeacherBroadcast = false;
             state.LastMessage = null;
             state.Active = true;
         }
@@ -419,6 +421,7 @@ public partial class ClassroomHub(
             state.HelpGroups.Clear();
             state.EndsAtUtc = null;
             state.TeacherFocusGroup = null;
+            state.TeacherBroadcast = false;
             state.LastMessage = null;
         }
 
@@ -473,15 +476,7 @@ public partial class ClassroomHub(
         var item = await db.LibraryItems.FirstOrDefaultAsync(i => i.Id == libraryItemId)
             ?? throw new HubException("Library item not found.");
 
-        var payload = new
-        {
-            item.Id,
-            item.Title,
-            item.FilePath,
-            item.MimeType,
-            MediaType = item.MediaType.ToString(),
-            sharedByUserId = conn.UserId
-        };
+        var payload = SharedMediaPayload.From(item, conn.UserId);
 
         ClassroomMediaShares.TryRemove(conn.RoomCode, out _);
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaStopped");
@@ -548,15 +543,7 @@ public partial class ClassroomHub(
         await EnsureTeacherAsync(conn.SessionId, conn.UserId);
         var item = await db.LibraryItems.FirstOrDefaultAsync(i => i.Id == libraryItemId)
             ?? throw new HubException("Library item not found.");
-        var payload = new
-        {
-            item.Id,
-            item.Title,
-            item.FilePath,
-            item.MimeType,
-            MediaType = item.MediaType.ToString(),
-            sharedByUserId = conn.UserId
-        };
+        var payload = SharedMediaPayload.From(item, conn.UserId);
         SharedLibraries.TryRemove(conn.RoomCode, out _);
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("LibraryShareCleared", new
         {
@@ -956,6 +943,7 @@ public partial class ClassroomHub(
         var session = await db.LiveSessions
             .Include(s => s.Participants)
             .FirstAsync(s => s.Id == waiting.SessionId);
+        var media = session.Participants.FirstOrDefault(p => p.UserId == waiting.UserId && p.IsPresent);
 
         var promoted = Connections[connectionId];
         Breakouts.TryGetValue(waiting.RoomCode, out var activeBo);
@@ -977,8 +965,8 @@ public partial class ClassroomHub(
                     connectionId,
                     role = "Student",
                     breakoutGroup,
-                    hasAudio = false,
-                    hasVideo = false
+                    hasAudio = media?.HasAudio == true,
+                    hasVideo = media?.HasVideo == true
                 });
         }
         await Clients.Group(GroupName(waiting.RoomCode)).SendAsync(
@@ -988,6 +976,7 @@ public partial class ClassroomHub(
         await Clients.Client(connectionId).SendAsync(
             "RoomState",
             await BuildRoomStateAsync(session, waiting.UserId, admitted: true, selfConnectionId: connectionId));
+        await SendChatHistoryAsync(connectionId, waiting.SessionId);
 
         var board = Whiteboards.GetOrAdd(waiting.RoomCode, _ => new WhiteboardRoomState());
         await Clients.Client(connectionId).SendAsync("WhiteboardState", board.ToSnapshot());
@@ -1127,6 +1116,28 @@ public partial class ClassroomHub(
         };
     }
 
+    /// <summary>Most recent chat messages a newcomer (or a reconnecting client) gets on entry.</summary>
+    private const int ChatHistoryTake = 300;
+
+    /// <summary>
+    /// Chat is saved per session; this sends what was said before someone (re)entered, so a newcomer
+    /// sees the earlier conversation. Hidden messages keep their place without their text.
+    /// </summary>
+    private async Task SendChatHistoryAsync(string connectionId, int sessionId)
+    {
+        var recent = await db.ChatMessages.AsNoTracking()
+            .Where(m => m.LiveSessionId == sessionId)
+            .OrderByDescending(m => m.SentAt)
+            .ThenByDescending(m => m.Id)
+            .Take(ChatHistoryTake)
+            .Select(m => new ChatMessageDto(
+                m.Id, m.LiveSessionId, m.UserId, m.User.FullName,
+                m.IsHidden ? string.Empty : m.Body, m.SentAt, m.IsHidden))
+            .ToListAsync();
+        recent.Reverse();
+        await Clients.Client(connectionId).SendAsync("ChatHistory", recent);
+    }
+
     private RoomConnection RequireConnection()
     {
         if (!Connections.TryGetValue(Context.ConnectionId, out var conn))
@@ -1232,6 +1243,7 @@ public partial class ClassroomHub(
                 words = state.Words.ToArray(),
                 helpGroups = state.HelpGroups.OrderBy(g => g).ToArray(),
                 teacherFocusGroup = state.TeacherFocusGroup,
+                teacherBroadcast = state.TeacherBroadcast,
                 lastMessage = state.LastMessage,
                 groups = state.Assignments
                     .GroupBy(kv => kv.Value)
@@ -1326,7 +1338,27 @@ public partial class ClassroomHub(
         public List<string> Words { get; set; } = [];
         public HashSet<int> HelpGroups { get; } = [];
         public int? TeacherFocusGroup { get; set; }
+        /// <summary>Teacher talks to every group at once from the overview; every student hears the teacher.</summary>
+        public bool TeacherBroadcast { get; set; }
         public object? LastMessage { get; set; }
+    }
+
+    /// <summary>A library file on a room's stage (synced playback or handed to everyone).</summary>
+    private sealed record SharedMediaPayload(
+        int Id, string Title, string FilePath, string MimeType, string MediaType, string PlaybackStatus, int SharedByUserId)
+    {
+        public static SharedMediaPayload From(LanguageInstitute.Domain.Entities.LibraryItem item, int sharedByUserId) => new(
+            item.Id, item.Title, item.FilePath, item.MimeType, item.MediaType.ToString(), item.PlaybackStatus.ToString(), sharedByUserId);
+    }
+
+    /// <summary>
+    /// The server finished making a file playable on every device: rooms showing it keep the new status,
+    /// so people who join later load the right source.
+    /// </summary>
+    public static void MarkPlaybackStatus(int libraryItemId, string status)
+    {
+        foreach (var state in SharedLibraries.Values.Concat(ClassroomMediaShares.Values))
+            state.Update(libraryItemId, p => p is SharedMediaPayload m ? m with { PlaybackStatus = status } : p);
     }
 
     /// <summary>P076 — in-memory shared library item for the live room.</summary>
@@ -1354,6 +1386,16 @@ public partial class ClassroomHub(
             get
             {
                 lock (_gate) return _payload;
+            }
+        }
+
+        /// <summary>Replace the payload of <paramref name="itemId"/> (e.g. its playable copy became ready).</summary>
+        public void Update(int itemId, Func<object, object> update)
+        {
+            lock (_gate)
+            {
+                if (_itemId == itemId && _payload is not null)
+                    _payload = update(_payload);
             }
         }
 

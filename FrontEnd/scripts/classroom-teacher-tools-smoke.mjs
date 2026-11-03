@@ -52,6 +52,8 @@ async function main() {
   page.setDefaultTimeout(45000);
 
   await page.goto(`${SITE}/classroom-tools-preview`, { waitUntil: "domcontentloaded" });
+  // Server HTML is visible before React attaches the handlers (slow under next dev): drawing needs them.
+  await page.waitForLoadState("networkidle");
 
   const avControls = page.getByTestId("peer-av-controls");
   await avControls.waitFor({ state: "visible", timeout: 20000 });
@@ -86,6 +88,8 @@ async function main() {
 
   const canvas = page.getByTestId("wb-canvas");
   await canvas.waitFor({ state: "visible" });
+  // The board is below the fold of the preview page; mouse events only reach what is on screen.
+  await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
   if (!box) throw new Error("canvas has no box");
   await page.mouse.move(box.x + 30, box.y + 30);

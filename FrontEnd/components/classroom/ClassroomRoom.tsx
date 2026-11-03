@@ -44,6 +44,7 @@ import { Icon, cx } from "@components/ui/kit";
 import { Modal, Sheet, useToast } from "@components/ui/overlay";
 import { captionsSupported, useCaptionBroadcast } from "@hooks/useCaptionBroadcast";
 import { useClassroomHub, type RoomPeer, type RoomState, type SignalEnvelope } from "@hooks/useClassroomHub";
+import { classRecordingSupported, useClassRecorder } from "@hooks/useClassRecorder";
 import { useClassroomTools, type ReactionKind } from "@hooks/useClassroomTools";
 import { useSpeaking } from "@hooks/useSpeaking";
 import { useClassroomMedia } from "@hooks/useClassroomMedia";
@@ -65,14 +66,15 @@ type IconName = Parameters<typeof Icon>[0]["name"];
 type NetQuality = "good" | "fair" | "poor" | null;
 type ModalKind = null | "agenda" | "poll" | "timer" | "pin" | "breakout" | "leave" | "link" | "deleteFile";
 
-const OUTPUT_MODES: AudioOutputMode[] = ["headset", "smallSpeaker", "largeSpeaker", "muted"];
+const OUTPUT_MODES: AudioOutputMode[] = ["auto", "largeSpeaker", "smallSpeaker", "headset", "muted"];
 const OUTPUT_FA: Record<AudioOutputMode, string> = {
-  headset: "هندزفری / خروجی سیستم",
-  smallSpeaker: "اسپیکر کوچک",
+  auto: "پیش‌فرض دستگاه (هندزفری اگر وصل باشد، وگرنه بلندگو)",
+  headset: "هندزفری",
+  smallSpeaker: "اسپیکر کوچک (گوشی)",
   largeSpeaker: "اسپیکر بزرگ",
   muted: "قطع کامل صدا",
 };
-const OUTPUT_ICON: Record<AudioOutputMode, IconName> = { headset: "headset", smallSpeaker: "vol", largeSpeaker: "vol", muted: "volOff" };
+const OUTPUT_ICON: Record<AudioOutputMode, IconName> = { auto: "vol", headset: "headset", smallSpeaker: "vol", largeSpeaker: "vol", muted: "volOff" };
 const REACTIONS: ReactionKind[] = ["got", "repeat", "slower", "question", "bravo"];
 
 function useMedia(query: string) {
@@ -149,6 +151,16 @@ function Elapsed({ since }: { since: string }) {
       <span className="num">{clockFa(s)}</span>
     </span>
   );
+}
+
+/** Recording length for the teacher's chip. */
+function RecClock({ since }: { since: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  return <span className="num">{clockFa(Math.max(0, Math.floor((now - since) / 1000)))}</span>;
 }
 
 function WallClock() {
@@ -295,15 +307,21 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     onRoomState,
     onMediaPermissionChanged,
     onKicked: () => {
+      leaving.current = true;
       webrtc.stopAll();
       leaveClassroomAfterKick();
     },
     onJoinDenied: () => {
+      leaving.current = true;
       webrtc.stopAll();
-      router.push(isGuest ? "/" : "/dashboard");
+      router.replace(isGuest ? "/" : "/dashboard");
     },
   });
   const tools = useClassroomTools({ sessionId, connection: hub.hubConnection, invoke: hub.invoke, roomState: hub.roomState });
+  const remoteStreams = useMemo(() => webrtc.remotes.flatMap((r) => (r.stream ? [r.stream] : [])), [webrtc.remotes]);
+  const recorder = useClassRecorder({ sessionId, localStream: webrtc.localStream, remoteStreams });
+  const recorderRef = useRef(recorder);
+  recorderRef.current = recorder;
 
   const rs = hub.roomState;
   const admitted = Boolean(rs && !rs.awaitingAdmission);
@@ -347,9 +365,14 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       const stream = await webrtc.startLocalMedia(ready.mediaStream);
       if (cancelled || !stream) return;
       webrtc.setPublishPermission(canPublishAudio, canPublishVideo);
-      if (canModerate) {
-        webrtc.setMicEnabled(firstMediaRun.current ? !ready.startMuted : webrtcRef.current.micOn);
-        webrtc.setCamEnabled(firstMediaRun.current ? !ready.startCamOff : webrtcRef.current.camOn);
+      if (firstMediaRun.current) {
+        // Students may use their mic and camera from the start (until the teacher turns them off),
+        // so the pre-join choices apply to anyone allowed to publish.
+        if (canPublishAudio) webrtc.setMicEnabled(!ready.startMuted);
+        if (canPublishVideo) webrtc.setCamEnabled(!ready.startCamOff);
+      } else if (canModerate) {
+        webrtc.setMicEnabled(webrtcRef.current.micOn);
+        webrtc.setCamEnabled(webrtcRef.current.camOn);
       }
       firstMediaRun.current = false;
     })();
@@ -413,6 +436,8 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     async (endForAll = false) => {
       if (leaving.current) return;
       leaving.current = true;
+      // Send the last recorded seconds before the room (and the page) goes away.
+      if (recorderRef.current.phase === "recording") await recorderRef.current.stop();
       if (endForAll) await run(`LiveSessions/${sessionId}/close`, "POST", {}, "کلاس برای همه پایان یافت");
       await hub.leaveRoom();
       webrtcRef.current.stopAll();
@@ -420,10 +445,11 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
         // The guest account was only for this visit; the courses page is where a guest can sign up for a term.
         await fetch("/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
         dispatch(clearSession());
-        router.push("/courses");
+        router.replace("/courses");
         return;
       }
-      router.push(canModerate ? "/dashboard" : `/classroom/${sessionId}/summary`);
+      // Replace, not push: the Back guard's extra entry must not stay in the history.
+      router.replace(canModerate ? "/dashboard" : `/classroom/${sessionId}/summary`);
     },
     [canModerate, dispatch, hub, isGuest, router, run, sessionId]
   );
@@ -440,7 +466,12 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     if (!conn) return;
     const onChanged = () => void refetchFiles();
     conn.on("ClassFilesChanged", onChanged);
-    return () => conn.off("ClassFilesChanged", onChanged);
+    // A file's copy for every device is ready: "preparing" goes away and "play for everyone" unlocks.
+    conn.on("LibraryPlaybackReady", onChanged);
+    return () => {
+      conn.off("ClassFilesChanged", onChanged);
+      conn.off("LibraryPlaybackReady", onChanged);
+    };
   }, [hub.hubConnection, refetchFiles]);
   // Upload in progress (name, bytes) and the last failure; both stay in the panel until replaced.
   const [uploadState, setUploadState] = useState<{ name: string; sent: number; total: number } | null>(null);
@@ -478,7 +509,8 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   }
   // Everyone's file list drops a removed file, so a personal player for it closes too.
   const personalGone = personalFile != null && filesRaw != null && !sessionFiles.some((f) => f.id === personalFile.id);
-  const personalShown = personalGone ? null : personalFile;
+  // The list's copy carries the latest playback status, so the player reloads once the playable copy is ready.
+  const personalShown = personalGone ? null : personalFile && (sessionFiles.find((f) => f.id === personalFile.id) ?? personalFile);
 
   /* ── Roster → tiles ───────────────────────────────────────────────── */
   const peersByUser = useMemo(() => new Map((rs?.peers ?? []).map((p) => [p.userId, p] as const)), [rs?.peers]);
@@ -565,7 +597,8 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       if (canModerate) {
         if (breakout.teacherFocusGroup != null && groupOf[t.userId] !== breakout.teacherFocusGroup) mutedUserIds.add(t.userId);
       } else if (t.isTeacher) {
-        if (breakout.teacherFocusGroup == null || breakout.teacherFocusGroup !== myGroup) mutedUserIds.add(t.userId);
+        // The teacher is heard in the group they joined, or by every group while talking to all.
+        if (!breakout.teacherBroadcast && (breakout.teacherFocusGroup == null || breakout.teacherFocusGroup !== myGroup)) mutedUserIds.add(t.userId);
       } else if (groupOf[t.userId] !== myGroup) mutedUserIds.add(t.userId);
     }
   }
@@ -611,6 +644,47 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       document.removeEventListener("keydown", onKey);
     };
   }, [reactOpen, moreOpen, isPhone]);
+
+  /* ── Phone / browser Back: ask before leaving the class ───────────── */
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const backRef = useRef({ canModerate, overlay: false });
+  backRef.current = { canModerate, overlay: Boolean(modal || moreOpen || reactOpen || openLesson || confirmLeave || (isPhone && panel)) };
+  const guardPushed = useRef(false);
+  useEffect(() => {
+    if (!admitted || guardPushed.current) return;
+    guardPushed.current = true;
+    // A same-URL entry on top: Back lands on it (no navigation) and we ask instead of leaving.
+    window.history.pushState({ classroomGuard: true }, "", window.location.href);
+  }, [admitted]);
+  useEffect(() => {
+    function onPop() {
+      if (leaving.current || !guardPushed.current) return;
+      window.history.pushState({ classroomGuard: true }, "", window.location.href);
+      // Back first closes whatever is open on top (sheet, menu, dialog), like on other phone apps.
+      if (backRef.current.overlay) {
+        setModal(null);
+        setMoreOpen(false);
+        setReactOpen(false);
+        setOpenLesson(null);
+        setConfirmLeave(false);
+        if (window.matchMedia("(max-width: 639px)").matches) setPanel(null);
+        return;
+      }
+      if (backRef.current.canModerate) setModal("leave");
+      else setConfirmLeave(true);
+    }
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      if (leaving.current || !guardPushed.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, []);
 
   // New synced media takes the stage; on a phone the side sheet would hide it, so it closes.
   useEffect(() => {
@@ -778,8 +852,22 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     if (await webrtc.startScreenShare()) act(tools.setScreenShare(true));
   }
   const recStatus = rs?.recordingStatus ?? "None";
+  // Room-wide: everyone sees that the class is being recorded.
   const recording = recStatus === "Pending";
-  const toggleRecording = () => act(recording ? hub.stopRecording(false) : hub.startRecording(), recording ? "ضبط متوقف شد" : "ضبط شروع شد");
+  const selfRecording = recorder.phase === "recording" || recorder.phase === "stopping";
+  function toggleRecording() {
+    if (recorder.phase === "recording") {
+      void recorder.stop().then((saved) => saved && toast("ضبط ذخیره شد؛ در «ضبط کلاس‌ها» در پنل در دسترس است."));
+      return;
+    }
+    if (recorder.phase !== "idle") return;
+    if (!classRecordingSupported()) {
+      toast("ضبط کلاس فقط در Chrome یا Edge روی کامپیوتر ممکن است.", true);
+      return;
+    }
+    // Straight from the click: the browser asks which tab to record ("this tab" is offered first).
+    void recorder.start().then((ok) => ok && toast("ضبط شروع شد؛ صفحهٔ کلاس با صدای همه ضبط می‌شود."));
+  }
   function toggleCaptions() {
     if (!ccOn && canModerate && !captionsSupported()) {
       toast("مرورگر شما زیرنویس زنده را پشتیبانی نمی‌کند (Chrome یا Edge را امتحان کنید).", true);
@@ -787,6 +875,16 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     }
     if (!ccOn && canModerate) toast("زیرنویس روشن شد؛ صحبت شما به متن انگلیسی برای کلاس نمایش داده می‌شود.");
     setCcOn((v) => !v);
+  }
+  async function voiceAll(on: boolean) {
+    try {
+      await tools.setTeacherBreakoutBroadcast(on);
+      // Talking to everyone needs the mic: turn it on if it was muted.
+      if (on && !webrtc.micOn) await toggleMic();
+      toast(on ? "همهٔ گروه‌ها صدای شما را می‌شنوند" : "صحبت با همهٔ گروه‌ها تمام شد");
+    } catch (e) {
+      toast(hubError(e), true);
+    }
   }
   function endBreakout() {
     if (window.confirm("گروه‌ها تمام شوند و همه به کلاس اصلی برگردند؟")) act(tools.endBreakout());
@@ -857,13 +955,16 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   if (webrtc.hasIceFailure) notices.push({ id: "ice", tone: "bad", text: "اتصال صدا و تصویر با یک یا چند نفر قطع ماند. اینترنت یا VPN را بررسی کنید." });
   else if (webrtc.isRecoveringAv) notices.push({ id: "recover", tone: "warn", text: "قطع کوتاه شبکه — در حال بازیابی صدا و تصویر…" });
   if (webrtc.usingSimulatedMedia) notices.push({ id: "sim", tone: "warn", text: "بدون دستگاه واقعی وارد شده‌اید؛ دیگران تصویر آزمایشی شما را می‌بینند." });
-  if (recStatus === "Failed") notices.push({ id: "recfail", tone: "warn", text: `ضبط ناموفق بود${rs?.recordingFailureReason ? `: ${rs.recordingFailureReason}` : "."}` });
+  if (recorder.error) notices.push({ id: `rec-${recorder.error}`, tone: "warn", text: recorder.error });
+  else if (recStatus === "Failed" && canModerate) notices.push({ id: "recfail", tone: "warn", text: "ضبط قبلی ناموفق بود؛ چیزی ذخیره نشد." });
   if (roomFull && canModerate) notices.push({ id: "full", tone: "warn", text: `ظرفیت اتاق تکمیل است (${occupancy}). نفر جدید نمی‌تواند وارد شود.` });
   if (needsAv && !breakout)
     notices.push({
       id: avRequested ? "av-wait" : "av-ask",
       tone: "info",
-      text: avRequested ? "درخواست صدا و تصویر فرستاده شد — منتظر تأیید استاد بمانید." : "برای صحبت کردن، از استاد اجازهٔ میکروفون و دوربین بگیرید.",
+      text: avRequested
+        ? "درخواست صدا و تصویر فرستاده شد — منتظر تأیید استاد بمانید."
+        : `استاد ${!canPublishAudio && !canPublishVideo ? "میکروفون و دوربین" : !canPublishAudio ? "میکروفون" : "دوربین"} شما را بسته است؛ برای روشن کردن دوباره از استاد اجازه بگیرید.`,
       action: avRequested ? null : (
         <button type="button" className="lnk xs" onClick={requestAv}>
           درخواست اجازه
@@ -953,7 +1054,23 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     const focusGroup = breakout.teacherFocusGroup ?? null;
     stage = (
       <div className="col gap-s" style={{ flex: 1, minHeight: 0 }}>
-        <BreakoutTeacherBar breakout={breakout} onExtend={() => act(tools.extendBreakout(2), "۲ دقیقه اضافه شد")} onBroadcast={(t) => act(tools.broadcastToBreakouts(t), "پیام برای همهٔ گروه‌ها رفت")} onEnd={endBreakout} />
+        <BreakoutTeacherBar
+          breakout={breakout}
+          onExtend={() => act(tools.extendBreakout(2), "۲ دقیقه اضافه شد")}
+          onBroadcast={(t) => act(tools.broadcastToBreakouts(t), "پیام برای همهٔ گروه‌ها رفت")}
+          onVoiceAll={(on) => void voiceAll(on)}
+          onEnd={endBreakout}
+        />
+        {breakout.teacherBroadcast ? (
+          <div className="row gap-s wrap-r" role="status" style={{ background: "var(--hand)", color: "#2A1E00", borderRadius: 12, padding: "8px 14px" }}>
+            <Icon name="megaphone" size="s" />
+            <b>همهٔ گروه‌ها صدای شما را می‌شنوند</b>
+            <span className="sm">گروه‌ها همچنان فقط صدای خودشان را دارند؛ شما صدای همه را می‌شنوید.</span>
+            <button type="button" className="btn sm sec ms-auto" onClick={() => void voiceAll(false)}>
+              پایان صحبت با همه
+            </button>
+          </div>
+        ) : null}
         {focusGroup != null ? (
           <div className="row gap-s wrap-r" style={{ background: "var(--teal-l)", color: "#05211D", borderRadius: 12, padding: "8px 14px" }}>
             <b>شما در گروه {fa(focusGroup)} هستید</b>
@@ -1014,8 +1131,9 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       </div>
     );
   } else if (breakout) {
+    const teacherWithUs = breakout.teacherBroadcast || (breakout.teacherFocusGroup != null && breakout.teacherFocusGroup === myGroup);
     const groupTiles = [
-      ...(teacherTile && breakout.teacherFocusGroup != null && breakout.teacherFocusGroup === myGroup ? [teacherTile] : []),
+      ...(teacherTile && teacherWithUs ? [teacherTile] : []),
       localTile,
       ...remoteTiles.filter((t) => !t.isTeacher && myGroup != null && groupOf[t.userId] === myGroup),
     ];
@@ -1175,7 +1293,8 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     more.push({ icon: "bookmark", text: "سنجاق واژه یا گرامر", onClick: () => openPin(pinKind) });
     if (!isPhone) more.push({ icon: "share", text: webrtc.screenSharing ? "توقف اشتراک صفحه" : "اشتراک صفحه", onClick: () => void toggleScreen(), active: webrtc.screenSharing });
     if (tools.spotlightUserId) more.push({ icon: "spotlight", text: "لغو نمایش برای همه", onClick: () => act(tools.setSpotlight(null)), active: true });
-    more.push({ icon: "rec", text: recording ? "توقف ضبط" : "ضبط جلسه", onClick: toggleRecording, active: recording });
+    if (!isPhone || selfRecording)
+      more.push({ icon: "rec", text: recorder.phase === "stopping" ? "در حال ذخیرهٔ ضبط…" : selfRecording ? "توقف ضبط" : "ضبط جلسه", onClick: toggleRecording, active: selfRecording });
     more.push({ icon: "micOff", text: "بی‌صدا کردن همه", onClick: () => act(hub.muteAll(), "میکروفون همه بسته شد") });
     more.push({ icon: "door", text: rs?.waitingRoomEnabled ? "اتاق انتظار روشن" : "اتاق انتظار", onClick: () => act(hub.setWaitingRoom(!rs?.waitingRoomEnabled)), active: Boolean(rs?.waitingRoomEnabled) });
     more.push({ icon: rs?.lockJoin ? "lock" : "unlock", text: rs?.lockJoin ? "ورود قفل است" : "قفل ورود", onClick: () => act(rs?.lockJoin ? hub.unlockJoin() : hub.setLockJoin(true)), active: Boolean(rs?.lockJoin) });
@@ -1190,12 +1309,12 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   const micBtn = canPublishAudio ? (
     <CB icon={webrtc.micOn ? "mic" : "micOff"} label={webrtc.micOn ? "قطع میکروفون" : "وصل میکروفون"} text={webrtc.micOn ? "میکروفون" : "میکروفون بسته"} tone={webrtc.micOn ? undefined : "off"} pressed={!webrtc.micOn} onClick={() => void toggleMic()} />
   ) : (
-    <CB icon="micOff" label={avRequested ? "منتظر تأیید استاد" : "درخواست صدا و تصویر"} text={avRequested ? "در انتظار" : "اجازهٔ صحبت"} tone="off" disabled={avRequested || !admitted} onClick={requestAv} />
+    <CB icon="micOff" label={avRequested ? "منتظر تأیید استاد" : "استاد میکروفون شما را بسته است؛ درخواست اجازه"} text={avRequested ? "در انتظار" : "اجازهٔ صحبت"} tone="off" disabled={avRequested || !admitted} onClick={requestAv} />
   );
   const camBtn = canPublishVideo ? (
     <CB icon={webrtc.camOn ? "video" : "videoOff"} label={webrtc.camOn ? "قطع دوربین" : "وصل دوربین"} text="دوربین" tone={webrtc.camOn ? undefined : "off"} pressed={!webrtc.camOn} onClick={() => void toggleCam()} />
   ) : (
-    <CB icon="videoOff" label="ابتدا از استاد اجازهٔ تصویر بگیرید" text="دوربین" tone="off" disabled onClick={() => undefined} />
+    <CB icon="videoOff" label={avRequested ? "منتظر تأیید استاد" : "استاد دوربین شما را بسته است؛ درخواست اجازه"} text="دوربین" tone="off" disabled={avRequested || !admitted} onClick={requestAv} />
   );
   const outputBtn = <CB icon={OUTPUT_ICON[webrtc.audioOutputMode]} label={`خروجی صدا: ${OUTPUT_FA[webrtc.audioOutputMode]}. برای تغییر بزنید`} text="بلندگو" tone={webrtc.audioOutputMode === "muted" ? "off" : undefined} onClick={cycleOutput} />;
   const handBtn = <CB icon="hand" label={handUp ? "پایین آوردن دست" : "بالا بردن دست"} text="دست" tone={handUp ? "hand" : undefined} pressed={handUp} disabled={!admitted} onClick={() => act(handUp ? hub.lowerHand() : hub.raiseHand())} />;
@@ -1257,8 +1376,14 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
         {lobby?.startedAt ? <Elapsed since={lobby.startedAt} /> : null}
         {!isPhone ? <AgendaBar agenda={agenda} canControl={canModerate} onStep={(i) => act(tools.setAgendaStep(i))} onEdit={() => setModal("agenda")} /> : null}
         <span className="ms-auto" />
-        {recording ? (
-          <span className="rchip bad">
+        {selfRecording && recorder.startedAt ? (
+          <button type="button" className="rchip bad" onClick={toggleRecording} title="توقف ضبط" aria-label="در حال ضبط؛ برای توقف بزنید">
+            <Icon name="rec" />
+            <RecClock since={recorder.startedAt} />
+            {recorder.phase === "stopping" ? <span className="dt-only">ذخیره…</span> : null}
+          </button>
+        ) : recording ? (
+          <span className="rchip bad" title="این کلاس ضبط می‌شود">
             <Icon name="rec" />
             <span className="dt-only">در حال ضبط</span>
           </span>
@@ -1472,6 +1597,30 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
         }
       >
         <p className="sm">با «پایان کلاس برای همه» جلسه بسته می‌شود و زبان‌آموزان به صفحهٔ خلاصهٔ جلسه می‌روند. اگر فقط خودتان خارج شوید، کلاس باز می‌ماند و می‌توانید برگردید.</p>
+      </Modal>
+      <Modal
+        open={confirmLeave}
+        onClose={() => setConfirmLeave(false)}
+        title="از کلاس خارج می‌شوید؟"
+        footer={
+          <>
+            <button type="button" className="btn pri" onClick={() => setConfirmLeave(false)} autoFocus>
+              ماندن در کلاس
+            </button>
+            <button
+              type="button"
+              className="btn bad"
+              onClick={() => {
+                setConfirmLeave(false);
+                void leave();
+              }}
+            >
+              خروج از کلاس
+            </button>
+          </>
+        }
+      >
+        <p className="sm">کلاس هنوز در جریان است. اگر خارج شوید، صدا و تصویر شما قطع می‌شود؛ بعداً می‌توانید دوباره وارد شوید.</p>
       </Modal>
     </div>
   );

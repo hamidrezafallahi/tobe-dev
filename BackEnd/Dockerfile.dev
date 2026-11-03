@@ -24,7 +24,7 @@ COPY . .
 
 # Tools
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl wget postgresql-client \
+    && apt-get install -y --no-install-recommends curl wget postgresql-client ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 RUN dotnet tool install --global dotnet-ef || true

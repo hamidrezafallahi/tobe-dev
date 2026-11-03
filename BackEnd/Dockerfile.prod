@@ -44,19 +44,21 @@ LABEL maintainer="LanguageInstitute Team" \
 
 WORKDIR /app
 
+# ffmpeg: class audio/video get a copy that plays on every device (LibraryPlaybackHostedService).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends wget curl postgresql-client \
+ && apt-get install -y --no-install-recommends wget curl postgresql-client ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=publish /app/publish .
 
-RUN mkdir -p /app/wwwroot/uploads /app/backups \
+RUN mkdir -p /app/wwwroot/uploads /app/backups /app/recordings \
     && chown -R app:app /app
 
 ENV ASPNETCORE_URLS=http://+:8080 \
     ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false \
-    Backup__Directory=/app/backups
+    Backup__Directory=/app/backups \
+    Recordings__Directory=/app/recordings
 
 EXPOSE 8080
 

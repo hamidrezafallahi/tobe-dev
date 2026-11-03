@@ -434,11 +434,14 @@ export function BreakoutTeacherBar({
   breakout,
   onExtend,
   onBroadcast,
+  onVoiceAll,
   onEnd,
 }: {
   breakout: Breakout;
   onExtend: () => void;
   onBroadcast: (text: string) => void;
+  /** Start / stop talking to every group at once. */
+  onVoiceAll: (on: boolean) => void;
   onEnd: () => void;
 }) {
   const left = useCountdown(breakout.endsAtUtc);
@@ -469,6 +472,16 @@ export function BreakoutTeacherBar({
       <button type="button" className="btn sm onnavy" onClick={onExtend}>
         +۲ دقیقه
       </button>
+      <button
+        type="button"
+        className={cx("btn sm", breakout.teacherBroadcast ? "pri" : "onnavy")}
+        onClick={() => onVoiceAll(!breakout.teacherBroadcast)}
+        aria-pressed={Boolean(breakout.teacherBroadcast)}
+        title="همهٔ گروه‌ها هم‌زمان صدای شما را می‌شنوند"
+      >
+        <Icon name="megaphone" size="s" />
+        {breakout.teacherBroadcast ? "پایان صحبت با همه" : "صحبت با همهٔ گروه‌ها"}
+      </button>
       <label className="grow" style={{ minWidth: 200, maxWidth: 440 }}>
         <span className="sr">پیام به همه</span>
         <input className="inp" style={{ height: 38, background: "var(--tile)", borderColor: "var(--sline)", color: "var(--stext)" }} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="پیام به همهٔ گروه‌ها، مثلاً: یک دقیقه مانده" maxLength={300} />
@@ -496,6 +509,7 @@ export function BreakoutStudentBanner({
   const left = useCountdown(breakout.endsAtUtc);
   const helping = group != null && breakout.helpGroups.includes(group);
   const teacherHere = group != null && breakout.teacherFocusGroup === group;
+  const teacherToAll = Boolean(breakout.teacherBroadcast);
   const msg = breakout.lastMessage;
   return (
     <div className="col gap-s">
@@ -503,6 +517,11 @@ export function BreakoutStudentBanner({
         <b>شما در گروه {fa(group ?? 0)} هستید</b>
         {mates.length ? <span className="sm">با {mates.join(" و ")}</span> : null}
         {teacherHere ? <Pill tone="navy">استاد در گروه شماست</Pill> : null}
+        {teacherToAll ? (
+          <Pill tone="navy" icon="megaphone">
+            استاد با همهٔ گروه‌ها صحبت می‌کند
+          </Pill>
+        ) : null}
         {breakout.endsAtUtc ? (
           <span className="ms-auto row gap-xs m6">
             <Icon name="timer" size="s" />

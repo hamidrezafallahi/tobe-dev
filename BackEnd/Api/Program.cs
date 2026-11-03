@@ -52,6 +52,8 @@ public class Program
             builder.Services.AddHostedService<LanguageInstitute.Infrastructure.Services.AutoBackupHostedService>();
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddHostedService<LiveSessionAutoCloseHostedService>();
+        if (!builder.Environment.IsEnvironment("Testing"))
+            builder.Services.AddHostedService<LibraryPlaybackHostedService>();
         builder.Services.AddSignalR();
         builder.Services.AddHealthChecks();
 

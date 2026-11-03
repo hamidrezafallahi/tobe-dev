@@ -8,7 +8,7 @@ import {
 } from "@microsoft/signalr";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { libraryDownloadUrl, type LibraryItem } from "@models/index";
+import { libraryDownloadUrl, libraryPlayUrl, type LibraryItem } from "@models/index";
 import type { WhiteboardOp } from "@lib/whiteboard";
 import {
   readMediaPermissionPayload,
@@ -269,7 +269,18 @@ export function useClassroomHub({
       });
 
       connection.on("ChatMessage", (msg: ChatMessageDto) => {
-        setMessages((prev) => [...prev, msg]);
+        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+      });
+
+      // Sent on every (re)join: the session's saved chat, so a newcomer sees what was said before.
+      connection.on("ChatHistory", (history: ChatMessageDto[] | null) => {
+        const saved = Array.isArray(history) ? history : [];
+        setMessages((prev) => {
+          const byId = new Map<number, ChatMessageDto>();
+          for (const m of saved) byId.set(m.id, m);
+          for (const m of prev) if (!byId.has(m.id) && m.id > (saved[saved.length - 1]?.id ?? 0)) byId.set(m.id, m);
+          return [...byId.values()].sort((a, b) => a.id - b.id);
+        });
       });
 
       connection.on(
@@ -332,6 +343,12 @@ export function useClassroomHub({
         setLibraryPlayback(null);
         setClassroomMediaItem(mapSharedLibraryItem(item));
       });
+      connection.on("LibraryPlaybackReady", (payload: { id?: number; playbackStatus?: string }) => {
+        const id = String(payload?.id ?? "");
+        const status = payload?.playbackStatus ?? "Ready";
+        setClassroomMediaItem((prev) => withPlaybackStatus(prev, id, status));
+        setSharedLibraryItem((prev) => withPlaybackStatus(prev, id, status));
+      });
       connection.on("ClassroomMediaStopped", () => {
         setClassroomMediaItem(null);
         setClassroomMediaPlayback(null);
@@ -369,8 +386,9 @@ export function useClassroomHub({
                         ...row,
                         connectionId: normalized.connectionId || row.connectionId,
                         fullName: normalized.fullName || row.fullName,
-                        hasAudio: row.hasAudio === true,
-                        hasVideo: row.hasVideo === true,
+                        // The join carries the current permission (on by default, off once the teacher turned it off).
+                        hasAudio: normalized.hasAudio === true,
+                        hasVideo: normalized.hasVideo === true,
                         requestedAudio:
                           row.requestedAudio === true ||
                           normalized.requestedAudio === true,
@@ -393,10 +411,7 @@ export function useClassroomHub({
             }
             return {
               ...prev,
-              peers: [
-                ...prev.peers,
-                { ...normalized, hasAudio: false, hasVideo: false },
-              ],
+              peers: [...prev.peers, normalized],
               participantCount: prev.participantCount + 1,
             };
           });
@@ -1186,12 +1201,23 @@ function normalizeRoomState(raw: RoomState): RoomState {
 }
 
 function mapSharedLibraryItem(item: Record<string, unknown>): LibraryItem {
+  const id = String(item.Id ?? item.id ?? "");
+  const status = item.playbackStatus ?? item.PlaybackStatus;
+  const playbackStatus = typeof status === "string" ? status : undefined;
   return {
-    id: String(item.Id ?? item.id ?? ""),
+    id,
     title: String(item.Title ?? item.title ?? "Shared"),
     mediaType: String(
       item.MediaType ?? item.mediaType ?? "other"
     ).toLowerCase() as LibraryItem["mediaType"],
-    fileUrl: libraryDownloadUrl(String(item.Id ?? item.id ?? "")),
+    fileUrl: libraryDownloadUrl(id),
+    playUrl: libraryPlayUrl(id, playbackStatus),
+    playbackStatus,
   };
+}
+
+/** The server finished the playable copy of a file: a player showing it reloads from the new source. */
+function withPlaybackStatus(item: LibraryItem | null, id: string, status: string): LibraryItem | null {
+  if (!item || item.id !== id || item.playbackStatus === status) return item;
+  return { ...item, playbackStatus: status, playUrl: libraryPlayUrl(id, status) };
 }

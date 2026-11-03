@@ -57,6 +57,7 @@ public interface IUnitOfWork
     IReviewRepository Reviews { get; }
     IPlacementRequestRepository PlacementRequests { get; }
     ILiveSessionAgendaItemRepository LiveSessionAgendaItems { get; }
+    ISessionRecordingRepository SessionRecordings { get; }
     ISessionVocabularyItemRepository SessionVocabularyItems { get; }
     IStudentWordRepository StudentWords { get; }
     ISessionGrammarItemRepository SessionGrammarItems { get; }

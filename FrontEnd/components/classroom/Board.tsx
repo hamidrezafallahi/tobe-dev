@@ -22,6 +22,8 @@ function strokeStyle(s: Stroke) {
 /**
  * Shared whiteboard (P075 sync): every stroke is broadcast; joiners get a snapshot. Tools: pen, highlighter,
  * rectangle, eraser, shared text notes, undo (own last stroke) and clear-all (teacher only).
+ * The board is one fixed 16:9 page (W×H units) that every screen scales to fit, like a slide: a wide
+ * desktop and a narrow phone show exactly the same area, so nothing written is outside anyone's view.
  */
 export default function Board({
   canEdit,
@@ -54,6 +56,31 @@ export default function Board({
   const [count, setCount] = useState(0);
   const notesRef = useRef("");
   notesRef.current = notes;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [canFullscreen, setCanFullscreen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  // On a phone the shared page is small; full screen (and landscape where the browser allows it) makes it readable.
+  useEffect(() => {
+    setCanFullscreen(Boolean(document.fullscreenEnabled && rootRef.current?.requestFullscreen));
+    const onChange = () => setFullscreen(document.fullscreenElement === rootRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        return;
+      }
+      await rootRef.current?.requestFullscreen();
+      const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+      await orientation.lock?.("landscape").catch(() => undefined);
+    } catch {
+      /* not allowed here */
+    }
+  }
 
   function drawSeg(s: Stroke) {
     const ctx = canvasRef.current?.getContext("2d");
@@ -164,8 +191,8 @@ export default function Board({
   ];
 
   return (
-    <div className="board">
-      <div className="btools" role="toolbar" aria-label="ابزار وایت‌برد">
+    <div className="wboard" ref={rootRef}>
+      <div className="wtools" role="toolbar" aria-label="ابزار وایت‌برد">
         {tools.map(([t, icon, label, testId]) => (
           <button key={t} type="button" data-testid={testId} className={cx(tool === t && "on")} aria-label={label} title={label} aria-pressed={tool === t} disabled={!canEdit} onClick={() => setTool(t)}>
             <Icon name={icon} />
@@ -174,7 +201,7 @@ export default function Board({
         <button type="button" data-testid="wb-undo" aria-label="برگشت (Ctrl+Z)" title="برگشت (Ctrl+Z)" disabled={!canEdit || count === 0} onClick={undo}>
           <Icon name="undo" />
         </button>
-        <span className="hr" style={{ margin: 4 }} />
+        <span className="vr" />
         {COLORS.map((c) => (
           <button key={c} type="button" aria-label="رنگ" aria-pressed={color === c} className={cx(color === c && tool === "pen" && "on")} disabled={!canEdit} onClick={() => { setColor(c); setTool("pen"); }}>
             <span className="swatch" style={{ background: c }} />
@@ -183,66 +210,73 @@ export default function Board({
         <button type="button" data-testid="wb-clear" aria-label={canClear ? "پاک کردن همه (فقط استاد)" : "فقط استاد می‌تواند پاک کند"} title={canClear ? "پاک کردن برای همه" : "فقط استاد می‌تواند پاک کند"} style={{ color: "var(--bad)" }} disabled={!canClear} onClick={() => { clearLocal(); onClear(); }}>
           <Icon name="trash" />
         </button>
+        <span className="end">
+          {canFullscreen ? (
+            <button type="button" className="btn sec sm" onClick={() => void toggleFullscreen()} aria-pressed={fullscreen}>
+              <Icon name={fullscreen ? "x" : "max"} size="s" />
+              {fullscreen ? "خروج از تمام‌صفحه" : "تمام‌صفحه"}
+            </button>
+          ) : null}
+          {toolbarEnd}
+        </span>
       </div>
-      {toolbarEnd ? <div style={{ position: "absolute", top: 12, insetInlineEnd: 12, zIndex: 3 }}>{toolbarEnd}</div> : null}
-      <canvas
-        ref={canvasRef}
-        width={W}
-        height={H}
-        data-testid="wb-canvas"
-        aria-label="وایت‌برد"
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none", cursor: canEdit ? (tool === "eraser" ? "cell" : "crosshair") : "default" }}
-        onPointerDown={(e) => {
-          if (!canEdit || tool === "text") return;
-          drawing.current = true;
-          strokeId.current = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-          last.current = pt(e);
-          shapeStart.current = last.current;
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          if (!canEdit || !drawing.current || !last.current || tool === "shape") return;
-          const next = pt(e);
-          emit(last.current, next);
-          last.current = next;
-        }}
-        onPointerUp={(e) => {
-          if (drawing.current && tool === "shape" && shapeStart.current) {
-            const a = shapeStart.current;
-            const b = pt(e);
-            emit(a, { x: b.x, y: a.y });
-            emit({ x: b.x, y: a.y }, b);
-            emit(b, { x: a.x, y: b.y });
-            emit({ x: a.x, y: b.y }, a);
-          }
-          drawing.current = false;
-          last.current = null;
-          shapeStart.current = null;
-          strokeId.current = null;
-        }}
-      />
-      {tool === "text" && canEdit ? (
-        <textarea
-          className="ltr lat"
-          value={notes}
-          onChange={(e) => {
-            setNotes(e.target.value);
-            onBroadcast(JSON.stringify({ type: "text", data: e.target.value }));
-          }}
-          placeholder="متن مشترک روی وایت‌برد…"
-          aria-label="متن مشترک وایت‌برد"
-          style={{ position: "absolute", top: 56, insetInlineEnd: 20, insetInlineStart: 76, height: "38%", zIndex: 2, border: "1.5px dashed var(--teal)", borderRadius: 12, padding: 12, fontSize: 18, background: "rgba(255,255,255,.92)", resize: "none", outline: "none", color: "#0B2340", direction: "ltr" }}
-        />
-      ) : notes ? (
-        <div className="lat ltr" style={{ position: "absolute", top: 56, insetInlineEnd: 20, insetInlineStart: 76, zIndex: 1, fontSize: "clamp(15px,1.6vw,22px)", whiteSpace: "pre-wrap", pointerEvents: "none", color: "#0B2340", direction: "ltr", textAlign: "left" }}>
-          {notes}
+      {/* One fixed 16:9 page for everyone, scaled to fit each screen: what the teacher writes on it is never off a phone's screen. */}
+      <div className="wstage">
+        <div className="wpage">
+          <canvas
+            ref={canvasRef}
+            width={W}
+            height={H}
+            data-testid="wb-canvas"
+            aria-label="وایت‌برد"
+            style={{ cursor: canEdit ? (tool === "eraser" ? "cell" : "crosshair") : "default" }}
+            onPointerDown={(e) => {
+              if (!canEdit || tool === "text") return;
+              drawing.current = true;
+              strokeId.current = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+              last.current = pt(e);
+              shapeStart.current = last.current;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (!canEdit || !drawing.current || !last.current || tool === "shape") return;
+              const next = pt(e);
+              emit(last.current, next);
+              last.current = next;
+            }}
+            onPointerUp={(e) => {
+              if (drawing.current && tool === "shape" && shapeStart.current) {
+                const a = shapeStart.current;
+                const b = pt(e);
+                emit(a, { x: b.x, y: a.y });
+                emit({ x: b.x, y: a.y }, b);
+                emit(b, { x: a.x, y: b.y });
+                emit({ x: a.x, y: b.y }, a);
+              }
+              drawing.current = false;
+              last.current = null;
+              shapeStart.current = null;
+              strokeId.current = null;
+            }}
+          />
+          {/* Shared text is sized to the page width too, so its lines wrap the same on every device. */}
+          {tool === "text" && canEdit ? (
+            <textarea
+              className="wnotes ltr lat"
+              value={notes}
+              onChange={(e) => {
+                setNotes(e.target.value);
+                onBroadcast(JSON.stringify({ type: "text", data: e.target.value }));
+              }}
+              placeholder="متن مشترک روی وایت‌برد…"
+              aria-label="متن مشترک وایت‌برد"
+            />
+          ) : notes ? (
+            <div className="wnotes lat ltr">{notes}</div>
+          ) : null}
+          {writerName ? <div className="wwriter xs">{writerName}</div> : null}
         </div>
-      ) : null}
-      {writerName ? (
-        <div className="row gap-s xs" style={{ position: "absolute", bottom: 12, insetInlineStart: 70, color: "#526372" }}>
-          {writerName}
-        </div>
-      ) : null}
+      </div>
     </div>
   );
 }

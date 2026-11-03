@@ -20,6 +20,50 @@ public class LibraryItem : BaseEntity
     /// <summary>Optional CEFR level label shown on the library card.</summary>
     public string? Level { get; private set; }
 
+    public const int PlaybackPathMaxLength = 500;
+
+    /// <summary>
+    /// Audio/video: a copy every browser plays (H.264/AAC MP4 or MP3), made in the background with ffmpeg.
+    /// Null when the original already plays everywhere (or is not converted yet); players then get the original.
+    /// </summary>
+    public string? PlaybackPath { get; private set; }
+    public string? PlaybackMimeType { get; private set; }
+    public PlaybackStatus PlaybackStatus { get; private set; }
+
+    public bool IsPlayableMedia => MediaType is MediaType.Audio or MediaType.Video;
+
+    public void StartPlaybackConversion()
+    {
+        PlaybackStatus = PlaybackStatus.Converting;
+        MarkUpdated();
+    }
+
+    /// <summary><paramref name="path"/> null = the original plays everywhere as it is.</summary>
+    public void SetPlaybackReady(string? path, string? mimeType)
+    {
+        if (path is { Length: > PlaybackPathMaxLength })
+            throw new DomainException("Playback path is too long.");
+        PlaybackPath = string.IsNullOrWhiteSpace(path) ? null : path;
+        PlaybackMimeType = PlaybackPath is null ? null : mimeType;
+        PlaybackStatus = PlaybackStatus.Ready;
+        MarkUpdated();
+    }
+
+    public void SetPlaybackFailed()
+    {
+        PlaybackPath = null;
+        PlaybackMimeType = null;
+        PlaybackStatus = PlaybackStatus.Failed;
+        MarkUpdated();
+    }
+
+    /// <summary>The converter stopped mid-way (restart) or is not installed: look at it again later.</summary>
+    public void ResetPlaybackCheck()
+    {
+        PlaybackStatus = PlaybackStatus.Unchecked;
+        MarkUpdated();
+    }
+
     public ICollection<ClassMaterial> ClassMaterials { get; private set; } = new List<ClassMaterial>();
 
     public static LibraryItem Create(

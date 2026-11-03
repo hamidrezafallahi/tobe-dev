@@ -5,6 +5,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.StaticFiles;
 
 namespace Api.Controllers;
 
@@ -97,6 +98,35 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env, ILog
                 : result.Data.MimeType,
             Path.GetFileName(fullPath),
             enableRangeProcessing: true);
+    }
+
+    private static readonly FileExtensionContentTypeProvider ContentTypes = new();
+
+    /// <summary>
+    /// What audio/video players load: the copy made to play on every device (see <see cref="LibraryPlayback"/>)
+    /// when there is one, otherwise the original. The type comes from the file's extension, since some browsers
+    /// refuse media sent as application/octet-stream. Same access rules as download.
+    /// </summary>
+    [HttpGet("{id:int}/play")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Play(int id, CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetLibraryItemForDownloadQuery(id, User.GetUserId()), ct);
+        if (!result.IsSuccess || result.Data is null)
+            return result.ToActionResult();
+
+        var copy = LibraryPlayback.FullPath(env, result.Data.PlaybackPath);
+        if (copy is not null && System.IO.File.Exists(copy))
+            return PhysicalFile(copy, result.Data.PlaybackMimeType ?? "video/mp4", enableRangeProcessing: true);
+
+        var original = LibraryPlayback.FullPath(env, result.Data.FilePath);
+        if (original is null || !System.IO.File.Exists(original))
+            return NotFound();
+        var type = ContentTypes.TryGetContentType(original, out var byExtension)
+                   && (byExtension.StartsWith("audio/") || byExtension.StartsWith("video/"))
+            ? byExtension
+            : string.IsNullOrWhiteSpace(result.Data.MimeType) ? "application/octet-stream" : result.Data.MimeType;
+        return PhysicalFile(original, type, enableRangeProcessing: true);
     }
 
     [HttpPost]

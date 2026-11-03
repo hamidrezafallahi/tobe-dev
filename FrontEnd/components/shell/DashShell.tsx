@@ -55,6 +55,7 @@ function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
         items: [
           { href: "/dashboard", label: "shell.nav.myClasses", icon: "home" },
           { href: "/dashboard/calendar", label: "shell.nav.calendar", icon: "cal" },
+          { href: "/dashboard/recordings", label: "shell.nav.recordings", icon: "rec" },
         ],
       },
       {
@@ -104,6 +105,7 @@ function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
       title: "shell.group.teaching",
       items: [
         { href: "/dashboard/library", label: "shell.nav.library", icon: "folder" },
+        { href: "/dashboard/recordings", label: "shell.nav.recordings", icon: "rec", directorOnly: true },
         { href: "/dashboard/grammar", label: "shell.nav.grammar", icon: "note" },
         { href: "/dashboard/vocabulary", label: "shell.nav.vocabulary", icon: "words" },
         { href: "/dashboard/placement/admit", label: "shell.nav.admit", icon: "target" },

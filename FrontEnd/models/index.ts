@@ -616,12 +616,27 @@ export interface LibraryItem {
   title: string;
   description?: string;
   mediaType: "pdf" | "audio" | "video" | "other";
+  /** The file as uploaded (downloads, PDFs). */
   fileUrl: string;
+  /** What audio/video players load: a copy that plays on every device once the server made one. */
+  playUrl?: string;
+  /** Unchecked / Converting while that copy is being made; Ready or Failed after. */
+  playbackStatus?: string;
   requiresAuth?: boolean;
 }
 
 export function libraryDownloadUrl(id: string | number): string {
   return `/auth/bff/Library/${encodeURIComponent(String(id))}/download`;
+}
+
+/** Player source; the status in the query makes players load again once the playable copy is ready. */
+export function libraryPlayUrl(id: string | number, playbackStatus?: string): string {
+  return `/auth/bff/Library/${encodeURIComponent(String(id))}/play${playbackStatus ? `?v=${encodeURIComponent(playbackStatus)}` : ""}`;
+}
+
+/** The server is still making a copy that plays on every device. */
+export function isPreparingPlayback(item: Pick<LibraryItem, "mediaType" | "playbackStatus">): boolean {
+  return (item.mediaType === "audio" || item.mediaType === "video") && (item.playbackStatus === "Unchecked" || item.playbackStatus === "Converting");
 }
 
 export function mapLibraryItem(item: LibraryItemApi | Record<string, unknown>): LibraryItem {
@@ -636,6 +651,7 @@ export function mapLibraryItem(item: LibraryItemApi | Record<string, unknown>): 
       ? mediaType
       : "other";
   const id = String(raw.id ?? raw.Id ?? "");
+  const playbackStatus = raw.playbackStatus ?? raw.PlaybackStatus;
 
   return {
     id,
@@ -643,6 +659,8 @@ export function mapLibraryItem(item: LibraryItemApi | Record<string, unknown>): 
     description: typeof raw.description === "string" ? raw.description : undefined,
     mediaType: normalizedMediaType,
     fileUrl: libraryDownloadUrl(id),
+    playUrl: libraryPlayUrl(id, typeof playbackStatus === "string" ? playbackStatus : undefined),
+    playbackStatus: typeof playbackStatus === "string" ? playbackStatus : undefined,
     requiresAuth: true,
   };
 }

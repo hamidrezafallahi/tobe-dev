@@ -24,12 +24,12 @@ public class GetSessionFilesQueryHandler(IUnitOfWork db)
             .Where(m => m.ClassId == session.ClassId)
             .Select(m => m.LibraryItem)
             .OrderByDescending(i => i.CreatedAt)
-            .Select(i => new { i.Id, i.Title, i.MediaType, i.MimeType, i.UploadedByUserId, i.UploadedBy.FullName, i.CreatedAt })
+            .Select(i => new { i.Id, i.Title, i.MediaType, i.MimeType, i.UploadedByUserId, i.UploadedBy.FullName, i.CreatedAt, i.PlaybackStatus })
             .ToListAsync(cancellationToken);
 
         return ServiceResult<List<SessionFileDto>>.Ok(rows
             .DistinctBy(r => r.Id)
-            .Select(r => new SessionFileDto(r.Id, r.Title, r.MediaType.ToString(), r.MimeType, r.UploadedByUserId, r.FullName, r.CreatedAt))
+            .Select(r => new SessionFileDto(r.Id, r.Title, r.MediaType.ToString(), r.MimeType, r.UploadedByUserId, r.FullName, r.CreatedAt, r.PlaybackStatus.ToString()))
             .ToList());
     }
 }

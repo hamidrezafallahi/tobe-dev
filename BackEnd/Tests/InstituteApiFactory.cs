@@ -35,7 +35,8 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
             {
                 ["Smtp:Enabled"] = "true",
                 ["Smtp:SiteUrl"] = "http://localhost:8088",
-                ["Billing:ActivateOnPay"] = "false"
+                ["Billing:ActivateOnPay"] = "false",
+                ["Recordings:Directory"] = Path.Combine(Path.GetTempPath(), $"li-rec-{Guid.NewGuid():N}")
             };
             foreach (var kv in ExtraConfig)
                 values[kv.Key] = kv.Value;

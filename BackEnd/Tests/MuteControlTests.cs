@@ -175,7 +175,7 @@ public class MuteControlTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task P071_Teacher_joins_with_av_grant_student_must_request_then_teacher_grants()
+    public async Task P071_Student_joins_with_av_allowed_asks_again_only_after_teacher_turns_it_off()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacher = await LoginAsync("teacher@institute.local", "ChangeMe!123");
@@ -215,14 +215,6 @@ public class MuteControlTests : IClassFixture<InstituteApiFactory>
 
         var granted = new TaskCompletionSource<(int UserId, bool HasAudio, bool HasVideo)>(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        studentHub.On<object>("MediaPermissionChanged", payload =>
-        {
-            var json = JsonSerializer.SerializeToElement(payload);
-            granted.TrySetResult((
-                json.GetProperty("userId").GetInt32(),
-                json.GetProperty("hasAudio").GetBoolean(),
-                json.GetProperty("hasVideo").GetBoolean()));
-        });
 
         await teacherHub.StartAsync();
         await studentHub.StartAsync();
@@ -236,10 +228,27 @@ public class MuteControlTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(teacherId, teacherRoom.GetProperty("selfUserId").GetInt32());
         Assert.Equal(teacherId, teacherRoom.GetProperty("teacherUserId").GetInt32());
 
+        // Mic and camera are allowed from the start: no request needed.
         var studentRoom = await studentState.Task.WaitAsync(TimeSpan.FromSeconds(8));
-        Assert.False(studentRoom.GetProperty("selfHasAudio").GetBoolean());
-        Assert.False(studentRoom.GetProperty("selfHasVideo").GetBoolean());
+        Assert.True(studentRoom.GetProperty("selfHasAudio").GetBoolean());
+        Assert.True(studentRoom.GetProperty("selfHasVideo").GetBoolean());
         Assert.False(studentRoom.GetProperty("selfIsTeacher").GetBoolean());
+
+        // The teacher turns them off; only now the student has to ask.
+        var revoked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        studentHub.On<object>("MediaPermissionChanged", payload =>
+        {
+            var json = JsonSerializer.SerializeToElement(payload);
+            if (!json.GetProperty("hasAudio").GetBoolean())
+                revoked.TrySetResult();
+            else
+                granted.TrySetResult((
+                    json.GetProperty("userId").GetInt32(),
+                    json.GetProperty("hasAudio").GetBoolean(),
+                    json.GetProperty("hasVideo").GetBoolean()));
+        });
+        await teacherHub.InvokeAsync("SetMediaPermission", studentId, false, false);
+        await revoked.Task.WaitAsync(TimeSpan.FromSeconds(8));
 
         await studentHub.InvokeAsync("RequestMedia", true, true);
         var req = await requested.Task.WaitAsync(TimeSpan.FromSeconds(8));
@@ -307,7 +316,7 @@ public class MuteControlTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task P071_Student_rejoin_resets_video_permission()
+    public async Task P071_Student_rejoin_keeps_what_the_teacher_turned_off()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacher = await LoginAsync("teacher@institute.local", "ChangeMe!123");
@@ -346,9 +355,10 @@ public class MuteControlTests : IClassFixture<InstituteApiFactory>
             rejoinState.TrySetResult(json);
         });
         await studentHub.InvokeAsync("JoinRoom", sessionId);
+        // Leaving and coming back does not bypass the teacher: the mic stays off, the camera stays allowed.
         var room = await rejoinState.Task.WaitAsync(TimeSpan.FromSeconds(8));
         Assert.False(room.GetProperty("selfHasAudio").GetBoolean());
-        Assert.False(room.GetProperty("selfHasVideo").GetBoolean());
+        Assert.True(room.GetProperty("selfHasVideo").GetBoolean());
 
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
@@ -356,7 +366,7 @@ public class MuteControlTests : IClassFixture<InstituteApiFactory>
             var row = await db.LiveSessionParticipants
                 .FirstAsync(p => p.LiveSessionId == sessionId && p.UserId == studentId && p.LeftAt == null);
             Assert.False(row.HasAudio);
-            Assert.False(row.HasVideo);
+            Assert.True(row.HasVideo);
         }
 
         await teacherHub.InvokeAsync("LeaveRoom");

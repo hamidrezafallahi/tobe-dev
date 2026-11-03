@@ -50,6 +50,8 @@ export default function ClassroomToolsPreview() {
   const [ops, setOps] = useState<WhiteboardOp[]>([]);
   const [hasAudio, setHasAudio] = useState(false);
   const [hasVideo, setHasVideo] = useState(false);
+  // Off by default: the smoke test expects one tile. On = the room with the board open (filmstrip on top).
+  const [strip, setStrip] = useState(false);
 
   return (
     <div className="room" style={{ gridTemplateRows: "auto minmax(0,1fr)", height: "auto", minHeight: "100dvh", overflow: "auto" }}>
@@ -74,6 +76,25 @@ export default function ClassroomToolsPreview() {
           />
         </div>
         <FilesPreview />
+        <button type="button" className="btn sec sm" style={{ alignSelf: "flex-start" }} onClick={() => setStrip((v) => !v)} aria-pressed={strip}>
+          {strip ? "بدون نوار کارت‌ها" : "نوار کارت‌ها بالای وایت‌برد"}
+        </button>
+        {strip ? (
+          <div className="strip" data-testid="preview-strip">
+            {["سارا محمدی", "علی رضایی", "مینا کریمی", "رضا احمدی"].map((name, i) => (
+              <Tile
+                key={name}
+                small
+                p={{ key: `s${i}`, userId: 10 + i, name, isLocal: false, isTeacher: false, micOff: i % 2 === 0, hasAudio: i !== 1, hasVideo: i !== 2 }}
+                canModerate
+                onToggleAudio={() => undefined}
+                onToggleVideo={() => undefined}
+                onKick={() => undefined}
+                onSpotlight={() => undefined}
+              />
+            ))}
+          </div>
+        ) : null}
         <div style={{ height: 420, display: "flex" }}>
           <Board
             canEdit

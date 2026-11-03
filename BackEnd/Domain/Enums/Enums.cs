@@ -24,6 +24,18 @@ public enum MediaType
     Worksheet = 4
 }
 
+/// <summary>Audio/video library files: whether a copy every browser can play has been made.</summary>
+public enum PlaybackStatus
+{
+    /// <summary>Not looked at yet (new upload, or uploaded before conversion existed).</summary>
+    Unchecked = 0,
+    Converting = 1,
+    /// <summary>Plays everywhere: the original as it is, or the converted copy.</summary>
+    Ready = 2,
+    /// <summary>Conversion failed; the original is served.</summary>
+    Failed = 3
+}
+
 public enum AcademicTermStatus
 {
     Open = 0,

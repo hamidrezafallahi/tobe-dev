@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Application.Features.Classroom;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +37,17 @@ public partial class ClassroomHub
         => Task.WhenAll(
             hub.Clients.Group(GroupName(roomCode)).SendAsync("SessionEnded", new { sessionId }),
             hub.Clients.Group(WaitingGroupName(roomCode)).SendAsync("SessionEnded", new { sessionId }));
+
+    /// <summary>A recording started or ended (REST): the room's "recording" chip follows.</summary>
+    public static Task BroadcastRecordingChangedAsync(IHubContext<ClassroomHub> hub, string roomCode, LiveSessionDto session)
+        => hub.Clients.Group(GroupName(roomCode)).SendAsync("RecordingChanged", new
+        {
+            recordingStatus = session.RecordingStatus,
+            recordingStartedAt = session.RecordingStartedAt,
+            recordingEndedAt = session.RecordingEndedAt,
+            recordingPath = session.RecordingPath,
+            recordingFailureReason = session.RecordingFailureReason
+        });
 
     /// <summary>The class files changed (REST upload or removal): everyone reloads the Files panel.</summary>
     public static Task BroadcastFilesChangedAsync(IHubContext<ClassroomHub> hub, string roomCode)
@@ -267,7 +279,28 @@ public partial class ClassroomHub
                 throw new HubException("Unknown group.");
             state.TeacherFocusGroup = group;
             if (group is int joined)
+            {
                 state.HelpGroups.Remove(joined);
+                state.TeacherBroadcast = false;
+            }
+        }
+        await Clients.Group(GroupName(conn.RoomCode)).SendAsync("BreakoutChanged", BuildBreakoutPayload(state));
+    }
+
+    /// <summary>
+    /// Teacher speaks to all groups at once without entering one (on = every student hears the teacher;
+    /// the groups keep hearing only themselves). Joining a group ends it.
+    /// </summary>
+    public async Task SetTeacherBreakoutBroadcast(bool on)
+    {
+        var conn = RequireAdmitted();
+        await EnsureTeacherAsync(conn.SessionId, conn.UserId);
+        var state = ActiveBreakout(conn.RoomCode);
+        lock (state.Gate)
+        {
+            state.TeacherBroadcast = on;
+            if (on)
+                state.TeacherFocusGroup = null;
         }
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("BreakoutChanged", BuildBreakoutPayload(state));
     }

@@ -1,4 +1,5 @@
 using Api.Hubs;
+using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Domain.Interfaces;
 using LanguageInstitute.Application.Features.LiveSessions;
 using Microsoft.AspNetCore.SignalR;
@@ -24,7 +25,8 @@ public class LiveSessionAutoCloseHostedService(
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-                var closed = await LiveSessionAutoClose.ApplyAsync(db, DateTime.UtcNow, stoppingToken);
+                var recordings = scope.ServiceProvider.GetRequiredService<IRecordingFileStore>();
+                var closed = await LiveSessionAutoClose.ApplyAsync(db, DateTime.UtcNow, stoppingToken, recordings);
                 foreach (var s in closed)
                     await ClassroomHub.BroadcastSessionEndedAsync(hub, s.RoomCode, s.Id);
                 if (closed.Count > 0)

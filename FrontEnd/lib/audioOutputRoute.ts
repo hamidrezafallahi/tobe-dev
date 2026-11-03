@@ -1,7 +1,9 @@
 /** Android Chrome exposes speaker/earpiece as audioinput labels; selecting them also routes playback. */
 
 export type AudioRouteMode = "speaker" | "earpiece" | "headset";
+/** "auto" = the device's own default: a connected headset, otherwise the main loudspeaker. */
 export type AudioOutputMode =
+  | "auto"
   | "headset"
   | "smallSpeaker"
   | "largeSpeaker"
@@ -67,10 +69,11 @@ export function supportsMediaSinkId(
 
 const STORAGE_KEY = "classroom.audioRoute";
 
-export function readStoredAudioMode(defaultValue: AudioOutputMode = "headset"): AudioOutputMode {
+export function readStoredAudioMode(defaultValue: AudioOutputMode = "auto"): AudioOutputMode {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (
+      raw === "auto" ||
       raw === "headset" ||
       raw === "smallSpeaker" ||
       raw === "largeSpeaker" ||

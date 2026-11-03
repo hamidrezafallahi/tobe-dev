@@ -53,7 +53,7 @@ export function applyPreferredAudioSession(mode: AudioOutputMode): void {
   }
 }
 
-export async function unlockClassroomAudio(mode: AudioOutputMode = "headset"): Promise<void> {
+export async function unlockClassroomAudio(mode: AudioOutputMode = "auto"): Promise<void> {
   applyPreferredAudioSession(mode);
   const ctx = getSharedAudioContext();
   if (!ctx) return;
@@ -73,7 +73,8 @@ export async function resolveAudioSinkId(
   mode: AudioOutputMode
 ): Promise<string | null> {
   if (mode === "muted") return null;
-  if (mode === "smallSpeaker") return "";
+  // Empty string = the OS default output, which follows a headset being plugged in or removed.
+  if (mode === "smallSpeaker" || mode === "auto") return "";
   // A connected headset is picked by name: the OS default may still be the speakers.
   const matched = await findAudioOutputDeviceId(mode === "headset" ? "headset" : "speaker");
   if (matched) return matched;
@@ -87,14 +88,22 @@ export async function resolveAudioSinkId(
  * The route sticks, so "headset" has to open the headset input (or, with
  * none connected, the earpiece) to take the sound off the loudspeaker again.
  */
-export async function nudgeMobileAudioRoute(mode: "smallSpeaker" | "largeSpeaker" | "headset"): Promise<void> {
+export async function nudgeMobileAudioRoute(mode: "auto" | "smallSpeaker" | "largeSpeaker" | "headset"): Promise<void> {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
     return;
   }
-  const route: AudioRouteMode = mode === "largeSpeaker" ? "speaker" : mode === "smallSpeaker" ? "earpiece" : "headset";
-  const inputId =
-    (await findAudioInputDeviceId(route)) ??
-    (mode === "headset" ? await findAudioInputDeviceId("earpiece") : null);
+  let inputId: string | null;
+  if (mode === "auto") {
+    // Only Android lists the speakerphone as an input; elsewhere the OS default already applies.
+    const speakerId = await findAudioInputDeviceId("speaker");
+    if (!speakerId) return;
+    inputId = (await findAudioInputDeviceId("headset")) ?? speakerId;
+  } else {
+    const route: AudioRouteMode = mode === "largeSpeaker" ? "speaker" : mode === "smallSpeaker" ? "earpiece" : "headset";
+    inputId =
+      (await findAudioInputDeviceId(route)) ??
+      (mode === "headset" ? await findAudioInputDeviceId("earpiece") : null);
+  }
   if (!inputId) return;
   try {
     const poke = await navigator.mediaDevices.getUserMedia({

@@ -129,15 +129,16 @@ public class LiveSession : BaseEntity
         Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16))
             .TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    /// <summary>P081 — mark recording started (metadata Pending; no media capture here).</summary>
+    /// <summary>
+    /// P081 — mark the room as being recorded (Pending); the media itself is a <see cref="SessionRecording"/>.
+    /// A class can be recorded again after a recording ended, so Available/Failed may start over.
+    /// </summary>
     public void StartRecording(int? currentUserId = null)
     {
         if (Status == LiveSessionStatus.Closed)
             throw new DomainException("Session is closed.");
         if (RecordingStatus == RecordingStatus.Pending)
             throw new DomainException("Recording is already pending.");
-        if (RecordingStatus == RecordingStatus.Available)
-            throw new DomainException("Recording already available for this session.");
 
         RecordingStatus = RecordingStatus.Pending;
         RecordingStartedAt = DateTime.UtcNow;

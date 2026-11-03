@@ -11,11 +11,7 @@ import type {
   RoomPeer,
   SignalEnvelope,
 } from '@hooks/useClassroomHub';
-import {
-  readStoredAudioMode,
-  writeStoredAudioMode,
-  type AudioOutputMode,
-} from '@lib/audioOutputRoute';
+import type { AudioOutputMode } from '@lib/audioOutputRoute';
 import {
   applyPreferredAudioSession,
   findSenderForKind,
@@ -201,13 +197,13 @@ export function useWebRtcMesh({
   const [remotes, setRemotes] = useState<RemotePeer[]>([]);
   const [micOn, setMicOn] = useState(false);
   const [camOn, setCamOn] = useState(false);
-  // Let the operating system route audio to a connected headset by default.
-  const [audioOutputMode, setAudioOutputMode] = useState<AudioOutputMode>("headset");
+  // Every entry starts on the device default: a connected headset, otherwise the main loudspeaker.
+  const [audioOutputMode, setAudioOutputMode] = useState<AudioOutputMode>("auto");
   const [audioSinkId, setAudioSinkId] = useState<string | null>(null);
   const [speakerHint, setSpeakerHint] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [usingSimulatedMedia, setUsingSimulatedMedia] = useState(false);
-  const audioOutputModeRef = useRef<AudioOutputMode>("headset");
+  const audioOutputModeRef = useRef<AudioOutputMode>("auto");
   const removedPeerConnectionsRef = useRef(new Set<string>());
 
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
@@ -295,7 +291,6 @@ export function useWebRtcMesh({
   const applyAudioRoute = useCallback(async (mode: AudioOutputMode) => {
     audioOutputModeRef.current = mode;
     setAudioOutputMode(mode);
-    writeStoredAudioMode(mode);
     applyPreferredAudioSession(mode);
     await unlockClassroomAudio(mode);
     if (localStreamRef.current && mode !== "muted") {
@@ -323,9 +318,23 @@ export function useWebRtcMesh({
   }, []);
 
   useEffect(() => {
-    const preferred = readStoredAudioMode();
-    audioOutputModeRef.current = preferred;
-    void applyAudioRoute(preferred);
+    void applyAudioRoute("auto");
+    // A headset plugged in or removed mid-class: the default route follows it (Android needs a nudge).
+    const devices = navigator.mediaDevices;
+    if (!devices?.addEventListener) return;
+    let timer: number | undefined;
+    const onDeviceChange = () => {
+      // Debounced: a Bluetooth headset reports several changes while it connects.
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (audioOutputModeRef.current === "auto") void applyAudioRoute("auto");
+      }, 600);
+    };
+    devices.addEventListener("devicechange", onDeviceChange);
+    return () => {
+      window.clearTimeout(timer);
+      devices.removeEventListener("devicechange", onDeviceChange);
+    };
   }, [applyAudioRoute]);
 
   const toggleSpeaker = useCallback(() => {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 
 import { Icon, avatarColor, cx } from "@components/ui/kit";
 import type { RemotePeer } from "@hooks/useWebRtcMesh";
@@ -27,6 +28,81 @@ export type TileModel = {
   /** LiveKit adaptive stream: report this tile's video size and visibility; returns the cleanup. */
   observeVideo?: (el: HTMLVideoElement) => () => void;
 };
+
+const MENU_GAP = 6;
+const VIEW_GUTTER = 8;
+
+/**
+ * The teacher's per-student menu. It is portalled to <body> so the tile's rounded clip and the narrow
+ * filmstrip cannot cut it: next to the button (below it when there is room, else above), kept inside the
+ * screen on desktop, and a bottom sheet on phones.
+ */
+function TileMenu({ anchor, name, onClose, children }: { anchor: RefObject<HTMLButtonElement | null>; name: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [phone] = useState(() => window.matchMedia("(max-width: 639px)").matches);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (phone) return;
+    function place() {
+      const a = anchor.current?.getBoundingClientRect();
+      const m = ref.current;
+      if (!a || !m) return;
+      const w = m.offsetWidth;
+      const h = m.offsetHeight;
+      const below = a.bottom + MENU_GAP + h <= window.innerHeight - VIEW_GUTTER;
+      const top = below ? a.bottom + MENU_GAP : Math.max(VIEW_GUTTER, a.top - MENU_GAP - h);
+      // RTL: the menu's right edge lines up with the button's right edge, then it is kept on screen.
+      const left = Math.min(Math.max(VIEW_GUTTER, a.right - w), window.innerWidth - VIEW_GUTTER - w);
+      setPos({ top, left });
+    }
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [anchor, phone]);
+
+  useEffect(() => {
+    function onDown(e: PointerEvent) {
+      const t = e.target as Node;
+      if (ref.current?.contains(t) || anchor.current?.contains(t)) return;
+      onClose();
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    // The strip scrolls sideways; a menu left behind would point at another tile.
+    function onScroll(e: Event) {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    }
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    if (!phone) window.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [anchor, onClose, phone]);
+
+  if (phone) {
+    return createPortal(
+      <div className="ov" role="dialog" aria-modal="true" aria-label={`گزینه‌های ${name}`}>
+        <div className="scrim" onClick={onClose} />
+        <div className="sheet tsheet" ref={ref}>
+          <b className="sm" style={{ display: "block", marginBottom: 8 }}>{name}</b>
+          {children}
+        </div>
+      </div>,
+      document.body
+    );
+  }
+  return createPortal(
+    <div ref={ref} className="tpop" role="menu" aria-label={`گزینه‌های ${name}`} style={pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 }}>
+      {children}
+    </div>,
+    document.body
+  );
+}
 
 /**
  * One participant tile. Remote audio plays through a hidden <audio> (setSinkId on Chrome/Android);
@@ -73,6 +149,7 @@ export default function Tile({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
   const muted = audioMuted || audioOutputMode === "muted";
 
@@ -131,7 +208,7 @@ export default function Tile({
 
   return (
     <div
-      className={cx("tile", speaking && !p.screen && "spk", selected && "sel", className)}
+      className={cx("tile", small && "small", menu && "menu-open", speaking && !p.screen && "spk", selected && "sel", className)}
       style={{ ["--av" as string]: avatarColor(p.name), ...style }}
       onClick={onSelect}
       role={onSelect ? "button" : undefined}
@@ -201,33 +278,39 @@ export default function Tile({
 
       {remoteStudent && !p.screen ? (
         <span className="tmenu" data-testid="peer-av-controls" onClick={(e) => e.stopPropagation()}>
-          <button type="button" className={p.hasAudio ? "" : "off"} onClick={onToggleAudio} aria-label={p.hasAudio ? "قطع صدای این نفر" : "اجازه صدا"} title={p.hasAudio ? "قطع صدای این نفر" : "اجازه صدا"}>
+          <button type="button" className={cx("av", !p.hasAudio && "off")} onClick={onToggleAudio} aria-label={p.hasAudio ? "قطع صدای این نفر" : "اجازه صدا"} title={p.hasAudio ? "قطع صدای این نفر" : "اجازه صدا"}>
             <Icon name={p.hasAudio ? "mic" : "micOff"} />
           </button>
-          <button type="button" className={p.hasVideo ? "" : "off"} onClick={onToggleVideo} aria-label={p.hasVideo ? "قطع تصویر این نفر" : "اجازه تصویر"} title={p.hasVideo ? "قطع تصویر این نفر" : "اجازه تصویر"}>
+          <button type="button" className={cx("av", !p.hasVideo && "off")} onClick={onToggleVideo} aria-label={p.hasVideo ? "قطع تصویر این نفر" : "اجازه تصویر"} title={p.hasVideo ? "قطع تصویر این نفر" : "اجازه تصویر"}>
             <Icon name={p.hasVideo ? "video" : "videoOff"} />
           </button>
-          <span style={{ position: "relative" }}>
-            <button type="button" onClick={() => setMenu((m) => !m)} aria-label="گزینه‌های بیشتر" aria-expanded={menu}>
-              <Icon name="moreV" />
-            </button>
-            {menu ? (
-              <span className="pop" role="menu" style={{ bottom: "calc(100% + 6px)", flexDirection: "column", alignItems: "stretch" }}>
-                {onSpotlight ? (
-                  <button type="button" role="menuitem" onClick={() => { setMenu(false); onSpotlight(); }}>
-                    <Icon name="spotlight" size="s" />
-                    نمایش برای همه
-                  </button>
-                ) : null}
-                {onKick ? (
-                  <button type="button" role="menuitem" style={{ color: "var(--bad)" }} onClick={() => { setMenu(false); onKick(); }}>
-                    <Icon name="door" size="s" />
-                    اخراج از کلاس
-                  </button>
-                ) : null}
-              </span>
-            ) : null}
-          </span>
+          <button ref={moreRef} type="button" onClick={() => setMenu((m) => !m)} aria-label={`گزینه‌های بیشتر برای ${p.name}`} aria-haspopup="menu" aria-expanded={menu} title="گزینه‌های بیشتر">
+            <Icon name="moreV" />
+          </button>
+          {menu ? (
+            <TileMenu anchor={moreRef} name={p.name} onClose={() => setMenu(false)}>
+              <button type="button" role="menuitem" onClick={() => { setMenu(false); onToggleAudio?.(); }}>
+                <Icon name={p.hasAudio ? "micOff" : "mic"} size="s" />
+                {p.hasAudio ? "بستن میکروفون" : "اجازهٔ میکروفون"}
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(false); onToggleVideo?.(); }}>
+                <Icon name={p.hasVideo ? "videoOff" : "video"} size="s" />
+                {p.hasVideo ? "بستن دوربین" : "اجازهٔ دوربین"}
+              </button>
+              {onSpotlight ? (
+                <button type="button" role="menuitem" onClick={() => { setMenu(false); onSpotlight(); }}>
+                  <Icon name="spotlight" size="s" />
+                  نمایش برای همه
+                </button>
+              ) : null}
+              {onKick ? (
+                <button type="button" role="menuitem" className="bad" onClick={() => { setMenu(false); onKick(); }}>
+                  <Icon name="door" size="s" />
+                  اخراج از کلاس
+                </button>
+              ) : null}
+            </TileMenu>
+          ) : null}
         </span>
       ) : null}
     </div>
