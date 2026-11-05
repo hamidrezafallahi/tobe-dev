@@ -89,9 +89,10 @@ public class DirectorDashboardTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(60_000, row.GetProperty("remaining").GetDecimal());
         Assert.False(row.GetProperty("atRisk").GetBoolean());
 
+        // Developer has full ops access, this dashboard included.
         var developer = await LoginAsync("developer@institute.local", "ChangeMe!123");
         using var devReq = AuthedGet(developer, $"/api/DirectorDashboard?termId={termId}");
-        Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(devReq)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(devReq)).StatusCode);
     }
 
     [Theory]

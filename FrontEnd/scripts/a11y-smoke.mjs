@@ -16,9 +16,9 @@ const dashShell = readFileSync(join(root, "components/shell/DashShell.tsx"), "ut
 const publicShell = readFileSync(join(root, "components/shell/PublicShell.tsx"), "utf8");
 const publicHeader = readFileSync(join(root, "components/shell/PublicHeader.tsx"), "utf8");
 const bell = readFileSync(join(root, "components/shell/NotificationsMenu.tsx"), "utf8");
-const kit = readFileSync(join(root, "components/ui/kit.tsx"), "utf8");
+const kit = readFileSync(join(root, "components/ui/kitClient.tsx"), "utf8");
 const login = readFileSync(join(root, "components/site/LoginForm.tsx"), "utf8");
-const messages = readFileSync(join(root, "lib/i18n/messages.ts"), "utf8");
+const messages = readFileSync(join(root, "lib/i18n/dict/core.ts"), "utf8");
 const checklist = readFileSync(join(repo, "A11Y.md"), "utf8");
 
 assert.match(css, /:focus-visible\{/);
@@ -35,9 +35,9 @@ assert.match(dashShell, /<nav aria-label=/);
 assert.match(publicHeader, /<nav aria-label=/);
 assert.match(publicHeader, /aria-expanded=\{menu\}/);
 // Field wraps its control in a <label>, so every Field input is labelled.
-assert.match(kit, /export function Field[\s\S]{0,400}<label className=\{cx\("fld"/);
+assert.match(kit, /export function Field[\s\S]{0,600}<label className=\{cx\("fld"/);
 assert.match(login, /role="alert"/);
-assert.match(login, /<Field label="ایمیل">/);
+assert.match(login, /<Field label=\{t\("login\.email"\)\}>/);
 // The password label must point at the input: it sits next to the "forgot password" button.
 assert.match(login, /htmlFor="login-password"/);
 assert.match(login, /id="login-password"/);

@@ -45,7 +45,7 @@ internal static class TeacherScheduleConflictLookup
             return null;
 
         return
-            $"Teacher already has an overlapping schedule: {hit.ClassTitle} ({dayOfWeek} {hit.StartTime.ToString("HH:mm")}ΓÇô{hit.EndTime.ToString("HH:mm")}).";
+            $"Teacher already has an overlapping schedule: {hit.ClassTitle} ({dayOfWeek} {hit.StartTime.ToString("HH:mm")}–{hit.EndTime.ToString("HH:mm")}).";
     }
 }
 

@@ -118,13 +118,13 @@ internal static class WaitlistService
             waitlistEntryId = entry.Id,
             expiresAt = entry.ExpiresAt
         });
-        var body = $"╪¬╪º {entry.ExpiresAt:yyyy-MM-dd HH:mm} UTC ┘ü╪▒╪╡╪¬ ┘╛╪░█î╪▒╪┤ ╪»╪º╪▒█î╪».";
+        var body = $"تا {entry.ExpiresAt:yyyy-MM-dd HH:mm} UTC فرصت پذیرش دارید.";
         try
         {
             db.InAppNotifications.Add(InAppNotification.CreateInApp(
                 entry.StudentUserId,
                 InAppNotification.TemplateWaitlistOffered,
-                $"┘╛█î╪┤┘å┘ç╪º╪» ╪½╪¿╪¬ΓÇî┘å╪º┘à: {courseClass.Title}",
+                $"پیشنهاد ثبت‌نام: {courseClass.Title}",
                 body,
                 InAppNotification.EntityWaitlistEntry,
                 entry.Id,

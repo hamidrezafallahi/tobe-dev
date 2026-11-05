@@ -28,10 +28,11 @@ public class InvoiceTests : IClassFixture<InstituteApiFactory>
         var enrollments = await GetJsonAsync(director, $"/api/Classes/{classId}/enrollments");
         var enrollmentId = enrollments.GetProperty("data")[0].GetProperty("id").GetInt32();
 
+        var dueDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30).ToString("yyyy-MM-dd");
         using var issue = AuthedJson(director, HttpMethod.Post, "/api/Invoices", new
         {
             enrollmentId,
-            dueDate = "2026-09-01"
+            dueDate
         });
         var res = await _client.SendAsync(issue);
         res.EnsureSuccessStatusCode();
@@ -44,7 +45,7 @@ public class InvoiceTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(0, data.GetProperty("discountAmount").GetDecimal());
         Assert.Equal(2_000_000, data.GetProperty("netAmount").GetDecimal());
         Assert.Equal("IRR", data.GetProperty("currency").GetString());
-        Assert.Equal("2026-09-01", data.GetProperty("dueDate").GetString());
+        Assert.Equal(dueDate, data.GetProperty("dueDate").GetString());
         var line = data.GetProperty("lineItems")[0];
         Assert.Equal("Morning B1", line.GetProperty("description").GetString());
         Assert.Equal(2_000_000, line.GetProperty("lineTotal").GetDecimal());

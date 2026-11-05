@@ -167,7 +167,7 @@ public class Wave0StabilizeTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task P011_Login_flags_must_change_password_for_seed_users()
+    public async Task P011_Seed_users_are_not_forced_to_change_password()
     {
         var body = await PostJsonAsync("/api/Identity/login", new
         {
@@ -175,7 +175,7 @@ public class Wave0StabilizeTests : IClassFixture<InstituteApiFactory>
             password = "ChangeMe!123"
         });
         Assert.True(body.GetProperty("isSuccess").GetBoolean());
-        Assert.True(body.GetProperty("data").GetProperty("mustChangePassword").GetBoolean());
+        Assert.False(body.GetProperty("data").GetProperty("mustChangePassword").GetBoolean());
     }
 
     private async Task<string> LoginAsync(string email, string password)

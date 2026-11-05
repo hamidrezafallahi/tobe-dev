@@ -182,7 +182,7 @@ public class VerifyCertificateQueryHandler(IUnitOfWork db)
 
         var fingerprint = cert.PayloadHash.Length <= 12
             ? cert.PayloadHash
-            : $"{cert.PayloadHash[..8]}ΓÇª{cert.PayloadHash[^4..]}";
+            : $"{cert.PayloadHash[..8]}…{cert.PayloadHash[^4..]}";
 
         return ServiceResult<CertificatePublicVerifyDto>.Ok(new CertificatePublicVerifyDto(
             Valid: true,

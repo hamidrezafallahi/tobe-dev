@@ -60,9 +60,11 @@ assert.equal(jalaliLatn("2026-08-15T23:30:00"), "1405/05/24");
 
 const termsSrc = readFileSync(join(root, "app/dashboard/terms/page.tsx"), "utf8");
 const debtorsSrc = readFileSync(join(root, "app/dashboard/debtors/page.tsx"), "utf8");
-assert.match(termsSrc, /from "@lib\/fa"/);
-assert.match(termsSrc, /dayDateFa\(t\.startDate\)/);
-assert.match(debtorsSrc, /from "@lib\/fa"/);
-assert.match(debtorsSrc, /dayDateFa\(i\.dueDate\)/);
+const formatSrc = readFileSync(join(root, "lib/i18n/format.ts"), "utf8");
+// Pages format dates with useI18n().fmtDayDate, which is dayDateFa from lib/fa.ts in Persian.
+assert.match(formatSrc, /import \* as faFmt from "@lib\/fa"/);
+assert.match(formatSrc, /if \(!en\) return faFmt\.dayDateFa\(value\)/);
+assert.match(termsSrc, /fmtDayDate\(term\.startDate\)/);
+assert.match(debtorsSrc, /fmtDayDate\(/);
 
 console.log("P090_JALALI_DATE_OK");

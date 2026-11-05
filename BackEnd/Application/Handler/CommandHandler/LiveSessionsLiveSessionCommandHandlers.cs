@@ -64,7 +64,7 @@ public class OpenLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Ope
         db.LiveSessions.Add(session);
         await db.SaveChangesAsync(cancellationToken);
 
-        // P079 ΓÇö LiveSession must attach to Occurrence (no orphan live room).
+        // P079 — LiveSession must attach to Occurrence (no orphan live room).
         try
         {
             occurrence.AttachLiveSession(session.Id, request.TeacherUserId);
@@ -754,7 +754,7 @@ public class DeleteChatMessageCommandHandler(IUnitOfWork db)
     }
 }
 
-/// <summary>P081 ΓÇö teacher starts recording metadata (Pending).</summary>
+/// <summary>P081 — teacher starts recording metadata (Pending).</summary>
 
 public class StartSessionRecordingCommandHandler(IUnitOfWork db)
     : IRequestHandler<StartSessionRecordingCommand, ServiceResult<LiveSessionDto>>
@@ -787,7 +787,7 @@ public class StartSessionRecordingCommandHandler(IUnitOfWork db)
     }
 }
 
-/// <summary>P081 ΓÇö stop recording ΓåÆ Available (path) or Failed.</summary>
+/// <summary>P081 — stop recording → Available (path) or Failed.</summary>
 
 public class StopSessionRecordingCommandHandler(IUnitOfWork db)
     : IRequestHandler<StopSessionRecordingCommand, ServiceResult<LiveSessionDto>>

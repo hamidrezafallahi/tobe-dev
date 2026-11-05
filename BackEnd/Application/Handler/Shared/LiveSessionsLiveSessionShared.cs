@@ -34,7 +34,7 @@ internal static class LiveSessionMaps
         session.RecordingFailureReason);
 }
 
-/// <summary>P077 ΓÇö simple sliding-window chat anti-spam (per session + user).</summary>
+/// <summary>P077 — simple sliding-window chat anti-spam (per session + user).</summary>
 
 internal static class ChatRateLimiter
 {
@@ -59,7 +59,7 @@ internal static class ChatRateLimiter
         return true;
     }
 
-    /// <summary>Test helper ΓÇö clear buckets between tests if needed.</summary>
+    /// <summary>Test helper — clear buckets between tests if needed.</summary>
     internal static void Reset() => Buckets.Clear();
 }
 

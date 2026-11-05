@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const users = readFileSync(join(root, "app/dashboard/users/page.tsx"), "utf8");
+const dictionary = readFileSync(join(root, "lib/i18n/dict/dash2.ts"), "utf8");
 
 assert.doesNotMatch(users, /sampleUsers/);
 assert.match(users, /password/);
@@ -18,6 +19,7 @@ assert.match(users, /run\("Users", "POST", \{[^}]*email:[^}]*password: form\.pas
 assert.match(users, /minLength=\{[^}]*8\}/);
 assert.match(users, /required=\{!form\.id\}/);
 // Success and failure are reported to staff (useAction toasts).
-assert.match(users, /"کاربر ساخته شد"/);
+assert.match(users, /t\("usersAdmin\.created"\)/);
+assert.match(dictionary, /created: "کاربر ساخته شد"/);
 
 console.log("P099_FREEZE_UI_OK");

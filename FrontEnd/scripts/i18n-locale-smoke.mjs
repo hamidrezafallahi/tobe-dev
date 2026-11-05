@@ -4,21 +4,37 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const messagesSrc = readFileSync(join(root, "lib/i18n/messages.ts"), "utf8");
 const localeSrc = readFileSync(join(root, "lib/i18n/locale.ts"), "utf8");
+const dictDir = join(root, "lib/i18n/dict");
 
-assert.match(messagesSrc, /fa:\s*\{/);
-assert.match(messagesSrc, /en:\s*\{/);
-assert.match(messagesSrc, /nav:\s*\{/);
-assert.match(messagesSrc, /auth:\s*\{/);
-assert.match(messagesSrc, /dashboard:\s*\{/);
-assert.match(messagesSrc, /verify:\s*\{/);
-assert.match(messagesSrc, /home:\s*\{/);
+/** A dictionary file is one plain object literal per locale once its types are taken out. */
+function loadDictionary(file) {
+  const source = readFileSync(join(dictDir, file), "utf8")
+    .replace(/^import type .*$/m, "")
+    .replace("export const fa =", "exports.fa =")
+    .replace("export const en: Shape<typeof fa> =", "exports.en =")
+    .replace(/\}\s*as const;/, "};");
+  const exports = {};
+  vm.runInNewContext(source, { exports });
+  assert.ok(exports.fa && exports.en, `${file} must export fa and en`);
+  return exports;
+}
+
+const dictFiles = readdirSync(dictDir).filter((file) => file.endsWith(".ts"));
+assert.ok(dictFiles.length > 0, "no dictionaries in lib/i18n/dict");
+for (const file of dictFiles) {
+  const area = file.replace(/\.ts$/, "");
+  assert.match(messagesSrc, new RegExp(`\\.\\.\\.${area}\\.fa`), `messages.ts must merge ${file} (fa)`);
+  assert.match(messagesSrc, new RegExp(`\\.\\.\\.${area}\\.en`), `messages.ts must merge ${file} (en)`);
+}
+const dictionaries = dictFiles.map(loadDictionary);
 
 // Both locales must define the same leaf paths used by main shells.
 const requiredPaths = [
@@ -44,59 +60,14 @@ const requiredPaths = [
   "a11y.mainNav",
 ];
 
-function extractLocaleBlock(src, locale) {
-  const marker = `${locale}: {`;
-  const start = src.indexOf(marker);
-  assert.ok(start >= 0, `missing locale block ${locale}`);
-  // naive brace match from marker
-  let i = start + marker.length - 1;
-  let depth = 0;
-  let end = -1;
-  for (; i < src.length; i++) {
-    const ch = src[i];
-    if (ch === "{") depth++;
-    else if (ch === "}") {
-      depth--;
-      if (depth === 0) {
-        end = i;
-        break;
-      }
-    }
-  }
-  assert.ok(end > start, `unclosed locale block ${locale}`);
-  return src.slice(start, end + 1);
+function leafPaths(tree, prefix = "") {
+  return Object.entries(tree).flatMap(([key, value]) =>
+    typeof value === "string" ? [`${prefix}${key}`] : leafPaths(value, `${prefix}${key}.`)
+  );
 }
 
-function flattenKeys(block) {
-  // Collect dotted keys from `key: "string"` / `key: {` structure via regex on quoted leaves
-  // and nested object names.
-  const keys = new Set();
-  const stack = [];
-  const objOpen = /(\w+)\s*:\s*\{/g;
-  const leaf = /(\w+)\s*:\s*"/g;
-  // Walk line by line for simplicity
-  for (const line of block.split("\n")) {
-    const trimmed = line.trim();
-    const open = trimmed.match(/^(\w+)\s*:\s*\{/);
-    if (open) {
-      stack.push(open[1]);
-      continue;
-    }
-    if (trimmed === "}," || trimmed === "}") {
-      stack.pop();
-      continue;
-    }
-    const leafMatch = trimmed.match(/^(\w+)\s*:\s*"/);
-    if (leafMatch) {
-      const path = [...stack.slice(1), leafMatch[1]].join("."); // drop locale root
-      keys.add(path);
-    }
-  }
-  return keys;
-}
-
-const faKeys = flattenKeys(extractLocaleBlock(messagesSrc, "fa"));
-const enKeys = flattenKeys(extractLocaleBlock(messagesSrc, "en"));
+const faKeys = new Set(leafPaths(Object.assign({}, ...dictionaries.map((d) => d.fa))));
+const enKeys = new Set(leafPaths(Object.assign({}, ...dictionaries.map((d) => d.en))));
 
 for (const path of requiredPaths) {
   assert.ok(faKeys.has(path), `FA missing ${path}`);

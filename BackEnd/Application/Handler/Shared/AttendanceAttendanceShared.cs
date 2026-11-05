@@ -278,7 +278,7 @@ internal static class AttendanceAuth
         return "Only the class teacher or staff can manage attendance.";
     }
 
-    /// <summary>P025 ΓÇö class attendance report / CSV is Staff (Director/Staff/Developer).</summary>
+    /// <summary>P025 — class attendance report / CSV is Staff (Director/Staff/Developer).</summary>
     public static async Task<string?> EnsureStaffReportAsync(
         IUnitOfWork db,
         int currentUserId,

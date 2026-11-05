@@ -60,7 +60,7 @@ internal static class NotificationFanOut
                 db.InAppNotifications.Add(InAppNotification.CreateInApp(
                     studentUserId,
                     InAppNotification.TemplateClassAnnouncement,
-                    $"╪º╪╣┘ä╪º┘å ┌⌐┘ä╪º╪│ {courseClass.Title}",
+                    $"اعلان کلاس {courseClass.Title}",
                     preview,
                     InAppNotification.EntityClassAnnouncement,
                     announcement.Id,
@@ -119,7 +119,7 @@ internal static class NotificationSync
             if (existingSet.Contains(occurrence.Id))
                 continue;
 
-            var classTitle = occurrence.Class?.Title ?? "┌⌐┘ä╪º╪│";
+            var classTitle = occurrence.Class?.Title ?? "کلاس";
             var payload = JsonSerializer.Serialize(new
             {
                 classId = occurrence.ClassId,
@@ -133,8 +133,8 @@ internal static class NotificationSync
                 db.InAppNotifications.Add(InAppNotification.CreateInApp(
                     user.Id,
                     InAppNotification.TemplateSessionSoon,
-                    "╪¼┘ä╪│┘ç┘ö ┘å╪▓╪»█î┌⌐",
-                    $"{classTitle} ┬╖ {startsLocal}",
+                    "جلسهٔ نزدیک",
+                    $"{classTitle} · {startsLocal}",
                     InAppNotification.EntityClassSessionOccurrence,
                     occurrence.Id,
                     payload));
@@ -200,7 +200,7 @@ internal static class NotificationSync
             if (existingSet.Contains(assignment.Id) || turnedIn.Contains(assignment.Id))
                 continue;
 
-            var classTitle = assignment.Class?.Title ?? "┌⌐┘ä╪º╪│";
+            var classTitle = assignment.Class?.Title ?? "کلاس";
             var dueLocal = assignment.DueAtUtc.ToString("yyyy-MM-dd HH:mm") + " UTC";
             var payload = JsonSerializer.Serialize(new
             {
@@ -214,8 +214,8 @@ internal static class NotificationSync
                 db.InAppNotifications.Add(InAppNotification.CreateInApp(
                     user.Id,
                     InAppNotification.TemplateAssignmentDueSoon,
-                    "┘à┘ç┘ä╪¬ ╪¬┌⌐┘ä█î┘ü ┘å╪▓╪»█î┌⌐",
-                    $"{classTitle} ┬╖ {assignment.Title} ┬╖ {dueLocal}",
+                    "مهلت تکلیف نزدیک",
+                    $"{classTitle} · {assignment.Title} · {dueLocal}",
                     InAppNotification.EntityClassAssignment,
                     assignment.Id,
                     payload));
@@ -231,7 +231,7 @@ internal static class NotificationSync
             await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>P066 ΓÇö remind students about unpaid invoices due within lead days (includes overdue).</summary>
+    /// <summary>P066 — remind students about unpaid invoices due within lead days (includes overdue).</summary>
     public static async Task EnsureInvoiceDebtReminderAsync(
         IUnitOfWork db,
         User user,
@@ -275,7 +275,7 @@ internal static class NotificationSync
             if (existingSet.Contains(invoice.Id))
                 continue;
 
-            var classTitle = invoice.Enrollment?.Class?.Title ?? "╪┤┘ç╪▒█î┘ç";
+            var classTitle = invoice.Enrollment?.Class?.Title ?? "شهریه";
             var remaining = invoice.RemainingAmount.ToString("0");
             var dueText = invoice.DueDate.ToString("yyyy-MM-dd");
             var payload = JsonSerializer.Serialize(new
@@ -292,8 +292,8 @@ internal static class NotificationSync
                 db.InAppNotifications.Add(InAppNotification.CreateInApp(
                     user.Id,
                     InAppNotification.TemplateInvoiceDebtReminder,
-                    "█î╪º╪»╪ó┘ê╪▒█î ╪¿╪»┘ç█î",
-                    $"{classTitle} ┬╖ ┘à╪º┘å╪»┘ç {remaining} ╪▒█î╪º┘ä ┬╖ ╪│╪▒╪▒╪│█î╪» {dueText}",
+                    "یادآوری بدهی",
+                    $"{classTitle} · مانده {remaining} ریال · سررسید {dueText}",
                     InAppNotification.EntityInvoice,
                     invoice.Id,
                     payload));
@@ -378,15 +378,15 @@ internal static class NotificationEmailSync
             if (sentSet.Contains(occurrence.Id))
                 continue;
 
-            var classTitle = occurrence.Class?.Title ?? "┌⌐┘ä╪º╪│";
+            var classTitle = occurrence.Class?.Title ?? "کلاس";
             var startsUtc = occurrence.StartsAtUtc.ToString("yyyy-MM-dd HH:mm") + " UTC";
-            var subject = $"█î╪º╪»╪ó┘ê╪▒█î ╪¼┘ä╪│┘ç ΓÇö {classTitle}";
+            var subject = $"یادآوری جلسه — {classTitle}";
             var calendarHint = string.IsNullOrWhiteSpace(smtpOptions.SiteUrl)
-                ? "┘ê╪º╪▒╪» ╪»╪º╪┤╪¿┘ê╪▒╪» ╪┤┘ê█î╪» ┘ê ╪¬┘é┘ê█î┘à ╪▒╪º ╪¿╪¿█î┘å█î╪»."
+                ? "وارد داشبورد شوید و تقویم را ببینید."
                 : $"{smtpOptions.SiteUrl.TrimEnd('/')}/dashboard/calendar";
-            var plain = $"╪¼┘ä╪│┘ç┘ö {classTitle} ╪»╪▒ {startsUtc} ╪¿╪▒┌»╪▓╪º╪▒ ┘à█îΓÇî╪┤┘ê╪».\n{calendarHint}";
+            var plain = $"جلسهٔ {classTitle} در {startsUtc} برگزار می‌شود.\n{calendarHint}";
             var html = $"""
-                <p>╪¼┘ä╪│┘ç┘ö <strong>{classTitle}</strong> ╪»╪▒ <strong>{startsUtc}</strong> ╪¿╪▒┌»╪▓╪º╪▒ ┘à█îΓÇî╪┤┘ê╪».</p>
+                <p>جلسهٔ <strong>{classTitle}</strong> در <strong>{startsUtc}</strong> برگزار می‌شود.</p>
                 <p>{calendarHint}</p>
                 """;
 
@@ -466,15 +466,15 @@ internal static class NotificationEmailSync
             if (sentSet.Contains(assignment.Id) || turnedIn.Contains(assignment.Id))
                 continue;
 
-            var classTitle = assignment.Class?.Title ?? "┌⌐┘ä╪º╪│";
+            var classTitle = assignment.Class?.Title ?? "کلاس";
             var dueUtc = assignment.DueAtUtc.ToString("yyyy-MM-dd HH:mm") + " UTC";
-            var subject = $"┘à┘ç┘ä╪¬ ╪¬┌⌐┘ä█î┘ü ┘å╪▓╪»█î┌⌐ ΓÇö {assignment.Title}";
+            var subject = $"مهلت تکلیف نزدیک — {assignment.Title}";
             var inboxHint = string.IsNullOrWhiteSpace(smtpOptions.SiteUrl)
-                ? "┘ê╪º╪▒╪» ╪»╪º╪┤╪¿┘ê╪▒╪» ╪┤┘ê█î╪» ┘ê ╪╡┘å╪»┘ê┘é ╪¬┌⌐╪º┘ä█î┘ü ╪▒╪º ╪¿╪¿█î┘å█î╪»."
+                ? "وارد داشبورد شوید و صندوق تکالیف را ببینید."
                 : $"{smtpOptions.SiteUrl.TrimEnd('/')}/dashboard/homework";
-            var plain = $"┘à┘ç┘ä╪¬ ┬½{assignment.Title}┬╗ ┌⌐┘ä╪º╪│ {classTitle} ╪»╪▒ {dueUtc} ╪º╪│╪¬.\n{inboxHint}";
+            var plain = $"مهلت «{assignment.Title}» کلاس {classTitle} در {dueUtc} است.\n{inboxHint}";
             var html = $"""
-                <p>┘à┘ç┘ä╪¬ ╪¬┌⌐┘ä█î┘ü <strong>{assignment.Title}</strong> ┌⌐┘ä╪º╪│ <strong>{classTitle}</strong> ╪»╪▒ <strong>{dueUtc}</strong> ╪º╪│╪¬.</p>
+                <p>مهلت تکلیف <strong>{assignment.Title}</strong> کلاس <strong>{classTitle}</strong> در <strong>{dueUtc}</strong> است.</p>
                 <p>{inboxHint}</p>
                 """;
 
@@ -547,18 +547,18 @@ internal static class NotificationEmailSync
             if (sentSet.Contains(invoice.Id))
                 continue;
 
-            var classTitle = invoice.Enrollment?.Class?.Title ?? "╪┤┘ç╪▒█î┘ç";
+            var classTitle = invoice.Enrollment?.Class?.Title ?? "شهریه";
             var remaining = invoice.RemainingAmount.ToString("0");
             var dueText = invoice.DueDate.ToString("yyyy-MM-dd");
-            var subject = $"█î╪º╪»╪ó┘ê╪▒█î ╪¿╪»┘ç█î ΓÇö {classTitle}";
+            var subject = $"یادآوری بدهی — {classTitle}";
             var inboxHint = string.IsNullOrWhiteSpace(smtpOptions.SiteUrl)
-                ? "┘ê╪º╪▒╪» ╪»╪º╪┤╪¿┘ê╪▒╪» ╪┤┘ê█î╪» ┘ê ╪╡┘ü╪¡┘ç ┘ü╪º┌⌐╪¬┘ê╪▒┘ç╪º ╪▒╪º ╪¿╪¿█î┘å█î╪»."
+                ? "وارد داشبورد شوید و صفحه فاکتورها را ببینید."
                 : $"{smtpOptions.SiteUrl.TrimEnd('/')}/dashboard/invoices";
             var plain =
-                $"┘ü╪º┌⌐╪¬┘ê╪▒ ┌⌐┘ä╪º╪│ {classTitle} ┘à╪º┘å╪»┘ç {remaining} ╪▒█î╪º┘ä ╪»╪º╪▒╪». ╪│╪▒╪▒╪│█î╪»: {dueText}.\n{inboxHint}";
+                $"فاکتور کلاس {classTitle} مانده {remaining} ریال دارد. سررسید: {dueText}.\n{inboxHint}";
             var html = $"""
-                <p>┘ü╪º┌⌐╪¬┘ê╪▒ ┌⌐┘ä╪º╪│ <strong>{classTitle}</strong> ┘à╪º┘å╪»┘ç <strong>{remaining} ╪▒█î╪º┘ä</strong> ╪»╪º╪▒╪».</p>
-                <p>╪│╪▒╪▒╪│█î╪»: <strong>{dueText}</strong></p>
+                <p>فاکتور کلاس <strong>{classTitle}</strong> مانده <strong>{remaining} ریال</strong> دارد.</p>
+                <p>سررسید: <strong>{dueText}</strong></p>
                 <p>{inboxHint}</p>
                 """;
 

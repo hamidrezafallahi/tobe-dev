@@ -387,10 +387,24 @@ public class LiveKitTokenEndpointTests : IClassFixture<LiveKitApiFactory>
     }
 
     [Fact]
-    public async Task Student_without_teacher_grant_gets_a_subscribe_only_token()
+    public async Task Student_starts_with_mic_and_camera_but_never_the_screen()
     {
         var (_, student, sessionId, _, _) = await ClassWithStudentAsync();
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(student, HttpMethod.Post, $"/api/LiveSessions/{sessionId}/join")).StatusCode);
+
+        var data = (await JsonAsync(await SendAsync(student, HttpMethod.Post, $"/api/LiveSessions/{sessionId}/livekit-token"))).GetProperty("data");
+        Assert.True(data.GetProperty("canPublish").GetBoolean());
+        Assert.Equal(new[] { "microphone", "camera" }, data.GetProperty("canPublishSources").EnumerateArray().Select(e => e.GetString()));
+    }
+
+    [Fact]
+    public async Task Student_the_teacher_turned_off_gets_a_subscribe_only_token()
+    {
+        var (teacher, student, sessionId, studentId, _) = await ClassWithStudentAsync();
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(student, HttpMethod.Post, $"/api/LiveSessions/{sessionId}/join")).StatusCode);
+        var turnOff = await SendAsync(teacher, HttpMethod.Post, $"/api/LiveSessions/{sessionId}/participants/{studentId}/media",
+            new { hasAudio = false, hasVideo = false });
+        Assert.Equal(HttpStatusCode.OK, turnOff.StatusCode);
 
         var data = (await JsonAsync(await SendAsync(student, HttpMethod.Post, $"/api/LiveSessions/{sessionId}/livekit-token"))).GetProperty("data");
         Assert.False(data.GetProperty("canPublish").GetBoolean());
@@ -425,8 +439,10 @@ public class LiveKitTokenEndpointTests : IClassFixture<LiveKitApiFactory>
     [Fact]
     public async Task Student_cannot_get_teacher_rights_by_granting_themselves()
     {
-        var (_, student, sessionId, studentId, _) = await ClassWithStudentAsync();
+        var (teacher, student, sessionId, studentId, _) = await ClassWithStudentAsync();
         await SendAsync(student, HttpMethod.Post, $"/api/LiveSessions/{sessionId}/join");
+        await SendAsync(teacher, HttpMethod.Post, $"/api/LiveSessions/{sessionId}/participants/{studentId}/media",
+            new { hasAudio = false, hasVideo = false });
 
         var self = await SendAsync(student, HttpMethod.Post, $"/api/LiveSessions/{sessionId}/participants/{studentId}/media",
             new { hasAudio = true, hasVideo = true });
