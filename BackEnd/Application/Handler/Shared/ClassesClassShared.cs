@@ -28,6 +28,25 @@ internal static class EnrollmentMap
         e.Notes);
 }
 
+/// <summary>The API's names for a class's delivery mode and format; null means the field was not sent.</summary>
+internal static class ClassOptions
+{
+    public static ClassDeliveryMode? ParseDelivery(string? raw) => Parse<ClassDeliveryMode>(raw, "delivery mode");
+
+    public static ClassFormat? ParseFormat(string? raw) => Parse<ClassFormat>(raw, "class format");
+
+    private static T? Parse<T>(string? raw, string what) where T : struct, Enum
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+        // By name only: Enum.TryParse would also take any number.
+        var name = Enum.GetNames<T>().FirstOrDefault(n => n.Equals(raw.Trim(), StringComparison.OrdinalIgnoreCase));
+        return name is null
+            ? throw new DomainException($"Unknown {what} '{raw}'. Use {string.Join(", ", Enum.GetNames<T>())}.")
+            : Enum.Parse<T>(name);
+    }
+}
+
 internal static class ClassMap
 {
     public static CourseClassDto MapClass(CourseClass c, string? termName = null, string? termCode = null) => new(
@@ -43,6 +62,8 @@ internal static class ClassMap
         termName ?? c.Term?.Name,
         termCode ?? c.Term?.Code,
         c.CourseId,
-        c.Course?.Name);
+        c.Course?.Name,
+        DeliveryMode: c.DeliveryMode.ToString(),
+        Format: c.Format.ToString());
 }
 

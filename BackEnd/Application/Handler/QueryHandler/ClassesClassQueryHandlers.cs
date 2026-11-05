@@ -36,7 +36,12 @@ public class GetClassesQueryHandler(IUnitOfWork db) : IRequestHandler<GetClasses
                 c.Term.Name,
                 c.Term.Code,
                 c.CourseId,
-                c.Course != null ? c.Course.Name : null))
+                c.Course != null ? c.Course.Name : null,
+                0,
+                0,
+                null,
+                c.DeliveryMode.ToString(),
+                c.Format.ToString()))
             .ToListAsync(cancellationToken);
 
         // Redesign: waitlist, unpaid seats and next session on every class row.
@@ -210,7 +215,9 @@ public class GetMyClassesQueryHandler(IUnitOfWork db) : IRequestHandler<GetMyCla
                 live is not null,
                 live?.Id,
                 c.TermId,
-                c.Term?.Name);
+                c.Term?.Name,
+                c.DeliveryMode.ToString(),
+                c.Format.ToString());
         }).ToList();
 
         return ServiceResult<List<MyClassDto>>.Ok(items);

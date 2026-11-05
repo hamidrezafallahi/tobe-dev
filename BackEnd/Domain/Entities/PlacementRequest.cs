@@ -64,7 +64,7 @@ public class PlacementRequest : BaseEntity
             Language = Required(language, LanguageMaxLength, "Language"),
             CurrentLevel = TeacherProfile.Limit(currentLevel, LevelMaxLength, "Current level"),
             PreferredMode = preferredMode is TeachingModes.None or TeachingModes.Online or TeachingModes.Private
-                or TeachingModes.SemiPrivate or TeachingModes.Group
+                or TeachingModes.SemiPrivate or TeachingModes.Group or TeachingModes.InPerson
                 ? preferredMode
                 : throw new DomainException("Preferred class type is invalid."),
             PreferredTime = TeacherProfile.Limit(preferredTime, PreferredTimeMaxLength, "Preferred time"),

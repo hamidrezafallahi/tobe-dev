@@ -5,11 +5,15 @@ namespace LanguageInstitute.Domain.Entities;
 
 public class CourseClass : BaseEntity
 {
+    public const int MaxCapacity = 10;
+
     private CourseClass() { }
 
     public string Title { get; private set; } = string.Empty;
     public string Level { get; private set; } = string.Empty;
-    public int Capacity { get; private set; } = 10;
+    public int Capacity { get; private set; } = MaxCapacity;
+    public ClassDeliveryMode DeliveryMode { get; private set; } = ClassDeliveryMode.Online;
+    public ClassFormat Format { get; private set; } = ClassFormat.Group;
     public int? TeacherUserId { get; private set; }
     public User? Teacher { get; private set; }
     public int TermId { get; private set; }
@@ -28,21 +32,30 @@ public class CourseClass : BaseEntity
     public ICollection<ClassAnnouncement> Announcements { get; private set; } = new List<ClassAnnouncement>();
     public ICollection<WaitlistEntry> WaitlistEntries { get; private set; } = new List<WaitlistEntry>();
 
+    /// <summary>Seats a class of this format may have.</summary>
+    public static (int Min, int Max) CapacityRange(ClassFormat format) => format switch
+    {
+        ClassFormat.Private => (1, 1),
+        ClassFormat.SemiPrivate => (2, 4),
+        _ => (1, MaxCapacity)
+    };
+
     public static CourseClass Create(
         string title,
         string level,
         int termId,
         int? teacherUserId = null,
-        int capacity = 10,
+        int capacity = MaxCapacity,
         int? currentUserId = null,
-        int? courseId = null)
+        int? courseId = null,
+        ClassDeliveryMode deliveryMode = ClassDeliveryMode.Online,
+        ClassFormat format = ClassFormat.Group)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new DomainException("Class title is required.");
         if (termId <= 0)
             throw new DomainException("Term is required.");
-        if (capacity < 1 || capacity > 10)
-            throw new DomainException("Class capacity must be between 1 and 10.");
+        EnsureCapacity(format, capacity);
         if (courseId is <= 0)
             throw new DomainException("Course is invalid.");
 
@@ -52,6 +65,8 @@ public class CourseClass : BaseEntity
             Level = CefrLevels.Normalize(level),
             TermId = termId,
             Capacity = capacity,
+            DeliveryMode = deliveryMode,
+            Format = format,
             TeacherUserId = teacherUserId,
             CourseId = courseId
         };
@@ -65,7 +80,9 @@ public class CourseClass : BaseEntity
         int? teacherUserId = null,
         int? currentUserId = null,
         string? titleOverride = null,
-        int? capacityOverride = null)
+        int? capacityOverride = null,
+        ClassDeliveryMode deliveryMode = ClassDeliveryMode.Online,
+        ClassFormat format = ClassFormat.Group)
     {
         if (course is null)
             throw new DomainException("Course is required.");
@@ -73,31 +90,62 @@ public class CourseClass : BaseEntity
             throw new DomainException("Cannot create a class from an inactive course.");
 
         var title = string.IsNullOrWhiteSpace(titleOverride) ? course.Name : titleOverride.Trim();
+        // A course's default is sized for a group; a smaller format takes what fits.
+        var (min, max) = CapacityRange(format);
         return Create(
             title,
             course.LevelCode,
             termId,
             teacherUserId,
-            capacityOverride ?? course.DefaultCapacity,
+            capacityOverride ?? Math.Clamp(course.DefaultCapacity, min, max),
             currentUserId,
-            course.Id);
+            course.Id,
+            deliveryMode,
+            format);
     }
 
-    public void Update(string title, string level, int termId, int? teacherUserId, int capacity, bool isActive, int? currentUserId = null)
+    /// <summary>A null delivery mode or format keeps the current one. Lowering the capacity needs Enrollments loaded.</summary>
+    public void Update(
+        string title,
+        string level,
+        int termId,
+        int? teacherUserId,
+        int capacity,
+        bool isActive,
+        int? currentUserId = null,
+        ClassDeliveryMode? deliveryMode = null,
+        ClassFormat? format = null)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new DomainException("Class title is required.");
         if (termId <= 0)
             throw new DomainException("Term is required.");
-        if (capacity < 1 || capacity > 10)
-            throw new DomainException("Class capacity must be between 1 and 10.");
+        var newFormat = format ?? Format;
+        EnsureCapacity(newFormat, capacity);
+        if (capacity < Capacity)
+        {
+            var active = Enrollments.Count(e => e.CountsTowardCapacity);
+            if (capacity < active)
+                throw new DomainException($"This class has {active} active students, more than a capacity of {capacity}.");
+        }
 
         Title = title.Trim();
         Level = CefrLevels.Normalize(level);
         TermId = termId;
         TeacherUserId = teacherUserId;
         Capacity = capacity;
+        DeliveryMode = deliveryMode ?? DeliveryMode;
+        Format = newFormat;
         SetActive(isActive, currentUserId);
         MarkUpdated(currentUserId);
+    }
+
+    private static void EnsureCapacity(ClassFormat format, int capacity)
+    {
+        var (min, max) = CapacityRange(format);
+        if (capacity < min || capacity > max)
+            throw new DomainException(min == max
+                ? $"{format} class capacity must be {min}."
+                : $"{format} class capacity must be between {min} and {max}.");
     }
 }

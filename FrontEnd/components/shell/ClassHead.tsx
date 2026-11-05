@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { classModeKeys } from "@components/site/levels";
 import { Bar, Icon, Lvl, cx } from "@components/ui/kit";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
@@ -24,6 +25,8 @@ type ClassInfo = {
   enrollmentCount: number;
   termName?: string | null;
   courseName?: string | null;
+  deliveryMode?: string;
+  format?: string;
 };
 type ScheduleRow = { dayOfWeek: number | string; startTime: string; endTime: string };
 
@@ -73,7 +76,7 @@ export default function ClassHead({ classId, active }: { classId: number; active
         <div className="col grow" style={{ gap: 0, minWidth: 200 }}>
           <div className="h3">{cls?.title ?? "…"}</div>
           <div className="sm mut">
-            {[cls?.courseName, cls?.teacherName, when || null, cls?.termName].filter(Boolean).join(" · ")}
+            {[cls?.courseName, cls?.teacherName, when || null, cls?.termName, ...(cls ? classModeKeys(cls).map((k) => t(k)) : [])].filter(Boolean).join(" · ")}
           </div>
         </div>
         {student ? null : (
@@ -92,7 +95,7 @@ export default function ClassHead({ classId, active }: { classId: number; active
             <Icon name="plus" />
             {t("classHead.enroll")}
           </Link>
-        ) : student ? null : (
+        ) : student || cls?.deliveryMode === "InPerson" ? null : (
           <button type="button" className="btn pri" disabled={busy === classId} onClick={() => void open(classId)}>
             <Icon name="video" />
             {t("classHead.startOnline")}

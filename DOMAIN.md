@@ -222,13 +222,14 @@
 | TermId | required بعد از مهاجرت |
 | CourseId? | اگر از کاتالوگ ساخته شود |
 | LanguageOfInstruction | default `en` یا سیاست آموزشگاه |
-| Modality | Online/Onsite/Hybrid |
+| DeliveryMode | Online (پیش‌فرض) / InPerson؛ کلاس حضوری اتاق آنلاین ندارد و حضور دستی ثبت می‌شود |
+| Format | Group (پیش‌فرض، ۱ تا ۱۰ نفر) / SemiPrivate (۲ تا ۴ نفر) / Private (۱ نفر) |
 | Status | Draft/Scheduled/Running/Completed/Cancelled |
-| LocationText? | برای حضوری |
+| محل کلاس حضوری | در `ClassSchedule.RoomOrOnlineNote` هر زمان هفتگی |
 | MeetingNotes? | |
 
 **Invariantهای کلاس:**
-1. `Capacity ∈ [1, MaxPolicy]` (فعلاً MaxPolicy=10)
+1. `Capacity` در بازهٔ `Format` (گروهی ۱ تا ۱۰، نیمه‌خصوصی ۲ تا ۴، خصوصی ۱)
 2. تعداد Enrollmentهای Active ≤ Capacity
 3. Teacher اگر set شده باید Role=Teacher و IsActive
 4. Class در Term بسته‌شده قابل enroll جدید نیست

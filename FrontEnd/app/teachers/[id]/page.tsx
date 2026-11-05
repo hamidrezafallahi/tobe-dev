@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import PublicShell from "@components/shell/PublicShell";
 import { JsonLd, MODE_KEY, ReviewCard } from "@components/site/blocks";
+import { classModeKeys } from "@components/site/levels";
 import ReviewForm from "@components/site/ReviewForm";
 import { Bar, Crumbs, Icon, Lvl, Ph, Pill, Stars } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
@@ -260,7 +261,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                     <Lvl level={k.level} />
                     <span className="col grow" style={{ gap: 2 }}>
                       <b className="sm">{k.courseName ?? k.title}</b>
-                      <span className="xs mut num">{k.slots?.length ? fmtSlots(k.slots) : k.termName}</span>
+                      <span className="xs mut num">{[k.slots?.length ? fmtSlots(k.slots) : k.termName, ...classModeKeys(k).map((m) => t(m))].join(" · ")}</span>
                     </span>
                     <Pill tone={k.seatsLeft < 3 ? "warn" : "teal"}>{k.seatsLeft > 0 ? t("teacherPage.seats", { count: k.seatsLeft }) : t("teacherPage.full")}</Pill>
                   </Link>

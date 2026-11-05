@@ -112,7 +112,7 @@ export default function StaffHome() {
                   );
                 },
               },
-              { header: t("staffHome.colOnline"), end: true, cell: (r) => <span className="num">{r.isLive ? `${num(r.online)}/${num(r.enrolled)}` : "—"}</span> },
+              { header: t("staffHome.colOnline"), end: true, cell: (r) => <span className="num">{r.isLive ? `${num(r.online)}/${num(r.enrolled)}` : r.deliveryMode === "InPerson" ? t("modes.InPerson") : "—"}</span> },
             ]}
           />
         </section>

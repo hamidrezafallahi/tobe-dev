@@ -24,6 +24,8 @@ public class OpenLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Ope
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<LiveSessionDto>.Failed("Class not found.");
+        if (courseClass.DeliveryMode == ClassDeliveryMode.InPerson)
+            return ServiceResult<LiveSessionDto>.Conflict("An in-person class has no online room.");
 
         if (courseClass.TeacherUserId is not null
             && courseClass.TeacherUserId != request.TeacherUserId)

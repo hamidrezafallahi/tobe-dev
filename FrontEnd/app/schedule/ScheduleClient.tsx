@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { classModeKeys } from "@components/site/levels";
 import WeekGrid, { addDays, clockHM, levelTone, weekStart, ymd, type WeekEvent } from "@components/ui/WeekGrid";
 import { Chips, Empty, Icon, Lvl, Pill } from "@components/ui/kit";
 import { satIndex } from "@lib/fa";
@@ -35,18 +36,19 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
   const teachers = [...new Set((sched?.items ?? []).map((i) => i.teacherName).filter(Boolean) as string[])];
 
   const dayOf = (i: PublicScheduleItem) => satIndex(new Date(i.startsAtUtc).getDay());
+  const modes = (i: PublicScheduleItem) => classModeKeys(i).map((k) => t(k));
   const events: WeekEvent[] = items.map((i) => ({
     key: i.occurrenceId,
     day: dayOf(i),
     start: hours(i.startsAtUtc),
     end: hours(i.endsAtUtc),
     title: i.courseName ?? i.classTitle,
-    line: `${hhmm(hours(i.startsAtUtc))} · ${i.level}`,
+    line: [hhmm(hours(i.startsAtUtc)), i.level, ...modes(i)].join(" · "),
     extra: i.seatsLeft ? t("schedulePage.seatsLeft", { count: i.seatsLeft }) : t("schedulePage.full"),
     tone: i.isLive ? "live" : levelTone(i.level),
     full: i.seatsLeft === 0,
     href: i.courseId ? `/courses/${i.courseId}` : undefined,
-    label: [i.courseName ?? i.classTitle, i.teacherName ?? "", i.seatsLeft ? t("schedulePage.seatsLeft", { count: i.seatsLeft }) : t("schedulePage.full")].join(t("fmt.listSep")),
+    label: [i.courseName ?? i.classTitle, i.teacherName ?? "", ...modes(i), i.seatsLeft ? t("schedulePage.seatsLeft", { count: i.seatsLeft }) : t("schedulePage.full")].join(t("fmt.listSep")),
   }));
   const dayLabels = Array.from({ length: 7 }, (_, i) => fmtDate(addDays(start, i), false));
   const dayNums = Array.from({ length: 7 }, (_, i) => fmtIntl(addDays(start, i), { day: "numeric" }));
@@ -135,7 +137,7 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
                           <Lvl level={i.level} />
                           <b className="sm">{i.courseName ?? i.classTitle}</b>
                         </span>
-                        <span className="xs mut">{i.teacherName}</span>
+                        <span className="xs mut">{[i.teacherName, ...modes(i)].filter(Boolean).join(" · ")}</span>
                       </span>
                       {i.seatsLeft ? <Pill tone={i.seatsLeft < 2 ? "warn" : "teal"}>{t("schedulePage.seats", { count: i.seatsLeft })}</Pill> : <Pill tone="out">{t("schedulePage.full")}</Pill>}
                     </Link>

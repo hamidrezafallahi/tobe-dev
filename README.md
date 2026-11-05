@@ -132,7 +132,7 @@ dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --filter GateFTests
 | Page | Route | Managed in dashboard |
 |------|-------|----------------------|
 | Courses (cards → detail) | `/courses`, `/courses/[id]` | `/dashboard/course-pages` (public text per catalog course; level/sessions/fee/open classes come from the catalog) |
-| Teachers (cards → detail + reviews) | `/teachers`, `/teachers/[id]` | `/dashboard/teacher-profiles` (one profile per Teacher user: languages × CEFR levels, Online/Private/SemiPrivate/Group) |
+| Teachers (cards → detail + reviews) | `/teachers`, `/teachers/[id]` | `/dashboard/teacher-profiles` (one profile per Teacher user: languages × CEFR levels, Online/InPerson/Private/SemiPrivate/Group) |
 | Placement request (تعیین سطح) | `/placement-request` | `/dashboard/placement-requests` (newest first, status + staff note) |
 | About us | `/about` (placeholder copy + institute reviews) | — |
 | Educational articles | `/grammar` (existing grammar lessons) | `/dashboard/grammar` |

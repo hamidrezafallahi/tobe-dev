@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import PublicShell from "@components/shell/PublicShell";
 import { JsonLd, MODE_KEY, ReviewCard, canDo } from "@components/site/blocks";
+import { instituteAddress } from "@components/site/contact";
 import { Av, Crumbs, Icon, Lvl, Money, Pill, Stars } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
 import { fa } from "@lib/fa";
@@ -63,6 +64,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
 
   const units = syllabusUnits(c.syllabusSummary);
   const open = c.openClasses.filter((k) => k.seatsLeft > 0);
+  const inPerson = (k: PublicCourseClassFull | null) => k?.deliveryMode === "InPerson";
   const rating = c.rating;
   const learnerCanKey = canDo(c.levelCode);
   const { t, num } = await getI18n();
@@ -101,7 +103,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             : {}),
           hasCourseInstance: (c.openClasses.length ? c.openClasses : [null]).map((k) => ({
             "@type": "CourseInstance",
-            courseMode: "Online",
+            courseMode: inPerson(k) ? "Onsite" : "Online",
+            ...(inPerson(k) ? { location: { "@type": "Place", name: siteName, ...(instituteAddress ? { address: instituteAddress } : {}) } } : {}),
             ...(k ? { name: k.title, instructor: k.teacherName ? { "@type": "Person", name: k.teacherName } : undefined } : {}),
             courseWorkload: c.sessionCount ? `${c.sessionCount} sessions × ${c.durationMinutes} minutes` : undefined,
           })),
@@ -113,7 +116,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           <div className="col gap-m">
             <div className="row gap-s wrap-r">
               <Lvl level={c.levelCode} large />
-              <Pill tone="teal">{t("coursePage.liveOnline")}</Pill>
+              {c.openClasses.length === 0 || !c.openClasses.every(inPerson) ? <Pill tone="teal">{t("coursePage.liveOnline")}</Pill> : null}
+              {c.openClasses.some(inPerson) ? <Pill tone="teal">{t("modes.InPerson")}</Pill> : null}
               {c.openClasses.length > 0 ? (
                 <Pill tone="ok" dot>
                   {t("coursePage.openClasses", { count: c.openClasses.length })}

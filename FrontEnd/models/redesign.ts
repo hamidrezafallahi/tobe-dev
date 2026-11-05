@@ -173,6 +173,7 @@ export interface StaffSessionRow {
   isLive: boolean;
   online: number;
   enrolled: number;
+  deliveryMode?: string;
 }
 
 export interface StaffDashboard {
@@ -216,6 +217,7 @@ export interface TeacherSession {
   topic?: string | null;
   attendancePending: boolean;
   isMakeup: boolean;
+  deliveryMode?: string;
 }
 
 export interface TeacherDashboard {
@@ -236,6 +238,8 @@ export interface TeacherDashboard {
     ungradedCount: number;
     isLive: boolean;
     liveSessionId?: number | null;
+    deliveryMode?: string;
+    format?: string;
   }>;
 }
 
@@ -252,6 +256,8 @@ export interface PublicScheduleItem {
   capacity: number;
   seatsLeft: number;
   isLive: boolean;
+  deliveryMode?: string;
+  format?: string;
 }
 
 export interface PublicSchedule {
@@ -344,6 +350,8 @@ export interface PublicCourseClassFull {
   slots?: ClassSlot[] | null;
   courseId?: number | null;
   courseName?: string | null;
+  deliveryMode?: string;
+  format?: string;
 }
 
 export interface PublicTeacherDetailFull {

@@ -12,7 +12,7 @@ internal static class TeachingModeNames
 {
     private static readonly TeachingModes[] Order =
     [
-        TeachingModes.Online, TeachingModes.Private, TeachingModes.SemiPrivate, TeachingModes.Group
+        TeachingModes.Online, TeachingModes.InPerson, TeachingModes.Private, TeachingModes.SemiPrivate, TeachingModes.Group
     ];
 
     public static IReadOnlyList<string> ToNames(TeachingModes modes) =>
@@ -34,7 +34,7 @@ internal static class TeachingModeNames
             && mode != TeachingModes.None
             && Order.Contains(mode))
             return mode;
-        throw new DomainException($"Unknown teaching mode '{raw}'. Use Online, Private, SemiPrivate or Group.");
+        throw new DomainException($"Unknown teaching mode '{raw}'. Use Online, InPerson, Private, SemiPrivate or Group.");
     }
 }
 

@@ -48,6 +48,7 @@ export default function StudentHome() {
   const nextLiveId = next?.isLive ? next.liveSessionId ?? null : null;
   const sessionId = liveClass?.sessionId ?? nextLiveId;
   const live = Boolean(liveClass || nextLiveId);
+  const inPerson = !live && next?.deliveryMode === "InPerson";
   const lobby = useApi<SessionLobby>(live && sessionId ? `LiveSessions/${sessionId}/lobby` : null, { id: `lobby-${sessionId}` });
 
   const openHw = (inbox.data?.open ?? []).filter((h) => h.submissionStatus == null || h.submissionStatus === "Draft" || h.submissionStatus === 0);
@@ -104,6 +105,7 @@ export default function StudentHome() {
                     <Pill tone="teal">{next ? `${relDay(next.startsAtUtc)} · ${timeLeft(next.startsAtUtc)}` : t("studentHome.nextClass")}</Pill>
                   )}
                   <Lvl level={nextClass?.level} />
+                  {inPerson ? <Pill tone="out">{t("modes.InPerson")}</Pill> : null}
                 </div>
                 {next ? (
                   <span className="sm" style={{ color: "#9DB0C2" }}>
@@ -148,6 +150,11 @@ export default function StudentHome() {
                     <Icon name="video" />
                     {t("studentHome.join")}
                   </Link>
+                ) : inPerson ? (
+                  <span className="btn onnavy lg" aria-disabled="true" style={{ cursor: "default" }}>
+                    <Icon name="pin" />
+                    {next?.place || t("modes.InPerson")}
+                  </span>
                 ) : (
                   <span className="btn onnavy lg" aria-disabled="true" style={{ cursor: "default" }}>
                     <Icon name="clock" />
@@ -187,7 +194,9 @@ export default function StudentHome() {
                         {c?.title ?? o.classTitle ?? t("studentHome.classFallback")}
                         {o.sequenceNo ? t("studentHome.session", { count: o.sequenceNo }) : ""}
                       </b>
-                      <span className="xs mut">{[c?.teacherName, fmtTimeRange(o.startsAtUtc, o.endsAtUtc)].filter(Boolean).join(" · ")}</span>
+                      <span className="xs mut">
+                        {[c?.teacherName, fmtTimeRange(o.startsAtUtc, o.endsAtUtc), o.deliveryMode === "InPerson" ? o.place || t("modes.InPerson") : null].filter(Boolean).join(" · ")}
+                      </span>
                     </span>
                     {o.isLive && o.liveSessionId ? (
                       <Link className="btn pri sm" href={`/classroom/${o.liveSessionId}`}>

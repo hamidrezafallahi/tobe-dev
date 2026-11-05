@@ -1,4 +1,5 @@
 using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -62,6 +63,10 @@ public class CourseClassConfiguration : IEntityTypeConfiguration<CourseClass>
         builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Level).HasMaxLength(50).IsRequired();
         builder.Property(x => x.Capacity).HasDefaultValue(10);
+        builder.Property(x => x.DeliveryMode).HasConversion<string>().HasMaxLength(20)
+            .HasDefaultValue(ClassDeliveryMode.Online).IsRequired();
+        builder.Property(x => x.Format).HasConversion<string>().HasMaxLength(20)
+            .HasDefaultValue(ClassFormat.Group).IsRequired();
         builder.HasOne(x => x.Teacher).WithMany().HasForeignKey(x => x.TeacherUserId)
             .OnDelete(DeleteBehavior.SetNull);
         builder.HasOne(x => x.Term).WithMany().HasForeignKey(x => x.TermId)

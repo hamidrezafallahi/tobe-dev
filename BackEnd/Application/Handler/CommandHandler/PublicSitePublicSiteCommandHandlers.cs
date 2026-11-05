@@ -258,6 +258,7 @@ internal static class PlacementSmsText
             TeachingModes.Private => "خصوصی",
             TeachingModes.SemiPrivate => "نیمه‌خصوصی",
             TeachingModes.Group => "گروهی",
+            TeachingModes.InPerson => "حضوری",
             _ => "فرقی ندارد"
         };
         var lines = new List<string>

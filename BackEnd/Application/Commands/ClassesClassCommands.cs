@@ -19,7 +19,9 @@ public record CreateClassCommand(
     int TermId,
     int? TeacherUserId,
     int Capacity,
-    int? CurrentUserId) : IRequest<ServiceResult<CourseClassDto>>;
+    int? CurrentUserId,
+    string? DeliveryMode = null,
+    string? Format = null) : IRequest<ServiceResult<CourseClassDto>>;
 
 public record CreateClassFromCourseCommand(
     int CourseId,
@@ -27,7 +29,9 @@ public record CreateClassFromCourseCommand(
     int? TeacherUserId,
     string? Title,
     int? Capacity,
-    int? CurrentUserId) : IRequest<ServiceResult<CourseClassDto>>;
+    int? CurrentUserId,
+    string? DeliveryMode = null,
+    string? Format = null) : IRequest<ServiceResult<CourseClassDto>>;
 
 public record UpdateClassCommand(
     int Id,
@@ -37,7 +41,9 @@ public record UpdateClassCommand(
     int? TeacherUserId,
     int Capacity,
     bool IsActive,
-    int? CurrentUserId) : IRequest<ServiceResult<CourseClassDto>>;
+    int? CurrentUserId,
+    string? DeliveryMode = null,
+    string? Format = null) : IRequest<ServiceResult<CourseClassDto>>;
 
 public record DeleteClassCommand(int Id, int? CurrentUserId) : IRequest<ServiceResult<object>>;
 

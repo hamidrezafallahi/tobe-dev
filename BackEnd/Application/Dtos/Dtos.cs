@@ -66,7 +66,9 @@ public record CourseClassDto(
     string? CourseName = null,
     int WaitlistCount = 0,
     int PendingPaymentCount = 0,
-    DateTime? NextSessionAtUtc = null);
+    DateTime? NextSessionAtUtc = null,
+    string DeliveryMode = "Online",
+    string Format = "Group");
 
 public record MyClassDto(
     int Id,
@@ -80,7 +82,9 @@ public record MyClassDto(
     bool IsLive,
     int? SessionId,
     int TermId,
-    string? TermName);
+    string? TermName,
+    string DeliveryMode = "Online",
+    string Format = "Group");
 
 public record ClassEnrollmentDto(
     int Id,
@@ -129,7 +133,10 @@ public record ClassSessionOccurrenceDto(
     string? TitleOverride,
     bool IsMakeup,
     // True only while this occurrence's room is open — LiveSessionId stays set after the class ends.
-    bool IsLive = false);
+    bool IsLive = false,
+    string DeliveryMode = "Online",
+    // In-person only: the room noted on the weekly slot this session came from.
+    string? Place = null);
 
 public record GenerateOccurrencesResultDto(
     int ClassId,
@@ -486,7 +493,9 @@ public record PlacementClassSuggestionDto(
     int SeatsRemaining,
     bool AlreadyEnrolled,
     bool TermClosed,
-    string? TermName);
+    string? TermName,
+    string DeliveryMode = "Online",
+    string Format = "Group");
 
 public record PlacementAdmissionDto(
     int StudentUserId,

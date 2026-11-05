@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { classModeKeys } from "@components/site/levels";
 import { Bar, Money, cx } from "@components/ui/kit";
 import { useI18n } from "@lib/i18n/useI18n";
 import type { PublicCourseClassFull } from "@models/redesign";
@@ -52,6 +53,7 @@ export default function EnrollCard({
                     {k.teacherName ? ` · ${k.teacherName}` : ""}
                   </b>
                   {k.slots?.length ? <span className="xs mut num">{fmtSlots(k.slots)}</span> : <span className="xs mut">{k.termName}</span>}
+                  {classModeKeys(k).length ? <span className="xs mut">{classModeKeys(k).map((m) => t(m)).join(" · ")}</span> : null}
                   <span className="row gap-s xs" style={{ marginTop: 6 }}>
                     <Bar value={((k.capacity - k.seatsLeft) / Math.max(1, k.capacity)) * 100} tone={low ? "warn" : ""} />
                     <span style={{ whiteSpace: "nowrap", color: low ? "var(--warn)" : "var(--muted)" }}>{full ? t("enrollCard.full") : t("enrollCard.seatsLeft", { count: k.seatsLeft })}</span>

@@ -405,6 +405,8 @@ export const fa = {
     mode: {
       groupT: "گروهی آنلاین",
       groupS: "تا ۱۰ نفر",
+      inPersonT: "حضوری",
+      inPersonS: "داخل مؤسسه",
       semiT: "نیمه‌خصوصی",
       semiS: "۲ تا ۴ نفر",
       privateT: "خصوصی",
@@ -929,6 +931,8 @@ export const en: Shape<typeof fa> = {
     mode: {
       groupT: "Online group",
       groupS: "Up to 10 people",
+      inPersonT: "In person",
+      inPersonS: "At the institute",
       semiT: "Semi-private",
       semiS: "2 to 4 people",
       privateT: "Private",

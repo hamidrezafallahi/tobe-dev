@@ -31,7 +31,9 @@ public record PublicCourseClassDto(
     int SeatsLeft,
     IReadOnlyList<ClassSlotDto>? Slots = null,
     int? CourseId = null,
-    string? CourseName = null);
+    string? CourseName = null,
+    string DeliveryMode = "Online",
+    string Format = "Group");
 
 /// <summary>Weekly slot of a class (DayOfWeek: 0 = Sunday … 6 = Saturday; times HH:mm, Tehran local).</summary>
 public record ClassSlotDto(int DayOfWeek, string Start, string End);

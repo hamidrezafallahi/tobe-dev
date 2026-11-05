@@ -174,7 +174,23 @@ public enum TeachingModes
     Online = 1,
     Private = 2,
     SemiPrivate = 4,
-    Group = 8
+    Group = 8,
+    InPerson = 16
+}
+
+/// <summary>Where a class meets: the live online room (the default) or at the institute.</summary>
+public enum ClassDeliveryMode
+{
+    Online = 0,
+    InPerson = 1
+}
+
+/// <summary>Who a class is for; <see cref="Entities.CourseClass.CapacityRange"/> gives the seats of each format.</summary>
+public enum ClassFormat
+{
+    Group = 0,
+    SemiPrivate = 1,
+    Private = 2
 }
 
 /// <summary>Public site — what a learner review is about.</summary>

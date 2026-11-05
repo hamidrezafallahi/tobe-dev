@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { Greet, parseSlot } from "@components/dash/common";
+import { classModeKeys } from "@components/site/levels";
 import { Bar, Empty, Field, Icon, LoadingCards, Lvl, Pill, ErrorNote, type IconName } from "@components/ui/kit";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useOpenLiveSession } from "@lib/liveSession";
@@ -64,7 +65,12 @@ export default function TeacherHome() {
   }
 
   const sessionCta = (s: TeacherSession, primary: boolean) =>
-    s.isLive && s.liveSessionId ? (
+    s.deliveryMode === "InPerson" ? (
+      <Link className={primary ? "btn pri" : "btn sec sm"} href={`/dashboard/attendance/${s.occurrenceId}`}>
+        <Icon name="checkC" size={primary ? undefined : "s"} />
+        {t("teacherHome.takeAttendance")}
+      </Link>
+    ) : s.isLive && s.liveSessionId ? (
       <Link className={primary ? "btn pri" : "btn sec sm"} href={`/classroom/${s.liveSessionId}`}>
         <Icon name="video" size={primary ? undefined : "s"} />
         {t("teacherHome.join")}
@@ -100,6 +106,7 @@ export default function TeacherHome() {
                     <Pill tone="warn">{t("teacherHome.startTime")}</Pill>
                   )}
                   <Lvl level={next.level} />
+                  {next.deliveryMode === "InPerson" ? <Pill tone="out">{t("modes.InPerson")}</Pill> : null}
                   {next.isMakeup ? <Pill tone="out">{t("teacherHome.makeup")}</Pill> : null}
                 </div>
                 <span className="sm" style={{ color: "#9DB0C2" }}>
@@ -141,7 +148,7 @@ export default function TeacherHome() {
                   <b className="sm">
                     {t("teacherHome.sessionOf", { title: s.classTitle, n: s.sequenceNo })}
                   </b>
-                  <span className="xs mut">{s.attendancePending ? t("teacherHome.attendanceReady") : t("teacherHome.students", { count: s.studentCount })}</span>
+                  <span className="xs mut">{s.attendancePending ? t(s.deliveryMode === "InPerson" ? "teacherHome.attendanceDue" : "teacherHome.attendanceReady") : t("teacherHome.students", { count: s.studentCount })}</span>
                 </span>
                 {past && s.attendancePending ? (
                   <Link className="btn sec sm" href={`/dashboard/attendance/${s.occurrenceId}`}>
@@ -195,7 +202,7 @@ export default function TeacherHome() {
                     <Lvl level={c.level} />
                     <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
                       <b>{c.courseName ?? c.title}</b>
-                      <span className="xs mut">{[c.title, c.termName].filter(Boolean).join(" · ")}</span>
+                      <span className="xs mut">{[c.title, c.termName, ...classModeKeys(c).map((k) => t(k))].filter(Boolean).join(" · ")}</span>
                     </div>
                     {c.isLive && c.liveSessionId ? (
                       <Link className="pill live" href={`/classroom/${c.liveSessionId}`}>

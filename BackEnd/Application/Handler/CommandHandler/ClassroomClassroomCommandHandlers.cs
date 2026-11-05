@@ -467,7 +467,7 @@ public class CreateMakeupOccurrenceCommandHandler(IUnitOfWork db)
         return ServiceResult<ClassSessionOccurrenceDto>.Ok(new ClassSessionOccurrenceDto(
             occurrence.Id, occurrence.ClassId, courseClass.Title, occurrence.StartsAtUtc, occurrence.EndsAtUtc,
             occurrence.SequenceNo, occurrence.SourceScheduleId, occurrence.Status.ToString(), occurrence.LiveSessionId,
-            occurrence.TitleOverride, occurrence.IsMakeup));
+            occurrence.TitleOverride, occurrence.IsMakeup, DeliveryMode: courseClass.DeliveryMode.ToString()));
     }
 }
 
@@ -501,7 +501,7 @@ public class CancelOccurrenceCommandHandler(IUnitOfWork db)
         return ServiceResult<ClassSessionOccurrenceDto>.Ok(new ClassSessionOccurrenceDto(
             occurrence.Id, occurrence.ClassId, occurrence.Class.Title, occurrence.StartsAtUtc, occurrence.EndsAtUtc,
             occurrence.SequenceNo, occurrence.SourceScheduleId, occurrence.Status.ToString(), occurrence.LiveSessionId,
-            occurrence.TitleOverride, occurrence.IsMakeup));
+            occurrence.TitleOverride, occurrence.IsMakeup, DeliveryMode: occurrence.Class.DeliveryMode.ToString()));
     }
 }
 

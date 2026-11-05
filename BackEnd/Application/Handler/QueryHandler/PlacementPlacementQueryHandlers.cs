@@ -139,7 +139,9 @@ public class GetPlacementAdmissionQueryHandler(IUnitOfWork db)
                     Math.Max(0, c.Capacity - active),
                     enrolled,
                     c.Term.Status == AcademicTermStatus.Closed,
-                    c.Term.Name);
+                    c.Term.Name,
+                    c.DeliveryMode.ToString(),
+                    c.Format.ToString());
             }).ToList();
         }
 

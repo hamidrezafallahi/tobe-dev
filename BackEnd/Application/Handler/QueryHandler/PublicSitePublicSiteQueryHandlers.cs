@@ -37,9 +37,11 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
         var courseIds = profiles.Select(p => p.CourseId).ToList();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
+        // A private class is arranged for one student, so it is not offered on the public site.
         var openClassCounts = await db.CourseClasses
             .Where(c => c.CourseId != null && courseIds.Contains(c.CourseId.Value)
                 && c.IsActive
+                && c.Format != ClassFormat.Private
                 && c.Term.Status == AcademicTermStatus.Open
                 && c.Term.EndDate >= today)
             .GroupBy(c => c.CourseId!.Value)
@@ -49,6 +51,7 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
         var teacherRows = await db.CourseClasses
             .Where(c => c.CourseId != null && courseIds.Contains(c.CourseId.Value)
                 && c.IsActive
+                && c.Format != ClassFormat.Private
                 && c.TeacherUserId != null
                 && c.Term.Status == AcademicTermStatus.Open
                 && c.Term.EndDate >= today)
@@ -118,6 +121,7 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
             .AsNoTracking()
             .Where(c => c.CourseId == course.Id
                 && c.IsActive
+                && c.Format != ClassFormat.Private
                 && c.Term.Status == AcademicTermStatus.Open
                 && c.Term.EndDate >= today)
             .Select(c => new
@@ -129,6 +133,8 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
                 TermStart = c.Term.StartDate,
                 TeacherName = c.Teacher != null ? c.Teacher.FullName : null,
                 c.Capacity,
+                c.DeliveryMode,
+                c.Format,
                 Active = c.Enrollments.Count(e => e.Status == EnrollmentStatus.Active)
             })
             .ToListAsync(cancellationToken);
@@ -138,7 +144,7 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
             .OrderBy(c => c.TermStart).ThenBy(c => c.Title)
             .Select(c => new PublicCourseClassDto(
                 c.Id, c.Title, c.Level, c.TermName, c.TeacherName, c.Capacity, Math.Max(0, c.Capacity - c.Active),
-                slots.GetValueOrDefault(c.Id) ?? [], course.Id, course.Name))
+                slots.GetValueOrDefault(c.Id) ?? [], course.Id, course.Name, c.DeliveryMode.ToString(), c.Format.ToString()))
             .ToList();
 
         // Teachers of this course (any term) who have a published profile.
@@ -329,6 +335,7 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
             .AsNoTracking()
             .Where(c => c.TeacherUserId == profile.UserId
                 && c.IsActive
+                && c.Format != ClassFormat.Private
                 && c.Term.Status == AcademicTermStatus.Open
                 && c.Term.EndDate >= today)
             .Select(c => new
@@ -338,6 +345,8 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
                 c.Level,
                 TermName = c.Term.Name,
                 c.Capacity,
+                c.DeliveryMode,
+                c.Format,
                 c.CourseId,
                 CourseName = c.Course != null ? c.Course.Name : null,
                 Active = c.Enrollments.Count(e => e.Status == EnrollmentStatus.Active)
@@ -348,7 +357,8 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
             .OrderBy(c => CefrLevels.Codes.ToList().IndexOf(c.Level)).ThenBy(c => c.Title)
             .Select(c => new PublicCourseClassDto(
                 c.Id, c.Title, c.Level, c.TermName, profile.User.FullName, c.Capacity,
-                Math.Max(0, c.Capacity - c.Active), openSlots.GetValueOrDefault(c.Id) ?? [], c.CourseId, c.CourseName))
+                Math.Max(0, c.Capacity - c.Active), openSlots.GetValueOrDefault(c.Id) ?? [], c.CourseId, c.CourseName,
+                c.DeliveryMode.ToString(), c.Format.ToString()))
             .ToList();
         var ratingValues = reviews.Select(r => r.Rating).ToList();
 

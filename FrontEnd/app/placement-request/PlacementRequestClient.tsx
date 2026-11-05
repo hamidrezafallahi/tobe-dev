@@ -27,6 +27,7 @@ const TIMES: Array<[value: string, label: MessageKey]> = [
 ];
 const MODES: Array<[string, MessageKey, MessageKey | null]> = [
   ["Group", "placementForm.mode.groupT", "placementForm.mode.groupS"],
+  ["InPerson", "placementForm.mode.inPersonT", "placementForm.mode.inPersonS"],
   ["SemiPrivate", "placementForm.mode.semiT", "placementForm.mode.semiS"],
   ["Private", "placementForm.mode.privateT", "placementForm.mode.privateS"],
   ["Any", "placementForm.mode.anyT", null],

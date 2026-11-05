@@ -32,7 +32,7 @@ public class GetClassOccurrencesQueryHandler(IUnitOfWork db)
             .ToListAsync(cancellationToken);
 
         return ServiceResult<List<ClassSessionOccurrenceDto>>.Ok(
-            items.Select(o => OccurrenceMap.ToDto(o, courseClass.Title)).ToList());
+            items.Select(o => OccurrenceMap.ToDto(o, courseClass.Title, deliveryMode: courseClass.DeliveryMode)).ToList());
     }
 }
 
@@ -64,13 +64,14 @@ public class GetMyOccurrencesQueryHandler(IUnitOfWork db)
         }
 
         var classes = await classQuery
-            .Select(c => new { c.Id, c.Title })
+            .Select(c => new { c.Id, c.Title, c.DeliveryMode })
             .ToListAsync(cancellationToken);
         if (classes.Count == 0)
             return ServiceResult<List<ClassSessionOccurrenceDto>>.Ok([]);
 
         var classIds = classes.Select(c => c.Id).ToList();
         var titles = classes.ToDictionary(c => c.Id, c => c.Title);
+        var deliveryModes = classes.ToDictionary(c => c.Id, c => c.DeliveryMode);
 
         var occQuery = db.ClassSessionOccurrences.Where(o => classIds.Contains(o.ClassId));
         if (request.FromUtc is DateTime from)
@@ -79,6 +80,7 @@ public class GetMyOccurrencesQueryHandler(IUnitOfWork db)
             occQuery = occQuery.Where(o => o.StartsAtUtc < to);
 
         var items = await occQuery
+            .Include(o => o.SourceSchedule)
             .OrderBy(o => o.StartsAtUtc)
             .ToListAsync(cancellationToken);
 
@@ -99,7 +101,7 @@ public class GetMyOccurrencesQueryHandler(IUnitOfWork db)
                 // Live = the class's open room is this occurrence's own, or (unlinked) it is running right now.
                 var isLive = hasOpen && (o.LiveSessionId == openId
                     || o.LiveSessionId is null && o.StartsAtUtc <= now && o.EndsAtUtc >= now);
-                return OccurrenceMap.ToDto(o, titles.GetValueOrDefault(o.ClassId), liveId, isLive);
+                return OccurrenceMap.ToDto(o, titles.GetValueOrDefault(o.ClassId), liveId, isLive, deliveryModes[o.ClassId]);
             }).ToList());
     }
 }

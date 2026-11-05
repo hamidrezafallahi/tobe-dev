@@ -1,14 +1,15 @@
 import type { MessageKey } from "@lib/i18n/messages";
 
 const phone = process.env.NEXT_PUBLIC_INSTITUTE_PHONE?.trim() ?? "";
-const address = process.env.NEXT_PUBLIC_INSTITUTE_ADDRESS?.trim() ?? "";
+/** Empty until set; unlike contactDetails it never falls back to the placeholder text. */
+export const instituteAddress = process.env.NEXT_PUBLIC_INSTITUTE_ADDRESS?.trim() ?? "";
 const email = process.env.NEXT_PUBLIC_INSTITUTE_EMAIL?.trim() ?? "";
 
 /** Institute contact details (set NEXT_PUBLIC_INSTITUTE_* env vars; a placeholder in the page's language until supplied). */
 export function contactDetails(t: (key: MessageKey) => string) {
   return {
     phone: phone || t("contactInfo.phone"),
-    address: address || t("contactInfo.address"),
+    address: instituteAddress || t("contactInfo.address"),
     email: email || t("contactInfo.email"),
   };
 }

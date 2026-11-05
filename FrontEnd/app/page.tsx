@@ -4,6 +4,7 @@ import PublicShell from "@components/shell/PublicShell";
 import { CANDO, JsonLd, ReviewCard, TeacherCard } from "@components/site/blocks";
 import FaqList from "@components/site/FaqList";
 import { ArticleCard, BannerScene, CourseTile, HeroScene, SectionHead } from "@components/site/landing";
+import { classModeKeys } from "@components/site/levels";
 import { Bar, Icon, Lvl, Pill, Stars, type IconName } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
 import type { MessageKey } from "@lib/i18n/messages";
@@ -201,6 +202,12 @@ export default async function HomePage() {
                     <span className="sm mut row gap-xs">
                       <Icon name="user" size="s" />
                       {c.teacherName}
+                    </span>
+                  ) : null}
+                  {classModeKeys(c).length ? (
+                    <span className="sm mut row gap-xs">
+                      <Icon name={c.deliveryMode === "InPerson" ? "pin" : "users"} size="s" />
+                      {classModeKeys(c).map((k) => t(k)).join(" · ")}
                     </span>
                   ) : null}
                   <Bar value={((c.capacity - c.seatsLeft) / Math.max(1, c.capacity)) * 100} tone={c.seatsLeft < 2 ? "warn" : ""} />

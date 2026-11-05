@@ -14,7 +14,7 @@ import { hasStaffAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
 
 type Schedule = { id: number; classId: number; dayOfWeek: number | string; startTime: string; endTime: string; roomOrOnlineNote?: string | null };
-type ClassRow = { id: number; title: string; level: string; teacherUserId?: number | null; teacherName?: string | null };
+type ClassRow = { id: number; title: string; level: string; teacherUserId?: number | null; teacherName?: string | null; deliveryMode?: string };
 type Slot = { id?: number; day: string; start: string; end: string; note: string };
 
 const DOW: Record<string, number> = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
@@ -37,7 +37,7 @@ export default function SchedulesPage() {
   const classes = useApi<ClassRow[]>(staff ? "Classes" : "Classes/mine", { id: staff ? "classes-all" : "mine" });
   const { run, busy } = useAction();
   const [classId, setClassId] = useState("");
-  const [slot, setSlot] = useState<Slot>({ day: "6", start: "18:00", end: "19:30", note: t("schedAdmin.online") });
+  const [slot, setSlot] = useState<Slot>({ day: "6", start: "18:00", end: "19:30", note: "" });
   const [editing, setEditing] = useState<Slot | null>(null);
   const [weeks, setWeeks] = useState(8);
 
@@ -46,6 +46,7 @@ export default function SchedulesPage() {
     if (!classId && classList.length) setClassId(String(classList[0].id));
   }, [classList, classId]);
   const cls = classList.find((c) => String(c.id) === classId);
+  const inPerson = cls?.deliveryMode === "InPerson";
   const classOf = new Map(classList.map((c) => [c.id, c]));
   const all = schedules.data ?? [];
   const mine = all.filter((s) => String(s.classId) === classId).sort((a, b) => satIdx(a.dayOfWeek) - satIdx(b.dayOfWeek) || hm(a.startTime).localeCompare(hm(b.startTime)));
@@ -81,7 +82,7 @@ export default function SchedulesPage() {
   async function add(e: FormEvent) {
     e.preventDefault();
     if (!classId || slot.end <= slot.start) return;
-    const r = await run("Schedules", "POST", { classId: Number(classId), dayOfWeek: Number(slot.day), startTime: `${slot.start}:00`, endTime: `${slot.end}:00`, roomOrOnlineNote: slot.note.trim() || null, recurringDescription: null }, t("schedAdmin.added"));
+    const r = await run("Schedules", "POST", { classId: Number(classId), dayOfWeek: Number(slot.day), startTime: `${slot.start}:00`, endTime: `${slot.end}:00`, roomOrOnlineNote: inPerson ? slot.note.trim() || null : null, recurringDescription: null }, t("schedAdmin.added"));
     if (r.ok) void schedules.refetch();
   }
   async function saveEdit(e: FormEvent) {
@@ -161,7 +162,7 @@ export default function SchedulesPage() {
                   { header: t("schedAdmin.day"), cell: (s) => <b>{weekdays[satIdx(s.dayOfWeek)]}</b> },
                   { header: t("schedAdmin.start"), cell: (s) => <span className="num">{digits(hm(s.startTime))}</span> },
                   { header: t("schedAdmin.end"), cell: (s) => <span className="num">{digits(hm(s.endTime))}</span> },
-                  { header: t("schedAdmin.place"), cell: (s) => s.roomOrOnlineNote || t("schedAdmin.online") },
+                  { header: t("schedAdmin.place"), cell: (s) => s.roomOrOnlineNote || t(inPerson ? "schedAdmin.inPerson" : "schedAdmin.online") },
                   {
                     header: "",
                     end: true,
@@ -201,6 +202,13 @@ export default function SchedulesPage() {
                     <TimeField value={slot.end} onChange={(v) => setSlot({ ...slot, end: v })} required />
                   </Field>
                 </div>
+                {inPerson ? (
+                  <div style={{ flex: "1 1 140px" }}>
+                    <Field label={t("schedAdmin.place")} optional>
+                      <input className="inp" value={slot.note} onChange={(e) => setSlot({ ...slot, note: e.target.value })} placeholder={t("schedAdmin.placeHint")} maxLength={120} />
+                    </Field>
+                  </div>
+                ) : null}
                 <button type="submit" className="btn soft" style={{ height: 46 }} disabled={busy || slot.end <= slot.start}>
                   <Icon name="plus" size="s" />
                   {t("schedAdmin.add")}

@@ -88,7 +88,7 @@ public class CoursePublicProfile : BaseEntity
             throw new DomainException("Language is required.");
         if (language.Trim().Length > LanguageMaxLength)
             throw new DomainException($"Language must be at most {LanguageMaxLength} characters.");
-        if ((int)teachingModes < 0 || (int)teachingModes > (int)(TeachingModes.Online | TeachingModes.Private | TeachingModes.SemiPrivate | TeachingModes.Group))
+        if ((int)teachingModes < 0 || (int)teachingModes > (int)(TeachingModes.Online | TeachingModes.Private | TeachingModes.SemiPrivate | TeachingModes.Group | TeachingModes.InPerson))
             throw new DomainException("Teaching modes are invalid.");
 
         Language = language.Trim();

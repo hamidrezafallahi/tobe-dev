@@ -4,6 +4,7 @@ import type { Shape } from "@lib/i18n/shape";
 export const fa = {
   modes: {
     Online: "آنلاین",
+    InPerson: "حضوری",
     Group: "گروهی",
     Private: "خصوصی",
     SemiPrivate: "نیمه‌خصوصی",
@@ -108,6 +109,7 @@ export const fa = {
 export const en: Shape<typeof fa> = {
   modes: {
     Online: "Online",
+    InPerson: "In person",
     Group: "Group",
     Private: "Private",
     SemiPrivate: "Semi-private",

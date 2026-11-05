@@ -109,7 +109,7 @@ public class TeacherProfile : BaseEntity
     {
         if (yearsOfExperience is < 0 or > 70)
             throw new DomainException("Years of experience must be between 0 and 70.");
-        if ((int)teachingModes < 0 || (int)teachingModes > (int)(TeachingModes.Online | TeachingModes.Private | TeachingModes.SemiPrivate | TeachingModes.Group))
+        if ((int)teachingModes < 0 || (int)teachingModes > (int)(TeachingModes.Online | TeachingModes.Private | TeachingModes.SemiPrivate | TeachingModes.Group | TeachingModes.InPerson))
             throw new DomainException("Teaching modes are invalid.");
 
         Headline = Limit(headline, HeadlineMaxLength, "Headline");

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import DashShell from "@components/shell/DashShell";
+import { classModeKeys } from "@components/site/levels";
 import DataTable from "@components/ui/DataTable";
 import { Av, ENROLL_TONE, Empty, ErrorNote, Icon, LoadingCards, Lvl, Money, PageHead, Pill, SearchBox, Skeleton, cx } from "@components/ui/kit";
 import { toLatinDigits } from "@lib/fa";
@@ -332,7 +333,9 @@ export default function PlacementAdmitPage() {
                         return (
                           <span className="col" style={{ gap: 0 }}>
                             <b className="sm">{c.title}</b>
-                            {c.termName ? <span className="xs mut">{c.termName}</span> : null}
+                            {c.termName || classModeKeys(c).length ? (
+                              <span className="xs mut">{[c.termName, ...classModeKeys(c).map((k) => t(k))].filter(Boolean).join(" · ")}</span>
+                            ) : null}
                             {why ? (
                               <span className="xs row gap-xs" style={{ color: c.alreadyEnrolled ? "var(--muted)" : "var(--warn)" }}>
                                 <Icon name={c.alreadyEnrolled ? "checkC" : "lock"} size="s" />

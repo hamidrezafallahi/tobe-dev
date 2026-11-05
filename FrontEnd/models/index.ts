@@ -596,6 +596,9 @@ export interface OccurrenceItem {
   isMakeup: boolean;
   /** The room for this occurrence is open right now (false once the teacher ends it or its time is over). */
   isLive?: boolean;
+  deliveryMode?: string;
+  /** In-person only: the room noted on the weekly slot. */
+  place?: string | null;
 }
 
 export interface GrammarItem {
@@ -730,6 +733,8 @@ export interface PlacementClassSuggestion {
   alreadyEnrolled: boolean;
   termClosed: boolean;
   termName?: string | null;
+  deliveryMode?: string;
+  format?: string;
 }
 
 export interface PlacementAdmission {
@@ -950,8 +955,20 @@ export interface TermRevenueReport {
 
 // ─── Public site: courses, teachers, reviews, placement requests ────────────
 
-export const TEACHING_MODES = ["Online", "Private", "SemiPrivate", "Group"] as const;
+export const TEACHING_MODES = ["Online", "InPerson", "Private", "SemiPrivate", "Group"] as const;
 export type TeachingMode = (typeof TEACHING_MODES)[number];
+
+/** Where a class meets and who it is for. A new class is online and group unless staff choose otherwise. */
+export const CLASS_DELIVERY_MODES = ["Online", "InPerson"] as const;
+export type ClassDeliveryMode = (typeof CLASS_DELIVERY_MODES)[number];
+export const CLASS_FORMATS = ["Group", "SemiPrivate", "Private"] as const;
+export type ClassFormat = (typeof CLASS_FORMATS)[number];
+/** Seats of each format; the API enforces the same limits (CourseClass.CapacityRange). */
+export const CLASS_CAPACITY: Record<ClassFormat, { min: number; max: number }> = {
+  Group: { min: 1, max: 10 },
+  SemiPrivate: { min: 2, max: 4 },
+  Private: { min: 1, max: 1 },
+};
 
 export interface RatingSummary {
   average: number;

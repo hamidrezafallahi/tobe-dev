@@ -122,12 +122,13 @@ export default function DashboardCalendarPage() {
           {relDay(selected.startsAtUtc)} · {fmtTimeRange(selected.startsAtUtc, selected.endsAtUtc)}
         </dd>
         <dt>{t("cal.mode")}</dt>
-        <dd>{t("cal.online")}</dd>
+        <dd>{selected.deliveryMode === "InPerson" ? [t("modes.InPerson"), selected.place].filter(Boolean).join(" · ") : t("cal.online")}</dd>
       </dl>
       {selected.status === "Cancelled" ? null : (() => {
         const liveId = liveIdOf(selected);
         const joinDay = isOccurrenceJoinDay(selected.startsAtUtc, selected.endsAtUtc);
         const past = held(selected);
+        const inPerson = selected.deliveryMode === "InPerson";
         return (
           <>
             {liveId && joinDay ? (
@@ -135,12 +136,12 @@ export default function DashboardCalendarPage() {
                 <Icon name="video" />
                 {teaching ? t("cal.continueLive") : t("cal.join")}
               </Link>
-            ) : canOpen && joinDay && !past ? (
+            ) : canOpen && joinDay && !past && !inPerson ? (
               <button type="button" className="btn pri block" disabled={opening === selected.classId} onClick={() => void open(selected.classId, selected.id)}>
                 <Icon name="video" />
                 {t("cal.start")}
               </button>
-            ) : !teaching && !past ? (
+            ) : !teaching && !past && !inPerson ? (
               <span className="btn sec block" aria-disabled="true" style={{ cursor: "default" }}>
                 {joinDay ? t("cal.notStarted") : t("cal.fromClassDay")}
               </span>

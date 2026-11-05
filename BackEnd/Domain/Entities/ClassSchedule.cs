@@ -59,4 +59,10 @@ public class ClassSchedule : BaseEntity
         RecurringDescription = string.IsNullOrWhiteSpace(recurringDescription) ? null : recurringDescription.Trim();
         MarkUpdated(currentUserId);
     }
+
+    public void ClearPlace(int? currentUserId = null)
+    {
+        RoomOrOnlineNote = null;
+        MarkUpdated(currentUserId);
+    }
 }

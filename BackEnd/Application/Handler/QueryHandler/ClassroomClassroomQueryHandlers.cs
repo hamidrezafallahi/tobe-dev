@@ -481,6 +481,7 @@ public class GetStaffDashboardQueryHandler(IUnitOfWork db)
                 c.Title,
                 c.Level,
                 c.Capacity,
+                c.Format,
                 Active = c.Enrollments.Count(e => e.Status == EnrollmentStatus.Active),
                 Waitlist = c.WaitlistEntries.Count(w => w.Status == WaitlistStatus.Waiting || w.Status == WaitlistStatus.Offered)
             })
@@ -488,7 +489,8 @@ public class GetStaffDashboardQueryHandler(IUnitOfWork db)
         var seatCapacity = openClasses.Sum(c => c.Capacity);
         var avgFill = seatCapacity == 0 ? 0 : (int)Math.Round(openClasses.Sum(c => c.Active) * 100.0 / seatCapacity);
         var almostFull = openClasses
-            .Where(c => c.Capacity > 0 && c.Active * 100 >= c.Capacity * 70)
+            // A private class is full with its one student; there is nothing to warn about.
+            .Where(c => c.Format != ClassFormat.Private && c.Capacity > 0 && c.Active * 100 >= c.Capacity * 70)
             .OrderByDescending(c => (double)c.Active / c.Capacity)
             .ThenByDescending(c => c.Waitlist)
             .Take(5)
@@ -542,6 +544,7 @@ public class GetStaffDashboardQueryHandler(IUnitOfWork db)
                 o.EndsAtUtc,
                 o.Status,
                 o.LiveSessionId,
+                o.Class.DeliveryMode,
                 Enrolled = o.Class.Enrollments.Count(e => e.Status == EnrollmentStatus.Active)
             })
             .ToListAsync(cancellationToken);
@@ -561,10 +564,12 @@ public class GetStaffDashboardQueryHandler(IUnitOfWork db)
         {
             var live = s.LiveSessionId is int lid ? liveInfo.GetValueOrDefault(lid) : null;
             var isLive = live?.Status == LiveSessionStatus.Open;
-            var status = isLive ? "Live" : live is not null ? "Completed" : s.EndsAtUtc < now ? "Missed" : s.Status.ToString();
+            // An in-person session never opens a room, so a past one is simply over.
+            var ended = s.DeliveryMode == ClassDeliveryMode.InPerson ? "Completed" : "Missed";
+            var status = isLive ? "Live" : live is not null ? "Completed" : s.EndsAtUtc < now ? ended : s.Status.ToString();
             return new StaffSessionRowDto(
                 s.Id, s.ClassId, s.Title, s.Level, s.TeacherName, s.StartsAtUtc, s.EndsAtUtc, status,
-                s.LiveSessionId, isLive, isLive ? live!.Online : live?.Ever ?? 0, s.Enrolled);
+                s.LiveSessionId, isLive, isLive ? live!.Online : live?.Ever ?? 0, s.Enrolled, s.DeliveryMode.ToString());
         }).ToList();
 
         return ServiceResult<StaffDashboardDto>.Ok(new StaffDashboardDto(
@@ -608,6 +613,8 @@ public class GetTeacherDashboardQueryHandler(IUnitOfWork db)
                 TermName = c.Term.Name,
                 TermOpen = c.Term.Status == AcademicTermStatus.Open,
                 c.Capacity,
+                c.DeliveryMode,
+                c.Format,
                 Active = c.Enrollments.Count(e => e.Status == EnrollmentStatus.Active),
                 Waitlist = c.WaitlistEntries.Count(w => w.Status == WaitlistStatus.Waiting || w.Status == WaitlistStatus.Offered),
                 CourseSessions = c.Course != null ? c.Course.DefaultSessionCount : null
@@ -654,8 +661,11 @@ public class GetTeacherDashboardQueryHandler(IUnitOfWork db)
                 Math.Max(occTotals.GetValueOrDefault(o.ClassId), c.CourseSessions ?? 0),
                 o.Status.ToString(), o.LiveSessionId ?? (isLive ? live!.Id : null), isLive, c.Active, c.Waitlist,
                 isLive ? live!.Topic : null,
-                o.LiveSessionId is not null && o.EndsAtUtc < now && !markedToday.Contains(o.Id),
-                o.IsMakeup);
+                // An in-person session has no room to suggest from: once it ends, attendance is simply due.
+                (o.LiveSessionId is not null || (c.DeliveryMode == ClassDeliveryMode.InPerson && c.Active > 0))
+                    && o.EndsAtUtc < now && !markedToday.Contains(o.Id),
+                o.IsMakeup,
+                c.DeliveryMode.ToString());
         }
 
         var todayList = upcoming.Where(o => o.StartsAtUtc >= dayStart && o.StartsAtUtc < dayEnd).Select(ToSession).ToList();
@@ -677,16 +687,22 @@ public class GetTeacherDashboardQueryHandler(IUnitOfWork db)
 
         var pastWithLive = await db.ClassSessionOccurrences.AsNoTracking()
             .Where(o => classIds.Contains(o.ClassId)
-                && o.LiveSessionId != null
+                && o.Status != OccurrenceStatus.Cancelled
+                && (o.LiveSessionId != null
+                    || (o.Class.DeliveryMode == ClassDeliveryMode.InPerson && o.Class.Enrollments.Any(e => e.Status == EnrollmentStatus.Active)))
                 && o.EndsAtUtc < now
                 && o.EndsAtUtc >= now.AddDays(-14)
                 && !db.AttendanceRecords.Any(a => a.OccurrenceId == o.Id))
             .OrderByDescending(o => o.StartsAtUtc)
             .Take(3)
-            .Select(o => new { o.Id, o.ClassId, o.SequenceNo, ClassTitle = o.Class.Title })
+            .Select(o => new { o.Id, o.ClassId, o.SequenceNo, ClassTitle = o.Class.Title, o.LiveSessionId })
             .ToListAsync(cancellationToken);
         foreach (var o in pastWithLive)
-            todo.Add(new TeacherTodoDto("attendance", $"حضور جلسهٔ {o.SequenceNo} تأیید نشده", $"{o.ClassTitle} · پیشنهاد از کلاس آنلاین آماده است", o.ClassId, o.Id, 1));
+            todo.Add(new TeacherTodoDto(
+                "attendance",
+                $"حضور جلسهٔ {o.SequenceNo} تأیید نشده",
+                o.LiveSessionId is null ? $"{o.ClassTitle} · حضور را دستی ثبت کنید" : $"{o.ClassTitle} · پیشنهاد از کلاس آنلاین آماده است",
+                o.ClassId, o.Id, 1));
 
         var drafts = await db.ClassQuizzes.AsNoTracking()
             .Where(q => classIds.Contains(q.ClassId) && !q.IsPublished)
@@ -723,7 +739,9 @@ public class GetTeacherDashboardQueryHandler(IUnitOfWork db)
                     (slots.GetValueOrDefault(c.Id) ?? []).Select(s => $"{s.DayOfWeek}|{s.Start}|{s.End}").ToList(),
                     ungradedByClass.GetValueOrDefault(c.Id),
                     live is not null,
-                    live?.Id);
+                    live?.Id,
+                    c.DeliveryMode.ToString(),
+                    c.Format.ToString());
             })
             .ToList();
 
@@ -748,6 +766,7 @@ public class GetPublicScheduleQueryHandler(IUnitOfWork db)
             .Where(o => o.StartsAtUtc >= fromUtc && o.StartsAtUtc < toUtc
                 && o.Status != OccurrenceStatus.Cancelled
                 && o.Class.IsActive
+                && o.Class.Format != ClassFormat.Private
                 && o.Class.Term.Status == AcademicTermStatus.Open)
             .OrderBy(o => o.StartsAtUtc)
             .Select(o => new
@@ -762,6 +781,8 @@ public class GetPublicScheduleQueryHandler(IUnitOfWork db)
                 o.StartsAtUtc,
                 o.EndsAtUtc,
                 o.Class.Capacity,
+                o.Class.DeliveryMode,
+                o.Class.Format,
                 Active = o.Class.Enrollments.Count(e => e.Status == EnrollmentStatus.Active),
                 o.Status,
                 TermName = o.Class.Term.Name
@@ -771,7 +792,7 @@ public class GetPublicScheduleQueryHandler(IUnitOfWork db)
         var items = rows.Select(r => new PublicScheduleItemDto(
                 r.Id, r.ClassId, r.Title, r.Level, r.CourseId, r.CourseName, r.TeacherName,
                 r.StartsAtUtc, r.EndsAtUtc, r.Capacity, Math.Max(0, r.Capacity - r.Active),
-                r.Status == OccurrenceStatus.Live))
+                r.Status == OccurrenceStatus.Live, r.DeliveryMode.ToString(), r.Format.ToString()))
             .ToList();
         var termName = rows.Select(r => r.TermName).FirstOrDefault()
             ?? await db.AcademicTerms.AsNoTracking()

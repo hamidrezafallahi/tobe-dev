@@ -92,7 +92,7 @@ internal static class ClassOccurrenceMaterializer
         var allInWindow = existing
             .Concat(created)
             .OrderBy(o => o.StartsAtUtc)
-            .Select(o => OccurrenceMap.ToDto(o, courseClass.Title))
+            .Select(o => OccurrenceMap.ToDto(o, courseClass.Title, deliveryMode: courseClass.DeliveryMode))
             .ToList();
 
         return ServiceResult<GenerateOccurrencesResultDto>.Ok(new GenerateOccurrencesResultDto(
@@ -112,7 +112,8 @@ internal static class OccurrenceMap
         ClassSessionOccurrence o,
         string? classTitle,
         int? liveSessionIdOverride = null,
-        bool isLive = false) => new(
+        bool isLive = false,
+        ClassDeliveryMode deliveryMode = ClassDeliveryMode.Online) => new(
         o.Id,
         o.ClassId,
         classTitle,
@@ -124,7 +125,9 @@ internal static class OccurrenceMap
         liveSessionIdOverride ?? o.LiveSessionId,
         o.TitleOverride,
         o.IsMakeup,
-        isLive);
+        isLive,
+        deliveryMode.ToString(),
+        deliveryMode == ClassDeliveryMode.InPerson ? o.SourceSchedule?.RoomOrOnlineNote : null);
 }
 
 

@@ -60,7 +60,9 @@ public class CoursesController(IMediator mediator) : ControllerBase
             request.TeacherUserId,
             request.Title,
             request.Capacity,
-            User.GetUserId()), ct))
+            User.GetUserId(),
+            request.DeliveryMode,
+            request.Format), ct))
             .ToActionResult();
 }
 
@@ -82,4 +84,4 @@ public record UpdateCourseRequest(
     string? SyllabusSummary,
     bool IsActive);
 
-public record CreateClassFromCourseRequest(int TermId, int? TeacherUserId, string? Title, int? Capacity);
+public record CreateClassFromCourseRequest(int TermId, int? TeacherUserId, string? Title, int? Capacity, string? DeliveryMode = null, string? Format = null);

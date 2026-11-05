@@ -5,13 +5,14 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { scheduleToSlots } from "@components/shell/ClassHead";
 import DashShell from "@components/shell/DashShell";
+import { MODE_KEY, classModeKeys } from "@components/site/levels";
 import DataTable from "@components/ui/DataTable";
 import { Bar, Chips, Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, Pill, SearchBox, Seg, Switch } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
-import { CEFR_LEVELS } from "@models/index";
+import { CEFR_LEVELS, CLASS_CAPACITY, CLASS_DELIVERY_MODES, CLASS_FORMATS, type ClassDeliveryMode, type ClassFormat } from "@models/index";
 import { useAppSelector } from "@store/index";
 
 type ClassRow = {
@@ -19,6 +20,8 @@ type ClassRow = {
   title: string;
   level: string;
   capacity: number;
+  deliveryMode: ClassDeliveryMode;
+  format: ClassFormat;
   teacherUserId?: number | null;
   teacherName?: string | null;
   isActive: boolean;
@@ -36,7 +39,7 @@ type Course = { id: number; name: string; levelCode: string; defaultCapacity: nu
 type Teacher = { id: number; fullName: string; isActive: boolean };
 type Schedule = { id: number; classId: number; dayOfWeek: number | string; startTime: string; endTime: string };
 type Live = { id: number; classId: number };
-type Form = { id?: number; source: "course" | "blank"; courseId: string; title: string; level: string; termId: string; teacherUserId: string; capacity: string; isActive: boolean };
+type Form = { id?: number; source: "course" | "blank"; courseId: string; title: string; level: string; termId: string; teacherUserId: string; capacity: string; deliveryMode: ClassDeliveryMode; format: ClassFormat; isActive: boolean };
 
 /** Every class at a glance: fill, waitlist, next session — and create from a catalog course. */
 export default function DashboardClassesPage() {
@@ -78,17 +81,33 @@ export default function DashboardClassesPage() {
   const course = (courses.data ?? []).find((c) => String(c.id) === form?.courseId);
   // Only active teachers can be assigned; an inactive one already on the class stays visible so editing doesn't silently drop them.
   const teacherOptions = (teachers.data ?? []).filter((x) => x.isActive || String(x.id) === form?.teacherUserId);
+  const editing = all.find((c) => c.id === form?.id);
+  const seats = CLASS_CAPACITY[form?.format ?? "Group"];
+  // The API refuses to drop a class's capacity below the students already in it.
+  const overbooked = editing != null && Number(form?.capacity) < Math.min(editing.capacity, editing.enrollmentCount);
+  const capacityHint =
+    form?.format === "Private"
+      ? t("classesAdmin.capacityPrivate")
+      : form?.format === "SemiPrivate"
+        ? t("classesAdmin.capacitySemi")
+        : form?.deliveryMode === "InPerson"
+          ? t("classesAdmin.capacityInPerson")
+          : t("classesAdmin.capacityHint");
+  /** Seats to suggest when the format changes: what the class already had, the course's default, or the format's most. */
+  const seatsFor = (format: ClassFormat) =>
+    format === editing?.format ? editing.capacity : format === "Group" ? course?.defaultCapacity ?? CLASS_CAPACITY.Group.max : CLASS_CAPACITY[format].max;
 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form) return;
     if (!form.teacherUserId) return;
     const teacher = Number(form.teacherUserId);
+    const how = { deliveryMode: form.deliveryMode, format: form.format };
     const r = form.id
-      ? await run(`Classes/${form.id}`, "PUT", { title: form.title.trim(), level: form.level, termId: Number(form.termId), teacherUserId: teacher, capacity: Number(form.capacity), isActive: form.isActive }, t("classesAdmin.updated"))
+      ? await run(`Classes/${form.id}`, "PUT", { title: form.title.trim(), level: form.level, termId: Number(form.termId), teacherUserId: teacher, capacity: Number(form.capacity), isActive: form.isActive, ...how }, t("classesAdmin.updated"))
       : form.source === "course" && course
-        ? await run(`Courses/${course.id}/classes`, "POST", { termId: Number(form.termId), teacherUserId: teacher, title: form.title.trim() || null, capacity: Number(form.capacity) || course.defaultCapacity }, t("classesAdmin.fromCourse"))
-        : await run("Classes", "POST", { title: form.title.trim(), level: form.level, termId: Number(form.termId), teacherUserId: teacher, capacity: Number(form.capacity) || 10 }, t("classesAdmin.created"));
+        ? await run(`Courses/${course.id}/classes`, "POST", { termId: Number(form.termId), teacherUserId: teacher, title: form.title.trim() || null, capacity: Number(form.capacity) || course.defaultCapacity, ...how }, t("classesAdmin.fromCourse"))
+        : await run("Classes", "POST", { title: form.title.trim(), level: form.level, termId: Number(form.termId), teacherUserId: teacher, capacity: Number(form.capacity) || 10, ...how }, t("classesAdmin.created"));
     if (r.ok) {
       setForm(null);
       void classes.refetch();
@@ -102,7 +121,7 @@ export default function DashboardClassesPage() {
       void classes.refetch();
     }
   }
-  const newForm = (source: Form["source"]): Form => ({ source, courseId: "", title: "", level: "B1", termId, teacherUserId: "", capacity: "10", isActive: true });
+  const newForm = (source: Form["source"]): Form => ({ source, courseId: "", title: "", level: "B1", termId, teacherUserId: "", capacity: "10", deliveryMode: "Online", format: "Group", isActive: true });
 
   return (
     <DashShell title={t("classesAdmin.title")}>
@@ -169,7 +188,7 @@ export default function DashboardClassesPage() {
                     <span className="col" style={{ gap: 0 }}>
                       <b className="sm">{c.title}</b>
                       <span className="xs mut">
-                        {c.courseName ?? t("classesAdmin.noCourse")}
+                        {[c.courseName ?? t("classesAdmin.noCourse"), ...classModeKeys(c).map((k) => t(k))].join(" · ")}
                         {c.isActive ? "" : t("classesAdmin.inactive")}
                       </span>
                     </span>
@@ -226,7 +245,7 @@ export default function DashboardClassesPage() {
                       {t("classesAdmin.enrollments")}
                     </Link>
                     {staff ? (
-                      <button type="button" className="btn ghost xs" onClick={() => setForm({ id: c.id, source: "blank", courseId: c.courseId ? String(c.courseId) : "", title: c.title, level: c.level, termId: String(c.termId), teacherUserId: c.teacherUserId ? String(c.teacherUserId) : "", capacity: String(c.capacity), isActive: c.isActive })}>
+                      <button type="button" className="btn ghost xs" onClick={() => setForm({ id: c.id, source: "blank", courseId: c.courseId ? String(c.courseId) : "", title: c.title, level: c.level, termId: String(c.termId), teacherUserId: c.teacherUserId ? String(c.teacherUserId) : "", capacity: String(c.capacity), deliveryMode: c.deliveryMode, format: c.format, isActive: c.isActive })}>
                         {t("classesAdmin.edit")}
                       </button>
                     ) : null}
@@ -249,7 +268,7 @@ export default function DashboardClassesPage() {
                 {t("common.delete")}
               </button>
             ) : null}
-            <button type="submit" form="class-form" className="btn pri grow" disabled={busy}>
+            <button type="submit" form="class-form" className="btn pri grow" disabled={busy || overbooked}>
               {form?.id ? t("common.save") : t("classesAdmin.createClass")}
             </button>
           </>
@@ -276,7 +295,7 @@ export default function DashboardClassesPage() {
                   value={form.courseId}
                   onChange={(e) => {
                     const c = (courses.data ?? []).find((x) => String(x.id) === e.target.value);
-                    setForm({ ...form, courseId: e.target.value, level: c?.levelCode ?? form.level, capacity: String(c?.defaultCapacity ?? form.capacity) });
+                    setForm({ ...form, courseId: e.target.value, level: c?.levelCode ?? form.level, capacity: form.format === "Group" ? String(c?.defaultCapacity ?? form.capacity) : form.capacity });
                   }}
                   required
                 >
@@ -294,6 +313,26 @@ export default function DashboardClassesPage() {
             <Field label={t("classesAdmin.titleLabel")} optional={form.source === "course" && !form.id} hint={form.source === "course" && !form.id ? t("classesAdmin.titleAuto") : t("classesAdmin.titleExample")}>
               <input className="inp" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={150} required={!(form.source === "course" && !form.id)} />
             </Field>
+            <div className="col gap-s">
+              <span className="lbl">{t("classesAdmin.delivery")}</span>
+              <Seg<ClassDeliveryMode>
+                items={CLASS_DELIVERY_MODES.map((m) => ({ value: m, label: t(MODE_KEY[m]) }))}
+                value={form.deliveryMode}
+                onChange={(v) => setForm({ ...form, deliveryMode: v })}
+                label={t("classesAdmin.delivery")}
+                stretch
+              />
+            </div>
+            <div className="col gap-s">
+              <span className="lbl">{t("classesAdmin.format")}</span>
+              <Seg<ClassFormat>
+                items={CLASS_FORMATS.map((f) => ({ value: f, label: t(MODE_KEY[f]) }))}
+                value={form.format}
+                onChange={(v) => setForm({ ...form, format: v, capacity: String(seatsFor(v)) })}
+                label={t("classesAdmin.format")}
+                stretch
+              />
+            </div>
             <div className="fgrid">
               <Field label={t("classesAdmin.term")}>
                 <select className="inp" value={form.termId} onChange={(e) => setForm({ ...form, termId: e.target.value })} required>
@@ -325,8 +364,8 @@ export default function DashboardClassesPage() {
                   ))}
                 </select>
               </Field>
-              <Field label={t("classesAdmin.capacity")} hint={t("classesAdmin.capacityHint")}>
-                <input className="inp num" type="number" min={1} max={30} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} required />
+              <Field label={t("classesAdmin.capacity")} hint={capacityHint} error={overbooked ? t("classesAdmin.overbooked", { count: editing?.enrollmentCount ?? 0 }) : undefined}>
+                <input className="inp num" type="number" min={seats.min} max={seats.max} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} disabled={seats.min === seats.max} required />
               </Field>
             </div>
             {form.id ? (
@@ -335,7 +374,7 @@ export default function DashboardClassesPage() {
                 <Switch on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} label={t("classesAdmin.activeSwitch")} />
               </div>
             ) : null}
-            <p className="xs mut">{t("classesAdmin.afterCreate")}</p>
+            <p className="xs mut">{t(form.deliveryMode === "InPerson" ? "classesAdmin.afterCreateInPerson" : "classesAdmin.afterCreate")}</p>
           </form>
         ) : null}
       </Drawer>

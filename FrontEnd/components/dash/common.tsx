@@ -35,6 +35,8 @@ export type MyClass = {
   sessionId?: number | null;
   termId?: number;
   termName?: string;
+  deliveryMode?: string;
+  format?: string;
 };
 
 /** "1|18:00|19:30" → ClassSlot */

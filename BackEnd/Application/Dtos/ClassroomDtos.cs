@@ -153,7 +153,8 @@ public record StaffSessionRowDto(
     int? LiveSessionId,
     bool IsLive,
     int Online,
-    int Enrolled);
+    int Enrolled,
+    string DeliveryMode = "Online");
 
 public record StaffClassFillDto(int ClassId, string Title, string Level, int Capacity, int Active, int Waitlist);
 
@@ -197,7 +198,8 @@ public record TeacherSessionDto(
     int WaitlistCount,
     string? Topic,
     bool AttendancePending,
-    bool IsMakeup);
+    bool IsMakeup,
+    string DeliveryMode = "Online");
 
 public record TeacherTodoDto(string Kind, string Title, string Subtitle, int ClassId, int? TargetId, int Count);
 
@@ -213,7 +215,9 @@ public record TeacherClassCardDto(
     List<string> Slots,
     int UngradedCount,
     bool IsLive,
-    int? LiveSessionId);
+    int? LiveSessionId,
+    string DeliveryMode = "Online",
+    string Format = "Group");
 
 public record TeacherDashboardDto(
     List<TeacherSessionDto> Today,
@@ -235,7 +239,9 @@ public record PublicScheduleItemDto(
     DateTime EndsAtUtc,
     int Capacity,
     int SeatsLeft,
-    bool IsLive);
+    bool IsLive,
+    string DeliveryMode = "Online",
+    string Format = "Group");
 
 public record PublicScheduleDto(
     DateTime FromUtc,

@@ -46,7 +46,9 @@ public class CreateClassCommandHandler(IUnitOfWork db) : IRequestHandler<CreateC
         try
         {
             entity = CourseClass.Create(
-                request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, request.CurrentUserId);
+                request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, request.CurrentUserId,
+                deliveryMode: ClassOptions.ParseDelivery(request.DeliveryMode) ?? ClassDeliveryMode.Online,
+                format: ClassOptions.ParseFormat(request.Format) ?? ClassFormat.Group);
         }
         catch (DomainException ex)
         {
@@ -57,7 +59,8 @@ public class CreateClassCommandHandler(IUnitOfWork db) : IRequestHandler<CreateC
 
         return ServiceResult<CourseClassDto>.Ok(new CourseClassDto(
             entity.Id, entity.Title, entity.Level, entity.Capacity, entity.TeacherUserId,
-            null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, null));
+            null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, null,
+            DeliveryMode: entity.DeliveryMode.ToString(), Format: entity.Format.ToString()));
     }
 }
 
@@ -109,7 +112,9 @@ public class CreateClassFromCourseCommandHandler(IUnitOfWork db)
                 request.TeacherUserId,
                 request.CurrentUserId,
                 request.Title,
-                request.Capacity);
+                request.Capacity,
+                ClassOptions.ParseDelivery(request.DeliveryMode) ?? ClassDeliveryMode.Online,
+                ClassOptions.ParseFormat(request.Format) ?? ClassFormat.Group);
         }
         catch (LanguageInstitute.Domain.Common.DomainException ex)
         {
@@ -121,7 +126,8 @@ public class CreateClassFromCourseCommandHandler(IUnitOfWork db)
 
         return ServiceResult<CourseClassDto>.Ok(new CourseClassDto(
             entity.Id, entity.Title, entity.Level, entity.Capacity, entity.TeacherUserId,
-            null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, course.Name));
+            null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, course.Name,
+            DeliveryMode: entity.DeliveryMode.ToString(), Format: entity.Format.ToString()));
     }
 }
 
@@ -144,7 +150,25 @@ public class UpdateClassCommandHandler(IUnitOfWork db) : IRequestHandler<UpdateC
 
         try
         {
-            entity.Update(request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, request.IsActive, request.CurrentUserId);
+            var deliveryMode = ClassOptions.ParseDelivery(request.DeliveryMode);
+            var becomesInPerson = deliveryMode == ClassDeliveryMode.InPerson && entity.DeliveryMode != ClassDeliveryMode.InPerson;
+            if (becomesInPerson
+                && await db.LiveSessions.AnyAsync(s => s.ClassId == entity.Id && s.Status == LiveSessionStatus.Open, cancellationToken))
+                return ServiceResult<CourseClassDto>.Conflict("Close this class's open online room before making it in-person.");
+
+            entity.Update(
+                request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, request.IsActive, request.CurrentUserId,
+                deliveryMode, ClassOptions.ParseFormat(request.Format));
+
+            if (becomesInPerson)
+            {
+                // The schedule form used to save the word "online" as every slot's place.
+                var onlineSlots = await db.ClassSchedules
+                    .Where(s => s.ClassId == entity.Id && (s.RoomOrOnlineNote == "آنلاین" || s.RoomOrOnlineNote == "Online"))
+                    .ToListAsync(cancellationToken);
+                foreach (var slot in onlineSlots)
+                    slot.ClearPlace(request.CurrentUserId);
+            }
         }
         catch (DomainException ex)
         {
