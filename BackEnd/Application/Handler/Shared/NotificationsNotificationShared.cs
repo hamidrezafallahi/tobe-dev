@@ -17,6 +17,7 @@ internal static class NotificationFanOut
 {
     public static async Task NotifyClassAnnouncementAsync(
         IUnitOfWork db,
+        INotificationQueue queue,
         ClassAnnouncement announcement,
         CourseClass courseClass,
         CancellationToken cancellationToken)
@@ -53,6 +54,8 @@ internal static class NotificationFanOut
             announcementId = announcement.Id
         });
 
+        var title = $"اعلان کلاس {courseClass.Title}";
+        var created = new List<int>();
         foreach (var studentUserId in pending)
         {
             try
@@ -60,11 +63,12 @@ internal static class NotificationFanOut
                 db.InAppNotifications.Add(InAppNotification.CreateInApp(
                     studentUserId,
                     InAppNotification.TemplateClassAnnouncement,
-                    $"اعلان کلاس {courseClass.Title}",
+                    title,
                     preview,
                     InAppNotification.EntityClassAnnouncement,
                     announcement.Id,
                     payload));
+                created.Add(studentUserId);
             }
             catch (DomainException)
             {
@@ -73,6 +77,8 @@ internal static class NotificationFanOut
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        queue.Enqueue(new UserNotificationMessage(created, title, preview, "/dashboard", $"announcement-{announcement.Id}"));
     }
 }
 

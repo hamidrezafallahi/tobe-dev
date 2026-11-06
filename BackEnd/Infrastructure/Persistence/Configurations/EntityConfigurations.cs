@@ -474,6 +474,22 @@ public class InAppNotificationConfiguration : IEntityTypeConfiguration<InAppNoti
     }
 }
 
+public class WebPushSubscriptionConfiguration : IEntityTypeConfiguration<WebPushSubscription>
+{
+    public void Configure(EntityTypeBuilder<WebPushSubscription> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("WebPushSubscriptions");
+        builder.Property(x => x.Endpoint).HasMaxLength(WebPushSubscription.EndpointMaxLength).IsRequired();
+        builder.Property(x => x.P256dh).HasMaxLength(WebPushSubscription.KeyMaxLength).IsRequired();
+        builder.Property(x => x.Auth).HasMaxLength(WebPushSubscription.KeyMaxLength).IsRequired();
+        builder.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => x.Endpoint).IsUnique();
+        builder.HasIndex(x => x.UserId);
+    }
+}
+
 public class EmailNotificationLogConfiguration : IEntityTypeConfiguration<EmailNotificationLog>
 {
     public void Configure(EntityTypeBuilder<EmailNotificationLog> builder)

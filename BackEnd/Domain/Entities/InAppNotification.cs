@@ -14,6 +14,7 @@ public class InAppNotification : BaseEntity
 
     public const string TemplateClassAnnouncement = "class.announcement";
     public const string TemplateSessionSoon = "session.soon";
+    public const string TemplateSessionStartingSoon = "session.startingSoon";
     public const string TemplateWaitlistOffered = "waitlist.offered";
     public const string TemplateAssignmentDueSoon = "assignment.dueSoon";
     public const string TemplateInvoiceDebtReminder = "invoice.debtReminder";

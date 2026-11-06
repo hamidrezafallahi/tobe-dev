@@ -3,20 +3,23 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import PushToggle from "@components/pwa/PushToggle";
 import { Icon, cx, type IconName } from "@components/ui/kit";
 import { useI18n } from "@lib/i18n/useI18n";
+import { setUnreadBadge } from "@lib/push";
 import { useAction, useApi } from "@lib/useApi";
 import type { InAppNotificationItem, InAppNotificationSummary } from "@models/index";
 
 function hrefFor(item: InAppNotificationItem): string {
   if (item.templateKey === "session.soon") return "/dashboard/calendar";
+  if (item.templateKey === "session.startingSoon") return "/dashboard";
   if (item.templateKey === "assignment.dueSoon") return "/dashboard/homework";
   if (item.templateKey === "invoice.debtReminder") return "/dashboard/invoices";
   return "/dashboard";
 }
 
 function iconFor(item: InAppNotificationItem): IconName {
-  if (item.templateKey === "session.soon") return "video";
+  if (item.templateKey === "session.soon" || item.templateKey === "session.startingSoon") return "video";
   if (item.templateKey === "assignment.dueSoon") return "inbox";
   if (item.templateKey === "invoice.debtReminder") return "receipt";
   if (item.templateKey === "waitlist.offered") return "flag";
@@ -32,6 +35,10 @@ export default function NotificationsMenu() {
   const { run } = useAction();
   const items = data?.items ?? [];
   const unread = data?.unreadCount ?? items.filter((i) => !i.isRead).length;
+
+  useEffect(() => {
+    if (data) setUnreadBadge(unread);
+  }, [data, unread]);
 
   useEffect(() => {
     if (!open) return;
@@ -108,6 +115,7 @@ export default function NotificationsMenu() {
               ))
             )}
           </div>
+          <PushToggle />
         </div>
       ) : null}
     </div>

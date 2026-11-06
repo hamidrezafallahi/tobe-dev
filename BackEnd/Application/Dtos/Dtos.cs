@@ -531,6 +531,10 @@ public record InAppNotificationSummaryDto(
 
 public record NotificationUnreadCountDto(int UnreadCount);
 
+public record PushConfigDto(bool Enabled, string? PublicKey);
+
+public record PushSubscriptionStateDto(bool Subscribed);
+
 public record WaitlistEntryDto(
     int Id,
     int ClassId,

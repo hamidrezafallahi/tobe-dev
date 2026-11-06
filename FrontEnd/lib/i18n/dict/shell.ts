@@ -172,6 +172,34 @@ export const fa = {
     readAll: "همه را خواندم",
     empty: "اعلان تازه‌ای ندارید.",
   },
+  pwa: {
+    later: "بعداً",
+    working: "کمی صبر کنید…",
+    push: {
+      title: "اعلان‌های کلاس را از دست ندهید",
+      body: "با فعال‌کردن اعلان‌ها، پیام‌های استاد و یادآوری شروع کلاس همان لحظه روی همین دستگاه نمایش داده می‌شود، حتی وقتی سایت بسته است.",
+      action: "فعال‌کردن اعلان‌ها",
+    },
+    ios: {
+      title: "نصب برنامه روی آیفون",
+      body: "برای دریافت اعلان در آیفون، در Safari دکمهٔ اشتراک‌گذاری را بزنید، گزینهٔ Add to Home Screen را انتخاب کنید و برنامه را از صفحهٔ اصلی باز کنید.",
+    },
+    install: {
+      title: "نصب برنامه روی این دستگاه",
+      body: "کلاس‌ها، تکالیف و اعلان‌ها را مثل یک برنامه، مستقیم از صفحهٔ اصلی باز کنید.",
+      action: "نصب برنامه",
+    },
+    device: {
+      on: "اعلان‌ها روی این دستگاه روشن است.",
+      off: "اعلان‌ها روی این دستگاه خاموش است.",
+      ask: "اعلان‌ها روی این دستگاه هنوز فعال نشده است.",
+      denied: "اعلان‌ها در تنظیمات مرورگر مسدود شده‌اند. برای دریافت، اجازهٔ اعلان این سایت را از تنظیمات مرورگر باز کنید.",
+      "needs-install": "برای دریافت اعلان در آیفون، برنامه را به صفحهٔ اصلی اضافه کنید.",
+      turnOn: "روشن کن",
+      turnOff: "خاموش کن",
+      failed: "فعال‌کردن اعلان‌ها ممکن نشد. اجازهٔ اعلان مرورگر و اتصال اینترنت را بررسی کنید.",
+    },
+  },
   classHead: {
     tabs: "بخش‌های کلاس",
     learn: "مسیر یادگیری",
@@ -364,6 +392,34 @@ export const en: Shape<typeof fa> = {
     unread: "Notifications, {count} new",
     readAll: "Mark all as read",
     empty: "You have no new notifications.",
+  },
+  pwa: {
+    later: "Later",
+    working: "One moment…",
+    push: {
+      title: "Don't miss class announcements",
+      body: "Turn on notifications to see your teacher's messages and class reminders on this device right away, even when the site is closed.",
+      action: "Turn on notifications",
+    },
+    ios: {
+      title: "Install the app on your iPhone",
+      body: "To get notifications on iPhone, tap Share in Safari, choose Add to Home Screen, then open the app from your home screen.",
+    },
+    install: {
+      title: "Install the app on this device",
+      body: "Open your classes, homework and notifications straight from your home screen, like any other app.",
+      action: "Install the app",
+    },
+    device: {
+      on: "Notifications are on for this device.",
+      off: "Notifications are off for this device.",
+      ask: "Notifications are not set up on this device yet.",
+      denied: "Notifications are blocked in your browser settings. Allow them for this site there to receive them.",
+      "needs-install": "To get notifications on iPhone, add the app to your home screen.",
+      turnOn: "Turn on",
+      turnOff: "Turn off",
+      failed: "Notifications could not be turned on. Check the browser permission and your connection.",
+    },
   },
   classHead: {
     tabs: "Class sections",

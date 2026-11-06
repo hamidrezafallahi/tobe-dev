@@ -42,6 +42,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ClassAnnouncement> ClassAnnouncements => Set<ClassAnnouncement>();
     public DbSet<InAppNotification> InAppNotifications => Set<InAppNotification>();
     public DbSet<EmailNotificationLog> EmailNotificationLogs => Set<EmailNotificationLog>();
+    public DbSet<WebPushSubscription> WebPushSubscriptions => Set<WebPushSubscription>();
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
     public DbSet<GradebookWeightPolicy> GradebookWeightPolicies => Set<GradebookWeightPolicy>();
     public DbSet<FeePlan> FeePlans => Set<FeePlan>();
@@ -115,6 +116,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<ClassAnnouncement>(modelBuilder);
         ApplySoftDeleteFilter<InAppNotification>(modelBuilder);
         ApplySoftDeleteFilter<EmailNotificationLog>(modelBuilder);
+        ApplySoftDeleteFilter<WebPushSubscription>(modelBuilder);
         ApplySoftDeleteFilter<WaitlistEntry>(modelBuilder);
         ApplySoftDeleteFilter<GradebookWeightPolicy>(modelBuilder);
         ApplySoftDeleteFilter<FeePlan>(modelBuilder);

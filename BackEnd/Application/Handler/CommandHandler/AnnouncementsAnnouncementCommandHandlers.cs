@@ -21,7 +21,7 @@ public class CreateClassAnnouncementCommandValidator : AbstractValidator<CreateC
     }
 }
 
-public class CreateClassAnnouncementCommandHandler(IUnitOfWork db)
+public class CreateClassAnnouncementCommandHandler(IUnitOfWork db, INotificationQueue notificationQueue)
     : IRequestHandler<CreateClassAnnouncementCommand, ServiceResult<ClassAnnouncementDto>>
 {
     public async Task<ServiceResult<ClassAnnouncementDto>> Handle(
@@ -54,7 +54,7 @@ public class CreateClassAnnouncementCommandHandler(IUnitOfWork db)
         await db.SaveChangesAsync(cancellationToken);
 
         await NotificationFanOut.NotifyClassAnnouncementAsync(
-            db, entity, courseClass, cancellationToken);
+            db, notificationQueue, entity, courseClass, cancellationToken);
 
         return ServiceResult<ClassAnnouncementDto>.Ok(new ClassAnnouncementDto(
             entity.Id,

@@ -21,6 +21,13 @@ function parse(value: DateIn): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/** The API stores UTC but sends it with no zone; read as local time, a new notification looks hours old in Iran. */
+function parseServerTime(value: DateIn): Date | null {
+  if (typeof value !== "string") return parse(value);
+  const zoneless = /T\d{2}:\d{2}/.test(value) && !/(Z|[+-]\d{2}(:?\d{2})?)$/i.test(value.trim());
+  return parse(zoneless ? `${value.trim()}Z` : value);
+}
+
 const enCache = new Map<string, Intl.DateTimeFormat>();
 function enFmt(opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const key = JSON.stringify(opts);
@@ -145,7 +152,7 @@ export function makeFormatter(locale: Locale) {
   };
 
   const ago = (value: DateIn) => {
-    const d = parse(value);
+    const d = parseServerTime(value);
     if (!d) return "—";
     const s = Math.round((Date.now() - d.getTime()) / 1000);
     if (s < 60) return tr("fmt.justNow");

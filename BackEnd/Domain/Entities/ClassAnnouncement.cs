@@ -2,7 +2,7 @@ using LanguageInstitute.Domain.Common;
 
 namespace LanguageInstitute.Domain.Entities;
 
-/// <summary>DOMAIN Announcement — class-scoped only (P029). No institute-wide, no push.</summary>
+/// <summary>DOMAIN Announcement — class-scoped only (P029). No institute-wide.</summary>
 public class ClassAnnouncement : BaseEntity
 {
     public const int BodyMaxLength = 2000;

@@ -15,6 +15,8 @@ import { refreshTokens } from "@lib/tokenRefresh";
 const EXPIRY_MARGIN_MS = 30_000;
 
 const API_PREFIX = "/auth/bff/";
+/** Hands the access token to SignalR; a reconnect after the token expired must get a renewed one. */
+const WS_TOKEN_PATH = "/auth/ws-token";
 /** Public class link: open to visitors without an account, who can enter as a guest. */
 const JOIN_PREFIX = "/join/";
 /** Pages of the signed-in panel; a guest account (public class link) has nothing there. */
@@ -80,7 +82,7 @@ function sessionEnded() {
  * request goes through untouched, so the page can show its own retry instead of signing the user out.
  */
 export async function proxy(request: NextRequest) {
-  const isApi = request.nextUrl.pathname.startsWith(API_PREFIX);
+  const isApi = request.nextUrl.pathname.startsWith(API_PREFIX) || request.nextUrl.pathname === WS_TOKEN_PATH;
   const isJoin = request.nextUrl.pathname.startsWith(JOIN_PREFIX);
   const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
@@ -111,5 +113,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/account/:path*", "/classroom/:path*", "/join/:path*", "/auth/bff/:path*"],
+  matcher: ["/dashboard/:path*", "/account/:path*", "/classroom/:path*", "/join/:path*", "/auth/bff/:path*", "/auth/ws-token"],
 };

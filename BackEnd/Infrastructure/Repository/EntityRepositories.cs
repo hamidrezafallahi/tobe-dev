@@ -46,6 +46,7 @@ public sealed class PlacementAttemptAnswerRepository(AppDbContext context) : Rep
 public sealed class ClassAnnouncementRepository(AppDbContext context) : Repository<ClassAnnouncement>(context), IClassAnnouncementRepository { }
 public sealed class InAppNotificationRepository(AppDbContext context) : Repository<InAppNotification>(context), IInAppNotificationRepository { }
 public sealed class EmailNotificationLogRepository(AppDbContext context) : Repository<EmailNotificationLog>(context), IEmailNotificationLogRepository { }
+public sealed class WebPushSubscriptionRepository(AppDbContext context) : Repository<WebPushSubscription>(context), IWebPushSubscriptionRepository { }
 public sealed class WaitlistEntryRepository(AppDbContext context) : Repository<WaitlistEntry>(context), IWaitlistEntryRepository { }
 public sealed class GradebookWeightPolicyRepository(AppDbContext context) : Repository<GradebookWeightPolicy>(context), IGradebookWeightPolicyRepository { }
 public sealed class FeePlanRepository(AppDbContext context) : Repository<FeePlan>(context), IFeePlanRepository { }

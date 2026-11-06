@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Literata, Vazirmatn } from "next/font/google";
 
+import PwaProvider from "@components/pwa/PwaProvider";
 import { SiteChromeProvider } from "@components/site/SiteChrome";
 import ReduxProvider from "@store/provider";
 import { siteBaseUrl, siteName } from "@lib/api";
@@ -37,6 +38,9 @@ export async function generateMetadata(): Promise<Metadata> {
     description:
       "کلاس زبان آنلاین و زنده در گروه‌های حداکثر ۱۰ نفره، با تعیین سطح رایگان، درس‌های گرامر، کتابخانهٔ چندرسانه‌ای و گواهی قابل استعلام.",
     openGraph: { type: "website", locale: "fa_IR", siteName },
+    applicationName: siteName,
+    appleWebApp: { capable: true, title: "tobe", statusBarStyle: "default" },
+    icons: { apple: "/icons/apple-touch-icon.png" },
   };
 }
 
@@ -67,6 +71,7 @@ export default async function RootLayout({
       </head>
       <body className={`${vazirmatn.variable} ${literata.variable}`}>
         <ReduxProvider locale={locale}>
+          <PwaProvider />
           <SiteChromeProvider announcement={announcement}>{children}</SiteChromeProvider>
         </ReduxProvider>
       </body>

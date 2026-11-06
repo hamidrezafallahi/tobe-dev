@@ -54,6 +54,10 @@ public class Program
             builder.Services.AddHostedService<LiveSessionAutoCloseHostedService>();
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddHostedService<LibraryPlaybackHostedService>();
+        if (!builder.Environment.IsEnvironment("Testing"))
+            builder.Services.AddHostedService<NotificationDeliveryHostedService>();
+        if (!builder.Environment.IsEnvironment("Testing"))
+            builder.Services.AddHostedService<SessionStartReminderHostedService>();
         builder.Services.AddSignalR();
         builder.Services.AddHealthChecks();
 
@@ -142,6 +146,7 @@ public class Program
 
         app.MapControllers();
         app.MapHub<ClassroomHub>("/hubs/classroom").WithMetadata(new GuestAccessAttribute());
+        app.MapHub<NotificationsHub>("/hubs/notifications");
         app.MapHealthChecks("/health");
 
         await DatabaseInitializer.InitializeAsync(app.Services);

@@ -81,6 +81,7 @@ public static class DependencyInjection
         services.AddScoped<IClassAnnouncementRepository, ClassAnnouncementRepository>();
         services.AddScoped<IInAppNotificationRepository, InAppNotificationRepository>();
         services.AddScoped<IEmailNotificationLogRepository, EmailNotificationLogRepository>();
+        services.AddScoped<IWebPushSubscriptionRepository, WebPushSubscriptionRepository>();
         services.AddScoped<IWaitlistEntryRepository, WaitlistEntryRepository>();
         services.AddScoped<IGradebookWeightPolicyRepository, GradebookWeightPolicyRepository>();
         services.AddScoped<IFeePlanRepository, FeePlanRepository>();
@@ -112,6 +113,13 @@ public static class DependencyInjection
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
         services.Configure<RateLimitingOptions>(configuration.GetSection(RateLimitingOptions.SectionName));
         services.Configure<InstituteOptions>(configuration.GetSection(InstituteOptions.SectionName));
+        services.Configure<WebPushOptions>(configuration.GetSection(WebPushOptions.SectionName));
+        services.AddSingleton<NotificationQueue>();
+        services.AddSingleton<INotificationQueue>(sp => sp.GetRequiredService<NotificationQueue>());
+        if (configuration.GetSection(WebPushOptions.SectionName).Get<WebPushOptions>()?.IsConfigured == true)
+            services.AddHttpClient<IPushSender, WebPushSender>();
+        else
+            services.AddScoped<IPushSender, NullPushSender>();
         services.Configure<SmsOptions>(configuration.GetSection(SmsOptions.SectionName));
         if (configuration.GetValue<bool>($"{SmsOptions.SectionName}:Enabled"))
             services.AddHttpClient<ISmsSender, KavenegarSmsSender>();

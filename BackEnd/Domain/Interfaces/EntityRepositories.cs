@@ -44,6 +44,7 @@ public interface IPlacementAttemptAnswerRepository : IRepository<PlacementAttemp
 public interface IClassAnnouncementRepository : IRepository<ClassAnnouncement> { }
 public interface IInAppNotificationRepository : IRepository<InAppNotification> { }
 public interface IEmailNotificationLogRepository : IRepository<EmailNotificationLog> { }
+public interface IWebPushSubscriptionRepository : IRepository<WebPushSubscription> { }
 public interface IWaitlistEntryRepository : IRepository<WaitlistEntry> { }
 public interface IGradebookWeightPolicyRepository : IRepository<GradebookWeightPolicy> { }
 public interface IFeePlanRepository : IRepository<FeePlan> { }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import AppPrompt from "@components/pwa/AppPrompt";
 import LangSwitch from "@components/shell/LangSwitch";
 import NotificationsMenu from "@components/shell/NotificationsMenu";
 import SearchMenu from "@components/shell/SearchMenu";
@@ -11,6 +12,7 @@ import { Av, Icon, LoadingCards, Logo, Skeleton, cx, type IconName } from "@comp
 import { Sheet } from "@components/ui/overlay";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
+import { releaseDevice, setUnreadBadge } from "@lib/push";
 import { useApi } from "@lib/useApi";
 import type { HomeworkInbox, ReviewAdmin } from "@models/index";
 import type { StaffDashboard } from "@models/redesign";
@@ -241,6 +243,8 @@ export default function DashShell({
   const name = user?.fullName || roleLabel(rawRole) || t("shell.userFallback");
 
   async function logout() {
+    await releaseDevice();
+    setUnreadBadge(0);
     await fetch("/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
     dispatch(clearSession());
     router.push("/login");
@@ -324,6 +328,7 @@ export default function DashShell({
         </header>
         <div className="dbody">
           <main className="inner" id="main">
+            {role ? <AppPrompt /> : null}
             {role ? children : <LoadingCards n={3} />}
           </main>
         </div>

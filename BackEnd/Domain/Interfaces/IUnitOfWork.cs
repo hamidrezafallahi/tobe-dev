@@ -39,6 +39,7 @@ public interface IUnitOfWork
     IClassAnnouncementRepository ClassAnnouncements { get; }
     IInAppNotificationRepository InAppNotifications { get; }
     IEmailNotificationLogRepository EmailNotificationLogs { get; }
+    IWebPushSubscriptionRepository WebPushSubscriptions { get; }
     IWaitlistEntryRepository WaitlistEntries { get; }
     IGradebookWeightPolicyRepository GradebookWeightPolicies { get; }
     IFeePlanRepository FeePlans { get; }
