@@ -1,3 +1,4 @@
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Features.Placement;
 using MediatR;
@@ -20,7 +21,7 @@ public class PlacementController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> Suggestions([FromQuery] int studentUserId, CancellationToken ct)
     {
         if (studentUserId <= 0)
-            return BadRequest(new { isSuccess = false, error = "studentUserId is required." });
+            return ServiceResult<object>.Failed("studentUserId is required.").ToActionResult();
         return (await mediator.Send(new GetPlacementAdmissionQuery(studentUserId), ct)).ToActionResult();
     }
 

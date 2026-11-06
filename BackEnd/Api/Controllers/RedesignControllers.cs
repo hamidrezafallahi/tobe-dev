@@ -1,3 +1,4 @@
+using Common;
 using Api.Hubs;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Features.Classroom;
@@ -91,7 +92,7 @@ public class LiveSessionExtrasController(
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         if (request.File is null || request.File.Length <= 0)
-            return BadRequest(new { isSuccess = false, error = "File is required." });
+            return ServiceResult<object>.Failed("File is required.").ToActionResult();
 
         var title = request.Title?.Trim();
         if (string.IsNullOrWhiteSpace(title))
@@ -110,8 +111,7 @@ public class LiveSessionExtrasController(
         {
             logger.LogError(ex, "Class file upload for session {SessionId} could not be saved to {UploadsRoot}",
                 sessionId, LibraryFileStore.UploadsRoot(env));
-            return StatusCode(StatusCodes.Status500InternalServerError,
-                new { isSuccess = false, error = LibraryFileStore.SaveFailedError });
+            return ServiceResult<object>.Failed(LibraryFileStore.SaveFailedError, StatusCodes.Status500InternalServerError).ToActionResult();
         }
         var result = await mediator.Send(new AddSessionFileCommand(
             sessionId, userId.Value, title[..Math.Min(title.Length, 200)], mediaType, filePath, mimeType), ct);
@@ -246,7 +246,7 @@ public class WordBankController(IMediator mediator) : ControllerBase
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         if (!Enum.TryParse<WordReviewResult>(request.Result, true, out var result) || !Enum.IsDefined(result))
-            return BadRequest(new { isSuccess = false, error = "Result must be again, hard or easy." });
+            return ServiceResult<object>.Failed("Result must be again, hard or easy.").ToActionResult();
         return (await mediator.Send(new ReviewStudentWordCommand(userId.Value, id, result), ct)).ToActionResult();
     }
 

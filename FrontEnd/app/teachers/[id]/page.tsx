@@ -9,7 +9,7 @@ import ReviewForm from "@components/site/ReviewForm";
 import { Bar, Crumbs, Icon, Lvl, Ph, Pill, Stars } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
 import { getI18n } from "@lib/i18n/server";
-import { serverGet } from "@lib/serverApi";
+import { serverGetRecord } from "@lib/serverApi";
 import type { PublicTeacherDetailFull } from "@models/redesign";
 
 export const revalidate = 300;
@@ -18,7 +18,7 @@ const LEVELS = ["Pre-A1", "A1", "A2", "B1", "B2", "C1", "C2"];
 
 async function load(id: string) {
   if (!/^\d+$/.test(id)) return null;
-  return serverGet<PublicTeacherDetailFull>(`Teachers/${id}`);
+  return serverGetRecord<PublicTeacherDetailFull>(`Teachers/${id}`);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {

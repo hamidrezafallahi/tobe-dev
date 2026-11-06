@@ -24,11 +24,3 @@ export function formatRoomOccupancyFa(
   const label = `${toFaDigits(count)}/${toFaDigits(max)}`;
   return count >= max ? `${label} پر` : label;
 }
-
-/** Map hub/API full-room errors to a clear Persian message. */
-export function mapClassroomJoinError(message: string): string {
-  if (/room is full|max\s*10|ظرفیت.*(پر|کامل)/i.test(message)) {
-    return "اتاق پر است (۱۰/۱۰ پر). فعلاً نمی‌توانید وارد شوید.";
-  }
-  return message;
-}

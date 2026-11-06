@@ -42,7 +42,7 @@ public class GetFaqByIdQueryHandler(IUnitOfWork db) : IRequestHandler<GetFaqById
     {
         var faq = await db.Faqs.FirstOrDefaultAsync(f => f.Id == request.Id, cancellationToken);
         if (faq is null || (!faq.IsActive && !request.IncludeDrafts))
-            return ServiceResult<FaqDto>.NotFound("پرسش پیدا نشد.");
+            return ServiceResult<FaqDto>.NotFound("FAQ not found.");
         return ServiceResult<FaqDto>.Ok(SiteContentMap.ToDto(faq));
     }
 }
@@ -99,7 +99,7 @@ public class GetContactRequestByIdQueryHandler(IUnitOfWork db)
     {
         var entity = await db.ContactRequests.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
         return entity is null
-            ? ServiceResult<ContactRequestDto>.NotFound("درخواست پیدا نشد.")
+            ? ServiceResult<ContactRequestDto>.NotFound("Contact request not found.")
             : ServiceResult<ContactRequestDto>.Ok(SiteContentMap.ToDto(entity));
     }
 }
@@ -160,7 +160,7 @@ public class GetAnnouncementBarByIdQueryHandler(IUnitOfWork db)
     {
         var bar = await db.AnnouncementBars.FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
         return bar is null
-            ? ServiceResult<AnnouncementBarDto>.NotFound("نوار اعلان پیدا نشد.")
+            ? ServiceResult<AnnouncementBarDto>.NotFound("Announcement bar not found.")
             : ServiceResult<AnnouncementBarDto>.Ok(SiteContentMap.ToDto(bar));
     }
 }
@@ -177,7 +177,7 @@ public class GetActiveThemeSettingQueryHandler(IUnitOfWork db)
             .ThenByDescending(t => t.Id)
             .FirstOrDefaultAsync(cancellationToken);
         return theme is null
-            ? ServiceResult<ThemeSettingDto>.NotFound("هیچ تمی فعال نیست.")
+            ? ServiceResult<ThemeSettingDto>.NotFound("No theme is active.")
             : ServiceResult<ThemeSettingDto>.Ok(SiteContentMap.ToDto(theme));
     }
 }
@@ -219,7 +219,7 @@ public class GetThemeSettingByIdQueryHandler(IUnitOfWork db)
     {
         var theme = await db.ThemeSettings.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
         return theme is null
-            ? ServiceResult<ThemeSettingDto>.NotFound("تم پیدا نشد.")
+            ? ServiceResult<ThemeSettingDto>.NotFound("Theme not found.")
             : ServiceResult<ThemeSettingDto>.Ok(SiteContentMap.ToDto(theme));
     }
 }

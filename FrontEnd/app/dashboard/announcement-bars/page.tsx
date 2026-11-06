@@ -216,7 +216,7 @@ export default function AnnouncementBarsPage() {
       ) : list.isLoading ? (
         <LoadingCards n={3} />
       ) : list.error ? (
-        <ErrorNote text={t("abar.loadFailed")} onRetry={() => void list.refetch()} />
+        <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
       ) : (
         <>
           {currentBar ? (

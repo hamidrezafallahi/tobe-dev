@@ -193,7 +193,7 @@ export default function GrammarAdminPage() {
       {list.isLoading ? (
         <LoadingCards n={2} h={200} />
       ) : list.error ? (
-        <ErrorNote onRetry={() => void list.refetch()} />
+        <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
       ) : (
         <div className="split rev t-stack" style={{ ["--aside" as string]: "300px" }}>
           {listPanel}

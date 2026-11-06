@@ -22,7 +22,7 @@ export default function LearnIndexPage() {
       {classes.isLoading ? (
         <LoadingCards n={3} />
       ) : classes.error ? (
-        <ErrorNote onRetry={() => void classes.refetch()} />
+        <ErrorNote text={classes.error} onRetry={() => void classes.refetch()} />
       ) : rows.length === 0 ? (
         <Empty icon="route" title={t("learnIndex.emptyT")} action={<Link className="btn pri" href="/courses">{t("learnIndex.courses")}</Link>} />
       ) : (

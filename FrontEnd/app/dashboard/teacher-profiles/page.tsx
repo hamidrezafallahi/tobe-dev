@@ -330,7 +330,7 @@ export default function TeacherProfilesPage() {
       ) : isLoading ? (
         <LoadingCards n={2} h={200} />
       ) : error ? (
-        <ErrorNote text={t("tprof.loadFailed")} onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : teachers.length === 0 ? (
         <Empty
           icon="users"

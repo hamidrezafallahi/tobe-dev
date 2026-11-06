@@ -7,6 +7,7 @@ import DashShell from "@components/shell/DashShell";
 import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Seg, cx, type IconName, type Tone } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
 import { MODE_KEY } from "@components/site/levels";
+import { codeText } from "@lib/errors";
 import { toLatinDigits } from "@lib/fa";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
@@ -102,7 +103,7 @@ function ReqCard({ r, onOpen, showStatus }: { r: Req; onOpen: (r: Req) => void; 
           </Pill>
         ) : null}
       </div>
-      <span className="xs row gap-xs" style={{ color: sms.color }} title={r.smsError ?? undefined}>
+      <span className="xs row gap-xs" style={{ color: sms.color }} title={r.smsErrorCode ? codeText(r.smsErrorCode, "errors.client.smsFailed") : undefined}>
         <Icon name={sms.icon} size="s" />
         {t(sms.text)}
       </span>
@@ -207,7 +208,7 @@ export default function PlacementRequestsDashboardPage() {
       ) : all.isLoading ? (
         <LoadingCards n={3} />
       ) : all.error || !list ? (
-        <ErrorNote text={t("preq.loadFailed")} onRetry={() => void all.refetch()} />
+        <ErrorNote text={all.error ?? t("preq.loadFailed")} onRetry={() => void all.refetch()} />
       ) : (
         <>
           <form className="toolbar" role="search" onSubmit={applySearch}>
@@ -255,7 +256,7 @@ export default function PlacementRequestsDashboardPage() {
             filtered.isLoading ? (
               <LoadingCards n={3} />
             ) : filtered.error ? (
-              <ErrorNote onRetry={() => void filtered.refetch()} />
+              <ErrorNote text={filtered.error} onRetry={() => void filtered.refetch()} />
             ) : shown.length === 0 ? (
               empty
             ) : (
@@ -384,11 +385,11 @@ export default function PlacementRequestsDashboardPage() {
                   </dd>
                 </>
               ) : null}
-              {selected.smsError ? (
+              {selected.smsErrorCode ? (
                 <>
                   <dt>{t("preq.smsError")}</dt>
-                  <dd className="xs ltr" style={{ fontWeight: 400, overflowWrap: "anywhere" }}>
-                    {selected.smsError}
+                  <dd className="xs" style={{ fontWeight: 400, overflowWrap: "anywhere" }}>
+                    {codeText(selected.smsErrorCode, "errors.client.smsFailed")}
                   </dd>
                 </>
               ) : null}

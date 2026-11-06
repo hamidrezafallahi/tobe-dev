@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using Common;
 using FluentValidation;
+using LanguageInstitute.Application.Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Common;
@@ -82,7 +83,7 @@ public class JoinClassWaitlistCommandHandler(IUnitOfWork db)
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             return ServiceResult<WaitlistEntryDto>.Conflict("Student is already on the waitlist.");
         }

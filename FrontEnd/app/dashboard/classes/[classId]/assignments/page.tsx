@@ -99,7 +99,7 @@ export default function ClassAssignmentsPage() {
       {list.isLoading ? (
         <LoadingCards n={3} h={80} />
       ) : list.error ? (
-        <ErrorNote onRetry={() => void list.refetch()} />
+        <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
       ) : rows.length === 0 ? (
         <Empty icon="inbox" title={t("hw.emptyT")} action={canManage ? <button type="button" className="btn pri" onClick={() => setForm(blank())}>{t("hw.new")}</button> : undefined} />
       ) : canManage ? (

@@ -9,6 +9,7 @@ import DataTable from "@components/ui/DataTable";
 import { Av, Chips, ENROLL_TONE, Empty, ErrorNote, Field, INVOICE_TONE, Icon, Kpi, LoadingCards, Money, Pill, SearchBox, StatusPill, Tabs, cx } from "@components/ui/kit";
 import { Drawer, Modal, useToast } from "@components/ui/overlay";
 import { downloadApiFile } from "@lib/download";
+import { errorText } from "@lib/errors";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
@@ -152,7 +153,8 @@ export default function ClassEnrollmentsPage() {
     if (r.ok) void waitlist.refetch();
   }
   async function download(path: string, name: string) {
-    if (!(await downloadApiFile(path, name))) toast(t("billing.downloadFailed"), true);
+    const failure = await downloadApiFile(path, name);
+    if (failure) toast(errorText(failure), true);
   }
 
   return (
@@ -163,7 +165,7 @@ export default function ClassEnrollmentsPage() {
       ) : enrollments.isLoading ? (
         <LoadingCards n={3} />
       ) : enrollments.error ? (
-        <ErrorNote onRetry={() => void enrollments.refetch()} />
+        <ErrorNote text={enrollments.error} onRetry={() => void enrollments.refetch()} />
       ) : (
         <>
           <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 4, ["--cm" as string]: 2 }}>

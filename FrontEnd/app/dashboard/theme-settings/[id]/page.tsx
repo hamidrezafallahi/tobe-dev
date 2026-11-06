@@ -30,7 +30,7 @@ export default function EditThemePage() {
       ) : theme.isLoading ? (
         <LoadingCards n={2} h={260} />
       ) : theme.error || !theme.data ? (
-        <ErrorNote text={t("theme.loadError")} onRetry={() => void theme.refetch()} />
+        <ErrorNote text={theme.error ?? t("theme.loadError")} onRetry={() => void theme.refetch()} />
       ) : (
         <ThemeStudio key={theme.data.id} id={theme.data.id} isActive={theme.data.isActive} initialName={theme.data.name} initialPalette={toPalette(theme.data)} />
       )}

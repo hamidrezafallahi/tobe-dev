@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Infrastructure.Services;
@@ -114,7 +115,7 @@ public class BackupPanelTests : IClassFixture<BackupApiFactory>
 
         var notBackup = await PostRestoreAsync(director, ZipWith(("readme.txt", "x"u8.ToArray())), confirm: "RESTORE");
         Assert.Equal(HttpStatusCode.BadRequest, notBackup.StatusCode);
-        Assert.Contains("manifest.json", await notBackup.Content.ReadAsStringAsync());
+        Assert.Contains("this_backup_file_is_incomplete", await notBackup.Content.ReadAsStringAsync());
 
         var staff = await LoginAsync("staff@institute.local");
         Assert.Equal(HttpStatusCode.Forbidden, (await PostRestoreAsync(staff, ZipWith(("a", [1])), "RESTORE")).StatusCode);
@@ -259,13 +260,13 @@ public class SiteSettingsUnitTests
 
             var tampered = Path.Combine(dir, "tampered.zip");
             await File.WriteAllBytesAsync(tampered, BackupPanelTests.ZipWith(("manifest.json", manifest), ("database.dump", "changed"u8.ToArray())));
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<BackupFailedException>(() =>
                 PostgresBackupService.UnpackAndValidateAsync(tampered, Path.Combine(dir, "db2.dump"), Path.Combine(dir, "up2"), CancellationToken.None));
 
             var escaping = Path.Combine(dir, "escaping.zip");
             await File.WriteAllBytesAsync(escaping, BackupPanelTests.ZipWith(
                 ("manifest.json", manifest), ("database.dump", dump), ("uploads/../../evil.txt", "x"u8.ToArray())));
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<BackupFailedException>(() =>
                 PostgresBackupService.UnpackAndValidateAsync(escaping, Path.Combine(dir, "db3.dump"), Path.Combine(dir, "up3"), CancellationToken.None));
             Assert.False(File.Exists(Path.Combine(dir, "evil.txt")));
         }

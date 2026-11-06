@@ -54,13 +54,13 @@ public class ContactRequest : BaseEntity
     {
         var request = new ContactRequest
         {
-            FirstName = Name(firstName, "نام"),
-            LastName = Name(lastName, "نام خانوادگی"),
+            FirstName = Name(firstName, "First name"),
+            LastName = Name(lastName, "Last name"),
             PhoneNumber = Phone(phoneNumber),
             Email = NormalizeEmail(email),
-            Address = Optional(address, AddressMaxLength, "نشانی"),
-            PreferredContactTime = Optional(preferredContactTime, PreferredContactTimeMaxLength, "زمان مناسب تماس"),
-            Message = Optional(message, MessageMaxLength, "متن پیام"),
+            Address = Optional(address, AddressMaxLength, "Address"),
+            PreferredContactTime = Optional(preferredContactTime, PreferredContactTimeMaxLength, "Preferred contact time"),
+            Message = Optional(message, MessageMaxLength, "Message"),
             IsReviewed = false
         };
         request.MarkCreated(currentUserId);
@@ -78,13 +78,13 @@ public class ContactRequest : BaseEntity
         string? message,
         int currentUserId)
     {
-        if (!string.IsNullOrWhiteSpace(firstName)) FirstName = Name(firstName, "نام");
-        if (!string.IsNullOrWhiteSpace(lastName)) LastName = Name(lastName, "نام خانوادگی");
+        if (!string.IsNullOrWhiteSpace(firstName)) FirstName = Name(firstName, "First name");
+        if (!string.IsNullOrWhiteSpace(lastName)) LastName = Name(lastName, "Last name");
         if (!string.IsNullOrWhiteSpace(phoneNumber)) PhoneNumber = Phone(phoneNumber);
         if (email != null) Email = NormalizeEmail(email);
-        if (address != null) Address = Optional(address, AddressMaxLength, "نشانی");
-        if (preferredContactTime != null) PreferredContactTime = Optional(preferredContactTime, PreferredContactTimeMaxLength, "زمان مناسب تماس");
-        if (message != null) Message = Optional(message, MessageMaxLength, "متن پیام");
+        if (address != null) Address = Optional(address, AddressMaxLength, "Address");
+        if (preferredContactTime != null) PreferredContactTime = Optional(preferredContactTime, PreferredContactTimeMaxLength, "Preferred contact time");
+        if (message != null) Message = Optional(message, MessageMaxLength, "Message");
         MarkUpdated(currentUserId);
     }
 
@@ -93,7 +93,7 @@ public class ContactRequest : BaseEntity
     {
         IsReviewed = isReviewed;
         if (adminNote != null)
-            AdminNote = Optional(adminNote, AdminNoteMaxLength, "یادداشت");
+            AdminNote = Optional(adminNote, AdminNoteMaxLength, "Note");
         MarkUpdated(currentUserId);
     }
 
@@ -101,7 +101,7 @@ public class ContactRequest : BaseEntity
     {
         var trimmed = value?.Trim() ?? string.Empty;
         if (trimmed.Length < NameMinLength || trimmed.Length > NameMaxLength)
-            throw new DomainException($"{field} را درست وارد کنید (بین {NameMinLength} تا {NameMaxLength} نویسه).");
+            throw new DomainException($"{field} must be between {NameMinLength} and {NameMaxLength} characters.");
         return trimmed;
     }
 
@@ -113,7 +113,7 @@ public class ContactRequest : BaseEntity
         }
         catch (DomainException)
         {
-            throw new DomainException("شماره موبایل معتبر نیست؛ مثلاً ۰۹۱۲۱۲۳۴۵۶۷.");
+            throw new DomainException("Mobile number is invalid.");
         }
     }
 
@@ -130,7 +130,7 @@ public class ContactRequest : BaseEntity
             && !trimmed.EndsWith('.')
             && !trimmed.Any(char.IsWhiteSpace);
         if (!valid)
-            throw new DomainException("ایمیل معتبر نیست.");
+            throw new DomainException("Email is invalid.");
         return trimmed.ToLowerInvariant();
     }
 
@@ -140,7 +140,7 @@ public class ContactRequest : BaseEntity
             return null;
         var trimmed = value.Trim();
         if (trimmed.Length > max)
-            throw new DomainException($"{field} حداکثر {max} نویسه است.");
+            throw new DomainException($"{field} must be at most {max} characters.");
         return trimmed;
     }
 }

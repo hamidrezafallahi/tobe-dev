@@ -81,7 +81,7 @@ export default function UsersPage() {
       {isLoading ? (
         <LoadingCards n={3} />
       ) : error ? (
-        <ErrorNote onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : (
         <>
           <Tabs<string>

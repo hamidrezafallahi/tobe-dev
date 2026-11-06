@@ -10,6 +10,7 @@ import {
   refreshCookieOptions,
   sessionFlagCookieOptions,
 } from "@lib/auth-cookies";
+import { routeFailure } from "@lib/routeFailure";
 import type { TokenPayload, UserRole } from "@models/index";
 
 function resolveRole(accessToken: string): UserRole {
@@ -49,16 +50,7 @@ export async function POST(req: Request) {
     try {
       data = JSON.parse(raw) as typeof data;
     } catch {
-      return NextResponse.json(
-        {
-          isSuccess: false,
-          error:
-            response.status >= 500
-              ? "Backend login failed"
-              : "Invalid login response",
-        },
-        { status: 502 }
-      );
+      return routeFailure("Login", 502, "service_unavailable", `API answered ${response.status} without JSON`);
     }
 
     if (!response.ok || !data?.isSuccess || !data.data?.accessToken) {
@@ -104,10 +96,7 @@ export async function POST(req: Request) {
     res.cookies.set(SESSION_FLAG_COOKIE, "1", sessionFlagCookieOptions);
 
     return res;
-  } catch {
-    return NextResponse.json(
-      { isSuccess: false, error: "Login proxy failed" },
-      { status: 500 }
-    );
+  } catch (cause) {
+    return routeFailure("Login", 502, "service_unavailable", cause);
   }
 }

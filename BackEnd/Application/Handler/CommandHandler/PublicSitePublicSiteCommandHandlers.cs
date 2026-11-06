@@ -7,6 +7,7 @@ using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace LanguageInstitute.Application.Features.PublicSite;
@@ -187,7 +188,8 @@ public class ModerateReviewCommandHandler(IUnitOfWork db, IAuditLogWriter audit)
 public class CreatePlacementRequestCommandHandler(
     IUnitOfWork db,
     ISmsSender sms,
-    IOptions<SmsOptions> smsOptions)
+    IOptions<SmsOptions> smsOptions,
+    ILogger<CreatePlacementRequestCommandHandler> logger)
     : IRequestHandler<CreatePlacementRequestCommand, ServiceResult<PlacementRequestCreatedDto>>
 {
     public async Task<ServiceResult<PlacementRequestCreatedDto>> Handle(
@@ -234,7 +236,8 @@ public class CreatePlacementRequestCommandHandler(
             }
             catch (Exception ex)
             {
-                result = SmsSendResult.Fail(ex.Message);
+                logger.LogWarning(ex, "Placement request SMS failed");
+                result = SmsSendResult.Fail("The SMS could not be sent.");
             }
         }
 

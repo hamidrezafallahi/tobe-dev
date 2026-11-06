@@ -133,7 +133,7 @@ export default function DashboardFeaturesPage() {
       ) : isLoading ? (
         <LoadingCards n={3} />
       ) : error ? (
-        <ErrorNote text={t("flags.loadFailed")} onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : (
         <>
           <div className="note navy">

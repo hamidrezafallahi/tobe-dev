@@ -86,7 +86,7 @@ public class ClassEnrollment : BaseEntity
     private void Transition(EnrollmentStatus to, int? currentUserId, string note)
     {
         if (!IsAllowed(Status, to))
-            throw new DomainException($"Cannot transition enrollment from {Status} to {to}.");
+            throw new DomainException("This enrollment status change is not allowed.");
 
         var from = Status;
         Status = to;

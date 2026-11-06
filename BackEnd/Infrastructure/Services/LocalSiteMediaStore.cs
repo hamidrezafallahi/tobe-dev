@@ -24,7 +24,7 @@ public class LocalSiteMediaStore(IWebHostEnvironment env) : ISiteMediaStore
         var head = new byte[12];
         var read = await ReadHeadAsync(image.Content, head, cancellationToken);
         var extension = SiteImageRules.ExtensionFromSignature(head.AsSpan(0, read))
-            ?? throw new DomainException($"فایل انتخاب‌شده تصویر {SiteImageRules.AllowedTypesHint} نیست.");
+            ?? throw new DomainException($"The selected file is not a {SiteImageRules.AllowedTypesHint} image.");
 
         var directory = Path.Combine(UploadsRoot(), "site", Path.Combine(safeFolder.Split('/')));
         Directory.CreateDirectory(directory);
@@ -37,7 +37,7 @@ public class LocalSiteMediaStore(IWebHostEnvironment env) : ISiteMediaStore
             await target.WriteAsync(head.AsMemory(0, read), cancellationToken);
             await image.Content.CopyToAsync(target, cancellationToken);
             if (target.Length > SiteImageRules.MaxBytes)
-                throw new DomainException($"حجم تصویر حداکثر {SiteImageRules.MaxBytes / (1024 * 1024)} مگابایت است.");
+                throw new DomainException($"The image can be at most {SiteImageRules.MaxBytes / (1024 * 1024)} MB.");
         }
         catch
         {

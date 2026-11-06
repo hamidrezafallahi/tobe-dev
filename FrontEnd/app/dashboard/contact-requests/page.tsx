@@ -238,7 +238,7 @@ export default function ContactRequestsPage() {
           {list.isLoading ? (
             <LoadingCards n={3} />
           ) : list.error ? (
-            <ErrorNote text={t("creq.loadFailed")} onRetry={() => void list.refetch()} />
+            <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
           ) : rows.length === 0 ? (
             <div className="card">
               <Empty icon="mail" title={t("creq.emptyT")} text={emptyText} />

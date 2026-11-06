@@ -37,14 +37,9 @@ internal static class RateLimitingSetup
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = async (ctx, token) =>
             {
-                ctx.HttpContext.Response.Headers.RetryAfter =
-                    Math.Max(authWindow, uploadWindow).ToString();
-                await ctx.HttpContext.Response.WriteAsJsonAsync(new
-                {
-                    isSuccess = false,
-                    error = "Too many requests. Slow down.",
-                    statusCode = 429
-                }, token);
+                if (ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                    ctx.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+                await ApiErrors.WriteAsync(ctx.HttpContext, ApiErrors.ForStatus(StatusCodes.Status429TooManyRequests), token);
             };
 
             options.AddPolicy(RateLimitPolicies.Auth, httpContext =>

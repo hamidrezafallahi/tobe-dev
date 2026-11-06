@@ -51,7 +51,7 @@ public class ClassSessionOccurrence : BaseEntity
     public void Cancel(int? currentUserId = null)
     {
         if (Status is OccurrenceStatus.Completed or OccurrenceStatus.Cancelled)
-            throw new DomainException($"Cannot cancel occurrence in status {Status}.");
+            throw new DomainException("This session cannot be cancelled in its current status.");
         Status = OccurrenceStatus.Cancelled;
         MarkUpdated(currentUserId);
     }

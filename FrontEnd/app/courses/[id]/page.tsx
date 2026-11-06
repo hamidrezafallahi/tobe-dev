@@ -9,7 +9,7 @@ import { Av, Crumbs, Icon, Lvl, Money, Pill, Stars } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
 import { fa } from "@lib/fa";
 import { getI18n } from "@lib/i18n/server";
-import { serverGet } from "@lib/serverApi";
+import { serverGetRecord } from "@lib/serverApi";
 import type { PublicCourseDetail } from "@models/index";
 import type { PublicCourseClassFull } from "@models/redesign";
 
@@ -26,7 +26,7 @@ type CourseFull = Omit<PublicCourseDetail, "openClasses"> & {
 
 async function load(id: string) {
   if (!/^\d+$/.test(id)) return null;
-  return serverGet<CourseFull>(`PublicCourses/${id}`);
+  return serverGetRecord<CourseFull>(`PublicCourses/${id}`);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {

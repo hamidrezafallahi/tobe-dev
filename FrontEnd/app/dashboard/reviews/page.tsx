@@ -145,7 +145,7 @@ export default function ReviewsPage() {
           {isLoading ? (
             <LoadingCards n={3} h={150} />
           ) : error ? (
-            <ErrorNote text={t("reviewsAdmin.loadError")} onRetry={() => void refreshAll()} />
+            <ErrorNote text={error} onRetry={() => void refreshAll()} />
           ) : rows.length === 0 ? (
             inTab.length === 0 && tab === "Pending" ? (
               <Empty icon="checkC" title={t("reviewsAdmin.queueEmptyT")} text={t("reviewsAdmin.queueEmptyS")} />

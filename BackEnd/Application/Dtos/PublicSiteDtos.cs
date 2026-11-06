@@ -192,7 +192,7 @@ public record PlacementRequestDto(
     string Status,
     string? StaffNote,
     string SmsStatus,
-    string? SmsError,
+    string? SmsErrorCode,
     DateTime CreatedAt,
     DateTime? UpdatedAt,
     int? RequestedClassId = null,

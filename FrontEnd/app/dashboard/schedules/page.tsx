@@ -130,7 +130,7 @@ export default function SchedulesPage() {
       {schedules.isLoading || classes.isLoading ? (
         <LoadingCards n={2} />
       ) : schedules.error ? (
-        <ErrorNote onRetry={() => void schedules.refetch()} />
+        <ErrorNote text={schedules.error} onRetry={() => void schedules.refetch()} />
       ) : !cls ? (
         <Empty icon="grid" title={t("schedAdmin.noClass")} />
       ) : (

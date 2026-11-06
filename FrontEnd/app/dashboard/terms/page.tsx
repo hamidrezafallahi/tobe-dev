@@ -63,7 +63,7 @@ export default function TermsPage() {
       {terms.isLoading ? (
         <LoadingCards n={3} h={170} />
       ) : terms.error ? (
-        <ErrorNote onRetry={() => void terms.refetch()} />
+        <ErrorNote text={terms.error} onRetry={() => void terms.refetch()} />
       ) : rows.length === 0 ? (
         <Empty icon="flag" title={t("terms.empty")} action={<button type="button" className="btn pri" onClick={() => setForm({ name: "", code: "", startDate: "", endDate: "" })}>{t("terms.new")}</button>} />
       ) : (

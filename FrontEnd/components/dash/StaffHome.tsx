@@ -25,7 +25,7 @@ export default function StaffHome() {
   const { data, isLoading, error, refetch } = useApi<StaffDashboard>("StaffDashboard", { id: "shell-staff" });
 
   if (isLoading) return <LoadingCards n={4} />;
-  if (error || !data) return <ErrorNote onRetry={() => void refetch()} />;
+  if (error || !data) return <ErrorNote text={error} onRetry={() => void refetch()} />;
 
   const cur = currencyLabel(data.currency);
   const line =

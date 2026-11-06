@@ -39,7 +39,7 @@ export default function HomeworkInboxPage() {
       ) : isLoading ? (
         <LoadingCards n={3} h={90} />
       ) : error ? (
-        <ErrorNote onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : (
         <>
           <Tabs<Tab>

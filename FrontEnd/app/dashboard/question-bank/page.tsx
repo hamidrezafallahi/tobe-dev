@@ -76,7 +76,7 @@ export default function QuestionBankPage() {
       {isLoading ? (
         <LoadingCards n={3} h={110} />
       ) : error ? (
-        <ErrorNote onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : (
         <>
           <div className="toolbar">

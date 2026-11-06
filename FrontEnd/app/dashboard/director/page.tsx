@@ -81,7 +81,7 @@ export default function DirectorPage() {
       ) : isLoading || terms.isLoading ? (
         <LoadingCards n={4} />
       ) : error ? (
-        <ErrorNote onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : !d ? (
         <Empty icon="chart" title={t("director.noTerm")} />
       ) : (

@@ -380,23 +380,23 @@ public class PostgresBackupService : IBackupService
         }
         catch (InvalidDataException)
         {
-            throw new InvalidOperationException("فایل انتخاب‌شده یک بک‌آپ معتبر (zip) نیست.");
+            throw new BackupFailedException("The selected file is not a valid backup (zip).");
         }
 
         using (archive)
         {
             var manifestEntry = archive.GetEntry("manifest.json")
-                ?? throw new InvalidOperationException("این فایل بک‌آپ کامل نیست (manifest.json پیدا نشد).");
+                ?? throw new BackupFailedException("This backup file is incomplete.");
 
             BackupManifest? manifest;
             await using (var manifestStream = manifestEntry.Open())
                 manifest = await JsonSerializer.DeserializeAsync<BackupManifest>(manifestStream, JsonOptions, ct);
 
             if (manifest is null || manifest.Format != 1)
-                throw new InvalidOperationException("نسخهٔ فرمت این بک‌آپ پشتیبانی نمی‌شود.");
+                throw new BackupFailedException("This backup format version is not supported.");
 
             var dumpEntry = archive.GetEntry("database.dump")
-                ?? throw new InvalidOperationException("فایل دیتابیس داخل بک‌آپ پیدا نشد.");
+                ?? throw new BackupFailedException("The database file is missing from this backup.");
 
             using (var sha = SHA256.Create())
             {
@@ -407,7 +407,7 @@ public class PostgresBackupService : IBackupService
 
                 var actual = Convert.ToHexString(sha.Hash!);
                 if (!string.Equals(actual, manifest.DumpSha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("بک‌آپ آسیب دیده است (checksum دیتابیس مطابقت ندارد).");
+                    throw new BackupFailedException("This backup is damaged.");
             }
 
             var rootFull = Path.GetFullPath(uploadsTargetDir)
@@ -423,7 +423,7 @@ public class PostgresBackupService : IBackupService
 
                 var destination = Path.GetFullPath(Path.Combine(uploadsTargetDir, entry.FullName[prefix.Length..]));
                 if (!destination.StartsWith(rootFull, StringComparison.Ordinal))
-                    throw new InvalidOperationException("بک‌آپ شامل مسیر نامعتبر است و پذیرفته نشد.");
+                    throw new BackupFailedException("This backup contains an invalid path and was rejected.");
 
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                 entry.ExtractToFile(destination, overwrite: true);
@@ -494,7 +494,8 @@ public class PostgresBackupService : IBackupService
             {
                 var failed = LoadSettings();
                 failed.LastAutoErrorUtc = DateTime.UtcNow;
-                failed.LastAutoError = ex.Message.Length > 500 ? ex.Message[..500] : ex.Message;
+                // Shown in the panel; the service already logged the tool output and the host logs the exception.
+                failed.LastAutoError = ex is BackupFailedException ? ex.Message : "The scheduled backup failed.";
                 WriteSettings(failed);
             }
             throw;
@@ -690,11 +691,10 @@ public class PostgresBackupService : IBackupService
             if (!process.Start())
                 throw new InvalidOperationException($"Failed to start {tool}.");
         }
-        catch (Exception ex) when (ex is not InvalidOperationException)
+        catch (Exception ex)
         {
-            throw new InvalidOperationException(
-                $"{tool} پیدا نشد. ابزارهای PostgreSQL client را روی سرور نصب کنید یا مسیرش را در Backup:*Path تنظیم کنید.",
-                ex);
+            _logger.LogError(ex, "{Tool} could not be started; install the PostgreSQL client tools or set Backup:*Path", tool);
+            throw new BackupFailedException("The backup tools are not installed on the server.", 500, ex);
         }
 
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
@@ -706,10 +706,7 @@ public class PostgresBackupService : IBackupService
         if (process.ExitCode != 0)
         {
             _logger.LogError("{Tool} failed with exit code {ExitCode}: {Error}", tool, process.ExitCode, stderr);
-            throw new InvalidOperationException(
-                string.IsNullOrWhiteSpace(stderr)
-                    ? $"{tool} failed with exit code {process.ExitCode}."
-                    : stderr.Trim());
+            throw new BackupFailedException("The database backup tool failed.", 500);
         }
     }
 

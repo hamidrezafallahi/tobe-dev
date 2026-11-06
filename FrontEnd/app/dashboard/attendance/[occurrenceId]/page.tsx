@@ -72,7 +72,7 @@ export default function OccurrenceAttendancePage() {
       ) : roster.isLoading ? (
         <LoadingCards n={2} />
       ) : roster.error ? (
-        <ErrorNote onRetry={() => void roster.refetch()} />
+        <ErrorNote text={roster.error} onRetry={() => void roster.refetch()} />
       ) : rows.length === 0 ? (
         <Empty icon="users" title={t("attendance.empty")} />
       ) : (

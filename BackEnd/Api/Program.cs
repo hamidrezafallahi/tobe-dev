@@ -6,6 +6,7 @@ using LanguageInstitute.Infrastructure;
 using LanguageInstitute.Infrastructure.Persistence;
 using LanguageInstitute.Infrastructure.Services.LiveKit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
@@ -22,6 +23,7 @@ public class Program
             builder.WebHost.UseUrls("http://0.0.0.0:8080");
 
         builder.Services.AddControllers();
+        builder.Services.AddApiErrorResponses();
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen(c =>
         {
@@ -58,7 +60,7 @@ public class Program
             builder.Services.AddHostedService<NotificationDeliveryHostedService>();
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddHostedService<SessionStartReminderHostedService>();
-        builder.Services.AddSignalR();
+        builder.Services.AddSignalR(options => options.AddFilter<HubErrorFilter>());
         builder.Services.AddHealthChecks();
 
         var jwtKey = builder.Configuration["Jwt:Key"];
@@ -129,6 +131,9 @@ public class Program
         });
 
         var app = builder.Build();
+
+        app.UseExceptionHandler();
+        app.UseEnvelopeForEmptyErrors();
 
         if (app.Environment.IsDevelopment() || builder.Configuration.GetValue("Swagger:Enabled", false))
         {

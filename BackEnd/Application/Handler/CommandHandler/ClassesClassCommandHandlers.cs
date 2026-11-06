@@ -1,5 +1,6 @@
 ﻿using Common;
 using FluentValidation;
+using LanguageInstitute.Application.Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
 using LanguageInstitute.Application.Dtos;
@@ -247,7 +248,7 @@ public class EnrollStudentCommandHandler(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             return ServiceResult<ClassEnrollmentDto>.Conflict("Student is already enrolled.");
         }
@@ -411,7 +412,7 @@ public class TransferEnrollmentCommandHandler(IUnitOfWork db)
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             return ServiceResult<EnrollmentTransferResultDto>.Conflict(
                 "Student is already enrolled in the target class.");

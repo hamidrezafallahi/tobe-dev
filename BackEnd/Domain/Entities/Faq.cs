@@ -23,8 +23,8 @@ public class Faq : BaseEntity
     {
         var faq = new Faq
         {
-            Question = Required(question, QuestionMaxLength, "متن پرسش"),
-            Answer = Required(answer, AnswerMaxLength, "متن پاسخ"),
+            Question = Required(question, QuestionMaxLength, "Question"),
+            Answer = Required(answer, AnswerMaxLength, "Answer"),
             DisplayOrder = displayOrder
         };
         faq.MarkCreated(currentUserId);
@@ -35,9 +35,9 @@ public class Faq : BaseEntity
     public void Update(string? question, string? answer, int? displayOrder, int currentUserId)
     {
         if (!string.IsNullOrWhiteSpace(question))
-            Question = Required(question, QuestionMaxLength, "متن پرسش");
+            Question = Required(question, QuestionMaxLength, "Question");
         if (!string.IsNullOrWhiteSpace(answer))
-            Answer = Required(answer, AnswerMaxLength, "متن پاسخ");
+            Answer = Required(answer, AnswerMaxLength, "Answer");
         if (displayOrder.HasValue)
             DisplayOrder = displayOrder.Value;
         MarkUpdated(currentUserId);
@@ -54,10 +54,10 @@ public class Faq : BaseEntity
     private static string Required(string? value, int max, string field)
     {
         if (string.IsNullOrWhiteSpace(value))
-            throw new DomainException($"{field} الزامی است.");
+            throw new DomainException($"{field} is required.");
         var trimmed = value.Trim();
         if (trimmed.Length > max)
-            throw new DomainException($"{field} حداکثر {max} نویسه است.");
+            throw new DomainException($"{field} must be at most {max} characters.");
         return trimmed;
     }
 }

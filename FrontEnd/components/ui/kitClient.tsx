@@ -73,7 +73,7 @@ export function LoadingCards({ n = 3, h = 120 }: { n?: number; h?: number }) {
     </div>
   );
 }
-export function ErrorNote({ text, onRetry }: { text?: string; onRetry?: () => void }) {
+export function ErrorNote({ text, onRetry }: { text?: string | null; onRetry?: () => void }) {
   const { t } = useI18n();
   return (
     <div className="note bad" role="alert">

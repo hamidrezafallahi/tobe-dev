@@ -51,8 +51,8 @@ export default function LibraryClient() {
         </div>
         {isLoading ? (
           <LoadingCards n={3} />
-        ) : error && error !== "network" ? (
-          <ErrorNote onRetry={() => void refetch()} />
+        ) : error ? (
+          <ErrorNote text={error} onRetry={() => void refetch()} />
         ) : list.length === 0 ? (
           <Empty icon="folder" title={t("libraryPage.emptyT")} text={t("libraryPage.emptyS")} />
         ) : (

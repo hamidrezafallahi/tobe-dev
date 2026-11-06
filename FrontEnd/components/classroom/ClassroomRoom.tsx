@@ -48,6 +48,7 @@ import { classRecordingSupported, useClassRecorder } from "@hooks/useClassRecord
 import { useClassroomTools, type ReactionKind } from "@hooks/useClassroomTools";
 import { useSpeaking } from "@hooks/useSpeaking";
 import { useClassroomMedia } from "@hooks/useClassroomMedia";
+import { errorText, failureFromHub } from "@lib/errors";
 import type { AudioOutputMode } from "@lib/audioOutputRoute";
 import { unlockClassroomAudio } from "@lib/classroomAudio";
 import { leaveClassroomAfterKick } from "@lib/classroomKick";
@@ -103,9 +104,7 @@ function lessonSlug(title: string) {
 }
 
 function hubError(e: unknown) {
-  const msg = e instanceof Error ? e.message : String(e ?? "");
-  const clean = msg.replace(/^.*HubException:\s*/, "").trim();
-  return clean || "انجام نشد. دوباره تلاش کنید.";
+  return errorText(failureFromHub(e));
 }
 
 /** Control-bar button (Meet-style round key with a label under it). */

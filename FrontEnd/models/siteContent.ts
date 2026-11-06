@@ -101,6 +101,7 @@ export interface BackupSettings {
   lastAutoBackupUtc?: string | null;
   lastAutoErrorUtc?: string | null;
   lastAutoError?: string | null;
+  lastAutoErrorCode?: string | null;
   lastDownloadedUtc?: string | null;
 }
 

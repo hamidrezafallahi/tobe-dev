@@ -1180,7 +1180,7 @@ export interface PlacementRequestItem {
   status: PlacementRequestStatus;
   staffNote?: string | null;
   smsStatus: "NotSent" | "Sent" | "Failed" | "Disabled";
-  smsError?: string | null;
+  smsErrorCode?: string | null;
   createdAt: string;
   updatedAt?: string | null;
   requestedClassId?: number | null;

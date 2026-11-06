@@ -1,3 +1,4 @@
+using Common;
 using Api.Hubs;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -41,7 +42,7 @@ public class RecordingsController(IMediator mediator, IRecordingFileStore files,
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         if (Request.ContentLength is null or <= 0)
-            return BadRequest(new { isSuccess = false, error = "The part is empty." });
+            return ServiceResult<object>.Failed("The part is empty.").ToActionResult();
         return (await mediator.Send(new AppendRecordingChunkCommand(sessionId, recordingId, userId.Value, offset, Request.Body), ct))
             .ToActionResult();
     }
@@ -80,7 +81,7 @@ public class RecordingsController(IMediator mediator, IRecordingFileStore files,
             return result.ToActionResult();
         var path = files.FullPath(result.Data.RelativePath);
         if (path is null)
-            return NotFound(new { isSuccess = false, error = "The recording file is missing on the server." });
+            return ServiceResult<object>.NotFound("The recording file is missing on the server.").ToActionResult();
         return download
             ? PhysicalFile(path, result.Data.MimeType, result.Data.DownloadName, enableRangeProcessing: true)
             : PhysicalFile(path, result.Data.MimeType, enableRangeProcessing: true);

@@ -95,7 +95,7 @@ export default function RecordingsPage() {
         />
       ) : null}
       {error ? (
-        <ErrorNote onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : isLoading ? (
         <LoadingCards n={3} h={110} />
       ) : rows.length === 0 ? (

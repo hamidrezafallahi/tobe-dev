@@ -1,3 +1,4 @@
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Application.Features.Billing;
@@ -24,7 +25,7 @@ public class FeePlansController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> Resolve([FromQuery] int classId, CancellationToken ct)
     {
         if (classId <= 0)
-            return BadRequest(new { isSuccess = false, error = "classId is required." });
+            return ServiceResult<object>.Failed("classId is required.").ToActionResult();
         return (await mediator.Send(new ResolveClassFeePlanQuery(classId), ct)).ToActionResult();
     }
 

@@ -1,3 +1,4 @@
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Application.Features.Gradebook;
@@ -18,7 +19,7 @@ public class GradebookController(IMediator mediator) : ControllerBase
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         if (classId <= 0)
-            return BadRequest(new { isSuccess = false, error = "classId is required." });
+            return ServiceResult<object>.Failed("classId is required.").ToActionResult();
         return (await mediator.Send(new GetClassGradebookQuery(classId, userId.Value), ct)).ToActionResult();
     }
 
@@ -30,7 +31,7 @@ public class GradebookController(IMediator mediator) : ControllerBase
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         if (classId <= 0)
-            return BadRequest(new { isSuccess = false, error = "classId is required." });
+            return ServiceResult<object>.Failed("classId is required.").ToActionResult();
 
         var result = await mediator.Send(new GetClassGradebookQuery(classId, userId.Value), ct);
         if (!result.IsSuccess || result.Data is null)

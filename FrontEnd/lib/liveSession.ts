@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 
 import { useToast } from "@components/ui/overlay";
+import { errorText, failureFromRtkError, failureOf } from "@lib/errors";
 import type { ApiResponse } from "@models/index";
 import { useCUDDataMutation } from "@services/apiService";
 
@@ -57,11 +58,10 @@ export function useOpenLiveSession() {
           window.location.href = `/classroom/${id}`;
           return true;
         }
-        toast(res.error || "باز کردن جلسه ممکن نشد.", true);
+        toast(errorText(failureOf(undefined, res)), true);
         return false;
       } catch (err) {
-        const data = (err as { data?: { error?: string } })?.data;
-        toast(data?.error || "باز کردن جلسه ممکن نشد.", true);
+        toast(errorText(failureFromRtkError(err)), true);
         return false;
       } finally {
         setBusy(null);

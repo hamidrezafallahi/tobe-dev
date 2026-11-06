@@ -93,7 +93,7 @@ export default function AssignmentGradePage() {
       ) : queue.isLoading ? (
         <LoadingCards n={2} h={220} />
       ) : queue.error ? (
-        <ErrorNote onRetry={() => void queue.refetch()} />
+        <ErrorNote text={queue.error} onRetry={() => void queue.refetch()} />
       ) : rows.length === 0 ? (
         <Empty icon="inbox" title={t("grade.emptyT")} text={t("grade.emptyS")} />
       ) : (

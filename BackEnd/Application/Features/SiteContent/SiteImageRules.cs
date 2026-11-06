@@ -8,7 +8,7 @@ public static class SiteImageRules
 {
     public const long MaxBytes = 2 * 1024 * 1024;
 
-    public const string AllowedTypesHint = "JPG، PNG، WebP یا GIF";
+    public const string AllowedTypesHint = "JPG, PNG, WebP or GIF";
 
     private static readonly Dictionary<string, string> ExtensionByFormat = new()
     {
@@ -22,13 +22,13 @@ public static class SiteImageRules
     public static string? Validate(string? fileName, long length)
     {
         if (length <= 0)
-            return "فایل تصویر خالی است.";
+            return "The image file is empty.";
         if (length > MaxBytes)
-            return $"حجم تصویر حداکثر {MaxBytes / (1024 * 1024)} مگابایت است.";
+            return $"The image can be at most {MaxBytes / (1024 * 1024)} MB.";
 
         var ext = Path.GetExtension(fileName ?? string.Empty).ToLowerInvariant();
         if (ext is not (".jpg" or ".jpeg" or ".png" or ".gif" or ".webp"))
-            return $"فقط تصویر {AllowedTypesHint} پذیرفته می‌شود.";
+            return $"Only {AllowedTypesHint} images are accepted.";
 
         return null;
     }

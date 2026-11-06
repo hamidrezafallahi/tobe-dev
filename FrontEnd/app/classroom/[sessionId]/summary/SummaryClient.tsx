@@ -70,7 +70,7 @@ export default function SummaryClient({ sessionId }: { sessionId: string }) {
           {isLoading ? (
             <LoadingCards n={3} />
           ) : error || !s ? (
-            <ErrorNote text={error === "network" || !error ? "خلاصهٔ جلسه دریافت نشد." : error} onRetry={() => void refetch()} />
+            <ErrorNote text={error ?? "خلاصهٔ جلسه دریافت نشد."} onRetry={() => void refetch()} />
           ) : (
             <div className="col gap-l">
               <div className="col gap-s" style={{ alignItems: "center", textAlign: "center" }}>

@@ -35,16 +35,7 @@ public class BackupController(
     /// <remarks>Not tied to the request: if the browser stops waiting, the backup still finishes and shows up in the list.</remarks>
     [HttpPost("full")]
     public async Task<IActionResult> CreateFull()
-    {
-        try
-        {
-            return ServiceResult<BackupFileDto>.Ok(await backups.CreateFullAsync(CancellationToken.None)).ToActionResult();
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ServiceResult<BackupFileDto>.Failed(ex.Message).ToActionResult();
-        }
-    }
+        => ServiceResult<BackupFileDto>.Ok(await backups.CreateFullAsync(CancellationToken.None)).ToActionResult();
 
     /// <summary>Replaces the database and uploads with a full backup zip. A safety backup is taken first.</summary>
     [HttpPost("restore")]
@@ -53,20 +44,13 @@ public class BackupController(
     public async Task<IActionResult> Restore(IFormFile? file, [FromForm] string? confirm, CancellationToken ct)
     {
         if (!string.Equals(confirm?.Trim(), RestoreConfirmation, StringComparison.Ordinal))
-            return ServiceResult<RestoreResultDto>.Failed("برای تأیید، عبارت RESTORE را دقیق تایپ کنید.").ToActionResult();
+            return ServiceResult<RestoreResultDto>.Failed("Type RESTORE exactly to confirm.").ToActionResult();
         if (file is null || file.Length == 0)
-            return ServiceResult<RestoreResultDto>.Failed("فایل بک‌آپ را انتخاب کنید.").ToActionResult();
+            return ServiceResult<RestoreResultDto>.Failed("Choose a backup file.").ToActionResult();
 
         RestoreResultDto result;
-        try
-        {
-            await using var stream = file.OpenReadStream();
+        await using (var stream = file.OpenReadStream())
             result = await backups.RestoreFullAsync(stream, ct);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ServiceResult<RestoreResultDto>.Failed(ex.Message).ToActionResult();
-        }
 
         // The audit table itself was just replaced by the backup; this row records the restore on top of it.
         // Best effort: the restored data may not even contain the current user.

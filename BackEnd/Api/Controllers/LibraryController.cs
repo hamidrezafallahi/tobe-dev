@@ -1,3 +1,4 @@
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Features.Library;
 using LanguageInstitute.Domain.Enums;
@@ -151,11 +152,11 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env, ILog
         if (userId is null) return Unauthorized();
     var title = request.Title?.Trim() ?? "";
     if (string.IsNullOrWhiteSpace(title))
-        return BadRequest(new { isSuccess = false, error = "Title is required." });
+        return ServiceResult<object>.Failed("Title is required.").ToActionResult();
         if (request.File is null || request.File.Length <= 0)
-            return BadRequest(new { isSuccess = false, error = "File is required." });
+            return ServiceResult<object>.Failed("File is required.").ToActionResult();
     if (!LibraryFileStore.TryResolveMediaType(request.MediaType, request.File.FileName, request.File.ContentType, out var mediaType))
-        return BadRequest(new { isSuccess = false, error = "Media type is invalid." });
+        return ServiceResult<object>.Failed("Media type is invalid.").ToActionResult();
 
         var mimeType = string.IsNullOrWhiteSpace(request.File.ContentType)
             ? "application/octet-stream"
@@ -168,8 +169,7 @@ public class LibraryController(IMediator mediator, IWebHostEnvironment env, ILog
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.LogError(ex, "Library upload could not be saved to {UploadsRoot}", LibraryFileStore.UploadsRoot(env));
-            return StatusCode(StatusCodes.Status500InternalServerError,
-                new { isSuccess = false, error = LibraryFileStore.SaveFailedError });
+            return ServiceResult<object>.Failed(LibraryFileStore.SaveFailedError, StatusCodes.Status500InternalServerError).ToActionResult();
         }
 
         return (await mediator.Send(new UploadLibraryItemCommand(

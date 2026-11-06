@@ -81,19 +81,19 @@ public class ThemeSetting : BaseEntity
     /// <summary>Only the colours that were sent change; every colour must be a six-digit hex.</summary>
     private void ApplyPalette(ThemePalette p)
     {
-        PrimaryColor = Pick(PrimaryColor, p.Primary, "رنگ اصلی");
-        SecondaryColor = Pick(SecondaryColor, p.Secondary, "رنگ تیره");
-        HighlightColor = Pick(HighlightColor, p.Highlight, "رنگ تأکید");
-        NeutralColor = Pick(NeutralColor, p.Neutral, "زمینهٔ صفحه");
-        SuccessColor = Pick(SuccessColor, p.Success, "رنگ موفقیت");
-        ErrorColor = Pick(ErrorColor, p.Error, "رنگ خطا");
-        WarningColor = Pick(WarningColor, p.Warning, "رنگ هشدار");
-        InfoColor = Pick(InfoColor, p.Info, "رنگ اطلاع‌رسانی");
-        SurfaceColor = Pick(SurfaceColor, p.Surface, "زمینهٔ کارت‌ها");
-        SurfaceMutedColor = Pick(SurfaceMutedColor, p.SurfaceMuted, "زمینهٔ ملایم");
-        BorderColor = Pick(BorderColor, p.Border, "خط و حاشیه");
-        TextColor = Pick(TextColor, p.Text, "رنگ متن");
-        TextMutedColor = Pick(TextMutedColor, p.TextMuted, "متن کم‌رنگ");
+        PrimaryColor = Pick(PrimaryColor, p.Primary, "Primary color");
+        SecondaryColor = Pick(SecondaryColor, p.Secondary, "Dark color");
+        HighlightColor = Pick(HighlightColor, p.Highlight, "Accent color");
+        NeutralColor = Pick(NeutralColor, p.Neutral, "Page background");
+        SuccessColor = Pick(SuccessColor, p.Success, "Success color");
+        ErrorColor = Pick(ErrorColor, p.Error, "Danger color");
+        WarningColor = Pick(WarningColor, p.Warning, "Warning color");
+        InfoColor = Pick(InfoColor, p.Info, "Info color");
+        SurfaceColor = Pick(SurfaceColor, p.Surface, "Card background");
+        SurfaceMutedColor = Pick(SurfaceMutedColor, p.SurfaceMuted, "Soft background");
+        BorderColor = Pick(BorderColor, p.Border, "Border color");
+        TextColor = Pick(TextColor, p.Text, "Text color");
+        TextMutedColor = Pick(TextMutedColor, p.TextMuted, "Muted text color");
     }
 
     private static string Pick(string current, string? incoming, string label)
@@ -101,12 +101,12 @@ public class ThemeSetting : BaseEntity
         if (string.IsNullOrWhiteSpace(incoming))
         {
             if (string.IsNullOrEmpty(current))
-                throw new DomainException($"{label} الزامی است.");
+                throw new DomainException($"{label} is required.");
             return current;
         }
 
         if (!IsValidHex(incoming))
-            throw new DomainException($"{label} باید کد شش‌رقمی مثل #0e7a70 باشد.");
+            throw new DomainException($"{label} must be a six-digit code like #0e7a70.");
 
         return incoming.Trim().ToLowerInvariant();
     }
@@ -114,10 +114,10 @@ public class ThemeSetting : BaseEntity
     private static string RequiredName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("نام تم الزامی است.");
+            throw new DomainException("Theme name is required.");
         var trimmed = name.Trim();
         if (trimmed.Length > NameMaxLength)
-            throw new DomainException($"نام تم حداکثر {NameMaxLength} نویسه است.");
+            throw new DomainException($"Theme name can be at most {NameMaxLength} characters.");
         return trimmed;
     }
 }

@@ -97,7 +97,7 @@ export default function DashboardRevenuePage() {
           {isLoading || terms.isLoading ? (
             <LoadingCards n={3} />
           ) : error ? (
-            <ErrorNote onRetry={() => void refetch()} />
+            <ErrorNote text={error} onRetry={() => void refetch()} />
           ) : !r ? (
             <Empty icon="trend" title={t("revenue.noTerm")} />
           ) : (

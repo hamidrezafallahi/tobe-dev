@@ -10,6 +10,7 @@ import {
   refreshCookieOptions,
   sessionFlagCookieOptions,
 } from "@lib/auth-cookies";
+import { routeFailure } from "@lib/routeFailure";
 import type { TokenPayload } from "@models/index";
 
 /**
@@ -20,7 +21,7 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as { token?: string; fullName?: string };
     const token = String(body.token ?? "").trim();
-    if (!token) return NextResponse.json({ isSuccess: false, error: "Missing token" }, { status: 400 });
+    if (!token) return routeFailure("Guest join", 400, "this_class_link_is_not_valid");
 
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     // The API limits guest sign-ups per visitor; without this every guest would share the web server's address.
@@ -37,6 +38,9 @@ export async function POST(req: Request) {
     let data: {
       isSuccess?: boolean;
       error?: string;
+      code?: string;
+      args?: Record<string, string | number>;
+      traceId?: string;
       data?: { sessionId?: number; accessToken?: string; refreshToken?: string };
     } = {};
     try {
@@ -47,7 +51,7 @@ export async function POST(req: Request) {
 
     if (!response.ok || !data.isSuccess || !data.data?.accessToken || !data.data.sessionId) {
       return NextResponse.json(
-        { isSuccess: false, error: data.error ?? "Guest join failed" },
+        { isSuccess: false, error: data.error, code: data.code, args: data.args, traceId: data.traceId },
         { status: response.ok ? 400 : response.status }
       );
     }
@@ -68,7 +72,7 @@ export async function POST(req: Request) {
     if (refreshToken) res.cookies.set(REFRESH_COOKIE, refreshToken, refreshCookieOptions);
     res.cookies.set(SESSION_FLAG_COOKIE, "1", sessionFlagCookieOptions);
     return res;
-  } catch {
-    return NextResponse.json({ isSuccess: false, error: "Guest join proxy failed" }, { status: 500 });
+  } catch (cause) {
+    return routeFailure("Guest join", 502, "service_unavailable", cause);
   }
 }

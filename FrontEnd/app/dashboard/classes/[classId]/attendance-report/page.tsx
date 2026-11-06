@@ -10,6 +10,7 @@ import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, Pill } from "@componen
 import { useToast } from "@components/ui/overlay";
 import { DateField } from "@components/ui/DateTime";
 import { downloadApiFile } from "@lib/download";
+import { errorText } from "@lib/errors";
 import { apiGet } from "@lib/fetchJson";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
@@ -93,9 +94,9 @@ export default function ClassAttendanceReportPage() {
 
   async function download(path: string, name: string, key: string) {
     setDownloading(key);
-    const ok = await downloadApiFile(path, name);
+    const failure = await downloadApiFile(path, name);
     setDownloading(null);
-    if (!ok) toast(t("attReport.downloadFailed"), true);
+    if (failure) toast(errorText(failure), true);
   }
   async function issue(enrollmentId: number) {
     const r = await run<{ serialNumber?: string }>("Certificates/attendance", "POST", { enrollmentId });
@@ -134,7 +135,7 @@ export default function ClassAttendanceReportPage() {
           {loading ? (
             <LoadingCards n={1} h={240} />
           ) : staff && report.error ? (
-            <ErrorNote onRetry={() => void report.refetch()} />
+            <ErrorNote text={report.error} onRetry={() => void report.refetch()} />
           ) : sessions.length === 0 ? (
             <Empty icon="cal" title={t("attReport.noSessions")} />
           ) : (

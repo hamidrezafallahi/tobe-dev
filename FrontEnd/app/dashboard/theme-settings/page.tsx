@@ -89,7 +89,7 @@ export default function ThemeSettingsPage() {
       ) : list.isLoading ? (
         <LoadingCards n={2} h={220} />
       ) : list.error ? (
-        <ErrorNote text={t("theme.listError")} onRetry={() => void list.refetch()} />
+        <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
       ) : (
         <>
           {live ? (

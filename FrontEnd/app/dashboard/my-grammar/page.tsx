@@ -66,7 +66,7 @@ export default function MyGrammarPage() {
       {isLoading ? (
         <LoadingCards n={3} />
       ) : error ? (
-        <ErrorNote onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : items.length === 0 ? (
         <Empty
           icon="note"
@@ -138,7 +138,7 @@ export default function MyGrammarPage() {
         {lesson.isLoading ? (
           <LoadingCards n={1} h={240} />
         ) : lesson.error ? (
-          <ErrorNote onRetry={() => void lesson.refetch()} />
+          <ErrorNote text={lesson.error} onRetry={() => void lesson.refetch()} />
         ) : lesson.data ? (
           <>
             <span className="row gap-xs">

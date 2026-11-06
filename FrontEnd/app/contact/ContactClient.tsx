@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { Field, Icon, cx } from "@components/ui/kit";
+import { errorText, failureFromRtk } from "@lib/errors";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
-import { apiErrorOf, normalizeIranMobile } from "@lib/publicSite";
+import { normalizeIranMobile } from "@lib/publicSite";
 import { useCUDDataMutation } from "@services/apiService";
 
 type Form = {
@@ -90,13 +91,13 @@ export default function ContactClient() {
         website: opt(f.website),
       },
     });
-    const err = apiErrorOf(result);
-    if (!err) {
+    const failure = failureFromRtk(result);
+    if (!failure) {
       setDone({ phone });
       setF(EMPTY);
       return;
     }
-    setServerError(err.status === 429 ? t("contactForm.tooMany") : err.message || t("contactForm.failed"));
+    setServerError(errorText(failure));
   }
 
   if (done) {

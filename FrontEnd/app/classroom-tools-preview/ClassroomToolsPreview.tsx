@@ -34,7 +34,7 @@ function FilesPreview() {
         onDelete={() => undefined}
         onUpload={() => undefined}
         upload={canModerate ? { name: "Unit 4 video.mp4", percent: 42 } : null}
-        uploadError={canModerate ? null : "«big.mkv»: حجم فایل بیشتر از حدی است که سرور می‌پذیرد (خطای ۴۱۳)."}
+        uploadError={canModerate ? null : "«big.mkv»: حجم فایل بیشتر از حدی است که سرور می‌پذیرد."}
       />
     </aside>
   );

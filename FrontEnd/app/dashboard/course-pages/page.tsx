@@ -253,7 +253,7 @@ export default function CoursePagesDashboardPage() {
       ) : isLoading ? (
         <LoadingCards n={2} h={220} />
       ) : error ? (
-        <ErrorNote onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : courses.length === 0 ? (
         <Empty
           icon="book"

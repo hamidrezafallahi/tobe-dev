@@ -2,7 +2,6 @@ import type { Locale } from "@lib/i18n/locale";
 import { localeIntlTag } from "@lib/i18n/locale";
 import { translate } from "@lib/i18n/messages";
 import type {
-  ApiResponse,
   ReviewStatus,
   TeachingMode,
 } from "@models/index";
@@ -63,23 +62,4 @@ export function normalizeIranMobile(raw: string): string | null {
   else if (value.startsWith("98") && value.length === 12) value = `0${value.slice(2)}`;
   else if (value.startsWith("9") && value.length === 10) value = `0${value}`;
   return /^09\d{9}$/.test(value) ? value : null;
-}
-
-/** Extracts `error` from an RTK Query mutation/query result (success → null). */
-export function apiErrorOf(
-  result: { data?: ApiResponse<unknown> } | { error?: unknown }
-): { message: string | null; status?: number } | null {
-  if ("data" in result && result.data?.isSuccess) return null;
-  if ("data" in result && result.data && !result.data.isSuccess) {
-    return { message: result.data.error ?? null };
-  }
-  if ("error" in result && result.error && typeof result.error === "object") {
-    const err = result.error as { status?: number | string; data?: unknown };
-    const data = err.data as ApiResponse<unknown> | undefined;
-    return {
-      message: data && typeof data === "object" ? (data.error ?? null) : null,
-      status: typeof err.status === "number" ? err.status : undefined,
-    };
-  }
-  return { message: null };
 }

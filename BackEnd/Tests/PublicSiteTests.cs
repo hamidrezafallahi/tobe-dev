@@ -440,7 +440,7 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
             var list = (await GetAuthedAsync(director, "/api/PlacementRequests?search=09350000000")).GetProperty("data");
             var row = list.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("id").GetInt32() == id);
             Assert.Equal("Failed", row.GetProperty("smsStatus").GetString());
-            Assert.Contains("credit exhausted", row.GetProperty("smsError").GetString());
+            Assert.Equal("credit_exhausted", row.GetProperty("smsErrorCode").GetString());
         }
         finally
         {

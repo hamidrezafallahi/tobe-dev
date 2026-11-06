@@ -8,6 +8,7 @@ import { Bar, Empty, ErrorNote, Field, Icon, Kpi, LoadingCards, PageHead, Pill, 
 import { Modal, useToast } from "@components/ui/overlay";
 import { browserApiBaseUrl } from "@lib/api";
 import { downloadApiFile } from "@lib/download";
+import { codeText, errorText, failureOf } from "@lib/errors";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useNow } from "@lib/useNow";
@@ -55,7 +56,7 @@ function uploadRestore(file: File, onProgress: (percent: number) => void, onSent
 
 /** Backups of the database and uploaded files, the daily schedule, and restore (director and developer). */
 export default function BackupPage() {
-  const { t, num, digits, pct, ago, fmtDayDate, fmtTime, fileSize } = useI18n();
+  const { t, num, digits, pct, ago, fmtDayDate, fmtTime, fileSize, locale } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const allowed = hasDirectorAccess(role);
   const toast = useToast();
@@ -89,7 +90,8 @@ export default function BackupPage() {
     const r = await run<BackupFile>(kind === "full" ? "Backup/full" : "Backup", "POST", {}, undefined, { silent: true });
     setCreating(null);
     if (r.ok) toast(kind === "full" ? t("backup.fullCreated") : t("backup.dbCreated"));
-    else if (r.status === undefined || r.status >= 500)
+    // No answer, or a proxy that gave up waiting: the backup may still finish, so the list is the place to look.
+    else if (r.failure?.kind !== "server" || r.status === 502 || r.status === 504)
       toast(t("backup.slow"), true);
     else toast(r.error || t("backup.failed"), true);
     void list.refetch();
@@ -97,10 +99,10 @@ export default function BackupPage() {
 
   async function download(file: BackupFile) {
     setBusyFile(file.fileName);
-    const ok = await downloadApiFile(`Backup/${encodeURIComponent(file.fileName)}/download`, file.fileName);
+    const failure = await downloadApiFile(`Backup/${encodeURIComponent(file.fileName)}/download`, file.fileName);
     setBusyFile(null);
-    toast(ok ? t("backup.downloadStarted") : t("backup.downloadFailed"), !ok);
-    if (ok) void settings.refetch();
+    toast(failure ? errorText(failure, locale) : t("backup.downloadStarted"), Boolean(failure));
+    if (!failure) void settings.refetch();
   }
 
   async function remove() {
@@ -139,7 +141,7 @@ export default function BackupPage() {
       }
       if (res.status === 401 || res.status === 403) toast(t("backup.restoreAuth"), true);
       else if (res.status === 413) toast(t("backup.restoreTooBig"), true);
-      else if (!json?.isSuccess) toast(json?.error || t("backup.restoreFailed"), true);
+      else if (!json?.isSuccess) toast(errorText(failureOf(res.status, json), locale), true);
       else {
         toast(t("backup.restored", { file: json.data?.safetyBackupFileName ?? "" }));
         setRestoreFile(null);
@@ -179,7 +181,7 @@ export default function BackupPage() {
       ) : list.isLoading ? (
         <LoadingCards n={3} />
       ) : list.error ? (
-        <ErrorNote text={t("backup.loadFailed")} onRetry={() => void list.refetch()} />
+        <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
       ) : (
         <>
           {remind ? (
@@ -197,7 +199,7 @@ export default function BackupPage() {
             <div className="note bad" role="alert">
               <Icon name="alert" />
               <span className="sm">
-                {t("backup.autoFailed", { ago: ago(lastError.lastAutoErrorUtc) })} <span className="ltr">{lastError.lastAutoError}</span>
+                {t("backup.autoFailed", { ago: ago(lastError.lastAutoErrorUtc) })} {codeText(lastError.lastAutoErrorCode, "errors.client.backupFailed", locale)}
               </span>
             </div>
           ) : null}
@@ -298,7 +300,7 @@ export default function BackupPage() {
                   </button>
                 </>
               ) : settings.error ? (
-                <ErrorNote text={t("backup.settingsFailed")} onRetry={() => void settings.refetch()} />
+                <ErrorNote text={settings.error} onRetry={() => void settings.refetch()} />
               ) : (
                 <LoadingCards n={1} h={120} />
               )}

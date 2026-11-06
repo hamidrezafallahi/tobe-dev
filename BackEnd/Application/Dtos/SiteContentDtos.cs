@@ -1,3 +1,5 @@
+using Common;
+
 namespace LanguageInstitute.Application.Dtos;
 
 // ---------- shared ----------
@@ -118,6 +120,9 @@ public class BackupSettingsDto
     /// <summary>Last failed scheduled run (cleared by the next success).</summary>
     public DateTime? LastAutoErrorUtc { get; set; }
     public string? LastAutoError { get; set; }
+
+    /// <summary>Key of <see cref="LastAutoError"/> in the frontend's error dictionary.</summary>
+    public string? LastAutoErrorCode => ErrorCatalog.KeyOf(LastAutoError).Code;
 
     /// <summary>When someone last downloaded a full backup (off-server copy reminder).</summary>
     public DateTime? LastDownloadedUtc { get; set; }

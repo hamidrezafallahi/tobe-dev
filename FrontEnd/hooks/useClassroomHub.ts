@@ -16,7 +16,7 @@ import {
   sameUserId,
   type MediaAvRequest,
 } from "@lib/classroomMediaPermission";
-import { mapClassroomJoinError } from "@lib/roomCapacity";
+import { errorText, failureFromHub } from "@lib/errors";
 import { peerSurvivesLeave, readUserLeftPayload } from "@lib/classroomRoster";
 import { markClassroomKicked, wasClassroomKicked } from "@lib/classroomKick";
 
@@ -752,8 +752,8 @@ export function useClassroomHub({
           setErrorMessage(null);
           setStatus("connected");
         } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          if (/removed from this session|removed/i.test(message)) {
+          const failure = failureFromHub(err);
+          if (failure.code?.startsWith("you_were_removed")) {
             leaveBecauseKicked(
               connection,
               sessionId,
@@ -765,7 +765,7 @@ export function useClassroomHub({
           }
           console.warn("rejoin failed", err);
           setStatus("error");
-          setErrorMessage(mapClassroomJoinError(message || "خطا در اتصال به کلاس"));
+          setErrorMessage(errorText(failure));
         }
       });
       connection.onclose(() => {
@@ -807,9 +807,7 @@ export function useClassroomHub({
           }
           console.warn("SignalR connect error", err);
           setStatus("error");
-          setErrorMessage(
-            mapClassroomJoinError(msg || "خطا در اتصال به کلاس")
-          );
+          setErrorMessage(errorText(failureFromHub(err)));
         }
       })();
     }, 50);
@@ -859,12 +857,7 @@ export function useClassroomHub({
     try {
       await conn.invoke("SendChat", text);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (/too many|slow down|rate/i.test(msg)) {
-        setErrorMessage("ارسال خیلی سریع است؛ کمی صبر کنید.");
-      } else {
-        setErrorMessage(msg || "ارسال پیام ناموفق بود");
-      }
+      setErrorMessage(errorText(failureFromHub(err)));
     }
   }, []);
 

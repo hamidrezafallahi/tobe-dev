@@ -42,7 +42,7 @@ public class UpdateFaqCommandHandler(IUnitOfWork db) : IRequestHandler<UpdateFaq
     {
         var faq = await db.Faqs.FirstOrDefaultAsync(f => f.Id == request.Id, cancellationToken);
         if (faq is null)
-            return ServiceResult<FaqDto>.NotFound("پرسش پیدا نشد.");
+            return ServiceResult<FaqDto>.NotFound("FAQ not found.");
 
         try
         {
@@ -64,7 +64,7 @@ public class SetFaqActiveCommandHandler(IUnitOfWork db) : IRequestHandler<SetFaq
     {
         var faq = await db.Faqs.FirstOrDefaultAsync(f => f.Id == request.Id, cancellationToken);
         if (faq is null)
-            return ServiceResult<FaqDto>.NotFound("پرسش پیدا نشد.");
+            return ServiceResult<FaqDto>.NotFound("FAQ not found.");
 
         faq.SetActive(request.IsActive, request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
@@ -78,7 +78,7 @@ public class ReorderFaqsCommandHandler(IUnitOfWork db) : IRequestHandler<Reorder
     {
         var ids = request.Ids ?? [];
         if (ids.Count == 0 || ids.Distinct().Count() != ids.Count)
-            return ServiceResult<List<FaqDto>>.Failed("ترتیب پرسش‌ها معتبر نیست.");
+            return ServiceResult<List<FaqDto>>.Failed("The FAQ order is not valid.");
 
         var all = await db.Faqs
             .OrderBy(f => f.DisplayOrder)
@@ -86,7 +86,7 @@ public class ReorderFaqsCommandHandler(IUnitOfWork db) : IRequestHandler<Reorder
             .ToListAsync(cancellationToken);
         var byId = all.ToDictionary(f => f.Id);
         if (ids.Any(id => !byId.ContainsKey(id)))
-            return ServiceResult<List<FaqDto>>.NotFound("یکی از پرسش‌ها پیدا نشد.");
+            return ServiceResult<List<FaqDto>>.NotFound("One of the FAQs was not found.");
 
         // Listed questions take positions 1..n; any others keep their relative order after them.
         var ordered = ids.Select(id => byId[id]).Concat(all.Where(f => !ids.Contains(f.Id))).ToList();
@@ -104,7 +104,7 @@ public class DeleteFaqCommandHandler(IUnitOfWork db) : IRequestHandler<DeleteFaq
     {
         var faq = await db.Faqs.FirstOrDefaultAsync(f => f.Id == request.Id, cancellationToken);
         if (faq is null)
-            return ServiceResult<IdResultDto>.NotFound("پرسش پیدا نشد.");
+            return ServiceResult<IdResultDto>.NotFound("FAQ not found.");
 
         faq.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
@@ -154,7 +154,7 @@ public class UpdateContactRequestCommandHandler(IUnitOfWork db)
     {
         var entity = await db.ContactRequests.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
         if (entity is null)
-            return ServiceResult<ContactRequestDto>.NotFound("درخواست پیدا نشد.");
+            return ServiceResult<ContactRequestDto>.NotFound("Contact request not found.");
 
         try
         {
@@ -181,7 +181,7 @@ public class DeleteContactRequestCommandHandler(IUnitOfWork db)
     {
         var entity = await db.ContactRequests.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
         if (entity is null)
-            return ServiceResult<IdResultDto>.NotFound("درخواست پیدا نشد.");
+            return ServiceResult<IdResultDto>.NotFound("Contact request not found.");
 
         entity.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
@@ -233,7 +233,7 @@ public class UpdateAnnouncementBarCommandHandler(IUnitOfWork db, ISiteMediaStore
     {
         var bar = await db.AnnouncementBars.FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
         if (bar is null)
-            return ServiceResult<AnnouncementBarDto>.NotFound("نوار اعلان پیدا نشد.");
+            return ServiceResult<AnnouncementBarDto>.NotFound("Announcement bar not found.");
 
         try
         {
@@ -280,7 +280,7 @@ public class SetAnnouncementBarActiveCommandHandler(IUnitOfWork db)
     {
         var bar = await db.AnnouncementBars.FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
         if (bar is null)
-            return ServiceResult<AnnouncementBarDto>.NotFound("نوار اعلان پیدا نشد.");
+            return ServiceResult<AnnouncementBarDto>.NotFound("Announcement bar not found.");
 
         bar.SetActive(request.IsActive, request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
@@ -295,7 +295,7 @@ public class DeleteAnnouncementBarCommandHandler(IUnitOfWork db, ISiteMediaStore
     {
         var bar = await db.AnnouncementBars.FirstOrDefaultAsync(b => b.Id == request.Id, cancellationToken);
         if (bar is null)
-            return ServiceResult<IdResultDto>.NotFound("نوار اعلان پیدا نشد.");
+            return ServiceResult<IdResultDto>.NotFound("Announcement bar not found.");
 
         var image = bar.BackgroundImageUrl;
         bar.Delete(request.CurrentUserId);
@@ -365,7 +365,7 @@ public class UpdateThemeSettingCommandHandler(IUnitOfWork db)
     {
         var theme = await db.ThemeSettings.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
         if (theme is null)
-            return ServiceResult<ThemeSettingDto>.NotFound("تم پیدا نشد.");
+            return ServiceResult<ThemeSettingDto>.NotFound("Theme not found.");
 
         try
         {
@@ -392,7 +392,7 @@ public class SetThemeSettingActiveCommandHandler(IUnitOfWork db, IAuditLogWriter
     {
         var theme = await db.ThemeSettings.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
         if (theme is null)
-            return ServiceResult<ThemeSettingDto>.NotFound("تم پیدا نشد.");
+            return ServiceResult<ThemeSettingDto>.NotFound("Theme not found.");
 
         var others = await db.ThemeSettings
             .Where(t => t.IsActive && t.Id != theme.Id)
@@ -408,7 +408,7 @@ public class SetThemeSettingActiveCommandHandler(IUnitOfWork db, IAuditLogWriter
         else
         {
             if (others.Count == 0)
-                return ServiceResult<ThemeSettingDto>.Conflict("حداقل یک تم باید فعال باشد؛ ابتدا تم دیگری را فعال کنید.");
+                return ServiceResult<ThemeSettingDto>.Conflict("At least one theme must stay active. Activate another theme first.");
             theme.SetActive(false, request.CurrentUserId);
         }
 
@@ -431,9 +431,9 @@ public class DeleteThemeSettingCommandHandler(IUnitOfWork db)
     {
         var theme = await db.ThemeSettings.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
         if (theme is null)
-            return ServiceResult<IdResultDto>.NotFound("تم پیدا نشد.");
+            return ServiceResult<IdResultDto>.NotFound("Theme not found.");
         if (theme.IsActive)
-            return ServiceResult<IdResultDto>.Conflict("تم فعال را نمی‌توان حذف کرد؛ ابتدا تم دیگری را فعال کنید.");
+            return ServiceResult<IdResultDto>.Conflict("The active theme cannot be deleted. Activate another theme first.");
 
         theme.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);

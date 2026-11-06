@@ -40,7 +40,7 @@ public abstract class BaseEntity
     protected void MarkDeleted(int? userId = null)
     {
         if (IsDeleted)
-            throw new DomainException($"Entity {GetType().Name} with Id {Id} is already deleted.");
+            throw new DomainException("This item has already been deleted.");
 
         IsDeleted = true;
         DeletedAt = DateTime.UtcNow;

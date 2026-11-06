@@ -226,7 +226,7 @@ export default function DashboardCalendarPage() {
       {occ.isLoading ? (
         <LoadingCards n={2} h={240} />
       ) : occ.error ? (
-        <ErrorNote onRetry={() => void occ.refetch()} />
+        <ErrorNote text={occ.error} onRetry={() => void occ.refetch()} />
       ) : (
         <div className="split t-stack" style={{ ["--aside" as string]: "320px" }}>
           <div className="col gap-m">

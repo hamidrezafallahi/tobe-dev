@@ -104,7 +104,7 @@ export default function LibraryAdminPage() {
       {isLoading ? (
         <LoadingCards n={2} />
       ) : error ? (
-        <ErrorNote onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : (
         <>
           <div className="toolbar">

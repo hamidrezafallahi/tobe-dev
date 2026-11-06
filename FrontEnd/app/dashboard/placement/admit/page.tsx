@@ -146,7 +146,7 @@ export default function PlacementAdmitPage() {
                   {students.isLoading ? (
                     <LoadingCards n={2} h={44} />
                   ) : students.error ? (
-                    <ErrorNote text={t("admit.studentsFailed")} onRetry={() => void students.refetch()} />
+                    <ErrorNote text={students.error} onRetry={() => void students.refetch()} />
                   ) : matches.length ? (
                     matches.map((s) => (
                       <button
@@ -194,7 +194,7 @@ export default function PlacementAdmitPage() {
                 {admission.isLoading ? (
                   <Skeleton h={64} />
                 ) : admission.error ? (
-                  <ErrorNote text={t("admit.resultFailed")} onRetry={() => void admission.refetch()} />
+                  <ErrorNote text={admission.error} onRetry={() => void admission.refetch()} />
                 ) : attempt ? (
                   <>
                     <div className="well row gap-m">
@@ -231,7 +231,7 @@ export default function PlacementAdmitPage() {
               {recent.isLoading ? (
                 <LoadingCards n={3} h={40} />
               ) : recent.error ? (
-                <ErrorNote text={t("admit.recentFailed")} onRetry={() => void recent.refetch()} />
+                <ErrorNote text={recent.error} onRetry={() => void recent.refetch()} />
               ) : recentList.length ? (
                 recentList.map((a) => {
                   const on = String(a.studentUserId) === studentId;
@@ -272,7 +272,7 @@ export default function PlacementAdmitPage() {
             ) : admission.isLoading ? (
               <LoadingCards n={3} h={64} />
             ) : admission.error ? (
-              <ErrorNote onRetry={() => void admission.refetch()} />
+              <ErrorNote text={admission.error} onRetry={() => void admission.refetch()} />
             ) : !attempt ? (
               <div className="card">
                 <Empty icon="target" title={t("admit.noResultT")} text={t("admit.noResultS")} />

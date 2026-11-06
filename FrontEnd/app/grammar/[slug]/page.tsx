@@ -8,7 +8,7 @@ import { Crumbs, Icon, Lvl } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
 import { getI18n } from "@lib/i18n/server";
 import { renderLesson } from "@lib/grammarMd";
-import { serverGet } from "@lib/serverApi";
+import { serverGetRecord } from "@lib/serverApi";
 import type { GrammarLessonFull } from "@models/redesign";
 
 import CopyLink from "./CopyLink";
@@ -18,7 +18,7 @@ export const revalidate = 300;
 
 async function load(slug: string) {
   if (!/^[a-z0-9-]{1,220}$/.test(slug)) return null;
-  return serverGet<GrammarLessonFull>(`Grammar/${slug}`);
+  return serverGetRecord<GrammarLessonFull>(`Grammar/${slug}`);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

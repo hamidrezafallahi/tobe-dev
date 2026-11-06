@@ -1,3 +1,4 @@
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 
@@ -21,13 +22,8 @@ public static class GuestAccessFence
             && endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null
             && endpoint.Metadata.GetMetadata<GuestAccessAttribute>() is null)
         {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            await context.Response.WriteAsJsonAsync(new
-            {
-                isSuccess = false,
-                error = "Guest accounts can only use the live class they joined.",
-                statusCode = StatusCodes.Status403Forbidden
-            });
+            await ApiErrors.WriteAsync(context, ServiceResponse.Failed(
+                "Guest accounts can only use the live class they joined.", StatusCodes.Status403Forbidden));
             return;
         }
 

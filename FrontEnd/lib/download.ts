@@ -1,10 +1,11 @@
 import { browserApiBaseUrl } from "@lib/api";
+import { NETWORK_FAILURE, failureFromResponse, type ApiFailure } from "@lib/errors";
 
-/** Download an authenticated API file (PDF, CSV…) through the BFF. Returns false when the server refused it. */
-export async function downloadApiFile(path: string, fileName: string): Promise<boolean> {
+/** Download an authenticated API file (PDF, CSV…) through the BFF. Returns null on success, or what went wrong. */
+export async function downloadApiFile(path: string, fileName: string): Promise<ApiFailure | null> {
   try {
     const res = await fetch(`${browserApiBaseUrl}/${path.replace(/^\//, "")}`, { credentials: "include" });
-    if (!res.ok) return false;
+    if (!res.ok) return await failureFromResponse(res);
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -14,8 +15,8 @@ export async function downloadApiFile(path: string, fileName: string): Promise<b
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    return true;
+    return null;
   } catch {
-    return false;
+    return NETWORK_FAILURE;
   }
 }

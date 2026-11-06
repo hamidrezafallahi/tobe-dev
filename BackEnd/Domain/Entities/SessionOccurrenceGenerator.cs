@@ -40,7 +40,7 @@ public static class SessionOccurrenceGenerator
                 var ends = DateTime.SpecifyKind(day.ToDateTime(schedule.EndTime), DateTimeKind.Utc);
                 if (ends <= starts)
                     throw new DomainException(
-                        $"Invalid schedule {schedule.Id}: end must be after start when materializing.");
+                        "A class schedule ends before it starts. Fix the schedule and try again.");
 
                 planned.Add(new PlannedSlot(schedule.ClassId, schedule.Id, starts, ends));
             }

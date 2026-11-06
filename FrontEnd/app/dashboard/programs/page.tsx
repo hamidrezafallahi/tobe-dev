@@ -99,7 +99,7 @@ export default function ProgramsPage() {
       {programs.isLoading || courses.isLoading ? (
         <LoadingCards n={3} />
       ) : programs.error ? (
-        <ErrorNote onRetry={refresh} />
+        <ErrorNote text={programs.error} onRetry={refresh} />
       ) : list.length === 0 ? (
         <Empty icon="layers" title={t("programs.emptyT")} text={t("programs.emptyS")} />
       ) : (

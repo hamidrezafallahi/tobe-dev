@@ -174,7 +174,7 @@ export default function VocabularyAdminPage() {
           {list.isLoading && !list.data ? (
             <LoadingCards n={3} />
           ) : list.error ? (
-            <ErrorNote text={t("vadmin.loadFailed")} onRetry={() => void list.refetch()} />
+            <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
           ) : (
             <>
               <DataTable<VocabularyWord>

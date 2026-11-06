@@ -1,3 +1,4 @@
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Features.Occurrences;
 using MediatR;
@@ -31,7 +32,7 @@ public class OccurrencesController(IMediator mediator) : ControllerBase
         CancellationToken ct)
     {
         if (classId <= 0)
-            return BadRequest(new { isSuccess = false, error = "classId is required." });
+            return ServiceResult<object>.Failed("classId is required.").ToActionResult();
         return (await mediator.Send(new GetClassOccurrencesQuery(classId, fromUtc, toUtc), ct))
             .ToActionResult();
     }

@@ -1,4 +1,5 @@
 ﻿using Common;
+using LanguageInstitute.Application.Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
 using LanguageInstitute.Application.Dtos;
@@ -26,7 +27,7 @@ internal static class CertificateIssuePersistence
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             return ServiceResult<CertificateDto>.Conflict("Could not allocate a unique serial; retry.");
         }

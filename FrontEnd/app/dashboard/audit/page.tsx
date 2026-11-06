@@ -335,7 +335,7 @@ export default function DashboardAuditPage() {
           {isLoading ? (
             <LoadingCards n={4} h={64} />
           ) : error ? (
-            <ErrorNote onRetry={() => void refetch()} />
+            <ErrorNote text={error} onRetry={() => void refetch()} />
           ) : (
             <div className="col gap-m" aria-busy={isFetching} style={{ opacity: isFetching ? 0.6 : undefined, transition: "opacity .15s" }}>
               <DataTable

@@ -44,7 +44,7 @@ export default function TeacherHome() {
   const [body, setBody] = useState("");
 
   if (isLoading) return <LoadingCards n={4} />;
-  if (error || !data) return <ErrorNote onRetry={() => void refetch()} />;
+  if (error || !data) return <ErrorNote text={error} onRetry={() => void refetch()} />;
 
   const next = data.next ?? data.today.find((s) => !isOver(s)) ?? null;
   const others = data.today.filter((s) => s.occurrenceId !== next?.occurrenceId);

@@ -34,7 +34,7 @@ internal static class TeachingModeNames
             && mode != TeachingModes.None
             && Order.Contains(mode))
             return mode;
-        throw new DomainException($"Unknown teaching mode '{raw}'. Use Online, InPerson, Private, SemiPrivate or Group.");
+        throw new DomainException("Unknown teaching mode.");
     }
 }
 
@@ -125,7 +125,7 @@ internal static class PublicSiteMap
         p.Status.ToString(),
         p.StaffNote,
         p.SmsStatus.ToString(),
-        p.SmsError,
+        ErrorCatalog.KeyOf(p.SmsError).Code,
         p.CreatedAt,
         p.UpdatedAt,
         p.RequestedClassId,

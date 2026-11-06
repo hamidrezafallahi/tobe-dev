@@ -1,3 +1,4 @@
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Features.Attendance;
 using MediatR;
@@ -17,7 +18,7 @@ public class AttendanceController(IMediator mediator) : ControllerBase
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         if (occurrenceId <= 0)
-            return BadRequest(new { isSuccess = false, error = "occurrenceId is required." });
+            return ServiceResult<object>.Failed("occurrenceId is required.").ToActionResult();
         return (await mediator.Send(new GetOccurrenceAttendanceQuery(occurrenceId, userId.Value), ct))
             .ToActionResult();
     }
@@ -28,7 +29,7 @@ public class AttendanceController(IMediator mediator) : ControllerBase
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         if (occurrenceId <= 0)
-            return BadRequest(new { isSuccess = false, error = "occurrenceId is required." });
+            return ServiceResult<object>.Failed("occurrenceId is required.").ToActionResult();
         return (await mediator.Send(new GetLiveAttendanceSuggestionsQuery(occurrenceId, userId.Value), ct))
             .ToActionResult();
     }
@@ -71,7 +72,7 @@ public class AttendanceController(IMediator mediator) : ControllerBase
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         if (classId <= 0)
-            return BadRequest(new { isSuccess = false, error = "classId is required." });
+            return ServiceResult<object>.Failed("classId is required.").ToActionResult();
         return (await mediator.Send(new GetClassAttendanceReportQuery(classId, fromUtc, toUtc, userId.Value), ct))
             .ToActionResult();
     }
@@ -88,7 +89,7 @@ public class AttendanceController(IMediator mediator) : ControllerBase
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         if (classId <= 0)
-            return BadRequest(new { isSuccess = false, error = "classId is required." });
+            return ServiceResult<object>.Failed("classId is required.").ToActionResult();
 
         var result = await mediator.Send(
             new GetClassAttendanceReportQuery(classId, fromUtc, toUtc, userId.Value), ct);

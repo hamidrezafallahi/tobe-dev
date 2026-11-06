@@ -9,16 +9,10 @@ namespace LanguageInstitute.Application.Features.Backup;
 public class CreateBackupCommandHandler(IBackupService backups)
     : IRequestHandler<CreateBackupCommand, ServiceResult<BackupFileDto>>
 {
+    /// <summary>A failed backup is mapped centrally: the user gets a fixed sentence and the log gets the tool output.</summary>
     public async Task<ServiceResult<BackupFileDto>> Handle(CreateBackupCommand request, CancellationToken cancellationToken)
     {
-        try
-        {
-            return ServiceResult<BackupFileDto>.Ok(await backups.CreateAsync(cancellationToken));
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ServiceResult<BackupFileDto>.Failed(ex.Message);
-        }
+        return ServiceResult<BackupFileDto>.Ok(await backups.CreateAsync(cancellationToken));
     }
 }
 
@@ -27,18 +21,8 @@ public class DeleteBackupCommandHandler(IBackupService backups, IAuditLogWriter 
 {
     public async Task<ServiceResult<BackupFileDto>> Handle(DeleteBackupCommand request, CancellationToken cancellationToken)
     {
-        bool deleted;
-        try
-        {
-            deleted = await backups.DeleteAsync(request.FileName, cancellationToken);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return ServiceResult<BackupFileDto>.Failed(ex.Message);
-        }
-
-        if (!deleted)
-            return ServiceResult<BackupFileDto>.NotFound("فایل بک‌آپ پیدا نشد.");
+        if (!await backups.DeleteAsync(request.FileName, cancellationToken))
+            return ServiceResult<BackupFileDto>.NotFound("Backup file not found.");
 
         await audit.WriteAsync(
             AuditActions.BackupDeleted, AuditEntityTypes.Backup, 0, request.CurrentUserId,

@@ -42,7 +42,7 @@ internal static class ClassOptions
         // By name only: Enum.TryParse would also take any number.
         var name = Enum.GetNames<T>().FirstOrDefault(n => n.Equals(raw.Trim(), StringComparison.OrdinalIgnoreCase));
         return name is null
-            ? throw new DomainException($"Unknown {what} '{raw}'. Use {string.Join(", ", Enum.GetNames<T>())}.")
+            ? throw new DomainException($"Unknown {what}.")
             : Enum.Parse<T>(name);
     }
 }

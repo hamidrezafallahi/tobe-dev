@@ -1,5 +1,6 @@
 ﻿using Common;
 using FluentValidation;
+using LanguageInstitute.Application.Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Common;
@@ -87,10 +88,10 @@ public class MarkAttendanceCommandHandler(IUnitOfWork db)
         {
             return ServiceResult<AttendanceRecordDto>.Failed(ex.Message);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             return ServiceResult<AttendanceRecordDto>.Conflict(
-                "Attendance already exists for this occurrence and student (INV-50).");
+                "Attendance already exists for this occurrence and student.");
         }
 
         return ServiceResult<AttendanceRecordDto>.Ok(new AttendanceRecordDto(

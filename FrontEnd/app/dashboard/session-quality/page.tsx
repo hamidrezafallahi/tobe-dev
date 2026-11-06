@@ -168,7 +168,7 @@ export default function SessionQualityPage() {
       ) : !qsRead || isLoading ? (
         <LoadingCards n={3} />
       ) : error ? (
-        <ErrorNote text={t("sq.loadFailed")} onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : (
         <>
           <div className="toolbar">

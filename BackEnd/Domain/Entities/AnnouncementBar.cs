@@ -83,7 +83,7 @@ public class AnnouncementBar : BaseEntity
             return;
         var trimmed = url.Trim();
         if (trimmed.Length > BackgroundImageUrlMaxLength)
-            throw new DomainException("نشانی تصویر پس‌زمینه بیش از حد طولانی است.");
+            throw new DomainException("The background image address is too long.");
         BackgroundImageUrl = trimmed;
         MarkUpdated(currentUserId);
     }
@@ -136,28 +136,28 @@ public class AnnouncementBar : BaseEntity
         int? displayOrder)
     {
         if (string.IsNullOrWhiteSpace(messageFa))
-            throw new DomainException("متن فارسی نوار اعلان الزامی است.");
+            throw new DomainException("The Persian text of the bar is required.");
         if (messageFa.Trim().Length > MessageMaxLength || (messageEn?.Trim().Length ?? 0) > MessageMaxLength)
-            throw new DomainException($"متن نوار حداکثر {MessageMaxLength} نویسه است.");
+            throw new DomainException($"The bar text can be at most {MessageMaxLength} characters.");
 
         if (heightPx is { } h && (h < MinHeightPx || h > MaxHeightPx))
-            throw new DomainException($"ارتفاع نوار باید بین {MinHeightPx} تا {MaxHeightPx} پیکسل باشد.");
+            throw new DomainException($"The bar height must be between {MinHeightPx} and {MaxHeightPx} pixels.");
 
         if (!string.IsNullOrWhiteSpace(backgroundColor) && !ThemeSetting.IsValidHex(backgroundColor))
-            throw new DomainException("رنگ پس‌زمینه باید کد شش‌رقمی مثل #0b2340 باشد.");
+            throw new DomainException("The background color must be a six-digit code like #0b2340.");
         if (!string.IsNullOrWhiteSpace(textColor) && !ThemeSetting.IsValidHex(textColor))
-            throw new DomainException("رنگ متن باید کد شش‌رقمی مثل #ffffff باشد.");
+            throw new DomainException("The text color must be a six-digit code like #ffffff.");
 
         var link = (linkUrl ?? string.Empty).Trim();
         if (link.Length > LinkUrlMaxLength)
-            throw new DomainException($"لینک حداکثر {LinkUrlMaxLength} نویسه است.");
+            throw new DomainException($"The link can be at most {LinkUrlMaxLength} characters.");
         if (!IsSafeLink(link))
-            throw new DomainException("لینک باید مسیری از سایت (مثل /placement-request) یا نشانی کامل http(s) باشد.");
+            throw new DomainException("The link must be a site path such as /placement-request or a full http(s) address.");
 
         var start = ToUtc(startsAt);
         var end = ToUtc(endsAt);
         if (start is not null && end is not null && end < start)
-            throw new DomainException("پایان نمایش نمی‌تواند قبل از شروع آن باشد.");
+            throw new DomainException("The end of the display period cannot be before its start.");
 
         MessageFa = messageFa.Trim();
         MessageEn = (messageEn ?? string.Empty).Trim();

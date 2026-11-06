@@ -10,6 +10,7 @@ import DataTable from "@components/ui/DataTable";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, Pill } from "@components/ui/kit";
 import { Modal, useToast } from "@components/ui/overlay";
 import { downloadApiFile } from "@lib/download";
+import { errorText } from "@lib/errors";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
@@ -52,9 +53,9 @@ export default function ClassGradebookPage() {
   }
   async function download(path: string, name: string, key: string) {
     setDownloading(key);
-    const ok = await downloadApiFile(path, name);
+    const failure = await downloadApiFile(path, name);
     setDownloading(null);
-    if (!ok) toast(t("gradebook.downloadFailed"), true);
+    if (failure) toast(errorText(failure), true);
   }
   async function issue(enrollmentId: number) {
     const r = await run<{ serialNumber?: string }>("Certificates/completion", "POST", { enrollmentId });
@@ -102,7 +103,7 @@ export default function ClassGradebookPage() {
       ) : book.isLoading ? (
         <LoadingCards n={2} />
       ) : book.error ? (
-        <ErrorNote onRetry={() => void book.refetch()} />
+        <ErrorNote text={book.error} onRetry={() => void book.refetch()} />
       ) : (
         <>
           <div className="row between wrap-r gap-m">

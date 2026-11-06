@@ -6,7 +6,6 @@ import { Icon } from "@components/ui/kit";
 import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
 import type { AudioOutputMode } from "@lib/audioOutputRoute";
 import { applyMediaSink, playMediaElement } from "@lib/classroomAudio";
-import { fa } from "@lib/fa";
 import { endSession, hasSessionFlag, isTokenRejected, refreshSession } from "@lib/session";
 import { isPreparingPlayback, type LibraryItem } from "@models/index";
 
@@ -130,7 +129,7 @@ function LoadProblem({ item, failure, onRetry }: { item: LibraryItem; failure: L
           : failure.kind === "missing"
             ? "فایل روی سرور پیدا نشد؛ ممکن است حذف شده باشد."
             : failure.status
-              ? `فایل از سرور دریافت نشد (خطای ${fa(failure.status)}).`
+              ? "فایل از سرور دریافت نشد؛ کمی بعد دوباره تلاش کنید."
               : "فایل دریافت نشد؛ اتصال اینترنت را بررسی کنید.";
   return (
     <div className="col gap-s" role="alert" style={{ alignItems: "center", textAlign: "center", maxWidth: 420 }}>

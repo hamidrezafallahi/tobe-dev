@@ -10,6 +10,7 @@ import {
   refreshCookieOptions,
   sessionFlagCookieOptions,
 } from "@lib/auth-cookies";
+import { routeFailure } from "@lib/routeFailure";
 import { isTokenRejected } from "@lib/session";
 import { refreshTokens } from "@lib/tokenRefresh";
 
@@ -120,18 +121,12 @@ async function proxyToBackend(req: NextRequest, pathParts: string[]) {
 async function handle(req: NextRequest, context: RouteContext) {
   const { path } = await context.params;
   if (!path?.length) {
-    return NextResponse.json(
-      { isSuccess: false, error: "Missing path" },
-      { status: 400 }
-    );
+    return routeFailure("BFF", 400, "bad_request");
   }
   try {
     return await proxyToBackend(req, path);
-  } catch {
-    return NextResponse.json(
-      { isSuccess: false, error: "BFF proxy failed" },
-      { status: 502 }
-    );
+  } catch (cause) {
+    return routeFailure("BFF", 502, "service_unavailable", cause);
   }
 }
 

@@ -7,6 +7,7 @@ import { FormEvent, Suspense, useState } from "react";
 import DashShell from "@components/shell/DashShell";
 import { Field, Icon, PageHead, cx } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
+import { errorText, failureOf } from "@lib/errors";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
 
@@ -57,7 +58,7 @@ function PasswordForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.isSuccess) {
-        setError(data.error === "Current password is incorrect." ? t("passwordPage.errCurrent") : data.error || t("passwordPage.failed"));
+        setError(errorText(failureOf(res.status, data)));
         return;
       }
       toast(t("passwordPage.changed"));

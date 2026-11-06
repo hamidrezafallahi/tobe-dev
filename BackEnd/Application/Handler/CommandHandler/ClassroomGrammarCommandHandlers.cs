@@ -37,7 +37,7 @@ public class PinSessionGrammarCommandHandler(IUnitOfWork db)
         }
         if (await db.SessionGrammarItems.AnyAsync(
                 g => g.LiveSessionId == session.Id && g.GrammarLessonId == lesson.Id, cancellationToken))
-            return ServiceResult<PinnedGrammarResultDto>.Conflict("این درس در همین جلسه سنجاق شده است.");
+            return ServiceResult<PinnedGrammarResultDto>.Conflict("This lesson is already pinned in this session.");
 
         var item = SessionGrammarItem.Create(session.Id, session.ClassId, lesson.Id, request.CurrentUserId);
         db.SessionGrammarItems.Add(item);

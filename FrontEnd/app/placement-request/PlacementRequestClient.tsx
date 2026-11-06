@@ -6,10 +6,11 @@ import { useEffect, useMemo, useState } from "react";
 
 import { CANDO, MODE_KEY } from "@components/site/blocks";
 import { Chips, Field, Icon, Steps, cx } from "@components/ui/kit";
+import { errorText, failureFromRtk } from "@lib/errors";
 import { toLatinDigits } from "@lib/fa";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
-import { apiErrorOf, normalizeIranMobile } from "@lib/publicSite";
+import { normalizeIranMobile } from "@lib/publicSite";
 import { useCUDDataMutation } from "@services/apiService";
 
 /* Values sent to the API stay Persian (reception reads them); only their labels follow the UI language. */
@@ -138,12 +139,12 @@ export default function PlacementRequestClient({ languages }: { languages: Array
       },
       id: "placement-request",
     });
-    const err = apiErrorOf(result);
-    if (!err) {
+    const failure = failureFromRtk(result);
+    if (!failure) {
       setDone({ phone });
       return;
     }
-    setServerError(err.status === 429 ? t("placementForm.tooMany") : err.message || t("placementForm.failed"));
+    setServerError(errorText(failure));
   }
 
   const err = (k: keyof Form) => (errors[k] ? t(errors[k]) : undefined);

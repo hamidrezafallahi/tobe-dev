@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 
 import { Field, Icon } from "@components/ui/kit";
+import { errorText, failureOf } from "@lib/errors";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction } from "@lib/useApi";
 import { clearSession, setSession } from "@store/authSlice";
@@ -79,9 +80,7 @@ export default function JoinClient({ token }: { token: string }) {
             ? t("joinPage.linkGone")
             : res.status === 403
               ? t("joinPage.locked")
-              : res.status === 429
-                ? t("joinPage.tooMany")
-                : t("joinPage.failed")
+              : errorText(failureOf(res.status, data))
         );
         return;
       }

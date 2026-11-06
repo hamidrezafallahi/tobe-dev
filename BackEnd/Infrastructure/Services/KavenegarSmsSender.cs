@@ -21,11 +21,11 @@ public class KavenegarSmsSender(
         if (!sms.Enabled)
             return SmsSendResult.Off();
         if (string.IsNullOrWhiteSpace(sms.ApiKey))
-            return SmsSendResult.Fail("Sms:ApiKey is not configured.");
+            return SmsSendResult.Fail("The SMS service is not configured.");
 
         var receptors = message.Receptors.Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => r.Trim()).Distinct().ToList();
         if (receptors.Count == 0)
-            return SmsSendResult.Fail("No receptor configured.");
+            return SmsSendResult.Fail("The SMS service is not configured.");
 
         var form = new Dictionary<string, string>
         {
@@ -51,12 +51,12 @@ public class KavenegarSmsSender(
 
             var error = $"Kavenegar {(int)response.StatusCode}/{status?.ToString() ?? "-"}: {text ?? "unknown error"}";
             logger.LogWarning("SMS send failed: {Error}", error);
-            return SmsSendResult.Fail(error);
+            return SmsSendResult.Fail("The SMS provider refused the message.");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
             logger.LogWarning(ex, "SMS send failed (network/timeout)");
-            return SmsSendResult.Fail($"Network error: {ex.Message}");
+            return SmsSendResult.Fail("The SMS provider could not be reached.");
         }
     }
 

@@ -10,10 +10,10 @@ namespace LanguageInstitute.Application.Features.Vocabulary;
 
 internal static class VocabularyMap
 {
-    public const string Duplicate = "این واژه قبلاً در فهرست هست.";
-    public const string NotFound = "واژه پیدا نشد.";
-    public const string OnlyOwnDrafts = "استادها فقط پیش‌نویس‌های خودشان را ویرایش می‌کنند.";
-    public const string NoAccess = "فقط استاد یا کارمندان مؤسسه به واژه‌ها دسترسی دارند.";
+    public const string Duplicate = "This word is already in the list.";
+    public const string NotFound = "Word not found.";
+    public const string OnlyOwnDrafts = "Teachers can only edit their own draft words.";
+    public const string NoAccess = "Only teachers and institute staff can access words.";
 
     public static VocabularyWordDto ToDto(VocabularyWord w, bool canEdit = false) =>
         new(w.Id, w.Word, w.Meaning, w.Ipa, w.Example, w.Level, w.PartOfSpeech, w.IsPublished, canEdit);

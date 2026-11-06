@@ -23,7 +23,7 @@ function wasSignedIn(api: BaseQueryApi) {
 const sessionEnded = {
   error: {
     status: 401,
-    data: "Unable to refresh token",
+    data: { isSuccess: false, code: "invalid_refresh_token" },
   },
 } as const;
 

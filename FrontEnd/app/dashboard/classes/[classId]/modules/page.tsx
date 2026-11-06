@@ -169,7 +169,7 @@ export default function ClassModulesPage() {
           {path.isLoading ? (
             <LoadingCards n={3} />
           ) : path.error ? (
-            <ErrorNote onRetry={refresh} />
+            <ErrorNote text={path.error} onRetry={refresh} />
           ) : modules.length === 0 ? (
             <Empty icon="layers" title={t("modules.emptyT")} text={t("modules.emptyS")} action={<button type="button" className="btn pri" onClick={() => setCreating(true)}>{t("modules.new")}</button>} />
           ) : (

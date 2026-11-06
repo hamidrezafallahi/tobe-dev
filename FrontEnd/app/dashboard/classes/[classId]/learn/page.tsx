@@ -81,7 +81,7 @@ export default function ClassLearnPage() {
           {path.isLoading ? (
             <LoadingCards n={3} />
           ) : path.error ? (
-            <ErrorNote text={t("classLearn.loadError")} onRetry={() => void path.refetch()} />
+            <ErrorNote text={path.error} onRetry={() => void path.refetch()} />
           ) : modules.length === 0 ? (
             <Empty icon="route" title={t("classLearn.emptyT")} text={t("classLearn.emptyS")} />
           ) : (

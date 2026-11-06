@@ -30,7 +30,8 @@ export default function VerifyClient() {
       if (fp.trim()) params.set("hash", fp.trim());
       const res = await fetch(`${browserApiBaseUrl}/Certificates/verify?${params.toString()}`, { credentials: "include" });
       const json = (await res.json()) as { isSuccess?: boolean; data?: CertificatePublicVerify };
-      if (!res.ok || !json.isSuccess || !json.data) setNotFound(true);
+      if (res.status >= 500) setNetError(true);
+      else if (!res.ok || !json.isSuccess || !json.data) setNotFound(true);
       else setResult(json.data);
     } catch {
       setNetError(true);

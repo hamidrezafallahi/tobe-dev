@@ -146,7 +146,7 @@ export default function DashboardClassesPage() {
       {classes.isLoading ? (
         <LoadingCards n={3} />
       ) : classes.error ? (
-        <ErrorNote onRetry={() => void classes.refetch()} />
+        <ErrorNote text={classes.error} onRetry={() => void classes.refetch()} />
       ) : (
         <>
           <div className="toolbar">

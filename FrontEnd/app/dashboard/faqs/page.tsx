@@ -113,7 +113,7 @@ export default function FaqsAdminPage() {
       ) : list.isLoading ? (
         <LoadingCards n={3} />
       ) : list.error ? (
-        <ErrorNote text={t("faqAdmin.loadFailed")} onRetry={() => void list.refetch()} />
+        <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
       ) : (
         <>
           <div className="toolbar">

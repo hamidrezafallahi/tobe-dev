@@ -86,7 +86,7 @@ export default function FeesPage() {
       {plans.isLoading ? (
         <LoadingCards n={2} />
       ) : plans.error ? (
-        <ErrorNote onRetry={() => void plans.refetch()} />
+        <ErrorNote text={plans.error} onRetry={() => void plans.refetch()} />
       ) : (
         <>
           <div className="toolbar">

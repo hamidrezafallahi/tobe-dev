@@ -90,7 +90,7 @@ export default function DashboardDebtorsPage() {
       ) : isLoading ? (
         <LoadingCards n={3} />
       ) : error ? (
-        <ErrorNote onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : (
         <>
           <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>

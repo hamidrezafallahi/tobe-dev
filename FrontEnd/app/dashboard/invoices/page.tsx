@@ -8,6 +8,7 @@ import DataTable from "@components/ui/DataTable";
 import { Bar, Empty, ErrorNote, INVOICE_TONE, Icon, Kpi, LoadingCards, Money, PageHead, StatusPill } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
 import { downloadApiFile } from "@lib/download";
+import { errorText } from "@lib/errors";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { PAYMENT_METHOD_KEYS, type InvoiceItem, type PaymentMethod } from "@models/index";
@@ -44,9 +45,9 @@ export default function StudentInvoicesPage() {
   }
   async function download(path: string, name: string, key: string) {
     setDownloading(key);
-    const ok = await downloadApiFile(path, name);
+    const failure = await downloadApiFile(path, name);
     setDownloading(null);
-    if (!ok) toast(t("myInvoices.downloadFailed"), true);
+    if (failure) toast(errorText(failure), true);
   }
 
   return (
@@ -57,7 +58,7 @@ export default function StudentInvoicesPage() {
       ) : isLoading ? (
         <LoadingCards n={3} />
       ) : error ? (
-        <ErrorNote onRetry={() => void refetch()} />
+        <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : rows.length === 0 ? (
         <Empty icon="receipt" title={t("myInvoices.emptyT")} text={t("myInvoices.emptyS")} />
       ) : (

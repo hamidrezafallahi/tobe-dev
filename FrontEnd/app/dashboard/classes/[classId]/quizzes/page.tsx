@@ -40,7 +40,7 @@ function TakeQuiz({ quizId }: { quizId: number }) {
   }
 
   if (detail.isLoading || mine.isLoading) return <LoadingCards n={1} h={260} />;
-  if (!quiz) return <ErrorNote onRetry={() => void detail.refetch()} />;
+  if (!quiz) return <ErrorNote text={detail.error} onRetry={() => void detail.refetch()} />;
   if (attempt?.completedAt) {
     const p = attempt.maxScore ? Math.round(((attempt.score ?? 0) / attempt.maxScore) * 100) : 0;
     return (
@@ -98,7 +98,7 @@ function Results({ quizId }: { quizId: number }) {
   const { t, num, pct, fmtDayDate } = useI18n();
   const { data, isLoading, error, refetch } = useApi<QuizResults>(`Quizzes/${quizId}/results`, { id: `quiz-results-${quizId}` });
   if (isLoading) return <LoadingCards n={1} h={160} />;
-  if (error || !data) return <ErrorNote onRetry={() => void refetch()} />;
+  if (error || !data) return <ErrorNote text={error} onRetry={() => void refetch()} />;
   return (
     <div className="col gap-m">
       <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
@@ -226,7 +226,7 @@ export default function ClassQuizzesPage() {
       {list.isLoading ? (
         <LoadingCards n={2} />
       ) : list.error ? (
-        <ErrorNote onRetry={() => void list.refetch()} />
+        <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
       ) : quizzes.length === 0 && !canManage ? (
         <Empty icon="quiz" title={t("quizPage.noneT")} text={t("quizPage.noneS")} />
       ) : (
