@@ -6,7 +6,9 @@ import { FormEvent, useEffect, useState } from "react";
 
 import { contactDetails } from "@components/site/contact";
 import { Field, Icon, Logo, cx } from "@components/ui/kit";
+import { errorText, failureOf } from "@lib/errors";
 import { useI18n } from "@lib/i18n/useI18n";
+import { useHydrated } from "@lib/useNow";
 import type { UserRole } from "@models/index";
 import { clearSession, setSession } from "@store/authSlice";
 import { useAppDispatch } from "@store/index";
@@ -17,8 +19,7 @@ export default function LoginForm() {
   const router = useRouter();
   const sp = useSearchParams();
   const dispatch = useAppDispatch();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const hydrated = useHydrated();
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [help, setHelp] = useState(false);
@@ -30,8 +31,12 @@ export default function LoginForm() {
     if (expired) dispatch(clearSession());
   }, [expired, dispatch]);
 
-  async function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // The fields hold the text: what was typed before hydration is there, but React state never saw it.
+    const fields = new FormData(e.currentTarget);
+    const email = String(fields.get("email"));
+    const password = String(fields.get("password"));
     setError("");
     setLoading(true);
     try {
@@ -43,7 +48,7 @@ export default function LoginForm() {
       });
       const data = await res.json();
       if (!res.ok || !data.isSuccess) {
-        setError(res.status === 429 ? t("login.tooMany") : t("login.wrong"));
+        setError(errorText(failureOf(res.status, data)));
         return;
       }
       const role = (data.data?.role as UserRole) || "Student";
@@ -94,7 +99,8 @@ export default function LoginForm() {
               <span className="sm">{error}</span>
             </div>
           ) : null}
-          <form className="col gap-m" onSubmit={onSubmit}>
+          {/* Before hydration the browser would send this form itself. The disabled button stops that; POST keeps the password out of the URL if a script submits it anyway. */}
+          <form className="col gap-m" method="post" onSubmit={onSubmit}>
             <Field label={t("login.email")}>
               <input
                 className={cx("inp ltr", error && "err")}
@@ -102,8 +108,6 @@ export default function LoginForm() {
                 name="email"
                 autoComplete="username"
                 placeholder="name@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </Field>
@@ -124,8 +128,6 @@ export default function LoginForm() {
                   type={show ? "text" : "password"}
                   name="password"
                   autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
                   required
                 />
                 <button type="button" className="btn ghost sm ic end" onClick={() => setShow((s) => !s)} aria-label={show ? t("login.hide") : t("login.show")}>
@@ -141,8 +143,8 @@ export default function LoginForm() {
                 </span>
               </div>
             ) : null}
-            <button type="submit" className="btn pri lg block" disabled={loading}>
-              {loading ? t("login.submitting") : t("login.submit")}
+            <button type="submit" className="btn pri lg block" disabled={!hydrated || loading}>
+              {loading ? t("login.submitting") : hydrated ? t("login.submit") : t("site.loading")}
             </button>
           </form>
         </main>
