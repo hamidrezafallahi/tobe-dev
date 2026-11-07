@@ -120,6 +120,7 @@ function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
       items: [
         { href: "/dashboard/placement-requests", label: "shell.nav.placementRequests", icon: "phone", badge: badges.requests },
         { href: "/dashboard/contact-requests", label: "shell.nav.contactRequests", icon: "mail", badge: badges.contacts },
+        { href: "/dashboard/feedback", label: "shell.nav.feedback", icon: "bulb", directorOnly: true },
         { href: "/dashboard/reviews", label: "shell.nav.reviews", icon: "star", badge: badges.reviews },
         { href: "/dashboard/faqs", label: "shell.nav.faqs", icon: "faq" },
         { href: "/dashboard/announcement-bars", label: "shell.nav.announcementBars", icon: "megaphone" },

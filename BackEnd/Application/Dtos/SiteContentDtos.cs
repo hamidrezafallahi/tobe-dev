@@ -13,6 +13,10 @@ public record PagedListDto<T>(
     int PageNumber,
     int PageSize);
 
+// ---------- anonymous feedback ----------
+
+public record SiteFeedbackDto(int Id, string Message, DateOnly SubmittedOn);
+
 // ---------- announcement bar ----------
 
 public record AnnouncementBarDto(

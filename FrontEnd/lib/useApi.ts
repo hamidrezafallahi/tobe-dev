@@ -8,9 +8,9 @@ import { useI18n } from "@lib/i18n/useI18n";
 import { useCUDDataMutation, useGetData } from "@services/apiService";
 
 /** Read endpoint → typed data (unwraps ServiceResult). */
-export function useApi<T>(url: string | null | undefined, opts?: { id?: string | number; skip?: boolean }) {
+export function useApi<T>(url: string | null | undefined, opts?: { id?: string | number; skip?: boolean; fresh?: boolean }) {
   const { locale } = useI18n();
-  const res = useGetData<T>({ url: url ?? "", id: opts?.id ?? url ?? "none", skip: !url || opts?.skip });
+  const res = useGetData<T>({ url: url ?? "", id: opts?.id ?? url ?? "none", skip: !url || opts?.skip, fresh: opts?.fresh });
   const ok = res.data?.isSuccess !== false;
   const failure = useMemo(() => (res.isError || !ok ? failureFromRtk({ data: res.data, error: res.error }) : null), [res.isError, res.error, res.data, ok]);
   return {

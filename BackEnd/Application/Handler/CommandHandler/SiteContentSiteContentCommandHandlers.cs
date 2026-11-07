@@ -8,6 +8,34 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Application.Features.SiteContent;
 
+// ================= Anonymous feedback =================
+
+public class CreateSiteFeedbackCommandHandler(IUnitOfWork db)
+    : IRequestHandler<CreateSiteFeedbackCommand, ServiceResult<IdResultDto>>
+{
+    public async Task<ServiceResult<IdResultDto>> Handle(CreateSiteFeedbackCommand request, CancellationToken cancellationToken)
+    {
+        // The sender always gets the same answer: no row id to keep, and a bot cannot tell the honeypot caught it.
+        var accepted = ServiceResult<IdResultDto>.Ok(new IdResultDto(0));
+        if (!string.IsNullOrWhiteSpace(request.Website))
+            return accepted;
+
+        SiteFeedback entity;
+        try
+        {
+            entity = SiteFeedback.Create(request.Message, DateTime.UtcNow);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<IdResultDto>.Failed(ex.Message);
+        }
+
+        db.SiteFeedback.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+        return accepted;
+    }
+}
+
 // ================= FAQ =================
 
 public class CreateFaqCommandHandler(IUnitOfWork db) : IRequestHandler<CreateFaqCommand, ServiceResult<FaqDto>>

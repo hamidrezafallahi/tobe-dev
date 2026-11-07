@@ -4284,6 +4284,27 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.ToTable("SessionVocabularyItems", (string)null);
                 });
 
+            modelBuilder.Entity("LanguageInstitute.Domain.Entities.SiteFeedback", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateOnly>("SubmittedOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SiteFeedback", (string)null);
+                });
+
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.StudentGrammarLesson", b =>
                 {
                     b.Property<int>("Id")

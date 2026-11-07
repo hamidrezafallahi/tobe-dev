@@ -12,6 +12,9 @@ public record GetFaqsQuery(int? Page, int? PageSize, string? Q, bool? OnlyActive
 
 public record GetFaqByIdQuery(int Id, bool IncludeDrafts) : IRequest<ServiceResult<FaqDto>>;
 
+/// <summary>Anonymous feedback, newest first. A page past the end returns the last page.</summary>
+public record GetSiteFeedbackQuery(int? Page, int? PageSize) : IRequest<ServiceResult<PagedListDto<SiteFeedbackDto>>>;
+
 /// <summary>Contact requests, newest first; optionally only reviewed or only new ones.</summary>
 public record GetContactRequestsQuery(int? Page, int? PageSize, string? Q, bool? IsReviewed)
     : IRequest<ServiceResult<ContactRequestListDto>>;
