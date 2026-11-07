@@ -30,6 +30,14 @@ public record ReorderFaqsCommand(IReadOnlyList<int> Ids, int CurrentUserId) : IR
 
 public record DeleteFaqCommand(int Id, int CurrentUserId) : IRequest<ServiceResult<IdResultDto>>;
 
+// ---------- anonymous feedback ----------
+
+/// <summary>
+/// An anonymous suggestion or criticism. Takes no user id on purpose. <paramref name="Website"/> is a honeypot that
+/// people never fill.
+/// </summary>
+public record CreateSiteFeedbackCommand(string? Message, string? Website) : IRequest<ServiceResult<IdResultDto>>;
+
 // ---------- contact requests ----------
 
 /// <summary>Anonymous visitor leaves a message. <paramref name="Website"/> is a honeypot that people never fill.</summary>

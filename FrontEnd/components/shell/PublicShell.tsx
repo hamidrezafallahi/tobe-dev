@@ -26,6 +26,7 @@ const FOOT_MORE: Array<[MessageKey, string]> = [
   ["pub.nav.library", "/library"],
   ["pub.nav.faq", "/faq"],
   ["pub.nav.verify", "/verify"],
+  ["pub.nav.feedback", "/feedback"],
 ];
 
 export function PublicFooter() {

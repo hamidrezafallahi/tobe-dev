@@ -59,6 +59,17 @@ public class FaqConfiguration : IEntityTypeConfiguration<Faq>
     }
 }
 
+public class SiteFeedbackConfiguration : IEntityTypeConfiguration<SiteFeedback>
+{
+    public void Configure(EntityTypeBuilder<SiteFeedback> builder)
+    {
+        builder.ToTable("SiteFeedback");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Message).HasMaxLength(SiteFeedback.MessageMaxLength).IsRequired();
+        builder.Property(x => x.SubmittedOn).IsRequired();
+    }
+}
+
 public class ContactRequestConfiguration : IEntityTypeConfiguration<ContactRequest>
 {
     public void Configure(EntityTypeBuilder<ContactRequest> builder)

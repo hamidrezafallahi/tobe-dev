@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IFaqRepository, FaqRepository>();
         services.AddScoped<IVocabularyWordRepository, VocabularyWordRepository>();
         services.AddScoped<IContactRequestRepository, ContactRequestRepository>();
+        services.AddScoped<ISiteFeedbackRepository, SiteFeedbackRepository>();
         services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
         services.AddScoped<IClassMaterialRepository, ClassMaterialRepository>();
         services.AddScoped<IClassModuleRepository, ClassModuleRepository>();

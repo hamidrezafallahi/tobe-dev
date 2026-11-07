@@ -85,6 +85,8 @@ export function useGetData<T>(opts: {
   method?: "GET" | "POST" | "DELETE" | "PUT";
   id?: number | string;
   skip?: boolean;
+  /** Always ask the API on mount and on every argument change, and again each minute, instead of reusing the cache. */
+  fresh?: boolean;
 }) {
   const { data, ...rest } = useGetQuery(
     {
@@ -95,6 +97,7 @@ export function useGetData<T>(opts: {
     },
     {
       skip: opts.skip,
+      ...(opts.fresh ? { refetchOnMountOrArgChange: true, pollingInterval: 60_000 } : {}),
       selectFromResult: (result) => ({
         ...result,
         data: result.data as ApiResponse<T> | undefined,

@@ -37,6 +37,7 @@ const MENU: Array<{ href: string; label: MessageKey; icon: Parameters<typeof Ico
   { href: "/faq", label: "pub.nav.faq", icon: "faq" },
   { href: "/contact", label: "pub.nav.contactUs", icon: "mail" },
   { href: "/verify", label: "pub.nav.verify", icon: "shield" },
+  { href: "/feedback", label: "pub.nav.feedback", icon: "bulb" },
 ];
 
 /**

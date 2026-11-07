@@ -73,6 +73,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ThemeSetting> ThemeSettings => Set<ThemeSetting>();
     public DbSet<Faq> Faqs => Set<Faq>();
     public DbSet<ContactRequest> ContactRequests => Set<ContactRequest>();
+    public DbSet<SiteFeedback> SiteFeedback => Set<SiteFeedback>();
     public DbSet<VocabularyWord> VocabularyWords => Set<VocabularyWord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

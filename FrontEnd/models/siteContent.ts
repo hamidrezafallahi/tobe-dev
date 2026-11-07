@@ -35,6 +35,15 @@ export interface ContactRequestList extends PagedList<ContactRequest> {
   unreviewedCount: number;
 }
 
+export interface SiteFeedback {
+  id: number;
+  message: string;
+  /** The day only (YYYY-MM-DD): the time is not kept, so it cannot point to the sender. */
+  submittedOn: string;
+}
+
+export type SiteFeedbackList = PagedList<SiteFeedback>;
+
 export interface AnnouncementBar {
   id: number;
   isActive: boolean;

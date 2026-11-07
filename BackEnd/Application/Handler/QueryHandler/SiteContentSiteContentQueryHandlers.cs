@@ -47,6 +47,30 @@ public class GetFaqByIdQueryHandler(IUnitOfWork db) : IRequestHandler<GetFaqById
     }
 }
 
+public class GetSiteFeedbackQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetSiteFeedbackQuery, ServiceResult<PagedListDto<SiteFeedbackDto>>>
+{
+    public async Task<ServiceResult<PagedListDto<SiteFeedbackDto>>> Handle(GetSiteFeedbackQuery request, CancellationToken cancellationToken)
+    {
+        var (requested, size) = SiteContentMap.Paging(request.Page, request.PageSize);
+        var total = await db.SiteFeedback.CountAsync(cancellationToken);
+
+        // A page past the end (a stale link, or rows removed from the database) shows the last page, not an empty one.
+        var lastPage = Math.Max(1, (int)Math.Ceiling(total / (double)size));
+        var page = Math.Min(requested, lastPage);
+
+        // Id is unique and only grows, so the newest row is always first and the order never ties.
+        var rows = await db.SiteFeedback
+            .OrderByDescending(f => f.Id)
+            .Skip((page - 1) * size)
+            .Take(size)
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<PagedListDto<SiteFeedbackDto>>.Ok(
+            new PagedListDto<SiteFeedbackDto>(rows.Select(SiteContentMap.ToDto).ToList(), total, page, size));
+    }
+}
+
 public class GetContactRequestsQueryHandler(IUnitOfWork db)
     : IRequestHandler<GetContactRequestsQuery, ServiceResult<ContactRequestListDto>>
 {

@@ -18,6 +18,8 @@ internal static class SiteContentMap
 
     public static FaqDto ToDto(Faq f) => new(f.Id, f.IsActive, f.Question, f.Answer, f.DisplayOrder);
 
+    public static SiteFeedbackDto ToDto(SiteFeedback f) => new(f.Id, f.Message, f.SubmittedOn);
+
     public static ContactRequestDto ToDto(ContactRequest c) => new(
         c.Id, c.IsActive, c.FirstName, c.LastName, c.PhoneNumber, c.Email, c.Address,
         c.PreferredContactTime, c.Message, c.IsReviewed, c.AdminNote, Utc(c.CreatedAt), Utc(c.UpdatedAt));

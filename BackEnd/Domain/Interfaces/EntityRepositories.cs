@@ -71,3 +71,4 @@ public interface IThemeSettingRepository : IRepository<ThemeSetting> { }
 public interface IFaqRepository : IRepository<Faq> { }
 public interface IVocabularyWordRepository : IRepository<VocabularyWord> { }
 public interface IContactRequestRepository : IRepository<ContactRequest> { }
+public interface ISiteFeedbackRepository : IRepository<SiteFeedback> { }

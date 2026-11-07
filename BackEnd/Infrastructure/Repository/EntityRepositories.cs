@@ -73,3 +73,4 @@ public sealed class ThemeSettingRepository(AppDbContext context) : Repository<Th
 public sealed class FaqRepository(AppDbContext context) : Repository<Faq>(context), IFaqRepository { }
 public sealed class VocabularyWordRepository(AppDbContext context) : Repository<VocabularyWord>(context), IVocabularyWordRepository { }
 public sealed class ContactRequestRepository(AppDbContext context) : Repository<ContactRequest>(context), IContactRequestRepository { }
+public sealed class SiteFeedbackRepository(AppDbContext context) : Repository<SiteFeedback>(context), ISiteFeedbackRepository { }
