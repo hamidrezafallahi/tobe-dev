@@ -45,6 +45,8 @@ public class InAppNotification : BaseEntity
     public const string TemplateCertificateIssued = "certificate.issued";
     public const string TemplateDailyDigest = "staff.dailyDigest";
     public const string TemplateBackupFailed = "backup.failed";
+    public const string TemplateFeedbackSubmitted = "feedback.submitted";
+    public const string TemplateStudentRegistered = "student.registered";
     public const string EntityClassAnnouncement = "ClassAnnouncement";
     public const string EntityNotificationBroadcast = "NotificationBroadcast";
     public const string EntityPlacementAttempt = "PlacementAttempt";
@@ -65,6 +67,7 @@ public class InAppNotification : BaseEntity
     public const string EntityWaitlistEntry = "WaitlistEntry";
     public const string EntityClassAssignment = "ClassAssignment";
     public const string EntityInvoice = "Invoice";
+    public const string EntityUser = "User";
 
     private InAppNotification() { }
 

@@ -4,89 +4,86 @@ import { useEffect, useState } from "react";
 
 import { Icon } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
+import { usePushDevice } from "@hooks/usePushDevice";
 import { useI18n } from "@lib/i18n/useI18n";
-import { INSTALLABLE_EVENT, canInstall, enablePush, getPushState, isStandalone, promptInstall, type PushState } from "@lib/push";
+import { INSTALLABLE_EVENT, canInstall, isStandalone, promptInstall, type PushState } from "@lib/push";
 
-const SNOOZE_KEY = "tobe.appPrompt.snoozedUntil";
-const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
+type Card = "push" | "ios" | "install";
 
-function isSnoozed() {
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Notifications are worth asking about again soon; the install invitation can rest. */
+const SNOOZE: Record<Card, { key: string; ms: number }> = {
+  push: { key: "tobe.appPrompt.push.snoozedUntil", ms: DAY_MS },
+  ios: { key: "tobe.appPrompt.snoozedUntil", ms: 14 * DAY_MS },
+  install: { key: "tobe.appPrompt.snoozedUntil", ms: 14 * DAY_MS },
+};
+
+function isSnoozed(card: Card) {
   try {
-    return Number(localStorage.getItem(SNOOZE_KEY) ?? 0) > Date.now();
+    return Number(localStorage.getItem(SNOOZE[card].key) ?? 0) > Date.now();
   } catch {
     return false;
   }
 }
 
-function snooze() {
+function snooze(card: Card) {
   try {
-    localStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS));
+    localStorage.setItem(SNOOZE[card].key, String(Date.now() + SNOOZE[card].ms));
   } catch {
     // Private mode: the card comes back on the next visit.
   }
 }
 
-type Card = "push" | "ios" | "install";
-
 function cardFor(push: PushState | null, installable: boolean): Card | null {
-  if (push === "ask") return "push";
-  if (push === "needs-install") return "ios";
-  if (installable) return "install";
-  return null;
+  const offered: Card[] = [];
+  if (push === "ask") offered.push("push");
+  if (push === "needs-install") offered.push("ios");
+  if (installable) offered.push("install");
+  return offered.find((card) => !isSnoozed(card)) ?? null;
 }
 
 /**
- * The first screen after signing in invites the user to turn notifications on, and to install the app. The browser's
- * permission question opens from the button here: browsers block or hide one that appears without a click.
+ * The first screen after signing in invites the user to turn notifications on, and to install the app. Chrome and Edge
+ * also open their own question by themselves (PwaProvider); Safari and Firefox open it only from a click on this button.
  */
 export default function AppPrompt() {
   const { t } = useI18n();
   const toast = useToast();
-  const [push, setPush] = useState<PushState | null>(null);
+  const { state: push, busy: pushBusy, turnOn } = usePushDevice();
   const [installable, setInstallable] = useState(false);
-  const [dismissed, setDismissed] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [installing, setInstalling] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    setDismissed(isSnoozed());
-    void getPushState().then((state) => {
-      if (!cancelled) setPush(state);
-    });
     const onInstallable = () => setInstallable(canInstall() && !isStandalone());
     onInstallable();
     window.addEventListener(INSTALLABLE_EVENT, onInstallable);
-    return () => {
-      cancelled = true;
-      window.removeEventListener(INSTALLABLE_EVENT, onInstallable);
-    };
+    return () => window.removeEventListener(INSTALLABLE_EVENT, onInstallable);
   }, []);
 
-  const card = dismissed ? null : cardFor(push, installable);
+  const card = hidden ? null : cardFor(push, installable);
   if (!card) return null;
 
+  const busy = pushBusy || installing;
+
   const later = () => {
-    snooze();
-    setDismissed(true);
+    snooze(card);
+    setHidden(true);
   };
 
   async function accept() {
-    setBusy(true);
+    if (card === "push") {
+      await turnOn();
+      return;
+    }
+    setInstalling(true);
     try {
-      if (card === "push") {
-        const enabled = await enablePush();
-        const state = await getPushState();
-        setPush(state);
-        // Refusing the browser's question is an answer, not a failure; the card goes away by itself then.
-        if (!enabled && state !== "denied") toast(t("pwa.device.failed"), true);
-      } else {
-        await promptInstall();
-        setInstallable(canInstall());
-      }
+      await promptInstall();
+      setInstallable(canInstall());
     } catch {
       toast(t("pwa.device.failed"), true);
     } finally {
-      setBusy(false);
+      setInstalling(false);
     }
   }
 

@@ -11,13 +11,13 @@ import { hasStaffAccess } from "@lib/utils";
 import type { BroadcastAudience, NotificationBroadcastItem } from "@models/index";
 import { useAppSelector } from "@store/index";
 
-const AUDIENCES: BroadcastAudience[] = ["AllStudents", "Class", "Course", "Program", "AllUsers"];
+const AUDIENCES: BroadcastAudience[] = ["AllStudents", "AllTeachers", "AllStaff", "Class", "Course", "Program", "AllUsers"];
 const TITLE_MAX = 120;
 const BODY_MAX = 500;
 
 type Option = { id: number; label: string };
 
-/** Director and staff: a notification to everyone, or to the students of one class, course or program. */
+/** Director and staff: a notification to everyone, to one role, or to the students of one class, course or program. */
 export default function BroadcastsPage() {
   const { t, num, ago } = useI18n();
   const role = useAppSelector((s) => s.auth.role);

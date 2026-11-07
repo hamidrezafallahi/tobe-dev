@@ -1,10 +1,11 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect } from "react";
 
 import { useToast } from "@components/ui/overlay";
 import { useNotificationHub, type LiveNotification } from "@hooks/useNotificationHub";
-import { isDeliveringToThisDevice, syncPush } from "@lib/push";
+import { askOnArrival, isDeliveringToThisDevice, syncPush } from "@lib/push";
 import { apiService } from "@services/apiService";
 import { useAppDispatch, useAppSelector } from "@store/index";
 import { useAuthReady } from "@store/provider";
@@ -16,6 +17,9 @@ export default function PwaProvider() {
   const ready = useAuthReady();
   const { isAuthenticated, role } = useAppSelector((s) => s.auth);
   const signedIn = ready && isAuthenticated && role !== "Guest";
+  const pathname = usePathname();
+  // Only the dashboard: not over someone reading the public site, and never in the middle of a live class.
+  const inDashboard = pathname?.startsWith("/dashboard") ?? false;
 
   const refreshNotifications = useCallback(() => {
     dispatch(
@@ -41,6 +45,10 @@ export default function PwaProvider() {
   useEffect(() => {
     if (signedIn) void syncPush();
   }, [signedIn]);
+
+  useEffect(() => {
+    if (signedIn && inDashboard) void askOnArrival();
+  }, [signedIn, inDashboard]);
 
   const onNotification = useCallback(
     (notification: LiveNotification) => {

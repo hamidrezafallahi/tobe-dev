@@ -97,6 +97,49 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
         Assert.False(await HasNotificationAsync("director@institute.local", everyone, "ChangeMe!123"));
     }
 
+    [Theory]
+    [InlineData("AllStaff", "staff@institute.local", "teacher@institute.local")]
+    [InlineData("AllTeachers", "teacher@institute.local", "staff@institute.local")]
+    public async Task Broadcast_to_one_role_reaches_only_that_role(string audience, string member, string other)
+    {
+        var f = await ArrangeAsync();
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var marker = Marker();
+
+        var count = await GetDataAsync(director, $"/api/NotificationBroadcasts/audience-count?audience={audience}");
+        Assert.True(count.GetProperty("recipientCount").GetInt32() >= 1);
+
+        var res = await PostAsync(director, "/api/NotificationBroadcasts", new { audience, title = "عنوان", body = marker });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var sent = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        Assert.Equal(audience, sent.GetProperty("audience").GetString());
+        Assert.Equal(count.GetProperty("recipientCount").GetInt32(), sent.GetProperty("recipientCount").GetInt32());
+
+        Assert.True(await HasNotificationAsync(member, marker, "ChangeMe!123"));
+        Assert.False(await HasNotificationAsync(other, marker, "ChangeMe!123"));
+        Assert.False(await HasNotificationAsync("director@institute.local", marker, "ChangeMe!123"));
+        Assert.False(await HasNotificationAsync(f.StudentA.Email, marker));
+    }
+
+    [Fact]
+    public async Task A_staff_member_writing_to_all_staff_does_not_notify_themself()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var colleague = $"col{Guid.NewGuid():N}"[..12] + "@institute.local";
+        (await PostAsync(director, "/api/Users", new { email = colleague, fullName = "Colleague", password = Password, role = "Staff" })).EnsureSuccessStatusCode();
+        var staff = await LoginAsync("staff@institute.local", "ChangeMe!123");
+        var marker = Marker();
+
+        var seenByDirector = (await GetDataAsync(director, "/api/NotificationBroadcasts/audience-count?audience=AllStaff")).GetProperty("recipientCount").GetInt32();
+        var seenBySender = (await GetDataAsync(staff, "/api/NotificationBroadcasts/audience-count?audience=AllStaff")).GetProperty("recipientCount").GetInt32();
+        Assert.Equal(seenByDirector - 1, seenBySender);
+
+        (await PostAsync(staff, "/api/NotificationBroadcasts", new { audience = "AllStaff", body = marker })).EnsureSuccessStatusCode();
+
+        Assert.True(await HasNotificationAsync(colleague, marker));
+        Assert.False(await HasNotificationAsync("staff@institute.local", marker, "ChangeMe!123"));
+    }
+
     [Fact]
     public async Task Broadcast_shows_in_the_recipient_news_and_in_staff_history()
     {

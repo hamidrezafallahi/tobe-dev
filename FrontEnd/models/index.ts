@@ -763,7 +763,7 @@ export interface NotificationPreferenceItem {
   pushEnabled: boolean;
 }
 
-export type BroadcastAudience = "AllUsers" | "AllStudents" | "Class" | "Course" | "Program";
+export type BroadcastAudience = "AllUsers" | "AllStudents" | "AllTeachers" | "AllStaff" | "Class" | "Course" | "Program";
 
 export interface NotificationBroadcastItem {
   id: number;

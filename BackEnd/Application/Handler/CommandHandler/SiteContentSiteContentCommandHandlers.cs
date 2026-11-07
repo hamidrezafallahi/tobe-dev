@@ -10,7 +10,9 @@ namespace LanguageInstitute.Application.Features.SiteContent;
 
 // ================= Anonymous feedback =================
 
-public class CreateSiteFeedbackCommandHandler(IUnitOfWork db)
+public class CreateSiteFeedbackCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<CreateSiteFeedbackCommand, ServiceResult<IdResultDto>>
 {
     public async Task<ServiceResult<IdResultDto>> Handle(CreateSiteFeedbackCommand request, CancellationToken cancellationToken)
@@ -32,6 +34,7 @@ public class CreateSiteFeedbackCommandHandler(IUnitOfWork db)
 
         db.SiteFeedback.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.FeedbackSubmittedAsync();
         return accepted;
     }
 }

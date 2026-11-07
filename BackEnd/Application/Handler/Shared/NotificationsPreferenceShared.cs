@@ -23,6 +23,8 @@ public static class NotificationCategories
         ["placement"] = NotificationCategory.Admin,
         ["contact"] = NotificationCategory.Admin,
         ["review"] = NotificationCategory.Admin,
+        ["feedback"] = NotificationCategory.Admin,
+        ["student"] = NotificationCategory.Admin,
         ["staff"] = NotificationCategory.Admin,
         ["backup"] = NotificationCategory.Admin
     };

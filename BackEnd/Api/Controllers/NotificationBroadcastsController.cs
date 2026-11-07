@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
-/// <summary>Director and staff send a notification to everyone or to the students of a class, course or program.</summary>
+/// <summary>Director and staff send a notification to everyone, to one role, or to the students of a class, course or program.</summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff}")]

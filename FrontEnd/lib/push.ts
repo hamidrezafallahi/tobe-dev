@@ -4,8 +4,10 @@ import { browserApiBaseUrl } from "@lib/api";
 
 /** What this device can do about native notifications right now. */
 export type PushState =
-  /** The browser has no Web Push, or the server has no VAPID keys yet. */
+  /** This browser has no Web Push. */
   | "unsupported"
+  /** The browser could, but the server has no VAPID keys yet or can't be reached. */
+  | "unavailable"
   /** iPhone/iPad: Web Push exists only in the app added to the home screen. */
   | "needs-install"
   | "denied"
@@ -19,16 +21,41 @@ type PushConfig = { enabled: boolean; publicKey?: string | null };
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
 const OFF_KEY = "tobe.push.off";
+const ASKED_KEY = "tobe.push.asked";
 const CONFIG_URL = `${browserApiBaseUrl}/PushSubscriptions/config`;
 const SAVE_URL = `${browserApiBaseUrl}/PushSubscriptions`;
 const REMOVE_URL = `${browserApiBaseUrl}/PushSubscriptions/remove`;
 const LOGOUT_WAIT_MS = 1500;
 
 export const INSTALLABLE_EVENT = "tobe:installable";
+/** This device's answer changed, wherever the change came from: every card and switch on the page reads it again. */
+export const PUSH_CHANGED_EVENT = "tobe:push-changed";
 
 /** True once this device's subscription is saved on the server, so the service worker shows new notifications. */
 let deliveringHere = false;
 let installEvent: InstallPromptEvent | null = null;
+let askingOnArrival = false;
+
+function announcePushChange() {
+  window.dispatchEvent(new Event(PUSH_CHANGED_EVENT));
+}
+
+function askedThisVisit() {
+  try {
+    return sessionStorage.getItem(ASKED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function storeAsked(asked: boolean) {
+  try {
+    if (asked) sessionStorage.setItem(ASKED_KEY, "1");
+    else sessionStorage.removeItem(ASKED_KEY);
+  } catch {
+    // Private mode: the worst case is one more question from the browser.
+  }
+}
 
 export function isDeliveringToThisDevice() {
   return deliveringHere;
@@ -116,31 +143,60 @@ async function subscribeHere(publicKey: string) {
 export async function getPushState(): Promise<PushState> {
   if (!browserHasPush()) return isIos() && !isStandalone() ? "needs-install" : "unsupported";
   const config = await fetchConfig();
-  if (!config?.enabled || !config.publicKey) return "unsupported";
+  if (!config?.enabled || !config.publicKey) return "unavailable";
   if (Notification.permission === "denied") return "denied";
   if (Notification.permission === "default") return "ask";
   if (storedOff()) return "off";
-  return "on";
+  // Permission alone delivers nothing: subscribing can still fail, and then the device must offer a retry, not claim to be on.
+  const registration = await navigator.serviceWorker.getRegistration();
+  return (await registration?.pushManager.getSubscription()) ? "on" : "off";
 }
 
-/** Runs from a button press: Safari and Firefox refuse a permission question nobody clicked for. */
+/** Safari and Firefox refuse a permission question nobody clicked for, so every button leads here. */
 export async function enablePush(): Promise<boolean> {
   if (!browserHasPush()) return false;
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") return false;
-  const config = await fetchConfig();
-  if (!config?.enabled || !config.publicKey) return false;
-  storeOff(false);
-  return subscribeHere(config.publicKey);
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return false;
+    const config = await fetchConfig();
+    if (!config?.enabled || !config.publicKey) return false;
+    storeOff(false);
+    return await subscribeHere(config.publicKey);
+  } finally {
+    announcePushChange();
+  }
+}
+
+/**
+ * The moment a signed-in user reaches the dashboard: Chrome and Edge open their question without a click. Safari and
+ * Firefox ignore this, so the card and the button under the bell remain the way in there. Once a visit, so a dismissed
+ * question doesn't come back on every page.
+ */
+export async function askOnArrival() {
+  if (askingOnArrival || !browserHasPush() || Notification.permission !== "default" || askedThisVisit()) return;
+  askingOnArrival = true;
+  try {
+    if ((await getPushState()) !== "ask") return;
+    storeAsked(true);
+    await enablePush();
+  } catch {
+    // The card and the button still offer it, and they report a failure to someone who pressed them.
+  } finally {
+    askingOnArrival = false;
+  }
 }
 
 export async function disablePush() {
   storeOff(true);
   deliveringHere = false;
-  await releaseDevice();
-  const registration = await navigator.serviceWorker.ready;
-  const subscription = await registration.pushManager.getSubscription();
-  await subscription?.unsubscribe();
+  try {
+    await releaseDevice();
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    await subscription?.unsubscribe();
+  } finally {
+    announcePushChange();
+  }
 }
 
 /** On every sign-in and visit: a device that already agreed stays subscribed, for whoever is signed in now. */
@@ -149,11 +205,14 @@ export async function syncPush() {
   const config = await fetchConfig();
   if (!config?.enabled || !config.publicKey) return;
   await subscribeHere(config.publicKey).catch(() => undefined);
+  announcePushChange();
 }
 
 /** Before signing out: this device must stop receiving the leaving user's notifications. */
 export async function releaseDevice() {
   deliveringHere = false;
+  // Whoever signs in next is asked again.
+  storeAsked(false);
   if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller) return;
   const release = (async () => {
     const registration = await navigator.serviceWorker.ready;

@@ -803,13 +803,15 @@ export const fa = {
   },
   broadcast: {
     title: "ارسال اعلان",
-    sub: "پیام برای همه یا زبان‌آموزان یک کلاس، دوره یا برنامه. در بخش اعلان‌ها و روی دستگاه گیرنده‌ها نمایش داده می‌شود.",
+    sub: "پیام برای همه، همهٔ اساتید، همهٔ کارمندان یا زبان‌آموزان یک کلاس، دوره یا برنامه. در بخش اعلان‌ها و روی دستگاه گیرنده‌ها نمایش داده می‌شود.",
     staffOnlyT: "این بخش مخصوص مدیریت و کارمندان است",
     staffOnlyS: "برای ارسال اعلان با حساب مدیر یا کارمند وارد شوید.",
     audience: "گیرندگان",
     aud: {
       AllUsers: "همهٔ کاربران (زبان‌آموز، استاد و کارمند)",
       AllStudents: "همهٔ زبان‌آموزان",
+      AllTeachers: "همهٔ اساتید",
+      AllStaff: "همهٔ کارمندان",
       Class: "زبان‌آموزان یک کلاس",
       Course: "زبان‌آموزان یک دوره",
       Program: "زبان‌آموزان یک برنامه",
@@ -817,6 +819,8 @@ export const fa = {
     target: {
       AllUsers: "گروه",
       AllStudents: "گروه",
+      AllTeachers: "گروه",
+      AllStaff: "گروه",
       Class: "کلاس",
       Course: "دوره",
       Program: "برنامه",
@@ -1642,13 +1646,15 @@ export const en: Shape<typeof fa> = {
   },
   broadcast: {
     title: "Send a notification",
-    sub: "A message to everyone, or to the students of one class, course or program. It appears in the notifications menu and on recipients' devices.",
+    sub: "A message to everyone, all teachers, all staff, or the students of one class, course or program. It appears in the notifications menu and on recipients' devices.",
     staffOnlyT: "This section is for management and staff",
     staffOnlyS: "Sign in with a director or staff account to send notifications.",
     audience: "Recipients",
     aud: {
       AllUsers: "All users (students, teachers and staff)",
       AllStudents: "All students",
+      AllTeachers: "All teachers",
+      AllStaff: "All staff",
       Class: "Students of a class",
       Course: "Students of a course",
       Program: "Students of a program",
@@ -1656,6 +1662,8 @@ export const en: Shape<typeof fa> = {
     target: {
       AllUsers: "Group",
       AllStudents: "Group",
+      AllTeachers: "Group",
+      AllStaff: "Group",
       Class: "Class",
       Course: "Course",
       Program: "Program",

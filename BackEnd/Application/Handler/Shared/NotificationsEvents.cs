@@ -65,6 +65,34 @@ public sealed partial class UserNotifier
             reviewId,
             "/dashboard/reviews")));
 
+    /// <summary>Someone made their own account on the site; an account staff created needs no news.</summary>
+    public Task StudentRegisteredAsync(User student) => Guard(async () =>
+        await SendCoreAsync(await ReceptionAsync(), new NotificationDraft(
+            T.TemplateStudentRegistered,
+            "زبان‌آموز تازه ثبت‌نام کرد",
+            NotificationText.Join(student.FullName, student.Phone ?? student.Email),
+            T.EntityUser,
+            student.Id,
+            "/dashboard/users")));
+
+    /// <summary>
+    /// Tells the director the box has news, without the text or the row: the box keeps only the day of each message,
+    /// and a saved notification must not tie one to the minute it was sent. So there is one row a day, and later
+    /// messages only bring it back as unread.
+    /// </summary>
+    public Task FeedbackSubmittedAsync() => Guard(async () =>
+    {
+        var day = DayKey(DateTime.UtcNow);
+        await SendCoreAsync(await UsersInRoleAsync(RoleNames.Director), new NotificationDraft(
+            T.TemplateFeedbackSubmitted,
+            "پیشنهاد یا انتقاد تازه",
+            "پیام تازه‌ای در صندوق پیشنهادها و انتقادها ثبت شد.",
+            T.EntityDay,
+            day,
+            "/dashboard/feedback",
+            Repeat: true));
+    });
+
     public Task WaitlistAcceptedAsync(ClassEnrollment enrollment, CourseClass courseClass, string studentName) => Guard(async () =>
     {
         var recipients = await ReceptionAsync();

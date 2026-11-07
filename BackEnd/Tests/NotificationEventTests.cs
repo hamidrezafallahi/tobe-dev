@@ -58,6 +58,78 @@ public class NotificationEventTests : IClassFixture<WebPushApiFactory>
     }
 
     [Fact]
+    public async Task Feedback_tells_only_the_director_and_leaves_no_trace_of_the_message()
+    {
+        var text = "متن ناشناس آزمون " + Guid.NewGuid();
+        DrainQueue();
+
+        (await _client.PostAsJsonAsync("/api/SiteFeedback", new { message = text })).EnsureSuccessStatusCode();
+
+        var directorId = await UserIdAsync("director@institute.local");
+        var day = UserNotifier.DayKey(DateTime.UtcNow);
+        var row = await SingleRowAsync(directorId, InAppNotification.TemplateFeedbackSubmitted, day);
+        Assert.Equal(InAppNotification.EntityDay, row.RelatedEntityType);
+        Assert.DoesNotContain(text, row.Body);
+        Assert.DoesNotContain(text, row.PayloadJson);
+        Assert.Equal(0, await RowCountAsync(await UserIdAsync("staff@institute.local"), InAppNotification.TemplateFeedbackSubmitted, day));
+        Assert.Equal(0, await RowCountAsync(await UserIdAsync("teacher@institute.local"), InAppNotification.TemplateFeedbackSubmitted, day));
+
+        var message = Assert.Single(DrainQueue(), m => m.Tag.StartsWith("feedback.submitted"));
+        Assert.Equal("/dashboard/feedback", message.Url);
+        Assert.Contains(directorId, message.UserIds);
+        Assert.DoesNotContain(text, message.Body);
+    }
+
+    [Fact]
+    public async Task A_second_feedback_the_same_day_brings_the_one_row_back_as_unread()
+    {
+        var director = await LoginAsync("director@institute.local", Admin);
+        (await _client.PostAsJsonAsync("/api/SiteFeedback", new { message = "پیام نخست آزمون" })).EnsureSuccessStatusCode();
+        (await PostAsync(director, "/api/Notifications/read-all", new { })).EnsureSuccessStatusCode();
+        DrainQueue();
+
+        (await _client.PostAsJsonAsync("/api/SiteFeedback", new { message = "پیام دوم آزمون" })).EnsureSuccessStatusCode();
+
+        var row = await SingleRowAsync(await UserIdAsync("director@institute.local"), InAppNotification.TemplateFeedbackSubmitted, UserNotifier.DayKey(DateTime.UtcNow));
+        Assert.False(row.IsRead);
+        Assert.Single(DrainQueue(), m => m.Tag.StartsWith("feedback.submitted"));
+    }
+
+    [Fact]
+    public async Task Feedback_caught_by_the_honeypot_tells_nobody()
+    {
+        DrainQueue();
+        (await _client.PostAsJsonAsync("/api/SiteFeedback", new { message = "تبلیغ ربات", website = "http://spam.example" })).EnsureSuccessStatusCode();
+        Assert.DoesNotContain(DrainQueue(), m => m.Tag.StartsWith("feedback.submitted"));
+    }
+
+    [Fact]
+    public async Task A_student_signing_up_on_the_site_reaches_reception()
+    {
+        var email = $"reg{Guid.NewGuid():N}"[..12] + "@institute.local";
+        var name = $"Newcomer {Guid.NewGuid():N}"[..16];
+        DrainQueue();
+
+        var res = await _client.PostAsJsonAsync("/api/Identity/register", new { email, password = StudentPassword, fullName = name });
+        res.EnsureSuccessStatusCode();
+
+        var staffId = await UserIdAsync("staff@institute.local");
+        var row = await SingleRowAsync(staffId, InAppNotification.TemplateStudentRegistered, await UserIdAsync(email));
+        Assert.Contains(name, row.Body);
+        var message = Assert.Single(DrainQueue(), m => m.Tag.StartsWith("student.registered"));
+        Assert.Equal("/dashboard/users", message.Url);
+        Assert.Contains(staffId, message.UserIds);
+    }
+
+    [Fact]
+    public async Task An_account_staff_created_is_no_news_to_reception()
+    {
+        var director = await LoginAsync("director@institute.local", Admin);
+        var student = await CreateStudentAsync(director);
+        Assert.Equal(0, await RowCountAsync(await UserIdAsync("staff@institute.local"), InAppNotification.TemplateStudentRegistered, student.Id));
+    }
+
+    [Fact]
     public async Task Payment_tells_the_director_who_paid_what_for_which_class_and_course()
     {
         var f = await ArrangeClassAsync();

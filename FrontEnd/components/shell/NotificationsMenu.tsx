@@ -48,6 +48,8 @@ const ICON_BY_GROUP: Record<string, IconName> = {
   certificate: "file",
   staff: "note",
   backup: "db",
+  feedback: "bulb",
+  student: "users",
 };
 
 function iconFor(item: InAppNotificationItem): IconName {

@@ -45,6 +45,12 @@ internal static class BroadcastAudienceResolver
                     .Select(u => u.Id)
                     .ToListAsync(cancellationToken), null);
 
+            case BroadcastAudience.AllStaff:
+                return new BroadcastRecipients(true, await UsersInRoleAsync(db, RoleNames.Staff, senderUserId, cancellationToken), null);
+
+            case BroadcastAudience.AllTeachers:
+                return new BroadcastRecipients(true, await UsersInRoleAsync(db, RoleNames.Teacher, senderUserId, cancellationToken), null);
+
             case BroadcastAudience.Class:
             {
                 var name = await db.CourseClasses.Where(c => c.Id == targetId)
@@ -79,6 +85,13 @@ internal static class BroadcastAudienceResolver
             }
         }
     }
+
+    private static Task<List<int>> UsersInRoleAsync(
+        IUnitOfWork db,
+        string role,
+        int senderUserId,
+        CancellationToken cancellationToken) =>
+        db.Users.Where(u => u.Role.Name == role && u.Id != senderUserId).Select(u => u.Id).ToListAsync(cancellationToken);
 
     private static Task<List<int>> StudentsAsync(
         IQueryable<LanguageInstitute.Domain.Entities.ClassEnrollment> enrollments,

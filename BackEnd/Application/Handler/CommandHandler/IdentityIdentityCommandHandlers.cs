@@ -22,7 +22,8 @@ public class RegisterStudentCommandValidator : AbstractValidator<RegisterStudent
 public class RegisterStudentCommandHandler(
     IUnitOfWork db,
     IPasswordHasherService passwordHasher,
-    IJwtService jwtService) : IRequestHandler<RegisterStudentCommand, ServiceResult<AuthTokensDto>>
+    IJwtService jwtService,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier) : IRequestHandler<RegisterStudentCommand, ServiceResult<AuthTokensDto>>
 {
     public async Task<ServiceResult<AuthTokensDto>> Handle(RegisterStudentCommand request, CancellationToken cancellationToken)
     {
@@ -38,6 +39,7 @@ public class RegisterStudentCommandHandler(
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password));
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.StudentRegisteredAsync(user);
 
         return ServiceResult<AuthTokensDto>.Ok(await TokenHelper.IssueTokensAsync(db, jwtService, user, studentRole.Name, cancellationToken));
     }
