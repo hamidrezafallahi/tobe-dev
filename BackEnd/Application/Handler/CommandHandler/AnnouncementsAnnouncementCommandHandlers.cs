@@ -18,6 +18,7 @@ public class CreateClassAnnouncementCommandValidator : AbstractValidator<CreateC
         RuleFor(x => x.ClassId).GreaterThan(0);
         RuleFor(x => x.CurrentUserId).GreaterThan(0);
         RuleFor(x => x.Body).NotEmpty().MaximumLength(ClassAnnouncement.BodyMaxLength);
+        RuleFor(x => x.Title).MaximumLength(ClassAnnouncement.TitleMaxLength);
     }
 }
 
@@ -43,7 +44,7 @@ public class CreateClassAnnouncementCommandHandler(IUnitOfWork db, INotification
         ClassAnnouncement entity;
         try
         {
-            entity = ClassAnnouncement.Publish(request.ClassId, request.CurrentUserId, request.Body);
+            entity = ClassAnnouncement.Publish(request.ClassId, request.CurrentUserId, request.Body, request.Title);
         }
         catch (DomainException ex)
         {
@@ -62,6 +63,7 @@ public class CreateClassAnnouncementCommandHandler(IUnitOfWork db, INotification
             courseClass.Title,
             entity.AuthorUserId,
             author.FullName,
+            entity.Title,
             entity.Body,
             entity.PublishedAt));
     }

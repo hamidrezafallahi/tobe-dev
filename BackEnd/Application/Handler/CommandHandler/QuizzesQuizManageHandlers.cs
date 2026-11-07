@@ -53,7 +53,9 @@ internal static class QuizManageLoad
             .FirstOrDefaultAsync(q => q.Id == quizId, ct);
 }
 
-public class SetQuizPublishedCommandHandler(IUnitOfWork db)
+public class SetQuizPublishedCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<SetQuizPublishedCommand, ServiceResult<ClassQuizDetailDto>>
 {
     public async Task<ServiceResult<ClassQuizDetailDto>> Handle(SetQuizPublishedCommand request, CancellationToken cancellationToken)
@@ -73,6 +75,8 @@ public class SetQuizPublishedCommandHandler(IUnitOfWork db)
             return ServiceResult<ClassQuizDetailDto>.Failed(ex.Message);
         }
         await db.SaveChangesAsync(cancellationToken);
+        if (quiz.IsPublished)
+            await notifier.QuizPublishedAsync(quiz, quiz.Class.Title);
         return ServiceResult<ClassQuizDetailDto>.Ok(QuizMap.ToDetail(quiz));
     }
 }

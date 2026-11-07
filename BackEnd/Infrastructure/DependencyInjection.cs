@@ -79,9 +79,11 @@ public static class DependencyInjection
         services.AddScoped<IPlacementAttemptRepository, PlacementAttemptRepository>();
         services.AddScoped<IPlacementAttemptAnswerRepository, PlacementAttemptAnswerRepository>();
         services.AddScoped<IClassAnnouncementRepository, ClassAnnouncementRepository>();
+        services.AddScoped<INotificationBroadcastRepository, NotificationBroadcastRepository>();
         services.AddScoped<IInAppNotificationRepository, InAppNotificationRepository>();
         services.AddScoped<IEmailNotificationLogRepository, EmailNotificationLogRepository>();
         services.AddScoped<IWebPushSubscriptionRepository, WebPushSubscriptionRepository>();
+        services.AddScoped<INotificationPreferenceRepository, NotificationPreferenceRepository>();
         services.AddScoped<IWaitlistEntryRepository, WaitlistEntryRepository>();
         services.AddScoped<IGradebookWeightPolicyRepository, GradebookWeightPolicyRepository>();
         services.AddScoped<IFeePlanRepository, FeePlanRepository>();

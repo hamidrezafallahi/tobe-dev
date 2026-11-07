@@ -414,7 +414,9 @@ public class SetModuleItemCompletionCommandHandler(IUnitOfWork db)
 
 // ─── Calendar: make-up and cancel ───────────────────────────────────────────
 
-public class CreateMakeupOccurrenceCommandHandler(IUnitOfWork db)
+public class CreateMakeupOccurrenceCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<CreateMakeupOccurrenceCommand, ServiceResult<ClassSessionOccurrenceDto>>
 {
     public async Task<ServiceResult<ClassSessionOccurrenceDto>> Handle(CreateMakeupOccurrenceCommand request, CancellationToken cancellationToken)
@@ -464,6 +466,7 @@ public class CreateMakeupOccurrenceCommandHandler(IUnitOfWork db)
 
         db.ClassSessionOccurrences.Add(occurrence);
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.MakeupSessionAddedAsync(occurrence, courseClass, user.Id);
         return ServiceResult<ClassSessionOccurrenceDto>.Ok(new ClassSessionOccurrenceDto(
             occurrence.Id, occurrence.ClassId, courseClass.Title, occurrence.StartsAtUtc, occurrence.EndsAtUtc,
             occurrence.SequenceNo, occurrence.SourceScheduleId, occurrence.Status.ToString(), occurrence.LiveSessionId,
@@ -471,7 +474,9 @@ public class CreateMakeupOccurrenceCommandHandler(IUnitOfWork db)
     }
 }
 
-public class CancelOccurrenceCommandHandler(IUnitOfWork db)
+public class CancelOccurrenceCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<CancelOccurrenceCommand, ServiceResult<ClassSessionOccurrenceDto>>
 {
     public async Task<ServiceResult<ClassSessionOccurrenceDto>> Handle(CancelOccurrenceCommand request, CancellationToken cancellationToken)
@@ -498,6 +503,7 @@ public class CancelOccurrenceCommandHandler(IUnitOfWork db)
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.SessionCancelledAsync(occurrence, user.Id);
         return ServiceResult<ClassSessionOccurrenceDto>.Ok(new ClassSessionOccurrenceDto(
             occurrence.Id, occurrence.ClassId, occurrence.Class.Title, occurrence.StartsAtUtc, occurrence.EndsAtUtc,
             occurrence.SequenceNo, occurrence.SourceScheduleId, occurrence.Status.ToString(), occurrence.LiveSessionId,

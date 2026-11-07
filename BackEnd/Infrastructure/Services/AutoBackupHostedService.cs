@@ -1,4 +1,6 @@
 using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Features.Notifications;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -10,6 +12,7 @@ namespace LanguageInstitute.Infrastructure.Services;
 /// </summary>
 public class AutoBackupHostedService(
     IBackupService backupService,
+    IServiceScopeFactory scopes,
     ILogger<AutoBackupHostedService> logger) : BackgroundService
 {
     private static readonly TimeSpan Tick = TimeSpan.FromMinutes(5);
@@ -35,6 +38,8 @@ public class AutoBackupHostedService(
                 catch (Exception ex)
                 {
                     logger.LogError(ex, "Scheduled backup failed");
+                    using var scope = scopes.CreateScope();
+                    await scope.ServiceProvider.GetRequiredService<UserNotifier>().ScheduledBackupFailedAsync(DateTime.UtcNow);
                 }
 
                 await Task.Delay(Tick, stoppingToken);

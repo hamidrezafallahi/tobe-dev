@@ -6,6 +6,7 @@ using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Common;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
+using LanguageInstitute.Application.Features.Notifications;
 using LanguageInstitute.Application.Features.Classes;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +30,8 @@ internal static class WaitlistService
     public static async Task ExpireOffersAsync(
         IUnitOfWork db,
         int classId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        INotificationQueue? queue = null)
     {
         var now = DateTime.UtcNow;
         var expired = await db.WaitlistEntries
@@ -48,13 +50,14 @@ internal static class WaitlistService
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        await TryOfferNextAsync(db, classId, cancellationToken);
+        await TryOfferNextAsync(db, classId, cancellationToken, queue);
     }
 
     public static async Task TryOfferNextAsync(
         IUnitOfWork db,
         int classId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        INotificationQueue? queue = null)
     {
         await ExpireOffersAsync(db, classId, cancellationToken);
 
@@ -94,13 +97,14 @@ internal static class WaitlistService
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        await NotifyWaitlistOfferedAsync(db, next, courseClass, cancellationToken);
+        await NotifyWaitlistOfferedAsync(db, next, courseClass, queue, cancellationToken);
     }
 
     private static async Task NotifyWaitlistOfferedAsync(
         IUnitOfWork db,
         WaitlistEntry entry,
         CourseClass courseClass,
+        INotificationQueue? queue,
         CancellationToken cancellationToken)
     {
         var exists = await db.InAppNotifications.AnyAsync(
@@ -116,20 +120,29 @@ internal static class WaitlistService
         {
             classId = entry.ClassId,
             waitlistEntryId = entry.Id,
-            expiresAt = entry.ExpiresAt
+            expiresAt = entry.ExpiresAt,
+            url = "/dashboard"
         });
-        var body = $"تا {entry.ExpiresAt:yyyy-MM-dd HH:mm} UTC فرصت پذیرش دارید.";
+        var title = $"پیشنهاد ثبت‌نام: {courseClass.Title}";
+        var body = entry.ExpiresAt is DateTime expires
+            ? $"تا {NotificationText.When(expires)} فرصت پذیرش دارید."
+            : "این پیشنهاد مدت محدودی معتبر است.";
         try
         {
             db.InAppNotifications.Add(InAppNotification.CreateInApp(
                 entry.StudentUserId,
                 InAppNotification.TemplateWaitlistOffered,
-                $"پیشنهاد ثبت‌نام: {courseClass.Title}",
+                title,
                 body,
                 InAppNotification.EntityWaitlistEntry,
                 entry.Id,
                 payload));
             await db.SaveChangesAsync(cancellationToken);
+            queue?.Enqueue(new UserNotificationMessage(
+                [entry.StudentUserId], title, body, "/dashboard", $"waitlist-{entry.Id}",
+                Urgent: true,
+                RelatedEntityType: InAppNotification.EntityWaitlistEntry,
+                RelatedEntityId: entry.Id));
         }
         catch (DomainException)
         {

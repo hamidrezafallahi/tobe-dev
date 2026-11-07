@@ -110,7 +110,9 @@ public class UpsertCoursePublicProfileCommandHandler(IUnitOfWork db)
     }
 }
 
-public class SubmitReviewCommandHandler(IUnitOfWork db)
+public class SubmitReviewCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<SubmitReviewCommand, ServiceResult<MyReviewDto>>
 {
     public async Task<ServiceResult<MyReviewDto>> Handle(
@@ -142,6 +144,8 @@ public class SubmitReviewCommandHandler(IUnitOfWork db)
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        if (review.Status == ReviewStatus.Pending)
+            await notifier.ReviewSubmittedAsync(review.Id, author.FullName, request.Rating);
         return ServiceResult<MyReviewDto>.Ok(PublicSiteMap.ToMine(review));
     }
 }
@@ -187,6 +191,7 @@ public class ModerateReviewCommandHandler(IUnitOfWork db, IAuditLogWriter audit)
 
 public class CreatePlacementRequestCommandHandler(
     IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
     ISmsSender sms,
     IOptions<SmsOptions> smsOptions,
     ILogger<CreatePlacementRequestCommandHandler> logger)
@@ -219,6 +224,8 @@ public class CreatePlacementRequestCommandHandler(
         // Save first: the request must never be lost because the SMS provider is down.
         db.PlacementRequests.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
+
+        await notifier.PlacementRequestedAsync(entity);
 
         var numbers = smsOptions.Value.PlacementNotifyNumbers
             .Where(n => !string.IsNullOrWhiteSpace(n))

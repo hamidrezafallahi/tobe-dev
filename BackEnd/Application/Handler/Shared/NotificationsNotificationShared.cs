@@ -15,6 +15,12 @@ namespace LanguageInstitute.Application.Features.Notifications;
 
 internal static class NotificationFanOut
 {
+    /// <summary>Enrollments whose student still belongs to the class and so receives its notifications.</summary>
+    public static IQueryable<ClassEnrollment> ReachableEnrollments(IUnitOfWork db) =>
+        db.ClassEnrollments.Where(e => e.Status == EnrollmentStatus.Active
+            || e.Status == EnrollmentStatus.PendingPayment
+            || e.Status == EnrollmentStatus.Suspended);
+
     public static async Task NotifyClassAnnouncementAsync(
         IUnitOfWork db,
         INotificationQueue queue,
@@ -22,11 +28,8 @@ internal static class NotificationFanOut
         CourseClass courseClass,
         CancellationToken cancellationToken)
     {
-        var studentIds = await db.ClassEnrollments
-            .Where(e => e.ClassId == announcement.ClassId
-                && (e.Status == EnrollmentStatus.Active
-                    || e.Status == EnrollmentStatus.PendingPayment
-                    || e.Status == EnrollmentStatus.Suspended))
+        var studentIds = await ReachableEnrollments(db)
+            .Where(e => e.ClassId == announcement.ClassId)
             .Select(e => e.StudentUserId)
             .Distinct()
             .ToListAsync(cancellationToken);
@@ -45,16 +48,18 @@ internal static class NotificationFanOut
         if (pending.Count == 0)
             return;
 
-        var preview = announcement.Body.Length <= 120
+        // The title is the teacher's own words, so the class name stays with the text for students with several classes.
+        var text = announcement.Body.Length <= 120
             ? announcement.Body
             : $"{announcement.Body[..117]}...";
+        var preview = $"{courseClass.Title} · {text}";
         var payload = JsonSerializer.Serialize(new
         {
             classId = announcement.ClassId,
             announcementId = announcement.Id
         });
 
-        var title = $"اعلان کلاس {courseClass.Title}";
+        var title = announcement.Title;
         var created = new List<int>();
         foreach (var studentUserId in pending)
         {
@@ -78,7 +83,11 @@ internal static class NotificationFanOut
 
         await db.SaveChangesAsync(cancellationToken);
 
-        queue.Enqueue(new UserNotificationMessage(created, title, preview, "/dashboard", $"announcement-{announcement.Id}"));
+        queue.Enqueue(new UserNotificationMessage(
+            created, title, preview, "/dashboard", $"announcement-{announcement.Id}",
+            RelatedEntityType: InAppNotification.EntityClassAnnouncement, RelatedEntityId: announcement.Id,
+            PushMutedUserIds: await NotificationPreferences.PushMutedAsync(
+                db, created, InAppNotification.TemplateClassAnnouncement, cancellationToken)));
     }
 }
 

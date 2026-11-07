@@ -510,8 +510,22 @@ public record ClassAnnouncementDto(
     string ClassTitle,
     int AuthorUserId,
     string AuthorName,
+    string Title,
     string Body,
     DateTime PublishedAt);
+
+public record NotificationBroadcastDto(
+    int Id,
+    string Audience,
+    int? TargetId,
+    string? TargetName,
+    string AuthorName,
+    string Title,
+    string Body,
+    int RecipientCount,
+    DateTime PublishedAt);
+
+public record BroadcastAudienceCountDto(int RecipientCount);
 
 public record InAppNotificationDto(
     int Id,
@@ -530,6 +544,8 @@ public record InAppNotificationSummaryDto(
     int UnreadCount);
 
 public record NotificationUnreadCountDto(int UnreadCount);
+
+public record NotificationPreferenceDto(string Category, bool PushEnabled);
 
 public record PushConfigDto(bool Enabled, string? PublicKey);
 

@@ -18,3 +18,6 @@ public record MarkNotificationReadCommand(int NotificationId, int UserId)
 
 public record MarkAllNotificationsReadCommand(int UserId) : IRequest<ServiceResult<NotificationUnreadCountDto>>;
 
+public record MarkRelatedNotificationsReadCommand(int UserId, string RelatedEntityType, int RelatedEntityId)
+    : IRequest<ServiceResult<NotificationUnreadCountDto>>;
+

@@ -78,6 +78,26 @@ public enum AttendanceSource
     LiveSessionAuto = 1
 }
 
+/// <summary>Who a staff notification goes to. The last three reach the students enrolled there.</summary>
+public enum BroadcastAudience
+{
+    AllUsers = 0,
+    AllStudents = 1,
+    Class = 2,
+    Course = 3,
+    Program = 4
+}
+
+/// <summary>What a user can silence on their devices, one switch per category.</summary>
+public enum NotificationCategory
+{
+    Classes = 0,
+    Homework = 1,
+    Billing = 2,
+    Enrollment = 3,
+    Admin = 4
+}
+
 /// <summary>DOMAIN §4.9 Notification channel (P030 in-app only).</summary>
 public enum NotificationChannel
 {

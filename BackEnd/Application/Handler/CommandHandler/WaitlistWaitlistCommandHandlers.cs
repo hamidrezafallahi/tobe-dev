@@ -93,7 +93,10 @@ public class JoinClassWaitlistCommandHandler(IUnitOfWork db)
     }
 }
 
-public class AcceptWaitlistOfferCommandHandler(IUnitOfWork db)
+public class AcceptWaitlistOfferCommandHandler(
+    IUnitOfWork db,
+    INotificationQueue queue,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<AcceptWaitlistOfferCommand, ServiceResult<ClassEnrollmentDto>>
 {
     public async Task<ServiceResult<ClassEnrollmentDto>> Handle(
@@ -111,7 +114,7 @@ public class AcceptWaitlistOfferCommandHandler(IUnitOfWork db)
         if (entry.StudentUserId != request.UserId)
             return ServiceResult<ClassEnrollmentDto>.Forbidden("This offer belongs to another student.");
 
-        await WaitlistService.ExpireOffersAsync(db, entry.ClassId, cancellationToken);
+        await WaitlistService.ExpireOffersAsync(db, entry.ClassId, cancellationToken, queue);
 
         entry = await db.WaitlistEntries
             .Include(w => w.Class)
@@ -156,12 +159,14 @@ public class AcceptWaitlistOfferCommandHandler(IUnitOfWork db)
         db.ClassEnrollments.Add(enrollment);
         await db.SaveChangesAsync(cancellationToken);
 
+        await notifier.WaitlistAcceptedAsync(enrollment, entry.Class, entry.Student.FullName);
+
         return ServiceResult<ClassEnrollmentDto>.Ok(
             EnrollmentMap.ToDto(enrollment, entry.Student.FullName, entry.Student.Email));
     }
 }
 
-public class CancelWaitlistEntryCommandHandler(IUnitOfWork db)
+public class CancelWaitlistEntryCommandHandler(IUnitOfWork db, INotificationQueue queue)
     : IRequestHandler<CancelWaitlistEntryCommand, ServiceResult<WaitlistEntryDto>>
 {
     public async Task<ServiceResult<WaitlistEntryDto>> Handle(
@@ -191,7 +196,7 @@ public class CancelWaitlistEntryCommandHandler(IUnitOfWork db)
         await db.SaveChangesAsync(cancellationToken);
 
         if (wasOffered)
-            await WaitlistService.TryOfferNextAsync(db, entry.ClassId, cancellationToken);
+            await WaitlistService.TryOfferNextAsync(db, entry.ClassId, cancellationToken, queue);
 
         return ServiceResult<WaitlistEntryDto>.Ok(WaitlistMap.ToDto(entry, entry.Class.Title));
     }

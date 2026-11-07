@@ -12,7 +12,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Application.Features.LiveSessions;
 
-public class OpenLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<OpenLiveSessionCommand, ServiceResult<LiveSessionDto>>
+public class OpenLiveSessionCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier) : IRequestHandler<OpenLiveSessionCommand, ServiceResult<LiveSessionDto>>
 {
     public async Task<ServiceResult<LiveSessionDto>> Handle(OpenLiveSessionCommand request, CancellationToken cancellationToken)
     {
@@ -90,6 +92,8 @@ public class OpenLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Ope
             : LanguageInstitute.Application.Features.Classroom.ClassroomMaps.DefaultAgenda.ToList();
         session.SetAgenda(null, steps, request.TeacherUserId);
         await db.SaveChangesAsync(cancellationToken);
+
+        await notifier.LiveClassStartedAsync(session, courseClass);
 
         return ServiceResult<LiveSessionDto>.Ok(new LiveSessionDto(
             session.Id, session.ClassId, courseClass.Title, session.TeacherUserId, teacher.FullName,

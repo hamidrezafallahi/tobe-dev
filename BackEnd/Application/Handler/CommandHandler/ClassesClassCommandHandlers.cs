@@ -27,7 +27,9 @@ public class CreateClassCommandValidator : AbstractValidator<CreateClassCommand>
     }
 }
 
-public class CreateClassCommandHandler(IUnitOfWork db) : IRequestHandler<CreateClassCommand, ServiceResult<CourseClassDto>>
+public class CreateClassCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier) : IRequestHandler<CreateClassCommand, ServiceResult<CourseClassDto>>
 {
     public async Task<ServiceResult<CourseClassDto>> Handle(CreateClassCommand request, CancellationToken cancellationToken)
     {
@@ -57,6 +59,7 @@ public class CreateClassCommandHandler(IUnitOfWork db) : IRequestHandler<CreateC
         }
         db.CourseClasses.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.ClassAssignedToTeacherAsync(entity.Id, entity.Title, entity.TeacherUserId);
 
         return ServiceResult<CourseClassDto>.Ok(new CourseClassDto(
             entity.Id, entity.Title, entity.Level, entity.Capacity, entity.TeacherUserId,
@@ -76,7 +79,9 @@ public class CreateClassFromCourseCommandValidator : AbstractValidator<CreateCla
     }
 }
 
-public class CreateClassFromCourseCommandHandler(IUnitOfWork db)
+public class CreateClassFromCourseCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<CreateClassFromCourseCommand, ServiceResult<CourseClassDto>>
 {
     public async Task<ServiceResult<CourseClassDto>> Handle(
@@ -124,6 +129,7 @@ public class CreateClassFromCourseCommandHandler(IUnitOfWork db)
 
         db.CourseClasses.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.ClassAssignedToTeacherAsync(entity.Id, entity.Title, entity.TeacherUserId);
 
         return ServiceResult<CourseClassDto>.Ok(new CourseClassDto(
             entity.Id, entity.Title, entity.Level, entity.Capacity, entity.TeacherUserId,
@@ -132,7 +138,9 @@ public class CreateClassFromCourseCommandHandler(IUnitOfWork db)
     }
 }
 
-public class UpdateClassCommandHandler(IUnitOfWork db) : IRequestHandler<UpdateClassCommand, ServiceResult<CourseClassDto>>
+public class UpdateClassCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier) : IRequestHandler<UpdateClassCommand, ServiceResult<CourseClassDto>>
 {
     public async Task<ServiceResult<CourseClassDto>> Handle(UpdateClassCommand request, CancellationToken cancellationToken)
     {
@@ -149,6 +157,7 @@ public class UpdateClassCommandHandler(IUnitOfWork db) : IRequestHandler<UpdateC
         if (term is null)
             return ServiceResult<CourseClassDto>.Failed("Term not found.");
 
+        var previousTeacherId = entity.TeacherUserId;
         try
         {
             var deliveryMode = ClassOptions.ParseDelivery(request.DeliveryMode);
@@ -177,6 +186,9 @@ public class UpdateClassCommandHandler(IUnitOfWork db) : IRequestHandler<UpdateC
         }
         await db.SaveChangesAsync(cancellationToken);
 
+        if (entity.TeacherUserId != previousTeacherId)
+            await notifier.ClassAssignedToTeacherAsync(entity.Id, entity.Title, entity.TeacherUserId);
+
         return ServiceResult<CourseClassDto>.Ok(ClassMap.MapClass(entity, term.Name, term.Code));
     }
 }
@@ -197,6 +209,7 @@ public class DeleteClassCommandHandler(IUnitOfWork db) : IRequestHandler<DeleteC
 
 public class EnrollStudentCommandHandler(
     IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
     IOptions<BillingOptions> billing,
     IAuditLogWriter auditLog)
     : IRequestHandler<EnrollStudentCommand, ServiceResult<ClassEnrollmentDto>>
@@ -267,11 +280,16 @@ public class EnrollStudentCommandHandler(
             },
             cancellationToken);
 
+        await notifier.StudentEnrolledAsync(enrollment, courseClass, student.FullName);
+
         return ServiceResult<ClassEnrollmentDto>.Ok(EnrollmentMap.ToDto(enrollment, student.FullName, student.Email));
     }
 }
 
-public class ChangeEnrollmentStatusCommandHandler(IUnitOfWork db)
+public class ChangeEnrollmentStatusCommandHandler(
+    IUnitOfWork db,
+    INotificationQueue queue,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<ChangeEnrollmentStatusCommand, ServiceResult<ClassEnrollmentDto>>
 {
     public async Task<ServiceResult<ClassEnrollmentDto>> Handle(
@@ -325,15 +343,20 @@ public class ChangeEnrollmentStatusCommandHandler(IUnitOfWork db)
 
         await db.SaveChangesAsync(cancellationToken);
 
+        await notifier.EnrollmentStatusChangedAsync(enrollment, request.Action, request.CurrentUserId);
+
         if (WaitlistService.FreesCapacity(request.Action))
-            await WaitlistService.TryOfferNextAsync(db, enrollment.ClassId, cancellationToken);
+            await WaitlistService.TryOfferNextAsync(db, enrollment.ClassId, cancellationToken, queue);
 
         return ServiceResult<ClassEnrollmentDto>.Ok(
             EnrollmentMap.ToDto(enrollment, enrollment.Student.FullName, enrollment.Student.Email));
     }
 }
 
-public class TransferEnrollmentCommandHandler(IUnitOfWork db)
+public class TransferEnrollmentCommandHandler(
+    IUnitOfWork db,
+    INotificationQueue queue,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<TransferEnrollmentCommand, ServiceResult<EnrollmentTransferResultDto>>
 {
     public async Task<ServiceResult<EnrollmentTransferResultDto>> Handle(
@@ -418,7 +441,8 @@ public class TransferEnrollmentCommandHandler(IUnitOfWork db)
                 "Student is already enrolled in the target class.");
         }
 
-        await WaitlistService.TryOfferNextAsync(db, source.ClassId, cancellationToken);
+        await notifier.EnrollmentTransferredAsync(targetEnrollment, targetClass, source.Student.FullName);
+        await WaitlistService.TryOfferNextAsync(db, source.ClassId, cancellationToken, queue);
 
         return ServiceResult<EnrollmentTransferResultDto>.Ok(new EnrollmentTransferResultDto(
             EnrollmentMap.ToDto(source, source.Student.FullName, source.Student.Email),

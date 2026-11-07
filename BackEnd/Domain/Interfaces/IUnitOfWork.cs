@@ -37,9 +37,11 @@ public interface IUnitOfWork
     IPlacementAttemptRepository PlacementAttempts { get; }
     IPlacementAttemptAnswerRepository PlacementAttemptAnswers { get; }
     IClassAnnouncementRepository ClassAnnouncements { get; }
+    INotificationBroadcastRepository NotificationBroadcasts { get; }
     IInAppNotificationRepository InAppNotifications { get; }
     IEmailNotificationLogRepository EmailNotificationLogs { get; }
     IWebPushSubscriptionRepository WebPushSubscriptions { get; }
+    INotificationPreferenceRepository NotificationPreferences { get; }
     IWaitlistEntryRepository WaitlistEntries { get; }
     IGradebookWeightPolicyRepository GradebookWeightPolicies { get; }
     IFeePlanRepository FeePlans { get; }

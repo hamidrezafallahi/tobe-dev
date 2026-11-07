@@ -40,9 +40,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PlacementAttempt> PlacementAttempts => Set<PlacementAttempt>();
     public DbSet<PlacementAttemptAnswer> PlacementAttemptAnswers => Set<PlacementAttemptAnswer>();
     public DbSet<ClassAnnouncement> ClassAnnouncements => Set<ClassAnnouncement>();
+    public DbSet<NotificationBroadcast> NotificationBroadcasts => Set<NotificationBroadcast>();
     public DbSet<InAppNotification> InAppNotifications => Set<InAppNotification>();
     public DbSet<EmailNotificationLog> EmailNotificationLogs => Set<EmailNotificationLog>();
     public DbSet<WebPushSubscription> WebPushSubscriptions => Set<WebPushSubscription>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
     public DbSet<WaitlistEntry> WaitlistEntries => Set<WaitlistEntry>();
     public DbSet<GradebookWeightPolicy> GradebookWeightPolicies => Set<GradebookWeightPolicy>();
     public DbSet<FeePlan> FeePlans => Set<FeePlan>();
@@ -114,9 +116,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<PlacementAttempt>(modelBuilder);
         ApplySoftDeleteFilter<PlacementAttemptAnswer>(modelBuilder);
         ApplySoftDeleteFilter<ClassAnnouncement>(modelBuilder);
+        ApplySoftDeleteFilter<NotificationBroadcast>(modelBuilder);
         ApplySoftDeleteFilter<InAppNotification>(modelBuilder);
         ApplySoftDeleteFilter<EmailNotificationLog>(modelBuilder);
         ApplySoftDeleteFilter<WebPushSubscription>(modelBuilder);
+        ApplySoftDeleteFilter<NotificationPreference>(modelBuilder);
         ApplySoftDeleteFilter<WaitlistEntry>(modelBuilder);
         ApplySoftDeleteFilter<GradebookWeightPolicy>(modelBuilder);
         ApplySoftDeleteFilter<FeePlan>(modelBuilder);

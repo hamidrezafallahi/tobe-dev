@@ -20,7 +20,9 @@ public class SubmitPlacementAttemptCommandValidator : AbstractValidator<SubmitPl
     }
 }
 
-public class SubmitPlacementAttemptCommandHandler(IUnitOfWork db)
+public class SubmitPlacementAttemptCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<SubmitPlacementAttemptCommand, ServiceResult<PlacementAttemptDto>>
 {
     public async Task<ServiceResult<PlacementAttemptDto>> Handle(
@@ -75,6 +77,8 @@ public class SubmitPlacementAttemptCommandHandler(IUnitOfWork db)
 
         db.PlacementAttempts.Add(attempt);
         await db.SaveChangesAsync(cancellationToken);
+
+        await notifier.PlacementTestFinishedAsync(attempt.Id, request.UserId, attempt.RecommendedLevel);
 
         return ServiceResult<PlacementAttemptDto>.Ok(new PlacementAttemptDto(
             attempt.Id,

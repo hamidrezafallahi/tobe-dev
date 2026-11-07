@@ -10,7 +10,20 @@ import { setUnreadBadge } from "@lib/push";
 import { useAction, useApi } from "@lib/useApi";
 import type { InAppNotificationItem, InAppNotificationSummary } from "@models/index";
 
+/** Where the event asked to send the reader; only ever a page of this site. */
+function urlFromPayload(item: InAppNotificationItem): string | null {
+  if (!item.payloadJson) return null;
+  try {
+    const url = (JSON.parse(item.payloadJson) as { url?: unknown }).url;
+    return typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 function hrefFor(item: InAppNotificationItem): string {
+  const fromEvent = urlFromPayload(item);
+  if (fromEvent) return fromEvent;
   if (item.templateKey === "session.soon") return "/dashboard/calendar";
   if (item.templateKey === "session.startingSoon") return "/dashboard";
   if (item.templateKey === "assignment.dueSoon") return "/dashboard/homework";
@@ -18,13 +31,31 @@ function hrefFor(item: InAppNotificationItem): string {
   return "/dashboard";
 }
 
+const ICON_BY_GROUP: Record<string, IconName> = {
+  session: "video",
+  assignment: "inbox",
+  quiz: "quiz",
+  invoice: "receipt",
+  payment: "card",
+  waitlist: "flag",
+  institute: "megaphone",
+  placement: "target",
+  contact: "phone",
+  review: "star",
+  enrollment: "users",
+  class: "users",
+  attendance: "checkC",
+  certificate: "file",
+  staff: "note",
+  backup: "db",
+};
+
 function iconFor(item: InAppNotificationItem): IconName {
-  if (item.templateKey === "session.soon" || item.templateKey === "session.startingSoon") return "video";
-  if (item.templateKey === "assignment.dueSoon") return "inbox";
-  if (item.templateKey === "invoice.debtReminder") return "receipt";
-  if (item.templateKey === "waitlist.offered") return "flag";
-  return "bell";
+  if (item.templateKey === "class.announcement") return "bell";
+  return ICON_BY_GROUP[item.templateKey.split(".")[0]] ?? "bell";
 }
+
+const URGENT = new Set(["session.soon", "session.live", "session.cancelled", "session.notStarted", "invoice.overdue", "backup.failed"]);
 
 /** Top-bar bell with a dropdown of in-app notifications (existing Notifications API). */
 export default function NotificationsMenu() {
@@ -103,7 +134,7 @@ export default function NotificationsMenu() {
                     setOpen(false);
                   }}
                 >
-                  <span className={cx("ico", item.templateKey === "session.soon" && "bad")}>
+                  <span className={cx("ico", URGENT.has(item.templateKey) && "bad")}>
                     <Icon name={iconFor(item)} size="s" />
                   </span>
                   <span className="col gap-xs grow" style={{ gap: 2 }}>
@@ -116,6 +147,15 @@ export default function NotificationsMenu() {
             )}
           </div>
           <PushToggle />
+          <Link
+            href="/dashboard/notification-settings"
+            className="row lnk sm"
+            style={{ padding: "12px 16px", borderTop: "1px solid var(--line-2)", gap: 8 }}
+            onClick={() => setOpen(false)}
+          >
+            <Icon name="sliders" size="s" />
+            {t("notif.settings")}
+          </Link>
         </div>
       ) : null}
     </div>

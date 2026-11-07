@@ -59,9 +59,11 @@ public sealed class UnitOfWork(IServiceProvider services) : IUnitOfWork
     public IPlacementAttemptRepository PlacementAttempts => services.GetRequiredService<IPlacementAttemptRepository>();
     public IPlacementAttemptAnswerRepository PlacementAttemptAnswers => services.GetRequiredService<IPlacementAttemptAnswerRepository>();
     public IClassAnnouncementRepository ClassAnnouncements => services.GetRequiredService<IClassAnnouncementRepository>();
+    public INotificationBroadcastRepository NotificationBroadcasts => services.GetRequiredService<INotificationBroadcastRepository>();
     public IInAppNotificationRepository InAppNotifications => services.GetRequiredService<IInAppNotificationRepository>();
     public IEmailNotificationLogRepository EmailNotificationLogs => services.GetRequiredService<IEmailNotificationLogRepository>();
     public IWebPushSubscriptionRepository WebPushSubscriptions => services.GetRequiredService<IWebPushSubscriptionRepository>();
+    public INotificationPreferenceRepository NotificationPreferences => services.GetRequiredService<INotificationPreferenceRepository>();
     public IWaitlistEntryRepository WaitlistEntries => services.GetRequiredService<IWaitlistEntryRepository>();
     public IGradebookWeightPolicyRepository GradebookWeightPolicies => services.GetRequiredService<IGradebookWeightPolicyRepository>();
     public IFeePlanRepository FeePlans => services.GetRequiredService<IFeePlanRepository>();

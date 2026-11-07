@@ -14,6 +14,7 @@ namespace LanguageInstitute.Application.Features.Certificates;
 
 public class IssueAttendanceCertificateCommandHandler(
     IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
     IOptions<CertificateOptions> options,
     IAuditLogWriter auditLog)
     : IRequestHandler<IssueAttendanceCertificateCommand, ServiceResult<CertificateDto>>
@@ -61,12 +62,16 @@ public class IssueAttendanceCertificateCommandHandler(
             return ServiceResult<CertificateDto>.Failed(ex.Message);
         }
 
-        return await CertificateIssuePersistence.PersistIssuedAsync(db, auditLog, cert, request.CurrentUserId, cancellationToken);
+        var result = await CertificateIssuePersistence.PersistIssuedAsync(db, auditLog, cert, request.CurrentUserId, cancellationToken);
+        if (cert.Id > 0)
+            await notifier.CertificateIssuedAsync(cert.Id, cert.SerialNumber, enrollment.StudentUserId, enrollment.Class?.Title);
+        return result;
     }
 }
 
 public class IssueCompletionCertificateCommandHandler(
     IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
     IOptions<CertificateOptions> options,
     IAuditLogWriter auditLog)
     : IRequestHandler<IssueCompletionCertificateCommand, ServiceResult<CertificateDto>>
@@ -119,7 +124,10 @@ public class IssueCompletionCertificateCommandHandler(
             return ServiceResult<CertificateDto>.Failed(ex.Message);
         }
 
-        return await CertificateIssuePersistence.PersistIssuedAsync(db, auditLog, cert, request.CurrentUserId, cancellationToken);
+        var result = await CertificateIssuePersistence.PersistIssuedAsync(db, auditLog, cert, request.CurrentUserId, cancellationToken);
+        if (cert.Id > 0)
+            await notifier.CertificateIssuedAsync(cert.Id, cert.SerialNumber, enrollment.StudentUserId, enrollment.Class?.Title);
+        return result;
     }
 }
 

@@ -28,8 +28,9 @@ public class AnnouncementsController(IMediator mediator) : ControllerBase
         return (await mediator.Send(new CreateClassAnnouncementCommand(
             request.ClassId,
             request.Body ?? "",
-            userId.Value), ct)).ToActionResult();
+            userId.Value,
+            request.Title), ct)).ToActionResult();
     }
 }
 
-public record CreateAnnouncementRequest(int ClassId, string? Body);
+public record CreateAnnouncementRequest(int ClassId, string? Body, string? Title = null);

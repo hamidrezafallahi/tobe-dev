@@ -447,12 +447,30 @@ public class ClassAnnouncementConfiguration : IEntityTypeConfiguration<ClassAnno
     {
         BaseEntityConfig.ConfigureBase(builder);
         builder.ToTable("ClassAnnouncements");
+        builder.Property(x => x.Title).HasMaxLength(ClassAnnouncement.TitleMaxLength).IsRequired()
+            .HasDefaultValue(ClassAnnouncement.DefaultTitle);
         builder.Property(x => x.Body).HasMaxLength(ClassAnnouncement.BodyMaxLength).IsRequired();
         builder.HasOne(x => x.Class).WithMany(c => c.Announcements).HasForeignKey(x => x.ClassId)
             .OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorUserId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.ClassId, x.PublishedAt });
+    }
+}
+
+public class NotificationBroadcastConfiguration : IEntityTypeConfiguration<NotificationBroadcast>
+{
+    public void Configure(EntityTypeBuilder<NotificationBroadcast> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("NotificationBroadcasts");
+        builder.Property(x => x.Audience).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(x => x.TargetName).HasMaxLength(NotificationBroadcast.TargetNameMaxLength);
+        builder.Property(x => x.Title).HasMaxLength(NotificationBroadcast.TitleMaxLength).IsRequired();
+        builder.Property(x => x.Body).HasMaxLength(NotificationBroadcast.BodyMaxLength).IsRequired();
+        builder.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.PublishedAt);
     }
 }
 
@@ -487,6 +505,19 @@ public class WebPushSubscriptionConfiguration : IEntityTypeConfiguration<WebPush
             .OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(x => x.Endpoint).IsUnique();
         builder.HasIndex(x => x.UserId);
+    }
+}
+
+public class NotificationPreferenceConfiguration : IEntityTypeConfiguration<NotificationPreference>
+{
+    public void Configure(EntityTypeBuilder<NotificationPreference> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("NotificationPreferences");
+        builder.Property(x => x.Category).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => new { x.UserId, x.Category }).IsUnique();
     }
 }
 

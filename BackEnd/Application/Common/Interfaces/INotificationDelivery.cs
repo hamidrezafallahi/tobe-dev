@@ -6,7 +6,13 @@ public sealed record UserNotificationMessage(
     string Title,
     string Body,
     string Url,
-    string Tag);
+    string Tag,
+    bool Urgent = false,
+    string? ActionLabel = null,
+    string? RelatedEntityType = null,
+    int? RelatedEntityId = null,
+    /// <summary>Of <see cref="UserIds"/>, those who chose no device notification for this; their open pages still update.</summary>
+    IReadOnlyCollection<int>? PushMutedUserIds = null);
 
 /// <summary>Hands a saved notification to the background sender, so a slow push service never delays a request.</summary>
 public interface INotificationQueue

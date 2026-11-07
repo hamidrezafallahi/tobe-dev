@@ -18,6 +18,8 @@ public static class DependencyInjection
         });
         services.AddValidatorsFromAssembly(assembly);
         services.AddSingleton<ISessionQualityStore, SessionQualityStore>();
+        services.AddScoped<LanguageInstitute.Application.Features.Notifications.UserNotifier>();
+        services.AddScoped<LanguageInstitute.Application.Features.Notifications.NotificationSweeps>();
         return services;
     }
 }

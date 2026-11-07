@@ -354,12 +354,14 @@ export default function StudentHome() {
           <b className="h3">{t("studentHome.news")}</b>
           {(news.data ?? []).length ? (
             (news.data ?? []).slice(0, 4).map((a) => (
-              <div key={a.id} className="row top gap-s">
+              <div key={`${a.classId}-${a.id}`} className="row top gap-s">
                 <Av name={a.authorName} size="s" />
                 <span className="col grow" style={{ gap: 2 }}>
                   <span className="xs">
                     <b>{a.authorName}</b> · <span className="faint">{ago(a.publishedAt)}</span>
                   </span>
+                  <b className="sm">{a.title}</b>
+                  {a.classTitle ? <span className="xs mut">{a.classTitle}</span> : null}
                   <span className="sm">{a.body}</span>
                 </span>
               </div>

@@ -22,7 +22,9 @@ public class MarkAttendanceCommandValidator : AbstractValidator<MarkAttendanceCo
     }
 }
 
-public class MarkAttendanceCommandHandler(IUnitOfWork db)
+public class MarkAttendanceCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<MarkAttendanceCommand, ServiceResult<AttendanceRecordDto>>
 {
     public async Task<ServiceResult<AttendanceRecordDto>> Handle(
@@ -63,6 +65,7 @@ public class MarkAttendanceCommandHandler(IUnitOfWork db)
                 a => a.OccurrenceId == request.OccurrenceId && a.StudentUserId == request.StudentUserId,
                 cancellationToken);
 
+        var alreadyAbsent = existing?.Status == AttendanceStatus.Absent;
         AttendanceRecord record;
         try
         {
@@ -93,6 +96,9 @@ public class MarkAttendanceCommandHandler(IUnitOfWork db)
             return ServiceResult<AttendanceRecordDto>.Conflict(
                 "Attendance already exists for this occurrence and student.");
         }
+
+        if (record.Status == AttendanceStatus.Absent && !alreadyAbsent)
+            await notifier.MarkedAbsentAsync(record.Id, record.StudentUserId, occurrence);
 
         return ServiceResult<AttendanceRecordDto>.Ok(new AttendanceRecordDto(
             record.Id,

@@ -22,7 +22,10 @@ public class GradeAssignmentSubmissionCommandValidator : AbstractValidator<Grade
     }
 }
 
-public class GradeAssignmentSubmissionCommandHandler(IUnitOfWork db, IAuditLogWriter auditLog)
+public class GradeAssignmentSubmissionCommandHandler(
+    IUnitOfWork db,
+    IAuditLogWriter auditLog,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<GradeAssignmentSubmissionCommand, ServiceResult<AssignmentSubmissionDto>>
 {
     public async Task<ServiceResult<AssignmentSubmissionDto>> Handle(
@@ -90,6 +93,8 @@ public class GradeAssignmentSubmissionCommandHandler(IUnitOfWork db, IAuditLogWr
                 entity.StudentUserId
             },
             cancellationToken);
+
+        await notifier.AssignmentGradedAsync(entity, assignment);
 
         var grader = await db.Users.FirstOrDefaultAsync(u => u.Id == request.CurrentUserId, cancellationToken);
         return ServiceResult<AssignmentSubmissionDto>.Ok(new AssignmentSubmissionDto(

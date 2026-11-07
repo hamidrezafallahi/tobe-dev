@@ -93,6 +93,7 @@ function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
         { href: "/dashboard/terms", label: "shell.nav.terms", icon: "flag" },
         { href: "/dashboard/programs", label: "shell.nav.programs", icon: "layers" },
         { href: "/dashboard/schedules", label: "shell.nav.schedules", icon: "clock" },
+        { href: "/dashboard/broadcasts", label: "shell.nav.broadcasts", icon: "megaphone" },
       ],
     },
     {

@@ -33,14 +33,15 @@ public static class NotificationDelivery
         if (!push.Enabled)
             return;
 
+        var pushUserIds = message.UserIds.Except(message.PushMutedUserIds ?? []).ToList();
         var subscriptions = await db.WebPushSubscriptions
-            .Where(s => message.UserIds.Contains(s.UserId))
+            .Where(s => pushUserIds.Contains(s.UserId))
             .ToListAsync(ct);
         if (subscriptions.Count == 0)
             return;
 
         var unreadByUser = await db.InAppNotifications
-            .Where(n => message.UserIds.Contains(n.UserId) && n.ReadAt == null)
+            .Where(n => pushUserIds.Contains(n.UserId) && n.ReadAt == null)
             .GroupBy(n => n.UserId)
             .Select(g => new { UserId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.UserId, x => x.Count, ct);
@@ -57,6 +58,10 @@ public static class NotificationDelivery
                     message.Body,
                     message.Url,
                     message.Tag,
+                    message.Urgent,
+                    message.ActionLabel,
+                    message.RelatedEntityType,
+                    message.RelatedEntityId,
                     Badge = unreadByUser.GetValueOrDefault(subscription.UserId)
                 }, PayloadJson);
                 var target = new PushTarget(subscription.Endpoint, subscription.P256dh, subscription.Auth);
@@ -103,6 +108,31 @@ public sealed class NotificationDeliveryHostedService(
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 logger.LogWarning(ex, "Notification delivery failed.");
+            }
+        }
+    }
+}
+
+/// <summary>Runs the reminders that reach people without them opening the site.</summary>
+public sealed class NotificationSweepHostedService(
+    IServiceScopeFactory scopes,
+    ILogger<NotificationSweepHostedService> logger) : BackgroundService
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(Interval);
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            try
+            {
+                using var scope = scopes.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<NotificationSweeps>().RunAsync(DateTime.UtcNow, stoppingToken);
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Notification sweep failed.");
             }
         }
     }

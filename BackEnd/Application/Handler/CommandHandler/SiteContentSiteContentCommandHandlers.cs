@@ -114,7 +114,9 @@ public class DeleteFaqCommandHandler(IUnitOfWork db) : IRequestHandler<DeleteFaq
 
 // ================= contact requests =================
 
-public class CreateContactRequestCommandHandler(IUnitOfWork db)
+public class CreateContactRequestCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<CreateContactRequestCommand, ServiceResult<IdResultDto>>
 {
     public async Task<ServiceResult<IdResultDto>> Handle(CreateContactRequestCommand request, CancellationToken cancellationToken)
@@ -143,6 +145,7 @@ public class CreateContactRequestCommandHandler(IUnitOfWork db)
 
         db.ContactRequests.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.ContactRequestedAsync(entity);
         return ServiceResult<IdResultDto>.Ok(new IdResultDto(entity.Id));
     }
 }

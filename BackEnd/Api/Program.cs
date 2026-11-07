@@ -60,6 +60,8 @@ public class Program
             builder.Services.AddHostedService<NotificationDeliveryHostedService>();
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddHostedService<SessionStartReminderHostedService>();
+        if (!builder.Environment.IsEnvironment("Testing"))
+            builder.Services.AddHostedService<NotificationSweepHostedService>();
         builder.Services.AddSignalR(options => options.AddFilter<HubErrorFilter>());
         builder.Services.AddHealthChecks();
 

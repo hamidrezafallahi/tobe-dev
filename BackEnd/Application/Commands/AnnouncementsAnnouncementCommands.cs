@@ -11,6 +11,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Application.Features.Announcements;
 
-public record CreateClassAnnouncementCommand(int ClassId, string Body, int CurrentUserId)
+public record CreateClassAnnouncementCommand(int ClassId, string Body, int CurrentUserId, string? Title = null)
     : IRequest<ServiceResult<ClassAnnouncementDto>>;
 

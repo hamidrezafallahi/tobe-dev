@@ -11,7 +11,9 @@ using Microsoft.Extensions.Options;
 
 namespace LanguageInstitute.Application.Features.Billing;
 
-public class IssueInvoiceFromEnrollmentCommandHandler(IUnitOfWork db)
+public class IssueInvoiceFromEnrollmentCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<IssueInvoiceFromEnrollmentCommand, ServiceResult<InvoiceDto>>
 {
     public async Task<ServiceResult<InvoiceDto>> Handle(
@@ -64,6 +66,8 @@ public class IssueInvoiceFromEnrollmentCommandHandler(IUnitOfWork db)
         db.Invoices.Add(invoice);
         await db.SaveChangesAsync(cancellationToken);
 
+        await notifier.InvoiceIssuedAsync(invoice, enrollment.Class.Title);
+
         var loaded = await InvoiceMapper.FindAsync(db, invoice.Id, cancellationToken);
         return ServiceResult<InvoiceDto>.Ok(InvoiceMapper.ToDto(loaded!));
     }
@@ -71,6 +75,7 @@ public class IssueInvoiceFromEnrollmentCommandHandler(IUnitOfWork db)
 
 public class RecordInvoicePaymentCommandHandler(
     IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
     IOptions<BillingOptions> billing,
     IAuditLogWriter auditLog)
     : IRequestHandler<RecordInvoicePaymentCommand, ServiceResult<InvoiceDto>>
@@ -89,9 +94,10 @@ public class RecordInvoicePaymentCommandHandler(
         var beforeStatus = invoice.Status.ToString();
         var beforeRemaining = invoice.RemainingAmount;
 
+        PaymentRecord payment;
         try
         {
-            invoice.RecordManualPayment(
+            payment = invoice.RecordManualPayment(
                 request.Amount,
                 method,
                 request.CurrentUserId,
@@ -124,6 +130,8 @@ public class RecordInvoicePaymentCommandHandler(
                 request.ReferenceCode
             },
             cancellationToken);
+
+        await notifier.PaymentRecordedAsync(invoice, payment, request.CurrentUserId);
 
         var loaded = await InvoiceMapper.FindAsync(db, invoice.Id, cancellationToken);
         return ServiceResult<InvoiceDto>.Ok(InvoiceMapper.ToDto(loaded!));
@@ -167,7 +175,10 @@ public class StartOnlinePaymentCommandHandler(IUnitOfWork db, IOptions<BillingOp
     }
 }
 
-public class VerifyOnlinePaymentCommandHandler(IUnitOfWork db, IOptions<BillingOptions> billing)
+public class VerifyOnlinePaymentCommandHandler(
+    IUnitOfWork db,
+    IOptions<BillingOptions> billing,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<VerifyOnlinePaymentCommand, ServiceResult<InvoiceDto>>
 {
     public async Task<ServiceResult<InvoiceDto>> Handle(
@@ -190,6 +201,7 @@ public class VerifyOnlinePaymentCommandHandler(IUnitOfWork db, IOptions<BillingO
         if (intent is null || (request.OwnerStudentUserId is int owner && intent.Invoice.StudentUserId != owner))
             return ServiceResult<InvoiceDto>.NotFound("Online payment intent not found.");
 
+        PaymentRecord payment;
         try
         {
             if (!request.Success)
@@ -202,7 +214,7 @@ public class VerifyOnlinePaymentCommandHandler(IUnitOfWork db, IOptions<BillingO
 
             intent.EnsurePayable();
             var invoice = intent.Invoice;
-            invoice.RecordOnlineGatewayPayment(
+            payment = invoice.RecordOnlineGatewayPayment(
                 intent.Amount,
                 intent.Authority,
                 request.CurrentUserId,
@@ -219,6 +231,7 @@ public class VerifyOnlinePaymentCommandHandler(IUnitOfWork db, IOptions<BillingO
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.PaymentRecordedAsync(intent.Invoice, payment, request.CurrentUserId);
         var loaded = await InvoiceMapper.FindAsync(db, intent.InvoiceId, cancellationToken);
         return ServiceResult<InvoiceDto>.Ok(InvoiceMapper.ToDto(loaded!));
     }

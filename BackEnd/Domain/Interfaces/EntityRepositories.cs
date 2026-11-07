@@ -42,9 +42,11 @@ public interface IPlacementChoiceRepository : IRepository<PlacementChoice> { }
 public interface IPlacementAttemptRepository : IRepository<PlacementAttempt> { }
 public interface IPlacementAttemptAnswerRepository : IRepository<PlacementAttemptAnswer> { }
 public interface IClassAnnouncementRepository : IRepository<ClassAnnouncement> { }
+public interface INotificationBroadcastRepository : IRepository<NotificationBroadcast> { }
 public interface IInAppNotificationRepository : IRepository<InAppNotification> { }
 public interface IEmailNotificationLogRepository : IRepository<EmailNotificationLog> { }
 public interface IWebPushSubscriptionRepository : IRepository<WebPushSubscription> { }
+public interface INotificationPreferenceRepository : IRepository<NotificationPreference> { }
 public interface IWaitlistEntryRepository : IRepository<WaitlistEntry> { }
 public interface IGradebookWeightPolicyRepository : IRepository<GradebookWeightPolicy> { }
 public interface IFeePlanRepository : IRepository<FeePlan> { }

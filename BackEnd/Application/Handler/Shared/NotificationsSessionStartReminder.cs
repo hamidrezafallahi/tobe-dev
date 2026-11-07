@@ -87,7 +87,11 @@ public static class SessionStartReminder
             }
 
             if (created.Count > 0)
-                pending.Add(new UserNotificationMessage(created, Title, body, "/dashboard", $"session-{occurrence.Id}"));
+                pending.Add(new UserNotificationMessage(
+                    created, Title, body, "/dashboard", $"session-{occurrence.Id}",
+                    RelatedEntityType: InAppNotification.EntityClassSessionOccurrence, RelatedEntityId: occurrence.Id,
+                    PushMutedUserIds: await NotificationPreferences.PushMutedAsync(
+                        db, created, InAppNotification.TemplateSessionStartingSoon, cancellationToken)));
         }
 
         if (pending.Count == 0)

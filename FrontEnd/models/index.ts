@@ -751,7 +751,29 @@ export interface ClassAnnouncementItem {
   classTitle: string;
   authorUserId: number;
   authorName: string;
+  title: string;
   body: string;
+  publishedAt: string;
+}
+
+export type NotificationCategory = "Classes" | "Homework" | "Billing" | "Enrollment" | "Admin";
+
+export interface NotificationPreferenceItem {
+  category: NotificationCategory;
+  pushEnabled: boolean;
+}
+
+export type BroadcastAudience = "AllUsers" | "AllStudents" | "Class" | "Course" | "Program";
+
+export interface NotificationBroadcastItem {
+  id: number;
+  audience: BroadcastAudience;
+  targetId?: number | null;
+  targetName?: string | null;
+  authorName: string;
+  title: string;
+  body: string;
+  recipientCount: number;
   publishedAt: string;
 }
 

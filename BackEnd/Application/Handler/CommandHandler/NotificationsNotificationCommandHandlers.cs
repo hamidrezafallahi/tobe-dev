@@ -33,6 +33,31 @@ public class MarkNotificationReadCommandHandler(IUnitOfWork db)
     }
 }
 
+/// <summary>A tap on a device notification: its rows in this user's bell are read, and the app badge shows what is left.</summary>
+public class MarkRelatedNotificationsReadCommandHandler(IUnitOfWork db)
+    : IRequestHandler<MarkRelatedNotificationsReadCommand, ServiceResult<NotificationUnreadCountDto>>
+{
+    public async Task<ServiceResult<NotificationUnreadCountDto>> Handle(
+        MarkRelatedNotificationsReadCommand request,
+        CancellationToken cancellationToken)
+    {
+        var rows = await db.InAppNotifications
+            .Where(n => n.UserId == request.UserId
+                && n.ReadAt == null
+                && n.RelatedEntityType == request.RelatedEntityType
+                && n.RelatedEntityId == request.RelatedEntityId)
+            .ToListAsync(cancellationToken);
+        foreach (var row in rows)
+            row.MarkRead(request.UserId);
+        if (rows.Count > 0)
+            await db.SaveChangesAsync(cancellationToken);
+
+        var unread = await db.InAppNotifications
+            .CountAsync(n => n.UserId == request.UserId && n.ReadAt == null, cancellationToken);
+        return ServiceResult<NotificationUnreadCountDto>.Ok(new NotificationUnreadCountDto(unread));
+    }
+}
+
 public class MarkAllNotificationsReadCommandHandler(IUnitOfWork db)
     : IRequestHandler<MarkAllNotificationsReadCommand, ServiceResult<NotificationUnreadCountDto>>
 {

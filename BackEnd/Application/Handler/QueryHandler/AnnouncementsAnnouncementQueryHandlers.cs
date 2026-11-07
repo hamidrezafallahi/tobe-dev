@@ -53,9 +53,38 @@ public class GetMyAnnouncementsQueryHandler(IUnitOfWork db)
                 a.Class.Title,
                 a.AuthorUserId,
                 a.Author.FullName,
+                a.Title,
                 a.Body,
                 a.PublishedAt))
             .ToListAsync(cancellationToken);
+
+        // Staff notifications this user received. They may belong to no class, so ClassId stays 0.
+        var broadcastIds = await db.InAppNotifications
+            .Where(n => n.UserId == request.UserId
+                && n.RelatedEntityType == InAppNotification.EntityNotificationBroadcast)
+            .Select(n => n.RelatedEntityId)
+            .ToListAsync(cancellationToken);
+        if (broadcastIds.Count > 0)
+        {
+            var broadcasts = await db.NotificationBroadcasts
+                .Where(b => broadcastIds.Contains(b.Id))
+                .OrderByDescending(b => b.PublishedAt)
+                .Take(50)
+                .Select(b => new ClassAnnouncementDto(
+                    b.Id,
+                    0,
+                    b.TargetName ?? string.Empty,
+                    b.AuthorUserId,
+                    b.Author.FullName,
+                    b.Title,
+                    b.Body,
+                    b.PublishedAt))
+                .ToListAsync(cancellationToken);
+            items = items.Concat(broadcasts)
+                .OrderByDescending(a => a.PublishedAt)
+                .Take(50)
+                .ToList();
+        }
 
         return ServiceResult<List<ClassAnnouncementDto>>.Ok(items);
     }

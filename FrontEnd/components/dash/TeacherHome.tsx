@@ -41,6 +41,8 @@ export default function TeacherHome() {
   const { open, busy } = useOpenLiveSession();
   const { run, busy: posting } = useAction();
   const [classId, setClassId] = useState("");
+  // Null until the teacher edits it, so the default follows the interface language.
+  const [title, setTitle] = useState<string | null>(null);
   const [body, setBody] = useState("");
 
   if (isLoading) return <LoadingCards n={4} />;
@@ -60,8 +62,11 @@ export default function TeacherHome() {
   async function publish(e: FormEvent) {
     e.preventDefault();
     if (!classId || !body.trim()) return;
-    const r = await run("Announcements", "POST", { classId: Number(classId), body: body.trim() }, t("teacherHome.published"));
-    if (r.ok) setBody("");
+    const r = await run("Announcements", "POST", { classId: Number(classId), title: (title ?? t("teacherHome.defaultTitle")).trim(), body: body.trim() }, t("teacherHome.published"));
+    if (r.ok) {
+      setBody("");
+      setTitle(null);
+    }
   }
 
   const sessionCta = (s: TeacherSession, primary: boolean) =>
@@ -273,6 +278,11 @@ export default function TeacherHome() {
                     </option>
                   ))}
                 </select>
+              </Field>
+            </div>
+            <div style={{ flex: "1 1 180px" }}>
+              <Field label={t("teacherHome.announceTitle")}>
+                <input className="inp" value={title ?? t("teacherHome.defaultTitle")} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
               </Field>
             </div>
             <div style={{ flex: "3 1 260px" }}>

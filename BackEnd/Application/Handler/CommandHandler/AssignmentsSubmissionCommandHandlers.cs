@@ -23,7 +23,9 @@ public class UpsertAssignmentSubmissionCommandValidator : AbstractValidator<Upse
     }
 }
 
-public class UpsertAssignmentSubmissionCommandHandler(IUnitOfWork db)
+public class UpsertAssignmentSubmissionCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<UpsertAssignmentSubmissionCommand, ServiceResult<AssignmentSubmissionDto>>
 {
     public async Task<ServiceResult<AssignmentSubmissionDto>> Handle(
@@ -79,6 +81,17 @@ public class UpsertAssignmentSubmissionCommandHandler(IUnitOfWork db)
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        if (request.Submit)
+        {
+            var details = await db.ClassAssignments.Where(a => a.Id == request.AssignmentId)
+                .Select(a => new { a.Class })
+                .FirstAsync(cancellationToken);
+            var studentName = await db.Users.Where(u => u.Id == request.CurrentUserId)
+                .Select(u => u.FullName)
+                .FirstAsync(cancellationToken);
+            await notifier.AssignmentSubmittedAsync(entity, assignment, details.Class, studentName);
+        }
+
         return ServiceResult<AssignmentSubmissionDto>.Ok(SubmissionMap.ToDto(entity));
     }
 }

@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Application.Features.Waitlist;
 
-public class GetClassWaitlistQueryHandler(IUnitOfWork db)
+public class GetClassWaitlistQueryHandler(IUnitOfWork db, INotificationQueue queue)
     : IRequestHandler<GetClassWaitlistQuery, ServiceResult<List<WaitlistEntryDto>>>
 {
     public async Task<ServiceResult<List<WaitlistEntryDto>>> Handle(
@@ -24,7 +24,7 @@ public class GetClassWaitlistQueryHandler(IUnitOfWork db)
         if (courseClass is null)
             return ServiceResult<List<WaitlistEntryDto>>.NotFound("Class not found.");
 
-        await WaitlistService.ExpireOffersAsync(db, request.ClassId, cancellationToken);
+        await WaitlistService.ExpireOffersAsync(db, request.ClassId, cancellationToken, queue);
 
         var items = await db.WaitlistEntries
             .Include(w => w.Student)
@@ -40,7 +40,7 @@ public class GetClassWaitlistQueryHandler(IUnitOfWork db)
     }
 }
 
-public class GetMyWaitlistQueryHandler(IUnitOfWork db)
+public class GetMyWaitlistQueryHandler(IUnitOfWork db, INotificationQueue queue)
     : IRequestHandler<GetMyWaitlistQuery, ServiceResult<List<WaitlistEntryDto>>>
 {
     public async Task<ServiceResult<List<WaitlistEntryDto>>> Handle(
@@ -61,7 +61,7 @@ public class GetMyWaitlistQueryHandler(IUnitOfWork db)
             .Distinct()
             .ToListAsync(cancellationToken);
         foreach (var classId in classIds)
-            await WaitlistService.ExpireOffersAsync(db, classId, cancellationToken);
+            await WaitlistService.ExpireOffersAsync(db, classId, cancellationToken, queue);
 
         var items = await db.WaitlistEntries
             .Include(w => w.Class)

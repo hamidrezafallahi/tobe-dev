@@ -116,9 +116,9 @@ public class WebPushNotificationTests : IClassFixture<WebPushApiFactory>
         using var post = AuthedJson(teacher, HttpMethod.Post, "/api/Announcements", new { classId, body });
         (await _client.SendAsync(post)).EnsureSuccessStatusCode();
 
-        var message = DrainQueue().Single(m => m.UserIds.Contains(student.Id));
+        var message = DrainQueue().Single(m => m.Tag.StartsWith("announcement-") && m.UserIds.Contains(student.Id));
         Assert.Equal([student.Id], message.UserIds);
-        Assert.Equal(body, message.Body);
+        Assert.EndsWith($" · {body}", message.Body);
         Assert.Equal("/dashboard", message.Url);
 
         await DeliverAsync(message);
@@ -127,10 +127,11 @@ public class WebPushNotificationTests : IClassFixture<WebPushApiFactory>
         Assert.DoesNotContain(_factory.Push.Sent, s => s.Target.Endpoint == outsiderEndpoint);
         Assert.Equal("p256", target.P256dh);
         var json = JsonDocument.Parse(payload).RootElement;
-        Assert.Equal(body, json.GetProperty("body").GetString());
+        Assert.EndsWith($" · {body}", json.GetProperty("body").GetString());
         Assert.Equal("/dashboard", json.GetProperty("url").GetString());
         Assert.StartsWith("announcement-", json.GetProperty("tag").GetString());
-        Assert.Equal(1, json.GetProperty("badge").GetInt32());
+        // The enrollment notification is unread too.
+        Assert.Equal(2, json.GetProperty("badge").GetInt32());
     }
 
     [Fact]

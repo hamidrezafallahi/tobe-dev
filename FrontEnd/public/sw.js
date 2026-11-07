@@ -117,8 +117,15 @@ self.addEventListener("push", (event) => {
     lang: "fa",
     tag: data.tag || undefined,
     renotify: Boolean(data.tag),
-    vibrate: [120, 60, 120],
-    data: { url: data.url || DEFAULT_URL },
+    // Urgent ones (a class that just started, a cancelled session) wait on screen until dismissed.
+    requireInteraction: Boolean(data.urgent),
+    vibrate: data.urgent ? [200, 100, 200, 100, 200] : [120, 60, 120],
+    actions: data.actionLabel ? [{ action: "open", title: data.actionLabel }] : [],
+    data: {
+      url: data.url || DEFAULT_URL,
+      relatedEntityType: data.relatedEntityType || null,
+      relatedEntityId: data.relatedEntityId || null,
+    },
   });
   event.waitUntil(Promise.all([shown, setAppBadge(Number(data.badge) || 0), tellOpenPages()]));
 });
@@ -157,9 +164,29 @@ async function openTarget(target) {
   }
 }
 
+/** The reader has seen it: clear its row in the bell and bring the app badge down with it. Fails quietly when signed out. */
+async function markRead(notification) {
+  const { relatedEntityType, relatedEntityId } = notification.data || {};
+  if (!relatedEntityType || !relatedEntityId) return;
+  try {
+    const response = await fetch("/auth/bff/Notifications/read-related", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ relatedEntityType, relatedEntityId }),
+    });
+    if (!response.ok) return;
+    const result = await response.json();
+    await setAppBadge(Number(result.data && result.data.unreadCount) || 0);
+    await tellOpenPages();
+  } catch {
+    // The row stays unread until the reader opens the bell.
+  }
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil(openTarget(targetOf(event.notification)));
+  event.waitUntil(Promise.all([openTarget(targetOf(event.notification)), markRead(event.notification)]));
 });
 
 function keyBytes(base64Url) {

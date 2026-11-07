@@ -22,7 +22,9 @@ public class CreateClassAssignmentCommandValidator : AbstractValidator<CreateCla
     }
 }
 
-public class CreateClassAssignmentCommandHandler(IUnitOfWork db)
+public class CreateClassAssignmentCommandHandler(
+    IUnitOfWork db,
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<CreateClassAssignmentCommand, ServiceResult<ClassAssignmentDto>>
 {
     public async Task<ServiceResult<ClassAssignmentDto>> Handle(
@@ -74,6 +76,7 @@ public class CreateClassAssignmentCommandHandler(IUnitOfWork db)
 
         db.ClassAssignments.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.AssignmentCreatedAsync(entity, courseClass.Title);
         return ServiceResult<ClassAssignmentDto>.Ok(new ClassAssignmentDto(
             entity.Id,
             entity.ClassId,
