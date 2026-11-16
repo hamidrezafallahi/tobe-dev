@@ -70,6 +70,7 @@ public interface IUnitOfWork
     IGrammarPracticeQuestionRepository GrammarPracticeQuestions { get; }
     IAnnouncementBarRepository AnnouncementBars { get; }
     IThemeSettingRepository ThemeSettings { get; }
+    ICustomFontRepository CustomFonts { get; }
     IFaqRepository Faqs { get; }
     IContactRequestRepository ContactRequests { get; }
     ISiteFeedbackRepository SiteFeedback { get; }

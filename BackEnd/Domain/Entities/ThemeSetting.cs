@@ -37,6 +37,18 @@ public class ThemeSetting : BaseEntity
     public string TextColor { get; private set; } = string.Empty;
     public string TextMutedColor { get; private set; } = string.Empty;
 
+    // ----- typography -----
+    /// <summary>Body font key from the fixed <see cref="ThemeFonts"/> list (or an uploaded font "custom-{id}").</summary>
+    public string FontFamily { get; private set; } = ThemeFonts.Default;
+    /// <summary>Heading font key; same rules as <see cref="FontFamily"/>.</summary>
+    public string HeadingFontFamily { get; private set; } = ThemeFonts.Default;
+    /// <summary>small / medium / large, or custom (then <see cref="BodyTextSizePx"/> is set).</summary>
+    public string BodyTextSize { get; private set; } = ThemeTextSizes.Medium;
+    public int? BodyTextSizePx { get; private set; }
+    public string HeadingTextSize { get; private set; } = ThemeTextSizes.Medium;
+    /// <summary>Size of the main heading (H1) in px; only when <see cref="HeadingTextSize"/> is custom.</summary>
+    public int? HeadingTextSizePx { get; private set; }
+
     /// <summary>The palette the site was designed with (tobe.css); used for the seeded default theme.</summary>
     public static ThemePalette DefaultPalette { get; } = new(
         Primary: "#0e7a70",
@@ -56,20 +68,39 @@ public class ThemeSetting : BaseEntity
     public static bool IsValidHex(string? value) =>
         !string.IsNullOrWhiteSpace(value) && HexColor.IsMatch(value.Trim());
 
-    public static ThemeSetting Create(string name, ThemePalette palette, int? currentUserId)
+    /// <param name="isCustomFont">"custom-{id}" keys are accepted only when this returns true (an active uploaded font).</param>
+    public static ThemeSetting Create(
+        string name,
+        ThemePalette palette,
+        int? currentUserId,
+        string? fontFamily = null,
+        string? headingFontFamily = null,
+        ThemeTypography? typography = null,
+        Func<string, bool>? isCustomFont = null)
     {
         var theme = new ThemeSetting { Name = RequiredName(name) };
         theme.ApplyPalette(palette);
+        theme.ApplyFonts(fontFamily, headingFontFamily, isCustomFont);
+        theme.ApplyTypography(typography);
         theme.MarkCreated(currentUserId);
         return theme;
     }
 
-    public void Update(string? name, ThemePalette palette, int currentUserId)
+    public void Update(
+        string? name,
+        ThemePalette palette,
+        int currentUserId,
+        string? fontFamily = null,
+        string? headingFontFamily = null,
+        ThemeTypography? typography = null,
+        Func<string, bool>? isCustomFont = null)
     {
         if (!string.IsNullOrWhiteSpace(name))
             Name = RequiredName(name);
 
         ApplyPalette(palette);
+        ApplyFonts(fontFamily, headingFontFamily, isCustomFont);
+        ApplyTypography(typography);
         MarkUpdated(currentUserId);
     }
 
@@ -94,6 +125,55 @@ public class ThemeSetting : BaseEntity
         BorderColor = Pick(BorderColor, p.Border, "Border color");
         TextColor = Pick(TextColor, p.Text, "Text color");
         TextMutedColor = Pick(TextMutedColor, p.TextMuted, "Muted text color");
+    }
+
+    private void ApplyFonts(string? fontFamily, string? headingFontFamily, Func<string, bool>? isCustomFont)
+    {
+        FontFamily = PickFont(FontFamily, fontFamily, isCustomFont);
+        HeadingFontFamily = PickFont(HeadingFontFamily, headingFontFamily, isCustomFont);
+    }
+
+    /// <summary>Empty means "unchanged"; only list keys or an active uploaded font are accepted.</summary>
+    private static string PickFont(string current, string? incoming, Func<string, bool>? isCustomFont)
+    {
+        if (string.IsNullOrWhiteSpace(incoming))
+            return string.IsNullOrWhiteSpace(current) ? ThemeFonts.Default : current;
+
+        var key = incoming.Trim().ToLowerInvariant();
+        var allowed = ThemeFonts.IsValid(key)
+            || (CustomFont.IdFromKey(key) is not null && isCustomFont?.Invoke(key) == true);
+        if (!allowed)
+            throw new DomainException("The selected font is not in the allowed font list.");
+        return key;
+    }
+
+    /// <summary>Null means "unchanged". A custom size needs a pixel value inside the allowed range.</summary>
+    private void ApplyTypography(ThemeTypography? t)
+    {
+        if (t is null) return;
+
+        (BodyTextSize, BodyTextSizePx) = PickSize(
+            BodyTextSize, BodyTextSizePx, t.BodySize, t.BodySizePx,
+            ThemeTextSizes.MinBodyPx, ThemeTextSizes.MaxBodyPx, "Body text");
+        (HeadingTextSize, HeadingTextSizePx) = PickSize(
+            HeadingTextSize, HeadingTextSizePx, t.HeadingSize, t.HeadingSizePx,
+            ThemeTextSizes.MinHeadingPx, ThemeTextSizes.MaxHeadingPx, "Heading");
+    }
+
+    private static (string Size, int? Px) PickSize(
+        string currentSize, int? currentPx, string? size, int? px, int min, int max, string label)
+    {
+        var key = string.IsNullOrWhiteSpace(size) ? currentSize : size.Trim().ToLowerInvariant();
+        if (!ThemeTextSizes.IsValid(key))
+            throw new DomainException($"{label} size must be small, medium, large or custom.");
+
+        if (key != ThemeTextSizes.Custom)
+            return (key, null);
+
+        var value = px ?? currentPx;
+        if (value is null || value < min || value > max)
+            throw new DomainException($"{label} custom size must be between {min} and {max} px.");
+        return (key, value);
     }
 
     private static string Pick(string current, string? incoming, string label)
@@ -137,3 +217,45 @@ public sealed record ThemePalette(
     string? Border,
     string? Text,
     string? TextMuted);
+
+/// <summary>
+/// Fixed list of fonts the admin can pick. Must stay identical to FrontEnd/lib/fontCatalog.ts: an unknown key is
+/// never stored, so no free-form value can reach the site's CSS.
+/// </summary>
+public static class ThemeFonts
+{
+    public const string Default = "vazirmatn";
+    public const int MaxLength = 40;
+
+    public static readonly IReadOnlyCollection<string> Keys = new HashSet<string>(StringComparer.Ordinal)
+    {
+        // general
+        "vazirmatn", "noto-sans-arabic", "harmattan", "mada", "tajawal", "cairo", "readex-pro",
+        // formal
+        "noto-naskh-arabic", "amiri", "scheherazade-new", "lateef", "markazi-text",
+        // fancy
+        "lalezar", "reem-kufi", "el-messiri", "changa", "aref-ruqaa", "rakkas", "lemonada", "noto-nastaliq-urdu",
+    };
+
+    public static bool IsValid(string? key) => key is not null && Keys.Contains(key);
+}
+
+/// <summary>Text sizes: three presets or a custom pixel size. The frontend turns them into --text-scale / --heading-scale.</summary>
+public static class ThemeTextSizes
+{
+    public const string Small = "small";
+    public const string Medium = "medium";
+    public const string Large = "large";
+    public const string Custom = "custom";
+    public const int MaxLength = 10;
+
+    public const int MinBodyPx = 12;
+    public const int MaxBodyPx = 24;
+    public const int MinHeadingPx = 20;
+    public const int MaxHeadingPx = 80;
+
+    public static bool IsValid(string? key) => key is Small or Medium or Large or Custom;
+}
+
+/// <summary>Text-size settings of a theme; a null member means "unchanged".</summary>
+public sealed record ThemeTypography(string? BodySize, int? BodySizePx, string? HeadingSize, int? HeadingSizePx);

@@ -70,6 +70,7 @@ public interface IModuleItemCompletionRepository : IRepository<ModuleItemComplet
 public interface IGrammarPracticeQuestionRepository : IRepository<GrammarPracticeQuestion> { }
 public interface IAnnouncementBarRepository : IRepository<AnnouncementBar> { }
 public interface IThemeSettingRepository : IRepository<ThemeSetting> { }
+public interface ICustomFontRepository : IRepository<CustomFont> { }
 public interface IFaqRepository : IRepository<Faq> { }
 public interface IVocabularyWordRepository : IRepository<VocabularyWord> { }
 public interface IContactRequestRepository : IRepository<ContactRequest> { }

@@ -7,6 +7,7 @@ import ReduxProvider from "@store/provider";
 import { siteBaseUrl, siteName } from "@lib/api";
 import { localeDir } from "@lib/i18n/locale";
 import { getI18n, getLocale } from "@lib/i18n/server";
+import { fontVariables } from "@lib/fonts";
 import { getCurrentAnnouncement } from "@lib/siteSettings";
 
 import "./globals.css";
@@ -65,7 +66,7 @@ export default async function RootLayout({
   const locale = await getLocale();
 
   return (
-    <html lang={locale} dir={localeDir(locale)}>
+    <html lang={locale} dir={localeDir(locale)} className={`${vazirmatn.variable} ${literata.variable} ${fontVariables}`}>
       <head>
         <link id="site-theme" rel="stylesheet" href="/theme.css" />
       </head>

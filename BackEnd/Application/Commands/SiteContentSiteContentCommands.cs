@@ -124,6 +124,12 @@ public record CreateThemeSettingCommand(
     string? BorderColor,
     string? TextColor,
     string? TextMutedColor,
+    string? FontFamily,
+    string? HeadingFontFamily,
+    string? BodyTextSize,
+    int? BodyTextSizePx,
+    string? HeadingTextSize,
+    int? HeadingTextSizePx,
     int CurrentUserId) : IRequest<ServiceResult<ThemeSettingDto>>;
 
 public record UpdateThemeSettingCommand(
@@ -142,6 +148,12 @@ public record UpdateThemeSettingCommand(
     string? BorderColor,
     string? TextColor,
     string? TextMutedColor,
+    string? FontFamily,
+    string? HeadingFontFamily,
+    string? BodyTextSize,
+    int? BodyTextSizePx,
+    string? HeadingTextSize,
+    int? HeadingTextSizePx,
     int CurrentUserId) : IRequest<ServiceResult<ThemeSettingDto>>;
 
 /// <summary>Activating a theme deactivates every other one (exactly one live theme).</summary>
@@ -149,3 +161,28 @@ public record SetThemeSettingActiveCommand(int Id, bool IsActive, int CurrentUse
     : IRequest<ServiceResult<ThemeSettingDto>>;
 
 public record DeleteThemeSettingCommand(int Id, int CurrentUserId) : IRequest<ServiceResult<IdResultDto>>;
+
+// ---------- custom fonts ----------
+
+/// <summary>Uploads a font for the theme studio. The file is validated (type, size, signature) by the media store.</summary>
+public record CreateCustomFontCommand(
+    string? NameFa,
+    string? NameEn,
+    string? Category,
+    SiteImageUpload? FontFile,
+    int CurrentUserId) : IRequest<ServiceResult<CustomFontDto>>;
+
+public record UpdateCustomFontCommand(
+    int Id,
+    string? NameFa,
+    string? NameEn,
+    string? Category,
+    SiteImageUpload? FontFile,
+    int CurrentUserId) : IRequest<ServiceResult<CustomFontDto>>;
+
+/// <summary>A font used by the active theme cannot be switched off.</summary>
+public record SetCustomFontActiveCommand(int Id, bool IsActive, int CurrentUserId)
+    : IRequest<ServiceResult<CustomFontDto>>;
+
+/// <summary>A font used by the active theme cannot be deleted.</summary>
+public record DeleteCustomFontCommand(int Id, int CurrentUserId) : IRequest<ServiceResult<IdResultDto>>;

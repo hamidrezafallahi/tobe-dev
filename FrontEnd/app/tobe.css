@@ -22,7 +22,7 @@
   --pri-b:color-mix(in srgb,var(--teal) 85%,var(--teal-l)); --teal-l-on-ink:color-mix(in srgb,var(--teal-l) 45%,#fff); --hero-a:color-mix(in srgb,var(--teal) 78%,var(--ink)); --ptop-h:80px;
   --sh:0 1px 2px rgba(11,35,64,.05),0 6px 20px rgba(11,35,64,.06); --sh-l:0 18px 50px rgba(11,35,64,.18);
   --r-s:9px; --r:12px; --r-l:18px;
-  --f:var(--font-vazirmatn),"Vazirmatn",Tahoma,"Segoe UI",sans-serif;
+  --f:var(--font-body,var(--font-vazirmatn),"Vazirmatn",Tahoma,"Segoe UI",sans-serif);
   --fd:var(--font-literata),"Literata",Georgia,"Times New Roman",serif;
   --fm:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
   color-scheme:light;
@@ -56,6 +56,8 @@ svg.i.fill{fill:currentColor}
 .skip-link:focus{top:.75rem}
 
 /* type scale */
+/* Persian headings follow the theme's heading font (--font-heading, set by /theme.css); default is the body font. :where() keeps .lat (Literata) winning for Latin words. */
+:where(h1,h2,h3,h4,.h1,.h2,.h3,.h4){font-family:var(--font-heading,var(--f))}
 .h-xl{font-size:46px;line-height:1.35;font-weight:800;color:var(--ink);text-wrap:balance}
 .h1{font-size:30px;line-height:1.45;font-weight:800;color:var(--ink);text-wrap:balance}
 .h2{font-size:23px;line-height:1.5;font-weight:750;color:var(--ink);text-wrap:balance}

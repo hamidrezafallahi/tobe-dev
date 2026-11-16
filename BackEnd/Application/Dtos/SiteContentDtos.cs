@@ -54,6 +54,24 @@ public record ThemeSettingDto(
     string BorderColor,
     string TextColor,
     string TextMutedColor,
+    string FontFamily,
+    string HeadingFontFamily,
+    string BodyTextSize,
+    int? BodyTextSizePx,
+    string HeadingTextSize,
+    int? HeadingTextSizePx,
+    DateTime CreatedAt,
+    DateTime? UpdatedAt);
+
+/// <summary>An uploaded font. Key is "custom-{id}", the value a theme stores in FontFamily / HeadingFontFamily.</summary>
+public record CustomFontDto(
+    int Id,
+    bool IsActive,
+    string Key,
+    string NameFa,
+    string NameEn,
+    string Category,
+    string FileUrl,
     DateTime CreatedAt,
     DateTime? UpdatedAt);
 

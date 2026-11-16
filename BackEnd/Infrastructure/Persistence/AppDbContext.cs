@@ -73,6 +73,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<GrammarPracticeQuestion> GrammarPracticeQuestions => Set<GrammarPracticeQuestion>();
     public DbSet<AnnouncementBar> AnnouncementBars => Set<AnnouncementBar>();
     public DbSet<ThemeSetting> ThemeSettings => Set<ThemeSetting>();
+    public DbSet<CustomFont> CustomFonts => Set<CustomFont>();
     public DbSet<Faq> Faqs => Set<Faq>();
     public DbSet<ContactRequest> ContactRequests => Set<ContactRequest>();
     public DbSet<SiteFeedback> SiteFeedback => Set<SiteFeedback>();
@@ -150,6 +151,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<GrammarPracticeQuestion>(modelBuilder);
         ApplySoftDeleteFilter<AnnouncementBar>(modelBuilder);
         ApplySoftDeleteFilter<ThemeSetting>(modelBuilder);
+        ApplySoftDeleteFilter<CustomFont>(modelBuilder);
         ApplySoftDeleteFilter<Faq>(modelBuilder);
         ApplySoftDeleteFilter<ContactRequest>(modelBuilder);
         ApplySoftDeleteFilter<VocabularyWord>(modelBuilder);

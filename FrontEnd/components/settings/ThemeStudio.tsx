@@ -5,15 +5,21 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import ColorField from "@components/settings/ColorField";
 import ThemePreview from "@components/settings/ThemePreview";
+import ThemeTypography, { type ThemeTypographyValue, typographyPreviewStyle, typographyValid } from "@components/settings/ThemeTypography";
 import { Chips, Field, PageHead, Pill, Seg, cx } from "@components/ui/kit";
+import { toCustomFontOptions, type CustomFontDto } from "@lib/fontCatalog";
+import { useToast } from "@components/ui/overlay";
 import { useI18n } from "@lib/i18n/useI18n";
 import { refreshSite, reloadThemeStylesheet } from "@lib/refreshSite";
 import { SITE_TAGS } from "@lib/siteTags";
-import { COLOR_GROUPS, colorHelpKey, colorLabelKey, CONTRAST_CHECKS, contrastRatio, PRESETS, samePalette } from "@lib/theme";
-import { useAction } from "@lib/useApi";
+import { COLOR_GROUPS, DEFAULT_TYPOGRAPHY, colorHelpKey, colorLabelKey, CONTRAST_CHECKS, contrastRatio, PRESETS, samePalette } from "@lib/theme";
+import { useAction, useApi } from "@lib/useApi";
 import type { ThemeColorKey, ThemePalette } from "@models/siteContent";
 
 const BASE = "/dashboard/theme-settings";
+
+const sameTypography = (a: ThemeTypographyValue, b: ThemeTypographyValue) =>
+  (Object.keys(a) as Array<keyof ThemeTypographyValue>).every((k) => a[k] === b[k]);
 const NAME_MAX = 100;
 
 /**
@@ -25,18 +31,24 @@ export default function ThemeStudio({
   isActive = false,
   initialName,
   initialPalette,
+  initialTypography = DEFAULT_TYPOGRAPHY,
 }: {
   /** Present when editing an existing theme. */
   id?: number;
   isActive?: boolean;
   initialName: string;
   initialPalette: ThemePalette;
+  initialTypography?: ThemeTypographyValue;
 }) {
   const { t, num } = useI18n();
   const router = useRouter();
   const { run, busy } = useAction();
+  const toast = useToast();
   const [name, setName] = useState(initialName);
   const [palette, setPalette] = useState<ThemePalette>(initialPalette);
+  const [typography, setTypography] = useState<ThemeTypographyValue>(initialTypography);
+  const fonts = useApi<CustomFontDto[]>("CustomFonts/public", { id: "custom-fonts", fresh: true });
+  const customFonts = useMemo(() => toCustomFontOptions(fonts.data), [fonts.data]);
   const [focus, setFocus] = useState<ThemeColorKey | null>(null);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [tab, setTab] = useState<"colors" | "preview">("colors");
@@ -44,7 +56,7 @@ export default function ThemeStudio({
   const formRef = useRef<HTMLFormElement>(null);
   const leaving = useRef(false);
 
-  const dirty = name !== initialName || !samePalette(palette, initialPalette);
+  const dirty = name !== initialName || !samePalette(palette, initialPalette) || !sameTypography(typography, initialTypography);
   const preset = PRESETS.find((p) => samePalette(p.palette, palette))?.id ?? "";
   const checks = useMemo(
     () =>
@@ -83,6 +95,7 @@ export default function ThemeStudio({
   function reset() {
     setName(initialName);
     setPalette(initialPalette);
+    setTypography(initialTypography);
     setNameError(false);
   }
 
@@ -94,7 +107,12 @@ export default function ThemeStudio({
       setTab("colors");
       return;
     }
-    const body = { ...(id ? { id } : {}), name: name.trim(), ...palette };
+    if (!typographyValid(typography)) {
+      setTab("colors");
+      toast(t("theme.size.invalid"), true);
+      return;
+    }
+    const body = { ...(id ? { id } : {}), name: name.trim(), ...palette, ...typography };
     const r = await run("ThemeSettings", id ? "PUT" : "POST", body, id ? (isActive ? t("theme.savedActive") : t("theme.saved")) : t("theme.created"));
     if (!r.ok) return;
     leaving.current = true;
@@ -179,6 +197,8 @@ export default function ThemeStudio({
         </section>
       ))}
 
+      <ThemeTypography value={typography} onChange={setTypography} custom={customFonts} onFontsChanged={() => void fonts.refetch()} />
+
       <section className="card col gap-s">
         <div className="row between wrap-r gap-s">
           <div className="col" style={{ gap: 0 }}>
@@ -234,8 +254,12 @@ export default function ThemeStudio({
           <span>tobe.ir</span>
           <span>{device === "desktop" ? "1440" : "390"}</span>
         </div>
-        <div style={{ padding: 14, background: "var(--paper)" }}>
+        <div style={{ padding: 14, background: "var(--paper)", ...typographyPreviewStyle(typography, customFonts) }}>
           <ThemePreview palette={palette} mobile={device === "mobile"} focus={focus} />
+          <div className="col gap-xs" style={{ marginTop: 12 }}>
+            <h2 className="h2">{t("theme.size.sampleHeading")}</h2>
+            <p>{t("theme.size.sampleBody")}</p>
+          </div>
         </div>
       </div>
       <p className="xs mut">{t("theme.pointHint")}</p>

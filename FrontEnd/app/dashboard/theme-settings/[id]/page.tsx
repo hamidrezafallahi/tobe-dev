@@ -6,7 +6,7 @@ import DashShell from "@components/shell/DashShell";
 import ThemeStudio from "@components/settings/ThemeStudio";
 import { Empty, ErrorNote, LoadingCards } from "@components/ui/kit";
 import { useI18n } from "@lib/i18n/useI18n";
-import { toPalette } from "@lib/theme";
+import { toPalette, toTypography } from "@lib/theme";
 import { useApi } from "@lib/useApi";
 import { hasDirectorAccess } from "@lib/utils";
 import type { ThemeSetting } from "@models/siteContent";
@@ -32,7 +32,7 @@ export default function EditThemePage() {
       ) : theme.error || !theme.data ? (
         <ErrorNote text={theme.error ?? t("theme.loadError")} onRetry={() => void theme.refetch()} />
       ) : (
-        <ThemeStudio key={theme.data.id} id={theme.data.id} isActive={theme.data.isActive} initialName={theme.data.name} initialPalette={toPalette(theme.data)} />
+        <ThemeStudio key={theme.data.id} id={theme.data.id} isActive={theme.data.isActive} initialName={theme.data.name} initialPalette={toPalette(theme.data)} initialTypography={toTypography(theme.data)} />
       )}
     </DashShell>
   );

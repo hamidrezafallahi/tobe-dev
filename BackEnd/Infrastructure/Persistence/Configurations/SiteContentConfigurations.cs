@@ -42,6 +42,26 @@ public class ThemeSettingConfiguration : IEntityTypeConfiguration<ThemeSetting>
         {
             builder.Property(name).HasMaxLength(ThemeSetting.ColorMaxLength).IsRequired();
         }
+        // Defaults keep existing rows looking exactly as before (Vazirmatn, medium sizes).
+        builder.Property(x => x.FontFamily).HasMaxLength(ThemeFonts.MaxLength).IsRequired().HasDefaultValue(ThemeFonts.Default);
+        builder.Property(x => x.HeadingFontFamily).HasMaxLength(ThemeFonts.MaxLength).IsRequired().HasDefaultValue(ThemeFonts.Default);
+        builder.Property(x => x.BodyTextSize).HasMaxLength(ThemeTextSizes.MaxLength).IsRequired().HasDefaultValue(ThemeTextSizes.Medium);
+        builder.Property(x => x.HeadingTextSize).HasMaxLength(ThemeTextSizes.MaxLength).IsRequired().HasDefaultValue(ThemeTextSizes.Medium);
+        builder.HasIndex(x => x.IsActive);
+    }
+}
+
+public class CustomFontConfiguration : IEntityTypeConfiguration<CustomFont>
+{
+    public void Configure(EntityTypeBuilder<CustomFont> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("CustomFonts");
+        builder.Ignore(x => x.Key);
+        builder.Property(x => x.NameFa).HasMaxLength(CustomFont.MaxNameLength).IsRequired();
+        builder.Property(x => x.NameEn).HasMaxLength(CustomFont.MaxNameLength).IsRequired();
+        builder.Property(x => x.Category).HasMaxLength(20).IsRequired();
+        builder.Property(x => x.FileUrl).HasMaxLength(CustomFont.FileUrlMaxLength).IsRequired();
         builder.HasIndex(x => x.IsActive);
     }
 }

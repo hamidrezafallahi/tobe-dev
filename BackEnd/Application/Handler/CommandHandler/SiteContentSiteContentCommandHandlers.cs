@@ -370,6 +370,7 @@ public class CreateThemeSettingCommandHandler(IUnitOfWork db)
 {
     public async Task<ServiceResult<ThemeSettingDto>> Handle(CreateThemeSettingCommand request, CancellationToken cancellationToken)
     {
+        var fonts = await ThemeFontLookup.LoadAsync(db, cancellationToken);
         ThemeSetting theme;
         try
         {
@@ -377,7 +378,10 @@ public class CreateThemeSettingCommandHandler(IUnitOfWork db)
                 request.PrimaryColor, request.SecondaryColor, request.HighlightColor, request.NeutralColor,
                 request.SuccessColor, request.ErrorColor, request.WarningColor, request.InfoColor,
                 request.SurfaceColor, request.SurfaceMutedColor, request.BorderColor, request.TextColor,
-                request.TextMutedColor), request.CurrentUserId);
+                request.TextMutedColor), request.CurrentUserId,
+                request.FontFamily, request.HeadingFontFamily,
+                new ThemeTypography(request.BodyTextSize, request.BodyTextSizePx, request.HeadingTextSize, request.HeadingTextSizePx),
+                ThemeFontLookup.IsActiveKey(fonts.Keys));
         }
         catch (DomainException ex)
         {
@@ -401,13 +405,17 @@ public class UpdateThemeSettingCommandHandler(IUnitOfWork db)
         if (theme is null)
             return ServiceResult<ThemeSettingDto>.NotFound("Theme not found.");
 
+        var fonts = await ThemeFontLookup.LoadAsync(db, cancellationToken);
         try
         {
             theme.Update(request.Name, new ThemePalette(
                 request.PrimaryColor, request.SecondaryColor, request.HighlightColor, request.NeutralColor,
                 request.SuccessColor, request.ErrorColor, request.WarningColor, request.InfoColor,
                 request.SurfaceColor, request.SurfaceMutedColor, request.BorderColor, request.TextColor,
-                request.TextMutedColor), request.CurrentUserId);
+                request.TextMutedColor), request.CurrentUserId,
+                request.FontFamily, request.HeadingFontFamily,
+                new ThemeTypography(request.BodyTextSize, request.BodyTextSizePx, request.HeadingTextSize, request.HeadingTextSizePx),
+                ThemeFontLookup.IsActiveKey(fonts.Keys));
         }
         catch (DomainException ex)
         {
@@ -472,5 +480,149 @@ public class DeleteThemeSettingCommandHandler(IUnitOfWork db)
         theme.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
         return ServiceResult<IdResultDto>.Ok(new IdResultDto(theme.Id));
+    }
+}
+
+/// <summary>The uploaded fonts a theme may use: "custom-{id}" keys of active, not deleted fonts.</summary>
+internal sealed class ThemeFontLookup
+{
+    public HashSet<string> Keys { get; private init; } = [];
+
+    public static async Task<ThemeFontLookup> LoadAsync(IUnitOfWork db, CancellationToken cancellationToken)
+    {
+        var ids = await db.CustomFonts.Where(f => f.IsActive).Select(f => f.Id).ToListAsync(cancellationToken);
+        return new ThemeFontLookup { Keys = ids.Select(CustomFont.KeyFor).ToHashSet(StringComparer.Ordinal) };
+    }
+
+    public static Func<string, bool> IsActiveKey(HashSet<string> keys) => keys.Contains;
+}
+
+// ================= custom fonts =================
+
+public class CreateCustomFontCommandHandler(IUnitOfWork db, ISiteMediaStore media)
+    : IRequestHandler<CreateCustomFontCommand, ServiceResult<CustomFontDto>>
+{
+    public async Task<ServiceResult<CustomFontDto>> Handle(CreateCustomFontCommand request, CancellationToken cancellationToken)
+    {
+        if (request.FontFile is not { } file)
+            return ServiceResult<CustomFontDto>.Failed("The font file is required.");
+        var fileError = SiteFontRules.Validate(file.FileName, file.Length);
+        if (fileError is not null)
+            return ServiceResult<CustomFontDto>.Failed(fileError);
+
+        CustomFont font;
+        try
+        {
+            font = CustomFont.Create(request.NameFa, request.NameEn, request.Category, request.CurrentUserId);
+        }
+        catch (DomainException ex)
+        {
+            return ServiceResult<CustomFontDto>.Failed(ex.Message);
+        }
+
+        // The file path contains the font id, so the row is saved first and the path is filled in afterwards.
+        // The row stays inactive until its file is stored, so a half-created font is never published.
+        font.SetActive(false, request.CurrentUserId);
+        db.CustomFonts.Add(font);
+        await db.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            var stored = await media.SaveFontAsync(font.Id, file, cancellationToken);
+            font.SetFile(stored, request.CurrentUserId);
+            font.SetActive(true, request.CurrentUserId);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DomainException ex)
+        {
+            font.Delete(request.CurrentUserId);
+            await db.SaveChangesAsync(cancellationToken);
+            return ServiceResult<CustomFontDto>.Failed(ex.Message);
+        }
+
+        return ServiceResult<CustomFontDto>.Ok(SiteContentMap.ToDto(font));
+    }
+}
+
+public class UpdateCustomFontCommandHandler(IUnitOfWork db, ISiteMediaStore media)
+    : IRequestHandler<UpdateCustomFontCommand, ServiceResult<CustomFontDto>>
+{
+    public async Task<ServiceResult<CustomFontDto>> Handle(UpdateCustomFontCommand request, CancellationToken cancellationToken)
+    {
+        var font = await db.CustomFonts.FirstOrDefaultAsync(f => f.Id == request.Id, cancellationToken);
+        if (font is null)
+            return ServiceResult<CustomFontDto>.NotFound("Font not found.");
+
+        var previous = font.FileUrl;
+        string? stored = null;
+        try
+        {
+            font.Update(request.NameFa, request.NameEn, request.Category, request.CurrentUserId);
+            if (request.FontFile is { } file)
+            {
+                var fileError = SiteFontRules.Validate(file.FileName, file.Length);
+                if (fileError is not null)
+                    return ServiceResult<CustomFontDto>.Failed(fileError);
+                stored = await media.SaveFontAsync(font.Id, file, cancellationToken);
+                font.SetFile(stored, request.CurrentUserId);
+            }
+        }
+        catch (DomainException ex)
+        {
+            await media.DeleteAsync(stored, cancellationToken);
+            return ServiceResult<CustomFontDto>.Failed(ex.Message);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (stored is not null && previous.Length > 0 && previous != stored)
+            await media.DeleteAsync(previous, cancellationToken);
+        return ServiceResult<CustomFontDto>.Ok(SiteContentMap.ToDto(font));
+    }
+}
+
+public class SetCustomFontActiveCommandHandler(IUnitOfWork db)
+    : IRequestHandler<SetCustomFontActiveCommand, ServiceResult<CustomFontDto>>
+{
+    public async Task<ServiceResult<CustomFontDto>> Handle(SetCustomFontActiveCommand request, CancellationToken cancellationToken)
+    {
+        var font = await db.CustomFonts.FirstOrDefaultAsync(f => f.Id == request.Id, cancellationToken);
+        if (font is null)
+            return ServiceResult<CustomFontDto>.NotFound("Font not found.");
+
+        if (!request.IsActive && await CustomFontUsage.IsUsedByActiveThemeAsync(db, font, cancellationToken))
+            return ServiceResult<CustomFontDto>.Conflict("The active theme uses this font. Change the theme font first.");
+
+        font.SetActive(request.IsActive, request.CurrentUserId);
+        await db.SaveChangesAsync(cancellationToken);
+        return ServiceResult<CustomFontDto>.Ok(SiteContentMap.ToDto(font));
+    }
+}
+
+public class DeleteCustomFontCommandHandler(IUnitOfWork db, ISiteMediaStore media)
+    : IRequestHandler<DeleteCustomFontCommand, ServiceResult<IdResultDto>>
+{
+    public async Task<ServiceResult<IdResultDto>> Handle(DeleteCustomFontCommand request, CancellationToken cancellationToken)
+    {
+        var font = await db.CustomFonts.FirstOrDefaultAsync(f => f.Id == request.Id, cancellationToken);
+        if (font is null)
+            return ServiceResult<IdResultDto>.NotFound("Font not found.");
+        if (await CustomFontUsage.IsUsedByActiveThemeAsync(db, font, cancellationToken))
+            return ServiceResult<IdResultDto>.Conflict("The active theme uses this font. Change the theme font first.");
+
+        var file = font.FileUrl;
+        font.Delete(request.CurrentUserId);
+        await db.SaveChangesAsync(cancellationToken);
+        await media.DeleteAsync(file, cancellationToken);
+        return ServiceResult<IdResultDto>.Ok(new IdResultDto(font.Id));
+    }
+}
+
+internal static class CustomFontUsage
+{
+    public static async Task<bool> IsUsedByActiveThemeAsync(IUnitOfWork db, CustomFont font, CancellationToken cancellationToken)
+    {
+        var key = font.Key;
+        return await db.ThemeSettings.AnyAsync(
+            t => t.IsActive && (t.FontFamily == key || t.HeadingFontFamily == key), cancellationToken);
     }
 }

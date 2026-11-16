@@ -36,3 +36,13 @@ public record GetThemeSettingsQuery(int? Page, int? PageSize, string? Q, bool? O
     : IRequest<ServiceResult<PagedListDto<ThemeSettingDto>>>;
 
 public record GetThemeSettingByIdQuery(int Id) : IRequest<ServiceResult<ThemeSettingDto>>;
+
+// ---------- custom fonts ----------
+
+/// <summary>Active uploaded fonts; public (the site paints @font-face rules from it).</summary>
+public record GetPublicCustomFontsQuery : IRequest<ServiceResult<List<CustomFontDto>>>;
+
+public record GetCustomFontsQuery(int? Page, int? PageSize, string? Q, bool? OnlyActives)
+    : IRequest<ServiceResult<PagedListDto<CustomFontDto>>>;
+
+public record GetCustomFontByIdQuery(int Id) : IRequest<ServiceResult<CustomFontDto>>;

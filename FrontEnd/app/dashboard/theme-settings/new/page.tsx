@@ -6,7 +6,7 @@ import DashShell from "@components/shell/DashShell";
 import ThemeStudio from "@components/settings/ThemeStudio";
 import { Empty, LoadingCards } from "@components/ui/kit";
 import { useI18n } from "@lib/i18n/useI18n";
-import { DEFAULT_PALETTE, toPalette } from "@lib/theme";
+import { DEFAULT_PALETTE, toPalette, toTypography } from "@lib/theme";
 import { useApi } from "@lib/useApi";
 import { hasDirectorAccess } from "@lib/utils";
 import type { ThemeSetting } from "@models/siteContent";
@@ -37,6 +37,7 @@ export default function NewThemePage() {
           key={source.data?.id ?? "blank"}
           initialName={source.data ? t("theme.copyName", { name: source.data.name }) : ""}
           initialPalette={source.data ? toPalette(source.data) : DEFAULT_PALETTE}
+          initialTypography={toTypography(source.data)}
         />
       )}
     </DashShell>

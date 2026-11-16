@@ -33,7 +33,11 @@ internal static class SiteContentMap
         t.PrimaryColor, t.SecondaryColor, t.HighlightColor, t.NeutralColor,
         t.SuccessColor, t.ErrorColor, t.WarningColor, t.InfoColor,
         t.SurfaceColor, t.SurfaceMutedColor, t.BorderColor, t.TextColor, t.TextMutedColor,
+        t.FontFamily, t.HeadingFontFamily, t.BodyTextSize, t.BodyTextSizePx, t.HeadingTextSize, t.HeadingTextSizePx,
         Utc(t.CreatedAt), Utc(t.UpdatedAt));
+
+    public static CustomFontDto ToDto(CustomFont f) => new(
+        f.Id, f.IsActive, f.Key, f.NameFa, f.NameEn, f.Category, f.FileUrl, Utc(f.CreatedAt), Utc(f.UpdatedAt));
 
     /// <summary>Folder of an announcement bar's background image under uploads/site.</summary>
     public static string AnnouncementFolder(int barId) => $"announcements/{barId}";

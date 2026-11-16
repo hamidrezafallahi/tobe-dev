@@ -1,6 +1,17 @@
 import type { CSSProperties } from "react";
 
+import {
+  customFontFaceCss,
+  DEFAULT_FONT_KEY,
+  DEFAULT_HEADING_FONT_KEY,
+  findFont,
+  type FontOption,
+  fontStack,
+  headingFontStack,
+} from "@lib/fontCatalog";
 import type { MessageKey } from "@lib/i18n/messages";
+import type { ThemeTypographyValue } from "@components/settings/ThemeTypography";
+import { bodyTextScale, headingTextScale } from "@lib/typography";
 import { THEME_COLOR_KEYS, type ThemeColorKey, type ThemePalette } from "@models/siteContent";
 
 /**
@@ -204,17 +215,77 @@ export function toPalette(row: Partial<Record<ThemeColorKey, unknown>> | null | 
   return palette;
 }
 
+/** Typography of a theme row (fonts and text sizes); every field is optional so old rows still work. */
+export type ThemeTypographyRow = {
+  fontFamily?: unknown;
+  headingFontFamily?: unknown;
+  bodyTextSize?: unknown;
+  bodyTextSizePx?: unknown;
+  headingTextSize?: unknown;
+  headingTextSizePx?: unknown;
+};
+
+/** Studio defaults: the fonts and sizes the site has always had. */
+export const DEFAULT_TYPOGRAPHY: ThemeTypographyValue = {
+  fontFamily: DEFAULT_FONT_KEY,
+  headingFontFamily: DEFAULT_HEADING_FONT_KEY,
+  bodyTextSize: "medium",
+  bodyTextSizePx: null,
+  headingTextSize: "medium",
+  headingTextSizePx: null,
+};
+
+/** Typography of an API row for the studio; missing fields (older API) fall back to the defaults. */
+export function toTypography(row: ThemeTypographyRow | null | undefined): ThemeTypographyValue {
+  const d = DEFAULT_TYPOGRAPHY;
+  return {
+    fontFamily: str(row?.fontFamily) ?? d.fontFamily,
+    headingFontFamily: str(row?.headingFontFamily) ?? d.headingFontFamily,
+    bodyTextSize: str(row?.bodyTextSize) ?? d.bodyTextSize,
+    bodyTextSizePx: num(row?.bodyTextSizePx),
+    headingTextSize: str(row?.headingTextSize) ?? d.headingTextSize,
+    headingTextSizePx: num(row?.headingTextSizePx),
+  };
+}
+
+const str = (v: unknown) => (typeof v === "string" ? v : null);
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
 /**
  * CSS for the active theme. Only token groups whose colours differ from the stylesheet are written, so the
- * default theme leaves tobe.css untouched. Values are re-validated as hex: nothing but colours reaches <style>.
- * The doubled :root selector wins over tobe.css regardless of stylesheet order.
+ * default theme leaves tobe.css untouched. Values are re-validated: colours as hex, fonts against the catalog (or
+ * the uploaded fonts the API listed and toCustomFontOptions validated) and sizes as numbers, so nothing but those
+ * reaches the stylesheet. The doubled :root selector wins over tobe.css regardless of stylesheet order.
+ * Fonts at their default (Vazirmatn) and sizes at 1 are omitted: the stylesheet then looks as it always did.
  */
-export function themeToCss(row: Partial<Record<ThemeColorKey, unknown>> | null | undefined): string {
+export function themeToCss(
+  row: (Partial<Record<ThemeColorKey, unknown>> & ThemeTypographyRow) | null | undefined,
+  customFonts: FontOption[] = []
+): string {
   if (!row) return "";
   const p = toPalette(row);
   const pairs = TOKEN_GROUPS.filter((g) => g.deps.some((k) => p[k] !== DEFAULT_PALETTE[k])).flatMap((g) => g.tokens(p));
-  const body = pairs.filter(([, v]) => HEX.test(v)).map(([k, v]) => `${k}:${v}`).join(";");
-  return body ? `:root:root{${body}}` : "";
+  const vars = pairs.filter(([, v]) => HEX.test(v)).map(([k, v]) => `${k}:${v}`);
+
+  const bodyKey = str(row.fontFamily);
+  const headingKey = str(row.headingFontFamily);
+  const bodyFont = findFont(bodyKey, customFonts);
+  const headingFont = findFont(headingKey, customFonts);
+  if (bodyFont && bodyFont.key !== DEFAULT_FONT_KEY) vars.push(`--font-body:${fontStack(bodyFont.key, customFonts)}`);
+  if (headingFont && headingFont.key !== DEFAULT_HEADING_FONT_KEY) {
+    vars.push(`--font-heading:${headingFontStack(headingFont.key, customFonts)}`);
+  }
+
+  const bodyPx = num(row.bodyTextSizePx);
+  const headingPx = num(row.headingTextSizePx);
+  const textScale = bodyTextScale(str(row.bodyTextSize), bodyPx);
+  const headingScale = headingTextScale(str(row.headingTextSize), headingPx);
+  if (textScale !== 1) vars.push(`--text-scale:${textScale}`);
+  if (headingScale !== 1) vars.push(`--heading-scale:${headingScale}`);
+
+  // Only the uploaded fonts this theme uses are declared, so no other file is fetched.
+  const faces = customFontFaceCss([bodyFont, headingFont].filter((f, i, all): f is FontOption => Boolean(f?.family) && all.indexOf(f) === i));
+  return `${faces}${vars.length ? `:root:root{${vars.join(";")}}` : ""}`;
 }
 
 const PREVIEW_VAR: Record<ThemeColorKey, string> = {

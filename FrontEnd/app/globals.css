@@ -8,6 +8,16 @@
   --font-display: var(--font-literata);
 }
 
+/* Text size from the active theme (lib/theme.ts). postcss/font-scale.cjs multiplies every fixed font-size by
+   --text-scale; headings re-point it to --heading-scale, so body text and headings scale independently. */
+:root {
+  --text-scale: 1;
+  --heading-scale: 1;
+}
+:where(h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4) {
+  --text-scale: var(--heading-scale, 1);
+}
+
 /* Legacy tokens still read by a few untouched widgets (e.g. Jalali date pickers). */
 :root {
   --color-navy: #16395f;

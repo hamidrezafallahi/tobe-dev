@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IGrammarPracticeQuestionRepository, GrammarPracticeQuestionRepository>();
         services.AddScoped<IAnnouncementBarRepository, AnnouncementBarRepository>();
         services.AddScoped<IThemeSettingRepository, ThemeSettingRepository>();
+        services.AddScoped<ICustomFontRepository, CustomFontRepository>();
         services.AddScoped<IFaqRepository, FaqRepository>();
         services.AddScoped<IVocabularyWordRepository, VocabularyWordRepository>();
         services.AddScoped<IContactRequestRepository, ContactRequestRepository>();

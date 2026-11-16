@@ -3,6 +3,7 @@ export const SITE_TAGS = {
   theme: "site-theme",
   announcement: "site-announcement",
   faqs: "site-faqs",
+  customFonts: "site-custom-fonts",
 } as const;
 
 export type SiteTag = (typeof SITE_TAGS)[keyof typeof SITE_TAGS];

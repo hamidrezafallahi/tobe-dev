@@ -247,3 +247,52 @@ public class GetThemeSettingByIdQueryHandler(IUnitOfWork db)
             : ServiceResult<ThemeSettingDto>.Ok(SiteContentMap.ToDto(theme));
     }
 }
+
+// ================= custom fonts =================
+
+public class GetPublicCustomFontsQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetPublicCustomFontsQuery, ServiceResult<List<CustomFontDto>>>
+{
+    public async Task<ServiceResult<List<CustomFontDto>>> Handle(GetPublicCustomFontsQuery request, CancellationToken cancellationToken)
+    {
+        var rows = await db.CustomFonts
+            .Where(f => f.IsActive && f.FileUrl != "")
+            .OrderBy(f => f.Id)
+            .ToListAsync(cancellationToken);
+        return ServiceResult<List<CustomFontDto>>.Ok(rows.Select(SiteContentMap.ToDto).ToList());
+    }
+}
+
+public class GetCustomFontsQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetCustomFontsQuery, ServiceResult<PagedListDto<CustomFontDto>>>
+{
+    public async Task<ServiceResult<PagedListDto<CustomFontDto>>> Handle(GetCustomFontsQuery request, CancellationToken cancellationToken)
+    {
+        var (page, size) = SiteContentMap.Paging(request.Page, request.PageSize);
+        IQueryable<CustomFont> query = db.CustomFonts;
+        if (request.OnlyActives == true)
+            query = query.Where(f => f.IsActive);
+        if (!string.IsNullOrWhiteSpace(request.Q))
+        {
+            var q = request.Q.Trim();
+            query = query.Where(f => f.NameFa.Contains(q) || f.NameEn.Contains(q));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var rows = await query.OrderBy(f => f.Id).Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
+        return ServiceResult<PagedListDto<CustomFontDto>>.Ok(
+            new PagedListDto<CustomFontDto>(rows.Select(SiteContentMap.ToDto).ToList(), total, page, size));
+    }
+}
+
+public class GetCustomFontByIdQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetCustomFontByIdQuery, ServiceResult<CustomFontDto>>
+{
+    public async Task<ServiceResult<CustomFontDto>> Handle(GetCustomFontByIdQuery request, CancellationToken cancellationToken)
+    {
+        var font = await db.CustomFonts.FirstOrDefaultAsync(f => f.Id == request.Id, cancellationToken);
+        return font is null
+            ? ServiceResult<CustomFontDto>.NotFound("Font not found.")
+            : ServiceResult<CustomFontDto>.Ok(SiteContentMap.ToDto(font));
+    }
+}

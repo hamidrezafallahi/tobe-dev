@@ -273,7 +273,9 @@ public class ThemeSettingsController(IMediator mediator) : ControllerBase
         return (await mediator.Send(new CreateThemeSettingCommand(
             r.Name, r.PrimaryColor, r.SecondaryColor, r.HighlightColor, r.NeutralColor,
             r.SuccessColor, r.ErrorColor, r.WarningColor, r.InfoColor,
-            r.SurfaceColor, r.SurfaceMutedColor, r.BorderColor, r.TextColor, r.TextMutedColor, userId.Value), ct))
+            r.SurfaceColor, r.SurfaceMutedColor, r.BorderColor, r.TextColor, r.TextMutedColor,
+            r.FontFamily, r.HeadingFontFamily, r.BodyTextSize, r.BodyTextSizePx, r.HeadingTextSize, r.HeadingTextSizePx,
+            userId.Value), ct))
             .ToActionResult();
     }
 
@@ -286,7 +288,9 @@ public class ThemeSettingsController(IMediator mediator) : ControllerBase
         return (await mediator.Send(new UpdateThemeSettingCommand(
             r.Id, r.Name, r.PrimaryColor, r.SecondaryColor, r.HighlightColor, r.NeutralColor,
             r.SuccessColor, r.ErrorColor, r.WarningColor, r.InfoColor,
-            r.SurfaceColor, r.SurfaceMutedColor, r.BorderColor, r.TextColor, r.TextMutedColor, userId.Value), ct))
+            r.SurfaceColor, r.SurfaceMutedColor, r.BorderColor, r.TextColor, r.TextMutedColor,
+            r.FontFamily, r.HeadingFontFamily, r.BodyTextSize, r.BodyTextSizePx, r.HeadingTextSize, r.HeadingTextSizePx,
+            userId.Value), ct))
             .ToActionResult();
     }
 
@@ -309,6 +313,79 @@ public class ThemeSettingsController(IMediator mediator) : ControllerBase
         if (userId is null) return Unauthorized();
         return (await mediator.Send(new DeleteThemeSettingCommand(id, userId.Value), ct)).ToActionResult();
     }
+}
+
+/// <summary>Fonts the director uploads in the theme studio. Anyone reads the active ones (the site needs them for @font-face).</summary>
+[ApiController]
+[Route("api/[controller]")]
+public class CustomFontsController(IMediator mediator) : ControllerBase
+{
+    private const long MaxFormBytes = 6 * 1024 * 1024;
+
+    [HttpGet("public")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Public(CancellationToken ct)
+        => (await mediator.Send(new GetPublicCustomFontsQuery(), ct)).ToActionResult();
+
+    [HttpGet]
+    [Authorize(Roles = SiteSettingsRoles.Director)]
+    public async Task<IActionResult> List(
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        [FromQuery] string? q,
+        [FromQuery] bool? onlyActives,
+        CancellationToken ct)
+        => (await mediator.Send(new GetCustomFontsQuery(page, pageSize, q, onlyActives), ct)).ToActionResult();
+
+    [HttpGet("{id:int}")]
+    [Authorize(Roles = SiteSettingsRoles.Director)]
+    public async Task<IActionResult> Get(int id, CancellationToken ct)
+        => (await mediator.Send(new GetCustomFontByIdQuery(id), ct)).ToActionResult();
+
+    [HttpPost]
+    [Authorize(Roles = SiteSettingsRoles.Director)]
+    [RequestSizeLimit(MaxFormBytes)]
+    public async Task<IActionResult> Create([FromForm] CustomFontForm form, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        await using var content = form.FontFile is { Length: > 0 } file ? file.OpenReadStream() : null;
+        return (await mediator.Send(new CreateCustomFontCommand(
+            form.NameFa, form.NameEn, form.Category, ToUpload(form.FontFile, content), userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpPut]
+    [Authorize(Roles = SiteSettingsRoles.Director)]
+    [RequestSizeLimit(MaxFormBytes)]
+    public async Task<IActionResult> Update([FromForm] CustomFontForm form, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        await using var content = form.FontFile is { Length: > 0 } file ? file.OpenReadStream() : null;
+        return (await mediator.Send(new UpdateCustomFontCommand(
+            form.Id, form.NameFa, form.NameEn, form.Category, ToUpload(form.FontFile, content), userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpPut("active")]
+    [Authorize(Roles = SiteSettingsRoles.Director)]
+    public async Task<IActionResult> Active([FromBody] ActiveRequest request, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new SetCustomFontActiveCommand(request.Id, request.IsActive, userId.Value), ct)).ToActionResult();
+    }
+
+    [HttpDelete("{id:int}")]
+    [Authorize(Roles = SiteSettingsRoles.Director)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        return (await mediator.Send(new DeleteCustomFontCommand(id, userId.Value), ct)).ToActionResult();
+    }
+
+    private static SiteImageUpload? ToUpload(IFormFile? file, Stream? content) =>
+        file is null || content is null ? null : new SiteImageUpload(content, file.FileName, file.ContentType, file.Length);
 }
 
 public record FaqRequest(int Id, string? Question, string? Answer, int? DisplayOrder, bool? IsActive);
@@ -369,4 +446,19 @@ public record ThemeSettingRequest(
     string? SurfaceMutedColor,
     string? BorderColor,
     string? TextColor,
-    string? TextMutedColor);
+    string? TextMutedColor,
+    string? FontFamily,
+    string? HeadingFontFamily,
+    string? BodyTextSize,
+    int? BodyTextSizePx,
+    string? HeadingTextSize,
+    int? HeadingTextSizePx);
+
+public class CustomFontForm
+{
+    public int Id { get; init; }
+    public string? NameFa { get; init; }
+    public string? NameEn { get; init; }
+    public string? Category { get; init; }
+    public IFormFile? FontFile { get; init; }
+}

@@ -84,6 +84,13 @@ export interface ThemeSetting extends ThemePalette {
   id: number;
   isActive: boolean;
   name: string;
+  /** Font keys (lib/fontCatalog.ts); absent on rows from an older API. */
+  fontFamily?: string;
+  headingFontFamily?: string;
+  bodyTextSize?: string;
+  bodyTextSizePx?: number | null;
+  headingTextSize?: string;
+  headingTextSizePx?: number | null;
   createdAt: string;
   updatedAt?: string | null;
 }

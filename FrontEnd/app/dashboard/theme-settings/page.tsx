@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import DashShell from "@components/shell/DashShell";
 import ThemePreview from "@components/settings/ThemePreview";
 import { Empty, ErrorNote, Icon, LoadingCards, PageHead, Pill } from "@components/ui/kit";
+import { findFont, toCustomFontOptions, type CustomFontDto, type FontOption } from "@lib/fontCatalog";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
 import { refreshSite, reloadThemeStylesheet } from "@lib/refreshSite";
@@ -28,6 +29,12 @@ const KEY_COLORS: Array<[ThemeColorKey, MessageKey]> = [
   ["borderColor", colorLabelKey("borderColor")],
 ];
 
+/** Display name of a font key in the visitor's language; unknown keys show the default font. */
+function fontLabel(key: string | undefined, custom: FontOption[], locale: string) {
+  const f = findFont(key ?? "vazirmatn", custom) ?? findFont("vazirmatn")!;
+  return locale === "fa" ? f.fa : f.en;
+}
+
 function Dots({ theme }: { theme: ThemeSetting }) {
   return (
     <span className="row" style={{ gap: 4, flex: "none" }} aria-hidden="true">
@@ -40,10 +47,14 @@ function Dots({ theme }: { theme: ThemeSetting }) {
 
 /** Which palette the site wears; switch to another one or start a new one. */
 export default function ThemeSettingsPage() {
-  const { t, num } = useI18n();
+  const { t, num, locale } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const director = hasDirectorAccess(role);
   const list = useApi<PagedList<ThemeSetting>>(director ? "ThemeSettings?pageSize=200" : null, { id: "theme-settings" });
+  const fonts = useApi<CustomFontDto[]>(director ? "CustomFonts/public" : null, { id: "custom-fonts" });
+  const customFonts = useMemo(() => toCustomFontOptions(fonts.data), [fonts.data]);
+  const fontsLine = (th: ThemeSetting) =>
+    t("theme.fontsLine", { body: fontLabel(th.fontFamily, customFonts, locale), heading: fontLabel(th.headingFontFamily, customFonts, locale) });
   const { run, busy } = useAction();
   const [confirmId, setConfirmId] = useState<number | null>(null);
 
@@ -119,6 +130,7 @@ export default function ThemeSettingsPage() {
                     </div>
                   ))}
                 </dl>
+                <p className="sm mut">{fontsLine(live)}</p>
                 <div className="row wrap-r gap-s">
                   <Link className="btn pri" href={`${BASE}/${live.id}`}>
                     <Icon name="edit" size="s" />
@@ -154,6 +166,7 @@ export default function ThemeSettingsPage() {
                     <b className="h4" style={{ overflowWrap: "anywhere" }}>
                       {theme.name}
                     </b>
+                    <span className="xs mut">{fontsLine(theme)}</span>
                   </div>
                   <Dots theme={theme} />
                 </div>
