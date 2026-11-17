@@ -15,7 +15,7 @@ import {
 import { useI18n } from "@lib/i18n/useI18n";
 import { refreshSite } from "@lib/refreshSite";
 import { SITE_TAGS } from "@lib/siteTags";
-import { BODY_PX_RANGE, HEADING_PX_RANGE, bodyTextScale, headingTextScale, type TextSizeKey } from "@lib/typography";
+import { BODY_PX_RANGE, FONT_WEIGHTS, HEADING_PX_RANGE, bodyTextScale, headingTextScale, type FontWeightLevel, type TextSizeKey } from "@lib/typography";
 import { uploadWithProgress } from "@lib/uploadWithProgress";
 
 /** The fonts and text sizes of a theme, as edited in the studio. */
@@ -26,6 +26,9 @@ export type ThemeTypographyValue = {
   bodyTextSizePx: number | null;
   headingTextSize: string;
   headingTextSizePx: number | null;
+  /** 100…1000, or null for the weights the site was designed with. */
+  bodyFontWeight: FontWeightLevel | null;
+  headingFontWeight: FontWeightLevel | null;
 };
 
 const SIZES: TextSizeKey[] = ["small", "medium", "large", "custom"];
@@ -37,6 +40,8 @@ export function typographyPreviewStyle(v: ThemeTypographyValue, custom: FontOpti
     "--font-heading": headingFontStack(v.headingFontFamily, custom),
     "--text-scale": bodyTextScale(v.bodyTextSize, v.bodyTextSizePx),
     "--heading-scale": headingTextScale(v.headingTextSize, v.headingTextSizePx),
+    ...(v.headingFontWeight !== null ? { "--tp-hw": v.headingFontWeight } : {}),
+    ...(v.bodyFontWeight !== null ? { fontWeight: v.bodyFontWeight } : {}),
     fontFamily: "var(--f)",
   } as CSSProperties;
 }
@@ -215,6 +220,45 @@ function TextSizePicker({
   );
 }
 
+/** Ten weight levels plus «as designed», each chip drawn in its own weight with the chosen font. */
+function WeightPicker({
+  label,
+  value,
+  fontFamily,
+  onChange,
+}: {
+  label: string;
+  value: FontWeightLevel | null;
+  fontFamily: string;
+  onChange: (w: FontWeightLevel | null) => void;
+}) {
+  const { t, num } = useI18n();
+  return (
+    <div className="col gap-s" role="radiogroup" aria-label={label}>
+      <b className="sm">{label}</b>
+      <div className="chips">
+        <button type="button" role="radio" aria-checked={value === null} className={cx("chip", value === null && "on")} onClick={() => onChange(null)}>
+          {t("theme.weight.default")}
+        </button>
+        {FONT_WEIGHTS.map((w) => (
+          <button
+            key={w}
+            type="button"
+            role="radio"
+            aria-checked={value === w}
+            className={cx("chip", value === w && "on")}
+            style={{ fontFamily, fontWeight: w }}
+            onClick={() => onChange(w)}
+            title={t(`theme.weight.w${w}`)}
+          >
+            {t(`theme.weight.w${w}`)} <span className="c">{num(w)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Whether the custom pixel sizes are in range (the studio blocks saving otherwise). */
 export function typographyValid(v: ThemeTypographyValue): boolean {
   const ok = (size: string, px: number | null, r: { min: number; max: number }) =>
@@ -281,6 +325,26 @@ export default function ThemeTypography({
           onChange={(s, px) => onChange({ ...value, headingTextSize: s, headingTextSizePx: px })}
         />
         <span className="xs mut">{t("theme.size.scaleNote", { body: num(bodyTextScale(value.bodyTextSize, value.bodyTextSizePx)), heading: num(headingTextScale(value.headingTextSize, value.headingTextSizePx)) })}</span>
+      </section>
+
+      <section className="card col gap-m">
+        <div className="col" style={{ gap: 0 }}>
+          <b className="h3">{t("theme.weight.title")}</b>
+          <span className="xs mut">{t("theme.weight.hint")}</span>
+        </div>
+        <WeightPicker
+          label={t("theme.weight.body")}
+          value={value.bodyFontWeight}
+          fontFamily={fontStack(value.fontFamily, custom)}
+          onChange={(w) => onChange({ ...value, bodyFontWeight: w })}
+        />
+        <WeightPicker
+          label={t("theme.weight.headings")}
+          value={value.headingFontWeight}
+          fontFamily={headingFontStack(value.headingFontFamily, custom)}
+          onChange={(w) => onChange({ ...value, headingFontWeight: w })}
+        />
+        <span className="xs mut">{t("theme.weight.note")}</span>
       </section>
     </>
   );

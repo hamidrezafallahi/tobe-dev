@@ -35,6 +35,23 @@ public class PlacementTest : BaseEntity
         Questions.Add(question);
         return question;
     }
+
+    public const int TitleMaxLength = 200;
+    public const int MaxQuestions = 200;
+
+    /// <summary>Staff edit the title and whether students can take the test; a published test needs questions.</summary>
+    public void Update(string title, bool isPublished, int activeQuestionCount, int? currentUserId = null)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            throw new DomainException("Title is required.");
+        if (title.Trim().Length > TitleMaxLength)
+            throw new DomainException($"Title can be at most {TitleMaxLength} characters.");
+        if (isPublished && activeQuestionCount == 0)
+            throw new DomainException("Add at least one question before publishing the test.");
+        Title = title.Trim();
+        IsPublished = isPublished;
+        MarkUpdated(currentUserId);
+    }
 }
 
 public class PlacementQuestion : BaseEntity
@@ -68,6 +85,58 @@ public class PlacementQuestion : BaseEntity
         var choice = PlacementChoice.Create(Id, text, isCorrect, sortOrder, currentUserId);
         Choices.Add(choice);
         return choice;
+    }
+
+    public const int PromptMaxLength = 1000;
+    public const int ChoiceMaxLength = 500;
+    public const int MinChoices = 2;
+    public const int MaxChoices = 6;
+
+    /// <summary>Checks a prompt and its choices: 2 to 6 non-empty, distinct choices and exactly one correct answer.</summary>
+    public static void Validate(string prompt, IReadOnlyList<(string Text, bool IsCorrect)> choices)
+    {
+        if (string.IsNullOrWhiteSpace(prompt))
+            throw new DomainException("Question prompt is required.");
+        if (prompt.Trim().Length > PromptMaxLength)
+            throw new DomainException($"Question prompt can be at most {PromptMaxLength} characters.");
+        if (choices.Count < MinChoices || choices.Count > MaxChoices)
+            throw new DomainException($"A question needs {MinChoices} to {MaxChoices} choices.");
+        if (choices.Any(c => string.IsNullOrWhiteSpace(c.Text)))
+            throw new DomainException("Choice text is required.");
+        if (choices.Any(c => c.Text.Trim().Length > ChoiceMaxLength))
+            throw new DomainException($"A choice can be at most {ChoiceMaxLength} characters.");
+        if (choices.Select(c => c.Text.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != choices.Count)
+            throw new DomainException("Choices must be different from each other.");
+        if (choices.Count(c => c.IsCorrect) != 1)
+            throw new DomainException("Mark exactly one choice as the correct answer.");
+    }
+
+    /// <summary>
+    /// New prompt and choices. Changed choices are replaced (old rows soft-deleted) rather than edited in place, so
+    /// answers from earlier attempts still point at the choice the student actually saw.
+    /// </summary>
+    public void Edit(string prompt, IReadOnlyList<(string Text, bool IsCorrect)> choices, int? currentUserId = null)
+    {
+        Validate(prompt, choices);
+        Prompt = prompt.Trim();
+        var current = Choices.Where(c => !c.IsDeleted).OrderBy(c => c.SortOrder).ToList();
+        var unchanged = current.Count == choices.Count
+            && current.Zip(choices).All(p => p.First.Text == p.Second.Text.Trim() && p.First.IsCorrect == p.Second.IsCorrect);
+        if (!unchanged)
+        {
+            foreach (var old in current)
+                old.Delete(currentUserId);
+            for (var i = 0; i < choices.Count; i++)
+                AddChoice(choices[i].Text, choices[i].IsCorrect, i + 1, currentUserId);
+        }
+        MarkUpdated(currentUserId);
+    }
+
+    public void MoveTo(int sortOrder, int? currentUserId = null)
+    {
+        if (SortOrder == sortOrder) return;
+        SortOrder = sortOrder;
+        MarkUpdated(currentUserId);
     }
 }
 

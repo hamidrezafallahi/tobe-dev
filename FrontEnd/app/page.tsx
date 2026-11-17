@@ -3,7 +3,7 @@ import Link from "next/link";
 import PublicShell from "@components/shell/PublicShell";
 import { CANDO, JsonLd, ReviewCard, TeacherCard } from "@components/site/blocks";
 import FaqList from "@components/site/FaqList";
-import { ArticleCard, BannerScene, CourseTile, HeroScene, SectionHead } from "@components/site/landing";
+import { ArticleCard, BannerScene, BlogCard, CourseTile, HeroScene, SectionHead } from "@components/site/landing";
 import { classModeKeys } from "@components/site/levels";
 import { Bar, Icon, Lvl, Pill, Stars, type IconName } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
@@ -11,6 +11,7 @@ import type { MessageKey } from "@lib/i18n/messages";
 import { getI18n } from "@lib/i18n/server";
 import { serverGet } from "@lib/serverApi";
 import { getPublishedFaqs } from "@lib/siteSettings";
+import type { ArticleSummary } from "@models/articles";
 import type { InstituteReviews, PublicCourseCard, PublicTeacherCard } from "@models/index";
 import type { GrammarListItem, PublicSchedule, PublicScheduleItem } from "@models/redesign";
 
@@ -41,14 +42,18 @@ const FEATURES: Array<[IconName, MessageKey, MessageKey]> = [
 
 export default async function HomePage() {
   const { t, num, fmtTime, fmtWeekday, list } = await getI18n();
-  const [courses, teachers, reviews, schedule, grammar, faqs] = await Promise.all([
+  const [courses, teachers, reviews, schedule, grammar, faqs, articles] = await Promise.all([
     serverGet<PublicCourseCard[]>("PublicCourses"),
     serverGet<PublicTeacherCard[]>("Teachers"),
     serverGet<InstituteReviews>("Reviews/institute?take=3"),
     serverGet<PublicSchedule>("PublicSchedule"),
     serverGet<GrammarListItem[]>("Grammar"),
     getPublishedFaqs(5),
+    serverGet<ArticleSummary[]>("Articles"),
   ]);
+  // Newest blog articles first, topped up with grammar lessons so the row always has three cards.
+  const latestArticles = (articles ?? []).slice(0, 3);
+  const fillGrammar = (grammar ?? []).slice(0, 3 - latestArticles.length);
 
   const topCourses = [...(courses ?? [])].sort((a, b) => b.openClassCount - a.openClassCount).slice(0, 4);
   const weekClasses = Object.values(
@@ -237,12 +242,15 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {grammar && grammar.length > 0 ? (
+      {latestArticles.length + fillGrammar.length > 0 ? (
         <section className="sect lsect" aria-labelledby="art-h">
           <div className="wrap col gap-l">
-            <SectionHead id="art-h" title={t("homePage.articles")} href="/grammar" />
+            <SectionHead id="art-h" title={t("homePage.articles")} href={latestArticles.length ? "/articles" : "/grammar"} />
             <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
-              {grammar.slice(0, 3).map((g) => (
+              {latestArticles.map((a) => (
+                <BlogCard key={`a${a.id}`} a={a} />
+              ))}
+              {fillGrammar.map((g) => (
                 <ArticleCard key={g.id} g={g} />
               ))}
             </div>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import PublicShell from "@components/shell/PublicShell";
 import { JsonLd } from "@components/site/blocks";
@@ -50,6 +51,9 @@ export default async function VocabularyPage({ searchParams }: { searchParams: P
             <h1 className="h1">{t("vocabPage.h1")}</h1>
             <p className="lead">{t("vocabPage.lead")}</p>
           </div>
+          <Link className="btn pri" href="/vocabulary/practice" style={{ alignSelf: "flex-start" }}>
+            {t("vocabPractice.practiceLink")}
+          </Link>
         </div>
       </section>
       <VocabularyClient initial={list} initialQ={q} initialLevel={level} />

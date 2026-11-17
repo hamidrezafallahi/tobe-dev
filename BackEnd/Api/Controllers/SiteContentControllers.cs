@@ -275,6 +275,7 @@ public class ThemeSettingsController(IMediator mediator) : ControllerBase
             r.SuccessColor, r.ErrorColor, r.WarningColor, r.InfoColor,
             r.SurfaceColor, r.SurfaceMutedColor, r.BorderColor, r.TextColor, r.TextMutedColor,
             r.FontFamily, r.HeadingFontFamily, r.BodyTextSize, r.BodyTextSizePx, r.HeadingTextSize, r.HeadingTextSizePx,
+            r.BodyFontWeight, r.HeadingFontWeight,
             userId.Value), ct))
             .ToActionResult();
     }
@@ -290,6 +291,7 @@ public class ThemeSettingsController(IMediator mediator) : ControllerBase
             r.SuccessColor, r.ErrorColor, r.WarningColor, r.InfoColor,
             r.SurfaceColor, r.SurfaceMutedColor, r.BorderColor, r.TextColor, r.TextMutedColor,
             r.FontFamily, r.HeadingFontFamily, r.BodyTextSize, r.BodyTextSizePx, r.HeadingTextSize, r.HeadingTextSizePx,
+            r.BodyFontWeight, r.HeadingFontWeight,
             userId.Value), ct))
             .ToActionResult();
     }
@@ -452,7 +454,9 @@ public record ThemeSettingRequest(
     string? BodyTextSize,
     int? BodyTextSizePx,
     string? HeadingTextSize,
-    int? HeadingTextSizePx);
+    int? HeadingTextSizePx,
+    int? BodyFontWeight = null,
+    int? HeadingFontWeight = null);
 
 public class CustomFontForm
 {

@@ -57,7 +57,7 @@ svg.i.fill{fill:currentColor}
 
 /* type scale */
 /* Persian headings follow the theme's heading font (--font-heading, set by /theme.css); default is the body font. :where() keeps .lat (Literata) winning for Latin words. */
-:where(h1,h2,h3,h4,.h1,.h2,.h3,.h4){font-family:var(--font-heading,var(--f))}
+:where(h1,h2,h3,h4,h5,h6,.h-xl,.h1,.h2,.h3,.h4,.tp-h){font-family:var(--font-heading,var(--f))}
 .h-xl{font-size:46px;line-height:1.35;font-weight:800;color:var(--ink);text-wrap:balance}
 .h1{font-size:30px;line-height:1.45;font-weight:800;color:var(--ink);text-wrap:balance}
 .h2{font-size:23px;line-height:1.5;font-weight:750;color:var(--ink);text-wrap:balance}
@@ -681,7 +681,7 @@ input[type=range]{accent-color:var(--teal);width:100%}
 .tpv .tp-menu{margin-inline-start:auto;color:var(--tt);display:grid}
 .tpv .tp-hero{display:flex;flex-direction:column;gap:6px;padding:18px 16px;background:var(--tc);border-bottom:1px solid var(--tb)}
 .tpv .tp-eye{font-weight:700;font-size:11px;color:color-mix(in srgb,var(--tp) 78%,#000)}
-.tpv .tp-h{font-size:17px;line-height:1.5;font-weight:800;color:var(--ts)}
+.tpv .tp-h{font-size:17px;line-height:1.5;font-weight:var(--tp-hw,800);color:var(--ts)}
 .tpv .tp-lead{color:var(--tx)}
 .tpv .tp-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px 16px;background:var(--tn)}
 .tpv .tp-card{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:11px;background:var(--tc);border:1px solid var(--tb);min-width:0}

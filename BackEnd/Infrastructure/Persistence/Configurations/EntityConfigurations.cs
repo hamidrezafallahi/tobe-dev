@@ -226,6 +226,25 @@ public class GrammarLessonConfiguration : IEntityTypeConfiguration<GrammarLesson
     }
 }
 
+public class ArticleConfiguration : IEntityTypeConfiguration<Article>
+{
+    public void Configure(EntityTypeBuilder<Article> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("Articles");
+        builder.Property(x => x.Title).HasMaxLength(Article.TitleMaxLength).IsRequired();
+        builder.Property(x => x.Slug).HasMaxLength(Article.SlugMaxLength).IsRequired();
+        builder.HasIndex(x => x.Slug).IsUnique();
+        builder.Property(x => x.Summary).HasMaxLength(Article.SummaryMaxLength).IsRequired();
+        builder.Property(x => x.ContentMd).IsRequired();
+        builder.Property(x => x.MetaDescription).HasMaxLength(Article.MetaDescriptionMaxLength);
+        builder.Property(x => x.CoverImageUrl).HasMaxLength(Article.CoverMaxLength);
+        builder.Property(x => x.AuthorName).HasMaxLength(Article.AuthorMaxLength);
+        builder.Property(x => x.Tags).HasMaxLength(Article.TagsMaxLength);
+        builder.HasIndex(x => new { x.IsPublished, x.PublishedAt });
+    }
+}
+
 public class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMessage>
 {
     public void Configure(EntityTypeBuilder<ChatMessage> builder)

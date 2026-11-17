@@ -14,7 +14,7 @@
   --text-scale: 1;
   --heading-scale: 1;
 }
-:where(h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4) {
+:where(h1, h2, h3, h4, h5, h6, .h-xl, .h1, .h2, .h3, .h4, .tp-h) {
   --text-scale: var(--heading-scale, 1);
 }
 

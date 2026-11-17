@@ -60,6 +60,8 @@ public record ThemeSettingDto(
     int? BodyTextSizePx,
     string HeadingTextSize,
     int? HeadingTextSizePx,
+    int? BodyFontWeight,
+    int? HeadingFontWeight,
     DateTime CreatedAt,
     DateTime? UpdatedAt);
 

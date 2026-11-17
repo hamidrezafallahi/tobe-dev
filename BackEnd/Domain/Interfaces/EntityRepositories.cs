@@ -15,6 +15,7 @@ public interface ILiveSessionRepository : IRepository<LiveSession> { }
 public interface ILiveSessionParticipantRepository : IRepository<LiveSessionParticipant> { }
 public interface ILibraryItemRepository : IRepository<LibraryItem> { }
 public interface IGrammarLessonRepository : IRepository<GrammarLesson> { }
+public interface IArticleRepository : IRepository<Article> { }
 public interface ITeacherProfileRepository : IRepository<TeacherProfile> { }
 public interface ITeacherProfileLanguageRepository : IRepository<TeacherProfileLanguage> { }
 public interface ICoursePublicProfileRepository : IRepository<CoursePublicProfile> { }

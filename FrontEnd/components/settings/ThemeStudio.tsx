@@ -112,7 +112,15 @@ export default function ThemeStudio({
       toast(t("theme.size.invalid"), true);
       return;
     }
-    const body = { ...(id ? { id } : {}), name: name.trim(), ...palette, ...typography };
+    // The API reads a missing weight as "unchanged"; 0 puts it back to the designed weights.
+    const body = {
+      ...(id ? { id } : {}),
+      name: name.trim(),
+      ...palette,
+      ...typography,
+      bodyFontWeight: typography.bodyFontWeight ?? 0,
+      headingFontWeight: typography.headingFontWeight ?? 0,
+    };
     const r = await run("ThemeSettings", id ? "PUT" : "POST", body, id ? (isActive ? t("theme.savedActive") : t("theme.saved")) : t("theme.created"));
     if (!r.ok) return;
     leaving.current = true;
@@ -257,7 +265,7 @@ export default function ThemeStudio({
         <div style={{ padding: 14, background: "var(--paper)", ...typographyPreviewStyle(typography, customFonts) }}>
           <ThemePreview palette={palette} mobile={device === "mobile"} focus={focus} />
           <div className="col gap-xs" style={{ marginTop: 12 }}>
-            <h2 className="h2">{t("theme.size.sampleHeading")}</h2>
+            <h2 className="h2" style={{ fontWeight: "var(--tp-hw, 750)" }}>{t("theme.size.sampleHeading")}</h2>
             <p>{t("theme.size.sampleBody")}</p>
           </div>
         </div>

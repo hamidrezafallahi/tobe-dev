@@ -34,6 +34,7 @@ internal static class SiteContentMap
         t.SuccessColor, t.ErrorColor, t.WarningColor, t.InfoColor,
         t.SurfaceColor, t.SurfaceMutedColor, t.BorderColor, t.TextColor, t.TextMutedColor,
         t.FontFamily, t.HeadingFontFamily, t.BodyTextSize, t.BodyTextSizePx, t.HeadingTextSize, t.HeadingTextSizePx,
+        t.BodyFontWeight, t.HeadingFontWeight,
         Utc(t.CreatedAt), Utc(t.UpdatedAt));
 
     public static CustomFontDto ToDto(CustomFont f) => new(

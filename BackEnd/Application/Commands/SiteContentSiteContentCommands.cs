@@ -130,6 +130,8 @@ public record CreateThemeSettingCommand(
     int? BodyTextSizePx,
     string? HeadingTextSize,
     int? HeadingTextSizePx,
+    int? BodyFontWeight,
+    int? HeadingFontWeight,
     int CurrentUserId) : IRequest<ServiceResult<ThemeSettingDto>>;
 
 public record UpdateThemeSettingCommand(
@@ -154,6 +156,8 @@ public record UpdateThemeSettingCommand(
     int? BodyTextSizePx,
     string? HeadingTextSize,
     int? HeadingTextSizePx,
+    int? BodyFontWeight,
+    int? HeadingFontWeight,
     int CurrentUserId) : IRequest<ServiceResult<ThemeSettingDto>>;
 
 /// <summary>Activating a theme deactivates every other one (exactly one live theme).</summary>

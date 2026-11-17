@@ -11,7 +11,7 @@ import {
 } from "@lib/fontCatalog";
 import type { MessageKey } from "@lib/i18n/messages";
 import type { ThemeTypographyValue } from "@components/settings/ThemeTypography";
-import { bodyTextScale, headingTextScale } from "@lib/typography";
+import { HEADING_SELECTOR, bodyTextScale, fontWeightOf, headingTextScale } from "@lib/typography";
 import { THEME_COLOR_KEYS, type ThemeColorKey, type ThemePalette } from "@models/siteContent";
 
 /**
@@ -223,6 +223,8 @@ export type ThemeTypographyRow = {
   bodyTextSizePx?: unknown;
   headingTextSize?: unknown;
   headingTextSizePx?: unknown;
+  bodyFontWeight?: unknown;
+  headingFontWeight?: unknown;
 };
 
 /** Studio defaults: the fonts and sizes the site has always had. */
@@ -233,6 +235,8 @@ export const DEFAULT_TYPOGRAPHY: ThemeTypographyValue = {
   bodyTextSizePx: null,
   headingTextSize: "medium",
   headingTextSizePx: null,
+  bodyFontWeight: null,
+  headingFontWeight: null,
 };
 
 /** Typography of an API row for the studio; missing fields (older API) fall back to the defaults. */
@@ -245,6 +249,8 @@ export function toTypography(row: ThemeTypographyRow | null | undefined): ThemeT
     bodyTextSizePx: num(row?.bodyTextSizePx),
     headingTextSize: str(row?.headingTextSize) ?? d.headingTextSize,
     headingTextSizePx: num(row?.headingTextSizePx),
+    bodyFontWeight: fontWeightOf(row?.bodyFontWeight),
+    headingFontWeight: fontWeightOf(row?.headingFontWeight),
   };
 }
 
@@ -272,8 +278,13 @@ export function themeToCss(
   const bodyFont = findFont(bodyKey, customFonts);
   const headingFont = findFont(headingKey, customFonts);
   if (bodyFont && bodyFont.key !== DEFAULT_FONT_KEY) vars.push(`--font-body:${fontStack(bodyFont.key, customFonts)}`);
-  if (headingFont && headingFont.key !== DEFAULT_HEADING_FONT_KEY) {
+  // Headings get their own stack whenever either font differs from the default: without it they would follow
+  // --f, i.e. the body font, and a heading font left at Vazirmatn would silently change with the body font.
+  const bodyCustomized = Boolean(bodyFont && bodyFont.key !== DEFAULT_FONT_KEY);
+  if (headingFont && (headingFont.key !== DEFAULT_HEADING_FONT_KEY || bodyCustomized)) {
     vars.push(`--font-heading:${headingFontStack(headingFont.key, customFonts)}`);
+  } else if (!headingFont && bodyCustomized) {
+    vars.push(`--font-heading:${headingFontStack(DEFAULT_HEADING_FONT_KEY, customFonts)}`);
   }
 
   const bodyPx = num(row.bodyTextSizePx);
@@ -285,7 +296,15 @@ export function themeToCss(
 
   // Only the uploaded fonts this theme uses are declared, so no other file is fetched.
   const faces = customFontFaceCss([bodyFont, headingFont].filter((f, i, all): f is FontOption => Boolean(f?.family) && all.indexOf(f) === i));
-  return `${faces}${vars.length ? `:root:root{${vars.join(";")}}` : ""}`;
+  // Weights: body text inherits from <body>; headings override the weight each heading class sets (800, 750…).
+  // :root:root plus a class in :is() outranks .h1, .shead h2, .prose h2 and the like.
+  const rules: string[] = [];
+  const bodyWeight = fontWeightOf(row.bodyFontWeight);
+  const headingWeight = fontWeightOf(row.headingFontWeight);
+  if (bodyWeight !== null) rules.push(`:root:root body{font-weight:${bodyWeight}}`);
+  if (headingWeight !== null) rules.push(`:root:root ${HEADING_SELECTOR}{font-weight:${headingWeight}}`);
+
+  return `${faces}${vars.length ? `:root:root{${vars.join(";")}}` : ""}${rules.join("")}`;
 }
 
 const PREVIEW_VAR: Record<ThemeColorKey, string> = {

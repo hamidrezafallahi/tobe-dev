@@ -8,6 +8,7 @@ import type { MessageKey } from "@lib/i18n/messages";
 import { getI18n } from "@lib/i18n/server";
 import type { PublicCourseCard } from "@models/index";
 import type { GrammarListItem } from "@models/redesign";
+import { articleHref, articleTags, type ArticleSummary } from "@models/articles";
 
 /* Home page blocks from the 2b landing prototype (server components: they read the visitor's language). Colours come from the theme tokens, so the panel's palette
    (Theme Studio) repaints them; the "2b" preset in lib/theme.ts is the prototype's own palette. */
@@ -272,6 +273,28 @@ export async function ArticleCard({ g }: { g: GrammarListItem }) {
             {t("landing.grammar")} · <span className="ltr">{g.level}</span>
           </span>
           <span>{t("landing.readMinutes", { count: g.readMinutes })}</span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+/** A blog article in the home page's «articles» row (same card as a grammar lesson). */
+export async function BlogCard({ a }: { a: ArticleSummary }) {
+  const { t } = await getI18n();
+  const tag = articleTags(a.tags)[0];
+  return (
+    <Link className="acard" href={articleHref(a.slug)}>
+      <div className="acard-m" aria-hidden="true">
+        {tag ? <span className="acard-term">{tag}</span> : null}
+        <span className="acard-aa lat">Aa</span>
+      </div>
+      <div className="acard-t">
+        <h3>{a.title}</h3>
+        <p className="clamp2">{a.summary}</p>
+        <div className="acard-f">
+          <span>{t("pub.nav.articles")}</span>
+          <span>{t("landing.readMinutes", { count: a.readMinutes })}</span>
         </div>
       </div>
     </Link>

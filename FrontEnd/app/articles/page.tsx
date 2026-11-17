@@ -1,0 +1,98 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import PublicShell from "@components/shell/PublicShell";
+import { JsonLd } from "@components/site/blocks";
+import { Crumbs, Empty, Icon } from "@components/ui/kit";
+import { siteBaseUrl, siteName } from "@lib/api";
+import { dateFa } from "@lib/fa";
+import { getI18n } from "@lib/i18n/server";
+import { serverGet } from "@lib/serverApi";
+import { articleHref, type ArticleSummary } from "@models/articles";
+
+export const revalidate = 300;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t("articlesPage.title"),
+    description: t("articlesPage.description"),
+    alternates: { canonical: "/articles" },
+    openGraph: { type: "website", title: t("articlesPage.title"), description: t("articlesPage.description") },
+  };
+}
+
+export default async function ArticlesPage() {
+  const articles = (await serverGet<ArticleSummary[]>("Articles")) ?? [];
+  const { t } = await getI18n();
+
+  return (
+    <PublicShell active="articles">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Blog",
+          name: t("articlesPage.title"),
+          url: `${siteBaseUrl}/articles`,
+          inLanguage: "fa-IR",
+          publisher: { "@type": "EducationalOrganization", name: siteName, url: siteBaseUrl },
+          blogPost: articles.map((a) => ({
+            "@type": "BlogPosting",
+            headline: a.title,
+            description: a.summary,
+            url: `${siteBaseUrl}${articleHref(a.slug)}`,
+            ...(a.publishedAt ? { datePublished: a.publishedAt } : {}),
+          })),
+        }}
+      />
+      <section className="phead">
+        <div className="wrap col gap-m">
+          <Crumbs items={[[t("crumbs.home"), "/"], [t("articlesPage.crumb")]]} />
+          <div className="col gap-s">
+            <h1 className="h1">{t("articlesPage.h1")}</h1>
+            <p className="lead">{t("articlesPage.lead")}</p>
+          </div>
+        </div>
+      </section>
+      <section className="sect s">
+        <div className="wrap">
+          {articles.length === 0 ? (
+            <Empty
+              icon="note"
+              title={t("articlesPage.emptyT")}
+              text={t("articlesPage.emptyS")}
+              action={
+                <Link className="btn sec" href="/grammar">
+                  {t("articlesPage.toGrammar")}
+                </Link>
+              }
+            />
+          ) : (
+            <ul className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1, listStyle: "none", padding: 0, margin: 0 }}>
+              {articles.map((a) => (
+                <li key={a.id}>
+                  <Link className="card hov col gap-s" style={{ height: "100%" }} href={articleHref(a.slug)}>
+                    {a.coverImageUrl ? (
+                      // Cover URLs are admin-entered (site path or any https host), so a plain img avoids next/image host config.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={a.coverImageUrl} alt={a.title} loading="lazy" style={{ width: "100%", aspectRatio: "16/9", objectFit: "cover", borderRadius: "var(--r)" }} />
+                    ) : null}
+                    <h2 className="h3">{a.title}</h2>
+                    <p className="sm mut" style={{ margin: 0 }}>
+                      {a.summary}
+                    </p>
+                    <span className="xs mut row gap-xs" style={{ marginTop: "auto" }}>
+                      <Icon name="clock" size="s" />
+                      {t("articlesPage.readMinutes", { count: a.readMinutes })}
+                      {a.publishedAt ? <> · {dateFa(a.publishedAt)}</> : null}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    </PublicShell>
+  );
+}

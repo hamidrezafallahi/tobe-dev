@@ -18,6 +18,7 @@ public sealed class UnitOfWork(IServiceProvider services) : IUnitOfWork
     public ILiveSessionParticipantRepository LiveSessionParticipants => services.GetRequiredService<ILiveSessionParticipantRepository>();
     public ILibraryItemRepository LibraryItems => services.GetRequiredService<ILibraryItemRepository>();
     public IGrammarLessonRepository GrammarLessons => services.GetRequiredService<IGrammarLessonRepository>();
+    public IArticleRepository Articles => services.GetRequiredService<IArticleRepository>();
     public ITeacherProfileRepository TeacherProfiles => services.GetRequiredService<ITeacherProfileRepository>();
     public ITeacherProfileLanguageRepository TeacherProfileLanguages => services.GetRequiredService<ITeacherProfileLanguageRepository>();
     public ICoursePublicProfileRepository CoursePublicProfiles => services.GetRequiredService<ICoursePublicProfileRepository>();

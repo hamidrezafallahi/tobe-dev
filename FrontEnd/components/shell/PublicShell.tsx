@@ -15,6 +15,7 @@ const FOOT_NAV: Array<[MessageKey, string]> = [
   ["pub.nav.courses", "/courses"],
   ["pub.nav.grammar", "/grammar"],
   ["pub.nav.vocabulary", "/vocabulary"],
+  ["pub.nav.articles", "/articles"],
   ["pub.nav.teachers", "/teachers"],
   ["pub.nav.about", "/about"],
   ["pub.nav.contact", "/contact"],
@@ -23,6 +24,7 @@ const FOOT_NAV: Array<[MessageKey, string]> = [
 const FOOT_MORE: Array<[MessageKey, string]> = [
   ["pub.nav.schedule", "/schedule"],
   ["pub.nav.placementRequest", "/placement-request"],
+  ["pub.nav.vocabPractice", "/vocabulary/practice"],
   ["pub.nav.library", "/library"],
   ["pub.nav.faq", "/faq"],
   ["pub.nav.verify", "/verify"],

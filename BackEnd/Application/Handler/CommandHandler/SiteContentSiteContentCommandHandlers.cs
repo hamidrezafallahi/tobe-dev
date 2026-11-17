@@ -380,7 +380,8 @@ public class CreateThemeSettingCommandHandler(IUnitOfWork db)
                 request.SurfaceColor, request.SurfaceMutedColor, request.BorderColor, request.TextColor,
                 request.TextMutedColor), request.CurrentUserId,
                 request.FontFamily, request.HeadingFontFamily,
-                new ThemeTypography(request.BodyTextSize, request.BodyTextSizePx, request.HeadingTextSize, request.HeadingTextSizePx),
+                new ThemeTypography(request.BodyTextSize, request.BodyTextSizePx, request.HeadingTextSize, request.HeadingTextSizePx,
+                    request.BodyFontWeight, request.HeadingFontWeight),
                 ThemeFontLookup.IsActiveKey(fonts.Keys));
         }
         catch (DomainException ex)
@@ -414,7 +415,8 @@ public class UpdateThemeSettingCommandHandler(IUnitOfWork db)
                 request.SurfaceColor, request.SurfaceMutedColor, request.BorderColor, request.TextColor,
                 request.TextMutedColor), request.CurrentUserId,
                 request.FontFamily, request.HeadingFontFamily,
-                new ThemeTypography(request.BodyTextSize, request.BodyTextSizePx, request.HeadingTextSize, request.HeadingTextSizePx),
+                new ThemeTypography(request.BodyTextSize, request.BodyTextSizePx, request.HeadingTextSize, request.HeadingTextSizePx,
+                    request.BodyFontWeight, request.HeadingFontWeight),
                 ThemeFontLookup.IsActiveKey(fonts.Keys));
         }
         catch (DomainException ex)

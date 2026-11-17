@@ -15,6 +15,7 @@ public interface IUnitOfWork
     ILiveSessionParticipantRepository LiveSessionParticipants { get; }
     ILibraryItemRepository LibraryItems { get; }
     IGrammarLessonRepository GrammarLessons { get; }
+    IArticleRepository Articles { get; }
     IChatMessageRepository ChatMessages { get; }
     IClassMaterialRepository ClassMaterials { get; }
     IClassModuleRepository ClassModules { get; }

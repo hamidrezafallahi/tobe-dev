@@ -17,6 +17,7 @@ public sealed class LiveSessionRepository(AppDbContext context) : Repository<Liv
 public sealed class LiveSessionParticipantRepository(AppDbContext context) : Repository<LiveSessionParticipant>(context), ILiveSessionParticipantRepository { }
 public sealed class LibraryItemRepository(AppDbContext context) : Repository<LibraryItem>(context), ILibraryItemRepository { }
 public sealed class GrammarLessonRepository(AppDbContext context) : Repository<GrammarLesson>(context), IGrammarLessonRepository { }
+public sealed class ArticleRepository(AppDbContext context) : Repository<Article>(context), IArticleRepository { }
 public sealed class TeacherProfileRepository(AppDbContext context) : Repository<TeacherProfile>(context), ITeacherProfileRepository { }
 public sealed class TeacherProfileLanguageRepository(AppDbContext context) : Repository<TeacherProfileLanguage>(context), ITeacherProfileLanguageRepository { }
 public sealed class CoursePublicProfileRepository(AppDbContext context) : Repository<CoursePublicProfile>(context), ICoursePublicProfileRepository { }

@@ -40,6 +40,7 @@ public static class DatabaseErrorMapper
         ["IX_FeePlans_ClassId"] = "A fee plan already exists for this class.",
         ["IX_FeePlans_CourseId"] = "A fee plan already exists for this course.",
         ["IX_GrammarLessons_Slug"] = "Slug already exists.",
+        ["IX_Articles_Slug"] = "Slug already exists.",
         ["IX_OnlinePaymentIntents_Authority"] = "This payment was already started. Reload the page and try again.",
         ["IX_Programs_Code"] = "Program code already exists.",
         ["IX_Programs_Name"] = "Program name already exists.",

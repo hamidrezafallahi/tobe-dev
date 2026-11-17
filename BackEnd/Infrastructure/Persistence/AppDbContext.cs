@@ -18,6 +18,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<LiveSessionParticipant> LiveSessionParticipants => Set<LiveSessionParticipant>();
     public DbSet<LibraryItem> LibraryItems => Set<LibraryItem>();
     public DbSet<GrammarLesson> GrammarLessons => Set<GrammarLesson>();
+    public DbSet<Article> Articles => Set<Article>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<ClassMaterial> ClassMaterials => Set<ClassMaterial>();
     public DbSet<ClassModule> ClassModules => Set<ClassModule>();
@@ -96,6 +97,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<LiveSessionParticipant>(modelBuilder);
         ApplySoftDeleteFilter<LibraryItem>(modelBuilder);
         ApplySoftDeleteFilter<GrammarLesson>(modelBuilder);
+        ApplySoftDeleteFilter<Article>(modelBuilder);
         ApplySoftDeleteFilter<ChatMessage>(modelBuilder);
         ApplySoftDeleteFilter<ClassMaterial>(modelBuilder);
         ApplySoftDeleteFilter<ClassModule>(modelBuilder);

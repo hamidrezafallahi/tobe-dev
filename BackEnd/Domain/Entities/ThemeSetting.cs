@@ -48,6 +48,10 @@ public class ThemeSetting : BaseEntity
     public string HeadingTextSize { get; private set; } = ThemeTextSizes.Medium;
     /// <summary>Size of the main heading (H1) in px; only when <see cref="HeadingTextSize"/> is custom.</summary>
     public int? HeadingTextSizePx { get; private set; }
+    /// <summary>Weight of body text (100…1000 in steps of 100); null keeps the weights the site was designed with.</summary>
+    public int? BodyFontWeight { get; private set; }
+    /// <summary>Weight of headings (100…1000 in steps of 100); null keeps the designed weights.</summary>
+    public int? HeadingFontWeight { get; private set; }
 
     /// <summary>The palette the site was designed with (tobe.css); used for the seeded default theme.</summary>
     public static ThemePalette DefaultPalette { get; } = new(
@@ -158,6 +162,18 @@ public class ThemeSetting : BaseEntity
         (HeadingTextSize, HeadingTextSizePx) = PickSize(
             HeadingTextSize, HeadingTextSizePx, t.HeadingSize, t.HeadingSizePx,
             ThemeTextSizes.MinHeadingPx, ThemeTextSizes.MaxHeadingPx, "Heading");
+        BodyFontWeight = PickWeight(BodyFontWeight, t.BodyWeight, "Body text");
+        HeadingFontWeight = PickWeight(HeadingFontWeight, t.HeadingWeight, "Heading");
+    }
+
+    /// <summary>Null means "unchanged", 0 means "as designed" (cleared); otherwise one of the ten weight levels.</summary>
+    private static int? PickWeight(int? current, int? incoming, string label)
+    {
+        if (incoming is null) return current;
+        if (incoming == 0) return null;
+        if (!ThemeFontWeights.IsValid(incoming.Value))
+            throw new DomainException($"{label} weight must be between {ThemeFontWeights.Min} and {ThemeFontWeights.Max} in steps of {ThemeFontWeights.Step}.");
+        return incoming;
     }
 
     private static (string Size, int? Px) PickSize(
@@ -258,4 +274,20 @@ public static class ThemeTextSizes
 }
 
 /// <summary>Text-size settings of a theme; a null member means "unchanged".</summary>
-public sealed record ThemeTypography(string? BodySize, int? BodySizePx, string? HeadingSize, int? HeadingSizePx);
+public sealed record ThemeTypography(
+    string? BodySize,
+    int? BodySizePx,
+    string? HeadingSize,
+    int? HeadingSizePx,
+    int? BodyWeight = null,
+    int? HeadingWeight = null);
+
+/// <summary>Ten font-weight levels the admin can pick for body text and headings (CSS font-weight 100…1000).</summary>
+public static class ThemeFontWeights
+{
+    public const int Min = 100;
+    public const int Max = 1000;
+    public const int Step = 100;
+
+    public static bool IsValid(int value) => value is >= Min and <= Max && value % Step == 0;
+}

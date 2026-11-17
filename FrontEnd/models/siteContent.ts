@@ -91,6 +91,9 @@ export interface ThemeSetting extends ThemePalette {
   bodyTextSizePx?: number | null;
   headingTextSize?: string;
   headingTextSizePx?: number | null;
+  /** 100…1000, or null for the designed weights. */
+  bodyFontWeight?: number | null;
+  headingFontWeight?: number | null;
   createdAt: string;
   updatedAt?: string | null;
 }

@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<ILiveSessionParticipantRepository, LiveSessionParticipantRepository>();
         services.AddScoped<ILibraryItemRepository, LibraryItemRepository>();
         services.AddScoped<IGrammarLessonRepository, GrammarLessonRepository>();
+        services.AddScoped<IArticleRepository, ArticleRepository>();
         services.AddScoped<ITeacherProfileRepository, TeacherProfileRepository>();
         services.AddScoped<ITeacherProfileLanguageRepository, TeacherProfileLanguageRepository>();
         services.AddScoped<ICoursePublicProfileRepository, CoursePublicProfileRepository>();
