@@ -1031,6 +1031,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
         audioOutputMode={webrtc.audioOutputMode}
         onPlaybackChange={(a, pos) => void hub.setClassroomMediaPlaybackState(a, pos)}
         onClose={canModerate ? () => void hub.stopClassroomMedia() : undefined}
+        serverStream={webrtc.serverMediaStream ?? null}
         closeLabel="توقف برای همه"
       />
     );

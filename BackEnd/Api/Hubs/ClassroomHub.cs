@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using LanguageInstitute.Application.Common.Interfaces;
+using LanguageInstitute.Application.Common.LiveKit;
 using LanguageInstitute.Application.Common.SessionQuality;
 using LanguageInstitute.Application.Common.Settings;
 using LanguageInstitute.Application.Dtos;
@@ -20,6 +21,8 @@ public partial class ClassroomHub(
     IUnitOfWork db,
     ISessionQualityStore qualityStore,
     IOptions<RecordingOptions> recordingOptions,
+    ISharedPlaybackResolver sharedPlayback,
+    IServerMediaPlayer serverMedia,
     ILogger<ClassroomHub> logger) : Hub
 {
     private IMediator Mediator => mediator;
@@ -481,7 +484,8 @@ public partial class ClassroomHub(
 
         var payload = SharedMediaPayload.From(item, conn.UserId);
 
-        ClassroomMediaShares.TryRemove(conn.RoomCode, out _);
+        if (ClassroomMediaShares.TryRemove(conn.RoomCode, out var replaced) && IsServerPlayback(replaced))
+            await serverMedia.StopAsync(conn.SessionId, Context.ConnectionAborted);
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaStopped");
 
         SharedLibraries.AddOrUpdate(
@@ -547,6 +551,23 @@ public partial class ClassroomHub(
         var item = await db.LibraryItems.FirstOrDefaultAsync(i => i.Id == libraryItemId)
             ?? throw new HubException("Library item not found.");
         var payload = SharedMediaPayload.From(item, conn.UserId);
+        var wasOnServer = ClassroomMediaShares.TryGetValue(conn.RoomCode, out var previous) && IsServerPlayback(previous);
+        if (sharedPlayback.ServerPlayback && item.MediaType is MediaType.Audio or MediaType.Video)
+        {
+            // The bot replaces whatever it was playing in this room.
+            var info = await serverMedia.StartAsync(conn.SessionId, item.FilePath, 0, playing: false, Context.ConnectionAborted);
+            if (info is not null)
+                payload = payload with { Delivery = SharedMediaDelivery.Server, DurationSec = info.DurationSec, HasVideo = info.HasVideo };
+            else
+            {
+                logger.LogWarning("Media bot could not start library item {ItemId} for session {SessionId}; it plays in the browsers.",
+                    item.Id, conn.SessionId);
+                if (wasOnServer)
+                    await serverMedia.StopAsync(conn.SessionId, Context.ConnectionAborted);
+            }
+        }
+        else if (wasOnServer)
+            await serverMedia.StopAsync(conn.SessionId, Context.ConnectionAborted);
         SharedLibraries.TryRemove(conn.RoomCode, out _);
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("LibraryShareCleared", new
         {
@@ -569,7 +590,8 @@ public partial class ClassroomHub(
     {
         var conn = RequireAdmitted();
         await EnsureTeacherAsync(conn.SessionId, conn.UserId);
-        ClassroomMediaShares.TryRemove(conn.RoomCode, out _);
+        if (ClassroomMediaShares.TryRemove(conn.RoomCode, out var stopped) && IsServerPlayback(stopped))
+            await serverMedia.StopAsync(conn.SessionId, Context.ConnectionAborted);
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaStopped");
     }
 
@@ -582,6 +604,8 @@ public partial class ClassroomHub(
         if (!ClassroomMediaShares.TryGetValue(conn.RoomCode, out var shared) || shared.Payload is null)
             throw new HubException("No classroom media is active.");
         shared.SetPlayback(action, position, revision);
+        if (IsServerPlayback(shared) && !await serverMedia.ControlAsync(conn.SessionId, action, position, Context.ConnectionAborted))
+            logger.LogWarning("Media bot did not take {Action} for session {SessionId}.", action, conn.SessionId);
         // Same shape as for someone joining later: "playing" says whether a seek leaves the media running.
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("ClassroomMediaPlaybackState", shared.Playback);
     }
@@ -1348,9 +1372,23 @@ public partial class ClassroomHub(
         public object? LastMessage { get; set; }
     }
 
-    /// <summary>A library file on a room's stage (synced playback or handed to everyone).</summary>
+    /// <summary>How a shared file reaches the class: every browser loads it, or the media bot plays it into the LiveKit room.</summary>
+    private static class SharedMediaDelivery
+    {
+        public const string Client = "client";
+        public const string Server = "server";
+    }
+
+    private static bool IsServerPlayback(SharedLibraryState? state) =>
+        state?.Payload is SharedMediaPayload { Delivery: SharedMediaDelivery.Server };
+
+    /// <summary>
+    /// A library file on a room's stage (synced playback or handed to everyone). With <c>Delivery</c> "server" the
+    /// browsers show the media bot's stream instead of loading the file; <c>DurationSec</c> sizes the teacher's seek bar.
+    /// </summary>
     private sealed record SharedMediaPayload(
-        int Id, string Title, string FilePath, string MimeType, string MediaType, string PlaybackStatus, int SharedByUserId)
+        int Id, string Title, string FilePath, string MimeType, string MediaType, string PlaybackStatus, int SharedByUserId,
+        string Delivery = SharedMediaDelivery.Client, double? DurationSec = null, bool? HasVideo = null)
     {
         public static SharedMediaPayload From(LanguageInstitute.Domain.Entities.LibraryItem item, int sharedByUserId) => new(
             item.Id, item.Title, item.FilePath, item.MimeType, item.MediaType.ToString(), item.PlaybackStatus.ToString(), sharedByUserId);

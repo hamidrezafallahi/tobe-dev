@@ -28,6 +28,12 @@ public static class LiveKitServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<LiveKitPermissionSync>();
 
+        // Shared class files on the server (Media:SharedPlayback=server); client playback when it is not usable.
+        services.Configure<MediaBotOptions>(configuration.GetSection(MediaBotOptions.SectionName));
+        services.AddSingleton<ISharedPlaybackResolver, SharedPlaybackResolver>();
+        services.AddHttpClient<IServerMediaPlayer, MediaBotClient>(client =>
+            client.Timeout = Timeout.InfiniteTimeSpan);
+
         services.AddTransient<
             IPipelineBehavior<SetParticipantMediaCommand, ServiceResult<LiveSessionParticipantDto>>,
             LiveKitSetMediaSyncBehavior>();

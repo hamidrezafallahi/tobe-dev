@@ -1,0 +1,15 @@
+{
+  "name": "tobe-media-bot",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Plays a classroom media file into the LiveKit room on the server (Media__SharedPlayback=server).",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@livekit/rtc-node": "1.2.1"
+  }
+}

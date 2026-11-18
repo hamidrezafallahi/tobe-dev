@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 
 import { Icon } from "@components/ui/kit";
 import type { LibraryPlaybackState } from "@hooks/useClassroomHub";
@@ -148,22 +148,7 @@ function LoadProblem({ item, failure, onRetry }: { item: LibraryItem; failure: L
   );
 }
 
-/**
- * Library media on the stage. With `synchronized`, the teacher's play/pause/seek is mirrored to everyone
- * (SetClassroomMediaPlayback); students cannot drive the shared timeline. Without it, everyone plays
- * the file on their own device with their own controls.
- */
-export default function SyncedMedia({
-  item,
-  canControl,
-  synchronized,
-  playback,
-  audioSinkId,
-  audioOutputMode = "auto",
-  onPlaybackChange,
-  onClose,
-  closeLabel,
-}: {
+type SyncedMediaProps = {
   item: LibraryItem;
   canControl: boolean;
   synchronized: boolean;
@@ -173,7 +158,206 @@ export default function SyncedMedia({
   onPlaybackChange?: (action: LibraryPlaybackState["action"], position: number) => void;
   onClose?: () => void;
   closeLabel?: string;
-}) {
+  /** Server delivery: the media bot's stream from the LiveKit room (Media__SharedPlayback=server). */
+  serverStream?: MediaStream | null;
+};
+
+/**
+ * Library media on the stage. With `synchronized`, the teacher's play/pause/seek is mirrored to everyone
+ * (SetClassroomMediaPlayback); students cannot drive the shared timeline. Without it, everyone plays
+ * the file on their own device with their own controls. Class media the server plays (delivery "server")
+ * is shown from the media bot's stream instead of being loaded by this browser.
+ */
+export default function SyncedMedia(props: SyncedMediaProps) {
+  const { item, synchronized } = props;
+  if (synchronized && item.delivery === "server" && (item.mediaType === "audio" || item.mediaType === "video"))
+    return <ServerStreamMedia {...props} />;
+  return <BrowserSyncedMedia {...props} />;
+}
+
+function formatTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
+}
+
+/**
+ * The class file as the server plays it: one stream for everyone, from the LiveKit room. Nothing is downloaded
+ * here; the teacher's button and seek bar send play/pause/seek, which the server applies to the stream.
+ */
+function ServerStreamMedia({
+  item,
+  canControl,
+  playback,
+  audioSinkId,
+  audioOutputMode = "auto",
+  onPlaybackChange,
+  onClose,
+  closeLabel,
+  serverStream,
+}: SyncedMediaProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [needsTap, setNeedsTap] = useState(false);
+  const [, setTick] = useState(0);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const duration = item.durationSec ?? 0;
+  const playing = Boolean(playback && (playback.playing ?? playback.action === "play"));
+  const showPicture = item.hasVideo ?? item.mediaType === "video";
+
+  // The seek bar and the clock move while the file plays.
+  useEffect(() => {
+    if (!playing) return;
+    const t = window.setInterval(() => setTick((n) => n + 1), 500);
+    return () => window.clearInterval(t);
+  }, [playing]);
+  const raw = playback ? livePosition(playback) : 0;
+  const position = duration ? Math.min(raw, duration) : raw;
+  const ended = duration > 0 && position >= duration - 0.25;
+
+  const start = useCallback(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    void el
+      .play()
+      .then(() => setNeedsTap(false))
+      .catch((e: unknown) => {
+        if ((e as { name?: string })?.name === "NotAllowedError") setNeedsTap(true);
+      });
+  }, []);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.srcObject !== serverStream) el.srcObject = serverStream ?? null;
+    if (serverStream) start();
+  }, [serverStream, start]);
+
+  useEffect(() => {
+    if (!videoRef.current || audioSinkId == null) return;
+    void applyMediaSink(videoRef.current, audioSinkId);
+  }, [audioSinkId, serverStream, audioOutputMode]);
+
+  function tapToPlay() {
+    // Inside the tap, so the browser allows sound.
+    playMediaElement(videoRef.current);
+    setNeedsTap(false);
+  }
+
+  function togglePlay() {
+    if (playing) onPlaybackChange?.("pause", position);
+    else onPlaybackChange?.("play", ended ? 0 : position);
+  }
+
+  function commitSeek() {
+    if (dragging == null) return;
+    onPlaybackChange?.("seek", dragging);
+    setDragging(null);
+  }
+
+  const status = serverStream ? null : "در حال اتصال به پخش کلاس…";
+  const shown = dragging ?? position;
+
+  return (
+    <div className="board" style={{ display: "flex", flexDirection: "column", background: "var(--tile)", color: "var(--stext)" }}>
+      <div className="row gap-s" style={{ padding: "12px 16px" }}>
+        <Icon name={item.mediaType === "audio" ? "audio" : "play"} />
+        <b className="lat ltr grow" style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {item.title}
+        </b>
+        <span className="rchip" style={{ background: "var(--tile-2)" }}>
+          <span className="lv" />
+          {canControl ? "برای همه پخش می‌شود" : "استاد پخش می‌کند"}
+        </span>
+        {onClose ? (
+          <button type="button" className="btn sm onnavy" onClick={onClose}>
+            {closeLabel ?? "بستن"}
+          </button>
+        ) : null}
+      </div>
+      <div style={{ flex: 1, minHeight: 0, display: "grid", placeItems: "center", padding: 16, position: "relative" }}>
+        {needsTap ? (
+          <button type="button" className="btn pri" onClick={tapToPlay} style={{ position: "absolute", zIndex: 2, insetInline: 0, margin: "0 auto", width: "fit-content" }}>
+            <Icon name="play" size="s" />
+            {item.mediaType === "audio" ? "شنیدن فایل استاد" : "دیدن فایل استاد"}
+          </button>
+        ) : null}
+        {status ? (
+          <span className="rchip" role="status" style={{ position: "absolute", top: 8, zIndex: 2, background: "rgba(5,12,20,.82)" }}>
+            <span className="lv" />
+            {status}
+          </span>
+        ) : null}
+        {showPicture ? null : (
+          <span className="ico l" style={{ width: 72, height: 72, borderRadius: "50%", background: "var(--tile-2)", color: "var(--teal-l)" }}>
+            <Icon name="audio" size="l" />
+          </span>
+        )}
+        {/* One element carries picture and sound; for an audio file it stays out of sight. */}
+        <video
+          ref={videoRef}
+          data-classroom-media="true"
+          playsInline
+          autoPlay
+          muted={audioOutputMode === "muted"}
+          onLoadedMetadata={start}
+          style={
+            showPicture
+              ? { maxWidth: "100%", maxHeight: "100%", borderRadius: 12, background: "#000" }
+              : { position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }
+          }
+        />
+      </div>
+      <div className="row gap-s" dir="ltr" style={{ padding: "8px 16px 14px", alignItems: "center" }}>
+        {canControl ? (
+          <button
+            type="button"
+            className="btn sm onnavy"
+            onClick={togglePlay}
+            aria-label={playing ? "توقف برای همه" : "پخش برای همه"}
+            title={playing ? "توقف برای همه" : "پخش برای همه"}
+          >
+            <Icon name={playing ? "pause" : "play"} size="s" />
+          </button>
+        ) : null}
+        <span className="xs lat" style={{ minWidth: 44, textAlign: "center" }}>{formatTime(shown)}</span>
+        <input
+          type="range"
+          className="grow"
+          min={0}
+          max={duration || 1}
+          step={0.5}
+          value={duration ? shown : 0}
+          disabled={!canControl || !duration}
+          aria-label="جابه‌جایی در فایل"
+          onChange={(e) => setDragging(Number(e.currentTarget.value))}
+          onPointerUp={commitSeek}
+          onKeyUp={commitSeek}
+          onBlur={commitSeek}
+        />
+        <span className="xs lat" style={{ minWidth: 44, textAlign: "center" }}>{duration ? formatTime(duration) : "--:--"}</span>
+      </div>
+      {canControl ? null : (
+        <span className="xs" style={{ color: "var(--smuted)", padding: "0 16px 12px", textAlign: "center" }}>
+          پخش، توقف و جابه‌جایی را استاد کنترل می‌کند.
+        </span>
+      )}
+    </div>
+  );
+}
+
+function BrowserSyncedMedia({
+  item,
+  canControl,
+  synchronized,
+  playback,
+  audioSinkId,
+  audioOutputMode = "auto",
+  onPlaybackChange,
+  onClose,
+  closeLabel,
+}: SyncedMediaProps) {
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const applyingRemote = useRef(false);
   const source = useMediaSource(item.playUrl ?? item.fileUrl);

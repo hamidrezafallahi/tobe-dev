@@ -1208,6 +1208,9 @@ function mapSharedLibraryItem(item: Record<string, unknown>): LibraryItem {
   const id = String(item.Id ?? item.id ?? "");
   const status = item.playbackStatus ?? item.PlaybackStatus;
   const playbackStatus = typeof status === "string" ? status : undefined;
+  const delivery = String(item.delivery ?? item.Delivery ?? "client").toLowerCase() === "server" ? "server" : "client";
+  const duration = Number(item.durationSec ?? item.DurationSec);
+  const hasVideo = item.hasVideo ?? item.HasVideo;
   return {
     id,
     title: String(item.Title ?? item.title ?? "Shared"),
@@ -1217,6 +1220,9 @@ function mapSharedLibraryItem(item: Record<string, unknown>): LibraryItem {
     fileUrl: libraryDownloadUrl(id),
     playUrl: libraryPlayUrl(id, playbackStatus),
     playbackStatus,
+    delivery,
+    durationSec: Number.isFinite(duration) && duration > 0 ? duration : undefined,
+    hasVideo: typeof hasVideo === "boolean" ? hasVideo : undefined,
   };
 }
 

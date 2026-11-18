@@ -61,6 +61,11 @@ export type ClassroomMedia = {
   stopScreenShare: () => Promise<void>;
   /** LiveKit only: healthy / degraded / poor / reconnecting / disconnected. */
   connectionHealth?: ConnectionHealth;
+  /**
+   * LiveKit only: the class file the media bot plays into the room (Media__SharedPlayback=server), its picture
+   * and sound in one stream; null while none is playing or it has not arrived yet.
+   */
+  serverMediaStream?: MediaStream | null;
   /** LiveKit only: switch the microphone or camera without leaving the class. */
   switchDevice?: (kind: "audioinput" | "videoinput", deviceId: string) => Promise<boolean>;
 };

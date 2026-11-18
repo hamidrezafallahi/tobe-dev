@@ -147,6 +147,26 @@ services:
     networks:
       - institute-network
 
+  # Media bot for Media__SharedPlayback=server: plays the teacher's class file into the LiveKit room.
+  # Same profile as LiveKit: docker compose -f docker-compose.dev.yml --profile livekit up -d livekit media-bot
+  # Not published; the backend reaches it as http://media-bot:8090 (MediaBot__Url).
+  media-bot:
+    build:
+      context: ./MediaBot
+    container_name: institute-media-bot-dev
+    profiles: ["livekit"]
+    restart: unless-stopped
+    environment:
+      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_API_SECRET: ${LiveKit__ApiSecret:-}
+      MEDIA_ROOT: /media
+    volumes:
+      - uploads:/media/uploads:ro
+    depends_on:
+      - livekit
+    networks:
+      - institute-network
+
   mailhog:
     image: mailhog/mailhog:v1.0.1
     container_name: institute-mailhog-dev

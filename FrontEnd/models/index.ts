@@ -626,6 +626,15 @@ export interface LibraryItem {
   /** Unchecked / Converting while that copy is being made; Ready or Failed after. */
   playbackStatus?: string;
   requiresAuth?: boolean;
+  /**
+   * Class media only. "server": the media bot plays it into the LiveKit room and every browser shows that
+   * stream (Media__SharedPlayback=server); "client" or absent: every browser loads the file itself.
+   */
+  delivery?: "client" | "server";
+  /** Server delivery: length of the file in seconds, for the teacher's seek bar. */
+  durationSec?: number;
+  /** Server delivery: whether the stream carries a picture (false for an audio file). */
+  hasVideo?: boolean;
 }
 
 export function libraryDownloadUrl(id: string | number): string {

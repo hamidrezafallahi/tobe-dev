@@ -14,6 +14,7 @@ public static class LiveKitTrackSource
     public const string Camera = "camera";
     public const string Microphone = "microphone";
     public const string ScreenShare = "screen_share";
+    public const string ScreenShareAudio = "screen_share_audio";
 }
 
 /// <summary>What one participant may do in the LiveKit room. Chat, board and moderation stay on SignalR, so no data or admin rights.</summary>
@@ -37,6 +38,10 @@ public sealed record LiveKitGrant(bool CanPublish, IReadOnlyList<string> CanPubl
         if (hasVideo) sources.Add(LiveKitTrackSource.Camera);
         return new LiveKitGrant(sources.Count > 0, sources);
     }
+
+    /// <summary>The media bot publishes the shared file only: its picture as screen share, its sound as screen-share audio.</summary>
+    public static LiveKitGrant ForMediaBot() =>
+        new(true, [LiveKitTrackSource.ScreenShare, LiveKitTrackSource.ScreenShareAudio]);
 }
 
 public sealed record LiveKitParticipantToken(string Token, DateTime ExpiresAtUtc);
@@ -102,6 +107,70 @@ public sealed class MediaProviderResolver : IMediaProviderResolver
     public bool LiveKitEnabled => Current == MediaOptions.LiveKit;
 }
 
+/// <summary>What the media bot found in a file it started playing.</summary>
+public sealed record ServerMediaInfo(double? DurationSec, bool HasAudio, bool HasVideo);
+
+/// <summary>
+/// Plays a class's shared file on the server, into its LiveKit room (Media__SharedPlayback=server). Every method
+/// reports failure instead of throwing: the hub then keeps the file on browser playback.
+/// </summary>
+public interface IServerMediaPlayer
+{
+    /// <summary>Joins the room and loads the file at <paramref name="position"/>; null when the bot could not.</summary>
+    Task<ServerMediaInfo?> StartAsync(int sessionId, string filePath, double position, bool playing, CancellationToken ct);
+
+    /// <summary>play, pause or seek, mirrored from the teacher.</summary>
+    Task<bool> ControlAsync(int sessionId, string action, double position, CancellationToken ct);
+
+    Task<bool> StopAsync(int sessionId, CancellationToken ct);
+}
+
+/// <summary>
+/// Where the teacher's shared file plays: <c>client</c> (every browser loads it) or <c>server</c> (the media bot).
+/// Server only when asked for, LiveKit is the provider, and the bot has an address; otherwise client, so a
+/// half-configured server playback never leaves a class without its file.
+/// </summary>
+public interface ISharedPlaybackResolver
+{
+    string Current { get; }
+    bool ServerPlayback { get; }
+}
+
+public sealed class SharedPlaybackResolver : ISharedPlaybackResolver
+{
+    public SharedPlaybackResolver(
+        IOptions<MediaOptions> media,
+        IOptions<MediaBotOptions> bot,
+        IMediaProviderResolver provider,
+        ILogger<SharedPlaybackResolver> logger)
+    {
+        var requested = (media.Value.SharedPlayback ?? string.Empty).Trim().ToLowerInvariant();
+        Current = MediaOptions.PlaybackClient;
+        if (requested != MediaOptions.PlaybackServer)
+        {
+            if (requested is not ("" or MediaOptions.PlaybackClient))
+                logger.LogWarning("Media:SharedPlayback '{Mode}' is unknown; files play in the browser.", requested);
+            return;
+        }
+        if (!provider.LiveKitEnabled)
+        {
+            logger.LogError("Media:SharedPlayback is server but LiveKit is not the media provider; files play in the browser.");
+            return;
+        }
+        if (!Uri.TryCreate(bot.Value.Url, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
+        {
+            logger.LogError("Media:SharedPlayback is server but MediaBot:Url is not an http(s) URL; files play in the browser.");
+            return;
+        }
+        Current = MediaOptions.PlaybackServer;
+        logger.LogInformation("Shared class files play on the server (media bot {Url}).", url);
+    }
+
+    public string Current { get; }
+
+    public bool ServerPlayback => Current == MediaOptions.PlaybackServer;
+}
+
 public static class LiveKitSettings
 {
     public static IReadOnlyList<string> Problems(LiveKitOptions options)
@@ -155,6 +224,13 @@ public static class LiveKitNaming
         var hash = HMACSHA256.HashData(key, Encoding.UTF8.GetBytes($"tobe-livekit-identity:{sessionId}:{userId}"));
         return "p_" + Convert.ToBase64String(hash, 0, 16).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
+
+    /// <summary>The media bot's identity in a session's room; one per room, so a new file replaces the old player.</summary>
+    public static string MediaBotIdentity(int sessionId) => $"media_{sessionId}";
+
+    /// <summary>Participant attribute the classroom uses to recognise the media bot (it has no "uid").</summary>
+    public const string RoleAttribute = "role";
+    public const string MediaBotRole = "media";
 
     /// <summary>
     /// Same rule as the classroom UI's moderator check: the session or class teacher, a director or developer,

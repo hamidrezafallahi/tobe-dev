@@ -1,5 +1,6 @@
 using Common;
 using Api.Hubs;
+using LanguageInstitute.Application.Common.LiveKit;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Features.Classroom;
 using LanguageInstitute.Domain.Entities;
@@ -124,14 +125,15 @@ public class LiveSessionExtrasController(
 
     /// <summary>Teacher removes a file from the class; it stops if it was playing or shown.</summary>
     [HttpDelete("files/{libraryItemId:int}")]
-    public async Task<IActionResult> RemoveFile(int sessionId, int libraryItemId, CancellationToken ct)
+    public async Task<IActionResult> RemoveFile(
+        int sessionId, int libraryItemId, [FromServices] IServerMediaPlayer serverMedia, CancellationToken ct)
     {
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
         var result = await mediator.Send(new RemoveSessionFileCommand(sessionId, userId.Value, libraryItemId), ct);
         if (result.IsSuccess && await RoomCodeAsync(sessionId, ct) is { } roomCode)
         {
-            await ClassroomHub.StopRemovedFileAsync(hub, roomCode, sessionId, libraryItemId);
+            await ClassroomHub.StopRemovedFileAsync(hub, roomCode, sessionId, libraryItemId, serverMedia);
             await ClassroomHub.BroadcastFilesChangedAsync(hub, roomCode);
         }
         return result.ToActionResult();

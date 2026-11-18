@@ -14,6 +14,32 @@ public class MediaOptions
 
     /// <summary>Media__Provider: legacy (default) or livekit.</summary>
     public string Provider { get; set; } = Legacy;
+
+    public const string PlaybackClient = "client";
+    public const string PlaybackServer = "server";
+
+    /// <summary>
+    /// Media__SharedPlayback: how a file the teacher plays for the class reaches everyone.
+    /// <c>client</c> (default): every browser loads the file and follows the teacher's play/pause/seek.
+    /// <c>server</c>: the media bot plays it into the LiveKit room, so everyone hears and sees one stream;
+    /// only in effect while LiveKit is the provider and <see cref="MediaBotOptions.Url"/> is set.
+    /// </summary>
+    public string SharedPlayback { get; set; } = PlaybackClient;
+}
+
+/// <summary>
+/// The media bot (MediaBot/ in the repository): plays a class's shared file into its LiveKit room. Commanded
+/// only by the API, over the internal network, with requests signed by the LiveKit API secret.
+/// </summary>
+public class MediaBotOptions
+{
+    public const string SectionName = "MediaBot";
+
+    /// <summary>MediaBot__Url, e.g. http://media-bot:8090 on the Docker network.</summary>
+    public string Url { get; set; } = string.Empty;
+
+    /// <summary>How long one command may take; starting a file probes it and joins the room.</summary>
+    public int TimeoutSeconds { get; set; } = 20;
 }
 
 /// <summary>

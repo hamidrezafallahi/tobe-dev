@@ -108,6 +108,11 @@ function uidOf(p: Participant): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** The media bot (server playback of the class file) has no uid; the server marks it with role=media. */
+function isMediaBot(p: Participant): boolean {
+  return p.attributes?.role === "media";
+}
+
 function errorName(err: unknown): string {
   return err && typeof err === "object" && "name" in err ? String((err as { name: unknown }).name) : "";
 }
@@ -134,6 +139,8 @@ export function useLiveKitMedia({ sessionId }: ClassroomMediaOptions): Classroom
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
   const [roster, setRoster] = useState<RosterEntry[]>([]);
   const [remoteViews, setRemoteViews] = useState<Map<number, RemoteView>>(() => new Map());
+  const [serverMediaStream, setServerMediaStream] = useState<MediaStream | null>(null);
+  const serverMediaSigRef = useRef("");
   const [link, setLink] = useState<LinkState>("idle");
   const [health, setHealth] = useState<ConnectionHealth>("disconnected");
 
@@ -179,14 +186,17 @@ export function useLiveKitMedia({ sessionId }: ClassroomMediaOptions): Classroom
 
   /* ── Remote side: subscriptions and tiles ─────────────────────────── */
 
-  /** Subscribe exactly to the users the hub roster shows; drop everyone else (other breakout groups, left). */
+  /**
+   * Subscribe exactly to the users the hub roster shows; drop everyone else (other breakout groups, left).
+   * The class file played by the media bot reaches everyone, whatever group they are in.
+   */
   const applySubscriptions = useCallback(() => {
     const room = roomRef.current;
     if (!room) return;
     const allowed = new Set(rosterRef.current.map((p) => p.userId));
     for (const participant of room.remoteParticipants.values()) {
       const uid = uidOf(participant);
-      const want = uid != null && allowed.has(uid);
+      const want = isMediaBot(participant) || (uid != null && allowed.has(uid));
       for (const pub of participant.trackPublications.values()) {
         if (desiredRef.current.get(pub.trackSid) === want) continue;
         desiredRef.current.set(pub.trackSid, want);
@@ -202,8 +212,16 @@ export function useLiveKitMedia({ sessionId }: ClassroomMediaOptions): Classroom
     const lk = lkRef.current;
     const prev = remoteViewsRef.current;
     const next = new Map<number, RemoteView>();
+    const botTracks: MediaStreamTrack[] = [];
     if (room && lk) {
       for (const participant of room.remoteParticipants.values()) {
+        if (isMediaBot(participant)) {
+          for (const source of [lk.Track.Source.ScreenShare, lk.Track.Source.ScreenShareAudio]) {
+            const track = participant.getTrackPublication(source)?.track?.mediaStreamTrack;
+            if (track) botTracks.push(track);
+          }
+          continue;
+        }
         const uid = uidOf(participant);
         if (uid == null) continue;
         const mic = participant.getTrackPublication(lk.Track.Source.Microphone);
@@ -243,6 +261,12 @@ export function useLiveKitMedia({ sessionId }: ClassroomMediaOptions): Classroom
     }
     remoteViewsRef.current = next;
     setRemoteViews(next);
+    // A new MediaStream only when the bot's tracks change, so the player is not reattached on every event.
+    const signature = botTracks.map((x) => x.id).join(",");
+    if (signature !== serverMediaSigRef.current) {
+      serverMediaSigRef.current = signature;
+      setServerMediaStream(botTracks.length ? new MediaStream(botTracks) : null);
+    }
   }, []);
 
   /* ── Local side: publish what the classroom allows ───────────────── */
@@ -310,6 +334,8 @@ export function useLiveKitMedia({ sessionId }: ClassroomMediaOptions): Classroom
     void room.disconnect(false).catch(() => undefined);
     desiredRef.current.clear();
     statsPrevRef.current.clear();
+    serverMediaSigRef.current = "";
+    setServerMediaStream(null);
   }, []);
 
   const connectRef = useRef<() => Promise<void>>(async () => undefined);
@@ -961,5 +987,6 @@ export function useLiveKitMedia({ sessionId }: ClassroomMediaOptions): Classroom
     stopScreenShare,
     connectionHealth: health,
     switchDevice,
+    serverMediaStream,
   };
 }

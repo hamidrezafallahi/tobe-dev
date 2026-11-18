@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using LanguageInstitute.Application.Common.LiveKit;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Application.Features.Classroom;
 using Microsoft.AspNetCore.SignalR;
@@ -54,11 +55,14 @@ public partial class ClassroomHub
         => hub.Clients.Group(GroupName(roomCode)).SendAsync("ClassFilesChanged");
 
     /// <summary>A removed file must not keep playing or showing for the room.</summary>
-    public static async Task StopRemovedFileAsync(IHubContext<ClassroomHub> hub, string roomCode, int sessionId, int libraryItemId)
+    public static async Task StopRemovedFileAsync(
+        IHubContext<ClassroomHub> hub, string roomCode, int sessionId, int libraryItemId, IServerMediaPlayer? serverMedia = null)
     {
         if (ClassroomMediaShares.TryGetValue(roomCode, out var media) && media.ItemId == libraryItemId)
         {
             ClassroomMediaShares.TryRemove(roomCode, out _);
+            if (serverMedia is not null && IsServerPlayback(media))
+                await serverMedia.StopAsync(sessionId, CancellationToken.None);
             await hub.Clients.Group(GroupName(roomCode)).SendAsync("ClassroomMediaStopped");
         }
         if (SharedLibraries.TryGetValue(roomCode, out var shared) && shared.ItemId == libraryItemId)
