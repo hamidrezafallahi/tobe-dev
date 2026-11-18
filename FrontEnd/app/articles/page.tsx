@@ -8,7 +8,7 @@ import { siteBaseUrl, siteName } from "@lib/api";
 import { dateFa } from "@lib/fa";
 import { getI18n } from "@lib/i18n/server";
 import { serverGet } from "@lib/serverApi";
-import { articleHref, type ArticleSummary } from "@models/articles";
+import { articleHref, pickLocalized, type ArticleSummary } from "@models/articles";
 
 export const revalidate = 300;
 
@@ -24,7 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ArticlesPage() {
   const articles = (await serverGet<ArticleSummary[]>("Articles")) ?? [];
-  const { t } = await getI18n();
+  const { t, locale } = await getI18n();
+  const abs = (url?: string | null) => (url ? (url.startsWith("/") ? `${siteBaseUrl}${url}` : url) : undefined);
 
   return (
     <PublicShell active="articles">
@@ -34,14 +35,17 @@ export default async function ArticlesPage() {
           "@type": "Blog",
           name: t("articlesPage.title"),
           url: `${siteBaseUrl}/articles`,
-          inLanguage: "fa-IR",
+          inLanguage: locale === "en" ? "en" : "fa-IR",
           publisher: { "@type": "EducationalOrganization", name: siteName, url: siteBaseUrl },
           blogPost: articles.map((a) => ({
             "@type": "BlogPosting",
-            headline: a.title,
-            description: a.summary,
+            headline: pickLocalized(locale, a.titleFa, a.titleEn),
+            description: pickLocalized(locale, a.excerptFa, a.excerptEn),
             url: `${siteBaseUrl}${articleHref(a.slug)}`,
-            ...(a.publishedAt ? { datePublished: a.publishedAt } : {}),
+            ...(a.thumbnailFile ? { image: abs(a.thumbnailFile) } : {}),
+            ...(a.authorName ? { author: { "@type": "Person", name: a.authorName } } : {}),
+            datePublished: a.publishedAt ?? a.createdAt,
+            dateModified: a.updatedAt ?? a.publishedAt ?? a.createdAt,
           })),
         }}
       />
@@ -72,14 +76,14 @@ export default async function ArticlesPage() {
               {articles.map((a) => (
                 <li key={a.id}>
                   <Link className="card hov col gap-s" style={{ height: "100%" }} href={articleHref(a.slug)}>
-                    {a.coverImageUrl ? (
-                      // Cover URLs are admin-entered (site path or any https host), so a plain img avoids next/image host config.
+                    {a.thumbnailFile ? (
+                      // Thumbnail URLs are admin-entered (site path or any https host), so a plain img avoids next/image host config.
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={a.coverImageUrl} alt={a.title} loading="lazy" style={{ width: "100%", aspectRatio: "16/9", objectFit: "cover", borderRadius: "var(--r)" }} />
+                      <img src={a.thumbnailFile} alt={pickLocalized(locale, a.titleFa, a.titleEn)} loading="lazy" style={{ width: "100%", aspectRatio: "16/9", objectFit: "cover", borderRadius: "var(--r)" }} />
                     ) : null}
-                    <h2 className="h3">{a.title}</h2>
+                    <h2 className="h3">{pickLocalized(locale, a.titleFa, a.titleEn)}</h2>
                     <p className="sm mut" style={{ margin: 0 }}>
-                      {a.summary}
+                      {pickLocalized(locale, a.excerptFa, a.excerptEn)}
                     </p>
                     <span className="xs mut row gap-xs" style={{ marginTop: "auto" }}>
                       <Icon name="clock" size="s" />

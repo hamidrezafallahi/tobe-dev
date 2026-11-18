@@ -4,70 +4,88 @@ using LanguageInstitute.Domain.Common;
 namespace LanguageInstitute.Domain.Entities;
 
 /// <summary>
-/// A blog article on the public site (/articles). Staff write it in Markdown in the panel; only published articles
-/// are listed, rendered and put in the sitemap. The slug may be Persian or English (letters, digits and dashes).
+/// A blog article on the public site (/articles). Same fields and table shape as the Blog entity of luca-dev:
+/// bilingual title / intro / content / conclusion / excerpt / meta description / meta keywords, a slug, a thumbnail,
+/// an author (FK to User) and tags through the ArticleTags join table. Bodies are written in Markdown in the panel.
+/// Only published articles are listed, rendered and put in the sitemap.
 /// </summary>
 public class Article : BaseEntity
 {
     public const int TitleMaxLength = 200;
-    public const int SlugMaxLength = 220;
-    public const int SummaryMaxLength = 1000;
-    public const int MetaDescriptionMaxLength = 320;
-    public const int CoverMaxLength = 500;
-    public const int AuthorMaxLength = 120;
-    public const int TagsMaxLength = 300;
+    public const int IntroMaxLength = 1000;
+    public const int ConclusionMaxLength = 2000;
+    public const int ExcerptMaxLength = 160;
+    public const int MetaDescriptionMaxLength = 160;
+    public const int MetaKeywordsMaxLength = 250;
+    public const int SlugMaxLength = 200;
+    public const int ThumbnailMaxLength = 500;
+    public const int MaxTags = 15;
 
     private Article() { }
 
-    public string Title { get; private set; } = string.Empty;
+    // ===== Persian content =====
+    public string TitleFa { get; private set; } = string.Empty;
+    public string IntroFa { get; private set; } = string.Empty;
+    /// <summary>Main body (Markdown).</summary>
+    public string ContentFa { get; private set; } = string.Empty;
+    public string ConclusionFa { get; private set; } = string.Empty;
+    public string? ExcerptFa { get; private set; }
+
+    // ===== English content =====
+    public string TitleEn { get; private set; } = string.Empty;
+    public string IntroEn { get; private set; } = string.Empty;
+    public string ContentEn { get; private set; } = string.Empty;
+    public string ConclusionEn { get; private set; } = string.Empty;
+    public string? ExcerptEn { get; private set; }
+
+    // ===== SEO meta =====
+    public string? MetaDescriptionFa { get; private set; }
+    public string? MetaDescriptionEn { get; private set; }
+    public string? MetaKeywordsFa { get; private set; }
+    public string? MetaKeywordsEn { get; private set; }
+
+    // ===== Other =====
     public string Slug { get; private set; } = string.Empty;
-    /// <summary>Short intro shown on the list and used as the meta description when none is set.</summary>
-    public string Summary { get; private set; } = string.Empty;
-    public string ContentMd { get; private set; } = string.Empty;
-    public string? MetaDescription { get; private set; }
-    /// <summary>Root-relative or absolute https URL of the cover image.</summary>
-    public string? CoverImageUrl { get; private set; }
-    public string? AuthorName { get; private set; }
-    /// <summary>Comma-separated keywords (shown as tags, used in JSON-LD).</summary>
-    public string? Tags { get; private set; }
+    /// <summary>Root-relative (/uploads/…) or absolute https URL of the thumbnail / cover image.</summary>
+    public string? ThumbnailFile { get; private set; }
+
+    /// <summary>Author (a staff/teacher user). Null only for articles written before authors were linked.</summary>
+    public int? AuthorId { get; private set; }
+    public User? Author { get; private set; }
+
+    public ICollection<ArticleTag> ArticleTags { get; private set; } = new List<ArticleTag>();
+
     public bool IsPublished { get; private set; }
     /// <summary>Set the first time the article is published; kept when it is edited later.</summary>
     public DateTime? PublishedAt { get; private set; }
 
-    public static Article Create(
-        string title,
-        string? slug,
-        string summary,
-        string contentMd,
-        string? metaDescription,
-        string? coverImageUrl,
-        string? authorName,
-        string? tags,
-        bool isPublished,
-        int? currentUserId = null)
+    public static Article Create(ArticleContent content, int? currentUserId = null)
     {
         var article = new Article();
-        article.Set(title, slug, summary, contentMd, metaDescription, coverImageUrl, authorName, tags);
-        article.SetPublished(isPublished);
+        article.Set(content);
+        article.SetPublished(content.IsPublished);
         article.MarkCreated(currentUserId);
         return article;
     }
 
-    public void Update(
-        string title,
-        string? slug,
-        string summary,
-        string contentMd,
-        string? metaDescription,
-        string? coverImageUrl,
-        string? authorName,
-        string? tags,
-        bool isPublished,
-        int? currentUserId = null)
+    public void Update(ArticleContent content, int? currentUserId = null)
     {
-        Set(title, slug, summary, contentMd, metaDescription, coverImageUrl, authorName, tags);
-        SetPublished(isPublished);
+        Set(content);
+        SetPublished(content.IsPublished);
         MarkUpdated(currentUserId);
+    }
+
+    /// <summary>Replaces the article's tags (duplicates are ignored).</summary>
+    public void SetTags(IEnumerable<Tag> tags)
+    {
+        var wanted = tags.DistinctBy(t => t.Slug).ToList();
+        if (wanted.Count > MaxTags)
+            throw new DomainException($"An article can have at most {MaxTags} tags.");
+
+        foreach (var link in ArticleTags.Where(l => wanted.All(t => t.Slug != l.Tag.Slug)).ToList())
+            ArticleTags.Remove(link);
+        foreach (var tag in wanted.Where(t => ArticleTags.All(l => l.Tag.Slug != t.Slug)))
+            ArticleTags.Add(ArticleTag.Create(this, tag));
     }
 
     /// <summary>Soft-deletes the article and frees its slug for a new one.</summary>
@@ -79,11 +97,24 @@ public class Article : BaseEntity
         Delete(currentUserId);
     }
 
-    /// <summary>Approximate reading time (≈ 180 words per minute, minimum one minute).</summary>
+    /// <summary>Excerpt for cards and the meta-description fallback: the excerpt, else the intro cut to 160 chars.</summary>
+    public string GetExcerptFa() => Excerpt(ExcerptFa, IntroFa);
+
+    public string GetExcerptEn() => Excerpt(ExcerptEn, IntroEn);
+
+    /// <summary>Approximate reading time of the Persian text (≈ 180 words per minute, minimum one minute).</summary>
     public int ReadMinutes()
     {
-        var words = Regex.Matches(ContentMd ?? string.Empty, @"\S+").Count;
+        var words = Regex.Matches($"{IntroFa} {ContentFa} {ConclusionFa}", @"\S+").Count;
         return Math.Max(1, (int)Math.Ceiling(words / 180.0));
+    }
+
+    private static string Excerpt(string? excerpt, string intro)
+    {
+        if (!string.IsNullOrWhiteSpace(excerpt)) return excerpt;
+        var plain = Regex.Replace(intro ?? string.Empty, @"[#*_`>\[\]]|\(https?://[^)]*\)", "").Trim();
+        plain = Regex.Replace(plain, @"\s+", " ");
+        return plain.Length > ExcerptMaxLength ? plain[..(ExcerptMaxLength - 1)].TrimEnd() + "…" : plain;
     }
 
     private void SetPublished(bool isPublished)
@@ -93,26 +124,32 @@ public class Article : BaseEntity
         IsPublished = isPublished;
     }
 
-    private void Set(
-        string title,
-        string? slug,
-        string summary,
-        string contentMd,
-        string? metaDescription,
-        string? coverImageUrl,
-        string? authorName,
-        string? tags)
+    private void Set(ArticleContent c)
     {
-        Title = Required(title, "Title", TitleMaxLength);
-        Summary = Required(summary, "Summary", SummaryMaxLength);
-        if (string.IsNullOrWhiteSpace(contentMd))
-            throw new DomainException("Article body is required.");
-        ContentMd = contentMd.Trim();
-        Slug = NormalizeSlug(string.IsNullOrWhiteSpace(slug) ? title : slug);
-        MetaDescription = Optional(metaDescription, "Meta description", MetaDescriptionMaxLength);
-        CoverImageUrl = Cover(coverImageUrl);
-        AuthorName = Optional(authorName, "Author", AuthorMaxLength);
-        Tags = NormalizeTags(tags);
+        TitleFa = Required(c.TitleFa, "Persian title", TitleMaxLength);
+        IntroFa = Required(c.IntroFa, "Persian intro", IntroMaxLength);
+        if (string.IsNullOrWhiteSpace(c.ContentFa))
+            throw new DomainException("Persian article body is required.");
+        ContentFa = c.ContentFa.Trim();
+        ConclusionFa = Optional(c.ConclusionFa, "Persian conclusion", ConclusionMaxLength) ?? string.Empty;
+        ExcerptFa = Optional(c.ExcerptFa, "Persian excerpt", ExcerptMaxLength);
+        MetaDescriptionFa = Optional(c.MetaDescriptionFa, "Persian meta description", MetaDescriptionMaxLength);
+        MetaKeywordsFa = Keywords(c.MetaKeywordsFa, "Persian meta keywords");
+
+        TitleEn = Optional(c.TitleEn, "English title", TitleMaxLength) ?? string.Empty;
+        IntroEn = Optional(c.IntroEn, "English intro", IntroMaxLength) ?? string.Empty;
+        ContentEn = c.ContentEn?.Trim() ?? string.Empty;
+        ConclusionEn = Optional(c.ConclusionEn, "English conclusion", ConclusionMaxLength) ?? string.Empty;
+        ExcerptEn = Optional(c.ExcerptEn, "English excerpt", ExcerptMaxLength);
+        MetaDescriptionEn = Optional(c.MetaDescriptionEn, "English meta description", MetaDescriptionMaxLength);
+        MetaKeywordsEn = Keywords(c.MetaKeywordsEn, "English meta keywords");
+
+        Slug = NormalizeSlug(string.IsNullOrWhiteSpace(c.Slug) ? TitleFa : c.Slug);
+        ThumbnailFile = Thumbnail(c.ThumbnailFile);
+
+        if (c.AuthorId is null or <= 0)
+            throw new DomainException("Author is required.");
+        AuthorId = c.AuthorId;
     }
 
     private static string Required(string? value, string label, int max)
@@ -134,44 +171,112 @@ public class Article : BaseEntity
         return trimmed;
     }
 
-    private static string? Cover(string? value)
+    private static string? Thumbnail(string? value)
     {
-        var url = Optional(value, "Cover image", CoverMaxLength);
+        var url = Optional(value, "Thumbnail", ThumbnailMaxLength);
         if (url is null) return null;
         var ok = (url.StartsWith('/') && !url.StartsWith("//"))
             || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
         if (!ok || url.Any(c => char.IsWhiteSpace(c) || c is '"' or '\'' or '<' or '>'))
-            throw new DomainException("Cover image must be a site path (/uploads/…) or an https:// address.");
+            throw new DomainException("Thumbnail must be a site path (/uploads/…) or an https:// address.");
         return url;
     }
 
-    private static string? NormalizeTags(string? value)
+    /// <summary>Comma-separated keywords (Persian or Latin comma), trimmed and de-duplicated.</summary>
+    private static string? Keywords(string? value, string label)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
-        var parts = value.Split([',', '،'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        var joined = string.Join(", ", parts);
-        if (joined.Length > TagsMaxLength)
-            throw new DomainException($"Tags can be at most {TagsMaxLength} characters.");
+        var joined = string.Join(", ", value
+            .Split([',', '،'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase));
+        if (joined.Length > MetaKeywordsMaxLength)
+            throw new DomainException($"{label} can be at most {MetaKeywordsMaxLength} characters.");
         return joined.Length == 0 ? null : joined;
     }
 
     /// <summary>Lower-case Latin or Persian letters, digits and single dashes (ZWNJ and spaces become dashes).</summary>
-    public static string NormalizeSlug(string value)
+    public static string NormalizeSlug(string value, int maxLength = SlugMaxLength)
     {
         var slug = value.Trim().ToLowerInvariant()
             .Replace('‌', '-')
             .Replace('ي', 'ی')
             .Replace('ك', 'ک');
         slug = Regex.Replace(slug, @"[^a-z0-9؀-ۿ\s-]", "");
-        slug = Regex.Replace(slug, @"[ً-ٰٟۖ-ۭ]", ""); // diacritics
+        slug = Regex.Replace(slug, @"[ً-ٰٟۖ-ۭ]", ""); // diacritics
         slug = Regex.Replace(slug, @"\s+", "-");
         slug = Regex.Replace(slug, @"-+", "-").Trim('-');
         if (string.IsNullOrWhiteSpace(slug))
             throw new DomainException("Slug is required.");
-        if (slug.Length > SlugMaxLength)
-            slug = slug[..SlugMaxLength].Trim('-');
+        if (slug.Length > maxLength)
+            slug = slug[..maxLength].Trim('-');
         return slug;
+    }
+}
+
+/// <summary>Everything the panel sends for an article (tags travel separately as names).</summary>
+public sealed record ArticleContent(
+    string? TitleFa,
+    string? IntroFa,
+    string? ContentFa,
+    string? ConclusionFa,
+    string? ExcerptFa,
+    string? MetaDescriptionFa,
+    string? MetaKeywordsFa,
+    string? TitleEn,
+    string? IntroEn,
+    string? ContentEn,
+    string? ConclusionEn,
+    string? ExcerptEn,
+    string? MetaDescriptionEn,
+    string? MetaKeywordsEn,
+    string? Slug,
+    string? ThumbnailFile,
+    int? AuthorId,
+    bool IsPublished);
+
+/// <summary>A shared tag (same shape as luca-dev's Tag: name + unique slug).</summary>
+public class Tag : BaseEntity
+{
+    public const int NameMaxLength = 100;
+    public const int SlugMaxLength = 120;
+
+    private Tag() { }
+
+    public string Name { get; private set; } = string.Empty;
+    public string Slug { get; private set; } = string.Empty;
+    public ICollection<ArticleTag> ArticleTags { get; private set; } = new List<ArticleTag>();
+
+    public static Tag Create(string name, int? currentUserId = null)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new DomainException("Tag name is required.");
+        var trimmed = Regex.Replace(name.Trim(), @"\s+", " ");
+        if (trimmed.Length > NameMaxLength)
+            throw new DomainException($"Tag name can be at most {NameMaxLength} characters.");
+        var tag = new Tag { Name = trimmed, Slug = SlugOf(trimmed) };
+        tag.MarkCreated(currentUserId);
+        return tag;
+    }
+
+    public static string SlugOf(string name) => Article.NormalizeSlug(name, SlugMaxLength);
+}
+
+/// <summary>Join row between an article and a tag (luca-dev's BlogTag).</summary>
+public class ArticleTag : BaseEntity
+{
+    private ArticleTag() { }
+
+    public int ArticleId { get; private set; }
+    public int TagId { get; private set; }
+    public Article Article { get; private set; } = null!;
+    public Tag Tag { get; private set; } = null!;
+
+    internal static ArticleTag Create(Article article, Tag tag)
+    {
+        var link = new ArticleTag { Article = article, Tag = tag };
+        if (article.Id > 0) link.ArticleId = article.Id;
+        if (tag.Id > 0) link.TagId = tag.Id;
+        link.MarkCreated(article.UpdatedBy ?? article.CreatedBy);
+        return link;
     }
 }

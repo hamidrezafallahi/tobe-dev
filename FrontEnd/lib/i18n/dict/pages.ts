@@ -559,6 +559,9 @@ export const fa = {
     ctaPlacement: "تعیین سطح رایگان",
     ctaCourses: "دوره‌ها",
     more: "مقاله‌های دیگر",
+    conclusion: "جمع‌بندی",
+    faq: "پرسش‌های متداول",
+    toc: "فهرست مطالب",
   },
   vocabPractice: {
     title: "تمرین واژه‌های انگلیسی با معنی فارسی",
@@ -1158,6 +1161,9 @@ export const en: Shape<typeof fa> = {
     ctaPlacement: "Free placement test",
     ctaCourses: "Courses",
     more: "More articles",
+    conclusion: "Conclusion",
+    faq: "Frequently asked questions",
+    toc: "Contents",
   },
   vocabPractice: {
     title: "English vocabulary practice with Persian meanings",

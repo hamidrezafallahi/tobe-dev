@@ -40,8 +40,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(grammar ?? []).map((l) => ({ url: `${siteBaseUrl}/grammar/${l.slug}`, priority: 0.8, changeFrequency: "monthly" as const })),
     ...(articles ?? []).map((a) => ({
       url: `${siteBaseUrl}${articleHref(a.slug)}`,
-      lastModified: date(a.updatedAt ?? a.publishedAt),
+      lastModified: date(a.updatedAt ?? a.publishedAt ?? a.createdAt),
       priority: 0.7,
+      ...(a.thumbnailFile
+        ? { images: [a.thumbnailFile.startsWith("/") ? `${siteBaseUrl}${a.thumbnailFile}` : a.thumbnailFile] }
+        : {}),
       changeFrequency: "monthly" as const,
     })),
     ...(courses ?? []).map((c) => ({ url: `${siteBaseUrl}/courses/${c.id}`, priority: 0.8, changeFrequency: "weekly" as const })),

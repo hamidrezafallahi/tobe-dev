@@ -16,6 +16,7 @@ public interface IUnitOfWork
     ILibraryItemRepository LibraryItems { get; }
     IGrammarLessonRepository GrammarLessons { get; }
     IArticleRepository Articles { get; }
+    ITagRepository Tags { get; }
     IChatMessageRepository ChatMessages { get; }
     IClassMaterialRepository ClassMaterials { get; }
     IClassModuleRepository ClassModules { get; }

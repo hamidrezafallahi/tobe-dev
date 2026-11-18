@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<ILibraryItemRepository, LibraryItemRepository>();
         services.AddScoped<IGrammarLessonRepository, GrammarLessonRepository>();
         services.AddScoped<IArticleRepository, ArticleRepository>();
+        services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<ITeacherProfileRepository, TeacherProfileRepository>();
         services.AddScoped<ITeacherProfileLanguageRepository, TeacherProfileLanguageRepository>();
         services.AddScoped<ICoursePublicProfileRepository, CoursePublicProfileRepository>();

@@ -33,6 +33,31 @@ public class ArticlesController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> GetForEdit(int id, CancellationToken ct)
         => (await mediator.Send(new GetArticleForEditQuery(id), ct)).ToActionResult();
 
+    /// <summary>Users that can be picked as author (luca-dev: Users/selectOption).</summary>
+    [HttpGet("admin/authors")]
+    [Authorize(Roles = Editors)]
+    public async Task<IActionResult> Authors(CancellationToken ct)
+        => (await mediator.Send(new GetArticleAuthorsQuery(), ct)).ToActionResult();
+
+    /// <summary>Existing tags, for suggestions in the editor.</summary>
+    [HttpGet("admin/tags")]
+    [Authorize(Roles = Editors)]
+    public async Task<IActionResult> Tags(CancellationToken ct)
+        => (await mediator.Send(new GetArticleTagsQuery(), ct)).ToActionResult();
+
+    /// <summary>Uploads a thumbnail image and returns its /uploads/site/articles/… path for the thumbnailFile field.</summary>
+    [HttpPost("admin/thumbnail")]
+    [Authorize(Roles = Editors)]
+    [RequestSizeLimit(3 * 1024 * 1024)]
+    public async Task<IActionResult> UploadThumbnail(IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { isSuccess = false, error = "Choose an image file." });
+        await using var content = file.OpenReadStream();
+        return (await mediator.Send(new UploadArticleThumbnailCommand(
+            new SiteImageUpload(content, file.FileName, file.ContentType, file.Length)), ct)).ToActionResult();
+    }
+
     [HttpPost]
     [Authorize(Roles = Editors)]
     public async Task<IActionResult> Create([FromBody] ArticleInput input, CancellationToken ct)

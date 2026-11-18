@@ -47,53 +47,95 @@ public class ArticlesPlacementAdminTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(expected, Article.NormalizeSlug(input));
 
     [Fact]
-    public void Article_cover_must_be_a_site_path_or_https()
+    public void Article_thumbnail_must_be_a_site_path_or_https()
     {
         Assert.Throws<DomainException>(() => Make("javascript:alert(1)"));
         Assert.Throws<DomainException>(() => Make("//evil.example/x.png"));
-        Assert.Equal("/uploads/a.png", Make("/uploads/a.png").CoverImageUrl);
+        Assert.Equal("/uploads/a.png", Make("/uploads/a.png").ThumbnailFile);
 
-        static Article Make(string cover) => Article.Create("t", null, "s", "body", null, cover, null, null, false);
+        static Article Make(string thumb) => Article.Create(Content(thumbnail: thumb));
     }
+
+    [Fact]
+    public void Article_needs_persian_title_intro_body_and_an_author_and_limits_seo_fields()
+    {
+        Assert.Throws<DomainException>(() => Article.Create(Content() with { TitleFa = " " }));
+        Assert.Throws<DomainException>(() => Article.Create(Content() with { IntroFa = "" }));
+        Assert.Throws<DomainException>(() => Article.Create(Content() with { ContentFa = "" }));
+        Assert.Throws<DomainException>(() => Article.Create(Content() with { AuthorId = null }));
+        Assert.Throws<DomainException>(() => Article.Create(Content() with { MetaDescriptionFa = new string('x', 161) }));
+        Assert.Throws<DomainException>(() => Article.Create(Content() with { ExcerptFa = new string('x', 161) }));
+
+        var a = Article.Create(Content() with { MetaKeywordsFa = "واژه، حفظ ,واژه" });
+        Assert.Equal("واژه, حفظ", a.MetaKeywordsFa);
+        Assert.Equal("مقدمه", a.GetExcerptFa());
+        Assert.Equal(string.Empty, a.TitleEn);
+    }
+
+    private static ArticleContent Content(string? thumbnail = null) => new(
+        "عنوان", "مقدمه", "## بدنه", null, null, null, null,
+        null, null, null, null, null, null, null,
+        null, thumbnail, 1, false);
 
     [Fact]
     public async Task Staff_publish_an_article_and_only_published_ones_are_public()
     {
         var staff = await LoginAsync("staff@institute.local");
         var student = await LoginAsync("student@institute.local");
+        var authors = await SendOkAsync(staff, HttpMethod.Get, "/api/Articles/admin/authors");
+        var authorId = authors.EnumerateArray().First().GetProperty("id").GetInt32();
         var body = new
         {
-            title = "چطور واژه حفظ کنیم",
+            titleFa = "چطور واژه حفظ کنیم",
+            introFa = "روش‌های ساده برای به خاطر سپردن واژه‌ها.",
+            contentFa = "## مرور فاصله‌دار\n\nهر روز کمی مرور کنید.",
+            conclusionFa = "کم ولی هر روز.",
+            excerptFa = "",
+            metaDescriptionFa = "راهنمای کوتاه حفظ واژه",
+            metaKeywordsFa = "حفظ واژه، لغت",
+            titleEn = "How to memorise words",
+            introEn = "",
+            contentEn = "",
+            conclusionEn = "",
+            excerptEn = "",
+            metaDescriptionEn = "",
+            metaKeywordsEn = "",
             slug = "",
-            summary = "روش‌های ساده برای به خاطر سپردن واژه‌ها.",
-            contentMd = "## مرور فاصله‌دار\n\nهر روز کمی مرور کنید.",
-            metaDescription = "",
-            coverImageUrl = "",
-            authorName = "تیم آموزش",
-            tags = "واژه، حفظ کردن",
+            thumbnailFile = "",
+            authorId,
+            tags = new[] { "واژه", "حفظ کردن", "واژه" },
             isPublished = false,
         };
 
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(student, HttpMethod.Post, "/api/Articles", body)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await _client.PostAsJsonAsync("/api/Articles", body)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await SendAsync(staff, HttpMethod.Post, "/api/Articles", body with { authorId = 999999 })).StatusCode);
 
         var draft = await SendOkAsync(staff, HttpMethod.Post, "/api/Articles", body);
         var id = draft.GetProperty("id").GetInt32();
         var slug = draft.GetProperty("slug").GetString()!;
         Assert.Equal("چطور-واژه-حفظ-کنیم", slug);
-        Assert.Equal("واژه, حفظ کردن", draft.GetProperty("tags").GetString());
+        Assert.Equal(new[] { "واژه", "حفظ کردن" },
+            draft.GetProperty("blogTags").EnumerateArray().Select(t => t.GetProperty("name").GetString()).ToArray());
+        Assert.Equal(authorId, draft.GetProperty("authorId").GetInt32());
+        Assert.False(string.IsNullOrEmpty(draft.GetProperty("authorName").GetString()));
 
         // A draft is invisible to the public.
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/Articles/{Uri.EscapeDataString(slug)}")).StatusCode);
         Assert.DoesNotContain((await DataAsync(await _client.GetAsync("/api/Articles"))).EnumerateArray(),
             a => a.GetProperty("id").GetInt32() == id);
 
-        var published = await SendOkAsync(staff, HttpMethod.Put, $"/api/Articles/{id}", body with { isPublished = true });
+        var published = await SendOkAsync(staff, HttpMethod.Put, $"/api/Articles/{id}",
+            body with { isPublished = true, tags = new[] { "واژه" } });
         Assert.True(published.GetProperty("isPublished").GetBoolean());
         Assert.NotEqual(JsonValueKind.Null, published.GetProperty("publishedAt").ValueKind);
+        Assert.Single(published.GetProperty("blogTags").EnumerateArray());
 
         var page = await DataAsync(await _client.GetAsync($"/api/Articles/{Uri.EscapeDataString(slug)}"));
-        Assert.Contains("مرور فاصله‌دار", page.GetProperty("contentMd").GetString());
+        Assert.Contains("مرور فاصله‌دار", page.GetProperty("contentFa").GetString());
+        Assert.Equal("راهنمای کوتاه حفظ واژه", page.GetProperty("metaDescriptionFa").GetString());
+        Assert.Equal("How to memorise words", page.GetProperty("titleEn").GetString());
 
         // A second article cannot take the same slug; deleting frees it.
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(staff, HttpMethod.Post, "/api/Articles", body)).StatusCode);

@@ -6,11 +6,12 @@ import PublicShell from "@components/shell/PublicShell";
 import { JsonLd } from "@components/site/blocks";
 import { Crumbs, Icon } from "@components/ui/kit";
 import { siteBaseUrl, siteName } from "@lib/api";
+import { extractFaqFromHtml, stripFaqSectionFromHtml } from "@lib/articleFaq";
 import { dateFa } from "@lib/fa";
 import { renderLesson } from "@lib/grammarMd";
 import { getI18n } from "@lib/i18n/server";
 import { serverGet, serverGetRecord } from "@lib/serverApi";
-import { articleHref, articleTags, type Article, type ArticleSummary } from "@models/articles";
+import { articleHref, pickLocalized, splitKeywords, type Article, type ArticleSummary } from "@models/articles";
 
 export const revalidate = 300;
 
@@ -22,7 +23,7 @@ function plainSlug(raw: string): string | null {
   } catch {
     return null;
   }
-  return /^[a-z0-9؀-ۿ-]{1,220}$/.test(slug) ? slug : null;
+  return /^[a-z0-9؀-ۿ-]{1,200}$/.test(slug) ? slug : null;
 }
 
 async function load(raw: string) {
@@ -31,24 +32,51 @@ async function load(raw: string) {
   return serverGetRecord<Article>(`Articles/${encodeURIComponent(slug)}`);
 }
 
+/** Thumbnail as an absolute URL (Open Graph and JSON-LD need one). */
+const absolute = (url?: string | null) => (url ? (url.startsWith("/") ? `${siteBaseUrl}${url}` : url) : undefined);
+
+/** Localized SEO fields, with luca-dev's fallbacks: meta description → excerpt → intro (160 chars). */
+function seoOf(a: Article, locale: string) {
+  const title = pickLocalized(locale, a.titleFa, a.titleEn);
+  const excerpt = pickLocalized(locale, a.excerptFa, a.excerptEn);
+  const intro = pickLocalized(locale, a.introFa, a.introEn).replace(/[#*_`>[\]]/g, "").replace(/\s+/g, " ").trim();
+  const description = (pickLocalized(locale, a.metaDescriptionFa, a.metaDescriptionEn) || excerpt || intro).slice(0, 160);
+  const keywords = splitKeywords(pickLocalized(locale, a.metaKeywordsFa, a.metaKeywordsEn));
+  return { title, description, keywords };
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const a = await load(slug);
-  const { t } = await getI18n();
-  if (!a) return { title: t("articlesPage.notFound") };
-  const description = a.metaDescription || a.summary;
+  const { t, locale } = await getI18n();
+  if (!a) return { title: t("articlesPage.notFound"), robots: { index: false, follow: true } };
+  const { title, description, keywords } = seoOf(a, locale);
+  const image = absolute(a.thumbnailFile);
+  const url = `${siteBaseUrl}${articleHref(a.slug)}`;
   return {
-    title: a.title,
+    title,
     description,
-    keywords: articleTags(a.tags),
+    keywords: keywords.length ? keywords : a.blogTags.map((x) => x.name),
     alternates: { canonical: articleHref(a.slug) },
+    robots: { index: true, follow: true },
     openGraph: {
       type: "article",
-      title: a.title,
+      url,
+      siteName,
+      locale: locale === "en" ? "en_US" : "fa_IR",
+      title,
       description,
       ...(a.publishedAt ? { publishedTime: a.publishedAt } : {}),
-      ...(a.updatedAt ? { modifiedTime: a.updatedAt } : {}),
-      ...(a.coverImageUrl ? { images: [{ url: a.coverImageUrl, alt: a.title }] } : {}),
+      modifiedTime: a.updatedAt ?? a.publishedAt ?? a.createdAt,
+      ...(a.authorName ? { authors: [a.authorName] } : {}),
+      ...(a.blogTags.length ? { tags: a.blogTags.map((x) => x.name) } : {}),
+      ...(image ? { images: [{ url: image, alt: title }] } : {}),
+    },
+    twitter: {
+      card: image ? "summary_large_image" : "summary",
+      title,
+      description,
+      ...(image ? { images: [image] } : {}),
     },
   };
 }
@@ -57,18 +85,21 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const article = await load(slug);
   if (!article) notFound();
-  const [{ t }, all] = await Promise.all([getI18n(), serverGet<ArticleSummary[]>("Articles")]);
+  const [{ t, locale }, all] = await Promise.all([getI18n(), serverGet<ArticleSummary[]>("Articles")]);
 
-  const { html, toc } = renderLesson(article.contentMd);
-  const sections = toc.filter((x) => x.level === 2);
-  const tags = articleTags(article.tags);
+  const { title, description, keywords } = seoOf(article, locale);
+  const intro = renderLesson(pickLocalized(locale, article.introFa, article.introEn)).html;
+  const body = renderLesson(pickLocalized(locale, article.contentFa, article.contentEn));
+  const conclusionMd = pickLocalized(locale, article.conclusionFa, article.conclusionEn);
+  const conclusion = conclusionMd ? renderLesson(conclusionMd).html : "";
+  const faqItems = extractFaqFromHtml(body.html);
+  const contentHtml = faqItems.length ? stripFaqSectionFromHtml(body.html) : body.html;
+  const sections = body.toc.filter((x) => x.level === 2 && !/سوالات متداول|سؤالات متداول|پرسش‌های|faq|frequently/i.test(x.text));
+
   const url = `${siteBaseUrl}${articleHref(article.slug)}`;
+  const cover = absolute(article.thumbnailFile);
   const others = (all ?? []).filter((a) => a.id !== article.id).slice(0, 3);
-  const cover = article.coverImageUrl
-    ? article.coverImageUrl.startsWith("/")
-      ? `${siteBaseUrl}${article.coverImageUrl}`
-      : article.coverImageUrl
-    : undefined;
+  const publisher = { "@type": "EducationalOrganization", name: siteName, url: siteBaseUrl };
 
   return (
     <PublicShell active="articles">
@@ -78,41 +109,56 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           "@graph": [
             {
               "@type": "BlogPosting",
-              headline: article.title,
-              description: article.metaDescription || article.summary,
+              "@id": `${url}#article`,
+              headline: title,
+              description,
               url,
-              mainEntityOfPage: url,
-              inLanguage: "fa-IR",
-              ...(cover ? { image: cover } : {}),
-              ...(article.publishedAt ? { datePublished: article.publishedAt } : {}),
-              ...(article.updatedAt ? { dateModified: article.updatedAt } : {}),
-              ...(tags.length ? { keywords: tags.join(", ") } : {}),
+              mainEntityOfPage: { "@type": "WebPage", "@id": url },
+              inLanguage: locale === "en" ? "en" : "fa-IR",
+              ...(cover ? { image: [cover] } : {}),
+              datePublished: article.publishedAt ?? article.createdAt,
+              dateModified: article.updatedAt ?? article.publishedAt ?? article.createdAt,
+              ...(keywords.length ? { keywords: keywords.join(", ") } : {}),
+              ...(article.blogTags.length ? { about: article.blogTags.map((x) => ({ "@type": "Thing", name: x.name })) } : {}),
               timeRequired: `PT${article.readMinutes}M`,
-              author: article.authorName
-                ? { "@type": "Person", name: article.authorName }
-                : { "@type": "EducationalOrganization", name: siteName, url: siteBaseUrl },
-              publisher: { "@type": "EducationalOrganization", name: siteName, url: siteBaseUrl },
+              author: article.authorName ? { "@type": "Person", name: article.authorName } : publisher,
+              publisher,
             },
             {
               "@type": "BreadcrumbList",
               itemListElement: [
-                { "@type": "ListItem", position: 1, name: "خانه", item: siteBaseUrl },
-                { "@type": "ListItem", position: 2, name: "مقالات", item: `${siteBaseUrl}/articles` },
-                { "@type": "ListItem", position: 3, name: article.title, item: url },
+                { "@type": "ListItem", position: 1, name: t("crumbs.home"), item: siteBaseUrl },
+                { "@type": "ListItem", position: 2, name: t("articlesPage.crumb"), item: `${siteBaseUrl}/articles` },
+                { "@type": "ListItem", position: 3, name: title, item: url },
               ],
             },
+            ...(faqItems.length
+              ? [
+                  {
+                    "@type": "FAQPage",
+                    mainEntity: faqItems.map((f) => ({
+                      "@type": "Question",
+                      name: f.question,
+                      acceptedAnswer: { "@type": "Answer", text: f.answer },
+                    })),
+                  },
+                ]
+              : []),
           ],
         }}
       />
       <section className="phead">
         <div className="wrap col gap-m">
-          <Crumbs items={[[t("crumbs.home"), "/"], [t("articlesPage.crumb"), "/articles"], [article.title]]} />
-          <h1 className="h-xl">{article.title}</h1>
-          <p className="lead">{article.summary}</p>
+          <Crumbs items={[[t("crumbs.home"), "/"], [t("articlesPage.crumb"), "/articles"], [title]]} />
+          <h1 className="h-xl">{title}</h1>
+          {description ? <p className="lead">{pickLocalized(locale, article.excerptFa, article.excerptEn) || description}</p> : null}
           <div className="row wrap-r gap-m sm mut">
             {article.authorName ? <span>{t("articlesPage.by", { name: article.authorName })}</span> : null}
             {article.publishedAt ? (
               <time dateTime={article.publishedAt}>{t("articlesPage.published", { date: dateFa(article.publishedAt) })}</time>
+            ) : null}
+            {article.updatedAt && article.publishedAt && article.updatedAt.slice(0, 10) !== article.publishedAt.slice(0, 10) ? (
+              <time dateTime={article.updatedAt}>{t("articlesPage.updated", { date: dateFa(article.updatedAt) })}</time>
             ) : null}
             <span className="row gap-xs">
               <Icon name="clock" size="s" />
@@ -126,7 +172,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         <div className="wrap split rev" style={{ ["--aside" as string]: "240px", ["--aside-t" as string]: "200px" }}>
           <aside className="sticky dt-only col gap-s">
             {sections.length > 1 ? (
-              <nav className="col" aria-label={article.title}>
+              <nav className="col" aria-label={t("articlesPage.toc")}>
                 {sections.map((item) => (
                   <a key={item.id} className="sm mut" style={{ padding: "4px 0" }} href={`#${item.id}`}>
                     {item.text}
@@ -136,17 +182,50 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             ) : null}
           </aside>
           <article className="col gap-xl" style={{ minWidth: 0 }}>
-            {article.coverImageUrl ? (
+            {article.thumbnailFile ? (
+              // Thumbnails are a site path or any https host, so a plain img avoids next/image host config.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={article.coverImageUrl} alt={article.title} style={{ width: "100%", borderRadius: "var(--r-l)", objectFit: "cover", maxHeight: 420 }} />
+              <img
+                src={article.thumbnailFile}
+                alt={title}
+                fetchPriority="high"
+                style={{ width: "100%", borderRadius: "var(--r-l)", objectFit: "cover", maxHeight: 420 }}
+              />
             ) : null}
-            <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+            <div className="prose" id="intro" dangerouslySetInnerHTML={{ __html: intro }} />
+            <div className="prose" id="content" dangerouslySetInnerHTML={{ __html: contentHtml }} />
+            {conclusion ? (
+              <section className="col gap-s" id="conclusion" aria-labelledby="conclusion-h">
+                <h2 className="h2" id="conclusion-h">
+                  {t("articlesPage.conclusion")}
+                </h2>
+                <div className="prose" dangerouslySetInnerHTML={{ __html: conclusion }} />
+              </section>
+            ) : null}
 
-            {tags.length ? (
+            {faqItems.length ? (
+              <section className="col gap-s" id="faq" aria-labelledby="faq-h">
+                <h2 className="h2" id="faq-h">
+                  {t("articlesPage.faq")}
+                </h2>
+                {faqItems.map((f) => (
+                  <details key={f.question} className="card s">
+                    <summary>
+                      <b>{f.question}</b>
+                    </summary>
+                    <p className="sm" style={{ marginBottom: 0 }}>
+                      {f.answer}
+                    </p>
+                  </details>
+                ))}
+              </section>
+            ) : null}
+
+            {article.blogTags.length ? (
               <div className="row wrap-r gap-s" aria-label={t("articlesPage.tags")}>
-                {tags.map((tag) => (
-                  <span key={tag} className="chip">
-                    {tag}
+                {article.blogTags.map((tag) => (
+                  <span key={tag.id} className="chip">
+                    {tag.name}
                   </span>
                 ))}
               </div>
@@ -174,7 +253,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                   {others.map((a) => (
                     <li key={a.id}>
                       <Link className="card s hov col gap-xs" style={{ height: "100%" }} href={articleHref(a.slug)}>
-                        <b>{a.title}</b>
+                        <b>{pickLocalized(locale, a.titleFa, a.titleEn)}</b>
                         <span className="xs mut">{t("articlesPage.readMinutes", { count: a.readMinutes })}</span>
                       </Link>
                     </li>

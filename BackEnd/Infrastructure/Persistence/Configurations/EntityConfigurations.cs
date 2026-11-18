@@ -232,16 +232,59 @@ public class ArticleConfiguration : IEntityTypeConfiguration<Article>
     {
         BaseEntityConfig.ConfigureBase(builder);
         builder.ToTable("Articles");
-        builder.Property(x => x.Title).HasMaxLength(Article.TitleMaxLength).IsRequired();
+
+        // ===== Persian =====
+        builder.Property(x => x.TitleFa).HasMaxLength(Article.TitleMaxLength).IsRequired();
+        builder.Property(x => x.IntroFa).HasMaxLength(Article.IntroMaxLength).IsRequired();
+        builder.Property(x => x.ContentFa).HasColumnType("text").IsRequired();
+        builder.Property(x => x.ConclusionFa).HasMaxLength(Article.ConclusionMaxLength).IsRequired();
+        builder.Property(x => x.ExcerptFa).HasMaxLength(Article.ExcerptMaxLength);
+        builder.Property(x => x.MetaDescriptionFa).HasMaxLength(Article.MetaDescriptionMaxLength);
+        builder.Property(x => x.MetaKeywordsFa).HasMaxLength(Article.MetaKeywordsMaxLength);
+
+        // ===== English =====
+        builder.Property(x => x.TitleEn).HasMaxLength(Article.TitleMaxLength).IsRequired(false);
+        builder.Property(x => x.IntroEn).HasMaxLength(Article.IntroMaxLength).IsRequired(false);
+        builder.Property(x => x.ContentEn).HasColumnType("text").IsRequired(false);
+        builder.Property(x => x.ConclusionEn).HasMaxLength(Article.ConclusionMaxLength).IsRequired(false);
+        builder.Property(x => x.ExcerptEn).HasMaxLength(Article.ExcerptMaxLength);
+        builder.Property(x => x.MetaDescriptionEn).HasMaxLength(Article.MetaDescriptionMaxLength);
+        builder.Property(x => x.MetaKeywordsEn).HasMaxLength(Article.MetaKeywordsMaxLength);
+
+        // ===== Other =====
         builder.Property(x => x.Slug).HasMaxLength(Article.SlugMaxLength).IsRequired();
         builder.HasIndex(x => x.Slug).IsUnique();
-        builder.Property(x => x.Summary).HasMaxLength(Article.SummaryMaxLength).IsRequired();
-        builder.Property(x => x.ContentMd).IsRequired();
-        builder.Property(x => x.MetaDescription).HasMaxLength(Article.MetaDescriptionMaxLength);
-        builder.Property(x => x.CoverImageUrl).HasMaxLength(Article.CoverMaxLength);
-        builder.Property(x => x.AuthorName).HasMaxLength(Article.AuthorMaxLength);
-        builder.Property(x => x.Tags).HasMaxLength(Article.TagsMaxLength);
+        builder.Property(x => x.ThumbnailFile).HasMaxLength(Article.ThumbnailMaxLength);
         builder.HasIndex(x => new { x.IsPublished, x.PublishedAt });
+
+        builder.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(x => x.ArticleTags).WithOne(x => x.Article).HasForeignKey(x => x.ArticleId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class TagConfiguration : IEntityTypeConfiguration<Tag>
+{
+    public void Configure(EntityTypeBuilder<Tag> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("Tags");
+        builder.Property(x => x.Name).HasMaxLength(Tag.NameMaxLength).IsRequired();
+        builder.Property(x => x.Slug).HasMaxLength(Tag.SlugMaxLength).IsRequired();
+        builder.HasIndex(x => x.Slug).IsUnique();
+    }
+}
+
+public class ArticleTagConfiguration : IEntityTypeConfiguration<ArticleTag>
+{
+    public void Configure(EntityTypeBuilder<ArticleTag> builder)
+    {
+        BaseEntityConfig.ConfigureBase(builder);
+        builder.ToTable("ArticleTags");
+        builder.HasIndex(x => new { x.ArticleId, x.TagId }).IsUnique();
+        builder.HasOne(x => x.Tag).WithMany(t => t.ArticleTags).HasForeignKey(x => x.TagId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
