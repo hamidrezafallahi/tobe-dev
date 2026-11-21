@@ -266,9 +266,19 @@ export default function Tile({
       ) : null}
 
       <span className="tag">
-        {p.screen ? <Icon name="share" size="s" /> : speaking ? <Icon name="vol" size="s" /> : null}
-        {p.screen ? `صفحهٔ ${p.name}` : p.name}
-        {p.isLocal && !p.screen ? " (شما)" : p.isTeacher && !p.screen ? " · استاد" : ""}
+        {p.screen ? (
+          <Icon name="share" size="s" />
+        ) : speaking ? (
+          <span className="eq" aria-label="در حال صحبت" role="img">
+            <i />
+            <i />
+            <i />
+          </span>
+        ) : null}
+        <span className="tn">
+          {p.screen ? `صفحهٔ ${p.name}` : p.name}
+          {p.isLocal && !p.screen ? " (شما)" : p.isTeacher && !p.screen ? " · استاد" : ""}
+        </span>
         {talkPct != null && !p.isTeacher && !p.screen ? (
           <span className={cx("tt", lowTalk && "lo")} title="سهم صحبت">
             <i style={{ ["--v" as string]: `${Math.min(100, talkPct * 4)}%` }} />

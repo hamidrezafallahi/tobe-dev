@@ -1,8 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import Tile, { type TileModel } from "@components/classroom/Tile";
+import { cx } from "@components/ui/kit";
 import type { AudioOutputMode } from "@lib/audioOutputRoute";
 
 export type StageLayout = "grid" | "speaker";
@@ -24,16 +25,60 @@ type TileProps = {
   onSpotlight?: (userId: number) => void;
 };
 
-function gridCols(n: number) {
-  if (n <= 1) return 1;
-  if (n <= 4) return 2;
-  if (n <= 9) return 3;
-  return 4;
+const GAP = 8;
+
+/**
+ * Google Meet–style gallery: every tile gets the same size, as large as the stage allows, within an
+ * aspect range (landscape on desktop, up to portrait on phones). The last row is centred.
+ * Returns the tile width/height in px, or null before the stage is measured.
+ */
+function fitGrid(W: number, H: number, n: number, phone: boolean) {
+  const minAR = phone ? 9 / 16 : 4 / 3;
+  const maxAR = phone ? 4 / 3 : 16 / 9;
+  let best = { cols: 1, w: 0, h: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const cw = (W - GAP * (cols - 1)) / cols;
+    const ch = (H - GAP * (rows - 1)) / rows;
+    if (cw <= 0 || ch <= 0) continue;
+    let w = cw;
+    let h = ch;
+    if (cw / ch > maxAR) w = ch * maxAR;
+    else if (cw / ch < minAR) h = cw / minAR;
+    if (w * h > best.w * best.h) best = { cols, w, h };
+  }
+  // Too many people to fit legibly on a phone: two columns of portrait tiles that scroll.
+  if (phone && best.h < 120 && n > 2) {
+    const w = (W - GAP) / 2;
+    return { cols: 2, w, h: w / 0.8, scroll: true };
+  }
+  return { ...best, scroll: false };
+}
+
+function Gallery({ tiles, isPhone, render }: { tiles: TileModel[]; isPhone: boolean; render: (p: TileModel, small: boolean, style?: React.CSSProperties) => ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setBox((b) => (b && b.w === el.clientWidth && b.h === el.clientHeight ? b : { w: el.clientWidth, h: el.clientHeight }));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const fit = box ? fitGrid(box.w, box.h, tiles.length, isPhone) : null;
+  return (
+    <div ref={ref} className={cx("gal", fit?.scroll && "scroll")} data-testid="gallery">
+      {fit ? tiles.map((p) => render(p, fit.w < 200, { width: Math.floor(fit.w), height: Math.floor(fit.h), flex: "none" })) : null}
+    </div>
+  );
 }
 
 /**
  * The video stage. Focus content (screen share, board, synced media) takes the stage with a filmstrip;
- * otherwise gallery (3×3 for 9) or speaker view. Phones always use speaker view + self PIP + filmstrip.
+ * otherwise an equal-size gallery (Google Meet style) or speaker view. On phones a one-to-one call is the
+ * other person full screen with a self PIP; a picked/spotlighted person gets speaker view.
  */
 export default function Stage({
   tiles,
@@ -102,7 +147,8 @@ export default function Stage({
   const main = tiles.find((t) => t.userId === focusUserId) ?? tiles.find((t) => t.isTeacher && !t.isLocal) ?? tiles.find((t) => !t.isLocal) ?? tiles[0];
   if (!main) return null;
 
-  if (isPhone) {
+  // Phone: one-to-one call, or a pinned/spotlighted person → full screen with self PIP + filmstrip.
+  if (isPhone && (tiles.length === 2 || layout === "speaker" || tp.selectedUserId != null)) {
     const self = tiles.find((t) => t.isLocal);
     const rest = tiles.filter((t) => t.key !== main.key && !t.isLocal);
     return (
@@ -116,7 +162,7 @@ export default function Stage({
     );
   }
 
-  if (layout === "speaker") {
+  if (layout === "speaker" && !isPhone) {
     return (
       <>
         {render(main, false, { flex: 1 })}
@@ -125,9 +171,5 @@ export default function Stage({
     );
   }
 
-  return (
-    <div className="gal" style={{ ["--gc" as string]: gridCols(tiles.length) }}>
-      {tiles.map((p) => render(p, false))}
-    </div>
-  );
+  return <Gallery tiles={tiles} isPhone={isPhone} render={render} />;
 }

@@ -507,14 +507,29 @@ html[dir="ltr"] .agenda .segs i.c{background:linear-gradient(to right,var(--teal
 .agenda b{color:var(--stext);font-weight:600}
 .rmain{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:0 16px;min-height:0;position:relative}
 .stage{min-height:0;display:flex;flex-direction:column;gap:10px;position:relative}
-.gal{flex:1;min-height:0;display:grid;gap:10px;grid-template-columns:repeat(var(--gc,3),minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
-.strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(120px,1fr);gap:8px;height:112px;flex:none;overflow-x:auto;scrollbar-width:none}
-.tile{position:relative;border-radius:16px;background:var(--tile);overflow:hidden;display:grid;place-items:center;min-height:0;min-width:0}
+/* Equal-size gallery; Stage.tsx sets each tile's width/height (Google Meet style), last row centred. */
+.gal{flex:1;min-height:0;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:8px;overflow:hidden}
+.gal.scroll{align-content:flex-start;overflow-y:auto;scrollbar-width:none}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:176px;justify-content:center;gap:8px;height:112px;flex:none;overflow-x:auto;scrollbar-width:none}
+.tile{position:relative;border-radius:14px;background:var(--tile);overflow:hidden;display:grid;place-items:center;min-height:0;min-width:0;transition:box-shadow .2s}
+.stage .tile{container-type:size}
+/* Soft shade at the bottom so the name reads on any video. */
+.tile::after{content:"";position:absolute;inset-inline:0;bottom:0;height:44px;background:linear-gradient(to top,rgba(0,0,0,.5),transparent);pointer-events:none;z-index:1}
 .tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#0F1C29}
 .tile video.contain{object-fit:contain}
 .tile video.mirror{transform:scaleX(-1)}
 .tile .face{width:28%;max-width:92px;min-width:40px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:clamp(14px,2vw,30px);font-weight:700;background:var(--av,var(--av1));color:var(--ink);position:relative;z-index:1}
-.tile .tag{position:absolute;inset-inline-start:10px;bottom:10px;display:flex;gap:6px;align-items:center;background:rgba(5,12,20,.62);padding:4px 10px;border-radius:8px;font-size:12.5px;font-weight:600;color:#fff;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;z-index:2}
+.stage .tile .face{width:clamp(36px,36cqmin,128px);max-width:none;min-width:0;font-size:clamp(15px,15cqmin,52px)}
+.tile .tag{position:absolute;inset-inline-start:10px;bottom:8px;display:flex;gap:6px;align-items:center;font-size:12px;font-weight:600;line-height:1.4;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;z-index:2}
+.tile .tag .tn{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tile.small .tag{inset-inline-start:7px;bottom:5px;font-size:11px;gap:4px;max-width:calc(100% - 14px)}
+/* Speaking: three bars bouncing out of step, like an equalizer. */
+.tile .eq{display:inline-flex;align-items:center;justify-content:center;gap:2px;width:18px;height:18px;border-radius:50%;background:var(--teal-l);flex:none}
+.tile .eq i{display:block;width:2.5px;height:9px;border-radius:2px;background:#fff;transform-origin:center;animation:eq .9s ease-in-out infinite}
+.tile .eq i:nth-child(1){animation-duration:.72s;animation-delay:-.2s}
+.tile .eq i:nth-child(2){animation-duration:.55s;animation-delay:-.45s}
+.tile .eq i:nth-child(3){animation-duration:.86s;animation-delay:-.1s}
+@keyframes eq{0%,100%{transform:scaleY(.3)}30%{transform:scaleY(1)}55%{transform:scaleY(.55)}75%{transform:scaleY(.85)}}
 .tile .tag svg{width:14px;height:14px;flex:none}
 .tile .tbadge{position:absolute;inset-inline-end:10px;top:10px;min-width:30px;height:30px;border-radius:15px;background:rgba(5,12,20,.62);display:flex;align-items:center;justify-content:center;gap:4px;color:#fff;z-index:2;padding-inline:8px;font-size:12px;font-weight:700}
 .tile .tbadge svg{width:16px;height:16px}
@@ -522,6 +537,14 @@ html[dir="ltr"] .agenda .segs i.c{background:linear-gradient(to right,var(--teal
 .tile .tbadge.req{background:#38BDF8;color:#05211D}
 .tile .tbadge.warn{background:var(--warn-1);color:var(--warn)}
 .tile.spk{box-shadow:inset 0 0 0 3px var(--teal-l)}
+/* Chat message while the chat is closed (Google Meet style), bottom of the stage. */
+.chatpop{position:absolute;inset-inline-start:12px;bottom:12px;z-index:9;display:flex;gap:10px;align-items:flex-start;width:min(360px,calc(100% - 24px));padding:12px 14px;border-radius:14px;background:var(--card);color:var(--text);box-shadow:var(--sh-l);text-align:start;animation:chatpop-in .22s ease-out}
+.chatpop .cav{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:15px;background:var(--av,var(--av1));color:var(--ink)}
+.chatpop .cb2{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.chatpop .cb2 b{font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chatpop .cb2 span{font-size:13.5px;line-height:1.55;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.chatpop .cx{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:var(--muted);margin-inline-end:-6px;margin-top:-4px}
+@keyframes chatpop-in{from{opacity:0;transform:translateY(12px)}}
 .tile.sel{box-shadow:inset 0 0 0 3px #fff}
 .tile .tt{display:inline-block;width:34px;height:4px;border-radius:2px;background:rgba(255,255,255,.22);overflow:hidden;flex:none}
 .tile .tt i{display:block;height:100%;width:var(--v);background:var(--teal-l)}
@@ -993,7 +1016,8 @@ html[dir="ltr"] .lbanner{background:radial-gradient(60% 120% at 80% 50%,rgba(255
   .rbar .mid{gap:4px;margin:0 auto}
   .cb{min-width:0}
   .cb .k{width:50px;height:50px}
-  .strip{height:96px;grid-auto-columns:84px}
+  .strip{height:104px;grid-auto-columns:86px}
+  .chatpop{inset-inline:8px;bottom:8px;width:auto}
   /* 84px tiles: only the "more" key; mic and camera are inside its sheet. */
   .tile.small .tmenu>button.av{display:none}
   .rpanel{display:none}

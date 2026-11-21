@@ -40,7 +40,7 @@ import {
   useGroupsOf,
 } from "@components/classroom/Tools";
 import WaitingRoom from "@components/classroom/WaitingRoom";
-import { Icon, cx } from "@components/ui/kit";
+import { Icon, avatarColor, cx } from "@components/ui/kit";
 import { Modal, Sheet, useToast } from "@components/ui/overlay";
 import { captionsSupported, useCaptionBroadcast } from "@hooks/useCaptionBroadcast";
 import { useClassroomHub, type RoomPeer, type RoomState, type SignalEnvelope } from "@hooks/useClassroomHub";
@@ -709,6 +709,27 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     if (panel === "chat") setChatSeen(msgCount);
   }, [panel, msgCount]);
   const unreadChat = panel === "chat" || chatSeen === null ? 0 : Math.max(0, msgCount - chatSeen);
+
+  // Google Meet–style popup for a new message from someone else while the chat is closed (not for history).
+  const [chatPop, setChatPop] = useState<{ id: number; name: string; body: string } | null>(null);
+  const lastMsgIdRef = useRef(0);
+  useEffect(() => {
+    const latest = hub.messages.reduce((m, x) => Math.max(m, x.id), 0);
+    const prev = lastMsgIdRef.current;
+    lastMsgIdRef.current = Math.max(prev, latest);
+    if (chatSeen === null || panel === "chat") return;
+    const fresh = hub.messages.filter((m) => m.id > prev && !m.isHidden && !sameUserId(m.userId, selfUserId));
+    const m = fresh[fresh.length - 1];
+    if (m) setChatPop({ id: m.id, name: m.userName || nameOf[m.userId] || "کاربر", body: m.body });
+  }, [hub.messages]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (panel === "chat") setChatPop(null);
+  }, [panel]);
+  useEffect(() => {
+    if (!chatPop) return;
+    const t = window.setTimeout(() => setChatPop(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [chatPop]);
 
   // Board activity while someone else draws.
   const opsCount = hub.whiteboardOps.length;
@@ -1485,6 +1506,20 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
                   </button>
                 </div>
               ))}
+            </div>
+          ) : null}
+          {chatPop && panel !== "chat" ? (
+            <div key={chatPop.id} className="chatpop" role="status" aria-live="polite" style={{ ["--av" as string]: avatarColor(chatPop.name) }}>
+              <button type="button" onClick={() => setPanel("chat")} aria-label={`پیام ${chatPop.name}؛ باز کردن گفتگو`} style={{ display: "flex", gap: 10, alignItems: "flex-start", flex: 1, minWidth: 0, textAlign: "start", color: "inherit" }}>
+                <span className="cav" aria-hidden="true">{(chatPop.name || "?").trim()[0]}</span>
+                <span className="cb2">
+                  <b>{chatPop.name}</b>
+                  <span>{chatPop.body}</span>
+                </span>
+              </button>
+              <button type="button" className="cx" aria-label="بستن" onClick={() => setChatPop(null)}>
+                <Icon name="x" size="s" />
+              </button>
             </div>
           ) : null}
           {ccOn ? <CaptionBar caption={tools.caption} /> : null}
