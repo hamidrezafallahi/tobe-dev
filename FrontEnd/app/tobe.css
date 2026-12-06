@@ -934,6 +934,11 @@ html[dir="ltr"] .lbanner{background:radial-gradient(60% 120% at 80% 50%,rgba(255
 @media (min-width:640px) and (max-width:1199px){ .m-only{display:none!important} }
 @media (max-width:639px){
   .dt-only,.t-only{display:none!important}
+  .scroll-to-top{
+    position:fixed;inset-inline-end:16px;bottom:calc(16px + env(safe-area-inset-bottom));
+    z-index:35;border-radius:50%;box-shadow:var(--sh)
+  }
+  body:has(.mcta, .dash .tabbar) .scroll-to-top{bottom:calc(84px + env(safe-area-inset-bottom))}
   .gradegrid{grid-template-columns:minmax(0,1fr)}
   .wrap{padding-inline:16px}
   .sect{padding-block:44px}

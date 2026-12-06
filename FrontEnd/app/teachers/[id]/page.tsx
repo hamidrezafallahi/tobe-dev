@@ -76,7 +76,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
       <section className="phead">
         <div className="wrap col gap-l">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("teachersPage.crumb"), "/teachers"], [tp.fullName]]} />
-          <div className="row gap-l wrap-r">
+          <div className="row gap-l wrap-r m-col">
             <Ph icon="user" src={tp.photoUrl} alt={tp.fullName} style={{ width: 112, height: 112, borderRadius: "50%", flex: "none" }} />
             <div className="col gap-s grow">
               <h1 className="h1">{tp.fullName}</h1>

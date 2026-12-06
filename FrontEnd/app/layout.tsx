@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Literata, Vazirmatn } from "next/font/google";
 
 import PwaProvider from "@components/pwa/PwaProvider";
+import ScrollToTop from "@components/shell/ScrollToTop";
 import { SiteChromeProvider } from "@components/site/SiteChrome";
 import ReduxProvider from "@store/provider";
 import { siteBaseUrl, siteName } from "@lib/api";
@@ -74,6 +75,7 @@ export default async function RootLayout({
         <ReduxProvider locale={locale}>
           <PwaProvider />
           <SiteChromeProvider announcement={announcement}>{children}</SiteChromeProvider>
+          <ScrollToTop />
         </ReduxProvider>
       </body>
     </html>
