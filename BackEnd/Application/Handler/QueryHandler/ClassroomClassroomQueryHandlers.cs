@@ -2,6 +2,7 @@ using Common;
 using LanguageInstitute.Application.Common.Authorization;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Application.Features.Surveys;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
 using MediatR;
@@ -136,6 +137,11 @@ public class GetSessionLobbyQueryHandler(IUnitOfWork db)
                 w => w.UserId == request.CurrentUserId && w.DueAt <= now, cancellationToken);
         }
 
+        var surveyRequired = session.Status == LiveSessionStatus.Open && access.IsStudent &&
+            await db.ClassEnrollments.AnyAsync(e => e.ClassId == session.ClassId &&
+                e.StudentUserId == request.CurrentUserId && e.Status == EnrollmentStatus.Active, cancellationToken) &&
+            await MidcourseSurveyRelease.BlocksJoinAsync(db, session.ClassId, request.CurrentUserId, cancellationToken);
+
         return ServiceResult<SessionLobbyDto>.Ok(new SessionLobbyDto(
             session.Id,
             session.ClassId,
@@ -155,7 +161,8 @@ public class GetSessionLobbyQueryHandler(IUnitOfWork db)
             ClassroomMaps.Agenda(session),
             people,
             homework,
-            wordsDue));
+            wordsDue,
+            surveyRequired));
     }
 }
 

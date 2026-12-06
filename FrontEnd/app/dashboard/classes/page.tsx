@@ -240,7 +240,8 @@ export default function DashboardClassesPage() {
                 header: "",
                 end: true,
                 cell: (c) => (
-                  <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                  <span className="flex flex-wrap justify-end gap-1">
+                    {staff ? <Link className="btn sec xs" href={`/dashboard/classes/${c.id}/survey`}>{t("surveys.title")}</Link> : null}
                     <Link className="btn sec xs" href={`/dashboard/classes/${c.id}/enrollments`}>
                       {t("classesAdmin.enrollments")}
                     </Link>

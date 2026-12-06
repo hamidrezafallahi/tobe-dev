@@ -15,6 +15,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddScoped<ISurveyQuestionRepository, SurveyQuestionRepository>();
+        services.AddScoped<IMidcourseSurveyRepository, MidcourseSurveyRepository>();
+        services.AddScoped<ISurveySubmissionRepository, SurveySubmissionRepository>();
         AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
         services.AddDbContext<AppDbContext>(options =>

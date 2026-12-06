@@ -12,6 +12,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.Controllers;
 
+[ApiController]
+[Route("api/SessionFeedback")]
+[Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
+public sealed class SessionFeedbackInboxController(IMediator mediator) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List(CancellationToken ct, int page = 1, int pageSize = 20)
+        => (await mediator.Send(new GetSessionFeedbackInboxQuery(page, pageSize), ct)).ToActionResult();
+}
+
 /// <summary>Live-class extras around a session: pre-join lobby, lesson agenda, pinned words and grammar, after-class summary and rating.</summary>
 [ApiController]
 [Route("api/LiveSessions/{sessionId:int}")]

@@ -13,6 +13,7 @@ public class InAppNotification : BaseEntity
     public const int PayloadMaxLength = 2000;
 
     public const string TemplateClassAnnouncement = "class.announcement";
+    public const string TemplateMidcourseSurvey = "class.midcourseSurvey";
     public const string TemplateSessionSoon = "session.soon";
     public const string TemplateSessionStartingSoon = "session.startingSoon";
     public const string TemplateWaitlistOffered = "waitlist.offered";
@@ -48,6 +49,7 @@ public class InAppNotification : BaseEntity
     public const string TemplateFeedbackSubmitted = "feedback.submitted";
     public const string TemplateStudentRegistered = "student.registered";
     public const string EntityClassAnnouncement = "ClassAnnouncement";
+    public const string EntityMidcourseSurvey = "MidcourseSurvey";
     public const string EntityNotificationBroadcast = "NotificationBroadcast";
     public const string EntityPlacementAttempt = "PlacementAttempt";
     public const string EntityPlacementRequest = "PlacementRequest";

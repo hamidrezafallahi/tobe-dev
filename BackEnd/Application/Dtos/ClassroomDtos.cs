@@ -75,7 +75,8 @@ public record SessionLobbyDto(
     SessionAgendaDto Agenda,
     List<LobbyPersonDto> Inside,
     List<HomeworkInboxItemDto> HomeworkDue,
-    int WordsDue);
+    int WordsDue,
+    bool MidcourseSurveyRequired = false);
 
 public record SessionFeedbackDto(int Rating, IReadOnlyList<string> Tags, string? Comment, DateTime CreatedAt);
 

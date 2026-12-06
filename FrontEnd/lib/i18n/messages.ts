@@ -7,6 +7,7 @@ import * as pages from "@lib/i18n/dict/pages";
 import * as dash from "@lib/i18n/dict/dash";
 import * as dash2 from "@lib/i18n/dict/dash2";
 import * as media from "@lib/i18n/dict/media";
+import * as surveys from "@lib/i18n/dict/surveys";
 import * as errors from "@lib/i18n/dict/errors";
 import type { Locale } from "@lib/i18n/locale";
 import type { Leaves, Shape } from "@lib/i18n/shape";
@@ -26,6 +27,7 @@ const faMessages = {
   ...dash.fa,
   ...dash2.fa,
   ...media.fa,
+  ...surveys.fa,
   ...errors.fa,
 };
 
@@ -38,6 +40,7 @@ const enMessages = {
   ...dash.en,
   ...dash2.en,
   ...media.en,
+  ...surveys.en,
   ...errors.en,
 };
 

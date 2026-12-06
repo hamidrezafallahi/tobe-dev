@@ -2,6 +2,9 @@ using LanguageInstitute.Domain.Entities;
 
 namespace LanguageInstitute.Domain.Interfaces;
 
+public interface ISurveyQuestionRepository : IRepository<SurveyQuestion> { }
+public interface IMidcourseSurveyRepository : IRepository<MidcourseSurvey> { }
+public interface ISurveySubmissionRepository : IRepository<SurveySubmission> { }
 public interface IRoleRepository : IRepository<Role> { }
 public interface IUserRepository : IRepository<User> { }
 public interface IRefreshTokenRepository : IRepository<RefreshToken> { }

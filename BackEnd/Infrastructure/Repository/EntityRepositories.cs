@@ -4,6 +4,9 @@ using LanguageInstitute.Infrastructure.Persistence;
 
 namespace LanguageInstitute.Infrastructure.Repository;
 
+public sealed class SurveyQuestionRepository(AppDbContext context) : Repository<SurveyQuestion>(context), ISurveyQuestionRepository { }
+public sealed class MidcourseSurveyRepository(AppDbContext context) : Repository<MidcourseSurvey>(context), IMidcourseSurveyRepository { }
+public sealed class SurveySubmissionRepository(AppDbContext context) : Repository<SurveySubmission>(context), ISurveySubmissionRepository { }
 public sealed class RoleRepository(AppDbContext context) : Repository<Role>(context), IRoleRepository { }
 public sealed class UserRepository(AppDbContext context) : Repository<User>(context), IUserRepository { }
 public sealed class RefreshTokenRepository(AppDbContext context) : Repository<RefreshToken>(context), IRefreshTokenRepository { }

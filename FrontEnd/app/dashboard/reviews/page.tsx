@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 
 import DashShell from "@components/shell/DashShell";
 import { Av, Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Stars, StatusPill, Tabs, type Tone } from "@components/ui/kit";
@@ -106,10 +107,13 @@ export default function ReviewsPage() {
         sub={t("reviewsAdmin.sub")}
         actions={
           staff ? (
-            <button type="button" className="btn sec" disabled={fetching} onClick={() => void refreshAll()}>
-              <Icon name="rotate" size="s" />
-              {t("reviewsAdmin.refresh")}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <Link className="btn sec" href="/dashboard/reviews/session-feedback">{t("surveys.sessionFeedback")}</Link>
+              <button type="button" className="btn sec" disabled={fetching} onClick={() => void refreshAll()}>
+                <Icon name="rotate" size="s" />
+                {t("reviewsAdmin.refresh")}
+              </button>
+            </div>
           ) : null
         }
       />

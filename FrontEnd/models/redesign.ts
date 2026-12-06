@@ -92,6 +92,7 @@ export interface SessionLobby {
   inside: LobbyPerson[];
   homeworkDue: HomeworkInboxItem[];
   wordsDue: number;
+  midcourseSurveyRequired?: boolean;
 }
 
 export interface SessionFeedback {

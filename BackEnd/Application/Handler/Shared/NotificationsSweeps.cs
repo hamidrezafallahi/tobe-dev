@@ -17,6 +17,11 @@ public sealed class NotificationSweeps(IUnitOfWork db, UserNotifier notifier)
 
     public async Task RunAsync(DateTime nowUtc, CancellationToken cancellationToken)
     {
+        var activeClasses = db.CourseClasses.Where(c => c.IsActive);
+        var surveyedClasses = await db.MidcourseSurveys.AsNoTracking()
+            .Where(s => activeClasses.Any(c => c.Id == s.ClassId)).Select(s => s.ClassId).ToListAsync(cancellationToken);
+        foreach (var classId in surveyedClasses)
+            await notifier.MidcourseSurveyAsync(classId, nowUtc);
         await ClassNotStartedAsync(nowUtc, cancellationToken);
 
         var localHour = NotificationText.ToTehran(nowUtc).Hour;

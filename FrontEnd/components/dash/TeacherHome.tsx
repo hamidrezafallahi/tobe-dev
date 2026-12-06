@@ -254,6 +254,9 @@ export default function TeacherHome() {
                     <Link className="btn sec xs" href={`/dashboard/classes/${c.classId}/attendance-report`}>
                       {t("teacherHome.attendance")}
                     </Link>
+                    <Link className="btn sec xs" href={`/dashboard/classes/${c.classId}/survey`}>
+                      {t("surveys.results")}
+                    </Link>
                   </div>
                 </div>
               );

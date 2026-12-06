@@ -10,6 +10,10 @@ namespace LanguageInstitute.Application.Features.Notifications;
 /// <summary>Who hears about each business event, and in what words. Sweeps (reminders) are in NotificationsSweeps.cs.</summary>
 public sealed partial class UserNotifier
 {
+    public Task MidcourseSurveyAsync(int classId, DateTime now) => Guard(() =>
+        LanguageInstitute.Application.Features.Surveys.MidcourseSurveyRelease.TryNotifyAsync(
+            db, this, classId, now, CancellationToken.None));
+
     // ─── Reception: someone needs an answer or a class ──────────────────────
 
     /// <summary>A student finished the placement test and has no class yet, so reception should enroll them.</summary>

@@ -141,6 +141,81 @@ public class RedesignFeaturesTests : IClassFixture<InstituteApiFactory>
 
         var report = await GetJsonAsync(teacher, $"/api/LiveSessions/{sessionId}/feedback");
         Assert.Equal(1, report.GetProperty("data").GetProperty("count").GetInt32());
+
+        var inbox = (await GetJsonAsync(director, "/api/SessionFeedback?pageSize=100"))
+            .GetProperty("data").GetProperty("records");
+        var saved = Assert.Single(inbox.EnumerateArray(), row => row.GetProperty("sessionId").GetInt32() == sessionId);
+        Assert.Equal(5, saved.GetProperty("rating").GetInt32());
+        Assert.Equal("عالی", saved.GetProperty("comment").GetString());
+        Assert.Equal("av-good", saved.GetProperty("tags")[0].GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await RawAsync(student, HttpMethod.Get, "/api/SessionFeedback", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Midcourse_survey_notifies_enrolled_students_and_keeps_individual_answers_from_teachers()
+    {
+        var director = await LoginAsync("director@institute.local", Pw);
+        var teacher = await LoginAsync("teacher@institute.local", Pw);
+        var classId = await CreateClassAsync(director, await FindUserIdAsync(director, "Teacher"));
+        var studentId = await CreateStudentAsync(director);
+        await EnrollAsync(director, classId, studentId);
+        var student = await LoginAsync(await StudentEmailAsync(director, studentId), StudentPw);
+        var outsiderId = await CreateStudentAsync(director);
+        var outsider = await LoginAsync(await StudentEmailAsync(director, outsiderId), StudentPw);
+        var path = $"/api/MidcourseSurveys/{classId}";
+
+        async Task<int> AddQuestion(string prompt, string kind)
+        {
+            var data = await SendAsync(director, HttpMethod.Post, "/api/MidcourseSurveys/questions", new { prompt, kind });
+            return data.GetProperty("data").GetProperty("id").GetInt32();
+        }
+
+        var written = await AddQuestion("What could improve?", "Text");
+        var score = await AddQuestion("Rate the course.", "Score");
+        var bank = (await GetJsonAsync(director, "/api/MidcourseSurveys/questions?pageSize=1")).GetProperty("data");
+        Assert.Equal(score, bank.GetProperty("records")[0].GetProperty("id").GetInt32());
+        await SendAsync(director, HttpMethod.Put, path + "/configuration",
+            new { questionIds = new[] { written, score }, required = true });
+        Assert.Equal(HttpStatusCode.Conflict, (await RawAsync(student, HttpMethod.Get, path, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await RawAsync(outsider, HttpMethod.Get, path, null)).StatusCode);
+
+        var occurrences = await TestOccurrenceHelper.CreateOccurrenceBatchAsync(_client, teacher, classId, 7);
+        for (var index = 0; index < 6; index++)
+        {
+            var session = await TestOccurrenceHelper.OpenLiveSessionForOccurrenceAsync(_client, teacher, classId, occurrences[index]);
+            await SendAsync(teacher, HttpMethod.Post, $"/api/LiveSessions/{session}/close", null);
+            if (index == 4)
+                Assert.Equal(HttpStatusCode.Conflict, (await RawAsync(student, HttpMethod.Get, path, null)).StatusCode);
+        }
+        bool IsSurveyNotification(JsonElement notice) => notice.GetProperty("templateKey").GetString() == "class.midcourseSurvey";
+        var notices = (await GetJsonAsync(student, "/api/Notifications/mine")).GetProperty("data").GetProperty("items");
+        Assert.Single(notices.EnumerateArray(), IsSurveyNotification);
+        var otherNotices = (await GetJsonAsync(outsider, "/api/Notifications/mine")).GetProperty("data").GetProperty("items");
+        Assert.DoesNotContain(otherNotices.EnumerateArray(), IsSurveyNotification);
+
+        var next = await TestOccurrenceHelper.OpenLiveSessionForOccurrenceAsync(_client, teacher, classId, occurrences[6]);
+        await SendAsync(director, HttpMethod.Put, path + "/configuration",
+            new { questionIds = new[] { written, score }, required = false });
+        var optional = (await GetJsonAsync(student, $"/api/LiveSessions/{next}/lobby")).GetProperty("data");
+        Assert.False(optional.GetProperty("midcourseSurveyRequired").GetBoolean());
+        await SendAsync(director, HttpMethod.Put, path + "/configuration",
+            new { questionIds = new[] { written, score }, required = true });
+        var lobby = (await GetJsonAsync(student, $"/api/LiveSessions/{next}/lobby")).GetProperty("data");
+        Assert.True(lobby.GetProperty("midcourseSurveyRequired").GetBoolean());
+        Assert.Equal(HttpStatusCode.Conflict, (await RawAsync(student, HttpMethod.Post, $"/api/LiveSessions/{next}/join", null)).StatusCode);
+        var answers = new object[] { new { questionId = written, text = "More practice" }, new { questionId = score, value = 8 } };
+        await SendAsync(student, HttpMethod.Post, path, new { answers });
+        await SendAsync(student, HttpMethod.Post, path, new { answers });
+        await SendAsync(student, HttpMethod.Post, $"/api/LiveSessions/{next}/join", null);
+
+        var aggregate = (await GetJsonAsync(teacher, path + "/results")).GetProperty("data");
+        Assert.Equal(1, aggregate.GetProperty("responseCount").GetInt32());
+        Assert.True(!aggregate.TryGetProperty("students", out var hidden) || hidden.ValueKind == JsonValueKind.Null);
+        Assert.Equal(8d, aggregate.GetProperty("results")[0].GetProperty("average").GetDouble());
+        Assert.DoesNotContain("More practice", aggregate.GetRawText());
+        var full = (await GetJsonAsync(director, path + "/results")).GetProperty("data");
+        Assert.Equal(studentId, full.GetProperty("students").GetProperty("records")[0].GetProperty("studentId").GetInt32());
+        Assert.Contains("More practice", full.GetRawText());
     }
 
     [Fact]

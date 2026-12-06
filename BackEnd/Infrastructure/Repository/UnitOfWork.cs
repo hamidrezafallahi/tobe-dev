@@ -5,6 +5,9 @@ namespace LanguageInstitute.Infrastructure.Repository;
 
 public sealed class UnitOfWork(IServiceProvider services) : IUnitOfWork
 {
+    public ISurveyQuestionRepository SurveyQuestions => services.GetRequiredService<ISurveyQuestionRepository>();
+    public IMidcourseSurveyRepository MidcourseSurveys => services.GetRequiredService<IMidcourseSurveyRepository>();
+    public ISurveySubmissionRepository SurveySubmissions => services.GetRequiredService<ISurveySubmissionRepository>();
     public IRoleRepository Roles => services.GetRequiredService<IRoleRepository>();
     public IUserRepository Users => services.GetRequiredService<IUserRepository>();
     public IRefreshTokenRepository RefreshTokens => services.GetRequiredService<IRefreshTokenRepository>();

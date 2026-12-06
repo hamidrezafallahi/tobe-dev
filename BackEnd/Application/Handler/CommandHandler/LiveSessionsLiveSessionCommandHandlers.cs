@@ -4,6 +4,8 @@ using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Application.Features.Identity;
+using LanguageInstitute.Application.Features.Notifications;
+using LanguageInstitute.Application.Features.Surveys;
 using LanguageInstitute.Domain.Common;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
@@ -104,7 +106,7 @@ public class OpenLiveSessionCommandHandler(
     }
 }
 
-public class CloseLiveSessionCommandHandler(IUnitOfWork db, IRecordingFileStore recordings) : IRequestHandler<CloseLiveSessionCommand, ServiceResult<LiveSessionDto>>
+public class CloseLiveSessionCommandHandler(IUnitOfWork db, IRecordingFileStore recordings, UserNotifier notifier) : IRequestHandler<CloseLiveSessionCommand, ServiceResult<LiveSessionDto>>
 {
     public async Task<ServiceResult<LiveSessionDto>> Handle(CloseLiveSessionCommand request, CancellationToken cancellationToken)
     {
@@ -142,6 +144,7 @@ public class CloseLiveSessionCommandHandler(IUnitOfWork db, IRecordingFileStore 
             p.Leave(request.TeacherUserId);
 
         await db.SaveChangesAsync(cancellationToken);
+        await notifier.MidcourseSurveyAsync(session.ClassId, DateTime.UtcNow);
 
         return ServiceResult<LiveSessionDto>.Ok(LiveSessionMaps.ToDto(session));
     }
@@ -191,6 +194,10 @@ public class JoinLiveSessionCommandHandler(IUnitOfWork db) : IRequestHandler<Joi
         {
             return ServiceResult<LiveSessionParticipantDto>.Ok(MapParticipant(existingPresent, user.FullName));
         }
+
+        if (enrolled && user.Role?.Name == RoleNames.Student &&
+            await MidcourseSurveyRelease.BlocksJoinAsync(db, session.ClassId, user.Id, cancellationToken))
+            return ServiceResult<LiveSessionParticipantDto>.Conflict("Complete the midcourse survey before joining this session.");
 
         var previous = session.Participants.FirstOrDefault(p => p.UserId == request.UserId);
         if (previous is not null)

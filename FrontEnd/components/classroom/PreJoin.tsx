@@ -9,6 +9,7 @@ import { unlockClassroomAudio } from "@lib/classroomAudio";
 import { sameUserId } from "@lib/classroomMediaPermission";
 import { fetchMediaProvider, type MediaProvider } from "@lib/media/classroomMedia";
 import { fa, leftFa, timeRangeFa } from "@lib/fa";
+import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import type { SessionAgenda, SessionLobby } from "@models/redesign";
 import { useAppSelector } from "@store/index";
@@ -80,8 +81,9 @@ function errorText(err: unknown): string {
 }
 
 export default function PreJoin({ sessionId, onReady }: { sessionId: string; onReady: (r: PreJoinReady) => void }) {
+  const { t } = useI18n();
   const { user, role } = useAppSelector((s) => s.auth);
-  const { data: lobby, error: lobbyError, refetch: refetchLobby } = useApi<SessionLobby>(`LiveSessions/${sessionId}/lobby`, { id: `lobby-${sessionId}` });
+  const { data: lobby, error: lobbyError, refetch: refetchLobby } = useApi<SessionLobby>(`LiveSessions/${sessionId}/lobby`, { id: `lobby-${sessionId}`, fresh: true });
   const isTeacher = role === "Teacher" || (lobby != null && sameUserId(user?.id, lobby.teacherUserId));
   // The teacher (or management) can plan the lesson before going in; the room shows the plan in its top bar.
   const canEditAgenda = isTeacher || role === "Director" || role === "Developer";
@@ -222,8 +224,17 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
   }
 
   async function join(withDevices = true) {
+    if (lobby?.midcourseSurveyRequired) return;
     setJoining(true);
     await unlockClassroomAudio("auto");
+    if (role === "Student") {
+      const current = await refetchLobby();
+      const currentLobby = current.data?.data as SessionLobby | undefined;
+      if (currentLobby?.midcourseSurveyRequired) {
+        setJoining(false);
+        return;
+      }
+    }
     // Everyone in a class must use the same transport, so wait for the backend's answer before entering.
     const mediaProvider = await (providerRef.current ??= fetchMediaProvider());
     handedOff.current = withDevices && Boolean(streamRef.current);
@@ -248,7 +259,11 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
             ? ["warn", "شبکه محدود است", "اگر صدا وصل نشد، اینترنت دیگری (مثلاً اینترنت همراه) را امتحان کنید."]
             : ["bad", "اتصال اینترنت برقرار نیست", "اتصال را بررسی کنید."];
 
-  const joinBtn = (
+  const joinBtn = lobby?.midcourseSurveyRequired ? (
+    <Link className="btn pri lg block" href={`/dashboard/classes/${lobby.classId}/survey?session=${sessionId}`}>
+      {t("surveys.requiredToJoin")}
+    </Link>
+  ) : (
     <button type="button" className="btn pri lg block" onClick={() => void join(true)} disabled={joining || closed}>
       <Icon name="video" />
       <span className="sr">بررسی و </span>ورود به کلاس

@@ -2,6 +2,9 @@ namespace LanguageInstitute.Domain.Interfaces;
 
 public interface IUnitOfWork
 {
+    ISurveyQuestionRepository SurveyQuestions { get; }
+    IMidcourseSurveyRepository MidcourseSurveys { get; }
+    ISurveySubmissionRepository SurveySubmissions { get; }
     IRoleRepository Roles { get; }
     IUserRepository Users { get; }
     IRefreshTokenRepository RefreshTokens { get; }
