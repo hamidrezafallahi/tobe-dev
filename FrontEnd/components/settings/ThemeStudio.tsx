@@ -132,8 +132,8 @@ export default function ThemeStudio({
   }
 
   const colorsPane = (
-    <div className={cx("col gap-l", tab !== "colors" && "d-only")}>
-      <div className="card col gap-m">
+    <div className={cx("flex flex-col gap-6", tab !== "colors" && "d-only")}>
+      <div className="card flex flex-col gap-4">
         <Field label={t("theme.name")} error={nameError ? t("theme.nameRequired") : null} hint={t("theme.nameHint")}>
           <input
             className={cx("inp", nameError && "err")}
@@ -146,14 +146,14 @@ export default function ThemeStudio({
             }}
           />
         </Field>
-        <div className="col gap-s">
+        <div className="flex flex-col gap-2">
           <span className="lbl">{t("theme.start")}</span>
           <Chips<string>
             items={PRESETS.map((p) => ({
               value: p.id,
               label: (
-                <span className="row" style={{ gap: 6 }}>
-                  <span className="row" style={{ gap: 2 }} aria-hidden="true">
+                <span className="flex items-center gap-3" style={{ gap: 6 }}>
+                  <span className="flex items-center gap-3" style={{ gap: 2 }} aria-hidden="true">
                     {(["primaryColor", "surfaceColor", "secondaryColor"] as const).map((k) => (
                       <span key={k} className="swatch" style={{ width: 12, height: 12, background: p.palette[k], boxShadow: "0 0 0 1px rgba(11,35,64,.2) inset" }} />
                     ))}
@@ -174,8 +174,8 @@ export default function ThemeStudio({
       </div>
 
       {COLOR_GROUPS.map((g) => (
-        <section key={g.id} className="card col gap-s">
-          <div className="col" style={{ gap: 0 }}>
+        <section key={g.id} className="card flex flex-col gap-2">
+          <div className="flex flex-col gap-3" style={{ gap: 0 }}>
             <b className="h3">
               <span className="lat faint" style={{ fontWeight: 500 }}>
                 {num(g.index)}
@@ -187,7 +187,7 @@ export default function ThemeStudio({
           <div>
             {g.keys.map((k) => (
               <div key={k} className="crow" onMouseEnter={() => setFocus(k)} onMouseLeave={() => setFocus(null)} onFocus={() => setFocus(k)} onBlur={() => setFocus(null)}>
-                <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                   <b className="sm">
                     {t(colorLabelKey(k))}
                     {palette[k] !== initialPalette[k] ? (
@@ -207,9 +207,9 @@ export default function ThemeStudio({
 
       <ThemeTypography value={typography} onChange={setTypography} custom={customFonts} onFontsChanged={() => void fonts.refetch()} />
 
-      <section className="card col gap-s">
-        <div className="row between wrap-r gap-s">
-          <div className="col" style={{ gap: 0 }}>
+      <section className="card flex flex-col gap-2">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex flex-col gap-3" style={{ gap: 0 }}>
             <b className="h3">
               <span className="lat faint" style={{ fontWeight: 500 }}>
                 {num(COLOR_GROUPS.length + 1)}
@@ -231,8 +231,8 @@ export default function ThemeStudio({
               >
                 {t("theme.sample")}
               </span>
-              <span className="sm grow">{t(c.label)}</span>
-              <span className="xs mut num" style={{ whiteSpace: "nowrap" }}>
+              <span className="sm min-w-0 flex-1">{t(c.label)}</span>
+              <span className="xs mut tabular-nums" style={{ whiteSpace: "nowrap" }}>
                 {t("theme.ratio", { ratio: Math.round(c.ratio * 10) / 10, min: c.min })}
               </span>
               <Pill tone={c.ok ? "ok" : "bad"}>{c.ok ? t("theme.pass") : t("theme.weak")}</Pill>
@@ -244,8 +244,8 @@ export default function ThemeStudio({
   );
 
   const previewPane = (
-    <div className={cx("col gap-s sticky", tab !== "preview" && "d-only")}>
-      <div className="row between">
+    <div data-sticky-aside className={cx("flex flex-col gap-2 sm:sticky sm:top-24", tab !== "preview" && "d-only")}>
+      <div className="flex items-center gap-3 justify-between">
         <span className="sm mut">{t("theme.livePreview")}</span>
         <Seg<"desktop" | "mobile">
           items={[
@@ -264,7 +264,7 @@ export default function ThemeStudio({
         </div>
         <div style={{ padding: 14, background: "var(--paper)", ...typographyPreviewStyle(typography, customFonts) }}>
           <ThemePreview palette={palette} mobile={device === "mobile"} focus={focus} />
-          <div className="col gap-xs" style={{ marginTop: 12 }}>
+          <div className="flex flex-col gap-1" style={{ marginTop: 12 }}>
             <h2 className="h2" style={{ fontWeight: "var(--tp-hw, 750)" }}>{t("theme.size.sampleHeading")}</h2>
             <p>{t("theme.size.sampleBody")}</p>
           </div>
@@ -275,7 +275,7 @@ export default function ThemeStudio({
   );
 
   return (
-    <form ref={formRef} onSubmit={(e) => void save(e)} noValidate className="col" style={{ gap: 24 }}>
+    <form ref={formRef} onSubmit={(e) => void save(e)} noValidate className="flex flex-col gap-3" style={{ gap: 24 }}>
       <PageHead
         title={id && initialName ? initialName : t("theme.new")}
         sub={t("theme.studioSub")}
@@ -310,7 +310,7 @@ export default function ThemeStudio({
         {colorsPane}
       </div>
       <div className="savebar">
-        <span className="row gap-s sm mut grow">
+        <span className="flex items-center gap-2 sm mut min-w-0 flex-1">
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: dirty ? "var(--warn)" : "var(--line)" }} aria-hidden="true" />
           {dirty ? t("theme.unsaved") : t("theme.noChanges")}
         </span>

@@ -41,7 +41,7 @@ export default function StaffHome() {
     <>
       <Greet name={user?.fullName} line={line} />
 
-      <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 2 }}>
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 desktop:grid-cols-4">
         <Kpi label={t("staffHome.activeEnrollments")} value={num(data.activeEnrollments)} delta={data.activatedThisWeek ? t("staffHome.thisWeek", { count: data.activatedThisWeek }) : t("staffHome.noChange")} deltaTone={data.activatedThisWeek ? "up" : undefined} icon="users" href="/dashboard/classes" />
         <Kpi label={t("staffHome.openClasses")} value={num(data.openClasses)} delta={t("staffHome.avgFill", { value: pct(Math.round(data.avgFillPercent)) })} icon="grid" tone="navy" href="/dashboard/classes" />
         <Kpi
@@ -59,7 +59,7 @@ export default function StaffHome() {
         <Kpi label={t("staffHome.overdue")} value={num(data.overdueInvoices)} delta={t("staffHome.millions", { value: millions(data.overdueAmount), currency: cur })} deltaTone={data.overdueInvoices ? "dn" : undefined} icon="alert" tone="bad" href="/dashboard/debtors" />
       </div>
 
-      <div className="row wrap-r gap-s">
+      <div className="flex items-center flex-wrap gap-2">
         <Link className="btn pri" href="/dashboard/classes">
           <Icon name="plus" size="s" />
           {t("staffHome.enroll")}
@@ -78,9 +78,9 @@ export default function StaffHome() {
         </Link>
       </div>
 
-      <div className="split t-stack" style={{ ["--aside" as string]: "420px" }}>
-        <section className="col gap-m">
-          <div className="row between">
+      <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "420px" }}>
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center gap-3 justify-between">
             <h2 className="h2">{t("staffHome.todaySessions")}</h2>
             <Link className="lnk sm" href="/dashboard/calendar">
               {t("staffHome.calendar")}
@@ -91,7 +91,7 @@ export default function StaffHome() {
             rowKey={(r) => r.occurrenceId}
             empty={<div className="card s sm mut">{t("staffHome.noSessions")}</div>}
             columns={[
-              { header: t("staffHome.colTime"), cell: (r) => <b className="num">{fmtTime(r.startsAtUtc)}</b> },
+              { header: t("staffHome.colTime"), cell: (r) => <b className="tabular-nums">{fmtTime(r.startsAtUtc)}</b> },
               {
                 header: t("staffHome.colClass"),
                 cell: (r) => (
@@ -112,13 +112,13 @@ export default function StaffHome() {
                   );
                 },
               },
-              { header: t("staffHome.colOnline"), end: true, cell: (r) => <span className="num">{r.isLive ? `${num(r.online)}/${num(r.enrolled)}` : r.deliveryMode === "InPerson" ? t("modes.InPerson") : "—"}</span> },
+              { header: t("staffHome.colOnline"), end: true, cell: (r) => <span className="tabular-nums">{r.isLive ? `${num(r.online)}/${num(r.enrolled)}` : r.deliveryMode === "InPerson" ? t("modes.InPerson") : "—"}</span> },
             ]}
           />
         </section>
 
-        <section className="card col gap-m">
-          <div className="row between">
+        <section className="card flex flex-col gap-4">
+          <div className="flex items-center gap-3 justify-between">
             <b className="h3">{t("staffHome.newRequests")}</b>
             <Link className="lnk sm" href="/dashboard/placement-requests">
               {t("staffHome.all")}
@@ -128,16 +128,16 @@ export default function StaffHome() {
             data.newRequests.map((r) => {
               const name = `${r.firstName} ${r.lastName}`;
               return (
-                <div key={r.id} className="row gap-m">
+                <div key={r.id} className="flex items-center gap-4">
                   <Av name={name} />
-                  <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                  <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                     <b className="sm">{name}</b>
                     <span className="xs mut">
                       {r.language}
                       {r.currentLevel ? ` · ${r.currentLevel}` : ""} · {ago(r.createdAt)}
                     </span>
                   </div>
-                  <span className="xs num ltr dt-only">{r.phone}</span>
+                  <span className="xs tabular-nums ltr dt-only">{r.phone}</span>
                   <a className="btn soft sm ic" href={`tel:${r.phone}`} aria-label={t("staffHome.call", { name })}>
                     <Icon name="phone" size="s" />
                   </a>
@@ -150,21 +150,21 @@ export default function StaffHome() {
         </section>
       </div>
 
-      <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
-        <section className="card col gap-m">
+      <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2">
+        <section className="card flex flex-col gap-4">
           <b className="h3">{t("staffHome.almostFull")}</b>
           {data.almostFull.length ? (
             data.almostFull.map((c) => {
               const fill = Math.round((c.active / Math.max(1, c.capacity)) * 100);
               return (
-                <Link key={c.classId} className="row gap-m" href={`/dashboard/classes/${c.classId}/enrollments`}>
+                <Link key={c.classId} className="flex items-center gap-4" href={`/dashboard/classes/${c.classId}/enrollments`}>
                   <b className="sm" style={{ minWidth: 120 }}>
                     {c.title}
                   </b>
-                  <div className="grow">
+                  <div className="min-w-0 flex-1">
                     <Bar value={fill} tone={fill >= 100 ? "bad" : "warn"} />
                   </div>
-                  <span className="xs num" style={{ whiteSpace: "nowrap" }}>
+                  <span className="xs tabular-nums" style={{ whiteSpace: "nowrap" }}>
                     {num(c.active)}/{num(c.capacity)}
                   </span>
                   {c.waitlist ? <Pill tone="navy">{t("staffHome.waiting", { count: c.waitlist })}</Pill> : null}
@@ -175,8 +175,8 @@ export default function StaffHome() {
             <p className="sm mut">{t("staffHome.noneFull")}</p>
           )}
         </section>
-        <section className="card col gap-m">
-          <div className="row between">
+        <section className="card flex flex-col gap-4">
+          <div className="flex items-center gap-3 justify-between">
             <b className="h3">{t("staffHome.topDebts")}</b>
             <Link className="lnk sm" href="/dashboard/debtors">
               {t("staffHome.all")}
@@ -184,13 +184,13 @@ export default function StaffHome() {
           </div>
           {data.topDebtors.length ? (
             data.topDebtors.map((d) => (
-              <div key={d.invoiceId} className="row gap-m">
+              <div key={d.invoiceId} className="flex items-center gap-4">
                 <Av name={d.studentName} size="s" />
-                <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                   <b className="sm">{d.studentName}</b>
                   {d.classTitle ? <span className="xs mut">{d.classTitle}</span> : null}
                 </span>
-                <span className="num sm">
+                <span className="tabular-nums sm">
                   {grp(d.remaining)} <small>{cur}</small>
                 </span>
                 <Pill tone={d.daysOverdue > 14 ? "bad" : "warn"}>{t("staffHome.days", { count: d.daysOverdue })}</Pill>

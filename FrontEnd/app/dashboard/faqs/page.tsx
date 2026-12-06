@@ -141,7 +141,7 @@ export default function FaqsAdminPage() {
               {
                 header: t("faqAdmin.colQA"),
                 cell: (f) => (
-                  <div className="col gap-xs" style={{ minWidth: 0 }}>
+                  <div className="flex flex-col gap-1" style={{ minWidth: 0 }}>
                     <b className="sm">{f.question}</b>
                     <span className="xs mut clamp2">{f.answer}</span>
                   </div>
@@ -152,11 +152,11 @@ export default function FaqsAdminPage() {
                 cell: (f) => {
                   const i = all.findIndex((x) => x.id === f.id);
                   return (
-                    <span className="row gap-xs">
+                    <span className="flex items-center gap-1">
                       <button type="button" className="btn ghost xs ic" aria-label={t("faqAdmin.moveUp", { q: f.question })} disabled={busy || i <= 0} onClick={() => void move(f, -1)}>
                         <Icon name="chevU" size="s" />
                       </button>
-                      <b className="num sm" style={{ minWidth: 18, textAlign: "center" }}>
+                      <b className="tabular-nums sm" style={{ minWidth: 18, textAlign: "center" }}>
                         {num(i + 1)}
                       </b>
                       <button type="button" className="btn ghost xs ic" aria-label={t("faqAdmin.moveDown", { q: f.question })} disabled={busy || i < 0 || i >= all.length - 1} onClick={() => void move(f, 1)}>
@@ -169,7 +169,7 @@ export default function FaqsAdminPage() {
               {
                 header: t("faqAdmin.status"),
                 cell: (f) => (
-                  <span className="row gap-s" style={{ whiteSpace: "nowrap" }}>
+                  <span className="flex items-center gap-2" style={{ whiteSpace: "nowrap" }}>
                     <Switch on={f.isActive} onChange={() => void toggle(f)} label={t("faqAdmin.publishQ", { q: f.question })} disabled={busy} />
                     <span className="xs m6">{f.isActive ? t("faqAdmin.pubPill") : t("faqAdmin.draftPill")}</span>
                   </span>
@@ -179,7 +179,7 @@ export default function FaqsAdminPage() {
                 header: "",
                 end: true,
                 cell: (f) => (
-                  <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                  <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                     <button
                       type="button"
                       className="btn sec xs"
@@ -206,10 +206,10 @@ export default function FaqsAdminPage() {
         sub={t("faqAdmin.title")}
         footer={
           <>
-            <button type="button" className="btn sec grow" onClick={() => setDraft(null)}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setDraft(null)}>
               {t("common.cancel")}
             </button>
-            <button type="button" className="btn pri grow" disabled={busy || invalid} onClick={() => void save()}>
+            <button type="button" className="btn pri min-w-0 flex-1" disabled={busy || invalid} onClick={() => void save()}>
               {t("common.save")}
             </button>
           </>
@@ -229,14 +229,14 @@ export default function FaqsAdminPage() {
               </Field>
               <div className="fld">
                 <span className="lbl">{t("faqAdmin.status")}</span>
-                <span className="row gap-s" style={{ height: 46 }}>
+                <span className="flex items-center gap-2" style={{ height: 46 }}>
                   <Switch on={draft.isActive} onChange={(v) => setDraft({ ...draft, isActive: v })} label={t("faqAdmin.publishOnSite")} />
                   <span className="sm m6">{draft.isActive ? t("faqAdmin.publishedOnSite") : t("faqAdmin.draftPill")}</span>
                 </span>
               </div>
             </div>
             {draft.question.trim() && draft.answer.trim() ? (
-              <div className="col gap-xs">
+              <div className="flex flex-col gap-1">
                 <span className="lbl">{t("faqAdmin.preview")}</span>
                 <FaqList items={[{ id: 0, question: draft.question, answer: draft.answer }]} />
               </div>
@@ -251,10 +251,10 @@ export default function FaqsAdminPage() {
         title={t("faqAdmin.deleteTitle")}
         footer={
           <>
-            <button type="button" className="btn sec grow" onClick={() => setToDelete(null)}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setToDelete(null)}>
               {t("common.cancel")}
             </button>
-            <button type="button" className="btn bad grow" disabled={busy} onClick={() => void remove()}>
+            <button type="button" className="btn bad min-w-0 flex-1" disabled={busy} onClick={() => void remove()}>
               {t("common.delete")}
             </button>
           </>

@@ -9,9 +9,9 @@ export default function SocialLinks({ className }: { className?: string }) {
   const { t } = useI18n();
   if (!socialLinks.length) return null;
   return (
-    <div className={cx("social", className)}>
+    <div className={cx("flex gap-2.5", className)}>
       {socialLinks.map((s) => (
-        <a key={s.key} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={t(`social.${s.key}`)} title={t(`social.${s.key}`)}>
+        <a className="grid size-[38px] place-items-center rounded-full bg-white/10 text-white! transition-colors duration-150 hover:bg-white/20 [&_svg.i]:size-[18px]!" key={s.key} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={t(`social.${s.key}`)} title={t(`social.${s.key}`)}>
           <Icon name={s.key} />
         </a>
       ))}

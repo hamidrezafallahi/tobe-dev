@@ -78,7 +78,7 @@ export default function WordsPage() {
         <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : (
         <>
-          <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 4, ["--cm" as string]: 2 }}>
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 sm:grid-cols-4">
             <Kpi label={t("words.all")} value={num(data?.stats.total ?? 0)} icon="words" />
             <Kpi label={t("words.dueToday")} value={num(data?.stats.dueCount ?? 0)} icon="repeat" tone="warn" />
             <Kpi label={t("words.mastered")} value={num(data?.stats.masteredCount ?? 0)} icon="checkC" tone="ok" />
@@ -101,7 +101,7 @@ export default function WordsPage() {
           {items.length === 0 ? (
             <Empty icon="words" title={t("words.emptyT")} text={t("words.emptyS")} action={<button type="button" className="btn pri" onClick={() => setDraft({ ...EMPTY })}>{t("words.addWord")}</button>} />
           ) : (
-            <section className="col gap-m">
+            <section className="flex flex-col gap-4">
               <div className="toolbar">
                 <SearchBox value={q} onChange={setQ} placeholder={t("words.search")} className="search" />
                 <Seg<Filter>
@@ -123,11 +123,11 @@ export default function WordsPage() {
                   {
                     header: t("words.colWord"),
                     cell: (w) => (
-                      <span className="row gap-s">
+                      <span className="flex items-center gap-2">
                         <button type="button" className="btn ghost xs ic" aria-label={t("words.pronounce", { word: w.word })} onClick={() => speak(w.word)}>
                           <Icon name="vol" size="s" />
                         </button>
-                        <span className="col" style={{ gap: 0 }}>
+                        <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                           <b className="lat ltr" style={{ textAlign: "start" }}>
                             {w.word}
                           </b>
@@ -148,7 +148,7 @@ export default function WordsPage() {
                     header: "",
                     end: true,
                     cell: (w) => (
-                      <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                      <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                         <button type="button" className="btn ghost xs ic" aria-label={t("words.edit", { word: w.word })} onClick={() => setDraft({ id: w.id, word: w.word, meaning: w.meaning ?? "", ipa: w.ipa ?? "", example: w.example ?? "" })}>
                           <Icon name="edit" size="s" />
                         </button>
@@ -181,14 +181,14 @@ export default function WordsPage() {
         }
       >
         {draft ? (
-          <form id="word-form" className="col gap-m" onSubmit={(e) => void save(e)}>
+          <form id="word-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
             <Field label={t("words.wordLabel")}>
               <input className="inp lat ltr" value={draft.word} onChange={(e) => setDraft({ ...draft, word: e.target.value })} maxLength={120} required disabled={Boolean(draft.id)} autoFocus />
             </Field>
             <Field label={t("words.meaning")} optional>
               <input className="inp" value={draft.meaning} onChange={(e) => setDraft({ ...draft, meaning: e.target.value })} maxLength={300} />
             </Field>
-            <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1, gap: 12 }}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label={t("words.ipa")} optional>
                 <input className="inp lat ltr" value={draft.ipa} onChange={(e) => setDraft({ ...draft, ipa: e.target.value })} maxLength={120} placeholder="/ˈwɜːd/" />
               </Field>

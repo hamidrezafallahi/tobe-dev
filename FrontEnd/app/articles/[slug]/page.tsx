@@ -147,12 +147,12 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           ],
         }}
       />
-      <section className="phead">
-        <div className="wrap col gap-m">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-4">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("articlesPage.crumb"), "/articles"], [title]]} />
           <h1 className="h-xl">{title}</h1>
           {description ? <p className="lead">{pickLocalized(locale, article.excerptFa, article.excerptEn) || description}</p> : null}
-          <div className="row wrap-r gap-m sm mut">
+          <div className="flex items-center flex-wrap gap-4 sm mut">
             {article.authorName ? <span>{t("articlesPage.by", { name: article.authorName })}</span> : null}
             {article.publishedAt ? (
               <time dateTime={article.publishedAt}>{t("articlesPage.published", { date: dateFa(article.publishedAt) })}</time>
@@ -160,7 +160,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             {article.updatedAt && article.publishedAt && article.updatedAt.slice(0, 10) !== article.publishedAt.slice(0, 10) ? (
               <time dateTime={article.updatedAt}>{t("articlesPage.updated", { date: dateFa(article.updatedAt) })}</time>
             ) : null}
-            <span className="row gap-xs">
+            <span className="flex items-center gap-1">
               <Icon name="clock" size="s" />
               {t("articlesPage.readMinutes", { count: article.readMinutes })}
             </span>
@@ -168,11 +168,11 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         </div>
       </section>
 
-      <section className="sect s">
-        <div className="wrap split rev" style={{ ["--aside" as string]: "240px", ["--aside-t" as string]: "200px" }}>
-          <aside className="sticky dt-only col gap-s">
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[var(--aside,360px)_minmax(0,1fr)] sm:grid-cols-[var(--aside-t,300px)_minmax(0,1fr)]" style={{ ["--aside" as string]: "240px", ["--aside-t" as string]: "200px" }}>
+          <aside data-sticky-aside className="sm:sticky sm:top-24 dt-only flex flex-col gap-2">
             {sections.length > 1 ? (
-              <nav className="col" aria-label={t("articlesPage.toc")}>
+              <nav className="flex flex-col gap-3" aria-label={t("articlesPage.toc")}>
                 {sections.map((item) => (
                   <a key={item.id} className="sm mut" style={{ padding: "4px 0" }} href={`#${item.id}`}>
                     {item.text}
@@ -181,7 +181,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
               </nav>
             ) : null}
           </aside>
-          <article className="col gap-xl" style={{ minWidth: 0 }}>
+          <article className="flex flex-col gap-10" style={{ minWidth: 0 }}>
             {article.thumbnailFile ? (
               // Thumbnails are a site path or any https host, so a plain img avoids next/image host config.
               // eslint-disable-next-line @next/next/no-img-element
@@ -195,7 +195,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             <div className="prose" id="intro" dangerouslySetInnerHTML={{ __html: intro }} />
             <div className="prose" id="content" dangerouslySetInnerHTML={{ __html: contentHtml }} />
             {conclusion ? (
-              <section className="col gap-s" id="conclusion" aria-labelledby="conclusion-h">
+              <section className="flex flex-col gap-2" id="conclusion" aria-labelledby="conclusion-h">
                 <h2 className="h2" id="conclusion-h">
                   {t("articlesPage.conclusion")}
                 </h2>
@@ -204,7 +204,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             ) : null}
 
             {faqItems.length ? (
-              <section className="col gap-s" id="faq" aria-labelledby="faq-h">
+              <section className="flex flex-col gap-2" id="faq" aria-labelledby="faq-h">
                 <h2 className="h2" id="faq-h">
                   {t("articlesPage.faq")}
                 </h2>
@@ -222,7 +222,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             ) : null}
 
             {article.blogTags.length ? (
-              <div className="row wrap-r gap-s" aria-label={t("articlesPage.tags")}>
+              <div className="flex items-center flex-wrap gap-2" aria-label={t("articlesPage.tags")}>
                 {article.blogTags.map((tag) => (
                   <span key={tag.id} className="chip">
                     {tag.name}
@@ -231,12 +231,12 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
               </div>
             ) : null}
 
-            <div className="card navy row between wrap-r gap-m">
-              <div className="col gap-xs">
+            <div className="card navy flex items-center justify-between flex-wrap gap-4">
+              <div className="flex flex-col gap-1">
                 <b className="h3">{t("articlesPage.ctaH")}</b>
                 <span className="sm">{t("articlesPage.ctaS")}</span>
               </div>
-              <div className="row gap-s wrap-r">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Link className="btn pri" href="/placement-request">
                   {t("articlesPage.ctaPlacement")}
                 </Link>
@@ -247,12 +247,12 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             </div>
 
             {others.length ? (
-              <div className="col gap-m">
+              <div className="flex flex-col gap-4">
                 <h2 className="h2">{t("articlesPage.more")}</h2>
-                <ul className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1, listStyle: "none", padding: 0, margin: 0 }}>
+                <ul className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3" style={{ listStyle: "none", padding: 0, margin: 0 }}>
                   {others.map((a) => (
                     <li key={a.id}>
-                      <Link className="card s hov col gap-xs" style={{ height: "100%" }} href={articleHref(a.slug)}>
+                      <Link className="card s hov flex flex-col gap-1" style={{ height: "100%" }} href={articleHref(a.slug)}>
                         <b>{pickLocalized(locale, a.titleFa, a.titleEn)}</b>
                         <span className="xs mut">{t("articlesPage.readMinutes", { count: a.readMinutes })}</span>
                       </Link>

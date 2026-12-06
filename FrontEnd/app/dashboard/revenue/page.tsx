@@ -66,7 +66,7 @@ export default function DashboardRevenuePage() {
         actions={
           <>
             <label className="inpw" style={{ minWidth: 200 }}>
-              <span className="sr">{t("revenue.term")}</span>
+              <span className="sr-only">{t("revenue.term")}</span>
               <select className="inp" value={termId} onChange={(e) => pickTerm(e.target.value)}>
                 {termList.map((x) => (
                   <option key={x.id} value={x.id}>
@@ -86,7 +86,7 @@ export default function DashboardRevenuePage() {
         <Empty icon="lock" title={t("revenue.directorOnly")} />
       ) : (
         <>
-          <div className="row wrap-r gap-s" style={{ alignItems: "flex-end" }}>
+          <div className="flex items-center flex-wrap gap-2" style={{ alignItems: "flex-end" }}>
             <Field label={t("revenue.from")}>
               <DateField value={from} onChange={setFrom} style={{ height: 40, width: 160 }} />
             </Field>
@@ -102,7 +102,7 @@ export default function DashboardRevenuePage() {
             <Empty icon="trend" title={t("revenue.noTerm")} />
           ) : (
             <>
-              <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 2 }}>
+              <div className="grid grid-cols-2 gap-3 sm:gap-5 desktop:grid-cols-4">
                 <Kpi label={t("revenue.invoiced")} value={M(r.invoicedTotal)} delta={t("revenue.invoicedDelta", { currency: cur, count: r.invoiceCount ?? 0 })} icon="receipt" />
                 <Kpi label={t("revenue.collected")} value={M(r.paidTotal)} delta={r.invoicedTotal ? t("revenue.collectedDelta", { pct: pct(Math.round((r.paidTotal / r.invoicedTotal) * 100)), count: r.paymentCount }) : t("revenue.payments", { count: r.paymentCount })} deltaTone="up" icon="checkC" tone="ok" />
                 <Kpi label={t("revenue.remaining")} value={M(r.outstandingTotal)} delta={t("revenue.overdue", { value: M(r.overdueTotal) })} icon="alert" tone="warn" />
@@ -110,15 +110,15 @@ export default function DashboardRevenuePage() {
               </div>
 
               {courses.length ? (
-                <section className="card col gap-m">
-                  <div className="row between wrap-r">
+                <section className="card flex flex-col gap-4">
+                  <div className="flex items-center gap-3 justify-between flex-wrap">
                     <b className="h3">{t("revenue.byCourse")}</b>
-                    <span className="row gap-m xs mut">
-                      <span className="row gap-xs">
+                    <span className="flex items-center gap-4 xs mut">
+                      <span className="flex items-center gap-1">
                         <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--teal)" }} />
                         {t("revenue.collectedLegend")}
                       </span>
-                      <span className="row gap-xs">
+                      <span className="flex items-center gap-1">
                         <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--line)" }} />
                         {t("revenue.remainingLegend")}
                       </span>
@@ -140,17 +140,17 @@ export default function DashboardRevenuePage() {
                 empty={<p className="sm mut">{t("revenue.noInvoices")}</p>}
                 columns={[
                   { header: t("revenue.colCourse"), cell: (c) => <b className="sm">{c.courseName}</b> },
-                  { header: t("revenue.invoiced"), end: true, cell: (c) => <span className="num">{M(c.invoiced)}</span> },
-                  { header: t("revenue.collected"), end: true, cell: (c) => <span className="num">{M(c.collected)}</span> },
-                  { header: t("revenue.remaining"), end: true, cell: (c) => <span className="num">{M(c.outstanding)}</span> },
+                  { header: t("revenue.invoiced"), end: true, cell: (c) => <span className="tabular-nums">{M(c.invoiced)}</span> },
+                  { header: t("revenue.collected"), end: true, cell: (c) => <span className="tabular-nums">{M(c.collected)}</span> },
+                  { header: t("revenue.remaining"), end: true, cell: (c) => <span className="tabular-nums">{M(c.outstanding)}</span> },
                   {
                     header: t("revenue.colCollection"),
                     cell: (c) => {
                       const p = c.invoiced ? Math.round((c.collected / c.invoiced) * 100) : 0;
                       return (
-                        <span className="row gap-s" style={{ minWidth: 110 }}>
+                        <span className="flex items-center gap-2" style={{ minWidth: 110 }}>
                           <Bar value={p} tone={p < 50 ? "warn" : ""} small />
-                          <span className="xs num">{pct(p)}</span>
+                          <span className="xs tabular-nums">{pct(p)}</span>
                         </span>
                       );
                     },
@@ -159,23 +159,23 @@ export default function DashboardRevenuePage() {
               />
 
               {r.byMethod.length ? (
-                <section className="card col gap-s" style={{ maxWidth: 520 }}>
+                <section className="card flex flex-col gap-2" style={{ maxWidth: 520 }}>
                   <b className="h4">{t("revenue.byMethod")}</b>
                   {r.byMethod.map((m) => (
-                    <div key={m.method} className="row between sm">
+                    <div key={m.method} className="flex items-center gap-3 justify-between sm">
                       <span>
                         {t("revenue.methodLine", {
                           method: m.method in PAYMENT_METHOD_KEYS ? t(PAYMENT_METHOD_KEYS[m.method as keyof typeof PAYMENT_METHOD_KEYS]) : m.method === "OnlineGateway" ? t("billing.gatewayMethod") : m.method,
                           count: m.count,
                         })}
                       </span>
-                      <b className="num">{M(m.amount)}</b>
+                      <b className="tabular-nums">{M(m.amount)}</b>
                     </div>
                   ))}
-                  <div className="hr" />
-                  <div className="row between sm">
+                  <div className="m-0 h-px border-0 bg-(--line-2)" />
+                  <div className="flex items-center gap-3 justify-between sm">
                     <span>{t("revenue.net")}</span>
-                    <b className="num">{M(r.netTotal)}</b>
+                    <b className="tabular-nums">{M(r.netTotal)}</b>
                   </div>
                 </section>
               ) : null}

@@ -157,12 +157,12 @@ export default function GrammarAdminPage() {
   const setP = (i: number, patch: Partial<Practice>) => form && setForm({ ...form, practice: form.practice.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
 
   const listPanel = (
-    <aside className={cx("card s col gap-xs", form && "dt-only")} style={{ maxHeight: "calc(100dvh - 180px)", overflow: "auto" }}>
+    <aside className={cx("card s flex flex-col gap-1", form && "dt-only")} style={{ maxHeight: "calc(100dvh - 180px)", overflow: "auto" }}>
       <SearchBox value={q} onChange={setQ} placeholder={t("gadmin.search")} />
       {shown.map((l) => (
-        <button key={l.id} type="button" className="row gap-s" onClick={() => setSelectedId(l.id)} style={{ padding: 10, borderRadius: 10, textAlign: "start", background: selectedId === l.id ? "var(--teal-1)" : undefined }} aria-current={selectedId === l.id ? "true" : undefined}>
+        <button key={l.id} type="button" className="flex items-center gap-2" onClick={() => setSelectedId(l.id)} style={{ padding: 10, borderRadius: 10, textAlign: "start", background: selectedId === l.id ? "var(--teal-1)" : undefined }} aria-current={selectedId === l.id ? "true" : undefined}>
           <Lvl level={l.level} />
-          <span className={cx("sm m6 grow", isLatin(l.title) && "lat ltr")} style={{ textAlign: "start", minWidth: 0 }}>
+          <span className={cx("sm m6 min-w-0 flex-1", isLatin(l.title) && "lat ltr")} style={{ textAlign: "start", minWidth: 0 }}>
             {l.title}
           </span>
           {l.isPublished ? null : <Pill>{t("gadmin.draft")}</Pill>}
@@ -195,7 +195,7 @@ export default function GrammarAdminPage() {
       ) : list.error ? (
         <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
       ) : (
-        <div className="split rev t-stack" style={{ ["--aside" as string]: "300px" }}>
+        <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[var(--aside,360px)_minmax(0,1fr)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "300px" }}>
           {listPanel}
           {!form ? (
             full.isLoading ? (
@@ -204,7 +204,7 @@ export default function GrammarAdminPage() {
               <Empty icon="note" title={t("gadmin.pickT")} text={t("gadmin.pickS")} />
             )
           ) : (
-            <form className="card col gap-m" onSubmit={(e) => void save(e)}>
+            <form className="card flex flex-col gap-4" onSubmit={(e) => void save(e)}>
               <button type="button" className="btn ghost sm m-only" style={{ alignSelf: "flex-start" }} onClick={() => { setSelectedId(null); setForm(null); }}>
                 <Icon name="arrowR" size="s" />
                 {t("gadmin.backList")}
@@ -235,7 +235,7 @@ export default function GrammarAdminPage() {
               <Field label={t("gadmin.summary")} hint={t("gadmin.summaryHint")}>
                 <textarea className="inp" rows={2} value={form.summary} maxLength={500} onChange={(e) => setForm({ ...form, summary: e.target.value })} required />
               </Field>
-              <div className="row between wrap-r gap-s">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <Seg<"w" | "p">
                   items={[
                     { value: "w", label: t("gadmin.edit") },
@@ -246,7 +246,7 @@ export default function GrammarAdminPage() {
                   label={t("gadmin.editorMode")}
                 />
                 {mode === "w" ? (
-                  <div className="row gap-xs">
+                  <div className="flex items-center gap-1">
                     <button type="button" className="btn ghost sm ic" aria-label={t("gadmin.heading")} onClick={() => insert("\n## ")}>
                       <Icon name="type" size="s" />
                     </button>
@@ -268,8 +268,8 @@ export default function GrammarAdminPage() {
                 <div className="well prose" style={{ maxWidth: "none" }} dangerouslySetInnerHTML={{ __html: preview || `<p>${t("gadmin.noText")}</p>` }} />
               )}
 
-              <div className="col gap-s">
-                <div className="row between">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-3 justify-between">
                   <b className="sm">{t("gadmin.practiceH")}</b>
                   <button type="button" className="btn ghost sm" onClick={() => setForm({ ...form, practice: [...form.practice, { prompt: "", options: ["", "", ""], correctIndex: 0, explanation: "" }] })} disabled={form.practice.length >= 12}>
                     <Icon name="plus" size="s" />
@@ -278,8 +278,8 @@ export default function GrammarAdminPage() {
                 </div>
                 {form.practice.length === 0 ? <p className="xs mut">{t("gadmin.practiceHint")}</p> : null}
                 {form.practice.map((p, i) => (
-                  <div key={i} className="col gap-s" style={{ padding: 12, border: "1px solid var(--line-2)", borderRadius: 12 }}>
-                    <div className="row between">
+                  <div key={i} className="flex flex-col gap-2" style={{ padding: 12, border: "1px solid var(--line-2)", borderRadius: 12 }}>
+                    <div className="flex items-center gap-3 justify-between">
                       <span className="xs mut">{t("gadmin.practiceN", { n: i + 1 })}</span>
                       <button type="button" className="btn ghost xs ic" aria-label={t("gadmin.removePractice", { n: i + 1 })} onClick={() => setForm({ ...form, practice: form.practice.filter((_, j) => j !== i) })}>
                         <Icon name="trash" size="s" />
@@ -287,14 +287,14 @@ export default function GrammarAdminPage() {
                     </div>
                     <input className="inp ltr lat" value={p.prompt} onChange={(e) => setP(i, { prompt: e.target.value })} placeholder="She has been working here ___ 2022." maxLength={500} aria-label={t("gadmin.practicePrompt")} />
                     {p.options.map((o, j) => (
-                      <div key={j} className="row gap-s">
+                      <div key={j} className="flex items-center gap-2">
                         <button type="button" className={cx("btn sm ic", p.correctIndex === j ? "pri" : "sec")} aria-label={t("gadmin.optionCorrect", { n: j + 1 })} aria-pressed={p.correctIndex === j} onClick={() => setP(i, { correctIndex: j })}>
                           <Icon name="check" size="s" />
                         </button>
-                        <input className="inp ltr lat grow" value={o} onChange={(e) => setP(i, { options: p.options.map((x, k) => (k === j ? e.target.value : x)) })} maxLength={200} aria-label={t("gadmin.optionN", { n: j + 1 })} />
+                        <input className="inp ltr lat min-w-0 flex-1" value={o} onChange={(e) => setP(i, { options: p.options.map((x, k) => (k === j ? e.target.value : x)) })} maxLength={200} aria-label={t("gadmin.optionN", { n: j + 1 })} />
                       </div>
                     ))}
-                    <div className="row gap-s">
+                    <div className="flex items-center gap-2">
                       {p.options.length < 4 ? (
                         <button type="button" className="btn ghost xs" onClick={() => setP(i, { options: [...p.options, ""] })}>
                           {t("gadmin.moreOption")}
@@ -317,9 +317,9 @@ export default function GrammarAdminPage() {
                     ))}
                   </select>
                 </Field>
-                <div className="col gap-s">
+                <div className="flex flex-col gap-2">
                   <span className="lbl">{t("gadmin.pdf")}</span>
-                  <div className="row gap-s wrap-r">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <input ref={fileRef} type="file" hidden accept="application/pdf,.pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPdf(f); e.target.value = ""; }} />
                     <button type="button" className="btn sec sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
                       <Icon name="upload" size="s" />
@@ -339,14 +339,14 @@ export default function GrammarAdminPage() {
                 </div>
               </div>
 
-              <div className="row between wrap-r gap-s">
-                <span className="row gap-s sm m6">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="flex items-center gap-2 sm m6">
                   {t("gadmin.published")}
                   <Switch on={form.isPublished} onChange={(v) => setForm({ ...form, isPublished: v })} label={t("gadmin.publish")} disabled={!staff} />
                 </span>
                 {!staff ? <span className="xs mut">{t("gadmin.publishByStaff")}</span> : null}
               </div>
-              <div className="row gap-s wrap-r">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button type="submit" className="btn pri" disabled={busy}>
                   {t("common.save")}
                 </button>

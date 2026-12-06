@@ -37,32 +37,32 @@ export default async function VocabularyPracticePage() {
           publisher: { "@type": "EducationalOrganization", name: siteName, url: siteBaseUrl },
         }}
       />
-      <section className="phead">
-        <div className="wrap col gap-m">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-4">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("vocabPage.crumb"), "/vocabulary"], [t("vocabPractice.crumb")]]} />
-          <div className="col gap-s">
+          <div className="flex flex-col gap-2">
             <h1 className="h1">{t("vocabPractice.h1")}</h1>
             <p className="lead">{t("vocabPractice.lead")}</p>
           </div>
         </div>
       </section>
-      <section className="sect s">
-        <div className="wrap col gap-xl">
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-10">
           <VocabularyPractice />
-          <div className="card col gap-s">
+          <div className="card flex flex-col gap-2">
             <h2 className="h3">{t("vocabPractice.howH")}</h2>
-            <ul className="col gap-xs" style={{ margin: 0, paddingInlineStart: 20 }}>
+            <ul className="flex flex-col gap-1" style={{ margin: 0, paddingInlineStart: 20 }}>
               <li>{t("vocabPractice.how1")}</li>
               <li>{t("vocabPractice.how2")}</li>
               <li>{t("vocabPractice.how3")}</li>
             </ul>
           </div>
-          <div className="card navy row between wrap-r gap-m">
-            <div className="col gap-xs">
+          <div className="card navy flex items-center justify-between flex-wrap gap-4">
+            <div className="flex flex-col gap-1">
               <b className="h3">{t("vocabPractice.ctaH")}</b>
               <span className="sm">{t("vocabPractice.ctaS")}</span>
             </div>
-            <div className="row gap-s wrap-r">
+            <div className="flex items-center gap-2 flex-wrap">
               <Link className="btn pri" href="/placement-request">
                 {t("vocabPractice.ctaBtn")}
               </Link>

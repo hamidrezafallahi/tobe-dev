@@ -155,7 +155,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
 
   if (done) {
     return (
-      <div className="card raise col gap-l" style={{ alignItems: "center", textAlign: "center", paddingBlock: 36 }} role="status">
+      <div className="card raise flex flex-col gap-6" style={{ alignItems: "center", textAlign: "center", paddingBlock: 36 }} role="status">
         <span className="ico l ok" style={{ width: 72, height: 72, borderRadius: "50%" }}>
           <Icon name="check" size="xl" />
         </span>
@@ -163,7 +163,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
         <p className="lead" style={{ textAlign: "center" }}>
           {t("placementForm.doneText", { phone: digits(done.phone) })}
         </p>
-        <div className="well col gap-xs" style={{ width: "100%", maxWidth: 420, textAlign: "start" }}>
+        <div className="well flex flex-col gap-1" style={{ width: "100%", maxWidth: 420, textAlign: "start" }}>
           <dl className="kv">
             <dt>{t("placementForm.language")}</dt>
             <dd>{langLabel(f.language)}</dd>
@@ -176,7 +176,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
             </dd>
           </dl>
         </div>
-        <div className="row wrap-r gap-s" style={{ justifyContent: "center" }}>
+        <div className="flex items-center flex-wrap gap-2" style={{ justifyContent: "center" }}>
           <Link className="btn pri" href="/courses">
             {t("placementForm.seeCourses")}
           </Link>
@@ -198,7 +198,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
 
   return (
     <form
-      className="card raise col gap-l"
+      className="card raise flex flex-col gap-6"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -208,7 +208,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
       }}
     >
       <Steps labels={[t("placementForm.stepInfo"), t("placementForm.stepLanguage"), t("placementForm.stepMode")]} current={step} />
-      <div className="hr" />
+      <div className="m-0 h-px border-0 bg-(--line-2)" />
       {classId ? (
         <div className="note">
           <Icon name="info" />
@@ -239,20 +239,20 @@ export default function PlacementRequestClient({ languages }: { languages: Array
       ) : null}
 
       {step === 2 ? (
-        <div className="col gap-l">
-          <div className="col gap-s">
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-2">
             <span className="lbl">{t("placementForm.wantedLanguage")}</span>
             <div className="opts" role="radiogroup" aria-label={t("placementForm.wantedLanguage")}>
               {langOptions.map((l) => (
                 <button key={l.language} type="button" role="radio" aria-checked={f.language === l.language} className={cx("opt-c", f.language === l.language && "on")} onClick={() => set("language", l.language)}>
                   <span className="rad" />
-                  <span className="grow">{l.label ? t(l.label) : l.language}</span>
+                  <span className="min-w-0 flex-1">{l.label ? t(l.label) : l.language}</span>
                   {l.count ? <span className="xs mut">{t("placementForm.courses", { count: l.count })}</span> : null}
                 </button>
               ))}
             </div>
           </div>
-          <div className="col gap-s">
+          <div className="flex flex-col gap-2">
             <span className="lbl">
               {t("placementForm.currentLevel")} <span className="opt">{t("placementForm.optional")}</span>
             </span>
@@ -271,20 +271,20 @@ export default function PlacementRequestClient({ languages }: { languages: Array
       ) : null}
 
       {step === 3 ? (
-        <div className="col gap-l">
-          <div className="col gap-s">
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-2">
             <span className="lbl">{t("placementForm.wantedMode")}</span>
             <div className="opts" role="radiogroup" aria-label={t("placementForm.classType")}>
               {MODES.map(([k, title, sub]) => (
                 <button key={k} type="button" role="radio" aria-checked={f.mode === k} className={cx("opt-c", f.mode === k && "on")} onClick={() => set("mode", k)}>
                   <span className="rad" />
-                  <span className="grow">{t(title)}</span>
+                  <span className="min-w-0 flex-1">{t(title)}</span>
                   {sub ? <span className="xs mut">{t(sub)}</span> : null}
                 </button>
               ))}
             </div>
           </div>
-          <div className="col gap-s">
+          <div className="flex flex-col gap-2">
             <span className="lbl">
               {t("placementForm.goodTime")} <span className="opt">{t("placementForm.optionalMulti")}</span>
             </span>
@@ -308,7 +308,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
         </div>
       ) : null}
 
-      <div className="row between gap-s" style={{ marginTop: 8 }}>
+      <div className="flex items-center justify-between gap-2" style={{ marginTop: 8 }}>
         {step > 1 ? (
           <button type="button" className="btn sec" onClick={() => setStep(step - 1)}>
             <Icon name="arrowR" />

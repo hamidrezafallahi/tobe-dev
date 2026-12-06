@@ -46,7 +46,7 @@ export default function ReviewForm({ teacherProfileId }: { teacherProfileId?: nu
     return (
       <div className="note navy">
         <Icon name="info" />
-        <div className="col gap-xs">
+        <div className="flex flex-col gap-1">
           <b>{t("review.title")}</b>
           <span className="sm">{t("review.afterApproval", { who })}</span>
           {!signedIn ? (
@@ -63,7 +63,7 @@ export default function ReviewForm({ teacherProfileId }: { teacherProfileId?: nu
     return (
       <div className="note navy">
         <Icon name="info" />
-        <div className="col gap-xs">
+        <div className="flex flex-col gap-1">
           <b>{t("review.title")}</b>
           <span className="sm">{elig.reason || who}</span>
         </div>
@@ -75,8 +75,8 @@ export default function ReviewForm({ teacherProfileId }: { teacherProfileId?: nu
   if (existing && !editing) {
     const [label, tone] = STATUS[existing.status] ? [t(STATUS[existing.status][0]), STATUS[existing.status][1]] : [existing.status, "warn" as const];
     return (
-      <div className="card s col gap-s">
-        <div className="row between">
+      <div className="card s flex flex-col gap-2">
+        <div className="flex items-center gap-3 justify-between">
           <b className="sm">{t("review.yours")}</b>
           <Pill tone={tone}>{label}</Pill>
         </div>
@@ -92,7 +92,7 @@ export default function ReviewForm({ teacherProfileId }: { teacherProfileId?: nu
 
   return (
     <form
-      className="card s col gap-m"
+      className="card s flex flex-col gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
         const r = await run("Reviews", "POST", { teacherProfileId: teacherProfileId ?? null, rating, comment }, t("review.sent"));
@@ -103,7 +103,7 @@ export default function ReviewForm({ teacherProfileId }: { teacherProfileId?: nu
       }}
     >
       <b className="h4">{t("review.yours")}</b>
-      <div className="row gap-xs" role="radiogroup" aria-label={t("review.rating")}>
+      <div className="flex items-center gap-1" role="radiogroup" aria-label={t("review.rating")}>
         {[1, 2, 3, 4, 5].map((i) => (
           <button
             key={i}
@@ -122,7 +122,7 @@ export default function ReviewForm({ teacherProfileId }: { teacherProfileId?: nu
       <Field label={t("review.text")} hint={t("review.nameHint")}>
         <textarea className="inp" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} minLength={5} maxLength={1000} required />
       </Field>
-      <div className="row gap-s">
+      <div className="flex items-center gap-2">
         <button type="submit" className="btn pri" disabled={busy}>
           {t("review.submit")}
         </button>

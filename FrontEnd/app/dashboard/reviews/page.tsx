@@ -157,7 +157,7 @@ export default function ReviewsPage() {
               <Empty icon="chat" title={inTab.length ? t("reviewsAdmin.noneFilter") : t("reviewsAdmin.noneStatus")} />
             )
           ) : (
-            <div className="col gap-m">
+            <div className="flex flex-col gap-4">
               {rows.map((r) => (
                 <ReviewCard
                   key={r.id}
@@ -196,8 +196,8 @@ function ReviewCard({
   const aboutTeacher = r.targetType === "Teacher";
 
   return (
-    <article className="card col gap-m" aria-label={t("reviewsAdmin.cardLabel", { name: r.authorFullName })}>
-      <div className="row wrap-r gap-s">
+    <article className="card flex flex-col gap-4" aria-label={t("reviewsAdmin.cardLabel", { name: r.authorFullName })}>
+      <div className="flex items-center flex-wrap gap-2">
         <Av name={r.authorFullName} size="s" />
         <b className="sm">{r.authorFullName}</b>
         <span className="xs mut">{t("reviewsAdmin.publicName", { name: r.authorDisplayName })}</span>
@@ -206,7 +206,7 @@ function ReviewCard({
         </span>
       </div>
       <blockquote style={{ fontSize: 15, lineHeight: 1.95, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>«{r.comment}»</blockquote>
-      <div className="row wrap-r gap-s">
+      <div className="flex items-center flex-wrap gap-2">
         <Pill tone="navy" icon={aboutTeacher ? "user" : "award"}>
           {aboutTeacher ? (r.teacherName ? t("reviewsAdmin.aboutName", { name: r.teacherName }) : t("reviewsAdmin.aboutTeacher")) : t("reviewsAdmin.aboutInstitute")}
         </Pill>
@@ -225,12 +225,12 @@ function ReviewCard({
           <input className="inp" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder={t("reviewsAdmin.notePh")} />
         </Field>
       ) : null}
-      <div className="row wrap-r gap-s">
+      <div className="flex items-center flex-wrap gap-2">
         <button type="button" className="btn ghost sm" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           <Icon name="note" size="s" />
           {open ? t("reviewsAdmin.closeNote") : note.trim() ? t("reviewsAdmin.editNote") : t("reviewsAdmin.addNote")}
         </button>
-        <span className="ms-auto row gap-s">
+        <span className="ms-auto flex items-center gap-2">
           {r.status !== "Rejected" ? (
             <button type="button" className="btn bad-o sm" disabled={disabled} onClick={() => void onModerate(r, "reject", note)}>
               {busyAct === "reject" ? t("reviewsAdmin.saving") : r.status === "Approved" ? t("reviewsAdmin.rejectHide") : t("reviewsAdmin.reject")}

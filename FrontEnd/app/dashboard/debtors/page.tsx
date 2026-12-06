@@ -93,7 +93,7 @@ export default function DashboardDebtorsPage() {
         <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : (
         <>
-          <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-3">
             <Kpi label={t("debtors.total")} value={<Money amount={total} currency={cur} />} delta={t("debtors.openInvoices", { count: open.length })} icon="receipt" tone="navy" />
             <Kpi label={t("debtors.overdue")} value={t("debtors.overdueValue", { value: millions(overdueSum) })} delta={t("debtors.overdueDelta", { count: overdue.length, currency: currencyLabel(cur) })} deltaTone={overdue.length ? "dn" : undefined} icon="alert" tone="bad" />
             <Kpi
@@ -108,7 +108,7 @@ export default function DashboardDebtorsPage() {
               tone="warn"
             />
           </div>
-          <div className="row between wrap-r gap-s">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <Tabs<View>
               items={[
                 { value: "overdue", label: t("debtors.tabOverdue"), count: overdue.length },
@@ -130,11 +130,11 @@ export default function DashboardDebtorsPage() {
               {
                 header: t("debtors.colStudent"),
                 cell: (i) => (
-                  <span className="row gap-s">
+                  <span className="flex items-center gap-2">
                     <Av name={i.studentName} size="s" />
-                    <span className="col" style={{ gap: 0 }}>
+                    <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                       <b className="sm">{i.studentName}</b>
-                      <span className="xs mut num ltr" style={{ userSelect: "all", textAlign: "start" }}>
+                      <span className="xs mut tabular-nums ltr" style={{ userSelect: "all", textAlign: "start" }}>
                         {i.studentPhone || i.studentEmail}
                       </span>
                     </span>
@@ -152,7 +152,7 @@ export default function DashboardDebtorsPage() {
                     <span className="xs mut">—</span>
                   ),
               },
-              { header: t("debtors.colInvoice"), cell: (i) => <span className="xs num ltr">INV-{num(i.id)}</span> },
+              { header: t("debtors.colInvoice"), cell: (i) => <span className="xs tabular-nums ltr">INV-{num(i.id)}</span> },
               {
                 header: t("debtors.colDue"),
                 cell: (i) => {
@@ -160,12 +160,12 @@ export default function DashboardDebtorsPage() {
                   return d ? <Pill tone={d > 14 ? "bad" : "warn"}>{t("debtors.daysPast", { count: d })}</Pill> : <Pill tone="out">{t("debtors.dueOn", { date: fmtDayDate(i.dueDate) })}</Pill>;
                 },
               },
-              { header: t("debtors.colRemaining"), end: true, cell: (i) => <b className="num">{grp(remainingOf(i))}</b> },
+              { header: t("debtors.colRemaining"), end: true, cell: (i) => <b className="tabular-nums">{grp(remainingOf(i))}</b> },
               {
                 header: "",
                 end: true,
                 cell: (i) => (
-                  <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                  <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                     <button type="button" className="btn pri xs" onClick={() => setPay({ inv: i, amount: String(remainingOf(i)), method: "Card", ref: "" })}>
                       {t("debtors.record")}
                     </button>
@@ -186,18 +186,18 @@ export default function DashboardDebtorsPage() {
         title={t("debtors.record")}
         footer={
           <>
-            <button type="button" className="btn sec grow" onClick={() => setPay(null)}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setPay(null)}>
               {t("common.cancel")}
             </button>
-            <button type="button" className="btn pri grow" disabled={busy} onClick={() => void record()}>
+            <button type="button" className="btn pri min-w-0 flex-1" disabled={busy} onClick={() => void record()}>
               {t("debtors.record")}
             </button>
           </>
         }
       >
         {pay ? (
-          <div className="col gap-m">
-            <div className="well row between sm wrap-r gap-s">
+          <div className="flex flex-col gap-4">
+            <div className="well flex items-center justify-between sm flex-wrap gap-2">
               <span>
                 {pay.inv.studentName} · INV-{num(pay.inv.id)}
               </span>
@@ -206,9 +206,9 @@ export default function DashboardDebtorsPage() {
               </b>
             </div>
             <Field label={t("debtors.amount")} hint={t("debtors.amountHint", { amount: grp(Number(toLatinDigits(pay.amount).replace(/[^\d]/g, "")) || 0), currency: currencyLabel(pay.inv.currency) })}>
-              <input className="inp num ltr" inputMode="numeric" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} autoFocus />
+              <input className="inp tabular-nums ltr" inputMode="numeric" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} autoFocus />
             </Field>
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               <span className="lbl">{t("debtors.method")}</span>
               <Seg<string> items={Object.entries(PAYMENT_METHOD_KEYS).map(([value, label]) => ({ value, label: t(label) }))} value={pay.method} onChange={(v) => setPay({ ...pay, method: v })} label={t("debtors.methodLabel")} stretch />
             </div>

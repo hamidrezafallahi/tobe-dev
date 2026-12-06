@@ -217,11 +217,11 @@ export default function TeacherProfilesPage() {
 
   const actions = active ? (
     <>
-      <button type="submit" form={FORM_ID} className={cx("btn pri", narrow && "grow")} disabled={busy}>
+      <button type="submit" form={FORM_ID} className={cx("btn pri", narrow && "min-w-0 flex-1")} disabled={busy}>
         {busy ? t("common.saving") : t("common.save")}
       </button>
       {dirty ? (
-        <button type="button" className={cx("btn ghost", narrow && "grow")} onClick={() => setEdit(null)}>
+        <button type="button" className={cx("btn ghost", narrow && "min-w-0 flex-1")} onClick={() => setEdit(null)}>
           <Icon name="undo" size="s" />
           {t("tprof.revert")}
         </button>
@@ -238,8 +238,8 @@ export default function TeacherProfilesPage() {
 
   const preview =
     active && form ? (
-      <div className="col gap-s">
-        <div className="row between wrap-r gap-s">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <span className="lbl">{t("tprof.cardPreview")}</span>
           {!form.isPublished ? <span className="xs faint">{t("tprof.notOnSite")}</span> : null}
         </div>
@@ -250,7 +250,7 @@ export default function TeacherProfilesPage() {
     ) : null;
 
   const listCard = (
-    <aside className="card s col gap-s" aria-label={t("tprof.list")}>
+    <aside className="card s flex flex-col gap-2" aria-label={t("tprof.list")}>
       <SearchBox value={q} onChange={setQ} placeholder={t("tprof.search")} />
       <Chips<ListFilter>
         items={[
@@ -264,7 +264,7 @@ export default function TeacherProfilesPage() {
         scroll
         label={t("tprof.profileState")}
       />
-      <div className="col gap-xs" style={narrow ? undefined : { maxHeight: "min(60vh, 560px)", overflowY: "auto" }}>
+      <div className="flex flex-col gap-1" style={narrow ? undefined : { maxHeight: "min(60vh, 560px)", overflowY: "auto" }}>
         {list.length === 0 ? (
           <p className="xs faint" style={{ padding: 8 }}>
             {t("tprof.noneFilter")}
@@ -276,13 +276,13 @@ export default function TeacherProfilesPage() {
               <button
                 key={tc.userId}
                 type="button"
-                className="row gap-s"
+                className="flex items-center gap-2"
                 aria-current={on ? "true" : undefined}
                 onClick={() => pick(tc)}
                 style={{ padding: 8, borderRadius: 10, textAlign: "start", width: "100%", background: on ? "var(--teal-1)" : undefined }}
               >
                 <Av name={tc.fullName} size="s" src={tc.photoUrl} />
-                <span className="col grow" style={{ gap: 0 }}>
+                <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                   <span className="sm m6" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {tc.fullName}
                   </span>
@@ -363,14 +363,14 @@ export default function TeacherProfilesPage() {
           </Drawer>
         </>
       ) : (
-        <div className="split rev" style={{ ["--aside" as string]: "280px", ["--aside-t" as string]: "240px" }}>
-          <div className="col gap-m">
+        <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[var(--aside,360px)_minmax(0,1fr)] sm:grid-cols-[var(--aside-t,300px)_minmax(0,1fr)]" style={{ ["--aside" as string]: "280px", ["--aside-t" as string]: "240px" }}>
+          <div className="flex flex-col gap-4">
             {listCard}
             {preview ? <div className="card s">{preview}</div> : null}
           </div>
-          <section className="card col gap-l" aria-label={t("tprof.editProfile")}>
+          <section className="card flex flex-col gap-6" aria-label={t("tprof.editProfile")}>
             {editor}
-            <div className="row wrap-r gap-s">{actions}</div>
+            <div className="flex items-center flex-wrap gap-2">{actions}</div>
           </section>
         </div>
       )}
@@ -421,20 +421,20 @@ function ProfileForm({
   const missing = [!photo && t("tprof.missPhoto"), !form.headline.trim() && t("tprof.missHeadline"), !form.bio.trim() && t("tprof.missBio")].filter(Boolean) as string[];
 
   return (
-    <form id={FORM_ID} className="col gap-l" onSubmit={onSubmit} noValidate>
-      <div className="row gap-l wrap-r">
+    <form id={FORM_ID} className="flex flex-col gap-6" onSubmit={onSubmit} noValidate>
+      <div className="flex items-center gap-6 flex-wrap">
         <Ph src={photo} alt={t("tprof.photoOf", { name: teacher.fullName })} icon="user" style={{ width: 96, height: 96, borderRadius: "50%", flex: "none" }} />
-        <div className="col gap-xs grow" style={{ minWidth: 160 }}>
+        <div className="flex flex-col gap-1 min-w-0 flex-1" style={{ minWidth: 160 }}>
           {showName ? <b className="h2">{teacher.fullName}</b> : null}
           <span className="xs mut ltr" style={{ textAlign: "start", overflowWrap: "anywhere" }}>
             {teacher.email}
           </span>
-          <span className="row wrap-r gap-xs">
+          <span className="flex items-center flex-wrap gap-1">
             <StatePill t={teacher} />
             {!teacher.userIsActive ? <Pill tone="bad">{t("tprof.inactiveUser")}</Pill> : null}
           </span>
         </div>
-        <span className="row gap-s sm m6">
+        <span className="flex items-center gap-2 sm m6">
           {t("tprof.published")}
           <Switch on={form.isPublished} onChange={(v) => set("isPublished", v)} label={t("tprof.publishSwitch")} />
         </span>
@@ -453,7 +453,7 @@ function ProfileForm({
         </Field>
         <Field label={t("tprof.years")} optional error={errors.years ? t(errors.years) : null}>
           <input
-            className={cx("inp ltr num", errors.years && "err")}
+            className={cx("inp ltr tabular-nums", errors.years && "err")}
             value={form.yearsOfExperience}
             onChange={(e) => set("yearsOfExperience", e.target.value)}
             inputMode="numeric"
@@ -465,9 +465,9 @@ function ProfileForm({
           <input className={cx("inp ltr", errors.photo && "err")} value={form.photoUrl} onChange={(e) => set("photoUrl", e.target.value)} maxLength={500} placeholder="https://" inputMode="url" />
         </Field>
         <Field label={t("tprof.sortOrder")} error={errors.sort ? t(errors.sort) : null} hint={t("tprof.sortHint")}>
-          <input className={cx("inp ltr num", errors.sort && "err")} value={form.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} inputMode="numeric" maxLength={6} />
+          <input className={cx("inp ltr tabular-nums", errors.sort && "err")} value={form.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} inputMode="numeric" maxLength={6} />
         </Field>
-        <div className="col gap-xs full">
+        <div className="flex flex-col gap-1 full">
           <Field label={t("tprof.video")} optional error={errors.video ? t(errors.video) : null} hint={t("tprof.videoHint")}>
             <input
               className={cx("inp ltr", errors.video && "err")}
@@ -494,7 +494,7 @@ function ProfileForm({
         <textarea className="inp" rows={3} value={form.teachingStyle} onChange={(e) => set("teachingStyle", e.target.value)} maxLength={2000} />
       </Field>
 
-      <div className="col gap-s">
+      <div className="flex flex-col gap-2">
         <span className="lbl">{t("tprof.langs")}</span>
         <datalist id="teacher-lang-suggest">
           {suggestions.map((s) => (
@@ -551,7 +551,7 @@ function ProfileForm({
             {t(errors.lang)}
           </span>
         ) : null}
-        <div className="row wrap-r gap-s">
+        <div className="flex items-center flex-wrap gap-2">
           <button
             type="button"
             className="btn ghost sm"
@@ -565,7 +565,7 @@ function ProfileForm({
         </div>
       </div>
 
-      <div className="col gap-s">
+      <div className="flex flex-col gap-2">
         <span className="lbl">{t("tprof.modes")}</span>
         <Chips<TeachingMode>
           items={TEACHING_MODES.map((m) => ({ value: m, label: MODE_KEY[m] ? t(MODE_KEY[m]) : m, icon: form.teachingModes.includes(m) ? "check" : undefined }))}

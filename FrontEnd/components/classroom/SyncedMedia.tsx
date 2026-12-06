@@ -114,7 +114,7 @@ const DRIFT_SECONDS = 1.5;
 function LoadProblem({ item, failure, onRetry }: { item: LibraryItem; failure: LoadFailure; onRetry: () => void }) {
   if (failure.kind === "format" && isPreparingPlayback(item))
     return (
-      <div className="col gap-s" role="status" style={{ alignItems: "center", textAlign: "center", maxWidth: 420 }}>
+      <div className="flex flex-col gap-2" role="status" style={{ alignItems: "center", textAlign: "center", maxWidth: 420 }}>
         <span className="lv" />
         <span className="sm">این فایل در حال آماده‌سازی برای پخش روی همهٔ دستگاه‌هاست؛ به‌محض آماده شدن، خودکار پخش می‌شود.</span>
       </div>
@@ -132,7 +132,7 @@ function LoadProblem({ item, failure, onRetry }: { item: LibraryItem; failure: L
               ? "فایل از سرور دریافت نشد؛ کمی بعد دوباره تلاش کنید."
               : "فایل دریافت نشد؛ اتصال اینترنت را بررسی کنید.";
   return (
-    <div className="col gap-s" role="alert" style={{ alignItems: "center", textAlign: "center", maxWidth: 420 }}>
+    <div className="flex flex-col gap-2" role="alert" style={{ alignItems: "center", textAlign: "center", maxWidth: 420 }}>
       <span className="sm">{text}</span>
       {failure.kind === "format" ? (
         <a className="btn pri sm" href={item.fileUrl} target="_blank" rel="noopener noreferrer">
@@ -261,9 +261,9 @@ function ServerStreamMedia({
 
   return (
     <div className="board" style={{ display: "flex", flexDirection: "column", background: "var(--tile)", color: "var(--stext)" }}>
-      <div className="row gap-s" style={{ padding: "12px 16px" }}>
+      <div className="flex items-center gap-2" style={{ padding: "12px 16px" }}>
         <Icon name={item.mediaType === "audio" ? "audio" : "play"} />
-        <b className="lat ltr grow" style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <b className="lat ltr min-w-0 flex-1" style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {item.title}
         </b>
         <span className="rchip" style={{ background: "var(--tile-2)" }}>
@@ -309,7 +309,7 @@ function ServerStreamMedia({
           }
         />
       </div>
-      <div className="row gap-s" dir="ltr" style={{ padding: "8px 16px 14px", alignItems: "center" }}>
+      <div className="flex items-center gap-2" dir="ltr" style={{ padding: "8px 16px 14px", alignItems: "center" }}>
         {canControl ? (
           <button
             type="button"
@@ -324,7 +324,7 @@ function ServerStreamMedia({
         <span className="xs lat" style={{ minWidth: 44, textAlign: "center" }}>{formatTime(shown)}</span>
         <input
           type="range"
-          className="grow"
+          className="min-w-0 flex-1"
           min={0}
           max={duration || 1}
           step={0.5}
@@ -444,9 +444,9 @@ function BrowserSyncedMedia({
 
   return (
     <div className="board" style={{ display: "flex", flexDirection: "column", background: "var(--tile)", color: "var(--stext)" }}>
-      <div className="row gap-s" style={{ padding: "12px 16px" }}>
+      <div className="flex items-center gap-2" style={{ padding: "12px 16px" }}>
         <Icon name={item.mediaType === "audio" ? "audio" : item.mediaType === "video" ? "play" : "file"} />
-        <b className="lat ltr grow" style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <b className="lat ltr min-w-0 flex-1" style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {item.title}
         </b>
         {synchronized ? (
@@ -481,7 +481,7 @@ function BrowserSyncedMedia({
         {source.failure ? (
           <LoadProblem item={item} failure={source.failure} onRetry={source.retry} />
         ) : item.mediaType === "audio" ? (
-          <div className="col gap-m" style={{ width: "min(560px,100%)", alignItems: "center" }}>
+          <div className="flex flex-col gap-4" style={{ width: "min(560px,100%)", alignItems: "center" }}>
             <span className="ico l" style={{ width: 72, height: 72, borderRadius: "50%", background: "var(--tile-2)", color: "var(--teal-l)" }}>
               <Icon name="audio" size="l" />
             </span>
@@ -539,10 +539,10 @@ export function PersonalPlayer({
   };
 
   return (
-    <div className="card s col gap-s" style={{ background: "var(--tile)", color: "var(--stext)", borderColor: "transparent" }}>
-      <div className="row gap-s">
+    <div className="card s flex flex-col gap-2" style={{ background: "var(--tile)", color: "var(--stext)", borderColor: "transparent" }}>
+      <div className="flex items-center gap-2">
         <Icon name={item.mediaType === "audio" ? "audio" : "play"} size="s" />
-        <b className="sm lat ltr grow" style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <b className="sm lat ltr min-w-0 flex-1" style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {item.title}
         </b>
         <span className="xs" style={{ color: "var(--smuted)" }}>فقط برای شما</span>

@@ -37,7 +37,7 @@ export default function QuestionEditor({ value, onChange }: { value: DraftQuesti
   const markCorrect = (i: number) => onChange({ ...value, choices: value.choices.map((c, j) => ({ ...c, isCorrect: j === i })) });
 
   return (
-    <div className="col gap-m">
+    <div className="flex flex-col gap-4">
       <Seg<string>
         items={[
           { value: "0", label: t("qedit.mcq") },
@@ -50,14 +50,14 @@ export default function QuestionEditor({ value, onChange }: { value: DraftQuesti
       <Field label={t("qedit.prompt")}>
         <textarea className="inp" rows={2} value={value.prompt} onChange={(e) => onChange({ ...value, prompt: e.target.value })} maxLength={1000} placeholder="Before your flight, you need to ___ at the desk." />
       </Field>
-      <div className="col gap-s" role="radiogroup" aria-label={t("qedit.correct")}>
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("qedit.correct")}>
         <span className="lbl">{t("qedit.choicesHint")}</span>
         {value.choices.map((c, i) => (
-          <div key={i} className="row gap-s">
+          <div key={i} className="flex items-center gap-2">
             <button type="button" role="radio" aria-checked={c.isCorrect} aria-label={t("qedit.isCorrect", { n: i + 1 })} className={cx("btn sm ic", c.isCorrect ? "pri" : "sec")} onClick={() => markCorrect(i)}>
               <Icon name="check" size="s" />
             </button>
-            <input className="inp grow" value={c.text} onChange={(e) => setChoice(i, { text: e.target.value })} maxLength={500} disabled={value.type === 1} aria-label={t("qedit.choiceN", { n: i + 1 })} />
+            <input className="inp min-w-0 flex-1" value={c.text} onChange={(e) => setChoice(i, { text: e.target.value })} maxLength={500} disabled={value.type === 1} aria-label={t("qedit.choiceN", { n: i + 1 })} />
             {value.type === 0 && value.choices.length > 2 ? (
               <button type="button" className="btn ghost sm ic" aria-label={t("qedit.removeChoice")} onClick={() => onChange({ ...value, choices: value.choices.filter((_, j) => j !== i) })}>
                 <Icon name="x" size="s" />

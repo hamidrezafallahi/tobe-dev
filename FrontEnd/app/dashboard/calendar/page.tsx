@@ -98,8 +98,8 @@ export default function DashboardCalendarPage() {
   }
 
   const detail = selected ? (
-    <section className="card col gap-m">
-      <div className="row between">
+    <section className="card flex flex-col gap-4">
+      <div className="flex items-center gap-3 justify-between">
         {isLive(selected) ? (
           <Pill tone="live" dot>
             {t("cal.inProgress")}
@@ -147,14 +147,14 @@ export default function DashboardCalendarPage() {
               </span>
             ) : null}
             {teaching ? (
-              <div className="row gap-s">
-                <Link className="btn sec sm grow" href={`/dashboard/attendance/${selected.id}`}>
+              <div className="flex items-center gap-2">
+                <Link className="btn sec sm min-w-0 flex-1" href={`/dashboard/attendance/${selected.id}`}>
                   <Icon name="checkC" size="s" />
                   {t("cal.attendance")}
                 </Link>
                 <button
                   type="button"
-                  className="btn sec sm grow"
+                  className="btn sec sm min-w-0 flex-1"
                   onClick={() => {
                     const s = new Date(Math.max(Date.now() + 86_400_000, new Date(selected.startsAtUtc).getTime() + 86_400_000));
                     s.setMinutes(0, 0, 0);
@@ -193,7 +193,7 @@ export default function DashboardCalendarPage() {
               onChange={setView}
               label={t("cal.view")}
             />
-            <span className="row gap-xs">
+            <span className="flex items-center gap-1">
               <button type="button" className="btn sec sm ic" aria-label={t("cal.prevWeek")} onClick={() => setStart((d) => addDays(d, -7))}>
                 <Icon name="chevR" size="s" />
               </button>
@@ -208,7 +208,7 @@ export default function DashboardCalendarPage() {
         }
       />
       {teaching ? (
-        <div className="row wrap-r gap-s">
+        <div className="flex items-center flex-wrap gap-2">
           <button type="button" className="btn sec sm" disabled={busy} onClick={() => void generate()}>
             <Icon name="rotate" size="s" />
             {t("cal.generate")}
@@ -228,8 +228,8 @@ export default function DashboardCalendarPage() {
       ) : occ.error ? (
         <ErrorNote text={occ.error} onRetry={() => void occ.refetch()} />
       ) : (
-        <div className="split t-stack" style={{ ["--aside" as string]: "320px" }}>
-          <div className="col gap-m">
+        <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "320px" }}>
+          <div className="flex flex-col gap-4">
             {rows.length === 0 ? (
               <Empty icon="cal" title={t("cal.emptyT")} text={teaching ? t("cal.emptyTeacher") : t("cal.emptyStudent")} />
             ) : (
@@ -237,13 +237,13 @@ export default function DashboardCalendarPage() {
                 {view === "week" ? (
                   <WeekGrid days={weekdays.map((_, i) => dayLabel(addDays(start, i)))} todayIndex={todayIdx} events={events} />
                 ) : null}
-                <div className={cx("col gap-m", view === "week" && "m-only")}>
+                <div className={cx("flex flex-col gap-4", view === "week" && "m-only")}>
                   {weekdays.map((d, i) => {
                     const day = addDays(start, i);
                     const list = rows.filter((r) => new Date(r.startsAtUtc).toDateString() === day.toDateString());
                     if (!list.length) return null;
                     return (
-                      <div key={d} className="col gap-s">
+                      <div key={d} className="flex flex-col gap-2">
                         <b className={cx("sm", todayIdx === i && "tl")}>
                           {d} {dayLabel(day)}
                           {todayIdx === i ? t("cal.todayTag") : ""}
@@ -251,13 +251,13 @@ export default function DashboardCalendarPage() {
                         {list.map((o) => {
                           const live = isLive(o);
                           return (
-                            <button key={o.id} type="button" className="card s row gap-m" onClick={() => setSelectedId(o.id)} style={{ textAlign: "start", width: "100%", borderColor: live ? "var(--live)" : selected?.id === o.id ? "var(--teal)" : undefined, opacity: o.status === "Cancelled" ? 0.6 : 1 }}>
-                              <span className="col" style={{ minWidth: 48, gap: 0 }}>
-                                <b className="num">{fmtTime(o.startsAtUtc)}</b>
-                                <span className="xs mut num">{fmtTime(o.endsAtUtc)}</span>
+                            <button key={o.id} type="button" className="card s flex items-center gap-4" onClick={() => setSelectedId(o.id)} style={{ textAlign: "start", width: "100%", borderColor: live ? "var(--live)" : selected?.id === o.id ? "var(--teal)" : undefined, opacity: o.status === "Cancelled" ? 0.6 : 1 }}>
+                              <span className="flex flex-col gap-3" style={{ minWidth: 48, gap: 0 }}>
+                                <b className="tabular-nums">{fmtTime(o.startsAtUtc)}</b>
+                                <span className="xs mut tabular-nums">{fmtTime(o.endsAtUtc)}</span>
                               </span>
-                              <span className="vline" />
-                              <span className="col grow" style={{ gap: 2 }}>
+                              <span className="w-px self-stretch bg-(--line)" />
+                              <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2 }}>
                                 <b className="sm">{o.titleOverride || o.classTitle}</b>
                                 <span className="xs mut">
                                   {t("cal.sessionN", { n: o.sequenceNo })}
@@ -281,17 +281,17 @@ export default function DashboardCalendarPage() {
               </>
             )}
           </div>
-          <aside className="col gap-m sticky">
+          <aside data-sticky-aside className="flex flex-col gap-4 sm:sticky sm:top-24">
             {detail}
-            <div className="card col gap-s">
+            <div className="card flex flex-col gap-2">
               <b className="h4">{t("cal.thisWeek")}</b>
-              <div className="row between sm">
+              <div className="flex items-center gap-3 justify-between sm">
                 <span>{t("cal.sessions")}</span>
-                <b className="num">{num(active.length)}</b>
+                <b className="tabular-nums">{num(active.length)}</b>
               </div>
-              <div className="row between sm">
+              <div className="flex items-center gap-3 justify-between sm">
                 <span>{teaching ? t("cal.teachingHours") : t("cal.classHours")}</span>
-                <b className="num">{num(Math.round(teachingHours * 10) / 10)}</b>
+                <b className="tabular-nums">{num(Math.round(teachingHours * 10) / 10)}</b>
               </div>
             </div>
           </aside>
@@ -314,7 +314,7 @@ export default function DashboardCalendarPage() {
         }
       >
         {makeup ? (
-          <form id="makeup-form" className="col gap-m" onSubmit={(e) => void createMakeup(e)}>
+          <form id="makeup-form" className="flex flex-col gap-4" onSubmit={(e) => void createMakeup(e)}>
             <Field label={t("cal.class")}>
               <select className="inp" value={makeup.classId} onChange={(e) => setMakeup({ ...makeup, classId: e.target.value })} required>
                 {(classes.data ?? []).map((c) => (
@@ -324,12 +324,12 @@ export default function DashboardCalendarPage() {
                 ))}
               </select>
             </Field>
-            <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1, gap: 12 }}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label={t("cal.startLabel")}>
                 <DateTimeField value={makeup.start} onChange={(v) => setMakeup({ ...makeup, start: v })} required />
               </Field>
               <Field label={t("cal.minutes")}>
-                <input className="inp num" type="number" min={15} max={240} step={15} value={makeup.minutes} onChange={(e) => setMakeup({ ...makeup, minutes: e.target.value })} required />
+                <input className="inp tabular-nums" type="number" min={15} max={240} step={15} value={makeup.minutes} onChange={(e) => setMakeup({ ...makeup, minutes: e.target.value })} required />
               </Field>
             </div>
             <Field label={t("cal.titleLabel")} optional hint={t("cal.titleHint")}>

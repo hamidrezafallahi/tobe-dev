@@ -83,17 +83,17 @@ export function WordCard({
   return (
     <div className="wordc">
       {compact ? (
-        <div className="row between">
-          <span className="xs tl m6 row gap-xs">
+        <div className="flex items-center gap-3 justify-between">
+          <span className="xs tl m6 flex items-center gap-1">
             <Icon name="bookmark" size="s" />
             واژهٔ سنجاق‌شده
           </span>
           <span className="xs faint">{timeFa(w.createdAt)}</span>
         </div>
       ) : null}
-      <div className="row between">
+      <div className="flex items-center gap-3 justify-between">
         <span className="w">{w.word}</span>
-        <span className="row gap-xs">
+        <span className="flex items-center gap-1">
           <button type="button" className="btn ghost xs ic" aria-label={`تلفظ ${w.word}`} onClick={() => speak(w.word)}>
             <Icon name="vol" size="s" />
           </button>
@@ -137,16 +137,16 @@ export function GrammarCard({
   return (
     <div className="wordc">
       {compact ? (
-        <div className="row between">
-          <span className="xs tl m6 row gap-xs">
+        <div className="flex items-center gap-3 justify-between">
+          <span className="xs tl m6 flex items-center gap-1">
             <Icon name="note" size="s" />
             گرامر سنجاق‌شده
           </span>
           <span className="xs faint">{timeFa(g.createdAt)}</span>
         </div>
       ) : null}
-      <div className="row between gap-s">
-        <span className="row gap-xs" style={{ minWidth: 0 }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1" style={{ minWidth: 0 }}>
           <Lvl level={g.level} />
           <b className={cx("sm", isLatin(g.title) && "lat ltr")} style={{ textAlign: "start" }}>
             {g.title}
@@ -159,7 +159,7 @@ export function GrammarCard({
         ) : null}
       </div>
       {g.summary ? <span className="sm">{g.summary}</span> : null}
-      <div className="row wrap-r gap-xs">
+      <div className="flex items-center flex-wrap gap-1">
         <button type="button" className="btn sec sm" onClick={onOpen}>
           <Icon name="book" size="s" />
           خواندن درس
@@ -186,12 +186,12 @@ export function GrammarLessonModal({ g, onClose }: { g: SessionGrammar | null; o
       footer={
         <>
           {g?.isPublished ? (
-            <a className="btn sec grow" href={`/grammar/${g.slug}`} target="_blank" rel="noopener noreferrer">
+            <a className="btn sec min-w-0 flex-1" href={`/grammar/${g.slug}`} target="_blank" rel="noopener noreferrer">
               <Icon name="ext" size="s" />
               صفحهٔ کامل درس
             </a>
           ) : null}
-          <button type="button" className="btn pri grow" onClick={onClose}>
+          <button type="button" className="btn pri min-w-0 flex-1" onClick={onClose}>
             بستن
           </button>
         </>
@@ -199,7 +199,7 @@ export function GrammarLessonModal({ g, onClose }: { g: SessionGrammar | null; o
     >
       {g ? (
         <>
-          <span className="row gap-xs">
+          <span className="flex items-center gap-1">
             <Lvl level={g.level} />
             {g.isPublished ? null : <Pill>پیش‌نویس استاد</Pill>}
           </span>
@@ -290,13 +290,13 @@ export function ChatTab({
           ) : (
             <div key={`m-${it.m.id}`} className={cx("msg", it.m.userId === teacherUserId && "t", it.m.isHidden && "hidden")}>
               <Av name={it.m.userName} size="s" />
-              <div className="mb grow">
+              <div className="mb min-w-0 flex-1">
                 <div className="mn">
                   {it.m.userName}
                   {it.m.userId === teacherUserId ? <Pill tone="teal">استاد</Pill> : null}
                   <time>{timeFa(it.m.sentAt)}</time>
                   {canModerate && !it.m.isHidden && it.m.userId !== selfUserId ? (
-                    <span className="row gap-xs ms-auto">
+                    <span className="flex items-center gap-1 ms-auto">
                       <button type="button" className="btn ghost xs ic" aria-label="پنهان کردن پیام" onClick={() => onHide(it.m.id)}>
                         <Icon name="eyeOff" size="s" />
                       </button>
@@ -312,7 +312,7 @@ export function ChatTab({
           )
         )}
         {counts.length ? (
-          <div className="row wrap-r gap-s xs mut" style={{ justifyContent: "center" }}>
+          <div className="flex items-center flex-wrap gap-2 xs mut" style={{ justifyContent: "center" }}>
             {counts.map(([kind, users]) => (
               <Pill key={kind} tone="out" icon={REACTION_FA[kind]?.[1]}>
                 {fa(users.size)} نفر: {REACTION_FA[kind]?.[0] ?? kind}
@@ -323,8 +323,8 @@ export function ChatTab({
         <div ref={endRef} />
       </div>
       <form className="rp-f" onSubmit={submit}>
-        <label className="grow">
-          <span className="sr">پیام</span>
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">پیام</span>
           <input className="inp" style={{ height: 42 }} placeholder="پیام به همه…" value={text} onChange={(e) => setText(e.target.value)} disabled={disabled} maxLength={2000} />
         </label>
         {canModerate ? (
@@ -417,7 +417,7 @@ export function PeopleTab({
       <div className="rp-b">
         {canModerate ? (
           <>
-            <div className="row gap-s wrap-r">
+            <div className="flex items-center gap-2 flex-wrap">
               <button type="button" className="btn sec sm" onClick={onMuteAll}>
                 <Icon name="micOff" size="s" />
                 بی‌صدا کردن همه
@@ -433,8 +433,8 @@ export function PeopleTab({
             </div>
 
             {waiting.length > 0 ? (
-              <div className="card s col gap-s" style={{ background: "var(--warn-1)", borderColor: "transparent" }}>
-                <div className="row between">
+              <div className="card s flex flex-col gap-2" style={{ background: "var(--warn-1)", borderColor: "transparent" }}>
+                <div className="flex items-center gap-3 justify-between">
                   <b className="sm" style={{ color: "var(--warn)" }}>
                     اتاق انتظار ({fa(waiting.length)})
                   </b>
@@ -443,9 +443,9 @@ export function PeopleTab({
                   </button>
                 </div>
                 {waiting.map((w) => (
-                  <div key={`${w.userId}-${w.connectionId}`} className="row gap-s">
+                  <div key={`${w.userId}-${w.connectionId}`} className="flex items-center gap-2">
                     <Av name={w.fullName} size="s" />
-                    <span className="sm m6 grow">{w.fullName}</span>
+                    <span className="sm m6 min-w-0 flex-1">{w.fullName}</span>
                     <button type="button" className="btn pri xs" onClick={() => onAdmit(w.userId)}>
                       پذیرش
                     </button>
@@ -458,14 +458,14 @@ export function PeopleTab({
             ) : null}
 
             {avRequests.length > 0 ? (
-              <div className="card s col gap-s" style={{ background: "var(--teal-0)", borderColor: "transparent" }} data-testid="av-request-banner">
+              <div className="card s flex flex-col gap-2" style={{ background: "var(--teal-0)", borderColor: "transparent" }} data-testid="av-request-banner">
                 <b className="sm tl">درخواست صدا و تصویر ({fa(avRequests.length)})</b>
                 {avRequests.map((r) => {
                   const name = r.fullName || people.find((p) => p.userId === r.userId)?.name || `کاربر ${r.userId}`;
                   return (
-                    <div key={r.userId} className="row gap-s">
+                    <div key={r.userId} className="flex items-center gap-2">
                       <Av name={name} size="s" />
-                      <span className="sm m6 grow">{name}</span>
+                      <span className="sm m6 min-w-0 flex-1">{name}</span>
                       <button type="button" className="btn pri xs" onClick={() => onGrant(r.userId, true)}>
                         اجازه صدا و تصویر
                       </button>
@@ -479,8 +479,8 @@ export function PeopleTab({
             ) : null}
 
             {students.length > 0 ? (
-              <div className="col gap-s">
-                <div className="row between">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-3 justify-between">
                   <b className="sm">سهم صحبت در این جلسه</b>
                   <span className="xs faint">استاد {pct(teacherShare)}</span>
                 </div>
@@ -489,14 +489,14 @@ export function PeopleTab({
                   const s = share(p.userId);
                   const isLow = low.some((l) => l.userId === p.userId);
                   return (
-                    <div key={p.userId} className="row gap-s xs">
+                    <div key={p.userId} className="flex items-center gap-2 xs">
                       <span style={{ width: 84, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} className="m6">
                         {p.name.split(" ")[0]}
                       </span>
-                      <div className="grow">
+                      <div className="min-w-0 flex-1">
                         <Bar value={s * 3} tone={isLow ? "warn" : ""} />
                       </div>
-                      <span className="num mut" style={{ width: 30 }}>
+                      <span className="tabular-nums mut" style={{ width: 30 }}>
                         {pct(s)}
                       </span>
                       {isLow ? (
@@ -510,14 +510,14 @@ export function PeopleTab({
                   );
                 })}
                 {low.length ? (
-                  <p className="xs mut row gap-xs">
+                  <p className="xs mut flex items-center gap-1">
                     <Icon name="info" size="s" />
                     {low.map((l) => l.name.split(" ")[0]).join(" و ")} کمتر از ۵٪ صحبت کرده‌اند.
                   </p>
                 ) : null}
               </div>
             ) : null}
-            <div className="hr" />
+            <div className="m-0 h-px border-0 bg-(--line-2)" />
           </>
         ) : null}
 
@@ -526,7 +526,7 @@ export function PeopleTab({
           <div key={p.userId}>
             <div className="person">
               <Av name={p.name} size="s" />
-              <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+              <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                 <span className="pn">
                   {p.name}
                   {p.isSelf ? " (شما)" : ""}
@@ -621,7 +621,7 @@ export function WordsTab({
         ))}
       </div>
       <div className="rp-f">
-        <span className="xs mut grow">{fa(words.length)} واژه · مرور در پنل بعد از کلاس</span>
+        <span className="xs mut min-w-0 flex-1">{fa(words.length)} واژه · مرور در پنل بعد از کلاس</span>
         {canModerate ? (
           <button type="button" className="btn pri sm" onClick={onAdd}>
             <Icon name="bookmark" size="s" />
@@ -666,7 +666,7 @@ export function GrammarTab({
         ))}
       </div>
       <div className="rp-f">
-        <span className="xs mut grow">{fa(items.length)} درس · مرور در پنل بعد از کلاس</span>
+        <span className="xs mut min-w-0 flex-1">{fa(items.length)} درس · مرور در پنل بعد از کلاس</span>
         {canModerate ? (
           <button type="button" className="btn pri sm" onClick={onAdd}>
             <Icon name="bookmark" size="s" />
@@ -754,12 +754,12 @@ export function FilesTab({
           // Until the server has a copy that plays on every device, the teacher cannot put it on everyone's screen.
           const preparing = isPreparingPlayback(item);
           return (
-            <div key={item.id} className="card s col gap-s" style={active ? { borderColor: "var(--teal)" } : undefined}>
-              <div className="row gap-m">
+            <div key={item.id} className="card s flex flex-col gap-2" style={active ? { borderColor: "var(--teal)" } : undefined}>
+              <div className="flex items-center gap-4">
                 <span className="ico">
                   <Icon name={icon(item.mediaType)} />
                 </span>
-                <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                   <b className={cx("sm", isLatin(item.title) && "lat ltr")} style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                     {item.title}
                   </b>
@@ -768,7 +768,7 @@ export function FilesTab({
                     {item.uploadedByName ? ` · ${item.uploadedByName}` : ""}
                   </span>
                   {preparing ? (
-                    <span className="xs row gap-xs" role="status" style={{ color: "var(--warn)" }}>
+                    <span className="xs flex items-center gap-1" role="status" style={{ color: "var(--warn)" }}>
                       <span className="lv" />
                       آماده‌سازی برای پخش روی همهٔ دستگاه‌ها…
                     </span>
@@ -781,8 +781,8 @@ export function FilesTab({
                 ) : null}
               </div>
               {active ? (
-                <div className="row gap-s">
-                  <span className="xs grow" style={{ color: "var(--teal-7)" }}>
+                <div className="flex items-center gap-2">
+                  <span className="xs min-w-0 flex-1" style={{ color: "var(--teal-7)" }}>
                     {activeSynced ? "برای همه پخش می‌شود" : isPlayable(item) ? "در اختیار همه است" : "برای همه نمایش داده می‌شود"}
                   </span>
                   {canModerate ? (
@@ -792,7 +792,7 @@ export function FilesTab({
                   ) : null}
                 </div>
               ) : (
-                <div className="row wrap-r gap-xs">
+                <div className="flex items-center flex-wrap gap-1">
                   {isPlayable(item) ? (
                     <>
                       <button type="button" className="btn sec xs" onClick={() => onPlayForMe(item)}>
@@ -832,7 +832,7 @@ export function FilesTab({
           );
         })}
       </div>
-      <div className="rp-f col gap-xs" style={{ alignItems: "stretch" }}>
+      <div className="rp-f flex flex-col gap-1" style={{ alignItems: "stretch" }}>
         <input
           ref={inputRef}
           type="file"
@@ -845,9 +845,9 @@ export function FilesTab({
           }}
         />
         {uploadError ? (
-          <div className="note bad row gap-s" role="alert" style={{ alignItems: "flex-start" }}>
+          <div className="note bad flex items-center gap-2" role="alert" style={{ alignItems: "flex-start" }}>
             <Icon name="alert" size="s" />
-            <span className="xs grow">{uploadError}</span>
+            <span className="xs min-w-0 flex-1">{uploadError}</span>
             {onDismissError ? (
               <button type="button" className="btn ghost xs ic" onClick={onDismissError} aria-label="بستن پیام">
                 <Icon name="x" size="s" />
@@ -856,12 +856,12 @@ export function FilesTab({
           </div>
         ) : null}
         {upload ? (
-          <div className="col gap-xs" role="status" aria-live="polite">
-            <div className="row gap-s">
-              <span className={cx("xs grow", isLatin(upload.name) && "lat ltr")} style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <div className="flex flex-col gap-1" role="status" aria-live="polite">
+            <div className="flex items-center gap-2">
+              <span className={cx("xs min-w-0 flex-1", isLatin(upload.name) && "lat ltr")} style={{ textAlign: "start", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {upload.name}
               </span>
-              <b className="xs num">{upload.percent >= 100 ? "ذخیره روی سرور…" : `${fa(Math.round(upload.percent))}٪`}</b>
+              <b className="xs tabular-nums">{upload.percent >= 100 ? "ذخیره روی سرور…" : `${fa(Math.round(upload.percent))}٪`}</b>
             </div>
             <Bar value={upload.percent} small label={`بارگذاری ${fa(Math.round(upload.percent))} درصد`} />
             {onCancelUpload && upload.percent < 100 ? (
@@ -900,7 +900,7 @@ export function SidePanel({
   return (
     <>
       <div className="rp-h">
-        <div className="grow" style={{ minWidth: 0 }}>
+        <div className="min-w-0 flex-1" style={{ minWidth: 0 }}>
           <Tabs<PanelKind>
             items={[
               { value: "chat", label: "گفتگو", count: counts.chat },

@@ -19,15 +19,15 @@ export default async function FeedbackPage() {
   const { t } = await getI18n();
   return (
     <PublicShell>
-      <section className="phead">
-        <div className="wrap col gap-s">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-2">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("feedbackPage.title")]]} />
           <h1 className="h1">{t("feedbackPage.title")}</h1>
           <p className="lead">{t("feedbackPage.lead")}</p>
         </div>
       </section>
-      <section className="sect s">
-        <div className="wrap" style={{ maxWidth: 720 }}>
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10" style={{ maxWidth: 720 }}>
           <FeedbackClient />
         </div>
       </section>

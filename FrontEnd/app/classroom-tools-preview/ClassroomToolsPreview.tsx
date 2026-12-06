@@ -39,7 +39,7 @@ function FilesPreview() {
     </aside>
   );
   return (
-    <div className="row wrap-r gap-m" style={{ alignItems: "flex-start" }}>
+    <div className="flex items-center flex-wrap gap-4" style={{ alignItems: "flex-start" }}>
       {panel(true)}
       {panel(false)}
     </div>
@@ -89,8 +89,8 @@ function ClassMediaPreview() {
 
   if (!url) return null;
   return (
-    <div className="col gap-s" data-testid="class-media-preview">
-      <div className="row gap-s wrap-r">
+    <div className="flex flex-col gap-2" data-testid="class-media-preview">
+      <div className="flex items-center gap-2 flex-wrap">
         <button type="button" className="btn sec sm" onClick={() => send("play", now(playback), true)}>
           استاد: پخش
         </button>
@@ -131,7 +131,7 @@ export default function ClassroomToolsPreview() {
           </span>
         </div>
       </header>
-      <div className="col gap-m" style={{ padding: 16 }}>
+      <div className="flex flex-col gap-4" style={{ padding: 16 }}>
         <div style={{ width: "min(420px,100%)", aspectRatio: "16/10", display: "flex" }}>
           <Tile
             p={{ key: "demo", userId: 2, name: "دانشجوی نمونه", isLocal: false, isTeacher: false, micOff: !hasAudio, hasAudio, hasVideo, requestedAv: !hasAudio && !hasVideo }}

@@ -41,10 +41,10 @@ export default function LibraryClient() {
     .map((k) => ({ value: k, label: k === "all" ? t("libraryPage.all") : t(MEDIA_KEY[k as Exclude<Kind, "all">]), count: counts[k] ?? 0 }));
 
   return (
-    <section className="sect s">
-      <div className="wrap col gap-l">
-        <div className="row between wrap-r gap-m">
-          <div className="grow" style={{ minWidth: 0 }}>
+    <section className="py-8 sm:py-12">
+      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
+        <div className="flex items-center justify-between flex-wrap gap-4">
+          <div className="min-w-0 flex-1" style={{ minWidth: 0 }}>
             <Tabs items={tabs} value={kind} onChange={setKind} label={t("libraryPage.kind")} />
           </div>
           <SearchBox value={q} onChange={setQ} placeholder={t("libraryPage.search")} />
@@ -56,7 +56,7 @@ export default function LibraryClient() {
         ) : list.length === 0 ? (
           <Empty icon="folder" title={t("libraryPage.emptyT")} text={t("libraryPage.emptyS")} />
         ) : (
-          <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
             {list.map((i) => {
               const k = mediaKind(i.mediaType);
               const url = libraryDownloadUrl(i.id);
@@ -64,22 +64,22 @@ export default function LibraryClient() {
               const playUrl = libraryPlayUrl(i.id);
               const meta = [t(MEDIA_KEY[k]), fileSize(i.sizeBytes)].filter(Boolean).join(" · ");
               return (
-                <div key={i.id} className="card col gap-m">
-                  <div className="row gap-m">
+                <div key={i.id} className="card flex flex-col gap-4">
+                  <div className="flex items-center gap-4">
                     <span className={`ico ${k === "audio" ? "" : "navy"}`}>
                       <Icon name={ICON[k]} />
                     </span>
-                    <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                      <b className={/[A-Za-z]/.test(i.title) && !/[؀-ۿ]/.test(i.title) ? "brk lat ltr" : "brk"} style={{ textAlign: "start" }}>
+                    <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
+                      <b className={/[A-Za-z]/.test(i.title) && !/[؀-ۿ]/.test(i.title) ? "min-w-0 wrap-anywhere lat ltr" : "min-w-0 wrap-anywhere"} style={{ textAlign: "start" }}>
                         {i.title}
                       </b>
                       <span className="xs mut">{meta}</span>
                     </div>
                     <Lvl level={i.level} />
                   </div>
-                  {i.description ? <p className="sm mut brk">{i.description}</p> : null}
+                  {i.description ? <p className="sm mut min-w-0 wrap-anywhere">{i.description}</p> : null}
                   {k === "audio" && i.canOpen && playing === i.id ? <AudioCard src={playUrl} autoPlay /> : null}
-                  <div className="row between">
+                  <div className="flex items-center gap-3 justify-between">
                     {i.canOpen ? (
                       <span className="xs mut">
                         {i.isPublic ? t("libraryPage.public") : t("libraryPage.classes", { names: i.classTitles.join(t("fmt.listSep")) || "—" })} · {fmtDate(i.createdAt, false)}

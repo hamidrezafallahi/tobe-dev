@@ -87,7 +87,7 @@ export default function ClassAssignmentsPage() {
   return (
     <DashShell title={t("hw.title")} back={isStudent ? `/dashboard/classes/${classId}/learn` : "/dashboard"}>
       <ClassHead classId={classId} active="assignments" />
-      <div className="row between wrap-r gap-s">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="h2">{t("hw.title")}</h2>
         {canManage ? (
           <button type="button" className="btn pri" onClick={() => setForm(blank())}>
@@ -110,7 +110,7 @@ export default function ClassAssignmentsPage() {
             {
               header: t("hw.colTitle"),
               cell: (a) => (
-                <span className="col" style={{ gap: 0 }}>
+                <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                   <b className={cx(isLatin(a.title) && "lat ltr")} style={{ textAlign: "start" }}>
                     {a.title}
                   </b>
@@ -119,16 +119,16 @@ export default function ClassAssignmentsPage() {
               ),
             },
             { header: t("hw.colDue"), cell: (a) => <span className="sm">{fmtDayDate(a.dueAtUtc)} · {fmtTime(a.dueAtUtc)}</span> },
-            { header: t("hw.colMax"), cell: (a) => <span className="num">{num(a.maxScore)}</span> },
+            { header: t("hw.colMax"), cell: (a) => <span className="tabular-nums">{num(a.maxScore)}</span> },
             {
               header: t("hw.colSubmitted"),
               cell: (a) => {
                 const total = a.studentCount ?? 0;
                 const done = a.submittedCount ?? 0;
                 return total ? (
-                  <span className="row gap-s" style={{ minWidth: 120 }}>
+                  <span className="flex items-center gap-2" style={{ minWidth: 120 }}>
                     <Bar value={(done / total) * 100} small />
-                    <span className="xs num">
+                    <span className="xs tabular-nums">
                       {num(done)}/{num(total)}
                     </span>
                   </span>
@@ -146,7 +146,7 @@ export default function ClassAssignmentsPage() {
               header: "",
               end: true,
               cell: (a) => (
-                <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                   <Link className={cx("btn xs", a.ungradedCount ? "pri" : "sec")} href={`/dashboard/classes/${classId}/assignments/${a.id}/grade`}>
                     {a.ungradedCount ? t("hw.grade") : t("hw.submissions")}
                   </Link>
@@ -159,16 +159,16 @@ export default function ClassAssignmentsPage() {
           ]}
         />
       ) : (
-        <div className="col gap-s">
+        <div className="flex flex-col gap-2">
           {rows.map((a) => {
             const h = mine.get(a.id);
             const open = new Date(a.dueAtUtc).getTime() > Date.now();
             return (
-              <div key={a.id} className="card s row gap-m wrap-r">
+              <div key={a.id} className="card s flex items-center gap-4 flex-wrap">
                 <span className={cx("ico", h?.score != null ? "ok" : !open ? "navy" : new Date(a.dueAtUtc).getTime() - Date.now() < 86_400_000 && "warn")}>
                   <Icon name={h?.score != null ? "checkC" : "inbox"} />
                 </span>
-                <div className="col grow" style={{ gap: 2, minWidth: 220 }}>
+                <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2, minWidth: 220 }}>
                   <b className={cx(isLatin(a.title) && "lat ltr")} style={{ textAlign: "start" }}>
                     {a.title}
                   </b>
@@ -177,7 +177,7 @@ export default function ClassAssignmentsPage() {
                     {a.allowLate ? t("hw.lateOk") : ""}
                   </span>
                 </div>
-                <div className="row gap-s wrap-r">
+                <div className="flex items-center gap-2 flex-wrap">
                   {open ? <Pill tone="teal">{timeLeft(a.dueAtUtc)}</Pill> : null}
                   {h?.score != null ? (
                     <Pill tone="ok">
@@ -209,14 +209,14 @@ export default function ClassAssignmentsPage() {
                 {t("common.delete")}
               </button>
             ) : null}
-            <button type="submit" form="assignment-form" className="btn pri grow" disabled={busy || !form?.title.trim()}>
+            <button type="submit" form="assignment-form" className="btn pri min-w-0 flex-1" disabled={busy || !form?.title.trim()}>
               {form?.id ? t("common.save") : t("hw.publish")}
             </button>
           </>
         }
       >
         {form ? (
-          <form id="assignment-form" className="col gap-m" onSubmit={(e) => void save(e)}>
+          <form id="assignment-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
             <Field label={t("hw.titleLabel")}>
               <input className="inp" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={200} placeholder="Writing · Plan your dream trip" required />
             </Field>
@@ -228,10 +228,10 @@ export default function ClassAssignmentsPage() {
                 <DateTimeField value={form.dueAt} onChange={(v) => setForm({ ...form, dueAt: v })} required />
               </Field>
               <Field label={t("hw.max")}>
-                <input className="inp num" type="number" min={1} max={1000} value={form.maxScore} onChange={(e) => setForm({ ...form, maxScore: e.target.value })} required />
+                <input className="inp tabular-nums" type="number" min={1} max={1000} value={form.maxScore} onChange={(e) => setForm({ ...form, maxScore: e.target.value })} required />
               </Field>
             </div>
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               <span className="lbl">{t("hw.type")}</span>
               <Seg<string>
                 items={[
@@ -246,7 +246,7 @@ export default function ClassAssignmentsPage() {
                 stretch
               />
             </div>
-            <div className="row between sm m6">
+            <div className="flex items-center gap-3 justify-between sm m6">
               <span>{t("hw.allowLate")}</span>
               <Switch on={form.allowLate} onChange={(v) => setForm({ ...form, allowLate: v })} label={t("hw.allowLateSwitch")} />
             </div>

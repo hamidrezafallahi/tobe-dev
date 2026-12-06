@@ -49,17 +49,17 @@ export default async function ArticlesPage() {
           })),
         }}
       />
-      <section className="phead">
-        <div className="wrap col gap-m">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-4">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("articlesPage.crumb")]]} />
-          <div className="col gap-s">
+          <div className="flex flex-col gap-2">
             <h1 className="h1">{t("articlesPage.h1")}</h1>
             <p className="lead">{t("articlesPage.lead")}</p>
           </div>
         </div>
       </section>
-      <section className="sect s">
-        <div className="wrap">
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10">
           {articles.length === 0 ? (
             <Empty
               icon="note"
@@ -72,10 +72,10 @@ export default async function ArticlesPage() {
               }
             />
           ) : (
-            <ul className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1, listStyle: "none", padding: 0, margin: 0 }}>
+            <ul className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3" style={{ listStyle: "none", padding: 0, margin: 0 }}>
               {articles.map((a) => (
                 <li key={a.id}>
-                  <Link className="card hov col gap-s" style={{ height: "100%" }} href={articleHref(a.slug)}>
+                  <Link className="card hov flex flex-col gap-2" style={{ height: "100%" }} href={articleHref(a.slug)}>
                     {a.thumbnailFile ? (
                       // Thumbnail URLs are admin-entered (site path or any https host), so a plain img avoids next/image host config.
                       // eslint-disable-next-line @next/next/no-img-element
@@ -85,7 +85,7 @@ export default async function ArticlesPage() {
                     <p className="sm mut" style={{ margin: 0 }}>
                       {pickLocalized(locale, a.excerptFa, a.excerptEn)}
                     </p>
-                    <span className="xs mut row gap-xs" style={{ marginTop: "auto" }}>
+                    <span className="xs mut flex items-center gap-1" style={{ marginTop: "auto" }}>
                       <Icon name="clock" size="s" />
                       {t("articlesPage.readMinutes", { count: a.readMinutes })}
                       {a.publishedAt ? <> · {dateFa(a.publishedAt)}</> : null}

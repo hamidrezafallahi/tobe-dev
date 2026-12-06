@@ -33,20 +33,20 @@ export default async function PlacementRequestPage() {
 
   return (
     <PublicShell active="placement">
-      <section className="phead">
-        <div className="wrap col gap-s">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-2">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("placementPage.crumb")]]} />
           <h1 className="h1">{t("placementPage.h1")}</h1>
           <p className="lead">{t("placementPage.lead")}</p>
         </div>
       </section>
-      <section className="sect s">
-        <div className="wrap split" style={{ ["--aside" as string]: "340px", ["--aside-t" as string]: "280px" }}>
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] sm:grid-cols-[minmax(0,1fr)_var(--aside-t,300px)]" style={{ ["--aside" as string]: "340px", ["--aside-t" as string]: "280px" }}>
           <Suspense fallback={<div className="card raise" style={{ minHeight: 360 }} />}>
             <PlacementRequestClient languages={languages} />
           </Suspense>
-          <aside className="col gap-m">
-            <div className="card flat col gap-m">
+          <aside className="flex flex-col gap-4">
+            <div className="card flat flex flex-col gap-4">
               <b className="h3">{t("placementPage.afterH")}</b>
               {(
                 [
@@ -55,11 +55,11 @@ export default async function PlacementRequestPage() {
                   ["users", "placementPage.classT", "placementPage.classS"],
                 ] as const satisfies ReadonlyArray<readonly [string, MessageKey, MessageKey]>
               ).map(([icon, title, sub], k) => (
-                <div key={title} className="row top gap-m">
+                <div key={title} className="flex items-start gap-4">
                   <span className="ico" style={{ background: "var(--card)" }}>
                     <Icon name={icon} />
                   </span>
-                  <div className="col" style={{ gap: 0 }}>
+                  <div className="flex flex-col gap-3" style={{ gap: 0 }}>
                     <b className="sm">
                       {num(k + 1)}. {t(title)}
                     </b>

@@ -65,15 +65,15 @@ export default function SummaryClient({ sessionId }: { sessionId: string }) {
 
   return (
     <PublicShell noFooter>
-      <section className="sect s">
-        <div className="wrap" style={{ maxWidth: 880 }}>
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10" style={{ maxWidth: 880 }}>
           {isLoading ? (
             <LoadingCards n={3} />
           ) : error || !s ? (
             <ErrorNote text={error ?? "خلاصهٔ جلسه دریافت نشد."} onRetry={() => void refetch()} />
           ) : (
-            <div className="col gap-l">
-              <div className="col gap-s" style={{ alignItems: "center", textAlign: "center" }}>
+            <div className="flex flex-col gap-6">
+              <div className="flex flex-col gap-2" style={{ alignItems: "center", textAlign: "center" }}>
                 <span className={live ? "ico l" : "ico l ok"} style={{ width: 64, height: 64, borderRadius: "50%" }}>
                   <Icon name={live ? "video" : "check"} size="l" />
                 </span>
@@ -96,7 +96,7 @@ export default function SummaryClient({ sessionId }: { sessionId: string }) {
                 ) : null}
               </div>
 
-              <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
+              <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-3">
                 <Kpi
                   label="مدت حضور شما"
                   value={
@@ -122,16 +122,16 @@ export default function SummaryClient({ sessionId }: { sessionId: string }) {
                 <Kpi label="واژه‌های ذخیره‌شده" value={fa(allSaved ? s.words.length : s.wordsSaved)} delta="در «واژه‌های من»" icon="words" tone="navy" href="/dashboard/words" />
               </div>
 
-              <div className="split t-stack" style={{ ["--aside" as string]: "340px" }}>
-                <div className="card col gap-m">
-                  <div className="row between">
+              <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "340px" }}>
+                <div className="card flex flex-col gap-4">
+                  <div className="flex items-center gap-3 justify-between">
                     <b className="h3">واژه‌های امروز</b>
                     <Link className="lnk sm" href="/dashboard/words">
                       مرور با فلش‌کارت
                     </Link>
                   </div>
                   {s.words.length ? (
-                    <div className="row wrap-r gap-s">
+                    <div className="flex items-center flex-wrap gap-2">
                       {s.words.map((w) => (
                         <Pill key={w.id} tone={w.savedByMe || allSaved ? "navy" : "out"} className="lat ltr" style={{ height: 32, fontSize: 14, paddingInline: 12 }} title={w.meaning ?? undefined}>
                           {w.word}
@@ -148,31 +148,31 @@ export default function SummaryClient({ sessionId }: { sessionId: string }) {
                     </button>
                   ) : null}
                 </div>
-                <div className="card col gap-s">
+                <div className="card flex flex-col gap-2">
                   <b className="h4">تکلیف این جلسه</b>
                   {s.homework.length ? (
                     s.homework.map((h) => (
-                      <Link key={h.id} className="row gap-s" href="/dashboard/homework">
+                      <Link key={h.id} className="flex items-center gap-2" href="/dashboard/homework">
                         <Icon name="inbox" size="s" />
-                        <span className="grow sm m6">{h.title}</span>
+                        <span className="min-w-0 flex-1 sm m6">{h.title}</span>
                         <Pill tone="warn">مهلت {leftFa(h.dueAtUtc)}</Pill>
                       </Link>
                     ))
                   ) : (
                     <span className="sm mut">تکلیفی برای این جلسه ثبت نشده است.</span>
                   )}
-                  <div className="hr" />
+                  <div className="m-0 h-px border-0 bg-(--line-2)" />
                   <b className="h4">جلسهٔ بعد</b>
-                  <span className="sm row gap-s">
+                  <span className="sm flex items-center gap-2">
                     <Icon name="cal" size="s" />
                     {s.nextSessionStartsAtUtc ? `${dayDateFa(s.nextSessionStartsAtUtc)} · ${timeFa(s.nextSessionStartsAtUtc)}` : "هنوز زمان‌بندی نشده است"}
                   </span>
                 </div>
               </div>
 
-              <div className="card col gap-m" style={{ alignItems: "center", textAlign: "center" }}>
+              <div className="card flex flex-col gap-4" style={{ alignItems: "center", textAlign: "center" }}>
                 <b className="h3">{sent ? "ممنون از نظرتان" : "جلسهٔ امروز چطور بود؟"}</b>
-                <div className="row gap-xs" role="radiogroup" aria-label="امتیاز جلسه">
+                <div className="flex items-center gap-1" role="radiogroup" aria-label="امتیاز جلسه">
                   {[1, 2, 3, 4, 5].map((i) => (
                     <button
                       key={i}
@@ -205,7 +205,7 @@ export default function SummaryClient({ sessionId }: { sessionId: string }) {
                       label="برچسب‌های سریع"
                     />
                     <label className="fld" style={{ width: "100%", maxWidth: 520 }}>
-                      <span className="sr">توضیح بیشتر</span>
+                      <span className="sr-only">توضیح بیشتر</span>
                       <textarea
                         className="inp"
                         rows={2}
@@ -223,7 +223,7 @@ export default function SummaryClient({ sessionId }: { sessionId: string }) {
                         ثبت نظر
                       </button>
                     ) : (
-                      <span className="sm mut row gap-xs">
+                      <span className="sm mut flex items-center gap-1">
                         <Icon name="check" size="s" />
                         نظر شما ثبت شد و فقط برای مدیریت آموزشی نمایش داده می‌شود.
                       </span>
@@ -234,7 +234,7 @@ export default function SummaryClient({ sessionId }: { sessionId: string }) {
                 )}
               </div>
 
-              <div className="row wrap-r gap-s" style={{ justifyContent: "center" }}>
+              <div className="flex items-center flex-wrap gap-2" style={{ justifyContent: "center" }}>
                 <Link className="btn pri" href="/dashboard">
                   بازگشت به داشبورد
                 </Link>

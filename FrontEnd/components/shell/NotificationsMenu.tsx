@@ -111,7 +111,7 @@ export default function NotificationsMenu() {
       </button>
       {open ? (
         <div className="card raise notif-pop" role="region" aria-label={t("notif.title")}>
-          <div className="row between" style={{ padding: "14px 16px", borderBottom: "1px solid var(--line-2)" }}>
+          <div className="flex items-center gap-3 justify-between" style={{ padding: "14px 16px", borderBottom: "1px solid var(--line-2)" }}>
             <b className="h4">{t("notif.title")}</b>
             {unread > 0 ? (
               <button type="button" className="lnk sm" onClick={() => void readAll()}>
@@ -129,7 +129,7 @@ export default function NotificationsMenu() {
                 <Link
                   key={item.id}
                   href={hrefFor(item)}
-                  className="row top"
+                  className="flex items-start gap-3"
                   style={{ padding: "12px 16px", borderBottom: "1px solid var(--line-2)", background: item.isRead ? undefined : "var(--teal-0)" }}
                   onClick={() => {
                     if (!item.isRead) void run(`Notifications/${item.id}/read`, "POST", {}, undefined, { silent: true });
@@ -139,7 +139,7 @@ export default function NotificationsMenu() {
                   <span className={cx("ico", URGENT.has(item.templateKey) && "bad")}>
                     <Icon name={iconFor(item)} size="s" />
                   </span>
-                  <span className="col gap-xs grow" style={{ gap: 2 }}>
+                  <span className="flex flex-col gap-1 min-w-0 flex-1" style={{ gap: 2 }}>
                     <b className="sm">{item.title}</b>
                     <span className="xs mut">{item.body}</span>
                     <span className="xs faint">{ago(item.sentAt)}</span>
@@ -151,7 +151,7 @@ export default function NotificationsMenu() {
           <PushToggle />
           <Link
             href="/dashboard/notification-settings"
-            className="row lnk sm"
+            className="flex items-center gap-3 lnk sm"
             style={{ padding: "12px 16px", borderTop: "1px solid var(--line-2)", gap: 8 }}
             onClick={() => setOpen(false)}
           >

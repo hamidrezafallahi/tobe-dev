@@ -106,8 +106,8 @@ export default function ProgramsPage() {
         list.map((p) => {
           const rows = (courses.data ?? []).filter((c) => c.programId === p.id).sort((a, b) => a.levelCode.localeCompare(b.levelCode));
           return (
-            <section key={p.id} className="col gap-s">
-              <div className="row gap-s wrap-r">
+            <section key={p.id} className="flex flex-col gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <b className="h3">{p.name}</b>
                 <span className="xs mut ltr">{p.code}</span>
                 {p.isActive ? null : <Pill tone="out">{t("programs.inactive")}</Pill>}
@@ -128,16 +128,16 @@ export default function ProgramsPage() {
                   {
                     header: t("programs.colCourse"),
                     cell: (c) => (
-                      <span className="col" style={{ gap: 0 }}>
+                      <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                         <b className="sm">{c.name}</b>
                         {c.isActive ? null : <span className="xs mut">{t("programs.inactive")}</span>}
                       </span>
                     ),
                   },
                   { header: t("programs.colLevel"), cell: (c) => <Lvl level={c.levelCode} /> },
-                  { header: t("programs.colCapacity"), end: true, cell: (c) => <span className="num">{num(c.defaultCapacity)}</span> },
-                  { header: t("programs.colSessions"), end: true, cell: (c) => <span className="num">{c.defaultSessionCount ? num(c.defaultSessionCount) : "—"}</span> },
-                  { header: t("programs.colLength"), end: true, cell: (c) => <span className="num">{t("programs.minutes", { count: c.defaultDurationMinutes })}</span> },
+                  { header: t("programs.colCapacity"), end: true, cell: (c) => <span className="tabular-nums">{num(c.defaultCapacity)}</span> },
+                  { header: t("programs.colSessions"), end: true, cell: (c) => <span className="tabular-nums">{c.defaultSessionCount ? num(c.defaultSessionCount) : "—"}</span> },
+                  { header: t("programs.colLength"), end: true, cell: (c) => <span className="tabular-nums">{t("programs.minutes", { count: c.defaultDurationMinutes })}</span> },
                   {
                     header: t("programs.colPage"),
                     cell: (c) => {
@@ -149,7 +149,7 @@ export default function ProgramsPage() {
                     header: "",
                     end: true,
                     cell: (c) => (
-                      <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                      <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                         <Link className="btn ghost xs" href={`/dashboard/course-pages?course=${c.id}`}>
                           {t("programs.page")}
                         </Link>
@@ -181,14 +181,14 @@ export default function ProgramsPage() {
                 {t("common.delete")}
               </button>
             ) : null}
-            <button type="submit" form="program-form" className="btn pri grow" disabled={busy}>
+            <button type="submit" form="program-form" className="btn pri min-w-0 flex-1" disabled={busy}>
               {t("common.save")}
             </button>
           </>
         }
       >
         {pf ? (
-          <form id="program-form" className="col gap-m" onSubmit={(e) => void saveProgram(e)}>
+          <form id="program-form" className="flex flex-col gap-4" onSubmit={(e) => void saveProgram(e)}>
             <div className="fgrid">
               <Field label={t("programs.name")}>
                 <input className="inp" value={pf.name} onChange={(e) => setPf({ ...pf, name: e.target.value })} maxLength={150} required />
@@ -201,7 +201,7 @@ export default function ProgramsPage() {
               <textarea className="inp" rows={3} value={pf.description} onChange={(e) => setPf({ ...pf, description: e.target.value })} maxLength={1000} />
             </Field>
             {pf.id ? (
-              <div className="row between sm m6">
+              <div className="flex items-center gap-3 justify-between sm m6">
                 <span>{t("programs.active")}</span>
                 <Switch on={pf.isActive} onChange={(v) => setPf({ ...pf, isActive: v })} label={t("programs.programActive")} />
               </div>
@@ -221,14 +221,14 @@ export default function ProgramsPage() {
                 {t("common.delete")}
               </button>
             ) : null}
-            <button type="submit" form="course-form" className="btn pri grow" disabled={busy}>
+            <button type="submit" form="course-form" className="btn pri min-w-0 flex-1" disabled={busy}>
               {t("common.save")}
             </button>
           </>
         }
       >
         {cf ? (
-          <form id="course-form" className="col gap-m" onSubmit={(e) => void saveCourse(e)}>
+          <form id="course-form" className="flex flex-col gap-4" onSubmit={(e) => void saveCourse(e)}>
             {!cf.id ? (
               <Field label={t("programs.program")}>
                 <select className="inp" value={cf.programId} onChange={(e) => setCf({ ...cf, programId: e.target.value })} required>
@@ -254,20 +254,20 @@ export default function ProgramsPage() {
                 </select>
               </Field>
               <Field label={t("programs.colCapacity")} hint={t("programs.capacityHint")}>
-                <input className="inp num" type="number" min={1} max={10} value={cf.capacity} onChange={(e) => setCf({ ...cf, capacity: e.target.value })} required />
+                <input className="inp tabular-nums" type="number" min={1} max={10} value={cf.capacity} onChange={(e) => setCf({ ...cf, capacity: e.target.value })} required />
               </Field>
               <Field label={t("programs.sessions")} optional>
-                <input className="inp num" type="number" min={1} max={200} value={cf.sessions} onChange={(e) => setCf({ ...cf, sessions: e.target.value })} />
+                <input className="inp tabular-nums" type="number" min={1} max={200} value={cf.sessions} onChange={(e) => setCf({ ...cf, sessions: e.target.value })} />
               </Field>
               <Field label={t("programs.length")} hint={t("programs.lengthHint")}>
-                <input className="inp num" type="number" min={15} max={240} step={5} value={cf.minutes} onChange={(e) => setCf({ ...cf, minutes: e.target.value })} required />
+                <input className="inp tabular-nums" type="number" min={15} max={240} step={5} value={cf.minutes} onChange={(e) => setCf({ ...cf, minutes: e.target.value })} required />
               </Field>
             </div>
             <Field label={t("programs.syllabus")} optional>
               <textarea className="inp" rows={4} value={cf.syllabus} onChange={(e) => setCf({ ...cf, syllabus: e.target.value })} maxLength={4000} />
             </Field>
             {cf.id ? (
-              <div className="row between sm m6">
+              <div className="flex items-center gap-3 justify-between sm m6">
                 <span>{t("programs.activeCourse")}</span>
                 <Switch on={cf.isActive} onChange={(v) => setCf({ ...cf, isActive: v })} label={t("programs.courseActive")} />
               </div>

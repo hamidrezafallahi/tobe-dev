@@ -204,7 +204,7 @@ export default function BackupPage() {
             </div>
           ) : null}
 
-          <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 2 }}>
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 desktop:grid-cols-4">
             <Kpi label={t("backup.count")} value={num(list.data?.totalCount ?? 0)} delta={t("backup.onServer")} icon="db" />
             <Kpi
               label={t("backup.lastAuto")}
@@ -217,8 +217,8 @@ export default function BackupPage() {
             <Kpi label={t("backup.size")} value={fileSize(list.data?.totalBytes) || num(0)} delta={settings.data ? t("backup.keepLast", { count: settings.data.keepCount }) : undefined} icon="layers" tone="navy" />
           </div>
 
-          <section className="col gap-s">
-            <div className="row between">
+          <section className="flex flex-col gap-2">
+            <div className="flex items-center gap-3 justify-between">
               <h2 className="h2">{t("backup.files")}</h2>
               <button type="button" className="btn ghost sm" disabled={list.isFetching} onClick={() => void list.refetch()}>
                 <Icon name="rotate" size="s" />
@@ -237,19 +237,19 @@ export default function BackupPage() {
                 {
                   header: t("backup.colFile"),
                   cell: (b) => (
-                    <span className="mono xs ltr" style={{ textAlign: "start", overflowWrap: "anywhere" }}>
+                    <span className="font-(family-name:--fm) xs ltr" style={{ textAlign: "start", overflowWrap: "anywhere" }}>
                       {b.fileName}
                     </span>
                   ),
                 },
                 { header: t("backup.colKind"), cell: (b) => <Pill tone={KIND[b.kind]?.[1] ?? ""}>{KIND[b.kind] ? t(KIND[b.kind][0]) : b.kind}</Pill> },
                 { header: t("backup.colCreated"), cell: (b) => <span className="sm">{`${fmtDayDate(b.createdAtUtc)} · ${fmtTime(b.createdAtUtc)}`}</span> },
-                { header: t("backup.colSize"), end: true, cell: (b) => <span className="num sm">{fileSize(b.sizeBytes)}</span> },
+                { header: t("backup.colSize"), end: true, cell: (b) => <span className="tabular-nums sm">{fileSize(b.sizeBytes)}</span> },
                 {
                   header: "",
                   end: true,
                   cell: (b) => (
-                    <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                    <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                       <button type="button" className="btn sec xs" disabled={busyFile === b.fileName || restoring} onClick={() => void download(b)}>
                         <Icon name="download" size="s" />
                         {t("backup.download")}
@@ -264,10 +264,10 @@ export default function BackupPage() {
             />
           </section>
 
-          <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 1, ["--cm" as string]: 1, alignItems: "start" }}>
-            <section className="card col gap-m">
-              <div className="row between top gap-m">
-                <div className="col" style={{ gap: 0 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 desktop:grid-cols-2" style={{ alignItems: "start" }}>
+            <section className="card flex flex-col gap-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col gap-3" style={{ gap: 0 }}>
                   <b className="h3">{t("backup.autoH")}</b>
                   <span className="xs mut">{t("backup.autoS")}</span>
                 </div>
@@ -306,8 +306,8 @@ export default function BackupPage() {
               )}
             </section>
 
-            <section className="card col gap-m" style={{ borderColor: "#F1C4C0" }}>
-              <div className="col" style={{ gap: 0 }}>
+            <section className="card flex flex-col gap-4" style={{ borderColor: "#F1C4C0" }}>
+              <div className="flex flex-col gap-3" style={{ gap: 0 }}>
                 <b className="h3">{t("backup.restoreH")}</b>
                 <span className="xs mut">{t("backup.restoreS")}</span>
               </div>
@@ -330,18 +330,18 @@ export default function BackupPage() {
                     <span className="xs mut">{t("backup.onlyFull")}</span>
                   </>
                 )}
-                <input type="file" accept=".zip,application/zip" className="sr" disabled={restoring} onChange={(e) => setRestoreFile(e.target.files?.[0] ?? null)} />
+                <input type="file" accept=".zip,application/zip" className="sr-only" disabled={restoring} onChange={(e) => setRestoreFile(e.target.files?.[0] ?? null)} />
               </label>
               <Field label={t("backup.typeConfirm", { word: CONFIRM_WORD })}>
                 <input className="inp ltr" autoComplete="off" value={confirm} disabled={restoring} placeholder={CONFIRM_WORD} onChange={(e) => setConfirm(e.target.value)} />
               </Field>
               {stage === "uploading" ? (
-                <div className="col gap-xs">
+                <div className="flex flex-col gap-1">
                   <Bar value={percent} tone="bad" />
                   <span className="xs mut">{t("backup.uploading", { percent: pct(percent) })}</span>
                 </div>
               ) : stage === "processing" ? (
-                <span className="sm mut row gap-s">
+                <span className="sm mut flex items-center gap-2">
                   <Icon name="clock" size="s" />
                   {t("backup.processing")}
                 </span>
@@ -361,10 +361,10 @@ export default function BackupPage() {
         title={t("backup.deleteTitle")}
         footer={
           <>
-            <button type="button" className="btn sec grow" onClick={() => setToDelete(null)}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setToDelete(null)}>
               {t("common.cancel")}
             </button>
-            <button type="button" className="btn bad grow" disabled={busyFile !== null} onClick={() => void remove()}>
+            <button type="button" className="btn bad min-w-0 flex-1" disabled={busyFile !== null} onClick={() => void remove()}>
               {t("common.delete")}
             </button>
           </>

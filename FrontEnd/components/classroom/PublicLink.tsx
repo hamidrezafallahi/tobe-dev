@@ -52,17 +52,17 @@ export function PublicLinkModal({ open, sessionId, onClose }: { open: boolean; s
             <button type="button" className="btn bad-o" disabled={busy} onClick={() => void disable()}>
               غیرفعال کردن لینک
             </button>
-            <button type="button" className="btn pri grow" onClick={() => void copy()}>
+            <button type="button" className="btn pri min-w-0 flex-1" onClick={() => void copy()}>
               <Icon name="copy" size="s" />
               کپی لینک
             </button>
           </>
         ) : (
           <>
-            <button type="button" className="btn sec grow" onClick={onClose}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={onClose}>
               انصراف
             </button>
-            <button type="button" className="btn pri grow" disabled={busy} onClick={() => void enable()}>
+            <button type="button" className="btn pri min-w-0 flex-1" disabled={busy} onClick={() => void enable()}>
               <Icon name="link" size="s" />
               ساخت لینک
             </button>
@@ -70,7 +70,7 @@ export function PublicLinkModal({ open, sessionId, onClose }: { open: boolean; s
         )
       }
     >
-      <div className="col gap-m">
+      <div className="flex flex-col gap-4">
         <p className="sm">
           هر کس این لینک را داشته باشد می‌تواند به همین جلسه بیاید؛ با حساب کاربری‌اش، یا بدون حساب و فقط با نوشتن نامش به‌عنوان مهمان. مهمان‌ها با برچسب «(مهمان)» کنار نامشان دیده می‌شوند و جز همین کلاس به بخش دیگری دسترسی ندارند. قفل ورود، اتاق انتظار و ظرفیت کلاس برای آن‌ها هم اعمال می‌شود.
         </p>

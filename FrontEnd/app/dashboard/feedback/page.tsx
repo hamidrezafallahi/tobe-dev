@@ -75,9 +75,9 @@ export default function FeedbackAdminPage() {
               <Empty icon="bulb" title={t("feedbackAdmin.emptyT")} text={t("feedbackAdmin.emptyS")} />
             </div>
           ) : (
-            <div className="col gap-s" aria-busy={turning} style={turning ? { opacity: 0.55 } : undefined}>
+            <div className="flex flex-col gap-2" aria-busy={turning} style={turning ? { opacity: 0.55 } : undefined}>
               {rows.map((r) => (
-                <article key={r.id} className="card s col gap-s">
+                <article key={r.id} className="card s flex flex-col gap-2">
                   <p className="sm" dir="auto" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
                     {r.message}
                   </p>
@@ -88,10 +88,10 @@ export default function FeedbackAdminPage() {
           )}
 
           {total > 0 && !list.error ? (
-            <div className="row between wrap-r gap-s">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="xs mut">{t("feedbackAdmin.count", { count: total })}</span>
               {pages > 1 ? (
-                <nav className="row wrap-r gap-s" aria-label={t("feedbackAdmin.pages")}>
+                <nav className="flex items-center flex-wrap gap-2" aria-label={t("feedbackAdmin.pages")}>
                   <button type="button" className="btn sec xs" disabled={current <= 1} onClick={() => goTo(1)}>
                     {t("feedbackAdmin.newest")}
                   </button>

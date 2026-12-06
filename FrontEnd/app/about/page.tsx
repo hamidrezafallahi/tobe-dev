@@ -53,17 +53,17 @@ export default async function AboutPage() {
           about: { "@type": "EducationalOrganization", name: siteName, url: siteBaseUrl },
         }}
       />
-      <section className="phead">
-        <div className="wrap col gap-s">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-2">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("aboutPage.title")]]} />
           <h1 className="h1">{t("aboutPage.title")}</h1>
           <p className="lead">{t("aboutPage.lead")}</p>
         </div>
       </section>
 
-      <section className="sect s">
-        <div className="wrap split t-stack" style={{ ["--aside" as string]: "520px" }}>
-          <div className="col gap-m">
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "520px" }}>
+          <div className="flex flex-col gap-4">
             <span className="eyebrow">{t("aboutPage.missionEyebrow")}</span>
             <h2 className="h1">{t("aboutPage.missionH")}</h2>
             <div className="prose">
@@ -75,12 +75,12 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      <section className="sect s" style={{ background: "var(--card)", borderBlock: "1px solid var(--line)" }}>
-        <div className="wrap col gap-l">
+      <section className="py-8 sm:py-12" style={{ background: "var(--card)", borderBlock: "1px solid var(--line)" }}>
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
           <h2 className="h1">{t("aboutPage.whyH")}</h2>
-          <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-4">
             {WHY.map(([icon, title, sub]) => (
-              <div key={title} className="card col gap-s">
+              <div key={title} className="card flex flex-col gap-2">
                 <span className="ico">
                   <Icon name={icon} />
                 </span>
@@ -92,12 +92,12 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      <section className="sect s">
-        <div className="wrap col gap-l">
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
           <h2 className="h1">{t("aboutPage.sessionH")}</h2>
-          <ol className="g" style={{ ["--c" as string]: 5, ["--ct" as string]: 3, ["--cm" as string]: 1, gap: 12 }}>
+          <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3 desktop:grid-cols-5">
             {RHYTHM.map(([title, minutes, sub], i) => (
-              <li key={title} className="card s col gap-xs">
+              <li key={title} className="card s flex flex-col gap-1">
                 <span className="lat" style={{ fontSize: 26, fontWeight: 600, color: "var(--teal-7)" }}>
                   {num(i + 1)}
                 </span>
@@ -110,20 +110,20 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      <section className="sect s" id="reviews" style={{ background: "var(--card)", borderBlock: "1px solid var(--line)" }}>
-        <div className="wrap col gap-l">
-          <div className="row between wrap-r gap-m">
+      <section className="py-8 sm:py-12" id="reviews" style={{ background: "var(--card)", borderBlock: "1px solid var(--line)" }}>
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
+          <div className="flex items-center justify-between flex-wrap gap-4">
             <h2 className="h1">{t("aboutPage.reviewsH")}</h2>
             {reviews && reviews.rating.count > 0 ? (
-              <div className="row gap-s">
+              <div className="flex items-center gap-2">
                 <Stars value={reviews.rating.average} />
-                <b className="num">{num(reviews.rating.average)}</b>
+                <b className="tabular-nums">{num(reviews.rating.average)}</b>
                 <span className="sm mut">({num(reviews.rating.count)})</span>
               </div>
             ) : null}
           </div>
           {reviews && reviews.reviews.length > 0 ? (
-            <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+            <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
               {reviews.reviews.map((r) => (
                 <ReviewCard key={r.id} r={r} />
               ))}
@@ -137,11 +137,11 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      <section className="sect s">
-        <div className="wrap split t-stack" style={{ ["--aside" as string]: "480px" }}>
-          <div className="col gap-m">
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "480px" }}>
+          <div className="flex flex-col gap-4">
             <h2 className="h1">{t("aboutPage.contactH")}</h2>
-            <div className="col gap-m">
+            <div className="flex flex-col gap-4">
               {(
                 [
                   ["pin", t("contactRows.address"), contact.address],
@@ -149,11 +149,11 @@ export default async function AboutPage() {
                   ["mail", t("contactRows.email"), contact.email],
                 ] as const
               ).map(([icon, label, v]) => (
-                <div key={label} className="row gap-m">
+                <div key={label} className="flex items-center gap-4">
                   <span className="ico">
                     <Icon name={icon} />
                   </span>
-                  <div className="col" style={{ gap: 0 }}>
+                  <div className="flex flex-col gap-3" style={{ gap: 0 }}>
                     <span className="xs mut">{label}</span>
                     <b className={icon === "pin" ? undefined : "ltr"} style={{ textAlign: "start" }}>
                       {v}
@@ -162,7 +162,7 @@ export default async function AboutPage() {
                 </div>
               ))}
             </div>
-            <div className="row wrap-r gap-s">
+            <div className="flex items-center flex-wrap gap-2">
               <Link className="btn pri" href="/placement-request">
                 {t("aboutPage.placement")}
               </Link>

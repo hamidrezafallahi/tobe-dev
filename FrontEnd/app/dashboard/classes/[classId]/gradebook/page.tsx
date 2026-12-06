@@ -71,7 +71,7 @@ export default function ClassGradebookPage() {
       return (
         <button type="button" className="btn ghost xs" disabled={downloading === `c${e.certificateId}`} onClick={() => void download(`Certificates/${e.certificateId}/certificate.pdf`, `certificate-${e.serialNumber ?? e.certificateId}.pdf`, `c${e.certificateId}`)}>
           <Icon name="award" size="s" />
-          <span className="num ltr">{e.serialNumber ?? "PDF"}</span>
+          <span className="tabular-nums ltr">{e.serialNumber ?? "PDF"}</span>
         </button>
       );
     if (e?.eligible)
@@ -106,8 +106,8 @@ export default function ClassGradebookPage() {
         <ErrorNote text={book.error} onRetry={() => void book.refetch()} />
       ) : (
         <>
-          <div className="row between wrap-r gap-m">
-            <div className="row wrap-r gap-s">
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div className="flex items-center flex-wrap gap-2">
               {(
                 [
                   ["gradebook.attendance", w?.attendancePercent],
@@ -139,17 +139,17 @@ export default function ClassGradebookPage() {
               {
                 header: t("gradebook.colStudent"),
                 cell: (r) => (
-                  <span className="row gap-s">
+                  <span className="flex items-center gap-2">
                     <Av name={r.studentName} size="s" />
                     <b className="sm">{r.studentName}</b>
                     {r.enrollmentStatus === "Completed" ? <Pill tone="navy">{t("gradebook.completed")}</Pill> : null}
                   </span>
                 ),
               },
-              { header: t("gradebook.attendance"), end: true, cell: (r) => <span className="num" title={t("gradebook.sessionsOf", { done: r.presentOrExcusedCount, total: r.occurrenceCount })}>{p(r.attendancePercent)}</span> },
-              { header: t("gradebook.homework"), end: true, cell: (r) => <span className="num" title={t("gradebook.assignmentsOf", { done: r.gradedAssignmentCount, total: r.assignmentCount })}>{p(r.homeworkPercent)}</span> },
-              { header: t("gradebook.quizzes"), end: true, cell: (r) => <span className="num" title={t("gradebook.quizzesOf", { done: r.completedQuizCount, total: r.quizCount })}>{p(r.quizPercent)}</span> },
-              { header: t("gradebook.final"), end: true, cell: (r) => <b className="num" style={{ color: r.finalPercent < reqFinal ? "var(--bad)" : "var(--ink)" }}>{p(r.finalPercent)}</b> },
+              { header: t("gradebook.attendance"), end: true, cell: (r) => <span className="tabular-nums" title={t("gradebook.sessionsOf", { done: r.presentOrExcusedCount, total: r.occurrenceCount })}>{p(r.attendancePercent)}</span> },
+              { header: t("gradebook.homework"), end: true, cell: (r) => <span className="tabular-nums" title={t("gradebook.assignmentsOf", { done: r.gradedAssignmentCount, total: r.assignmentCount })}>{p(r.homeworkPercent)}</span> },
+              { header: t("gradebook.quizzes"), end: true, cell: (r) => <span className="tabular-nums" title={t("gradebook.quizzesOf", { done: r.completedQuizCount, total: r.quizCount })}>{p(r.quizPercent)}</span> },
+              { header: t("gradebook.final"), end: true, cell: (r) => <b className="tabular-nums" style={{ color: r.finalPercent < reqFinal ? "var(--bad)" : "var(--ink)" }}>{p(r.finalPercent)}</b> },
               { header: t("gradebook.certificate"), cell: certCell },
             ]}
           />
@@ -175,8 +175,8 @@ export default function ClassGradebookPage() {
         }
       >
         {weights ? (
-          <form id="weights-form" className="col gap-m" onSubmit={(e) => void saveWeights(e)}>
-            <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 3, gap: 12 }}>
+          <form id="weights-form" className="flex flex-col gap-4" onSubmit={(e) => void saveWeights(e)}>
+            <div className="grid grid-cols-3 gap-3">
               {(
                 [
                   ["a", "gradebook.attendance"],
@@ -185,7 +185,7 @@ export default function ClassGradebookPage() {
                 ] as Array<["a" | "h" | "q", MessageKey]>
               ).map(([k, label]) => (
                 <Field key={k} label={t("gradebook.percentField", { label: t(label) })}>
-                  <input className="inp num" type="number" min={0} max={100} step={5} value={weights[k]} onChange={(e) => setWeights({ ...weights, [k]: e.target.value })} />
+                  <input className="inp tabular-nums" type="number" min={0} max={100} step={5} value={weights[k]} onChange={(e) => setWeights({ ...weights, [k]: e.target.value })} />
                 </Field>
               ))}
             </div>

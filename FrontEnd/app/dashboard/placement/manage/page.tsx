@@ -113,22 +113,22 @@ export default function PlacementManagePage() {
     });
 
   const editor = draft ? (
-    <form className="card col gap-m" onSubmit={(e) => void saveQuestion(e)} style={{ borderColor: "var(--teal)" }}>
+    <form className="card flex flex-col gap-4" onSubmit={(e) => void saveQuestion(e)} style={{ borderColor: "var(--teal)" }}>
       <b className="h3">{draft.id ? t("placementAdmin.editQuestion") : t("placementAdmin.addQuestion")}</b>
       <Field label={t("placementAdmin.prompt")}>
         <textarea className="inp" dir="auto" rows={2} maxLength={1000} required value={draft.prompt} onChange={(e) => setDraft({ ...draft, prompt: e.target.value })} />
       </Field>
-      <div className="col gap-s" role="radiogroup" aria-label={t("placementAdmin.correct")}>
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("placementAdmin.correct")}>
         <b className="sm">{t("placementAdmin.choices")}</b>
         <span className="xs mut">{t("placementAdmin.choicesHint")}</span>
         {draft.choices.map((c, i) => (
-          <div key={i} className="row gap-s">
-            <label className="row gap-xs sm" style={{ whiteSpace: "nowrap" }}>
+          <div key={i} className="flex items-center gap-2">
+            <label className="flex items-center gap-1 sm" style={{ whiteSpace: "nowrap" }}>
               <input type="radio" name="correct" checked={c.isCorrect} onChange={() => setChoice(i, { isCorrect: true })} />
               {t("placementAdmin.correct")}
             </label>
             <input
-              className="inp grow"
+              className="inp min-w-0 flex-1"
               dir="auto"
               maxLength={500}
               aria-label={t("placementAdmin.choice", { n: num(i + 1) })}
@@ -162,7 +162,7 @@ export default function PlacementManagePage() {
           {t("placementAdmin.addChoice")}
         </button>
       </div>
-      <div className="row gap-s" style={{ justifyContent: "flex-end" }}>
+      <div className="flex items-center gap-2" style={{ justifyContent: "flex-end" }}>
         <button type="button" className="btn ghost" onClick={() => setDraft(null)}>
           {t("placementAdmin.cancel")}
         </button>
@@ -181,10 +181,10 @@ export default function PlacementManagePage() {
       ) : tests.error ? (
         <ErrorNote text={t("placementAdmin.loadError")} onRetry={() => void tests.refetch()} />
       ) : (
-        <div className="split rev t-stack" style={{ ["--aside" as string]: "300px" }}>
-          <aside className={cx("card s col gap-s", testId !== null && "dt-only")}>
-            <form className="row gap-xs" onSubmit={(e) => void createTest(e)}>
-              <input className="inp grow" maxLength={200} placeholder={t("placementAdmin.newTestName")} aria-label={t("placementAdmin.newTestName")} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+        <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[var(--aside,360px)_minmax(0,1fr)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "300px" }}>
+          <aside className={cx("card s flex flex-col gap-2", testId !== null && "dt-only")}>
+            <form className="flex items-center gap-1" onSubmit={(e) => void createTest(e)}>
+              <input className="inp min-w-0 flex-1" maxLength={200} placeholder={t("placementAdmin.newTestName")} aria-label={t("placementAdmin.newTestName")} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
               <button type="submit" className="btn pri sm" disabled={busy || !newTitle.trim()}>
                 <Icon name="plus" size="s" />
                 {t("placementAdmin.create")}
@@ -194,7 +194,7 @@ export default function PlacementManagePage() {
               <button
                 key={x.id}
                 type="button"
-                className="col"
+                className="flex flex-col gap-3"
                 onClick={() => {
                   setTestId(x.id);
                   setDraft(null);
@@ -202,7 +202,7 @@ export default function PlacementManagePage() {
                 style={{ padding: 10, borderRadius: 10, textAlign: "start", gap: 2, background: testId === x.id ? "var(--teal-1)" : undefined }}
                 aria-current={testId === x.id ? "true" : undefined}
               >
-                <span className="row between gap-s">
+                <span className="flex items-center justify-between gap-2">
                   <b className="sm">{x.title}</b>
                   {x.isPublished ? <Pill tone="ok">{t("placementAdmin.published")}</Pill> : <Pill>{t("placementAdmin.draft")}</Pill>}
                 </span>
@@ -219,21 +219,21 @@ export default function PlacementManagePage() {
           ) : !data || !head || data.id !== testId ? (
             <LoadingCards n={1} h={320} />
           ) : (
-            <div className="col gap-m" style={{ minWidth: 0 }}>
+            <div className="flex flex-col gap-4" style={{ minWidth: 0 }}>
               <button type="button" className="btn ghost sm m-only" style={{ alignSelf: "flex-start" }} onClick={() => setTestId(null)}>
                 <Icon name="arrowR" size="s" />
                 {t("placementAdmin.back")}
               </button>
-              <form className="card col gap-m" onSubmit={(e) => void saveTest(e)}>
+              <form className="card flex flex-col gap-4" onSubmit={(e) => void saveTest(e)}>
                 <Field label={t("placementAdmin.newTestName")}>
                   <input className="inp" maxLength={200} required value={head.title} onChange={(e) => setHead({ ...head, title: e.target.value })} />
                 </Field>
-                <div className="row between wrap-r gap-m">
-                  <div className="row gap-s">
+                <div className="flex items-center justify-between flex-wrap gap-4">
+                  <div className="flex items-center gap-2">
                     <Switch on={head.isPublished} onChange={(v) => setHead({ ...head, isPublished: v })} label={t("placementAdmin.publish")} />
                     <span className="sm">{t("placementAdmin.publish")}</span>
                   </div>
-                  <div className="row gap-s">
+                  <div className="flex items-center gap-2">
                     <button type="button" className="btn ghost danger" disabled={busy} onClick={() => void deleteTest()}>
                       <Icon name="trash" size="s" />
                       {t("placementAdmin.deleteTest")}
@@ -247,7 +247,7 @@ export default function PlacementManagePage() {
                 {data.attemptCount > 0 ? <span className="xs mut">{t("placementAdmin.editedNote", { count: data.attemptCount })}</span> : null}
               </form>
 
-              <div className="row between">
+              <div className="flex items-center gap-3 justify-between">
                 <b className="h3">{t("placementAdmin.questions", { count: data.questions.length })}</b>
                 <button type="button" className="btn sec sm" disabled={Boolean(draft && !draft.id)} onClick={() => setDraft(emptyDraft())}>
                   <Icon name="plus" size="s" />
@@ -256,17 +256,17 @@ export default function PlacementManagePage() {
               </div>
               {draft && !draft.id ? editor : null}
               {data.questions.length === 0 ? <p className="sm mut">{t("placementAdmin.noQuestions")}</p> : null}
-              <ol className="col gap-s" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+              <ol className="flex flex-col gap-2" style={{ listStyle: "none", padding: 0, margin: 0 }}>
                 {data.questions.map((q, i) =>
                   draft?.id === q.id ? (
                     <li key={q.id}>{editor}</li>
                   ) : (
-                    <li key={q.id} className="card s col gap-s">
-                      <div className="row between gap-s" style={{ alignItems: "flex-start" }}>
+                    <li key={q.id} className="card s flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2" style={{ alignItems: "flex-start" }}>
                         <b dir="auto" style={{ minWidth: 0 }}>
                           {num(i + 1)}. {q.prompt}
                         </b>
-                        <div className="row gap-xs" style={{ flexShrink: 0 }}>
+                        <div className="flex items-center gap-1" style={{ flexShrink: 0 }}>
                           <button type="button" className="btn ghost sm ic" aria-label={t("placementAdmin.up")} disabled={busy || i === 0} onClick={() => void move(i, -1)}>
                             <Icon name="chevU" size="s" />
                           </button>
@@ -285,7 +285,7 @@ export default function PlacementManagePage() {
                           </button>
                         </div>
                       </div>
-                      <ul className="row wrap-r gap-xs" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                      <ul className="flex items-center flex-wrap gap-1" style={{ listStyle: "none", padding: 0, margin: 0 }}>
                         {q.choices.map((c) => (
                           <li key={c.id} className={cx("chip", c.isCorrect && "on")} dir="auto" style={{ height: "auto", minHeight: 32, whiteSpace: "normal" }}>
                             {c.isCorrect ? <Icon name="check" size="s" /> : null}

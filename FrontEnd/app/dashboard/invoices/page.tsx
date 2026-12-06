@@ -63,7 +63,7 @@ export default function StudentInvoicesPage() {
         <Empty icon="receipt" title={t("myInvoices.emptyT")} text={t("myInvoices.emptyS")} />
       ) : (
         <>
-          <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-3">
             <Kpi label={t("myInvoices.remaining")} value={<Money amount={remaining} currency={currency} />} delta={nextDue ? t("myInvoices.nextDue", { date: fmtDayDate(nextDue.dueDate) }) : t("myInvoices.noDebt")} icon="alert" tone={remaining ? "warn" : "ok"} />
             <Kpi label={t("myInvoices.paid")} value={<Money amount={paid} currency={currency} />} delta={t("myInvoices.payments", { count: payments })} icon="checkC" tone="ok" />
             <Kpi label={t("myInvoices.open")} value={num(open.length)} delta={open.map((i) => i.classTitle).filter(Boolean).slice(0, 2).join(t("fmt.listSep")) || undefined} icon="receipt" tone="navy" />
@@ -73,7 +73,7 @@ export default function StudentInvoicesPage() {
             rows={rows}
             rowKey={(i) => i.id}
             columns={[
-              { header: t("myInvoices.colInvoice"), cell: (i) => <b className="num ltr">INV-{num(i.id)}</b> },
+              { header: t("myInvoices.colInvoice"), cell: (i) => <b className="tabular-nums ltr">INV-{num(i.id)}</b> },
               { header: t("myInvoices.colClass"), cell: (i) => i.classTitle ?? "—" },
               { header: t("myInvoices.colDue"), cell: (i) => fmtDayDate(i.dueDate) },
               { header: t("myInvoices.colAmount"), end: true, cell: (i) => <Money amount={i.netAmount} currency={i.currency} /> },
@@ -82,9 +82,9 @@ export default function StudentInvoicesPage() {
                 cell: (i) => {
                   const p = i.netAmount ? Math.round(((i.paidAmount ?? 0) / i.netAmount) * 100) : 100;
                   return (
-                    <div className="row gap-s" style={{ minWidth: 120 }}>
+                    <div className="flex items-center gap-2" style={{ minWidth: 120 }}>
                       <Bar value={p} tone={p < 100 && String(i.status) === "Overdue" ? "bad" : ""} small />
-                      <span className="xs mut num">{pct(p)}</span>
+                      <span className="xs mut tabular-nums">{pct(p)}</span>
                     </div>
                   );
                 },
@@ -94,7 +94,7 @@ export default function StudentInvoicesPage() {
                 header: "",
                 end: true,
                 cell: (i) => (
-                  <span className="row gap-xs wrap-r" style={{ justifyContent: "flex-end" }}>
+                  <span className="flex items-center gap-1 flex-wrap" style={{ justifyContent: "flex-end" }}>
                     {OPEN.has(String(i.status)) && policy?.onlineGatewayEnabled ? (
                       <button type="button" className="btn pri xs" disabled={busy} onClick={() => void pay(i)}>
                         {t("myInvoices.payOnline")}

@@ -35,10 +35,10 @@ export default async function GrammarListPage() {
           hasPart: lessons.map((l) => ({ "@type": "LearningResource", name: l.title, url: `${siteBaseUrl}/grammar/${l.slug}`, educationalLevel: l.level })),
         }}
       />
-      <section className="phead">
-        <div className="wrap col gap-m">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-4">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("grammarPage.crumb")]]} />
-          <div className="col gap-s">
+          <div className="flex flex-col gap-2">
             <h1 className="h1">{t("grammarPage.h1")}</h1>
             <p className="lead">{t("grammarPage.lead")}</p>
           </div>

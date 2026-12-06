@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from "react-dom";
 
 import { Icon, avatarColor, cx } from "@components/ui/kit";
+import { overlayClass, scrimClass, sheetClass } from "@components/ui/overlay";
 import type { RemotePeer } from "@hooks/useWebRtcMesh";
 import { supportsMediaSinkId, type AudioOutputMode } from "@lib/audioOutputRoute";
 import { applyMediaSink, playMediaElement, prepareRemoteAudioElement, streamHasEnabledVideo } from "@lib/classroomAudio";
@@ -86,9 +87,9 @@ function TileMenu({ anchor, name, onClose, children }: { anchor: RefObject<HTMLB
 
   if (phone) {
     return createPortal(
-      <div className="ov" role="dialog" aria-modal="true" aria-label={`گزینه‌های ${name}`}>
-        <div className="scrim" onClick={onClose} />
-        <div className="sheet tsheet" ref={ref}>
+      <div className={overlayClass} role="dialog" aria-modal="true" aria-label={`گزینه‌های ${name}`}>
+        <div className={scrimClass} onClick={onClose} />
+        <div className={cx(sheetClass, "tsheet")} ref={ref}>
           <b className="sm" style={{ display: "block", marginBottom: 8 }}>{name}</b>
           {children}
         </div>

@@ -58,13 +58,13 @@ export default function SearchMenu({ inputRef }: { inputRef: RefObject<HTMLInput
   }
 
   return (
-    <div className="search" ref={boxRef}>
+    <div className="relative hidden max-w-[440px] flex-1 sm:block" ref={boxRef}>
       <label className="inpw">
-        <span className="sr">{t("search.label")}</span>
+        <span className="sr-only">{t("search.label")}</span>
         <Icon name="search" size="s" />
         <input
           ref={inputRef}
-          className="inp"
+          className="inp h-[42px]! border-transparent! bg-(--paper)!"
           type="search"
           placeholder={t("search.placeholder")}
           value={q}
@@ -94,7 +94,7 @@ export default function SearchMenu({ inputRef }: { inputRef: RefObject<HTMLInput
         />
       </label>
       {open && term.length >= 2 ? (
-        <div className="srch-pop" id="search-results" role="listbox">
+        <div className="absolute inset-x-0 top-[calc(100%+6px)] z-70 max-h-[420px] overflow-auto rounded-[14px] border border-(--line) bg-(--card) p-1.5 shadow-(--sh-l)" id="search-results" role="listbox">
           {isFetching && hits.length === 0 ? <p className="sm mut" style={{ padding: 10 }}>{t("search.searching")}</p> : null}
           {!isFetching && hits.length === 0 ? <p className="sm mut" style={{ padding: 10 }}>{t("search.noResults")}</p> : null}
           {hits.map((h, i) => {
@@ -105,7 +105,7 @@ export default function SearchMenu({ inputRef }: { inputRef: RefObject<HTMLInput
               <Link
                 key={`${h.kind}-${h.id}`}
                 href={h.url}
-                className={i === active ? "on" : ""}
+                className="flex items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] hover:bg-(--teal-0) aria-selected:bg-(--teal-0)"
                 role="option"
                 aria-selected={i === active}
                 onMouseEnter={() => setActive(i)}
@@ -114,9 +114,9 @@ export default function SearchMenu({ inputRef }: { inputRef: RefObject<HTMLInput
                 <span className="ico sm navy">
                   <Icon name={icon} size="s" />
                 </span>
-                <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                  <b className="sm" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{h.title}</b>
-                  <span className="xs mut" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <b className="sm truncate">{h.title}</b>
+                  <span className="xs mut truncate">
                     {label}
                     {h.subtitle ? ` · ${h.subtitle}` : ""}
                   </span>

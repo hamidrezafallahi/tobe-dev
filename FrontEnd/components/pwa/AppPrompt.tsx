@@ -89,14 +89,14 @@ export default function AppPrompt() {
 
   return (
     <div className="card s" role="region" aria-label={t(`pwa.${card}.title`)} style={{ marginBottom: 16 }}>
-      <div className="row top">
+      <div className="flex items-start gap-3">
         <span className="ico">
           <Icon name="bell" size="s" />
         </span>
-        <div className="col grow" style={{ gap: 4 }}>
+        <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 4 }}>
           <b className="sm">{t(`pwa.${card}.title`)}</b>
           <span className="xs mut">{t(`pwa.${card}.body`)}</span>
-          <div className="row gap-xs" style={{ marginTop: 8, flexWrap: "wrap" }}>
+          <div className="flex items-center gap-1" style={{ marginTop: 8, flexWrap: "wrap" }}>
             {card === "ios" ? null : (
               <button type="button" className="btn pri sm" disabled={busy} onClick={() => void accept()}>
                 {busy ? t("pwa.working") : t(`pwa.${card}.action`)}

@@ -266,14 +266,14 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
   ) : (
     <button type="button" className="btn pri lg block" onClick={() => void join(true)} disabled={joining || closed}>
       <Icon name="video" />
-      <span className="sr">بررسی و </span>ورود به کلاس
+      <span className="sr-only">بررسی و </span>ورود به کلاس
     </button>
   );
 
   return (
-    <div className="pub">
+    <div className="flex min-h-dvh flex-col bg-(--paper) [&>main]:flex-1">
       <header className="ptop">
-        <div className="wrap">
+        <div className="mx-auto flex h-(--ptop-h) w-full max-w-[1240px] items-center gap-3 px-4 sm:gap-4 sm:px-7 desktop:gap-7 desktop:px-10">
           <Logo />
           <span className="ms-auto" />
           <Link className="btn ghost sm" href={role === "Guest" ? "/" : "/dashboard"}>
@@ -282,9 +282,9 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
           </Link>
         </div>
       </header>
-      <main className="sect s" id="main">
-        <div className="wrap split t-stack" style={{ ["--aside" as string]: "420px" }}>
-          <div className="col gap-m">
+      <main className="py-8 sm:py-12" id="main">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "420px" }}>
+          <div className="flex flex-col gap-4">
             <div className="preview">
               <div className={cx("tile", stream && cam && "cam")} style={{ ["--av" as string]: avatarColor(name) }}>
                 <video ref={videoRef} className="mirror" autoPlay playsInline muted style={{ opacity: stream && cam ? 1 : 0 }} />
@@ -325,9 +325,9 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
             {error ? (
               <div className="note bad" role="alert">
                 <Icon name="alert" />
-                <div className="col gap-s grow">
+                <div className="flex flex-col gap-2 min-w-0 flex-1">
                   <span className="sm">{error}</span>
-                  <div className="row gap-s wrap-r">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <button type="button" className="btn sec sm" onClick={() => void acquire()}>
                       تلاش دوباره
                     </button>
@@ -339,7 +339,7 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
               </div>
             ) : null}
 
-            <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1, gap: 12 }}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Field label="میکروفون">
                 <select className="inp" value={micId} onChange={(e) => { setMicId(e.target.value); void acquire(e.target.value, camId); }} disabled={!mics.length}>
                   {mics.length ? mics.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `میکروفون ${fa(i + 1)}`}</option>) : <option>—</option>}
@@ -352,7 +352,7 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
               </Field>
               <label className="fld">
                 <span className="lbl">بلندگو</span>
-                <span className="row gap-s">
+                <span className="flex items-center gap-2">
                   <select className="inp" value={spkId} onChange={(e) => setSpkId(e.target.value)} disabled={!spks.length}>
                     {spks.length ? spks.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `بلندگو ${fa(i + 1)}`}</option>) : <option value="">خروجی سیستم</option>}
                   </select>
@@ -363,7 +363,7 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
               </label>
             </div>
 
-            <div className="card s col gap-s">
+            <div className="card s flex flex-col gap-2">
               {(
                 [
                   [serverOk == null ? "" : serverOk ? "ok" : "warn", "اتصال به سرور کلاس", serverOk == null ? "در حال بررسی…" : serverOk ? "برقرار" : "پاسخ کند است؛ با تنظیمات پیش‌فرض ادامه می‌دهیم."],
@@ -371,11 +371,11 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
                   netRow,
                 ] as Array<[string, string, string]>
               ).map(([tone, t, s]) => (
-                <div key={t} className="row gap-m">
+                <div key={t} className="flex items-center gap-4">
                   <span className={cx("ico sm", tone)}>
                     <Icon name={tone === "ok" ? "check" : tone === "bad" ? "alert" : tone === "" ? "clock" : "info"} size="s" />
                   </span>
-                  <span className="col grow" style={{ gap: 0 }}>
+                  <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                     <b className="sm">{t}</b>
                     <span className="xs mut">{s}</span>
                   </span>
@@ -384,17 +384,17 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
             </div>
           </div>
 
-          <aside className="col gap-m">
-            <div className="card col gap-m">
+          <aside className="flex flex-col gap-4">
+            <div className="card flex flex-col gap-4">
               {lobbyError && !lobby ? (
                 <div className="note warn">
                   <Icon name="info" />
                   <span className="sm">اطلاعات جلسه در دسترس نیست؛ می‌توانید وارد شوید.</span>
                 </div>
               ) : null}
-              <div className="row gap-s">
+              <div className="flex items-center gap-2">
                 <Lvl level={lobby?.level} large />
-                <div className="col grow" style={{ gap: 0 }}>
+                <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                   <b className="h3">
                     {lobby?.courseName ?? lobby?.classTitle ?? "کلاس زنده"}
                     {lobby?.sequenceNo ? ` · جلسهٔ ${fa(lobby.sequenceNo)}` : ""}
@@ -413,7 +413,7 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
               {closed ? (
                 <div className="note navy">
                   <Icon name="info" />
-                  <div className="col gap-xs">
+                  <div className="flex flex-col gap-1">
                     <span className="sm">این جلسه تمام شده است.</span>
                     <Link className="lnk sm" href={`/classroom/${sessionId}/summary`}>
                       خلاصهٔ جلسه
@@ -421,16 +421,16 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
                   </div>
                 </div>
               ) : lobby ? (
-                <div className="row gap-s well">
+                <div className="flex items-center gap-2 well">
                   {lobby.inside.length ? <Avs names={lobby.inside.map((p) => p.fullName)} /> : null}
-                  <span className="sm grow">{lobby.inside.length ? <><b>{fa(lobby.inside.length)} نفر</b> داخل کلاس‌اند</> : "هنوز کسی وارد نشده است"}</span>
+                  <span className="sm min-w-0 flex-1">{lobby.inside.length ? <><b>{fa(lobby.inside.length)} نفر</b> داخل کلاس‌اند</> : "هنوز کسی وارد نشده است"}</span>
                   <Pill tone="live" dot>
                     زنده
                   </Pill>
                 </div>
               ) : null}
               {lobby && canEditAgenda && !closed ? (
-                <div className="row between gap-s">
+                <div className="flex items-center justify-between gap-2">
                   <b className="sm">برنامهٔ امروز</b>
                   <button type="button" className="btn sec xs" onClick={() => setAgendaOpen(true)}>
                     <Icon name={lobby.agenda.steps.length ? "edit" : "plus"} size="s" />
@@ -439,15 +439,15 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
                 </div>
               ) : null}
               {lobby?.agenda.steps.length ? (
-                <div className="col gap-s">
+                <div className="flex flex-col gap-2">
                   {canEditAgenda && !closed ? null : <b className="sm">برنامهٔ امروز</b>}
                   {lobby.agenda.steps.map((s) => (
-                    <div key={s.id} className="row between sm">
-                      <span className="row gap-s">
+                    <div key={s.id} className="flex items-center gap-3 justify-between sm">
+                      <span className="flex items-center gap-2">
                         <Icon name="clock" size="s" />
                         {s.title}
                       </span>
-                      <span className="mut num">{fa(s.minutes)} دقیقه</span>
+                      <span className="mut tabular-nums">{fa(s.minutes)} دقیقه</span>
                     </div>
                   ))}
                 </div>
@@ -455,14 +455,14 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
               {homework ? (
                 <Link className="note warn" href="/dashboard/homework">
                   <Icon name="inbox" />
-                  <div className="col" style={{ gap: 0 }}>
+                  <div className="flex flex-col gap-3" style={{ gap: 0 }}>
                     <b className="sm">تکلیف: {homework.title}</b>
                     <span className="xs">مهلت {leftFa(homework.dueAtUtc)} · هنوز تحویل نشده</span>
                   </div>
                 </Link>
               ) : null}
               {lobby && lobby.wordsDue > 0 ? (
-                <Link className="row gap-s sm" href="/dashboard/words">
+                <Link className="flex items-center gap-2 sm" href="/dashboard/words">
                   <Icon name="words" size="s" />
                   {fa(lobby.wordsDue)} واژه برای مرور امروز دارید
                 </Link>
@@ -483,7 +483,7 @@ export default function PreJoin({ sessionId, onReady }: { sessionId: string; onR
           ) : null}
         </div>
       </main>
-      <div className="mcta m-only">{joinBtn}</div>
+      <div data-mobile-cta className="m-only sticky bottom-0 z-30 flex items-center gap-3 border-t border-(--line) bg-(--card) px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(11,35,64,.06)] print:hidden">{joinBtn}</div>
     </div>
   );
 }

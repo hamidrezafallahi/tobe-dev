@@ -75,7 +75,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
       active="courses"
       mobileCta={
         <>
-          <span className="col grow" style={{ gap: 0 }}>
+          <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
             <span className="xs mut">{t("coursePage.feeTotal")}</span>
             <span className="price">{c.feeAmount != null ? <Money amount={c.feeAmount} currency={c.feeCurrency} /> : t("coursePage.contactUs")}</span>
           </span>
@@ -110,11 +110,11 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           })),
         }}
       />
-      <section className="phead">
-        <div className="wrap col gap-m">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-4">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("coursesPage.crumb"), "/courses"], [c.name]]} />
-          <div className="col gap-m">
-            <div className="row gap-s wrap-r">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-2 flex-wrap">
               <Lvl level={c.levelCode} large />
               {c.openClasses.length === 0 || !c.openClasses.every(inPerson) ? <Pill tone="teal">{t("coursePage.liveOnline")}</Pill> : null}
               {c.openClasses.some(inPerson) ? <Pill tone="teal">{t("modes.InPerson")}</Pill> : null}
@@ -133,31 +133,31 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
               {c.programName} · {c.language}
             </p>
             {c.shortDescription ? <p className="lead">{c.shortDescription}</p> : null}
-            <div className="row wrap-r gap-l sm">
+            <div className="flex items-center flex-wrap gap-6 sm">
               {c.sessionCount ? (
-                <span className="row gap-xs">
+                <span className="flex items-center gap-1">
                   <Icon name="cal" size="s" />
                   {t("coursePage.sessions", { count: c.sessionCount })}
                 </span>
               ) : null}
-              <span className="row gap-xs">
+              <span className="flex items-center gap-1">
                 <Icon name="clock" size="s" />
                 {t("coursePage.minutes", { count: c.durationMinutes })}
               </span>
-              <span className="row gap-xs">
+              <span className="flex items-center gap-1">
                 <Icon name="users" size="s" />
                 {t("coursePage.maxCapacity", { count: c.capacity })}
               </span>
               {c.teachingModes.length ? (
-                <span className="row gap-xs">
+                <span className="flex items-center gap-1">
                   <Icon name="video" size="s" />
                   {c.teachingModes.map((m) => (MODE_KEY[m] ? t(MODE_KEY[m]) : m)).join(" · ")}
                 </span>
               ) : null}
               {rating && rating.count > 0 ? (
-                <span className="row gap-xs">
+                <span className="flex items-center gap-1">
                   <Stars value={rating.average} />
-                  <b className="num">{num(rating.average)}</b>
+                  <b className="tabular-nums">{num(rating.average)}</b>
                   <span className="mut">({num(rating.count)})</span>
                 </span>
               ) : null}
@@ -166,11 +166,11 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
         </div>
       </section>
 
-      <section className="sect s">
-        <div className="wrap split" style={{ ["--aside" as string]: "380px", ["--aside-t" as string]: "320px" }}>
-          <div className="col gap-xl">
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] sm:grid-cols-[minmax(0,1fr)_var(--aside-t,300px)]" style={{ ["--aside" as string]: "380px", ["--aside-t" as string]: "320px" }}>
+          <div className="flex flex-col gap-10">
             {c.description || c.audience ? (
-              <div className="col gap-m">
+              <div className="flex flex-col gap-4">
                 <h2 className="h2">{t("coursePage.about")}</h2>
                 <div className="prose">
                   {(c.description ?? "").split(/\n{2,}/).filter(Boolean).map((p, i) => (
@@ -187,11 +187,11 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             ) : null}
 
             {c.highlights.length > 0 || learnerCan ? (
-              <div className="col gap-m">
+              <div className="flex flex-col gap-4">
                 <h2 className="h2">{t("coursePage.canDoH")}</h2>
-                <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 1, ["--cm" as string]: 1, gap: 12 }}>
+                <div className="grid grid-cols-1 gap-3 desktop:grid-cols-2">
                   {(c.highlights.length ? c.highlights : [learnerCan!]).map((h) => (
-                    <div key={h} className="row top gap-s">
+                    <div key={h} className="flex items-start gap-2">
                       <span className="ico" style={{ width: 28, height: 28, borderRadius: 8 }}>
                         <Icon name="check" size="s" />
                       </span>
@@ -205,13 +205,13 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             {units.length > 0 ? <CourseSyllabus units={units} sessionCount={c.sessionCount ?? null} /> : null}
 
             {c.teachers.length > 0 ? (
-              <div className="col gap-m">
+              <div className="flex flex-col gap-4">
                 <h2 className="h2">{t("coursePage.teachers")}</h2>
-                <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 1, ["--cm" as string]: 1 }}>
+                <div className="grid grid-cols-1 gap-3 sm:gap-5 desktop:grid-cols-2">
                   {c.teachers.map((tc) => (
-                    <Link key={tc.teacherProfileId} className="card s hov row gap-m" href={`/teachers/${tc.teacherProfileId}`}>
+                    <Link key={tc.teacherProfileId} className="card s hov flex items-center gap-4" href={`/teachers/${tc.teacherProfileId}`}>
                       <Av name={tc.fullName} size="l" src={tc.photoUrl} />
-                      <span className="col grow" style={{ gap: 0 }}>
+                      <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                         <b>{tc.fullName}</b>
                         {tc.headline ? <span className="sm mut">{tc.headline}</span> : null}
                       </span>
@@ -223,9 +223,9 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
             ) : null}
 
             {c.reviews && c.reviews.length > 0 ? (
-              <div className="col gap-m">
+              <div className="flex flex-col gap-4">
                 <h2 className="h2">{t("coursePage.reviews")}</h2>
-                <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 1, ["--cm" as string]: 1 }}>
+                <div className="grid grid-cols-1 gap-3 sm:gap-5 desktop:grid-cols-2">
                   {c.reviews.slice(0, 4).map((r) => (
                     <ReviewCard key={r.id} r={r} />
                   ))}
@@ -233,7 +233,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
               </div>
             ) : null}
           </div>
-          <aside className="sticky">
+          <aside data-sticky-aside className="sm:sticky sm:top-24">
             <EnrollCard course={{ id: c.id, levelCode: c.levelCode, feeAmount: c.feeAmount ?? null, feeCurrency: c.feeCurrency ?? null, sessionCount: c.sessionCount ?? null }} classes={c.openClasses} />
           </aside>
         </div>

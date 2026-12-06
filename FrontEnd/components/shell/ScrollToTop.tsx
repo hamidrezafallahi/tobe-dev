@@ -9,7 +9,7 @@ import { useI18n } from "@lib/i18n/useI18n";
 const SCROLL_THRESHOLD_PX = 100;
 
 function dashboardScrollArea() {
-  return document.querySelector<HTMLElement>(".dash .dbody");
+  return document.querySelector<HTMLElement>("[data-dashboard-scroll]");
 }
 
 export default function ScrollToTop() {
@@ -51,7 +51,7 @@ export default function ScrollToTop() {
   return (
     <button
       type="button"
-      className="fixed end-4 bottom-[calc(16px+env(safe-area-inset-bottom))] z-35 grid size-11 cursor-pointer place-items-center rounded-full bg-(--teal) text-white shadow-(--sh) hover:bg-(--teal-7) [body:has(.mcta)_&]:bottom-[calc(84px+env(safe-area-inset-bottom))] [body:has(.dash_.tabbar)_&]:bottom-[calc(84px+env(safe-area-inset-bottom))]"
+      className="fixed end-4 bottom-[calc(16px+env(safe-area-inset-bottom))] z-35 grid size-11 cursor-pointer place-items-center rounded-full bg-(--teal) text-white shadow-(--sh) hover:bg-(--teal-7) [body:has([data-mobile-cta])_&]:bottom-[calc(84px+env(safe-area-inset-bottom))] [body:has([data-dashboard-dock])_&]:bottom-[calc(84px+env(safe-area-inset-bottom))]"
       aria-label={t("common.backToTop")}
       onClick={scrollToTop}
     >

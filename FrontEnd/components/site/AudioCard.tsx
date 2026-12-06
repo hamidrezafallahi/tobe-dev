@@ -25,7 +25,7 @@ export default function AudioCard({ src, autoPlay }: { src: string; autoPlay?: b
 
   const progress = d ? t / d : 0;
   return (
-    <div className="col gap-s">
+    <div className="flex flex-col gap-2">
       <audio
         ref={ref}
         src={src}
@@ -52,7 +52,7 @@ export default function AudioCard({ src, autoPlay }: { src: string; autoPlay?: b
           <i key={j} className={j / BARS.length < progress ? "p" : ""} style={{ height: `${h}%` }} />
         ))}
       </button>
-      <div className="row gap-s">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           className="btn pri sm ic"
@@ -66,7 +66,7 @@ export default function AudioCard({ src, autoPlay }: { src: string; autoPlay?: b
         >
           <Icon name={playing ? "pause" : "play"} size="s" />
         </button>
-        <span className="xs num mut">
+        <span className="xs tabular-nums mut">
           {clock(t)} / {clock(d)}
         </span>
         <button

@@ -199,7 +199,7 @@ export default function CoursePagesDashboardPage() {
     form && set("teachingModes", form.teachingModes.includes(m) ? form.teachingModes.filter((x) => x !== m) : TEACHING_MODES.filter((x) => x === m || form.teachingModes.includes(x)));
 
   const listPanel = (
-    <aside className={cx("card s col gap-xs", selected && "dt-only")} style={{ maxHeight: "calc(100dvh - 180px)", overflow: "auto" }} aria-label={t("cpages.catalog")}>
+    <aside className={cx("card s flex flex-col gap-1", selected && "dt-only")} style={{ maxHeight: "calc(100dvh - 180px)", overflow: "auto" }} aria-label={t("cpages.catalog")}>
       <SearchBox value={q} onChange={setQ} placeholder={t("cpages.search")} />
       <span className="xs mut" style={{ padding: "4px 8px" }}>
         {t("cpages.counts", { published, drafts, none: courses.length - published - drafts })}
@@ -211,13 +211,13 @@ export default function CoursePagesDashboardPage() {
           <button
             key={c.courseId}
             type="button"
-            className="row gap-s"
+            className="flex items-center gap-2"
             onClick={() => select(c)}
             aria-current={on ? "true" : undefined}
             style={{ padding: 10, borderRadius: 10, textAlign: "start", background: on ? "var(--teal-1)" : undefined }}
           >
             <Lvl level={c.levelCode} />
-            <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+            <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
               <span className={cx("sm m6", isLatin(c.courseName) && "lat ltr")} style={{ textAlign: "start" }}>
                 {c.courseName}
               </span>
@@ -266,21 +266,21 @@ export default function CoursePagesDashboardPage() {
           }
         />
       ) : (
-        <div className="split rev" style={{ ["--aside" as string]: "300px", ["--aside-t" as string]: "240px" }}>
+        <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[var(--aside,360px)_minmax(0,1fr)] sm:grid-cols-[var(--aside-t,300px)_minmax(0,1fr)]" style={{ ["--aside" as string]: "300px", ["--aside-t" as string]: "240px" }}>
           {listPanel}
           {!selected || !form ? (
             <div className="card dt-only">
               <Empty icon="book" title={t("cpages.pickT")} text={t("cpages.pickS")} />
             </div>
           ) : (
-            <form className="card col gap-l" onSubmit={(e) => void save(e)} aria-label={t("cpages.introOf", { name: selected.courseName })}>
+            <form className="card flex flex-col gap-6" onSubmit={(e) => void save(e)} aria-label={t("cpages.introOf", { name: selected.courseName })}>
               <button type="button" className="btn ghost sm m-only" style={{ alignSelf: "flex-start" }} onClick={() => select(null)}>
                 <Icon name="arrowR" size="s" />
                 {t("cpages.backList")}
               </button>
-              <div className="row wrap-r gap-s">
+              <div className="flex items-center flex-wrap gap-2">
                 <Lvl level={selected.levelCode} large />
-                <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                   <b className={cx("h3", isLatin(selected.courseName) && "lat ltr")} style={{ textAlign: "start" }}>
                     {selected.courseName}
                   </b>
@@ -289,7 +289,7 @@ export default function CoursePagesDashboardPage() {
                 {dirty ? <Pill tone="warn">{t("cpages.unsaved")}</Pill> : <Pill tone={statusOf(selected)[1]}>{t(statusOf(selected)[0])}</Pill>}
               </div>
 
-              <div className="well row wrap-r gap-l sm" aria-label={t("cpages.facts")}>
+              <div className="well flex items-center flex-wrap gap-6 sm" aria-label={t("cpages.facts")}>
                 <Lvl level={selected.levelCode} />
                 {facts ? (
                   <>
@@ -301,7 +301,7 @@ export default function CoursePagesDashboardPage() {
                   <span className="mut">{t("cpages.fetching")}</span>
                 ) : null}
                 {fee ? <Money amount={fee.amount} currency={fee.currency} /> : feePending ? null : <span className="mut">{t("cpages.noFee")}</span>}
-                <span className="xs mut ms-auto row gap-xs">
+                <span className="xs mut ms-auto flex items-center gap-1">
                   <Icon name="lock" size="s" />
                   {t("cpages.fromCatalog")}
                 </span>
@@ -319,7 +319,7 @@ export default function CoursePagesDashboardPage() {
                   <input className="inp" value={form.language} onChange={(e) => set("language", e.target.value)} maxLength={60} required />
                 </Field>
                 <Field label={t("cpages.order")} hint={t("cpages.orderHint")}>
-                  <input className="inp ltr num" inputMode="numeric" value={form.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} maxLength={6} />
+                  <input className="inp ltr tabular-nums" inputMode="numeric" value={form.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} maxLength={6} />
                 </Field>
                 <Field
                   label={t("cpages.image")}
@@ -349,14 +349,14 @@ export default function CoursePagesDashboardPage() {
                 <textarea className="inp" rows={6} value={form.description} onChange={(e) => set("description", e.target.value)} maxLength={8000} />
               </Field>
 
-              <div className="col gap-s" role="group" aria-labelledby="cp-highlights">
+              <div className="flex flex-col gap-2" role="group" aria-labelledby="cp-highlights">
                 <span className="lbl" id="cp-highlights">
                   {t("cpages.highlights")}
                 </span>
                 {form.highlights.map((h, i) => (
-                  <div key={i} className="row gap-xs">
-                    <label className="grow" style={{ minWidth: 0 }}>
-                      <span className="sr">{t("cpages.highlightN", { n: i + 1 })}</span>
+                  <div key={i} className="flex items-center gap-1">
+                    <label className="min-w-0 flex-1" style={{ minWidth: 0 }}>
+                      <span className="sr-only">{t("cpages.highlightN", { n: i + 1 })}</span>
                       <input className="inp" value={h} onChange={(e) => setHighlight(i, e.target.value)} maxLength={300} />
                     </label>
                     <button type="button" className="btn ghost sm ic" aria-label={t("cpages.moveUp", { n: i + 1 })} disabled={i === 0} onClick={() => moveHighlight(i)}>
@@ -367,7 +367,7 @@ export default function CoursePagesDashboardPage() {
                     </button>
                   </div>
                 ))}
-                <div className="row between wrap-r gap-s">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <button type="button" className="btn ghost sm" onClick={() => set("highlights", [...form.highlights, ""])} disabled={form.highlights.length >= 20}>
                     <Icon name="plus" size="s" />
                     {t("cpages.newHighlight")}
@@ -382,7 +382,7 @@ export default function CoursePagesDashboardPage() {
                 <textarea className="inp" rows={2} value={form.audience} onChange={(e) => set("audience", e.target.value)} maxLength={1000} />
               </Field>
 
-              <div className="col gap-s">
+              <div className="flex flex-col gap-2">
                 <span className="lbl">{t("cpages.modes")}</span>
                 <Chips<TeachingMode>
                   items={TEACHING_MODES.map((m) => ({ value: m, label: MODE_KEY[m] ? t(MODE_KEY[m]) : m, icon: form.teachingModes.includes(m) ? "check" : undefined }))}
@@ -392,7 +392,7 @@ export default function CoursePagesDashboardPage() {
                 />
               </div>
 
-              <div className="row wrap-r gap-s">
+              <div className="flex items-center flex-wrap gap-2">
                 <button type="submit" className="btn pri" disabled={busy}>
                   {busy ? t("common.saving") : t("common.save")}
                 </button>
@@ -402,7 +402,7 @@ export default function CoursePagesDashboardPage() {
                     {t("cpages.viewOnSite")}
                   </Link>
                 ) : null}
-                <span className="ms-auto row gap-s sm m6">
+                <span className="ms-auto flex items-center gap-2 sm m6">
                   {t("cpages.published")}
                   <Switch on={form.isPublished} onChange={(v) => set("isPublished", v)} label={t("cpages.publishSwitch")} />
                 </span>

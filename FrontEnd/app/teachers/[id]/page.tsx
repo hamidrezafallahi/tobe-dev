@@ -73,23 +73,23 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
           knowsLanguage: tp.languages.map((l) => l.language),
         }}
       />
-      <section className="phead">
-        <div className="wrap col gap-l">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("teachersPage.crumb"), "/teachers"], [tp.fullName]]} />
           <div className="flex flex-col gap-6 sm:flex-row sm:flex-wrap sm:items-center">
             <Ph icon="user" src={tp.photoUrl} alt={tp.fullName} style={{ width: 112, height: 112, borderRadius: "50%", flex: "none" }} />
-            <div className="col gap-s grow">
+            <div className="flex flex-col gap-2 min-w-0 flex-1">
               <h1 className="h1">{tp.fullName}</h1>
               <p className="lead" style={{ fontSize: 16 }}>
                 {[tp.headline, yearsLine].filter(Boolean).join(" · ")}
               </p>
-              <div className="row wrap-r gap-s">
+              <div className="flex items-center flex-wrap gap-2">
                 {tp.rating.count > 0 ? (
                   <>
                     <Stars value={tp.rating.average} />
-                    <b className="num">{num(tp.rating.average)}</b>
+                    <b className="tabular-nums">{num(tp.rating.average)}</b>
                     <span className="sm mut">{t("teacherPage.fromReviews", { count: tp.rating.count })}</span>
-                    <span className="vline dt-only" />
+                    <span className="w-px self-stretch bg-(--line) dt-only" />
                   </>
                 ) : null}
                 {tp.teachingModes.map((m) => (
@@ -99,7 +99,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                 ))}
               </div>
             </div>
-            <div className="row wrap-r gap-s m-col">
+            <div className="flex items-center flex-wrap gap-2 m-col">
               {open.length > 0 ? (
                 <a className="btn pri" href="#open-classes">
                   {t("teacherPage.openClasses")}
@@ -113,11 +113,11 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
         </div>
       </section>
 
-      <section className="sect s">
-        <div className="wrap split" style={{ ["--aside" as string]: "360px", ["--aside-t" as string]: "300px" }}>
-          <div className="col gap-xl">
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] sm:grid-cols-[minmax(0,1fr)_var(--aside-t,300px)]" style={{ ["--aside" as string]: "360px", ["--aside-t" as string]: "300px" }}>
+          <div className="flex flex-col gap-10">
             {tp.introVideoUrl ? (
-              <div className="col gap-s">
+              <div className="flex flex-col gap-2">
                 {isEmbeddable(tp.introVideoUrl) ? (
                   <iframe
                     src={embedUrl(tp.introVideoUrl)}
@@ -134,7 +134,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
             ) : null}
 
             {tp.bio ? (
-              <div className="col gap-m">
+              <div className="flex flex-col gap-4">
                 <h2 className="h2">{t("teacherPage.about")}</h2>
                 <div className="prose">
                   {tp.bio.split(/\n{2,}/).map((p, i) => (
@@ -145,7 +145,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
             ) : null}
 
             {tp.teachingStyle ? (
-              <div className="col gap-m">
+              <div className="flex flex-col gap-4">
                 <h2 className="h2">{t("teacherPage.style")}</h2>
                 <div className="prose">
                   {tp.teachingStyle.split(/\n{2,}/).map((p, i) => (
@@ -156,7 +156,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
             ) : null}
 
             {tp.languages.length > 0 ? (
-              <div className="col gap-m">
+              <div className="flex flex-col gap-4">
                 <h2 className="h2">{t("teacherPage.languages")}</h2>
                 <div className="tbl-w">
                   <table className="tbl" style={{ minWidth: 520 }}>
@@ -200,30 +200,30 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
               </div>
             ) : null}
 
-            <div className="col gap-m" id="reviews">
+            <div className="flex flex-col gap-4" id="reviews">
               <h2 className="h2">{t("teacherPage.reviews")}</h2>
               {tp.rating.count > 0 ? (
-                <div className="card row gap-xl wrap-r">
-                  <div className="col gap-xs" style={{ alignItems: "center" }}>
-                    <span className="h-xl num" style={{ fontSize: 48 }}>
+                <div className="card flex items-center gap-10 flex-wrap">
+                  <div className="flex flex-col gap-1" style={{ alignItems: "center" }}>
+                    <span className="h-xl tabular-nums" style={{ fontSize: 48 }}>
                       {num(tp.rating.average)}
                     </span>
                     <Stars value={tp.rating.average} />
                     <span className="xs mut">{t("teacherPage.reviewCount", { count: tp.rating.count })}</span>
                   </div>
-                  <div className="col gap-s grow" style={{ minWidth: 220 }}>
+                  <div className="flex flex-col gap-2 min-w-0 flex-1" style={{ minWidth: 220 }}>
                     {[5, 4, 3, 2, 1].map((s) => {
                       const v = total ? (breakdown[s - 1] / total) * 100 : 0;
                       return (
-                        <div key={s} className="row gap-s xs">
-                          <span className="num" style={{ width: 12 }}>
+                        <div key={s} className="flex items-center gap-2 xs">
+                          <span className="tabular-nums" style={{ width: 12 }}>
                             {num(s)}
                           </span>
                           <Icon name="star" size="s" className="fill" style={{ color: "#E2A429" }} />
-                          <div className="grow">
+                          <div className="min-w-0 flex-1">
                             <Bar value={v} />
                           </div>
-                          <span className="num mut" style={{ width: 34 }}>
+                          <span className="tabular-nums mut" style={{ width: 34 }}>
                             {pct(v)}
                           </span>
                         </div>
@@ -235,7 +235,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                 <p className="sm mut">{t("teacherPage.noReviews")}</p>
               )}
               {tp.reviews.length > 0 ? (
-                <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 1, ["--cm" as string]: 1 }}>
+                <div className="grid grid-cols-1 gap-3 sm:gap-5 desktop:grid-cols-2">
                   {tp.reviews.slice(0, 8).map((r) => (
                     <ReviewCard key={r.id} r={r} />
                   ))}
@@ -245,8 +245,8 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
             </div>
           </div>
 
-          <aside className="col gap-m sticky" id="open-classes">
-            <div className="card col gap-m">
+          <aside data-sticky-aside className="flex flex-col gap-4 sm:sticky sm:top-24" id="open-classes">
+            <div className="card flex flex-col gap-4">
               <b className="h3">{t("teacherPage.open")}</b>
               {open.length === 0 ? (
                 <p className="sm mut">{t("teacherPage.noOpen")}</p>
@@ -254,14 +254,14 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                 open.map((k) => (
                   <Link
                     key={k.id}
-                    className="row top gap-m"
+                    className="flex items-start gap-4"
                     href={k.courseId ? `/courses/${k.courseId}` : "/schedule"}
                     style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}
                   >
                     <Lvl level={k.level} />
-                    <span className="col grow" style={{ gap: 2 }}>
+                    <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2 }}>
                       <b className="sm">{k.courseName ?? k.title}</b>
-                      <span className="xs mut num">{[k.slots?.length ? fmtSlots(k.slots) : k.termName, ...classModeKeys(k).map((m) => t(m))].join(" · ")}</span>
+                      <span className="xs mut tabular-nums">{[k.slots?.length ? fmtSlots(k.slots) : k.termName, ...classModeKeys(k).map((m) => t(m))].join(" · ")}</span>
                     </span>
                     <Pill tone={k.seatsLeft < 3 ? "warn" : "teal"}>{k.seatsLeft > 0 ? t("teacherPage.seats", { count: k.seatsLeft }) : t("teacherPage.full")}</Pill>
                   </Link>
@@ -271,7 +271,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                 {t("teacherPage.fullSchedule")}
               </Link>
             </div>
-            <div className="card col gap-s">
+            <div className="card flex flex-col gap-2">
               <b className="h4">{t("teacherPage.info")}</b>
               <dl className="kv">
                 <dt>{t("teacherPage.language")}</dt>

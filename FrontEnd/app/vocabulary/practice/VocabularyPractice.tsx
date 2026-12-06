@@ -88,10 +88,10 @@ export default function VocabularyPractice() {
   const last = index === questions.length - 1;
 
   return (
-    <div className="card col gap-m" aria-live="polite">
+    <div className="card flex flex-col gap-4" aria-live="polite">
       {state !== "run" ? (
         <>
-          <div className="col gap-s">
+          <div className="flex flex-col gap-2">
             <b className="sm">{t("vocabPractice.level")}</b>
             <div className="chips" role="radiogroup" aria-label={t("vocabPractice.level")}>
               {LEVELS.map((l) => (
@@ -101,7 +101,7 @@ export default function VocabularyPractice() {
               ))}
             </div>
           </div>
-          <div className="col gap-s">
+          <div className="flex flex-col gap-2">
             <b className="sm">{t("vocabPractice.mode")}</b>
             <Seg<Mode>
               items={[
@@ -115,16 +115,16 @@ export default function VocabularyPractice() {
             />
           </div>
           {state === "done" ? (
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               <b className="h2">{t("vocabPractice.score", { score: num(questions.length - missed.length), total: num(questions.length) })}</b>
               {missed.length === 0 ? (
                 <p className="sm">{t("vocabPractice.allRight")}</p>
               ) : (
                 <>
                   <b className="sm">{t("vocabPractice.review")}</b>
-                  <ul className="col gap-xs" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                  <ul className="flex flex-col gap-1" style={{ listStyle: "none", padding: 0, margin: 0 }}>
                     {missed.map((w) => (
-                      <li key={w.id} className="row wrap-r gap-s" style={{ alignItems: "baseline" }}>
+                      <li key={w.id} className="flex items-center flex-wrap gap-2" style={{ alignItems: "baseline" }}>
                         <b className="lat ltr" lang="en">
                           {w.word}
                         </b>
@@ -150,7 +150,7 @@ export default function VocabularyPractice() {
           <p className={cx("h2", mode !== "word" && "lat ltr")} lang={mode === "word" ? "fa" : "en"} style={{ margin: 0, textAlign: mode === "word" ? undefined : "left" }}>
             {q.prompt}
           </p>
-          <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2">
             {q.options.map((o) => {
               const isAnswer = picked !== null && o === q.answer;
               const isWrongPick = picked === o && o !== q.answer;
@@ -179,7 +179,7 @@ export default function VocabularyPractice() {
             })}
           </div>
           {picked !== null ? (
-            <div className="row between wrap-r gap-s">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="sm" style={{ color: picked === q.answer ? "var(--ok)" : "var(--bad)" }}>
                 {picked === q.answer ? t("vocabPractice.correct") : t("vocabPractice.wrong", { answer: q.answer })}
               </span>

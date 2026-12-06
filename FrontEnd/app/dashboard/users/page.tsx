@@ -93,7 +93,7 @@ export default function UsersPage() {
           <div className="toolbar">
             <SearchBox value={q} onChange={setQ} placeholder={t("usersAdmin.search")} className="search" />
             <label className="inpw" style={{ maxWidth: 240 }}>
-              <span className="sr">{t("usersAdmin.status")}</span>
+              <span className="sr-only">{t("usersAdmin.status")}</span>
               <select className="inp" value={status} onChange={(e) => setStatus(e.target.value as Status)}>
                 <option value="all">{t("usersAdmin.allStatuses")}</option>
                 <option value="active">{t("usersAdmin.active")}</option>
@@ -110,9 +110,9 @@ export default function UsersPage() {
               {
                 header: t("usersAdmin.colUser"),
                 cell: (u) => (
-                  <span className="row gap-s">
+                  <span className="flex items-center gap-2">
                     <Av name={u.fullName} size="s" />
-                    <span className="col" style={{ gap: 0, minWidth: 0 }}>
+                    <span className="flex flex-col gap-3" style={{ gap: 0, minWidth: 0 }}>
                       <b className="sm">{u.fullName}</b>
                       <span className="xs mut ltr" style={{ textAlign: "start" }}>{u.email}</span>
                     </span>
@@ -120,7 +120,7 @@ export default function UsersPage() {
                 ),
               },
               { header: t("usersAdmin.role"), cell: (u) => <Pill tone={ROLE_TONE[u.role] ?? ""}>{roleLabel(u.role) || u.role}</Pill> },
-              { header: t("usersAdmin.colPhone"), cell: (u) => <span className="num ltr">{u.phone || "—"}</span> },
+              { header: t("usersAdmin.colPhone"), cell: (u) => <span className="tabular-nums ltr">{u.phone || "—"}</span> },
               {
                 header: t("usersAdmin.status"),
                 cell: (u) =>
@@ -140,7 +140,7 @@ export default function UsersPage() {
                 cell: (u) =>
                   // The server refuses these for accounts above the caller's role.
                   !canAssignRole(myRole, u.role) ? null : (
-                    <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                    <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                       <button type="button" className="btn ghost xs" onClick={() => setForm({ id: u.id, fullName: u.fullName, email: u.email, phone: u.phone ?? "", role: u.role, password: "", isActive: u.isActive })}>
                         {t("usersAdmin.edit")}
                       </button>
@@ -163,17 +163,17 @@ export default function UsersPage() {
         title={form?.id ? t("usersAdmin.editTitle") : t("usersAdmin.new")}
         footer={
           <>
-            <button type="button" className="btn sec grow" onClick={() => setForm(null)}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setForm(null)}>
               {t("common.cancel")}
             </button>
-            <button type="submit" form="user-form" className="btn pri grow" disabled={busy}>
+            <button type="submit" form="user-form" className="btn pri min-w-0 flex-1" disabled={busy}>
               {form?.id ? t("common.save") : t("usersAdmin.createUser")}
             </button>
           </>
         }
       >
         {form ? (
-          <form id="user-form" className="col gap-m" onSubmit={(e) => void save(e)}>
+          <form id="user-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
             <Field label={t("usersAdmin.fullName")}>
               <input className="inp" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} maxLength={150} required autoFocus />
             </Field>
@@ -185,7 +185,7 @@ export default function UsersPage() {
                 <input className="inp ltr" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="09…" maxLength={20} />
               </Field>
             </div>
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               <span className="lbl">{t("usersAdmin.role")}</span>
               <Seg<string>
                 items={ROLES.filter((r) => canAssignRole(myRole, r)).map((r) => ({ value: r, label: roleLabel(r) }))}
@@ -209,7 +209,7 @@ export default function UsersPage() {
               <span className="hint">{t("usersAdmin.passwordHint")}</span>
             </label>
             {form.id ? (
-              <div className="row between sm m6">
+              <div className="flex items-center gap-3 justify-between sm m6">
                 <span>{t("usersAdmin.isActive")}</span>
                 <Switch on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} label={t("usersAdmin.activeSwitch")} disabled={Number(me?.id) === form.id} />
               </div>

@@ -19,9 +19,9 @@ export default function TeachersClient({ teachers }: { teachers: PublicTeacherCa
   );
 
   return (
-    <section className="sect s">
-      <div className="wrap col gap-l">
-        <div className="col gap-s">
+    <section className="py-8 sm:py-12">
+      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
           {languages.length > 1 ? (
             <Chips scroll items={[{ value: "all", label: t("teachersPage.allLanguages") }, ...languages.map((l) => ({ value: l, label: l }))]} value={lang} onChange={setLang} label={t("teachersPage.language")} />
           ) : null}
@@ -32,7 +32,7 @@ export default function TeachersClient({ teachers }: { teachers: PublicTeacherCa
         {list.length === 0 ? (
           <Empty icon="users" title={t("teachersPage.emptyT")} text={t("teachersPage.emptyS")} />
         ) : (
-          <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
             {list.map((tc) => (
               <TeacherCard key={tc.id} t={tc} />
             ))}

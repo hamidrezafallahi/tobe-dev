@@ -137,12 +137,12 @@ export default function PlacementAdmitPage() {
       {!staff ? (
         <Empty icon="lock" title={t("admit.staffOnlyT")} text={t("admit.staffOnlyS")} />
       ) : (
-        <div className="split rev t-stack" style={{ ["--aside" as string]: "340px" }}>
-          <aside className="col gap-m">
-            <div className="col gap-s">
+        <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[var(--aside,360px)_minmax(0,1fr)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "340px" }}>
+          <aside className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
               <SearchBox value={q} onChange={setQ} placeholder={t("admit.search")} />
               {term ? (
-                <div className="card s col gap-xs" role="radiogroup" aria-label={t("admit.searchResults")} style={{ maxHeight: 320, overflow: "auto" }}>
+                <div className="card s flex flex-col gap-1" role="radiogroup" aria-label={t("admit.searchResults")} style={{ maxHeight: 320, overflow: "auto" }}>
                   {students.isLoading ? (
                     <LoadingCards n={2} h={44} />
                   ) : students.error ? (
@@ -159,7 +159,7 @@ export default function PlacementAdmitPage() {
                         onClick={() => pick(s.id)}
                       >
                         <span className="rad" />
-                        <span className="col grow" style={{ gap: 0 }}>
+                        <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                           <span className="sm">{s.fullName}</span>
                           <span className="xs mut ltr" style={{ textAlign: "start", overflowWrap: "anywhere" }}>
                             {s.email}
@@ -178,12 +178,12 @@ export default function PlacementAdmitPage() {
             </div>
 
             {studentId ? (
-              <section className="card col gap-m" aria-label={t("admit.selected")}>
-                <div className="row gap-m">
+              <section className="card flex flex-col gap-4" aria-label={t("admit.selected")}>
+                <div className="flex items-center gap-4">
                   <Av name={info?.studentName ?? picked?.fullName ?? pickedRecent?.studentName ?? "?"} size="l" />
-                  <div className="col grow" style={{ gap: 0 }}>
+                  <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                     <b className="h3">{info?.studentName ?? picked?.fullName ?? pickedRecent?.studentName ?? "…"}</b>
-                    <span className="xs mut num ltr" style={{ textAlign: "start", userSelect: "all", overflowWrap: "anywhere" }}>
+                    <span className="xs mut tabular-nums ltr" style={{ textAlign: "start", userSelect: "all", overflowWrap: "anywhere" }}>
                       {phone || info?.studentEmail || picked?.email || ""}
                     </span>
                   </div>
@@ -197,9 +197,9 @@ export default function PlacementAdmitPage() {
                   <ErrorNote text={admission.error} onRetry={() => void admission.refetch()} />
                 ) : attempt ? (
                   <>
-                    <div className="well row gap-m">
+                    <div className="well flex items-center gap-4">
                       {attempt.recommendedLevel ? <Lvl level={attempt.recommendedLevel} large /> : <Pill tone="out">{t("admit.noLevel")}</Pill>}
-                      <div className="col" style={{ gap: 0, minWidth: 0 }}>
+                      <div className="flex flex-col gap-3" style={{ gap: 0, minWidth: 0 }}>
                         <b className="sm">{t("admit.suggested")}</b>
                         <span className="xs mut">
                           {fmtDayDate(attempt.completedAt ?? attempt.startedAt)}
@@ -210,7 +210,7 @@ export default function PlacementAdmitPage() {
                         {attempt.testTitle ? <span className="xs faint">{attempt.testTitle}</span> : null}
                       </div>
                     </div>
-                    <span className="xs mut row gap-xs">
+                    <span className="xs mut flex items-center gap-1">
                       <Icon name="info" size="s" />
                       {t("admit.immutable")}
                     </span>
@@ -224,7 +224,7 @@ export default function PlacementAdmitPage() {
               </section>
             ) : null}
 
-            <section className="card s col gap-xs" aria-label={t("admit.recent")}>
+            <section className="card s flex flex-col gap-1" aria-label={t("admit.recent")}>
               <b className="sm" style={{ padding: "2px 4px 6px" }}>
                 {t("admit.recent")}
               </b>
@@ -239,13 +239,13 @@ export default function PlacementAdmitPage() {
                     <button
                       key={a.attemptId}
                       type="button"
-                      className="row gap-s"
+                      className="flex items-center gap-2"
                       aria-pressed={on}
                       style={{ padding: 8, borderRadius: 10, width: "100%", textAlign: "start", background: on ? "var(--teal-1)" : undefined }}
                       onClick={() => pick(a.studentUserId)}
                     >
                       <Av name={a.studentName} size="s" />
-                      <span className="col grow" style={{ gap: 0 }}>
+                      <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                         <span className="sm">{a.studentName}</span>
                         <span className="xs faint">
                           {ago(a.completedAt)}
@@ -264,7 +264,7 @@ export default function PlacementAdmitPage() {
             </section>
           </aside>
 
-          <section className="col gap-m" aria-label={t("admit.sameLevel")}>
+          <section className="flex flex-col gap-4" aria-label={t("admit.sameLevel")}>
             {!studentId ? (
               <div className="card">
                 <Empty icon="users" title={t("admit.pickT")} text={t("admit.pickS")} />
@@ -283,8 +283,8 @@ export default function PlacementAdmitPage() {
               </div>
             ) : (
               <>
-                <div className="row between wrap-r gap-s">
-                  <h2 className="h2 row gap-s">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h2 className="h2 flex items-center gap-2">
                     {t("admit.classesOf")} <Lvl level={level} /> {t("admit.withSeats")}
                   </h2>
                   <span className="sm mut">{t("admit.classCount", { count: rows.length })}</span>
@@ -293,7 +293,7 @@ export default function PlacementAdmitPage() {
                 {done ? (
                   <div className="note ok" role="status">
                     <Icon name="checkC" />
-                    <span className="sm grow">
+                    <span className="sm min-w-0 flex-1">
                       {t("admit.doneLine", {
                         student: info?.studentName ?? "",
                         class: done.title,
@@ -331,13 +331,13 @@ export default function PlacementAdmitPage() {
                       cell: (c) => {
                         const why = blockReason(c);
                         return (
-                          <span className="col" style={{ gap: 0 }}>
+                          <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                             <b className="sm">{c.title}</b>
                             {c.termName || classModeKeys(c).length ? (
                               <span className="xs mut">{[c.termName, ...classModeKeys(c).map((k) => t(k))].filter(Boolean).join(" · ")}</span>
                             ) : null}
                             {why ? (
-                              <span className="xs row gap-xs" style={{ color: c.alreadyEnrolled ? "var(--muted)" : "var(--warn)" }}>
+                              <span className="xs flex items-center gap-1" style={{ color: c.alreadyEnrolled ? "var(--muted)" : "var(--warn)" }}>
                                 <Icon name={c.alreadyEnrolled ? "checkC" : "lock"} size="s" />
                                 {t(why)}
                               </span>
@@ -357,7 +357,7 @@ export default function PlacementAdmitPage() {
                     {
                       header: t("admit.colSeats"),
                       cell: (c) => (
-                        <span className="row wrap-r gap-xs">
+                        <span className="flex items-center flex-wrap gap-1">
                           {c.seatsRemaining > 0 ? <Pill tone={c.seatsRemaining < 3 ? "warn" : "teal"}>{t("admit.seats", { count: c.seatsRemaining })}</Pill> : <Pill tone="bad">{t("admit.full")}</Pill>}
                           <span className="xs faint">
                             {t("admit.ofCapacity", { count: c.enrollmentCount, capacity: c.capacity })}
@@ -372,7 +372,7 @@ export default function PlacementAdmitPage() {
                       cell: (c) => {
                         const why = blockReason(c);
                         return (
-                          <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                          <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                             <Link className="btn ghost xs" href={`/dashboard/classes/${c.classId}/enrollments`}>
                               {t("admit.enrollments")}
                             </Link>

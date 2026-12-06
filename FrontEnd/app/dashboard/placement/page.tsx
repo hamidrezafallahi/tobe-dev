@@ -23,8 +23,8 @@ function Result({ attempt, again }: { attempt: PlacementAttemptItem; again?: () 
   const name = idx >= 0 ? t(CANDO[idx][1]) : "";
   const can = canDo(level);
   return (
-    <div className="card col gap-l" style={{ maxWidth: 760, marginInline: "auto", width: "100%" }}>
-      <div className="col gap-s" style={{ alignItems: "center", textAlign: "center" }}>
+    <div className="card flex flex-col gap-6" style={{ maxWidth: 760, marginInline: "auto", width: "100%" }}>
+      <div className="flex flex-col gap-2" style={{ alignItems: "center", textAlign: "center" }}>
         <span className="xs mut">{t("ptest.yourLevel")}</span>
         <Lvl level={level} large />
         <h1 className="h1">
@@ -40,7 +40,7 @@ function Result({ attempt, again }: { attempt: PlacementAttemptItem; again?: () 
       </div>
       <div className="ladder" style={{ gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 6 }} aria-hidden="true">
         {CANDO.map(([l], i) => (
-          <div key={l} className="col gap-xs" style={{ alignItems: "center" }}>
+          <div key={l} className="flex flex-col gap-1" style={{ alignItems: "center" }}>
             <span style={{ height: 16 + i * 10, width: "100%", borderRadius: 6, background: i === idx ? "var(--teal)" : i < idx ? "var(--teal-1)" : "var(--line-2)" }} />
             <span className={cx("lat xs", i === idx ? "b" : "mut")}>{l}</span>
           </div>
@@ -50,7 +50,7 @@ function Result({ attempt, again }: { attempt: PlacementAttemptItem; again?: () 
         <Icon name="info" />
         <span className="sm">{t("ptest.resultNote")}</span>
       </div>
-      <div className="row wrap-r gap-s" style={{ justifyContent: "center" }}>
+      <div className="flex items-center flex-wrap gap-2" style={{ justifyContent: "center" }}>
         <Link className="btn pri" href={base ? `/courses?level=${encodeURIComponent(base)}` : "/courses"}>
           {base ? t("ptest.coursesFor", { level: base }) : t("ptest.suitableCourses")}
         </Link>
@@ -126,9 +126,9 @@ export default function DashboardPlacementPage() {
   return (
     <DashShell title={t("ptest.title")} back="/dashboard">
       {isStaff ? (
-        <div className="note navy row wrap-r">
+        <div className="note navy flex items-center gap-3 flex-wrap">
           <Icon name="info" />
-          <span className="sm grow">{t("ptest.staffNote")}</span>
+          <span className="sm min-w-0 flex-1">{t("ptest.staffNote")}</span>
           <Link className="btn sec sm" href="/dashboard/placement/admit">
             {t("ptest.admit")}
           </Link>
@@ -147,19 +147,19 @@ export default function DashboardPlacementPage() {
       ) : questions.length === 0 ? (
         <Empty icon="target" title={t("ptest.noQuestions")} />
       ) : (
-        <div className="col gap-l" style={{ maxWidth: 820, marginInline: "auto", width: "100%" }}>
+        <div className="flex flex-col gap-6" style={{ maxWidth: 820, marginInline: "auto", width: "100%" }}>
           <PageHead title={detail.data.title} sub={t("ptest.sub")} />
-          <div className="col gap-s">
-            <div className="row between">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-3 justify-between">
               <b className="h3">{t("ptest.title")}</b>
-              <span className="sm mut num">
+              <span className="sm mut tabular-nums">
                 {t("ptest.progress", { n: i + 1, total: questions.length })}
               </span>
             </div>
             <Bar value={((i + 1) / questions.length) * 100} />
           </div>
           {q ? (
-            <section className="card col gap-l" style={{ padding: 28, boxShadow: "var(--sh-l)" }}>
+            <section className="card flex flex-col gap-6" style={{ padding: 28, boxShadow: "var(--sh-l)" }}>
               <span className="xs mut">{t("ptest.pick")}</span>
               <p className={cx(isLatin(q.prompt) && "lat ltr")} style={{ fontSize: 22, lineHeight: 1.6, textAlign: isLatin(q.prompt) ? "left" : "start", color: "var(--ink)" }}>
                 {q.prompt}
@@ -174,7 +174,7 @@ export default function DashboardPlacementPage() {
                   </button>
                 ))}
               </div>
-              <div className="row between">
+              <div className="flex items-center gap-3 justify-between">
                 <button type="button" className="btn sec" disabled={i === 0} onClick={() => setI((n) => Math.max(0, n - 1))}>
                   <Icon name="arrowR" />
                   {t("ptest.prev")}
@@ -192,9 +192,9 @@ export default function DashboardPlacementPage() {
               </div>
             </section>
           ) : null}
-          <div className="col gap-s">
+          <div className="flex flex-col gap-2">
             <span className="xs mut">{t("ptest.map")}</span>
-            <div className="row wrap-r gap-xs">
+            <div className="flex items-center flex-wrap gap-1">
               {questions.map((x, n) => (
                 <button key={x.id} type="button" className={cx("btn xs ic", n === i ? "dark" : answers[x.id] ? "soft" : "sec")} onClick={() => setI(n)} aria-label={t(answers[x.id] ? "ptest.questionNAnswered" : "ptest.questionN", { n: n + 1 })} aria-current={n === i ? "step" : undefined}>
                   {num(n + 1)}

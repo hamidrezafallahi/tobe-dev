@@ -30,7 +30,7 @@ export default function DataTable<T>({
 
   const table = (
     <table className="tbl" style={scroll ? { minWidth: scroll } : undefined}>
-      {caption ? <caption className="sr">{caption}</caption> : null}
+      {caption ? <caption className="sr-only">{caption}</caption> : null}
       <thead>
         <tr>
           {columns.map((c, i) => (

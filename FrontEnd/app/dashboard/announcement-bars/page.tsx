@@ -237,31 +237,31 @@ export default function AnnouncementBarsPage() {
               <Empty icon="megaphone" title={t("abar.emptyT")} text={t("abar.emptyS")} />
             </div>
           ) : (
-            <div className="col gap-m">
+            <div className="flex flex-col gap-4">
               {bars.map((b) => {
                 const [label, tone, dot] = statusOf(b, currentBar?.id ?? null, now);
                 return (
-                  <div key={b.id} className="card col gap-m">
+                  <div key={b.id} className="card flex flex-col gap-4">
                     <div style={{ borderRadius: 12, overflow: "hidden", border: "1px solid var(--line)" }}>
                       <AnnouncementView bar={b} interactive={false} />
                     </div>
-                    <div className="row wrap-r gap-s">
+                    <div className="flex items-center flex-wrap gap-2">
                       <Pill tone={tone} dot={dot}>
                         {t(label)}
                       </Pill>
-                      <span className="xs mut row gap-xs">
+                      <span className="xs mut flex items-center gap-1">
                         <Icon name="cal" size="s" />
                         {scheduleText(L, b)}
                       </span>
                       {b.linkUrl ? (
-                        <span className="xs mut row gap-xs">
+                        <span className="xs mut flex items-center gap-1">
                           <Icon name="link" size="s" />
                           <span className="ltr">{b.linkUrl}</span>
                         </span>
                       ) : null}
                       <span className="xs mut">{t("abar.order", { count: b.displayOrder })}</span>
-                      <span className="ms-auto row gap-s">
-                        <span className="row gap-xs xs m6">
+                      <span className="ms-auto flex items-center gap-2">
+                        <span className="flex items-center gap-1 xs m6">
                           {t("abar.show")}
                           <Switch on={b.isActive} onChange={() => void toggle(b)} label={t("abar.showBar", { message: b.messageFa })} disabled={busy} />
                         </span>
@@ -289,10 +289,10 @@ export default function AnnouncementBarsPage() {
         sub={t("abar.shellTitle")}
         footer={
           <>
-            <button type="button" className="btn sec grow" onClick={() => openEditor(null)}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => openEditor(null)}>
               {t("common.cancel")}
             </button>
-            <button type="button" className="btn pri grow" disabled={busy || Boolean(error)} onClick={() => void save()}>
+            <button type="button" className="btn pri min-w-0 flex-1" disabled={busy || Boolean(error)} onClick={() => void save()}>
               {t("common.save")}
             </button>
           </>
@@ -300,7 +300,7 @@ export default function AnnouncementBarsPage() {
       >
         {draft ? (
           <>
-            <div className="col gap-xs">
+            <div className="flex flex-col gap-1">
               <span className="lbl">{t("abar.preview")}</span>
               <div style={{ borderRadius: 12, overflow: "hidden", border: "1px solid var(--line)" }}>
                 <AnnouncementView
@@ -329,15 +329,15 @@ export default function AnnouncementBarsPage() {
               </div>
             </div>
             {ratio ? (
-              <span className="xs row gap-xs" style={{ color: ratio >= 4.5 ? "var(--ok)" : "var(--warn)" }}>
+              <span className="xs flex items-center gap-1" style={{ color: ratio >= 4.5 ? "var(--ok)" : "var(--warn)" }}>
                 <Icon name={ratio >= 4.5 ? "checkC" : "alert"} size="s" />
                 {t("abar.contrast", { ratio: num(Math.round(ratio * 10) / 10), verdict: ratio >= 4.5 ? t("abar.pass") : t("abar.fail") })}
               </span>
             ) : null}
             <div className="fld">
-              <span className="row between">
+              <span className="flex items-center gap-3 justify-between">
                 <span className="lbl">{t("abar.height")}</span>
-                <b className="num sm">{t("abar.px", { count: draft.heightPx })}</b>
+                <b className="tabular-nums sm">{t("abar.px", { count: draft.heightPx })}</b>
               </span>
               <input type="range" min={24} max={160} value={draft.heightPx} onChange={(e) => setDraft({ ...draft, heightPx: Number(e.target.value) })} aria-label={t("abar.height")} />
               <span className="hint">{t("abar.heightHint")}</span>
@@ -347,10 +347,10 @@ export default function AnnouncementBarsPage() {
                 {t("abar.bgImage")} <span className="opt">{t("abar.optional")}</span>
               </span>
               {previewImage ? (
-                <div className="row gap-m well">
+                <div className="flex items-center gap-4 well">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={previewImage} alt="" style={{ width: 96, height: 40, objectFit: "cover", borderRadius: 8, flex: "none" }} />
-                  <span className="xs mut grow" style={{ overflowWrap: "anywhere" }}>
+                  <span className="xs mut min-w-0 flex-1" style={{ overflowWrap: "anywhere" }}>
                     {draft.file ? t("abar.fileInfo", { name: draft.file.name, size: fileSize(draft.file.size) }) : t("abar.currentImage")}
                   </span>
                   <button
@@ -372,7 +372,7 @@ export default function AnnouncementBarsPage() {
                   <input
                     type="file"
                     accept={IMAGE_TYPES.join(",")}
-                    className="sr"
+                    className="sr-only"
                     onChange={(e) => {
                       const file = e.target.files?.[0] ?? null;
                       showPreview(file);
@@ -395,7 +395,7 @@ export default function AnnouncementBarsPage() {
               </Field>
               <div className="fld">
                 <span className="lbl">{t("abar.show")}</span>
-                <span className="row gap-s" style={{ height: 46 }}>
+                <span className="flex items-center gap-2" style={{ height: 46 }}>
                   <Switch on={draft.isActive} onChange={(v) => setDraft({ ...draft, isActive: v })} label={t("abar.show")} />
                   <span className="sm m6">{draft.isActive ? t("abar.on") : t("abar.off")}</span>
                 </span>
@@ -417,10 +417,10 @@ export default function AnnouncementBarsPage() {
         title={t("abar.deleteTitle")}
         footer={
           <>
-            <button type="button" className="btn sec grow" onClick={() => setToDelete(null)}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setToDelete(null)}>
               {t("common.cancel")}
             </button>
-            <button type="button" className="btn bad grow" disabled={busy} onClick={() => void remove()}>
+            <button type="button" className="btn bad min-w-0 flex-1" disabled={busy} onClick={() => void remove()}>
               {t("common.delete")}
             </button>
           </>

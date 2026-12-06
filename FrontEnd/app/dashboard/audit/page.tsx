@@ -236,7 +236,7 @@ export default function DashboardAuditPage() {
   };
   const entityCell = (r: AuditRow): ReactNode => (
     <span className="sm">
-      {entityLabel(L, r.entityType) ?? <span className="lat">{r.entityType}</span>} <span className="num ltr" style={{ display: "inline-block" }}>#{num(r.entityId)}</span>
+      {entityLabel(L, r.entityType) ?? <span className="lat">{r.entityType}</span>} <span className="tabular-nums ltr" style={{ display: "inline-block" }}>#{num(r.entityId)}</span>
     </span>
   );
 
@@ -275,7 +275,7 @@ export default function DashboardAuditPage() {
           <div className="toolbar">
             <SearchBox value={qInput} onChange={setQInput} placeholder={t("audit.search")} className="search" />
             <label style={{ display: "block", flex: "1 1 140px", maxWidth: 220, minWidth: 0 }}>
-              <span className="sr">{t("audit.user")}</span>
+              <span className="sr-only">{t("audit.user")}</span>
               <select className="inp" value={filters.actor} onChange={(e) => patch({ actor: e.target.value })}>
                 <option value="">{t("audit.allUsers")}</option>
                 {actorOptions.map(([id, name]) => (
@@ -286,7 +286,7 @@ export default function DashboardAuditPage() {
               </select>
             </label>
             <label style={{ display: "block", flex: "1 1 140px", maxWidth: 200, minWidth: 0 }}>
-              <span className="sr">{t("audit.operation")}</span>
+              <span className="sr-only">{t("audit.operation")}</span>
               <select className="inp" value={filters.action} onChange={(e) => patch({ action: e.target.value })}>
                 <option value="">{t("audit.allOperations")}</option>
                 {Object.keys(ACTION_TONE).map((k) => (
@@ -309,7 +309,7 @@ export default function DashboardAuditPage() {
           </div>
 
           {more ? (
-            <div id="audit-more" className="card s g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1, gap: 16 }}>
+            <div id="audit-more" className="card s grid grid-cols-1 gap-4 sm:grid-cols-2 desktop:grid-cols-4">
               <Field label={t("audit.entityType")}>
                 <select className="inp" value={filters.entityType} onChange={(e) => patch({ entityType: e.target.value })}>
                   <option value="">{t("audit.all")}</option>
@@ -321,7 +321,7 @@ export default function DashboardAuditPage() {
                 </select>
               </Field>
               <Field label={t("audit.entityId")} optional>
-                <input className="inp ltr num" inputMode="numeric" value={idInput} onChange={(e) => setIdInput(e.target.value)} placeholder="123" maxLength={10} />
+                <input className="inp ltr tabular-nums" inputMode="numeric" value={idInput} onChange={(e) => setIdInput(e.target.value)} placeholder="123" maxLength={10} />
               </Field>
               <Field label={t("audit.from")} hint={filters.from ? fmtDate(filters.from) : undefined}>
                 <DateField value={filters.from} onChange={(v) => patch({ from: v })} />
@@ -337,7 +337,7 @@ export default function DashboardAuditPage() {
           ) : error ? (
             <ErrorNote text={error} onRetry={() => void refetch()} />
           ) : (
-            <div className="col gap-m" aria-busy={isFetching} style={{ opacity: isFetching ? 0.6 : undefined, transition: "opacity .15s" }}>
+            <div className="flex flex-col gap-4" aria-busy={isFetching} style={{ opacity: isFetching ? 0.6 : undefined, transition: "opacity .15s" }}>
               <DataTable
                 rows={rows}
                 rowKey={(r) => r.id}
@@ -347,7 +347,7 @@ export default function DashboardAuditPage() {
                   {
                     header: t("audit.colTime"),
                     cell: (r) => (
-                      <span className="sm num" style={{ whiteSpace: "nowrap" }} title={`${fmtFullDate(r.at)} ${timeSecFa(L, r.at)}`}>
+                      <span className="sm tabular-nums" style={{ whiteSpace: "nowrap" }} title={`${fmtFullDate(r.at)} ${timeSecFa(L, r.at)}`}>
                         {whenFa(L, r.at)} · {fmtTime(r.at)}
                       </span>
                     ),
@@ -356,7 +356,7 @@ export default function DashboardAuditPage() {
                     header: t("audit.colUser"),
                     cell: (r) =>
                       r.actorName || r.actorUserId != null ? (
-                        <span className="row gap-s">
+                        <span className="flex items-center gap-2">
                           <Av name={r.actorName ?? "?"} size="s" />
                           <span className="sm">{r.actorName ?? `#${num(r.actorUserId)}`}</span>
                         </span>
@@ -380,7 +380,7 @@ export default function DashboardAuditPage() {
                 ]}
               />
               {rows.length ? (
-                <div className="row between wrap-r gap-s">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="xs mut">
                     {t("audit.count", { count: rows.length })}
                     {rows.length >= take ? t("audit.recent") : ""}
@@ -406,38 +406,38 @@ export default function DashboardAuditPage() {
         label={t("audit.eventDetails")}
       >
         {open && detail ? (
-          <div className="col gap-l">
+          <div className="flex flex-col gap-6">
             <dl className="kv">
               <dt>{t("audit.time")}</dt>
               <dd>
-                {fmtFullDate(open.at)} · <span className="num">{timeSecFa(L, open.at)}</span>
+                {fmtFullDate(open.at)} · <span className="tabular-nums">{timeSecFa(L, open.at)}</span>
               </dd>
               <dt>{t("audit.user")}</dt>
               <dd>
                 {open.actorName ?? t("audit.system")}
-                {open.actorUserId != null ? <span className="xs mut num"> #{num(open.actorUserId)}</span> : null}
+                {open.actorUserId != null ? <span className="xs mut tabular-nums"> #{num(open.actorUserId)}</span> : null}
               </dd>
               <dt>{t("audit.operation")}</dt>
-              <dd className="row gap-s" style={{ justifyContent: "flex-end" }}>
+              <dd className="flex items-center gap-2" style={{ justifyContent: "flex-end" }}>
                 {actionPill(open.action)}
-                <span className="xs mut mono ltr">{open.action}</span>
+                <span className="xs mut font-(family-name:--fm) ltr">{open.action}</span>
               </dd>
               <dt>{t("audit.colEntity")}</dt>
               <dd>
-                {entityLabel(L, open.entityType) ?? open.entityType} <span className="xs mut mono ltr">{open.entityType}</span> <span className="num">#{num(open.entityId)}</span>
+                {entityLabel(L, open.entityType) ?? open.entityType} <span className="xs mut font-(family-name:--fm) ltr">{open.entityType}</span> <span className="tabular-nums">#{num(open.entityId)}</span>
               </dd>
               <dt>{t("audit.eventId")}</dt>
-              <dd className="num">#{num(open.id)}</dd>
+              <dd className="tabular-nums">#{num(open.id)}</dd>
             </dl>
 
             <p className="sm well">{sentence(L, open, detail.b, detail.a)}</p>
 
             {detail.keys.length ? (
-              <div className="col gap-s">
+              <div className="flex flex-col gap-2">
                 <b className="h4">{detail.b ? t("audit.beforeAfter") : t("audit.recorded")}</b>
                 <div className="tbl-w">
                   <table className="tbl">
-                    <caption className="sr">{t("audit.values")}</caption>
+                    <caption className="sr-only">{t("audit.values")}</caption>
                     <thead>
                       <tr>
                         <th scope="col">{t("audit.field")}</th>
@@ -476,17 +476,17 @@ export default function DashboardAuditPage() {
                   {t("audit.raw")}
                 </summary>
                 {open.beforeJson ? (
-                  <div className="col gap-xs" style={{ marginTop: 10 }}>
+                  <div className="flex flex-col gap-1" style={{ marginTop: 10 }}>
                     <span className="xs mut">{t("audit.before")}</span>
-                    <pre className="mono ltr well xs" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                    <pre className="font-(family-name:--fm) ltr well xs" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                       {prettyJson(open.beforeJson)}
                     </pre>
                   </div>
                 ) : null}
                 {open.afterJson ? (
-                  <div className="col gap-xs" style={{ marginTop: 10 }}>
+                  <div className="flex flex-col gap-1" style={{ marginTop: 10 }}>
                     <span className="xs mut">{t("audit.after")}</span>
-                    <pre className="mono ltr well xs" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                    <pre className="font-(family-name:--fm) ltr well xs" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                       {prettyJson(open.afterJson)}
                     </pre>
                   </div>

@@ -18,7 +18,7 @@ export default function PushToggle() {
 
   if (state === "ask" || state === "off") {
     return (
-      <div className="col gap-xs" style={frame}>
+      <div className="flex flex-col gap-1" style={frame}>
         <span className="xs mut">{t(`pwa.device.${state}`)}</span>
         <button type="button" className="btn pri sm" disabled={busy} onClick={() => void turnOn()}>
           <Icon name="bell" size="s" />
@@ -30,7 +30,7 @@ export default function PushToggle() {
 
   if (state === "on") {
     return (
-      <div className="row between" style={{ ...frame, gap: 12 }}>
+      <div className="flex items-center gap-3 justify-between" style={{ ...frame, gap: 12 }}>
         <span className="xs mut">{t("pwa.device.on")}</span>
         <button type="button" className="lnk sm" style={{ flex: "none" }} disabled={busy} onClick={() => void turnOff()}>
           {t("pwa.device.turnOff")}
@@ -40,7 +40,7 @@ export default function PushToggle() {
   }
 
   return (
-    <div className="col gap-xs" style={frame}>
+    <div className="flex flex-col gap-1" style={frame}>
       <span className="xs mut">{t(`pwa.device.${state}`)}</span>
       {state === "unavailable" && hasStaffAccess(role) ? <span className="xs faint">{t("pwa.device.adminHint")}</span> : null}
     </div>

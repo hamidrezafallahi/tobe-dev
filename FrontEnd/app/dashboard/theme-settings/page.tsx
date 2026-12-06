@@ -37,7 +37,7 @@ function fontLabel(key: string | undefined, custom: FontOption[], locale: string
 
 function Dots({ theme }: { theme: ThemeSetting }) {
   return (
-    <span className="row" style={{ gap: 4, flex: "none" }} aria-hidden="true">
+    <span className="flex items-center gap-3" style={{ gap: 4, flex: "none" }} aria-hidden="true">
       {(["primaryColor", "secondaryColor", "highlightColor", "neutralColor"] as const).map((k) => (
         <span key={k} className="swatch" style={{ background: theme[k], boxShadow: "0 0 0 1px rgba(11,35,64,.15) inset" }} />
       ))}
@@ -104,12 +104,12 @@ export default function ThemeSettingsPage() {
       ) : (
         <>
           {live ? (
-            <section className="card split t-stack" style={{ ["--aside" as string]: "400px", padding: 0, overflow: "hidden", gap: 0 }}>
+            <section className="card grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "400px", padding: 0, overflow: "hidden", gap: 0 }}>
               <div style={{ padding: 22, background: "var(--paper)" }}>
                 <ThemePreview palette={toPalette(live)} />
               </div>
-              <div className="col gap-m" style={{ padding: 22 }}>
-                <div className="row wrap-r gap-s">
+              <div className="flex flex-col gap-4" style={{ padding: 22 }}>
+                <div className="flex items-center flex-wrap gap-2">
                   <Pill tone="ok" dot>
                     {t("theme.onSite")}
                   </Pill>
@@ -117,13 +117,13 @@ export default function ThemeSettingsPage() {
                 </div>
                 <h2 className="h2">{live.name}</h2>
                 <p className="sm mut">{t("theme.liveNote")}</p>
-                <dl className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 2, gap: "0 18px" }}>
+                <dl className="grid grid-cols-2 gap-3 sm:gap-5" style={{ gap: "0 18px" }}>
                   {KEY_COLORS.map(([k, label]) => (
                     <div key={k} style={{ padding: "10px 0", borderTop: "1px solid var(--line-2)", minWidth: 0 }}>
                       <dt className="xs mut">{t(label)}</dt>
-                      <dd className="row gap-s">
+                      <dd className="flex items-center gap-2">
                         <span className="swatch" style={{ background: live[k], boxShadow: "0 0 0 1px rgba(11,35,64,.15) inset" }} />
-                        <span className="mono xs ltr" style={{ textTransform: "uppercase" }}>
+                        <span className="font-(family-name:--fm) xs ltr" style={{ textTransform: "uppercase" }}>
                           {live[k]}
                         </span>
                       </dd>
@@ -131,7 +131,7 @@ export default function ThemeSettingsPage() {
                   ))}
                 </dl>
                 <p className="sm mut">{fontsLine(live)}</p>
-                <div className="row wrap-r gap-s">
+                <div className="flex items-center flex-wrap gap-2">
                   <Link className="btn pri" href={`${BASE}/${live.id}`}>
                     <Icon name="edit" size="s" />
                     {t("theme.edit")}
@@ -150,18 +150,18 @@ export default function ThemeSettingsPage() {
             </div>
           )}
 
-          <div className="row between">
+          <div className="flex items-center gap-3 justify-between">
             <h2 className="h2">{t("theme.all")}</h2>
             <span className="sm mut">{t("theme.count", { count: themes.length })}</span>
           </div>
-          <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
             {themes.map((theme) => (
-              <div key={theme.id} className="col gap-s">
+              <div key={theme.id} className="flex flex-col gap-2">
                 <Link className={theme.isActive ? "thumb-box on" : "thumb-box"} href={`${BASE}/${theme.id}`} aria-label={t("theme.editNamed", { name: theme.name })}>
                   <ThemePreview palette={toPalette(theme)} thumb />
                 </Link>
-                <div className="row between gap-s">
-                  <div className="col" style={{ gap: 0, minWidth: 0 }}>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-col gap-3" style={{ gap: 0, minWidth: 0 }}>
                     <span className="xs mut">{t("theme.numbered", { id: theme.id })}</span>
                     <b className="h4" style={{ overflowWrap: "anywhere" }}>
                       {theme.name}
@@ -171,8 +171,8 @@ export default function ThemeSettingsPage() {
                   <Dots theme={theme} />
                 </div>
                 {confirmId === theme.id ? (
-                  <div className="row wrap-r gap-s" style={{ borderTop: "1px solid var(--line-2)", paddingTop: 8 }}>
-                    <span className="sm grow" style={{ color: "var(--bad)" }}>
+                  <div className="flex items-center flex-wrap gap-2" style={{ borderTop: "1px solid var(--line-2)", paddingTop: 8 }}>
+                    <span className="sm min-w-0 flex-1" style={{ color: "var(--bad)" }}>
                       {t("theme.confirmDelete")}
                     </span>
                     <button type="button" className="btn ghost xs" onClick={() => setConfirmId(null)} disabled={busy}>
@@ -183,9 +183,9 @@ export default function ThemeSettingsPage() {
                     </button>
                   </div>
                 ) : (
-                  <div className="row wrap-r gap-xs" style={{ borderTop: "1px solid var(--line-2)", paddingTop: 8 }}>
+                  <div className="flex items-center flex-wrap gap-1" style={{ borderTop: "1px solid var(--line-2)", paddingTop: 8 }}>
                     {theme.isActive ? (
-                      <span className="row gap-xs sm m6" style={{ color: "var(--ok)" }}>
+                      <span className="flex items-center gap-1 sm m6" style={{ color: "var(--ok)" }}>
                         <Icon name="checkC" size="s" />
                         {t("theme.isLive")}
                       </span>
@@ -194,7 +194,7 @@ export default function ThemeSettingsPage() {
                         {t("theme.activate")}
                       </button>
                     )}
-                    <span className="ms-auto row gap-xs">
+                    <span className="ms-auto flex items-center gap-1">
                       <Link className="btn ghost xs" href={`${BASE}/${theme.id}`}>
                         {t("theme.edit")}
                       </Link>

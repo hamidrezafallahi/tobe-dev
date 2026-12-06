@@ -152,7 +152,7 @@ export default function DashboardClassesPage() {
           <div className="toolbar">
             <SearchBox value={q} onChange={setQ} placeholder={t("classesAdmin.search")} className="search" />
             <label className="inpw" style={{ maxWidth: 220 }}>
-              <span className="sr">{t("classesAdmin.term")}</span>
+              <span className="sr-only">{t("classesAdmin.term")}</span>
               <select className="inp" value={termId} onChange={(e) => setTermId(e.target.value)}>
                 <option value="">{t("classesAdmin.allTerms")}</option>
                 {termList.map((x) => (
@@ -183,9 +183,9 @@ export default function DashboardClassesPage() {
               {
                 header: t("classesAdmin.colClass"),
                 cell: (c) => (
-                  <span className="row gap-s">
+                  <span className="flex items-center gap-2">
                     <Lvl level={c.level} />
-                    <span className="col" style={{ gap: 0 }}>
+                    <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                       <b className="sm">{c.title}</b>
                       <span className="xs mut">
                         {[c.courseName ?? t("classesAdmin.noCourse"), ...classModeKeys(c).map((k) => t(k))].join(" · ")}
@@ -202,9 +202,9 @@ export default function DashboardClassesPage() {
                 cell: (c) => {
                   const fill = Math.round((c.enrollmentCount / Math.max(1, c.capacity)) * 100);
                   return (
-                    <span className="row gap-s" style={{ minWidth: 110 }}>
+                    <span className="flex items-center gap-2" style={{ minWidth: 110 }}>
                       <Bar value={fill} tone={fill < 50 ? "bad" : fill >= 85 ? "warn" : ""} small />
-                      <span className="xs num">
+                      <span className="xs tabular-nums">
                         {num(c.enrollmentCount)}/{num(c.capacity)}
                       </span>
                     </span>
@@ -214,7 +214,7 @@ export default function DashboardClassesPage() {
               {
                 header: t("classesAdmin.colWaitlist"),
                 cell: (c) => (
-                  <span className="row gap-xs wrap-r">
+                  <span className="flex items-center gap-1 flex-wrap">
                     {c.waitlistCount ? <Pill tone="navy">{t("classesAdmin.people", { count: c.waitlistCount })}</Pill> : <span className="xs mut">—</span>}
                     {c.pendingPaymentCount ? <Pill tone="warn">{t("classesAdmin.unpaid", { count: c.pendingPaymentCount })}</Pill> : null}
                   </span>
@@ -269,14 +269,14 @@ export default function DashboardClassesPage() {
                 {t("common.delete")}
               </button>
             ) : null}
-            <button type="submit" form="class-form" className="btn pri grow" disabled={busy || overbooked}>
+            <button type="submit" form="class-form" className="btn pri min-w-0 flex-1" disabled={busy || overbooked}>
               {form?.id ? t("common.save") : t("classesAdmin.createClass")}
             </button>
           </>
         }
       >
         {form ? (
-          <form id="class-form" className="col gap-m" onSubmit={(e) => void save(e)}>
+          <form id="class-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
             {!form.id ? (
               <Seg<Form["source"]>
                 items={[
@@ -314,7 +314,7 @@ export default function DashboardClassesPage() {
             <Field label={t("classesAdmin.titleLabel")} optional={form.source === "course" && !form.id} hint={form.source === "course" && !form.id ? t("classesAdmin.titleAuto") : t("classesAdmin.titleExample")}>
               <input className="inp" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={150} required={!(form.source === "course" && !form.id)} />
             </Field>
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               <span className="lbl">{t("classesAdmin.delivery")}</span>
               <Seg<ClassDeliveryMode>
                 items={CLASS_DELIVERY_MODES.map((m) => ({ value: m, label: t(MODE_KEY[m]) }))}
@@ -324,7 +324,7 @@ export default function DashboardClassesPage() {
                 stretch
               />
             </div>
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               <span className="lbl">{t("classesAdmin.format")}</span>
               <Seg<ClassFormat>
                 items={CLASS_FORMATS.map((f) => ({ value: f, label: t(MODE_KEY[f]) }))}
@@ -366,11 +366,11 @@ export default function DashboardClassesPage() {
                 </select>
               </Field>
               <Field label={t("classesAdmin.capacity")} hint={capacityHint} error={overbooked ? t("classesAdmin.overbooked", { count: editing?.enrollmentCount ?? 0 }) : undefined}>
-                <input className="inp num" type="number" min={seats.min} max={seats.max} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} disabled={seats.min === seats.max} required />
+                <input className="inp tabular-nums" type="number" min={seats.min} max={seats.max} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} disabled={seats.min === seats.max} required />
               </Field>
             </div>
             {form.id ? (
-              <div className="row between sm m6">
+              <div className="flex items-center gap-3 justify-between sm m6">
                 <span>{t("classesAdmin.isActive")}</span>
                 <Switch on={form.isActive} onChange={(v) => setForm({ ...form, isActive: v })} label={t("classesAdmin.activeSwitch")} />
               </div>

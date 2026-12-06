@@ -11,8 +11,8 @@ export default function CourseSyllabus({ units, sessionCount }: { units: Array<{
   const [open, setOpen] = useState<number | null>(0);
   const perUnit = sessionCount && units.length ? Math.max(1, Math.round(sessionCount / units.length)) : null;
   return (
-    <div className="col gap-m">
-      <div className="row between">
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-3 justify-between">
         <h2 className="h2">{t("coursePage.syllabus")}</h2>
         <span className="sm mut">
           {t("coursePage.units", { count: units.length })}
@@ -28,7 +28,7 @@ export default function CourseSyllabus({ units, sessionCount }: { units: Array<{
                 <span className="lat" style={{ color: "var(--faint)", fontSize: 15 }}>
                   {String(i + 1).padStart(2, "0")}
                 </span>
-                <span className="grow" style={{ textAlign: "start" }}>
+                <span className="min-w-0 flex-1" style={{ textAlign: "start" }}>
                   {u.title}
                 </span>
                 <Icon name={isOpen ? "chevU" : "chevD"} size="s" />

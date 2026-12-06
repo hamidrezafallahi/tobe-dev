@@ -86,11 +86,11 @@ export default function QuestionBankPage() {
           {rows.length === 0 ? (
             <Empty icon="layers" title={items.length ? t("qbank.noneFilter") : t("qbank.emptyT")} text={t("qbank.emptyS")} />
           ) : (
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               {rows.map((i) => (
-                <div key={i.id} className="card s row top gap-m wrap-r">
-                  <div className="col gap-s grow" style={{ minWidth: 240 }}>
-                    <span className="row gap-s">
+                <div key={i.id} className="card s flex items-start gap-4 flex-wrap">
+                  <div className="flex flex-col gap-2 min-w-0 flex-1" style={{ minWidth: 240 }}>
+                    <span className="flex items-center gap-2">
                       <Lvl level={i.levelCode} />
                       <span className="xs mut">
                         {isTrueFalseType(i.type) ? t("qedit.tf") : t("qedit.mcq")} · {i.usageCount ? t("qbank.usedIn", { count: i.usageCount }) : t("qbank.unused")}
@@ -99,7 +99,7 @@ export default function QuestionBankPage() {
                     <p className={cx(isLatin(i.prompt) && "lat ltr")} style={{ textAlign: isLatin(i.prompt) ? "left" : "start" }}>
                       {i.prompt}
                     </p>
-                    <div className="row wrap-r gap-xs">
+                    <div className="flex items-center flex-wrap gap-1">
                       {i.choices.map((c) => (
                         <span key={c.id} className={cx("pill", c.isCorrect ? "ok" : "out")}>
                           {c.isCorrect ? <Icon name="check" size="s" /> : null}
@@ -132,14 +132,14 @@ export default function QuestionBankPage() {
                 {t("common.delete")}
               </button>
             ) : null}
-            <button type="submit" form="bank-form" className="btn pri grow" disabled={busy}>
+            <button type="submit" form="bank-form" className="btn pri min-w-0 flex-1" disabled={busy}>
               {t("common.save")}
             </button>
           </>
         }
       >
         {edit ? (
-          <form id="bank-form" className="col gap-m" onSubmit={(e) => void save(e)}>
+          <form id="bank-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
             <Field label={t("qbank.level")}>
               <select className="inp" value={edit.level} onChange={(e) => setEdit({ ...edit, level: e.target.value })}>
                 {CEFR_LEVELS.map((l) => (

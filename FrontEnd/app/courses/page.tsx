@@ -40,10 +40,10 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
           itemListElement: list.map((c, i) => ({ "@type": "ListItem", position: i + 1, url: `${siteBaseUrl}/courses/${c.id}`, name: c.name })),
         }}
       />
-      <section className="phead">
-        <div className="wrap col gap-m">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-4">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("coursesPage.crumb")]]} />
-          <div className="col gap-s">
+          <div className="flex flex-col gap-2">
             <h1 className="h1">{t("coursesPage.h1")}</h1>
             <p className="lead">
               {schedule?.termName ? t("coursesPage.leadTerm", { term: schedule.termName }) : t("coursesPage.leadNoTerm")} {t("coursesPage.leadCompare")}

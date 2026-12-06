@@ -149,7 +149,7 @@ function Elapsed({ since }: { since: string }) {
   return (
     <span className="rchip" title="مدت کلاس">
       <span className="lv" />
-      <span className="num">{clockFa(s)}</span>
+      <span className="tabular-nums">{clockFa(s)}</span>
     </span>
   );
 }
@@ -161,7 +161,7 @@ function RecClock({ since }: { since: number }) {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, []);
-  return <span className="num">{clockFa(Math.max(0, Math.floor((now - since) / 1000)))}</span>;
+  return <span className="tabular-nums">{clockFa(Math.max(0, Math.floor((now - since) / 1000)))}</span>;
 }
 
 function WallClock() {
@@ -231,9 +231,9 @@ function AgendaBar({ agenda, canControl, onStep, onEdit }: { agenda: SessionAgen
         <div className="pop" role="menu" style={{ top: "calc(100% + 8px)", bottom: "auto", insetInlineStart: 0, translate: "none", flexDirection: "column", alignItems: "stretch", zIndex: 40 }}>
           {steps.map((s, i) => (
             <button key={s.id} type="button" role="menuitem" style={i === cur ? { background: "var(--teal-1)", color: "var(--teal-7)" } : undefined} onClick={() => { setOpen(false); onStep(i); }}>
-              <span className="num">{fa(i + 1)}.</span>
-              <span className="grow" style={{ textAlign: "start" }}>{s.title}</span>
-              <span className="xs mut num">{fa(s.minutes)} دقیقه</span>
+              <span className="tabular-nums">{fa(i + 1)}.</span>
+              <span className="min-w-0 flex-1" style={{ textAlign: "start" }}>{s.title}</span>
+              <span className="xs mut tabular-nums">{fa(s.minutes)} دقیقه</span>
             </button>
           ))}
           {cur != null ? (
@@ -1094,7 +1094,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   if (breakout && canModerate) {
     const focusGroup = breakout.teacherFocusGroup ?? null;
     stage = (
-      <div className="col gap-s" style={{ flex: 1, minHeight: 0 }}>
+      <div className="flex flex-col gap-2" style={{ flex: 1, minHeight: 0 }}>
         <BreakoutTeacherBar
           breakout={breakout}
           onExtend={() => act(tools.extendBreakout(2), "۲ دقیقه اضافه شد")}
@@ -1103,7 +1103,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
           onEnd={endBreakout}
         />
         {breakout.teacherBroadcast ? (
-          <div className="row gap-s wrap-r" role="status" style={{ background: "var(--hand)", color: "#2A1E00", borderRadius: 12, padding: "8px 14px" }}>
+          <div className="flex items-center gap-2 flex-wrap" role="status" style={{ background: "var(--hand)", color: "#2A1E00", borderRadius: 12, padding: "8px 14px" }}>
             <Icon name="megaphone" size="s" />
             <b>همهٔ گروه‌ها صدای شما را می‌شنوند</b>
             <span className="sm">گروه‌ها همچنان فقط صدای خودشان را دارند؛ شما صدای همه را می‌شنوید.</span>
@@ -1113,7 +1113,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
           </div>
         ) : null}
         {focusGroup != null ? (
-          <div className="row gap-s wrap-r" style={{ background: "var(--teal-l)", color: "#05211D", borderRadius: 12, padding: "8px 14px" }}>
+          <div className="flex items-center gap-2 flex-wrap" style={{ background: "var(--teal-l)", color: "#05211D", borderRadius: 12, padding: "8px 14px" }}>
             <b>شما در گروه {fa(focusGroup)} هستید</b>
             <span className="sm">فقط صدای این گروه را می‌شنوید و فقط آن‌ها صدای شما را می‌شنوند.</span>
             <button type="button" className="btn sm sec ms-auto" onClick={() => act(tools.setTeacherBreakoutFocus(null))}>
@@ -1121,15 +1121,15 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
             </button>
           </div>
         ) : null}
-        <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1, flex: 1, minHeight: 0, overflow: "auto", gap: 12, alignContent: "start" }}>
+        <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3" style={{ flex: 1, minHeight: 0, overflow: "auto", gap: 12, alignContent: "start" }}>
           {breakout.groups.map((g) => {
             const help = breakout.helpGroups.includes(g.group);
             const focused = focusGroup === g.group;
             const members = remoteTiles.filter((t) => g.userIds.includes(t.userId));
             const talking = members.find((t) => speaking[t.key]);
             return (
-              <div key={g.group} className="col gap-s" style={{ background: "var(--tile)", borderRadius: 16, padding: 12, border: `2px solid ${help ? "var(--hand)" : focused ? "var(--teal-l)" : "transparent"}` }}>
-                <div className="row between">
+              <div key={g.group} className="flex flex-col gap-2" style={{ background: "var(--tile)", borderRadius: 16, padding: 12, border: `2px solid ${help ? "var(--hand)" : focused ? "var(--teal-l)" : "transparent"}` }}>
+                <div className="flex items-center gap-3 justify-between">
                   <b>گروه {fa(g.group)}</b>
                   {help ? (
                     <span className="pill" style={{ background: "var(--hand)", color: "#2A1E00" }}>
@@ -1137,7 +1137,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
                       کمک می‌خواهند
                     </span>
                   ) : talking ? (
-                    <span className="xs row gap-xs" style={{ color: "var(--smuted)" }}>
+                    <span className="xs flex items-center gap-1" style={{ color: "var(--smuted)" }}>
                       <Icon name="vol" size="s" />
                       {talking.name.split(" ")[0]} در حال صحبت
                     </span>
@@ -1180,7 +1180,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
     ];
     const mates = groupTiles.filter((t) => !t.isLocal && !t.isTeacher).map((t) => t.name);
     stage = (
-      <div className="col gap-s" style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+      <div className="flex flex-col gap-2" style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
         <BreakoutStudentBanner breakout={breakout} group={myGroup} mates={mates} teacherName={teacherTile?.name ?? lobby?.teacherName ?? "استاد"} onCallTeacher={() => act(tools.callTeacher())} />
         <div className="gal" style={{ ["--gc" as string]: groupTiles.length <= 1 ? 1 : 2, minHeight: isPhone ? 320 : 0 }}>
           {groupTiles.map((t) => (
@@ -1461,7 +1461,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
         {!isPhone ? (
           <span className={cx("rchip", roomFull && "warn")} title={roomFull ? "ظرفیت اتاق تکمیل است" : `ظرفیت اتاق: حداکثر ${fa(maxParticipants)} نفر`}>
             <Icon name="users" />
-            <span className="num">{occupancy}</span>
+            <span className="tabular-nums">{occupancy}</span>
           </span>
         ) : (
           <button type="button" className="cb" aria-label={`خروجی صدا: ${OUTPUT_FA[webrtc.audioOutputMode]}`} onClick={cycleOutput}>
@@ -1491,11 +1491,11 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
             </div>
           ) : null}
           {canModerate && pendingAv.length && panel !== "people" ? (
-            <div className="card s col gap-s" data-testid="av-request-float" style={{ position: "absolute", top: 8, insetInlineEnd: 8, zIndex: 8, width: "min(340px,calc(100% - 16px))", color: "var(--text)" }}>
+            <div className="card s flex flex-col gap-2" data-testid="av-request-float" style={{ position: "absolute", top: 8, insetInlineEnd: 8, zIndex: 8, width: "min(340px,calc(100% - 16px))", color: "var(--text)" }}>
               <b className="sm">درخواست صدا و تصویر ({fa(pendingAv.length)})</b>
               {pendingAv.slice(0, 3).map((req) => (
-                <div key={req.userId} className="row gap-s">
-                  <span className="sm grow" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <div key={req.userId} className="flex items-center gap-2">
+                  <span className="sm min-w-0 flex-1" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {req.fullName || nameOf[req.userId] || `کاربر ${fa(req.userId)}`}
                   </span>
                   <button type="button" className="btn pri xs" onClick={() => act(hub.setMediaPermission(req.userId, true, true))}>
@@ -1533,7 +1533,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
 
       <footer className="rbar">
         <div className="rtitle d-only" style={{ minWidth: 150 }}>
-          <b className="num">
+          <b className="tabular-nums">
             <WallClock />
           </b>
           <span>{rs?.roomCode ? `کد کلاس ${rs.roomCode}` : lobby?.teacherName ?? ""}</span>
@@ -1552,7 +1552,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
           {leaveBtn}
         </div>
         {!isPhone ? (
-          <div className="row gap-xs">
+          <div className="flex items-center gap-1">
             <CB icon="users" label="افراد" text="افراد" tone={panel === "people" ? "act" : undefined} pressed={panel === "people"} badge={peopleBadge ? fa(peopleBadge) : undefined} onClick={() => togglePanel("people")} />
             {chatBtn}
             <CB icon="words" label="واژه‌ها" text="واژه‌ها" tone={panel === "words" ? "act" : undefined} pressed={panel === "words"} badge={tools.autoSavedWordIds.size && panel !== "words" ? fa(tools.words.length) : undefined} onClick={() => togglePanel("words")} />
@@ -1569,18 +1569,18 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
         </div>
       </Sheet>
       <Sheet open={isPhone && moreOpen} onClose={() => setMoreOpen(false)} label="ابزارهای بیشتر">
-        <div className="g" style={{ ["--cm" as string]: 3, gap: 8 }}>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 desktop:grid-cols-3">
           {more.map((m) => (
-            <button key={m.text} type="button" className="col gap-xs" aria-disabled={m.off || undefined} title={m.note} onClick={runMore(m.onClick)} style={{ alignItems: "center", padding: "14px 6px", borderRadius: 14, background: m.active ? "var(--teal-1)" : "var(--paper)", color: m.active ? "var(--teal-7)" : undefined, opacity: m.off ? 0.5 : undefined, fontSize: 12.5, fontWeight: 600, textAlign: "center" }}>
+            <button key={m.text} type="button" className="flex flex-col gap-1" aria-disabled={m.off || undefined} title={m.note} onClick={runMore(m.onClick)} style={{ alignItems: "center", padding: "14px 6px", borderRadius: 14, background: m.active ? "var(--teal-1)" : "var(--paper)", color: m.active ? "var(--teal-7)" : undefined, opacity: m.off ? 0.5 : undefined, fontSize: 12.5, fontWeight: 600, textAlign: "center" }}>
               <Icon name={m.icon} />
               {m.text}
             </button>
           ))}
         </div>
         {admitted ? (
-          <div className="col gap-s" style={{ marginTop: 14 }}>
+          <div className="flex flex-col gap-2" style={{ marginTop: 14 }}>
             <span className="xs mut">واکنش سریع</span>
-            <div className="row wrap-r gap-xs">
+            <div className="flex items-center flex-wrap gap-1">
               {REACTIONS.map((k) => (
                 <button key={k} type="button" className="btn sec sm" onClick={runMore(() => act(tools.sendReaction(k)))}>
                   <Icon name={REACTION_FA[k][1]} size="s" />

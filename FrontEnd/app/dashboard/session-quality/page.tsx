@@ -174,7 +174,7 @@ export default function SessionQualityPage() {
           <div className="toolbar">
             <SearchBox value={q} onChange={setQ} placeholder={t("sq.search")} className="search" />
             <label className="inpw" style={{ width: 260, maxWidth: "100%" }}>
-              <span className="sr">{t("sq.session")}</span>
+              <span className="sr-only">{t("sq.session")}</span>
               <select className="inp" value={sessionId} onChange={(e) => setSessionId(e.target.value)}>
                 <option value="">{t("sq.allSessions")}</option>
                 {sessionOptions.map((id) => (
@@ -185,7 +185,7 @@ export default function SessionQualityPage() {
               </select>
             </label>
             <label className="inpw" style={{ width: 180, maxWidth: "100%" }}>
-              <span className="sr">{t("sq.samples")}</span>
+              <span className="sr-only">{t("sq.samples")}</span>
               <select className="inp" value={take} onChange={(e) => setTake(Number(e.target.value))}>
                 {TAKES.map((n) => (
                   <option key={n} value={n}>
@@ -194,7 +194,7 @@ export default function SessionQualityPage() {
                 ))}
               </select>
             </label>
-            <span className="row gap-s sm m6">
+            <span className="flex items-center gap-2 sm m6">
               {t("sq.auto")}
               <Switch on={auto} onChange={setAuto} label={t("sq.autoLabel")} />
             </span>
@@ -215,7 +215,7 @@ export default function SessionQualityPage() {
             />
           ) : (
             <>
-              <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 2 }}>
+              <div className="grid grid-cols-2 gap-3 sm:gap-5 desktop:grid-cols-4">
                 <Kpi label={t("sq.kpiSessions")} value={num(sessionCount)} delta={t("sq.kpiSessionsDelta", { samples: scoped.length, links: links.length })} icon="video" tone="navy" />
                 <Kpi
                   label={t("sq.kpiLoss")}
@@ -252,7 +252,7 @@ export default function SessionQualityPage() {
 
               {buckets.length > 1 ? <LossChart buckets={buckets} /> : null}
 
-              <div className="col gap-s">
+              <div className="flex flex-col gap-2">
                 <Chips<SevFilter>
                   items={[
                     { value: "all", label: t("sq.all"), count: scoped.length },
@@ -279,9 +279,9 @@ export default function SessionQualityPage() {
                   {
                     header: t("sq.colLink"),
                     cell: (s) => (
-                      <span className="row gap-s">
+                      <span className="flex items-center gap-2">
                         <Av name={userName(s.reporterUserId)} size="s" />
-                        <span className="col" style={{ gap: 0, minWidth: 0 }}>
+                        <span className="flex flex-col gap-3" style={{ gap: 0, minWidth: 0 }}>
                           <b className="sm">{userName(s.reporterUserId)}</b>
                           <span className="xs mut">{t("sq.from", { name: userName(s.peerUserId) })}</span>
                         </span>
@@ -291,8 +291,8 @@ export default function SessionQualityPage() {
                   {
                     header: t("sq.colTime"),
                     cell: (s) => (
-                      <span className="col" style={{ gap: 0 }}>
-                        <span className="num xs">{clockFa(L, s.atUtc)}</span>
+                      <span className="flex flex-col gap-3" style={{ gap: 0 }}>
+                        <span className="tabular-nums xs">{clockFa(L, s.atUtc)}</span>
                         <span className="xs faint">{relDay(s.atUtc)}</span>
                       </span>
                     ),
@@ -312,14 +312,14 @@ export default function SessionQualityPage() {
                     cell: (s) => {
                       const v = s.packetLossPercent;
                       return (
-                        <b className="num" style={{ color: v >= 8 ? "var(--bad)" : v >= 2 ? "var(--warn)" : undefined }}>
+                        <b className="tabular-nums" style={{ color: v >= 8 ? "var(--bad)" : v >= 2 ? "var(--warn)" : undefined }}>
                           {lossFa(L, v)}
                         </b>
                       );
                     },
                   },
-                  { header: t("sq.colLost"), end: true, cell: (s) => <span className="num xs">{grp(s.packetsLost)} / {grp(s.packetsReceived)}</span> },
-                  { header: t("sq.colRtt"), end: true, cell: (s) => <span className="num">{s.rttMs === null || s.rttMs === undefined ? "—" : num(s.rttMs.toFixed(1))}</span> },
+                  { header: t("sq.colLost"), end: true, cell: (s) => <span className="tabular-nums xs">{grp(s.packetsLost)} / {grp(s.packetsReceived)}</span> },
+                  { header: t("sq.colRtt"), end: true, cell: (s) => <span className="tabular-nums">{s.rttMs === null || s.rttMs === undefined ? "—" : num(s.rttMs.toFixed(1))}</span> },
                   {
                     header: t("sq.quality"),
                     cell: (s) => {
@@ -358,7 +358,7 @@ export default function SessionQualityPage() {
             {detail ? (
               <button
                 type="button"
-                className="btn sec grow"
+                className="btn sec min-w-0 flex-1"
                 onClick={() => {
                   setSessionId(String(detail.sessionId));
                   setDetail(null);
@@ -368,61 +368,61 @@ export default function SessionQualityPage() {
                 {t("sq.onlyThis")}
               </button>
             ) : null}
-            <button type="button" className="btn pri grow" onClick={() => setDetail(null)}>
+            <button type="button" className="btn pri min-w-0 flex-1" onClick={() => setDetail(null)}>
               {t("sq.close")}
             </button>
           </>
         }
       >
         {detail ? (
-          <div className="col gap-l">
-            <div className="row gap-s wrap-r">
+          <div className="flex flex-col gap-6">
+            <div className="flex items-center gap-2 flex-wrap">
               <Pill tone={SEV[sevOf(detail)][1]} dot>
                 {t(SEV[sevOf(detail)][0])}
               </Pill>
               <span className="sm">
-                {fmtFullDate(detail.atUtc)} · <span className="num">{clockFa(L, detail.atUtc)}</span>
+                {fmtFullDate(detail.atUtc)} · <span className="tabular-nums">{clockFa(L, detail.atUtc)}</span>
               </span>
             </div>
             <dl className="kv">
               <dt>{t("sq.session")}</dt>
               <dd>
-                {sessionName(detail.sessionId)} <span className="faint num">#{num(detail.sessionId)}</span>
+                {sessionName(detail.sessionId)} <span className="faint tabular-nums">#{num(detail.sessionId)}</span>
               </dd>
               <dt>{t("sq.reporter")}</dt>
               <dd>
-                {userName(detail.reporterUserId)} <span className="faint num">#{num(detail.reporterUserId)}</span>
+                {userName(detail.reporterUserId)} <span className="faint tabular-nums">#{num(detail.reporterUserId)}</span>
               </dd>
               <dt>{t("sq.peer")}</dt>
               <dd>
-                {userName(detail.peerUserId)} <span className="faint num">#{num(detail.peerUserId)}</span>
+                {userName(detail.peerUserId)} <span className="faint tabular-nums">#{num(detail.peerUserId)}</span>
               </dd>
               <dt>{t("sq.connId")}</dt>
               <dd>
-                <code className="mono xs ltr" style={{ wordBreak: "break-all", userSelect: "all" }}>
+                <code className="font-(family-name:--fm) xs ltr" style={{ wordBreak: "break-all", userSelect: "all" }}>
                   {detail.peerConnectionId}
                 </code>
               </dd>
               <dt>packet loss</dt>
-              <dd className="num">{lossFa(L, detail.packetLossPercent)}</dd>
+              <dd className="tabular-nums">{lossFa(L, detail.packetLossPercent)}</dd>
               <dt>{t("sq.packets")}</dt>
-              <dd className="num">
+              <dd className="tabular-nums">
                 {t("sq.lostOf", { lost: grp(detail.packetsLost), total: grp(detail.packetsLost + detail.packetsReceived) })}
               </dd>
               <dt>RTT</dt>
-              <dd className="num">{detail.rttMs === null || detail.rttMs === undefined ? t("sq.notReported") : t("sq.msValue", { value: num(detail.rttMs.toFixed(1)) })}</dd>
+              <dd className="tabular-nums">{detail.rttMs === null || detail.rttMs === undefined ? t("sq.notReported") : t("sq.msValue", { value: num(detail.rttMs.toFixed(1)) })}</dd>
             </dl>
-            <section className="col gap-s">
+            <section className="flex flex-col gap-2">
               <b className="h4">{t("sq.linkHistory")}</b>
               {linkHistory.length ? (
-                <div className="col gap-xs">
+                <div className="flex flex-col gap-1">
                   {linkHistory.map((s, i) => {
                     const [label, tone] = SEV[sevOf(s)];
                     return (
-                      <div key={`${s.atUtc}-${i}`} className="row gap-s wrap-r well" style={{ padding: "8px 12px" }}>
-                        <span className="num xs">{clockFa(L, s.atUtc)}</span>
-                        <b className="num sm">{lossFa(L, s.packetLossPercent)}</b>
-                        <span className="xs mut num">{s.rttMs === null || s.rttMs === undefined ? "RTT —" : `RTT ${num(Math.round(s.rttMs))}`}</span>
+                      <div key={`${s.atUtc}-${i}`} className="flex items-center gap-2 flex-wrap well" style={{ padding: "8px 12px" }}>
+                        <span className="tabular-nums xs">{clockFa(L, s.atUtc)}</span>
+                        <b className="tabular-nums sm">{lossFa(L, s.packetLossPercent)}</b>
+                        <span className="xs mut tabular-nums">{s.rttMs === null || s.rttMs === undefined ? "RTT —" : `RTT ${num(Math.round(s.rttMs))}`}</span>
                         <span className="ms-auto">
                           <Pill tone={tone}>{t(label)}</Pill>
                         </span>
@@ -455,8 +455,8 @@ function LossChart({ buckets }: { buckets: Array<{ t: number; avg: number }> }) 
   const avgAll = buckets.reduce((n, b) => n + b.avg, 0) / buckets.length;
 
   return (
-    <section className="card col gap-m">
-      <div className="row between wrap-r gap-s">
+    <section className="card flex flex-col gap-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <b className="h3">{t("sq.chartTitle")}</b>
         <span className="xs mut">{t("sq.chartSub", { count: buckets.length })}</span>
       </div>
@@ -500,21 +500,21 @@ function LossChart({ buckets }: { buckets: Array<{ t: number; avg: number }> }) 
           ))}
         </div>
         <span aria-hidden="true" />
-        <div className="row between xs faint" style={{ direction: "ltr" }}>
-          <span className="num">{clockFa(L, buckets[0].t)}</span>
-          <span className="num">{clockFa(L, buckets[buckets.length - 1].t)}</span>
+        <div className="flex items-center gap-3 justify-between xs faint" style={{ direction: "ltr" }}>
+          <span className="tabular-nums">{clockFa(L, buckets[0].t)}</span>
+          <span className="tabular-nums">{clockFa(L, buckets[buckets.length - 1].t)}</span>
         </div>
       </div>
-      <div className="row wrap-r gap-m xs mut">
-        <span className="row gap-s">
+      <div className="flex items-center flex-wrap gap-4 xs mut">
+        <span className="flex items-center gap-2">
           <span style={{ width: 16, borderTop: "2.5px solid var(--teal)" }} aria-hidden="true" />
           {t("sq.avgLoss")}
         </span>
-        <span className="row gap-s">
+        <span className="flex items-center gap-2">
           <span style={{ width: 16, borderTop: "2px dashed var(--warn)" }} aria-hidden="true" />
           {t("sq.fairLine")}
         </span>
-        <span className="row gap-s">
+        <span className="flex items-center gap-2">
           <span style={{ width: 16, borderTop: "2px dashed var(--bad)" }} aria-hidden="true" />
           {t("sq.poorLine")}
         </span>

@@ -110,14 +110,14 @@ export default function AssignmentGradePage() {
             </Field>
           </div>
           <div className="gradegrid">
-            <aside className="card s col gap-xs d-only">
+            <aside className="card s flex flex-col gap-1 d-only">
               <b className="sm" style={{ padding: "4px 6px 8px" }}>
                 {t("grade.handinsList")}
               </b>
               {rows.map((r) => (
-                <button key={r.id} type="button" className="row gap-s" onClick={() => setCurrentId(r.id)} style={{ padding: 8, borderRadius: 10, background: current?.id === r.id ? "var(--teal-1)" : undefined, textAlign: "start" }} aria-current={current?.id === r.id ? "true" : undefined}>
+                <button key={r.id} type="button" className="flex items-center gap-2" onClick={() => setCurrentId(r.id)} style={{ padding: 8, borderRadius: 10, background: current?.id === r.id ? "var(--teal-1)" : undefined, textAlign: "start" }} aria-current={current?.id === r.id ? "true" : undefined}>
                   <Av name={r.studentName ?? "?"} size="s" />
-                  <span className="sm m6 grow" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <span className="sm m6 min-w-0 flex-1" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {r.studentName}
                   </span>
                   {r.score != null ? <Pill tone="ok">{num(r.score)}</Pill> : r.isLate ? <Pill tone="bad">{t("grade.late")}</Pill> : <Pill tone="warn">{t("grade.waiting")}</Pill>}
@@ -131,10 +131,10 @@ export default function AssignmentGradePage() {
             </aside>
 
             {current ? (
-              <article className="card col gap-m" style={{ minWidth: 0 }}>
-                <div className="row gap-s">
+              <article className="card flex flex-col gap-4" style={{ minWidth: 0 }}>
+                <div className="flex items-center gap-2">
                   <Av name={current.studentName ?? "?"} />
-                  <div className="col grow" style={{ gap: 0 }}>
+                  <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                     <b>{current.studentName}</b>
                     <span className="xs mut">
                       {current.submittedAt ? t("grade.submittedAt", { date: fmtFullDate(current.submittedAt), time: fmtTime(current.submittedAt) }) : ""}
@@ -149,18 +149,18 @@ export default function AssignmentGradePage() {
                   </div>
                 ) : null}
                 {current.linkUrl ? (
-                  <a className="row gap-s well" href={current.linkUrl} target="_blank" rel="noopener noreferrer">
+                  <a className="flex items-center gap-2 well" href={current.linkUrl} target="_blank" rel="noopener noreferrer">
                     <Icon name="link" size="s" />
-                    <span className="sm grow ltr" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                    <span className="sm min-w-0 flex-1 ltr" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
                       {current.linkUrl}
                     </span>
                     <Icon name="ext" size="s" />
                   </a>
                 ) : null}
                 {current.filePath ? (
-                  <a className="row gap-s well" href={current.filePath} target="_blank" rel="noopener noreferrer">
+                  <a className="flex items-center gap-2 well" href={current.filePath} target="_blank" rel="noopener noreferrer">
                     <Icon name="clip" size="s" />
-                    <span className="sm grow ltr">{current.originalFileName || t("grade.file")}</span>
+                    <span className="sm min-w-0 flex-1 ltr">{current.originalFileName || t("grade.file")}</span>
                     <Icon name="download" size="s" />
                   </a>
                 ) : null}
@@ -169,23 +169,23 @@ export default function AssignmentGradePage() {
             ) : null}
 
             {current && draft ? (
-              <aside className="card col gap-m sticky">
-                <div className="row between">
+              <aside data-sticky-aside className="card flex flex-col gap-4 sm:sticky sm:top-24">
+                <div className="flex items-center gap-3 justify-between">
                   <b className="h3">{draft.rubric ? t("grade.rubric") : t("grade.score")}</b>
-                  <b className="h2 num">
+                  <b className="h2 tabular-nums">
                     {num(total)} <small className="sm mut">{t("grade.outOf", { max })}</small>
                   </b>
                 </div>
-                <div className="row between sm">
+                <div className="flex items-center gap-3 justify-between sm">
                   <span>{t("grade.useRubric")}</span>
                   <Switch on={draft.rubric} onChange={(v) => setDraft({ ...draft, rubric: v })} label={t("grade.rubric")} />
                 </div>
                 {draft.rubric ? (
                   CRITERIA.map(([k, label]) => (
-                    <div key={k} className="col gap-xs">
-                      <div className="row between sm">
+                    <div key={k} className="flex flex-col gap-1">
+                      <div className="flex items-center gap-3 justify-between sm">
                         <b>{t(label)}</b>
-                        <span className="num mut">
+                        <span className="tabular-nums mut">
                           {t("grade.scoreOf", { score: draft[k], max })}
                         </span>
                       </div>
@@ -193,7 +193,7 @@ export default function AssignmentGradePage() {
                         {[1, 2, 3, 4, 5].map((n) => {
                           const val = Math.round((max * n) / 5);
                           return (
-                            <button key={n} type="button" role="radio" aria-checked={draft[k] === val} className={cx("grow", draft[k] === val && "on")} style={{ justifyContent: "center" }} onClick={() => setDraft({ ...draft, [k]: val })}>
+                            <button key={n} type="button" role="radio" aria-checked={draft[k] === val} className={cx("min-w-0 flex-1", draft[k] === val && "on")} style={{ justifyContent: "center" }} onClick={() => setDraft({ ...draft, [k]: val })}>
                               {num(val)}
                             </button>
                           );
@@ -203,18 +203,18 @@ export default function AssignmentGradePage() {
                   ))
                 ) : (
                   <Field label={t("grade.score")}>
-                    <input className="inp num" type="number" min={0} max={max} value={draft.score} onChange={(e) => setDraft({ ...draft, score: Math.max(0, Math.min(max, Number(e.target.value) || 0)) })} />
+                    <input className="inp tabular-nums" type="number" min={0} max={max} value={draft.score} onChange={(e) => setDraft({ ...draft, score: Math.max(0, Math.min(max, Number(e.target.value) || 0)) })} />
                   </Field>
                 )}
                 {draft.rubric ? <span className="xs mut">{t("grade.rubricNote")}</span> : null}
                 <Field label={t("grade.feedback")}>
                   <textarea className="inp" rows={4} value={draft.feedback} onChange={(e) => setDraft({ ...draft, feedback: e.target.value })} maxLength={4000} placeholder={t("grade.feedbackPh")} />
                 </Field>
-                <div className="row gap-s">
-                  <button type="button" className="btn sec grow" disabled={busy} onClick={() => void grade(false)}>
+                <div className="flex items-center gap-2">
+                  <button type="button" className="btn sec min-w-0 flex-1" disabled={busy} onClick={() => void grade(false)}>
                     {t("common.save")}
                   </button>
-                  <button type="button" className="btn pri grow" disabled={busy} onClick={() => void grade(true)}>
+                  <button type="button" className="btn pri min-w-0 flex-1" disabled={busy} onClick={() => void grade(true)}>
                     {t("grade.saveNext")}
                     <Icon name="arrowL" size="s" />
                   </button>

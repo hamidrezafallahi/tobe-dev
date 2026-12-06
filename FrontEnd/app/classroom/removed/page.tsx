@@ -16,7 +16,7 @@ export default function ClassroomRemovedPage() {
 
   return (
     <main style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: "var(--paper)", padding: 20 }}>
-      <div className="card col gap-m" style={{ maxWidth: 480, width: "100%", alignItems: "center", textAlign: "center", padding: "36px 28px" }}>
+      <div className="card flex flex-col gap-4" style={{ maxWidth: 480, width: "100%", alignItems: "center", textAlign: "center", padding: "36px 28px" }}>
         <span className="ico l bad" style={{ width: 64, height: 64, borderRadius: "50%" }}>
           <Icon name="door" size="l" />
         </span>
@@ -26,7 +26,7 @@ export default function ClassroomRemovedPage() {
           {t("roomPage.backClasses")}
         </Link>
         <p className="xs mut">
-          {t("roomPage.removedContact")} <b className="num">{contactDetails(t).phone}</b>
+          {t("roomPage.removedContact")} <b className="tabular-nums">{contactDetails(t).phone}</b>
         </p>
       </div>
     </main>

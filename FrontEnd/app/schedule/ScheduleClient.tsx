@@ -55,10 +55,10 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
   const dayItems = items.filter((i) => dayOf(i) === day).sort((a, b) => a.startsAtUtc.localeCompare(b.startsAtUtc));
 
   return (
-    <section className="sect s">
-      <div className="wrap col gap-m">
-        <div className="row between wrap-r gap-m">
-          <div className="row wrap-r gap-s">
+    <section className="py-8 sm:py-12">
+      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-4">
+        <div className="flex items-center justify-between flex-wrap gap-4">
+          <div className="flex items-center flex-wrap gap-2">
             <Chips<Band>
               items={[
                 { value: "all", label: t("schedulePage.allLevels") },
@@ -72,9 +72,9 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
             />
             {teachers.length > 1 ? (
               <>
-                <span className="vline dt-only" />
+                <span className="w-px self-stretch bg-(--line) dt-only" />
                 <label className="inpw dt-only">
-                  <span className="sr">{t("schedulePage.teacher")}</span>
+                  <span className="sr-only">{t("schedulePage.teacher")}</span>
                   <select className="inp" style={{ height: 36, fontSize: 13.5, width: "auto" }} value={teacher} onChange={(e) => setTeacher(e.target.value)}>
                     <option value="all">{t("schedulePage.allTeachers")}</option>
                     {teachers.map((name) => (
@@ -87,11 +87,11 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
               </>
             ) : null}
           </div>
-          <div className="row gap-s">
+          <div className="flex items-center gap-2">
             <button type="button" className="btn sec sm ic" aria-label={t("schedulePage.prevWeek")} onClick={() => setOffset(offset - 1)} disabled={offset <= 0}>
               <Icon name="chevR" size="s" />
             </button>
-            <b className="sm num">
+            <b className="sm tabular-nums">
               {t("fmt.range", { from: fmtDate(start, false), to: fmtDate(addDays(start, 6), false) })}
             </b>
             <button type="button" className="btn sec sm ic" aria-label={t("schedulePage.nextWeek")} onClick={() => setOffset(offset + 1)} disabled={offset >= 6}>
@@ -113,7 +113,7 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
             <div className="dt-only">
               <WeekGrid days={dayLabels} todayIndex={todayIdx} events={events} />
             </div>
-            <div className="m-only col gap-m">
+            <div className="m-only flex flex-col gap-4">
               <Chips
                 scroll
                 items={weekdays.map((d, i) => ({ value: String(i), label: `${d} ${dayNums[i]}`, count: items.filter((x) => dayOf(x) === i).length || undefined }))}
@@ -121,19 +121,19 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
                 onChange={(v) => setDay(Number(v))}
                 label={t("schedulePage.day")}
               />
-              <div className="col gap-s">
+              <div className="flex flex-col gap-2">
                 {dayItems.length === 0 ? (
                   <Empty icon="cal" title={t("schedulePage.emptyDayT")} text={t("schedulePage.emptyDayS")} />
                 ) : (
                   dayItems.map((i) => (
-                    <Link key={i.occurrenceId} className="card s row gap-m" href={i.courseId ? `/courses/${i.courseId}` : "/placement-request"}>
-                      <span className="col" style={{ alignItems: "center", minWidth: 52, gap: 0 }}>
-                        <b className="num">{hhmm(hours(i.startsAtUtc))}</b>
-                        <span className="xs mut num">{hhmm(hours(i.endsAtUtc))}</span>
+                    <Link key={i.occurrenceId} className="card s flex items-center gap-4" href={i.courseId ? `/courses/${i.courseId}` : "/placement-request"}>
+                      <span className="flex flex-col gap-3" style={{ alignItems: "center", minWidth: 52, gap: 0 }}>
+                        <b className="tabular-nums">{hhmm(hours(i.startsAtUtc))}</b>
+                        <span className="xs mut tabular-nums">{hhmm(hours(i.endsAtUtc))}</span>
                       </span>
-                      <span className="vline" />
-                      <span className="col grow" style={{ gap: 2 }}>
-                        <span className="row gap-s">
+                      <span className="w-px self-stretch bg-(--line)" />
+                      <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2 }}>
+                        <span className="flex items-center gap-2">
                           <Lvl level={i.level} />
                           <b className="sm">{i.courseName ?? i.classTitle}</b>
                         </span>
@@ -145,20 +145,20 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
                 )}
               </div>
             </div>
-            <div className="row wrap-r gap-l xs mut dt-only">
-              <span className="row gap-xs">
+            <div className="flex items-center flex-wrap gap-6 xs mut dt-only">
+              <span className="flex items-center gap-1">
                 <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--teal-0)", borderInlineStart: "3px solid var(--teal)" }} />
                 {t("schedulePage.levelA")}
               </span>
-              <span className="row gap-xs">
+              <span className="flex items-center gap-1">
                 <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--navy-1)", borderInlineStart: "3px solid var(--navy)" }} />
                 {t("schedulePage.levelB")}
               </span>
-              <span className="row gap-xs">
+              <span className="flex items-center gap-1">
                 <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--warn-1)", borderInlineStart: "3px solid var(--warn)" }} />
                 {t("schedulePage.levelC")}
               </span>
-              <span className="row gap-xs">
+              <span className="flex items-center gap-1">
                 <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--live-1)", borderInlineStart: "3px solid var(--live)" }} />
                 {t("schedulePage.live")}
               </span>

@@ -23,7 +23,7 @@ export async function SectionHead({ id, title, href, more, sub }: { id?: string;
   const { t } = await getI18n();
   return (
     <div className="shead">
-      <div className="col" style={{ gap: 6, minWidth: 0 }}>
+      <div className="flex flex-col gap-3" style={{ gap: 6, minWidth: 0 }}>
         <h2 id={id}>{title}</h2>
         {typeof sub === "string" ? <p className="mut">{sub}</p> : sub}
       </div>

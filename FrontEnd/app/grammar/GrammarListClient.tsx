@@ -33,9 +33,9 @@ export default function GrammarListClient({ lessons }: { lessons: GrammarListIte
   const list = lessons.filter((l) => (f === "all" || band(l.level) === f) && (!term || `${l.title} ${l.summary}`.toLowerCase().includes(term)));
 
   return (
-    <section className="sect s">
-      <div className="wrap col gap-l">
-        <div className="row between wrap-r gap-m">
+    <section className="py-8 sm:py-12">
+      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
+        <div className="flex items-center justify-between flex-wrap gap-4">
           <Chips<Band>
             scroll
             items={[
@@ -49,24 +49,24 @@ export default function GrammarListClient({ lessons }: { lessons: GrammarListIte
             onChange={setF}
             label={t("grammarPage.level")}
           />
-          <SearchBox value={q} onChange={setQ} placeholder={t("grammarPage.search")} className="grow" />
+          <SearchBox value={q} onChange={setQ} placeholder={t("grammarPage.search")} className="min-w-0 flex-1" />
         </div>
         {list.length === 0 ? (
           <Empty icon="note" title={t("grammarPage.emptyT")} text={t("grammarPage.emptyS")} />
         ) : (
-          <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
             {list.map((l) => (
-              <Link key={l.id} className="card hov col gap-m" href={`/grammar/${l.slug}`}>
-                <div className="row between">
+              <Link key={l.id} className="card hov flex flex-col gap-4" href={`/grammar/${l.slug}`}>
+                <div className="flex items-center gap-3 justify-between">
                   <Lvl level={l.level} />
-                  <span className="row gap-s xs mut">
+                  <span className="flex items-center gap-2 xs mut">
                     <Icon name="clock" size="s" />
                     {t("grammarPage.minutes", { count: l.readMinutes })}
                     {l.hasPdf ? <Pill tone="out">PDF</Pill> : null}
                     {l.practiceCount ? <Pill tone="teal">{t("grammarPage.practice")}</Pill> : null}
                   </span>
                 </div>
-                <div className="col" style={{ gap: 2 }}>
+                <div className="flex flex-col gap-3" style={{ gap: 2 }}>
                   <b className="lat" style={{ fontSize: 19 }}>
                     {l.title}
                   </b>

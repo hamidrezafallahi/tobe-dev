@@ -78,9 +78,9 @@ export default function OccurrenceAttendancePage() {
       ) : (
         <>
           {sugg && sugg.rows.length ? (
-            <div className="note row wrap-r">
+            <div className="note flex items-center gap-3 flex-wrap">
               <Icon name="sparkle" />
-              <span className="sm grow" style={{ minWidth: 220 }}>
+              <span className="sm min-w-0 flex-1" style={{ minWidth: 220 }}>
                 {t("attendance.suggestion")}{" "}
                 <b>
                   {Object.entries(summary)
@@ -100,24 +100,24 @@ export default function OccurrenceAttendancePage() {
             </div>
           )}
 
-          <div className="card col" style={{ padding: "6px 18px" }}>
+          <div className="card flex flex-col gap-3" style={{ padding: "6px 18px" }}>
             {rows.map((r) => {
               const s = byStudent.get(r.studentUserId);
               const minutes = s ? Math.round(s.presentSeconds / 60) : null;
               return (
-                <div key={r.studentUserId} className="row wrap-r gap-m" style={{ padding: "14px 0", borderBottom: "1px solid var(--line-2)" }}>
-                  <span className="row gap-s" style={{ minWidth: 150, flex: 1 }}>
+                <div key={r.studentUserId} className="flex items-center flex-wrap gap-4" style={{ padding: "14px 0", borderBottom: "1px solid var(--line-2)" }}>
+                  <span className="flex items-center gap-2" style={{ minWidth: 150, flex: 1 }}>
                     <Av name={r.studentName} size="s" />
-                    <span className="col" style={{ gap: 0 }}>
+                    <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                       <b className="sm">{r.studentName}</b>
                       {r.status && r.source != null ? <span className="xs faint">{String(r.source) === "Manual" || String(r.source) === "0" ? t("attendance.manual") : t("attendance.fromLive")}</span> : null}
                     </span>
                   </span>
-                  <span className="col gap-xs" style={{ minWidth: 160, flex: 1 }}>
+                  <span className="flex flex-col gap-1" style={{ minWidth: 160, flex: 1 }}>
                     {s && total ? (
-                      <span className="row gap-s">
+                      <span className="flex items-center gap-2">
                         <Bar value={(s.presentSeconds / total) * 100} tone={s.presentSeconds < s.thresholdSeconds ? "warn" : ""} small />
-                        <span className="xs num mut" style={{ whiteSpace: "nowrap" }}>
+                        <span className="xs tabular-nums mut" style={{ whiteSpace: "nowrap" }}>
                           {t("attendance.minutesOf", { present: minutes ?? 0, total: Math.round(total / 60) })}
                         </span>
                       </span>
@@ -137,7 +137,7 @@ export default function OccurrenceAttendancePage() {
               );
             })}
           </div>
-          <div className="row between wrap-r gap-s">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <span className="sm mut">
               {t("attendance.markedOf", { marked, total: rows.length })}
             </span>

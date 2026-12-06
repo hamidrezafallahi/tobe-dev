@@ -9,7 +9,7 @@ function Card({ level, title, when, seats, tone }: { level: string; title: strin
   const { t } = useI18n();
   return (
     <div className="tp-card" data-c="surfaceColor borderColor">
-      <span className="row between">
+      <span className="flex items-center gap-3 justify-between">
         <span className="tp-lv" data-c="infoColor">
           {level}
         </span>
@@ -79,7 +79,7 @@ export default function ThemePreview({
         <span className="tp-lead" data-c="textMutedColor">
           {t("theme.pv.lead")}
         </span>
-        <span className="row gap-xs">
+        <span className="flex items-center gap-1">
           <span className="tp-btn" data-c="primaryColor">
             {t("theme.pv.request")}
           </span>

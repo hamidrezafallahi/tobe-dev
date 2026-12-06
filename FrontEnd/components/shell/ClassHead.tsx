@@ -73,17 +73,17 @@ export default function ClassHead({ classId, active }: { classId: number; active
     <section className="card chead">
       <div className="ch-top">
         <Lvl level={cls?.level} large />
-        <div className="col grow" style={{ gap: 0, minWidth: 200 }}>
+        <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 200 }}>
           <div className="h3">{cls?.title ?? "…"}</div>
           <div className="sm mut">
             {[cls?.courseName, cls?.teacherName, when || null, cls?.termName, ...(cls ? classModeKeys(cls).map((k) => t(k)) : [])].filter(Boolean).join(" · ")}
           </div>
         </div>
         {student ? null : (
-        <div className="col gap-xs" style={{ minWidth: 150 }}>
-          <div className="row between xs mut">
+        <div className="flex flex-col gap-1" style={{ minWidth: 150 }}>
+          <div className="flex items-center gap-3 justify-between xs mut">
             <span>{t("classHead.capacity")}</span>
-            <b className="num" style={{ color: "var(--ink)" }}>
+            <b className="tabular-nums" style={{ color: "var(--ink)" }}>
               {t("classHead.ofCapacity", { count: cls?.enrollmentCount ?? 0, capacity: cls?.capacity ?? 0 })}
             </b>
           </div>

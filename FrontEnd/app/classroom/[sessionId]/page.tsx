@@ -20,7 +20,7 @@ export default async function ClassroomPage({ params }: { params: Promise<{ sess
     const { t } = await getI18n();
     return (
       <main className="room" style={{ display: "grid", placeItems: "center", padding: 20, gridTemplateRows: "1fr" }}>
-        <div className="card col gap-m" style={{ maxWidth: 440, width: "100%", alignItems: "center", textAlign: "center", color: "var(--text)" }}>
+        <div className="card flex flex-col gap-4" style={{ maxWidth: 440, width: "100%", alignItems: "center", textAlign: "center", color: "var(--text)" }}>
           <span className="ico l warn" style={{ width: 56, height: 56, borderRadius: "50%" }}>
             <Icon name="alert" size="l" />
           </span>

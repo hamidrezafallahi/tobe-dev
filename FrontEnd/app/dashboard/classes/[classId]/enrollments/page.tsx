@@ -168,14 +168,14 @@ export default function ClassEnrollmentsPage() {
         <ErrorNote text={enrollments.error} onRetry={() => void enrollments.refetch()} />
       ) : (
         <>
-          <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 4, ["--cm" as string]: 2 }}>
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 sm:grid-cols-4">
             <Kpi label={t("enrollPage.active")} value={num(count("Active"))} delta={cls ? t("enrollPage.ofCapacity", { count: cls.capacity }) : undefined} icon="users" tone="ok" />
             <Kpi label={t("enrollPage.pendingPayment")} value={num(count("PendingPayment"))} delta={policy.data?.activateOnPay ? t("enrollPage.activateOnPay") : undefined} icon="card" tone="warn" />
             <Kpi label={t("enrollPage.waitlist")} value={num(wl.length)} delta={t("enrollPage.openOffers", { count: wl.filter((w) => w.status === "Offered").length })} icon="clock" tone="navy" />
             <Kpi label={t("enrollPage.droppedMoved")} value={num(count("Dropped") + count("TransferredOut"))} icon="door" />
           </div>
 
-          <div className="row between wrap-r gap-s">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <Tabs<Tab>
               items={[
                 { value: "en", label: t("enrollPage.tabEnrollments"), count: rows.length },
@@ -213,9 +213,9 @@ export default function ClassEnrollmentsPage() {
                   {
                     header: t("enrollPage.colStudent"),
                     cell: (r) => (
-                      <span className="row gap-s">
+                      <span className="flex items-center gap-2">
                         <Av name={r.studentName} size="s" />
-                        <span className="col" style={{ gap: 0 }}>
+                        <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                           <b className="sm">{r.studentName}</b>
                           <span className="xs mut ltr" style={{ textAlign: "start" }}>{r.studentEmail}</span>
                         </span>
@@ -252,15 +252,15 @@ export default function ClassEnrollmentsPage() {
               />
             </>
           ) : (
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               {wl.length === 0 ? <Empty icon="clock" title={t("enrollPage.waitlistEmptyT")} text={t("enrollPage.waitlistEmptyS")} /> : null}
               {wl.map((w) => (
-                <div key={w.id} className="card s row gap-m wrap-r">
-                  <b className="num" style={{ fontSize: 20, color: "var(--faint)" }}>
+                <div key={w.id} className="card s flex items-center gap-4 flex-wrap">
+                  <b className="tabular-nums" style={{ fontSize: 20, color: "var(--faint)" }}>
                     {num(w.position)}
                   </b>
                   <Av name={w.studentName ?? "?"} size="s" />
-                  <span className="col grow" style={{ gap: 0, minWidth: 160 }}>
+                  <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 160 }}>
                     <b className="sm">{w.studentName}</b>
                     <span className="xs mut">{w.status === "Offered" ? t("enrollPage.offered", { left: w.expiresAt ? timeLeft(w.expiresAt) : "" }) : t("enrollPage.queuedSince", { date: fmtDayDate(w.queuedAt) })}</span>
                   </span>
@@ -297,7 +297,7 @@ export default function ClassEnrollmentsPage() {
         }
       >
         {adding ? (
-          <div className="col gap-m">
+          <div className="flex flex-col gap-4">
             {full ? (
               <div className="note warn">
                 <Icon name="alert" />
@@ -305,11 +305,11 @@ export default function ClassEnrollmentsPage() {
               </div>
             ) : null}
             <SearchBox value={adding.q} onChange={(v) => setAdding({ ...adding, q: v })} placeholder={t("enrollPage.searchStudent")} autoFocus />
-            <div className="col gap-xs" style={{ maxHeight: 280, overflow: "auto" }} role="radiogroup" aria-label={t("enrollPage.student")}>
+            <div className="flex flex-col gap-1" style={{ maxHeight: 280, overflow: "auto" }} role="radiogroup" aria-label={t("enrollPage.student")}>
               {pickStudents.map((s) => (
                 <button key={s.id} type="button" role="radio" aria-checked={adding.studentId === String(s.id)} className={cx("opt-c", adding.studentId === String(s.id) && "on")} style={{ minHeight: 48 }} onClick={() => setAdding({ ...adding, studentId: String(s.id) })}>
                   <span className="rad" />
-                  <span className="col grow" style={{ gap: 0 }}>
+                  <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                     <span className="sm">{s.fullName}</span>
                     <span className="xs mut ltr" style={{ textAlign: "start" }}>{s.email}</span>
                   </span>
@@ -332,7 +332,7 @@ export default function ClassEnrollmentsPage() {
       <Drawer open={selected !== null} onClose={() => setSelected(null)} title={selected?.studentName ?? ""} sub={selected ? `${cls?.title ?? ""} · ${statusFa(String(selected.status))}` : undefined}>
         {selected ? (
           <>
-            <div className="row wrap-r gap-s">
+            <div className="flex items-center flex-wrap gap-2">
               <StatusPill map={ENROLL_TONE} status={String(selected.status)} dot={selected.status === "Active"} />
               <span className="xs mut">
                 {t("enrollPage.enrolledOn", { date: fmtDayDate(selected.enrolledAt) })}
@@ -340,9 +340,9 @@ export default function ClassEnrollmentsPage() {
               </span>
             </div>
             {(ACTIONS[String(selected.status)] ?? []).length ? (
-              <div className="col gap-s">
+              <div className="flex flex-col gap-2">
                 <b className="sm">{t("enrollPage.changeStatus")}</b>
-                <div className="row wrap-r gap-s">
+                <div className="flex items-center flex-wrap gap-2">
                   {(ACTIONS[String(selected.status)] ?? []).map(([path, danger]) => (
                     <button key={path} type="button" className={cx("btn sm", danger ? "bad-o" : "sec")} disabled={busy} onClick={() => void action(path, t(`enrollPage.action.${path}`))}>
                       {t(`enrollPage.action.${path}` as MessageKey)}
@@ -352,10 +352,10 @@ export default function ClassEnrollmentsPage() {
               </div>
             ) : null}
             {selected.status === "Active" ? (
-              <div className="col gap-s">
+              <div className="flex flex-col gap-2">
                 <b className="sm">{t("enrollPage.transferTitle")}</b>
-                <div className="row gap-s">
-                  <select className="inp grow" value={transfer} onChange={(e) => setTransfer(e.target.value)} aria-label={t("enrollPage.targetClass")}>
+                <div className="flex items-center gap-2">
+                  <select className="inp min-w-0 flex-1" value={transfer} onChange={(e) => setTransfer(e.target.value)} aria-label={t("enrollPage.targetClass")}>
                     <option value="">{t("enrollPage.pickClass")}</option>
                     {(classes.data ?? [])
                       .filter((c) => c.id !== classId)
@@ -374,13 +374,13 @@ export default function ClassEnrollmentsPage() {
               </div>
             ) : null}
 
-            <div className="hr" />
-            <div className="col gap-s">
+            <div className="m-0 h-px border-0 bg-(--line-2)" />
+            <div className="flex flex-col gap-2">
               <b className="sm">{t("billing.invoice")}</b>
               {inv && String(inv.status) !== "Void" ? (
-                <div className="card s col gap-s">
-                  <div className="row between">
-                    <b className="num ltr">INV-{num(inv.id)}</b>
+                <div className="card s flex flex-col gap-2">
+                  <div className="flex items-center gap-3 justify-between">
+                    <b className="tabular-nums ltr">INV-{num(inv.id)}</b>
                     <StatusPill map={INVOICE_TONE} status={String(inv.status)} />
                   </div>
                   <dl className="kv">
@@ -401,9 +401,9 @@ export default function ClassEnrollmentsPage() {
                     <dd>{fmtDayDate(inv.dueDate)}</dd>
                   </dl>
                   {(inv.payments ?? []).map((p) => (
-                    <div key={p.id} className="row between xs">
+                    <div key={p.id} className="flex items-center gap-3 justify-between xs">
                       <span>
-                        {methodLabel(p.method)} · <span className="num">{num(p.amount)}</span> · {fmtDayDate(p.paidAt)} {fmtTime(p.paidAt)}
+                        {methodLabel(p.method)} · <span className="tabular-nums">{num(p.amount)}</span> · {fmtDayDate(p.paidAt)} {fmtTime(p.paidAt)}
                       </span>
                       <button type="button" className="btn ghost xs" onClick={() => void download(`Invoices/${inv.id}/payments/${p.id}/receipt.pdf`, `receipt-${p.id}.pdf`)}>
                         {t("billing.receipt")}
@@ -412,10 +412,10 @@ export default function ClassEnrollmentsPage() {
                   ))}
                   {OPEN_INV.has(String(inv.status)) ? (
                     pay ? (
-                      <div className="col gap-s well">
+                      <div className="flex flex-col gap-2 well">
                         <div className="fgrid">
                           <Field label={t("billing.amount")}>
-                            <input className="inp num" inputMode="numeric" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} />
+                            <input className="inp tabular-nums" inputMode="numeric" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} />
                           </Field>
                           <Field label={t("billing.method")}>
                             <select className="inp" value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>
@@ -430,7 +430,7 @@ export default function ClassEnrollmentsPage() {
                         <Field label={t("billing.refNo")} optional>
                           <input className="inp ltr" value={pay.ref} onChange={(e) => setPay({ ...pay, ref: e.target.value })} maxLength={100} />
                         </Field>
-                        <div className="row gap-s">
+                        <div className="flex items-center gap-2">
                           <button type="button" className="btn pri sm" disabled={busy} onClick={() => void recordPayment()}>
                             {t("billing.recordPayment")}
                           </button>
@@ -440,16 +440,16 @@ export default function ClassEnrollmentsPage() {
                         </div>
                       </div>
                     ) : discount ? (
-                      <div className="col gap-s well">
+                      <div className="flex flex-col gap-2 well">
                         <div className="fgrid">
                           <Field label={t("billing.discountAmount")}>
-                            <input className="inp num" inputMode="numeric" value={discount.amount} onChange={(e) => setDiscount({ ...discount, amount: e.target.value })} />
+                            <input className="inp tabular-nums" inputMode="numeric" value={discount.amount} onChange={(e) => setDiscount({ ...discount, amount: e.target.value })} />
                           </Field>
                           <Field label={t("billing.reason")} optional>
                             <input className="inp" value={discount.reason} onChange={(e) => setDiscount({ ...discount, reason: e.target.value })} maxLength={200} />
                           </Field>
                         </div>
-                        <div className="row gap-s">
+                        <div className="flex items-center gap-2">
                           <button type="button" className="btn pri sm" disabled={busy} onClick={() => void applyDiscount()}>
                             {t("billing.saveDiscount")}
                           </button>
@@ -459,7 +459,7 @@ export default function ClassEnrollmentsPage() {
                         </div>
                       </div>
                     ) : (
-                      <div className="row wrap-r gap-s">
+                      <div className="flex items-center flex-wrap gap-2">
                         <button type="button" className="btn pri sm" onClick={() => setPay({ amount: String(inv.remainingAmount ?? inv.netAmount), method: "Cash", ref: "" })}>
                           <Icon name="card" size="s" />
                           {t("billing.recordPayment")}
@@ -475,7 +475,7 @@ export default function ClassEnrollmentsPage() {
                       </div>
                     )
                   ) : null}
-                  <div className="row wrap-r gap-s">
+                  <div className="flex items-center flex-wrap gap-2">
                     <button type="button" className="btn ghost xs" onClick={() => void download(`Invoices/${inv.id}/invoice.pdf`, `invoice-${inv.id}.pdf`)}>
                       <Icon name="download" size="s" />
                       {t("billing.invoicePdf")}
@@ -497,17 +497,17 @@ export default function ClassEnrollmentsPage() {
               )}
             </div>
 
-            <div className="hr" />
-            <div className="col gap-s">
+            <div className="m-0 h-px border-0 bg-(--line-2)" />
+            <div className="flex flex-col gap-2">
               <b className="sm">{t("enrollPage.history")}</b>
               {(audit.data ?? []).length ? (
-                <ol className="col gap-m">
+                <ol className="flex flex-col gap-4">
                   {[...(audit.data ?? [])]
                     .sort((a, b) => b.changedAt.localeCompare(a.changedAt))
                     .map((c) => (
-                      <li key={c.id} className="row top gap-s">
+                      <li key={c.id} className="flex items-start gap-2">
                         <span style={{ width: 10, height: 10, borderRadius: "50%", marginTop: 7, background: `var(--${ENROLL_TONE[c.toStatus]?.[1] === "ok" ? "ok" : ENROLL_TONE[c.toStatus]?.[1] === "bad" ? "bad" : ENROLL_TONE[c.toStatus]?.[1] === "warn" ? "warn" : "navy"})` }} />
-                        <span className="col" style={{ gap: 0 }}>
+                        <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                           <b className="sm">{statusFa(c.toStatus)}</b>
                           {c.note ? <span className="xs mut">{c.note}</span> : null}
                           <span className="xs faint">

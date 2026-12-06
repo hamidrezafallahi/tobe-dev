@@ -229,17 +229,17 @@ export default function ArticlesAdminPage() {
   }
 
   const listPanel = (
-    <aside className={cx("card s col gap-xs", form && "dt-only")} style={{ maxHeight: "calc(100dvh - 180px)", overflow: "auto" }}>
+    <aside className={cx("card s flex flex-col gap-1", form && "dt-only")} style={{ maxHeight: "calc(100dvh - 180px)", overflow: "auto" }}>
       {articles.map((a) => (
         <button
           key={a.id}
           type="button"
-          className="row gap-s"
+          className="flex items-center gap-2"
           onClick={() => setSelectedId(a.id)}
           style={{ padding: 10, borderRadius: 10, textAlign: "start", background: selectedId === a.id ? "var(--teal-1)" : undefined }}
           aria-current={selectedId === a.id ? "true" : undefined}
         >
-          <span className="sm m6 grow" style={{ textAlign: "start", minWidth: 0 }}>
+          <span className="sm m6 min-w-0 flex-1" style={{ textAlign: "start", minWidth: 0 }}>
             {a.titleFa || a.titleEn}
           </span>
           {a.isPublished ? <Pill tone="ok">{t("articlesAdmin.published")}</Pill> : <Pill>{t("articlesAdmin.draft")}</Pill>}
@@ -281,7 +281,7 @@ export default function ArticlesAdminPage() {
       ) : list.error ? (
         <ErrorNote text={t("articlesAdmin.loadError")} onRetry={() => void list.refetch()} />
       ) : (
-        <div className="split rev t-stack" style={{ ["--aside" as string]: "300px" }}>
+        <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[var(--aside,360px)_minmax(0,1fr)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "300px" }}>
           {listPanel}
           {!form ? (
             full.isLoading ? (
@@ -290,14 +290,14 @@ export default function ArticlesAdminPage() {
               <Empty icon="note" title={t("articlesAdmin.add")} text={t("articlesAdmin.sub")} />
             )
           ) : (
-            <form className="card col gap-m" onSubmit={(e) => void save(e)} noValidate>
-              <div className="row between wrap-r gap-s">
+            <form className="card flex flex-col gap-4" onSubmit={(e) => void save(e)} noValidate>
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <button type="button" className="btn ghost sm m-only" onClick={() => { setSelectedId(null); setForm(null); }}>
                   <Icon name="arrowR" size="s" />
                   {t("articlesAdmin.cancel")}
                 </button>
                 <b className="h3">{form.id ? t("articlesAdmin.edit") : t("articlesAdmin.add")}</b>
-                <div className="row gap-s">
+                <div className="flex items-center gap-2">
                   <Seg<Lang>
                     items={[
                       { value: "fa", label: t("articlesAdmin.langFa") },
@@ -334,7 +334,7 @@ export default function ArticlesAdminPage() {
               <Field label={t(lang === "fa" ? "articlesAdmin.introFa" : "articlesAdmin.introEn")} hint={t("articlesAdmin.introHint")} optional={lang === "en"}>
                 <textarea className="inp" dir={dir} rows={3} value={form[k("intro")]} maxLength={L.intro} onChange={(e) => set(k("intro"), e.target.value)} />
               </Field>
-              <div className="row between wrap-r gap-s">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <b className="sm">{t(lang === "fa" ? "articlesAdmin.contentFa" : "articlesAdmin.contentEn")}</b>
                 <Seg<"w" | "p">
                   items={[
@@ -393,7 +393,7 @@ export default function ArticlesAdminPage() {
                   />
                 </Field>
               </div>
-              <div className="well col gap-xs" dir={dir} aria-label={t("articlesAdmin.seoPreview")}>
+              <div className="well flex flex-col gap-1" dir={dir} aria-label={t("articlesAdmin.seoPreview")}>
                 <span className="xs mut">{t("articlesAdmin.seoPreview")}</span>
                 <span className="xs mut ltr" style={{ overflowWrap: "anywhere" }}>
                   {siteBaseUrl}/articles/{form.slug || "…"}
@@ -422,7 +422,7 @@ export default function ArticlesAdminPage() {
                 </Field>
                 <div className="fld">
                   <span className="lbl">{t("articlesAdmin.thumbnail")}</span>
-                  <div className="row gap-s wrap-r">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <button type="button" className="btn sec sm" onClick={() => fileRef.current?.click()} disabled={uploading || busy}>
                       <Icon name="upload" size="s" />
                       {uploading ? t("articlesAdmin.thumbnailUploading") : t("articlesAdmin.thumbnailPick")}
@@ -461,9 +461,9 @@ export default function ArticlesAdminPage() {
               </div>
               <div className="fld">
                 <span className="lbl">{t("articlesAdmin.tags")}</span>
-                <div className="row wrap-r gap-xs">
+                <div className="flex items-center flex-wrap gap-1">
                   {form.tags.map((name) => (
-                    <span key={name} className="chip row gap-xs">
+                    <span key={name} className="chip flex items-center gap-1">
                       {name}
                       <button
                         type="button"
@@ -477,9 +477,9 @@ export default function ArticlesAdminPage() {
                     </span>
                   ))}
                 </div>
-                <div className="row gap-s">
+                <div className="flex items-center gap-2">
                   <input
-                    className="inp grow"
+                    className="inp min-w-0 flex-1"
                     list="article-tag-options"
                     value={tagDraft}
                     disabled={form.tags.length >= L.tags}
@@ -500,12 +500,12 @@ export default function ArticlesAdminPage() {
                 <span className="hint xs mut">{t("articlesAdmin.tagsHint")}</span>
               </div>
 
-              <div className="row between wrap-r gap-m">
-                <div className="row gap-s">
+              <div className="flex items-center justify-between flex-wrap gap-4">
+                <div className="flex items-center gap-2">
                   <Switch on={form.isPublished} onChange={(v) => set("isPublished", v)} label={t("articlesAdmin.publish")} />
                   <span className="sm">{t("articlesAdmin.publish")}</span>
                 </div>
-                <div className="row gap-s">
+                <div className="flex items-center gap-2">
                   {form.id ? (
                     <button type="button" className="btn ghost danger" onClick={() => void remove()} disabled={busy}>
                       <Icon name="trash" size="s" />

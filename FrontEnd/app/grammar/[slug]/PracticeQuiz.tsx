@@ -21,8 +21,8 @@ export default function PracticeQuiz({ questions }: { questions: GrammarPractice
   const finished = Object.keys(answers).length === questions.length;
 
   return (
-    <section className="card col gap-m" aria-labelledby="practice-title">
-      <div className="row between">
+    <section className="card flex flex-col gap-4" aria-labelledby="practice-title">
+      <div className="flex items-center gap-3 justify-between">
         <b className="h3" id="practice-title">
           {t("quiz.title")}
         </b>
@@ -60,9 +60,9 @@ export default function PracticeQuiz({ questions }: { questions: GrammarPractice
           <span className="sm">{q.explanation || (correct ? t("quiz.right") : t("quiz.wrong"))}</span>
         </div>
       ) : null}
-      <div className="row between">
+      <div className="flex items-center gap-3 justify-between">
         <span className="xs mut">{finished ? t("quiz.score", { score, total: questions.length }) : ""}</span>
-        <span className="row gap-s">
+        <span className="flex items-center gap-2">
           {i > 0 ? (
             <button type="button" className="btn ghost sm" onClick={() => setI(i - 1)}>
               <Icon name="arrowR" size="s" />

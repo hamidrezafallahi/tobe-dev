@@ -54,16 +54,16 @@ export default function HomeworkInboxPage() {
           {items.length === 0 ? (
             <Empty icon={tab === "open" ? "checkC" : "inbox"} title={tab === "open" ? t("hw.noOpen") : t("hw.noPast")} />
           ) : (
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               {items.map((h) => {
                 const isPast = tab === "past";
                 const soon = new Date(h.dueAtUtc).getTime() - Date.now() < 86_400_000;
                 return (
-                  <div key={h.id} className="card s row gap-m wrap-r">
+                  <div key={h.id} className="card s flex items-center gap-4 flex-wrap">
                     <span className={cx("ico", isPast ? (h.score != null ? "ok" : "navy") : soon && "warn")}>
                       <Icon name={isPast ? "checkC" : "inbox"} />
                     </span>
-                    <div className="col grow" style={{ gap: 2, minWidth: 220 }}>
+                    <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2, minWidth: 220 }}>
                       <b className={cx(isLatin(h.title) && "lat ltr")} style={{ textAlign: "start" }}>
                         {h.title}
                       </b>
@@ -72,7 +72,7 @@ export default function HomeworkInboxPage() {
                         {h.allowLate ? t("hw.lateOk") : ""}
                       </span>
                     </div>
-                    <div className="row gap-s wrap-r">
+                    <div className="flex items-center gap-2 flex-wrap">
                       {!isPast ? <Pill tone={soon ? "warn" : "teal"}>{timeLeft(h.dueAtUtc)}</Pill> : null}
                       {statusPill(t, h, isPast)}
                       <button type="button" className={cx("btn sm", isPast ? "sec" : "pri")} onClick={() => setTarget(h)}>

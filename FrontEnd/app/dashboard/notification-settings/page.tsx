@@ -45,16 +45,16 @@ export default function NotificationSettingsPage() {
       ) : error ? (
         <ErrorNote text={error} onRetry={() => void refetch()} />
       ) : (
-        <div className="col gap-m">
+        <div className="flex flex-col gap-4">
           <section className="card" style={{ padding: 0 }}>
             {(data ?? []).map((item) => {
               const label = t(`notif.prefs.cat.${item.category}.label`);
               return (
-                <div key={item.category} className="row between" style={{ padding: "14px 16px", borderBottom: "1px solid var(--line-2)", gap: 12 }}>
+                <div key={item.category} className="flex items-center gap-3 justify-between" style={{ padding: "14px 16px", borderBottom: "1px solid var(--line-2)", gap: 12 }}>
                   <span className="ico">
                     <Icon name={ICONS[item.category]} size="s" />
                   </span>
-                  <span className="col grow" style={{ gap: 2 }}>
+                  <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2 }}>
                     <b className="sm">{label}</b>
                     <span className="xs mut">{t(`notif.prefs.cat.${item.category}.hint`)}</span>
                   </span>
@@ -66,7 +66,7 @@ export default function NotificationSettingsPage() {
           </section>
           <div className="note navy">
             <Icon name="info" />
-            <span className="col" style={{ gap: 2 }}>
+            <span className="flex flex-col gap-3" style={{ gap: 2 }}>
               <b className="sm">{t("notif.prefs.alwaysT")}</b>
               <span className="sm">{t("notif.prefs.alwaysS")}</span>
             </span>

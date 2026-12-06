@@ -105,7 +105,7 @@ export default function JoinClient({ token }: { token: string }) {
 
   return (
     <main style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: "var(--paper)", padding: 20 }}>
-      <div className="card col gap-m" style={{ maxWidth: 480, width: "100%", alignItems: "center", textAlign: "center", padding: "36px 28px" }}>
+      <div className="card flex flex-col gap-4" style={{ maxWidth: 480, width: "100%", alignItems: "center", textAlign: "center", padding: "36px 28px" }}>
         <span className={error && !showForm ? "ico l warn" : "ico l"} style={{ width: 64, height: 64, borderRadius: "50%" }}>
           <Icon name={error && !showForm ? "alert" : "video"} size="l" />
         </span>
@@ -119,7 +119,7 @@ export default function JoinClient({ token }: { token: string }) {
                 <span className="sm">{error}</span>
               </div>
             ) : null}
-            <form className="col gap-m" style={{ width: "100%", textAlign: "start" }} onSubmit={(e) => void joinAsGuest(e)}>
+            <form className="flex flex-col gap-4" style={{ width: "100%", textAlign: "start" }} onSubmit={(e) => void joinAsGuest(e)}>
               <Field label={t("joinPage.yourName")} htmlFor="guest-name">
                 <input
                   id="guest-name"

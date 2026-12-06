@@ -75,12 +75,12 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
           ],
         }}
       />
-      <section className="phead">
-        <div className="wrap col gap-m">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-4">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("grammarPage.crumb"), "/grammar"], [lesson.title]]} />
-          <div className="row gap-s">
+          <div className="flex items-center gap-2">
             <Lvl level={lesson.level} />
-            <span className="sm mut row gap-xs">
+            <span className="sm mut flex items-center gap-1">
               <Icon name="clock" size="s" />
               {t("lessonPage.readMinutes", { count: lesson.readMinutes })}
             </span>
@@ -89,7 +89,7 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
             {lesson.title}
           </h1>
           <p className="lead">{lesson.summary}</p>
-          <div className="row wrap-r gap-s">
+          <div className="flex items-center flex-wrap gap-2">
             {lesson.pdfPath ? (
               <a className="btn sec sm" href={lesson.pdfPath} target="_blank" rel="noopener noreferrer" download>
                 <Icon name="download" size="s" />
@@ -101,13 +101,13 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
         </div>
       </section>
 
-      <section className="sect s">
-        <div className="wrap split rev" style={{ ["--aside" as string]: "240px", ["--aside-t" as string]: "200px" }}>
-          <aside className="sticky dt-only col gap-s">
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[var(--aside,360px)_minmax(0,1fr)] sm:grid-cols-[var(--aside-t,300px)_minmax(0,1fr)]" style={{ ["--aside" as string]: "240px", ["--aside-t" as string]: "200px" }}>
+          <aside data-sticky-aside className="sm:sticky sm:top-24 dt-only flex flex-col gap-2">
             {toc.length > 0 ? (
               <>
                 <b className="sm">{t("lessonPage.inLesson")}</b>
-                <nav className="col" aria-label={t("lessonPage.toc")}>
+                <nav className="flex flex-col gap-3" aria-label={t("lessonPage.toc")}>
                   {toc.map((item) => (
                     <a key={item.id} className="sm mut" style={{ padding: "4px 0" }} href={`#${item.id}`}>
                       {item.text}
@@ -122,7 +122,7 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
               </>
             ) : null}
           </aside>
-          <article className="col gap-xl" style={{ minWidth: 0 }}>
+          <article className="flex flex-col gap-10" style={{ minWidth: 0 }}>
             <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
 
             {practice.length > 0 ? (
@@ -132,21 +132,21 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
             ) : null}
 
             {lesson.previous || lesson.next ? (
-              <div className="row between gap-m wrap-r">
+              <div className="flex items-center justify-between gap-4 flex-wrap">
                 {lesson.previous ? (
-                  <Link className="card s hov row gap-s grow" href={`/grammar/${lesson.previous.slug}`}>
+                  <Link className="card s hov flex items-center gap-2 min-w-0 flex-1" href={`/grammar/${lesson.previous.slug}`}>
                     <Icon name="arrowR" size="s" />
-                    <span className="col" style={{ gap: 0 }}>
+                    <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                       <span className="xs mut">{t("lessonPage.prev")}</span>
                       <b className="lat">{lesson.previous.title}</b>
                     </span>
                   </Link>
                 ) : (
-                  <span className="grow" />
+                  <span className="min-w-0 flex-1" />
                 )}
                 {lesson.next ? (
-                  <Link className="card s hov row gap-s grow" style={{ justifyContent: "flex-end" }} href={`/grammar/${lesson.next.slug}`}>
-                    <span className="col" style={{ gap: 0, textAlign: "end" }}>
+                  <Link className="card s hov flex items-center gap-2 min-w-0 flex-1" style={{ justifyContent: "flex-end" }} href={`/grammar/${lesson.next.slug}`}>
+                    <span className="flex flex-col gap-3" style={{ gap: 0, textAlign: "end" }}>
                       <span className="xs mut">{t("lessonPage.next")}</span>
                       <b className="lat">{lesson.next.title}</b>
                     </span>
@@ -156,8 +156,8 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
               </div>
             ) : null}
 
-            <div className="card navy row between wrap-r gap-m">
-              <div className="col gap-xs">
+            <div className="card navy flex items-center justify-between flex-wrap gap-4">
+              <div className="flex flex-col gap-1">
                 <b className="h3">{t("lessonPage.classH")}</b>
                 <span className="sm">
                   {lesson.relatedCourseName

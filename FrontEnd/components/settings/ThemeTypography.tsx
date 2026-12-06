@@ -100,7 +100,7 @@ function AddFontCard({ category, onAdded }: { category: FontCategory; onAdded: (
   };
 
   return (
-    <div className="col gap-s" style={{ border: "1px dashed var(--line)", borderRadius: 12, padding: 12, background: "var(--card)" }}>
+    <div className="flex flex-col gap-2" style={{ border: "1px dashed var(--line)", borderRadius: 12, padding: 12, background: "var(--card)" }}>
       <b className="sm">{t("theme.font.add")}</b>
       <span className="xs mut">{t("theme.font.addHint")}</span>
       <input
@@ -112,9 +112,9 @@ function AddFontCard({ category, onAdded }: { category: FontCategory; onAdded: (
         onChange={(e) => setFile(e.target.files?.[0] ?? null)}
         onKeyDown={noSubmit}
       />
-      <div className="row gap-s wrap-r">
-        <input className="inp grow" value={nameFa} maxLength={60} placeholder={t("theme.font.nameFa")} aria-label={t("theme.font.nameFa")} onChange={(e) => setNameFa(e.target.value)} onKeyDown={noSubmit} />
-        <input className="inp grow ltr" value={nameEn} maxLength={60} placeholder={t("theme.font.nameEn")} aria-label={t("theme.font.nameEn")} onChange={(e) => setNameEn(e.target.value)} onKeyDown={noSubmit} />
+      <div className="flex items-center gap-2 flex-wrap">
+        <input className="inp min-w-0 flex-1" value={nameFa} maxLength={60} placeholder={t("theme.font.nameFa")} aria-label={t("theme.font.nameFa")} onChange={(e) => setNameFa(e.target.value)} onKeyDown={noSubmit} />
+        <input className="inp min-w-0 flex-1 ltr" value={nameEn} maxLength={60} placeholder={t("theme.font.nameEn")} aria-label={t("theme.font.nameEn")} onChange={(e) => setNameEn(e.target.value)} onKeyDown={noSubmit} />
       </div>
       {error ? <span className="errmsg">{error}</span> : null}
       <button type="button" className="btn sec sm" disabled={busy} onClick={() => void upload()}>
@@ -137,13 +137,13 @@ function FontPicker({
 }) {
   const { t, locale } = useI18n();
   return (
-    <div className="col gap-m">
+    <div className="flex flex-col gap-4">
       {FONT_CATEGORIES.map((cat) => {
         const fonts = [...FONT_OPTIONS.filter((f) => f.category === cat), ...custom.filter((f) => f.category === cat)];
         return (
-          <div key={cat} className="col gap-s">
+          <div key={cat} className="flex flex-col gap-2">
             <b className="sm">{t(`theme.font.cat.${cat}`)}</b>
-            <div className="col gap-xs">
+            <div className="flex flex-col gap-1">
               {fonts.map((f) => {
                 const on = f.key === value;
                 return (
@@ -152,7 +152,7 @@ function FontPicker({
                     type="button"
                     aria-pressed={on}
                     onClick={() => onChange(f.key)}
-                    className="row between gap-s"
+                    className="flex items-center justify-between gap-2"
                     style={{
                       padding: "8px 12px",
                       borderRadius: 10,
@@ -160,7 +160,7 @@ function FontPicker({
                       background: on ? "var(--teal-0)" : "var(--card)",
                     }}
                   >
-                    <span className="col" style={{ gap: 0, minWidth: 0 }}>
+                    <span className="flex flex-col gap-3" style={{ gap: 0, minWidth: 0 }}>
                       <span style={{ fontFamily: fontStack(f.key, custom), fontSize: 17 }}>{t("theme.font.sample")}</span>
                       <span className="xs mut">{locale === "fa" ? f.fa : f.en}</span>
                     </span>
@@ -192,7 +192,7 @@ function TextSizePicker({
 }) {
   const { t, num } = useI18n();
   return (
-    <div className="col gap-s">
+    <div className="flex flex-col gap-2">
       <b className="sm">{label}</b>
       <Seg<TextSizeKey>
         items={SIZES.map((s) => ({ value: s, label: t(`theme.size.${s}`) }))}
@@ -234,7 +234,7 @@ function WeightPicker({
 }) {
   const { t, num } = useI18n();
   return (
-    <div className="col gap-s" role="radiogroup" aria-label={label}>
+    <div className="flex flex-col gap-2" role="radiogroup" aria-label={label}>
       <b className="sm">{label}</b>
       <div className="chips">
         <button type="button" role="radio" aria-checked={value === null} className={cx("chip", value === null && "on")} onClick={() => onChange(null)}>
@@ -284,8 +284,8 @@ export default function ThemeTypography({
 
   return (
     <>
-      <section className="card col gap-m">
-        <div className="col" style={{ gap: 0 }}>
+      <section className="card flex flex-col gap-4">
+        <div className="flex flex-col gap-3" style={{ gap: 0 }}>
           <b className="h3">{t("theme.font.title")}</b>
           <span className="xs mut">{t("theme.font.hint")}</span>
         </div>
@@ -305,8 +305,8 @@ export default function ThemeTypography({
         )}
       </section>
 
-      <section className="card col gap-m">
-        <div className="col" style={{ gap: 0 }}>
+      <section className="card flex flex-col gap-4">
+        <div className="flex flex-col gap-3" style={{ gap: 0 }}>
           <b className="h3">{t("theme.size.title")}</b>
           <span className="xs mut">{t("theme.size.hint")}</span>
         </div>
@@ -327,8 +327,8 @@ export default function ThemeTypography({
         <span className="xs mut">{t("theme.size.scaleNote", { body: num(bodyTextScale(value.bodyTextSize, value.bodyTextSizePx)), heading: num(headingTextScale(value.headingTextSize, value.headingTextSizePx)) })}</span>
       </section>
 
-      <section className="card col gap-m">
-        <div className="col" style={{ gap: 0 }}>
+      <section className="card flex flex-col gap-4">
+        <div className="flex flex-col gap-3" style={{ gap: 0 }}>
           <b className="h3">{t("theme.weight.title")}</b>
           <span className="xs mut">{t("theme.weight.hint")}</span>
         </div>

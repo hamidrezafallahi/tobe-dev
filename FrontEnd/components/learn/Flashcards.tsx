@@ -58,7 +58,7 @@ export default function Flashcards({
 
   if (done) {
     return (
-      <div className="card col gap-s" style={{ alignItems: "center", textAlign: "center", color: "var(--text)" }}>
+      <div className="card flex flex-col gap-2" style={{ alignItems: "center", textAlign: "center", color: "var(--text)" }}>
         <span className="ico ok">
           <Icon name="check" />
         </span>
@@ -66,7 +66,7 @@ export default function Flashcards({
         <span className="sm mut">
           {t("flash.knownOf", { known, total: deck.length })}
         </span>
-        <div className="row gap-s">
+        <div className="flex items-center gap-2">
           <button type="button" className="btn sec sm" onClick={() => { setI(0); setKnown(0); }}>
             {t("flash.again")}
           </button>
@@ -81,16 +81,16 @@ export default function Flashcards({
   }
 
   return (
-    <div className="card col gap-m" style={{ width: "100%", textAlign: "start", color: "var(--text)" }}>
-      <div className="row between">
+    <div className="card flex flex-col gap-4" style={{ width: "100%", textAlign: "start", color: "var(--text)" }}>
+      <div className="flex items-center gap-3 justify-between">
         <b className="sm">{title ?? t("flash.title")}</b>
-        <span className="xs mut num">
+        <span className="xs mut tabular-nums">
           {t("flash.progress", { current: i + 1, total: deck.length })}
         </span>
       </div>
       <button
         type="button"
-        className="col gap-xs"
+        className="flex flex-col gap-1"
         style={{ alignItems: "center", padding: quick ? 24 : 36, borderRadius: 14, background: dark ? "var(--tile-2)" : "var(--paper)", width: "100%", minHeight: quick ? 120 : 180, justifyContent: "center" }}
         onClick={() => setFlip((f) => !f)}
         aria-label={flip ? t("flash.showWord") : t("flash.showMeaning")}
@@ -110,28 +110,28 @@ export default function Flashcards({
           </>
         )}
       </button>
-      <div className="row gap-s">
+      <div className="flex items-center gap-2">
         <button type="button" className="btn ghost sm ic" aria-label={t("flash.pronounce", { word: w.word })} onClick={() => speak(w.word)}>
           <Icon name="vol" size="s" />
         </button>
         {quick ? (
           <>
-            <button type="button" className="btn sec sm grow" disabled={busy} onClick={() => void answer("again")}>
+            <button type="button" className="btn sec sm min-w-0 flex-1" disabled={busy} onClick={() => void answer("again")}>
               {t("flash.didntKnow")}
             </button>
-            <button type="button" className="btn soft sm grow" disabled={busy} onClick={() => void answer("easy")}>
+            <button type="button" className="btn soft sm min-w-0 flex-1" disabled={busy} onClick={() => void answer("easy")}>
               {t("flash.knew")}
             </button>
           </>
         ) : (
           <>
-            <button type="button" className={cx("btn sm grow", "bad-o")} disabled={busy} onClick={() => void answer("again")}>
+            <button type="button" className={cx("btn sm min-w-0 flex-1", "bad-o")} disabled={busy} onClick={() => void answer("again")}>
               {t("flash.again")}
             </button>
-            <button type="button" className="btn sec sm grow" disabled={busy} onClick={() => void answer("hard")}>
+            <button type="button" className="btn sec sm min-w-0 flex-1" disabled={busy} onClick={() => void answer("hard")}>
               {t("flash.hard")}
             </button>
-            <button type="button" className="btn soft sm grow" disabled={busy} onClick={() => void answer("easy")}>
+            <button type="button" className="btn soft sm min-w-0 flex-1" disabled={busy} onClick={() => void answer("easy")}>
               {t("flash.easy")}
             </button>
           </>

@@ -76,8 +76,8 @@ export default function ClassLearnPage() {
           </Link>
         }
       />
-      <div className="split t-stack" style={{ ["--aside" as string]: "340px" }}>
-        <div className="col gap-m">
+      <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "340px" }}>
+        <div className="flex flex-col gap-4">
           {path.isLoading ? (
             <LoadingCards n={3} />
           ) : path.error ? (
@@ -90,10 +90,10 @@ export default function ClassLearnPage() {
               const complete = m.items.length > 0 && count === m.items.length;
               const state = complete ? "done" : i === firstOpen ? "now" : firstOpen >= 0 && i > firstOpen ? "next" : "now";
               return (
-                <section key={m.id} className="card col gap-m" style={state === "next" ? { opacity: 0.8 } : undefined}>
-                  <div className="row gap-m">
-                    <span className={cx("ico", state === "done" ? "ok" : state === "next" && "navy")}>{state === "done" ? <Icon name="check" /> : <b className="num">{num(i + 1)}</b>}</span>
-                    <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                <section key={m.id} className="card flex flex-col gap-4" style={state === "next" ? { opacity: 0.8 } : undefined}>
+                  <div className="flex items-center gap-4">
+                    <span className={cx("ico", state === "done" ? "ok" : state === "next" && "navy")}>{state === "done" ? <Icon name="check" /> : <b className="tabular-nums">{num(i + 1)}</b>}</span>
+                    <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                       <b className={cx("h3", isLatin(m.title) && "lat ltr")} style={isLatin(m.title) ? { textAlign: "start" } : undefined}>
                         {m.title}
                       </b>
@@ -110,14 +110,14 @@ export default function ClassLearnPage() {
                         const [icon, label] = itemMeta(it);
                         const external = !isModuleGrammar(it.contentType);
                         return (
-                          <li key={it.id} className="row gap-m">
+                          <li key={it.id} className="flex items-center gap-4">
                             <button type="button" className="btn ghost sm ic" onClick={() => void toggle(it.id)} aria-pressed={Boolean(done[it.id])} aria-label={done[it.id] ? t("classLearn.untick", { title: it.title }) : t("classLearn.tick", { title: it.title })} style={{ color: done[it.id] ? "var(--ok)" : "var(--faint)" }}>
                               <Icon name={done[it.id] ? "checkC" : "rec"} size="s" />
                             </button>
                             <span className="ico navy" style={{ width: 32, height: 32, borderRadius: 9 }}>
                               <Icon name={icon} size="s" />
                             </span>
-                            <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                            <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                               <span className={cx("sm m6", isLatin(it.title) && "lat ltr")} style={{ textAlign: "start", textDecoration: done[it.id] ? "line-through" : undefined, textDecorationColor: "var(--faint)" }}>
                                 {it.title}
                               </span>
@@ -142,11 +142,11 @@ export default function ClassLearnPage() {
             })
           )}
         </div>
-        <aside className="col gap-m sticky">
+        <aside data-sticky-aside className="flex flex-col gap-4 sm:sticky sm:top-24">
           {(bank.data?.items ?? []).length ? (
             <Flashcards words={bank.data?.items ?? []} title={t("classLearn.wordsDue", { count: bank.data?.stats.dueCount ?? 0 })} onReviewed={() => undefined} />
           ) : (
-            <div className="card col gap-s">
+            <div className="card flex flex-col gap-2">
               <b className="h3">{t("classLearn.myWords")}</b>
               <span className="sm mut">{bank.data?.stats.total ? t("classLearn.noneDue") : t("classLearn.wordsHint")}</span>
               <Link className="lnk sm" href="/dashboard/words">
@@ -154,8 +154,8 @@ export default function ClassLearnPage() {
               </Link>
             </div>
           )}
-          <div className="card col gap-s">
-            <div className="row between">
+          <div className="card flex flex-col gap-2">
+            <div className="flex items-center gap-3 justify-between">
               <b className="h4">{t("classLearn.quizzes")}</b>
               <Link className="lnk xs" href={`/dashboard/classes/${classId}/quizzes`}>
                 {t("classLearn.all")}
@@ -163,7 +163,7 @@ export default function ClassLearnPage() {
             </div>
             {published.length ? (
               published.map((q) => (
-                <Link key={q.id} className="row between sm" href={`/dashboard/classes/${classId}/quizzes?quiz=${q.id}`}>
+                <Link key={q.id} className="flex items-center gap-3 justify-between sm" href={`/dashboard/classes/${classId}/quizzes?quiz=${q.id}`}>
                   <span className={cx(isLatin(q.title) && "lat ltr")}>{q.title}</span>
                   <Pill tone="teal">{t("classLearn.questions", { count: q.questionCount })}</Pill>
                 </Link>

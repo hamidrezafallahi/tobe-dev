@@ -92,24 +92,24 @@ export function PinModal({
   const footer =
     kind === "word" && wordForm ? (
       <>
-        <button type="button" className="btn sec grow" onClick={() => setWordForm(null)}>
+        <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setWordForm(null)}>
           بازگشت به جستجو
         </button>
-        <button type="button" className="btn pri grow" disabled={busy || wordInvalid} onClick={() => wordForm && onNewWord(wordForm)}>
+        <button type="button" className="btn pri min-w-0 flex-1" disabled={busy || wordInvalid} onClick={() => wordForm && onNewWord(wordForm)}>
           سنجاق برای همه
         </button>
       </>
     ) : kind === "grammar" && grammarForm ? (
       <>
-        <button type="button" className="btn sec grow" onClick={() => setGrammarForm(null)}>
+        <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setGrammarForm(null)}>
           بازگشت به جستجو
         </button>
-        <button type="button" className="btn pri grow" disabled={busy || grammarInvalid} onClick={() => grammarForm && onNewGrammar(grammarForm)}>
+        <button type="button" className="btn pri min-w-0 flex-1" disabled={busy || grammarInvalid} onClick={() => grammarForm && onNewGrammar(grammarForm)}>
           ذخیره و سنجاق برای همه
         </button>
       </>
     ) : (
-      <button type="button" className="btn sec grow" onClick={onClose}>
+      <button type="button" className="btn sec min-w-0 flex-1" onClick={onClose}>
         بستن
       </button>
     );
@@ -146,7 +146,7 @@ export function PinModal({
                 <input className="inp ltr lat" value={wordForm.example} onChange={(e) => setWordForm({ ...wordForm, example: e.target.value })} maxLength={300} />
               </Field>
             </div>
-            <label className="full row gap-s sm" style={{ alignItems: "flex-start" }}>
+            <label className="full flex items-center gap-2 sm" style={{ alignItems: "flex-start" }}>
               <input type="checkbox" checked={wordForm.saveToBank} onChange={(e) => setWordForm({ ...wordForm, saveToBank: e.target.checked })} style={{ marginTop: 4 }} />
               <span>
                 در فهرست واژه‌ها هم ذخیره شود
@@ -157,20 +157,20 @@ export function PinModal({
             </label>
           </div>
         ) : (
-          <div className="col gap-s">
+          <div className="flex flex-col gap-2">
             <SearchBox value={wordQ} onChange={setWordQ} placeholder="جستجو در واژه‌های ذخیره‌شده…" />
             {!wordTerm ? (
               <p className="xs mut">واژه یا معنی آن را بنویسید. اگر در فهرست باشد همان را سنجاق کنید؛ اگر نبود، واژهٔ تازه بنویسید.</p>
             ) : wordRes.error ? (
               <p className="xs" style={{ color: "var(--bad)" }}>جستجو ممکن نشد؛ دوباره تلاش کنید.</p>
             ) : (
-              <div className="col gap-xs" aria-live="polite" aria-busy={searchingWord}>
+              <div className="flex flex-col gap-1" aria-live="polite" aria-busy={searchingWord}>
                 {wordRows.map((w) => {
                   const already = pinnedSet.has(norm(w.word));
                   return (
-                    <div key={w.id} className="row gap-s" style={{ padding: "8px 10px", border: "1px solid var(--line-2)", borderRadius: 12 }}>
-                      <span className="col grow" style={{ gap: 2, minWidth: 0 }}>
-                        <span className="row gap-xs wrap-r">
+                    <div key={w.id} className="flex items-center gap-2" style={{ padding: "8px 10px", border: "1px solid var(--line-2)", borderRadius: 12 }}>
+                      <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2, minWidth: 0 }}>
+                        <span className="flex items-center gap-1 flex-wrap">
                           <b className="lat ltr">{w.word}</b>
                           {w.level ? <Lvl level={w.level} /> : null}
                           {w.isPublished === false ? <Pill>پیش‌نویس</Pill> : null}
@@ -197,7 +197,7 @@ export function PinModal({
           </div>
         )
       ) : grammarForm ? (
-        <div className="col gap-m">
+        <div className="flex flex-col gap-4">
           <div className="fgrid">
             <Field label="عنوان درس">
               <input className={cx("inp", isLatin(grammarForm.title) && "ltr")} value={grammarForm.title} onChange={(e) => setGrammarForm({ ...grammarForm, title: e.target.value })} maxLength={200} placeholder="Present perfect" autoFocus />
@@ -221,20 +221,20 @@ export function PinModal({
           <p className="xs mut">درس به‌صورت پیش‌نویس در بخش «گرامر» پنل شما ذخیره می‌شود تا بعد از کلاس کاملش کنید.</p>
         </div>
       ) : (
-        <div className="col gap-s">
+        <div className="flex flex-col gap-2">
           <SearchBox value={grammarQ} onChange={setGrammarQ} placeholder="جستجو در درس‌های گرامر…" />
           {lessonsRes.isLoading ? (
             <p className="xs mut">در حال دریافت درس‌ها…</p>
           ) : lessonsRes.error ? (
             <p className="xs" style={{ color: "var(--bad)" }}>دریافت درس‌ها ممکن نشد؛ دوباره تلاش کنید.</p>
           ) : (
-            <div className="col gap-xs" style={{ maxHeight: 340, overflow: "auto" }} aria-live="polite">
+            <div className="flex flex-col gap-1" style={{ maxHeight: 340, overflow: "auto" }} aria-live="polite">
               {lessons.map((l) => {
                 const already = pinnedLessonIds.includes(l.id);
                 return (
-                  <div key={l.id} className="row gap-s" style={{ padding: "8px 10px", border: "1px solid var(--line-2)", borderRadius: 12 }}>
-                    <span className="col grow" style={{ gap: 2, minWidth: 0 }}>
-                      <span className="row gap-xs wrap-r">
+                  <div key={l.id} className="flex items-center gap-2" style={{ padding: "8px 10px", border: "1px solid var(--line-2)", borderRadius: 12 }}>
+                    <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2, minWidth: 0 }}>
+                      <span className="flex items-center gap-1 flex-wrap">
                         <Lvl level={l.level} />
                         <b className={cx("sm", isLatin(l.title) && "lat ltr")}>{l.title}</b>
                         {l.isPublished ? null : <Pill>پیش‌نویس</Pill>}
@@ -252,7 +252,7 @@ export function PinModal({
             </div>
           )}
           {!lessonsRes.isLoading && !lessonsRes.error ? (
-            <div className="row between wrap-r gap-s">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="xs mut">{fa((lessonsRes.data ?? []).length)} درس در دسترس</span>
               <button type="button" className="btn sec sm" onClick={() => setGrammarForm(blankGrammar(grammarQ.trim(), level))}>
                 <Icon name="plus" size="s" />

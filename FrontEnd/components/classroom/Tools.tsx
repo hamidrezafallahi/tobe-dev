@@ -46,7 +46,7 @@ export function TimerChip({ timer, canControl, onStop }: { timer: ClassTimer; ca
     <div className={cx("ttimer", left <= 10 && "low")} role="timer" aria-live={left <= 10 ? "assertive" : "off"}>
       <Icon name="timer" size="s" />
       {timer.label ? <span className="xs" style={{ opacity: 0.85 }}>{timer.label}</span> : null}
-      <span className="num">{left > 0 ? clockFa(left) : "تمام شد"}</span>
+      <span className="tabular-nums">{left > 0 ? clockFa(left) : "تمام شد"}</span>
       {canControl ? (
         <button type="button" onClick={onStop} aria-label="توقف زمان‌سنج" style={{ display: "grid", placeItems: "center" }}>
           <Icon name="x" size="s" />
@@ -88,12 +88,12 @@ export function PollCard({
   const showCounts = Boolean(poll.counts);
   return (
     <section className="pollcard" aria-label="نظرسنجی کلاس">
-      <div className="row between">
-        <span className="xs tl m6 row gap-xs">
+      <div className="flex items-center gap-3 justify-between">
+        <span className="xs tl m6 flex items-center gap-1">
           <Icon name="poll" size="s" />
           {poll.open ? "نظرسنجی سریع" : poll.revealed ? "نتیجهٔ نظرسنجی" : "نظرسنجی بسته شد"}
         </span>
-        <span className="row gap-xs">
+        <span className="flex items-center gap-1">
           <span className="xs mut">{fa(total)} رأی</span>
           <button type="button" className="btn ghost xs ic" onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? "باز کردن" : "جمع کردن"}>
             <Icon name={collapsed ? "chevU" : "chevD"} size="s" />
@@ -105,7 +105,7 @@ export function PollCard({
           <b className={cx("sm", /[A-Za-z]/.test(poll.question) && !/[؀-ۿ]/.test(poll.question) && "lat ltr")} style={{ textAlign: "start" }}>
             {poll.question}
           </b>
-          <div className="col gap-xs" role={isTeacher ? undefined : "radiogroup"}>
+          <div className="flex flex-col gap-1" role={isTeacher ? undefined : "radiogroup"}>
             {poll.options.map((o, i) => {
               const c = poll.counts?.[i] ?? 0;
               const v = total ? Math.round((c / total) * 100) : 0;
@@ -121,20 +121,20 @@ export function PollCard({
                   onClick={() => onVote(i)}
                 >
                   {showCounts ? <span className="fillbar" style={{ ["--v" as string]: `${v}%` }} /> : null}
-                  <span className="grow" style={{ minWidth: 0 }}>
+                  <span className="min-w-0 flex-1" style={{ minWidth: 0 }}>
                     <span className={cx("sm m6", /[A-Za-z]/.test(o) && !/[؀-ۿ]/.test(o) && "lat")}>{o}</span>
                     {voters?.length ? <span className="xs mut" style={{ display: "block" }}>{voters.join("، ")}</span> : null}
                   </span>
-                  {showCounts ? <span className="xs num m6">{pct(v)}</span> : poll.myVote === i ? <Icon name="check" size="s" /> : null}
+                  {showCounts ? <span className="xs tabular-nums m6">{pct(v)}</span> : poll.myVote === i ? <Icon name="check" size="s" /> : null}
                 </button>
               );
             })}
           </div>
           {isTeacher ? (
-            <div className="row gap-s wrap-r">
+            <div className="flex items-center gap-2 flex-wrap">
               {poll.open ? (
                 <>
-                  <button type="button" className="btn pri sm grow" onClick={() => onEnd(true)}>
+                  <button type="button" className="btn pri sm min-w-0 flex-1" onClick={() => onEnd(true)}>
                     پایان و نمایش نتیجه
                   </button>
                   <button type="button" className="btn sec sm" onClick={() => onEnd(false)}>
@@ -144,7 +144,7 @@ export function PollCard({
               ) : (
                 <>
                   {!poll.revealed ? (
-                    <button type="button" className="btn sec sm grow" onClick={() => onEnd(true)}>
+                    <button type="button" className="btn sec sm min-w-0 flex-1" onClick={() => onEnd(true)}>
                       نمایش نتیجه به کلاس
                     </button>
                   ) : null}
@@ -193,10 +193,10 @@ export function AgendaEditor({
       title="برنامهٔ جلسه"
       footer={
         <>
-          <button type="button" className="btn sec grow" onClick={onClose}>
+          <button type="button" className="btn sec min-w-0 flex-1" onClick={onClose}>
             انصراف
           </button>
-          <button type="button" className="btn pri grow" disabled={saving || steps.some((s) => !s.title.trim())} onClick={() => onSave(topic.trim(), steps)}>
+          <button type="button" className="btn pri min-w-0 flex-1" disabled={saving || steps.some((s) => !s.title.trim())} onClick={() => onSave(topic.trim(), steps)}>
             ذخیره
           </button>
         </>
@@ -205,18 +205,18 @@ export function AgendaEditor({
       <Field label="موضوع امروز" optional>
         <input className="inp" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="مثلاً At the airport" maxLength={200} />
       </Field>
-      <div className="col gap-s">
-        <div className="row between">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-3 justify-between">
           <span className="lbl">مراحل</span>
           <span className="xs mut">مجموع {fa(total)} دقیقه</span>
         </div>
         {steps.map((s, i) => (
-          <div key={i} className="row gap-s">
+          <div key={i} className="flex items-center gap-2">
             <b className="lat faint" style={{ width: 18 }}>
               {i + 1}
             </b>
-            <input className="inp grow" value={s.title} onChange={(e) => setSteps(steps.map((x, k) => (k === i ? { ...x, title: e.target.value } : x)))} aria-label={`عنوان مرحلهٔ ${fa(i + 1)}`} maxLength={120} />
-            <input className="inp num" style={{ width: 80 }} inputMode="numeric" value={s.minutes} onChange={(e) => setSteps(steps.map((x, k) => (k === i ? { ...x, minutes: Math.max(1, Math.min(240, Number(e.target.value.replace(/\D/g, "")) || 0)) } : x)))} aria-label="دقیقه" />
+            <input className="inp min-w-0 flex-1" value={s.title} onChange={(e) => setSteps(steps.map((x, k) => (k === i ? { ...x, title: e.target.value } : x)))} aria-label={`عنوان مرحلهٔ ${fa(i + 1)}`} maxLength={120} />
+            <input className="inp tabular-nums" style={{ width: 80 }} inputMode="numeric" value={s.minutes} onChange={(e) => setSteps(steps.map((x, k) => (k === i ? { ...x, minutes: Math.max(1, Math.min(240, Number(e.target.value.replace(/\D/g, "")) || 0)) } : x)))} aria-label="دقیقه" />
             <button type="button" className="btn ghost sm ic" onClick={() => setSteps(steps.filter((_, k) => k !== i))} aria-label="حذف مرحله">
               <Icon name="x" size="s" />
             </button>
@@ -261,17 +261,17 @@ export function BreakoutSetup({
       title="گروه‌های کوچک"
       footer={
         <>
-          <button type="button" className="btn sec grow" onClick={onClose}>
+          <button type="button" className="btn sec min-w-0 flex-1" onClick={onClose}>
             انصراف
           </button>
-          <button type="button" className="btn pri grow" disabled={studentCount < 2} onClick={() => onStart(groups, Number(minutes) || 0, task.trim(), picked)}>
+          <button type="button" className="btn pri min-w-0 flex-1" disabled={studentCount < 2} onClick={() => onStart(groups, Number(minutes) || 0, task.trim(), picked)}>
             شروع گروه‌ها
           </button>
         </>
       }
     >
       {studentCount < 2 ? <div className="note warn"><Icon name="info" /><span className="sm">برای گروه‌بندی حداقل دو زبان‌آموز لازم است.</span></div> : null}
-      <div className="col gap-s">
+      <div className="flex flex-col gap-2">
         <span className="lbl">تعداد گروه</span>
         <Seg
           items={Array.from({ length: maxGroups - 1 }, (_, i) => ({ value: String(i + 2), label: `${fa(i + 2)} گروه` }))}
@@ -281,7 +281,7 @@ export function BreakoutSetup({
         />
         <span className="xs mut">حدود {fa(Math.ceil(studentCount / groups))} نفر در هر گروه</span>
       </div>
-      <div className="col gap-s">
+      <div className="flex flex-col gap-2">
         <span className="lbl">زمان</span>
         <Seg items={["3", "5", "6", "8", "10", "0"].map((m) => ({ value: m, label: m === "0" ? "بدون زمان" : `${fa(m)} دقیقه` }))} value={minutes} onChange={setMinutes} label="زمان" />
       </div>
@@ -289,7 +289,7 @@ export function BreakoutSetup({
         <textarea className="inp ltr lat" rows={3} value={task} onChange={(e) => setTask(e.target.value)} placeholder="Plan a 3-day trip together. Agree on one itinerary." maxLength={600} />
       </Field>
       {words.length ? (
-        <div className="col gap-s">
+        <div className="flex flex-col gap-2">
           <span className="lbl">واژه‌های هدف</span>
           <div className="chips">
             {words.map((w) => (
@@ -332,16 +332,16 @@ export function PollCreator({ open, onClose, onStart }: { open: boolean; onClose
       title="نظرسنجی سریع"
       footer={
         <>
-          <button type="button" className="btn sec grow" onClick={onClose}>
+          <button type="button" className="btn sec min-w-0 flex-1" onClick={onClose}>
             انصراف
           </button>
-          <button type="submit" form="poll-form" className="btn pri grow" disabled={!valid}>
+          <button type="submit" form="poll-form" className="btn pri min-w-0 flex-1" disabled={!valid}>
             شروع نظرسنجی
           </button>
         </>
       }
     >
-      <div className="col gap-s">
+      <div className="flex flex-col gap-2">
         <span className="lbl">الگوهای آماده</span>
         <div className="chips">
           {QUICK_POLLS.map(([qq, oo]) => (
@@ -351,15 +351,15 @@ export function PollCreator({ open, onClose, onStart }: { open: boolean; onClose
           ))}
         </div>
       </div>
-      <form id="poll-form" className="col gap-m" onSubmit={submit}>
+      <form id="poll-form" className="flex flex-col gap-4" onSubmit={submit}>
         <Field label="سؤال">
           <input className="inp" value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} placeholder="مثلاً A layover is…" />
         </Field>
-        <div className="col gap-s">
+        <div className="flex flex-col gap-2">
           <span className="lbl">گزینه‌ها</span>
           {opts.map((o, i) => (
-            <div key={i} className="row gap-s">
-              <input className="inp grow" value={o} onChange={(e) => setOpts(opts.map((x, k) => (k === i ? e.target.value : x)))} aria-label={`گزینهٔ ${fa(i + 1)}`} maxLength={80} />
+            <div key={i} className="flex items-center gap-2">
+              <input className="inp min-w-0 flex-1" value={o} onChange={(e) => setOpts(opts.map((x, k) => (k === i ? e.target.value : x)))} aria-label={`گزینهٔ ${fa(i + 1)}`} maxLength={80} />
               {opts.length > 2 ? (
                 <button type="button" className="btn ghost sm ic" onClick={() => setOpts(opts.filter((_, k) => k !== i))} aria-label="حذف گزینه">
                   <Icon name="x" size="s" />
@@ -390,7 +390,7 @@ export function TimerPicker({ open, onClose, onStart }: { open: boolean; onClose
       <Field label="برچسب" optional>
         <input className="inp" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="مثلاً فکر کنید و بنویسید" maxLength={80} />
       </Field>
-      <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 3, gap: 8 }}>
+      <div className="grid grid-cols-3 gap-2">
         {[30, 60, 120, 180, 300, 600].map((s) => (
           <button key={s} type="button" className="btn sec" onClick={() => onStart(s, label.trim())}>
             {s < 60 ? `${fa(s)} ثانیه` : `${fa(s / 60)} دقیقه`}
@@ -406,8 +406,8 @@ export function TimerPicker({ open, onClose, onStart }: { open: boolean; onClose
 export function BreakoutTask({ breakout }: { breakout: Breakout }) {
   if (!breakout.task && breakout.words.length === 0) return null;
   return (
-    <div className="card col gap-s" style={{ color: "var(--text)" }}>
-      <span className="xs tl m6 row gap-xs">
+    <div className="card flex flex-col gap-2" style={{ color: "var(--text)" }}>
+      <span className="xs tl m6 flex items-center gap-1">
         <Icon name="note" size="s" />
         تمرین گروهی
       </span>
@@ -417,7 +417,7 @@ export function BreakoutTask({ breakout }: { breakout: Breakout }) {
         </b>
       ) : null}
       {breakout.words.length ? (
-        <div className="row wrap-r gap-xs">
+        <div className="flex items-center flex-wrap gap-1">
           {breakout.words.map((w) => (
             <Pill key={w} tone="teal" className="lat ltr">
               {w}
@@ -448,7 +448,7 @@ export function BreakoutTeacherBar({
   const [msg, setMsg] = useState("");
   return (
     <form
-      className="row wrap-r gap-s"
+      className="flex items-center flex-wrap gap-2"
       style={{ justifyContent: "space-between" }}
       onSubmit={(e) => {
         e.preventDefault();
@@ -461,7 +461,7 @@ export function BreakoutTeacherBar({
       {breakout.endsAtUtc ? (
         <span className="rchip">
           <Icon name="timer" />
-          <b className="num">{clockFa(left)}</b> مانده
+          <b className="tabular-nums">{clockFa(left)}</b> مانده
         </span>
       ) : (
         <span className="rchip">
@@ -482,8 +482,8 @@ export function BreakoutTeacherBar({
         <Icon name="megaphone" size="s" />
         {breakout.teacherBroadcast ? "پایان صحبت با همه" : "صحبت با همهٔ گروه‌ها"}
       </button>
-      <label className="grow" style={{ minWidth: 200, maxWidth: 440 }}>
-        <span className="sr">پیام به همه</span>
+      <label className="min-w-0 flex-1" style={{ minWidth: 200, maxWidth: 440 }}>
+        <span className="sr-only">پیام به همه</span>
         <input className="inp" style={{ height: 38, background: "var(--tile)", borderColor: "var(--sline)", color: "var(--stext)" }} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="پیام به همهٔ گروه‌ها، مثلاً: یک دقیقه مانده" maxLength={300} />
       </label>
       <button type="button" className="btn sm bad" onClick={onEnd}>
@@ -512,8 +512,8 @@ export function BreakoutStudentBanner({
   const teacherToAll = Boolean(breakout.teacherBroadcast);
   const msg = breakout.lastMessage;
   return (
-    <div className="col gap-s">
-      <div className="row gap-s wrap-r" style={{ background: "var(--teal-l)", color: "#05211D", borderRadius: 12, padding: "10px 14px" }}>
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2 flex-wrap" style={{ background: "var(--teal-l)", color: "#05211D", borderRadius: 12, padding: "10px 14px" }}>
         <b>شما در گروه {fa(group ?? 0)} هستید</b>
         {mates.length ? <span className="sm">با {mates.join(" و ")}</span> : null}
         {teacherHere ? <Pill tone="navy">استاد در گروه شماست</Pill> : null}
@@ -523,21 +523,21 @@ export function BreakoutStudentBanner({
           </Pill>
         ) : null}
         {breakout.endsAtUtc ? (
-          <span className="ms-auto row gap-xs m6">
+          <span className="ms-auto flex items-center gap-1 m6">
             <Icon name="timer" size="s" />
-            <span className="num">{clockFa(left)}</span>
+            <span className="tabular-nums">{clockFa(left)}</span>
           </span>
         ) : null}
       </div>
-      <div className="row gap-s wrap-r">
-        <div className="grow" style={{ minWidth: 260 }}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="min-w-0 flex-1" style={{ minWidth: 260 }}>
           <BreakoutTask breakout={breakout} />
         </div>
-        <div className="col gap-s" style={{ minWidth: 220 }}>
+        <div className="flex flex-col gap-2" style={{ minWidth: 220 }}>
           {msg ? (
-            <div className="card s row gap-s" style={{ color: "var(--text)" }}>
+            <div className="card s flex items-center gap-2" style={{ color: "var(--text)" }}>
               <Av name={teacherName} size="s" />
-              <span className="sm grow">
+              <span className="sm min-w-0 flex-1">
                 <b>پیام استاد:</b> <span>{msg.text}</span>
               </span>
             </div>

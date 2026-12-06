@@ -63,7 +63,7 @@ export default function FeedbackClient() {
 
   if (done) {
     return (
-      <div className="card raise col gap-l" style={{ alignItems: "center", textAlign: "center", paddingBlock: 36 }} role="status">
+      <div className="card raise flex flex-col gap-6" style={{ alignItems: "center", textAlign: "center", paddingBlock: 36 }} role="status">
         <span className="ico l ok" style={{ width: 72, height: 72, borderRadius: "50%" }}>
           <Icon name="check" size="xl" />
         </span>
@@ -79,7 +79,7 @@ export default function FeedbackClient() {
   }
 
   return (
-    <form className="card raise col gap-l" onSubmit={(e) => void submit(e)} noValidate>
+    <form className="card raise flex flex-col gap-6" onSubmit={(e) => void submit(e)} noValidate>
       <Field
         label={t("feedbackPage.message")}
         htmlFor="fb-message"

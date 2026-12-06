@@ -102,7 +102,7 @@ export default function ContactClient() {
 
   if (done) {
     return (
-      <div ref={reveal} className="card raise col gap-l" style={{ alignItems: "center", textAlign: "center", paddingBlock: 36 }} role="status">
+      <div ref={reveal} className="card raise flex flex-col gap-6" style={{ alignItems: "center", textAlign: "center", paddingBlock: 36 }} role="status">
         <span className="ico l ok" style={{ width: 72, height: 72, borderRadius: "50%" }}>
           <Icon name="check" size="xl" />
         </span>
@@ -110,7 +110,7 @@ export default function ContactClient() {
         <p className="lead" style={{ textAlign: "center" }}>
           {t("contactForm.doneText", { phone: num(done.phone) })}
         </p>
-        <div className="row wrap-r gap-s" style={{ justifyContent: "center" }}>
+        <div className="flex items-center flex-wrap gap-2" style={{ justifyContent: "center" }}>
           <Link className="btn pri" href="/faq">
             {t("contactForm.faq")}
           </Link>
@@ -126,7 +126,7 @@ export default function ContactClient() {
   const err = (k: keyof Form) => (errors[k] ? t(errors[k], { max: num(MESSAGE_MAX) }) : undefined);
 
   return (
-    <form className="card raise col gap-l" onSubmit={(e) => void submit(e)} noValidate>
+    <form className="card raise flex flex-col gap-6" onSubmit={(e) => void submit(e)} noValidate>
       <div className="fgrid">
         <Field label={t("contactForm.firstName")} error={err("firstName")} htmlFor="cr-first">
           <input id="cr-first" className={inp("firstName")} autoComplete="given-name" maxLength={100} value={f.firstName} onChange={(e) => set("firstName", e.target.value)} onBlur={() => check("firstName")} aria-invalid={Boolean(errors.firstName)} />
@@ -160,8 +160,8 @@ export default function ContactClient() {
           <span className="sm">{serverError}</span>
         </div>
       ) : null}
-      <div className="row between wrap-r gap-m">
-        <span className="xs mut row gap-xs">
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <span className="xs mut flex items-center gap-1">
           <Icon name="shield" size="s" />
           {t("contactForm.privacy")}
         </span>

@@ -101,15 +101,15 @@ export default function RecordingsPage() {
       ) : rows.length === 0 ? (
         <Empty icon="rec" title="هنوز ضبطی نیست" text="ضبط از داخل کلاس و در Chrome یا Edge روی کامپیوتر شروع می‌شود." />
       ) : (
-        <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1, gap: 14 }}>
+        <div className="grid grid-cols-1 gap-[14px] sm:grid-cols-2">
           {rows.map((r) => {
             const [label, tone] = statusOf(r);
             const ready = r.status !== "Pending" && r.sizeBytes > 0;
             return (
-              <article key={r.id} className="card col gap-s">
-                <div className="row between gap-s" style={{ alignItems: "flex-start" }}>
-                  <div className="col gap-xs" style={{ minWidth: 0 }}>
-                    <b className="brk">
+              <article key={r.id} className="card flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2" style={{ alignItems: "flex-start" }}>
+                  <div className="flex flex-col gap-1" style={{ minWidth: 0 }}>
+                    <b className="min-w-0 wrap-anywhere">
                       {r.classTitle}
                       {r.classLevel ? ` · ${r.classLevel}` : ""}
                     </b>
@@ -119,21 +119,21 @@ export default function RecordingsPage() {
                   </div>
                   <Pill tone={tone}>{label}</Pill>
                 </div>
-                <div className="row gap-m wrap-r sm">
-                  <span className="row gap-xs">
+                <div className="flex items-center gap-4 flex-wrap sm">
+                  <span className="flex items-center gap-1">
                     <Icon name="clock" size="s" />
-                    <span className="num">{clockFa(r.durationSeconds)}</span>
+                    <span className="tabular-nums">{clockFa(r.durationSeconds)}</span>
                   </span>
-                  <span className="row gap-xs">
+                  <span className="flex items-center gap-1">
                     <Icon name="db" size="s" />
-                    <span className="num">{sizeFa(r.sizeBytes)}</span>
+                    <span className="tabular-nums">{sizeFa(r.sizeBytes)}</span>
                   </span>
                   <span className="xs mut">جلسهٔ {fa(r.sessionId)}</span>
                 </div>
                 {r.failureReason && r.status === "Available" ? (
                   <span className="xs mut">ضبط پیش از توقف عادی قطع شد؛ هر آنچه تا آن لحظه رسیده بود ذخیره شده است.</span>
                 ) : null}
-                <div className="row gap-s wrap-r" style={{ marginTop: "auto" }}>
+                <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: "auto" }}>
                   <button type="button" className="btn pri sm" disabled={!ready} onClick={() => setPlaying(r)}>
                     <Icon name="play" size="s" />
                     پخش

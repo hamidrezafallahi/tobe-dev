@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "./tobe.css";
 
+@theme {
+  --breakpoint-desktop: 75rem;
+}
+
 @theme inline {
   --color-background: var(--paper);
   --color-foreground: var(--text);
@@ -40,3 +44,12 @@
 html[dir="ltr"] svg.i.dirx{transform:scaleX(-1)}
 html[dir="ltr"] svg.i.flip{transform:none}
 html[dir="ltr"] .shead-more:hover svg.dirx,html[dir="ltr"] .ctile:hover .more svg.dirx{transform:translateX(3px) scaleX(-1)}
+
+/* The mobile dashboard scrolls inside its content pane. Keep the root from
+   moving when a gesture reaches the pane boundary. */
+@media screen and (max-width: 639px) {
+  html:has([data-dashboard]) {
+    overflow: hidden;
+    overscroll-behavior-y: none;
+  }
+}

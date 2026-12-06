@@ -79,7 +79,7 @@ function PasswordForm() {
           <span className="sm">{t("passwordPage.forced")}</span>
         </div>
       ) : null}
-      <form className="card col gap-l" style={{ maxWidth: 560 }} onSubmit={onSubmit}>
+      <form className="card flex flex-col gap-6" style={{ maxWidth: 560 }} onSubmit={onSubmit}>
         <Field label={t("passwordPage.current")}>
           <input className="inp ltr" type={show ? "text" : "password"} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
         </Field>
@@ -92,10 +92,10 @@ function PasswordForm() {
             </button>
           </span>
         </Field>
-        <div className="col gap-s" aria-live="polite">
-          <div className="row gap-xs">
+        <div className="flex flex-col gap-2" aria-live="polite">
+          <div className="flex items-center gap-1">
             {[0, 1, 2, 3].map((i) => (
-              <span key={i} className="grow" style={{ height: 6, borderRadius: 3, background: i < s ? (s >= 3 ? "var(--teal)" : "var(--warn)") : "var(--line-2)" }} />
+              <span key={i} className="min-w-0 flex-1" style={{ height: 6, borderRadius: 3, background: i < s ? (s >= 3 ? "var(--teal)" : "var(--warn)") : "var(--line-2)" }} />
             ))}
           </div>
           {next ? (
@@ -103,9 +103,9 @@ function PasswordForm() {
               {t("passwordPage.strengthLabel")} <b className="tl">{t(STRENGTH[s])}</b>
             </span>
           ) : null}
-          <ul className="col gap-xs sm">
+          <ul className="flex flex-col gap-1 sm">
             {rules.map(([rule, ok]) => (
-              <li key={rule} className="row gap-s" style={{ color: ok ? "var(--ok)" : "var(--muted)" }}>
+              <li key={rule} className="flex items-center gap-2" style={{ color: ok ? "var(--ok)" : "var(--muted)" }}>
                 <Icon name={ok ? "checkC" : "info"} size="s" />
                 {t(rule)}
               </li>
@@ -129,7 +129,7 @@ function PasswordForm() {
             <span className="sm">{error}</span>
           </div>
         ) : null}
-        <div className="row gap-s">
+        <div className="flex items-center gap-2">
           <button type="submit" className="btn pri" disabled={loading}>
             {loading ? t("common.saving") : t("passwordPage.save")}
           </button>

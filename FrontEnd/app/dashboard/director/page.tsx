@@ -58,7 +58,7 @@ export default function DirectorPage() {
         actions={
           <>
             <label className="inpw" style={{ minWidth: 180 }}>
-              <span className="sr">{t("director.term")}</span>
+              <span className="sr-only">{t("director.term")}</span>
               <select className="inp" value={termId} onChange={(e) => setTermId(e.target.value)}>
                 {termList.map((x) => (
                   <option key={x.id} value={x.id}>
@@ -86,28 +86,28 @@ export default function DirectorPage() {
         <Empty icon="chart" title={t("director.noTerm")} />
       ) : (
         <>
-          <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
-            <div className="kpi row gap-m" style={{ flexDirection: "row", alignItems: "center" }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-4">
+            <div className="kpi flex items-center gap-4" style={{ flexDirection: "row", alignItems: "center" }}>
               <Donut value={d.capacity.fillPercent} label={pct(d.capacity.fillPercent)} />
-              <div className="col" style={{ gap: 0 }}>
+              <div className="flex flex-col gap-3" style={{ gap: 0 }}>
                 <span className="k-l">{t("director.fill")}</span>
-                <b className="num">{t("director.seatsOf", { active: d.capacity.activeSeats, capacity: d.capacity.seatCapacity })}</b>
+                <b className="tabular-nums">{t("director.seatsOf", { active: d.capacity.activeSeats, capacity: d.capacity.seatCapacity })}</b>
                 <span className="k-d">{t("director.classes", { count: d.capacity.classCount })}</span>
               </div>
             </div>
-            <div className="kpi row gap-m" style={{ flexDirection: "row", alignItems: "center" }}>
+            <div className="kpi flex items-center gap-4" style={{ flexDirection: "row", alignItems: "center" }}>
               <Donut value={d.attendance.percent} label={pct(d.attendance.percent)} color="var(--navy)" />
-              <div className="col" style={{ gap: 0 }}>
+              <div className="flex flex-col gap-3" style={{ gap: 0 }}>
                 <span className="k-l">{t("director.attendance")}</span>
-                <b className="num">{t("director.markedOf", { present: d.attendance.presentOrExcusedCount, marked: d.attendance.markedCount })}</b>
+                <b className="tabular-nums">{t("director.markedOf", { present: d.attendance.presentOrExcusedCount, marked: d.attendance.markedCount })}</b>
                 <span className="k-d">{t("director.sessionsInTerm", { count: Math.max(0, d.attendance.occurrenceCount) })}</span>
               </div>
             </div>
             <div className="kpi">
               <span className="k-l">{t("director.collections")}</span>
-              <span className="k-v num">{pct(collected)}</span>
+              <span className="k-v tabular-nums">{pct(collected)}</span>
               <Bar value={collected} />
-              <span className="k-d row between">
+              <span className="k-d flex items-center gap-3 justify-between">
                 <span>
                   {t("director.millionsOf", { paid: millions(d.collections.paidTotal), total: millions(d.collections.invoicedNet), currency: cur })}
                 </span>
@@ -116,26 +116,26 @@ export default function DirectorPage() {
             </div>
             <div className="kpi">
               <span className="k-l">{t("director.churn")}</span>
-              <span className="k-v num">{pct(d.churn.churnPercent)}</span>
+              <span className="k-v tabular-nums">{pct(d.churn.churnPercent)}</span>
               <span className="k-d">
                 {t("director.churnFormula", { dropped: d.churn.dropped, active: d.churn.active })}
               </span>
             </div>
           </div>
 
-          <div className="split t-stack" style={{ ["--aside" as string]: "420px" }}>
-            <section className="card col gap-m">
+          <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "420px" }}>
+            <section className="card flex flex-col gap-4">
               <b className="h3">{t("director.fillByClass")}</b>
               {sorted.length ? (
                 sorted.map((r) => (
-                  <Link key={r.classId} className="row gap-m" href={`/dashboard/classes/${r.classId}/enrollments`}>
+                  <Link key={r.classId} className="flex items-center gap-4" href={`/dashboard/classes/${r.classId}/enrollments`}>
                     <span className="sm" style={{ width: 130, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                       {r.title}
                     </span>
-                    <div className="grow">
+                    <div className="min-w-0 flex-1">
                       <Bar value={r.fillPercent} tone={r.fillPercent < 50 ? "bad" : r.fillPercent < 75 ? "warn" : ""} />
                     </div>
-                    <span className="xs num" style={{ width: 40 }}>
+                    <span className="xs tabular-nums" style={{ width: 40 }}>
                       {pct(r.fillPercent)}
                     </span>
                   </Link>
@@ -144,15 +144,15 @@ export default function DirectorPage() {
                 <p className="sm mut">{t("director.noClasses")}</p>
               )}
             </section>
-            <section className="card col gap-m">
+            <section className="card flex flex-col gap-4">
               <b className="h3">{t("director.attention")}</b>
               {flagged.length ? (
                 flagged.map(({ r, k }) => (
-                  <Link key={r.classId} className="row top gap-m" href={`/dashboard/classes/${r.classId}/enrollments`}>
+                  <Link key={r.classId} className="flex items-start gap-4" href={`/dashboard/classes/${r.classId}/enrollments`}>
                     <span className={`ico ${k[1]}`}>
                       <Icon name="alert" size="s" />
                     </span>
-                    <div className="col" style={{ gap: 0 }}>
+                    <div className="flex flex-col gap-3" style={{ gap: 0 }}>
                       <b className="sm">{r.title}</b>
                       <span className="xs mut">{k[0]}</span>
                     </div>
@@ -172,10 +172,10 @@ export default function DirectorPage() {
             rowKey={(r) => r.classId}
             columns={[
               { header: t("director.colClass"), cell: (r) => <b className="sm">{r.title}</b> },
-              { header: t("director.colFill"), cell: (r) => <span className="num">{num(r.activeSeats)}/{num(r.capacity)}</span> },
-              { header: t("director.colAttendance"), end: true, cell: (r) => <span className="num">{r.attendancePercent ? pct(r.attendancePercent) : "—"}</span> },
-              { header: t("director.colRemaining"), end: true, cell: (r) => <span className="num">{grp(r.remaining)}</span> },
-              { header: t("director.colDropped"), end: true, cell: (r) => <span className="num">{num(r.dropped)}</span> },
+              { header: t("director.colFill"), cell: (r) => <span className="tabular-nums">{num(r.activeSeats)}/{num(r.capacity)}</span> },
+              { header: t("director.colAttendance"), end: true, cell: (r) => <span className="tabular-nums">{r.attendancePercent ? pct(r.attendancePercent) : "—"}</span> },
+              { header: t("director.colRemaining"), end: true, cell: (r) => <span className="tabular-nums">{grp(r.remaining)}</span> },
+              { header: t("director.colDropped"), end: true, cell: (r) => <span className="tabular-nums">{num(r.dropped)}</span> },
               {
                 header: "",
                 cell: (r) => {

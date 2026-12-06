@@ -138,9 +138,9 @@ export default function ClassModulesPage() {
         <Empty icon="lock" title={t("modules.teacherOnly")} action={<Link className="btn sec" href={`/dashboard/classes/${classId}/learn`}>{t("modules.learningPath")}</Link>} />
       ) : (
         <>
-          <div className="row between wrap-r gap-s">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="h2">{t("modules.title")}</h2>
-            <div className="row gap-s">
+            <div className="flex items-center gap-2">
               <Link className="btn sec" href={`/dashboard/classes/${classId}/learn`}>
                 <Icon name="eye" size="s" />
                 {t("modules.studentPreview")}
@@ -152,9 +152,9 @@ export default function ClassModulesPage() {
             </div>
           </div>
           {creating ? (
-            <form className="card s row gap-s wrap-r" onSubmit={(e) => void create(e)}>
-              <label className="grow" style={{ minWidth: 220 }}>
-                <span className="sr">{t("modules.moduleTitle")}</span>
+            <form className="card s flex items-center gap-2 flex-wrap" onSubmit={(e) => void create(e)}>
+              <label className="min-w-0 flex-1" style={{ minWidth: 220 }}>
+                <span className="sr-only">{t("modules.moduleTitle")}</span>
                 <input className="inp" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder={t("modules.titlePlaceholder")} maxLength={200} autoFocus />
               </label>
               <button type="submit" className="btn pri" disabled={busy || !newTitle.trim()}>
@@ -173,11 +173,11 @@ export default function ClassModulesPage() {
           ) : modules.length === 0 ? (
             <Empty icon="layers" title={t("modules.emptyT")} text={t("modules.emptyS")} action={<button type="button" className="btn pri" onClick={() => setCreating(true)}>{t("modules.new")}</button>} />
           ) : (
-            <div className="col gap-m">
+            <div className="flex flex-col gap-4">
               {modules.map((m, i) => (
                 <section
                   key={m.id}
-                  className="card col gap-m"
+                  className="card flex flex-col gap-4"
                   onDragOver={(e) => {
                     if (drag.current?.kind === "module") e.preventDefault();
                   }}
@@ -187,29 +187,29 @@ export default function ClassModulesPage() {
                     drag.current = null;
                   }}
                 >
-                  <div className="row gap-m wrap-r">
+                  <div className="flex items-center gap-4 flex-wrap">
                     <span className="faint" style={{ cursor: "grab" }} draggable onDragStart={() => (drag.current = { kind: "module", index: i })} aria-hidden="true">
                       <Icon name="drag" />
                     </span>
-                    <span className="num" style={{ color: "var(--faint)", fontSize: 18 }}>
+                    <span className="tabular-nums" style={{ color: "var(--faint)", fontSize: 18 }}>
                       {num(i + 1)}
                     </span>
                     {editing?.id === m.id ? (
                       <form
-                        className="row gap-s grow"
+                        className="flex items-center gap-2 min-w-0 flex-1"
                         onSubmit={(e) => {
                           e.preventDefault();
                           if (editing.title.trim()) void save(m, { title: editing.title.trim() });
                           setEditing(null);
                         }}
                       >
-                        <input className="inp grow" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} maxLength={200} autoFocus aria-label={t("modules.moduleTitle")} />
+                        <input className="inp min-w-0 flex-1" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} maxLength={200} autoFocus aria-label={t("modules.moduleTitle")} />
                         <button type="submit" className="btn pri sm">
                           {t("common.save")}
                         </button>
                       </form>
                     ) : (
-                      <b className={cx("h3 grow", isLatin(m.title) && "lat ltr")} style={{ textAlign: "start", minWidth: 0 }}>
+                      <b className={cx("h3 min-w-0 flex-1", isLatin(m.title) && "lat ltr")} style={{ textAlign: "start", minWidth: 0 }}>
                         {m.title}
                       </b>
                     )}
@@ -243,13 +243,13 @@ export default function ClassModulesPage() {
                   </div>
 
                   {m.items.length ? (
-                    <ul className="col gap-xs">
+                    <ul className="flex flex-col gap-1">
                       {m.items.map((it, j) => {
                         const [icon, label] = itemMeta(it);
                         return (
                           <li
                             key={it.id}
-                            className="row gap-m"
+                            className="flex items-center gap-4"
                             style={{ padding: "10px 12px", borderRadius: 10, background: "var(--paper)" }}
                             onDragOver={(e) => {
                               if (drag.current?.kind === "item" && drag.current.moduleId === m.id) e.preventDefault();
@@ -267,12 +267,12 @@ export default function ClassModulesPage() {
                             <span className="ico navy" style={{ width: 30, height: 30, borderRadius: 8 }}>
                               <Icon name={icon} size="s" />
                             </span>
-                            <span className={cx("sm m6 grow", isLatin(it.title) && "lat ltr")} style={{ textAlign: "start", minWidth: 0 }}>
+                            <span className={cx("sm m6 min-w-0 flex-1", isLatin(it.title) && "lat ltr")} style={{ textAlign: "start", minWidth: 0 }}>
                               {it.title}
                             </span>
                             <span className="xs mut dt-only">{t(label)}</span>
                             {it.isPublished === false ? <Pill tone="warn">{t("modules.lessonUnpublished")}</Pill> : null}
-                            <span className="row gap-xs">
+                            <span className="flex items-center gap-1">
                               <button type="button" className="btn ghost xs ic" aria-label={t("modules.up")} disabled={j === 0} onClick={() => void reorderItems(m.id, move(m.items, j, j - 1))}>
                                 <Icon name="chevU" size="s" />
                               </button>
@@ -290,7 +290,7 @@ export default function ClassModulesPage() {
                   ) : (
                     <p className="sm mut">{t("modules.noItems")}</p>
                   )}
-                  <div className="row wrap-r gap-s">
+                  <div className="flex items-center flex-wrap gap-2">
                     <button type="button" className="btn ghost sm" onClick={() => setAdd({ moduleId: m.id, kind: "library", pick: "", title: "", url: "", q: "" })}>
                       <Icon name="folder" size="s" />
                       {t("modules.fromLibrary")}
@@ -327,7 +327,7 @@ export default function ClassModulesPage() {
         }
       >
         {add ? (
-          <form id="add-item" className="col gap-m" onSubmit={(e) => void submitAdd(e)}>
+          <form id="add-item" className="flex flex-col gap-4" onSubmit={(e) => void submitAdd(e)}>
             {add.kind === "external" ? (
               <>
                 <Field label={t("modules.titleLabel")}>
@@ -340,12 +340,12 @@ export default function ClassModulesPage() {
             ) : (
               <>
                 <SearchBox value={add.q} onChange={(q) => setAdd({ ...add, q })} placeholder={t("modules.search")} autoFocus />
-                <div className="col gap-xs" style={{ maxHeight: 320, overflow: "auto" }} role="radiogroup" aria-label={t("modules.pick")}>
+                <div className="flex flex-col gap-1" style={{ maxHeight: 320, overflow: "auto" }} role="radiogroup" aria-label={t("modules.pick")}>
                   {options.length === 0 ? <p className="sm mut">{t("modules.noneFound")}</p> : null}
                   {options.map((o) => (
                     <button key={o.id} type="button" role="radio" aria-checked={add.pick === String(o.id)} className={cx("opt-c", add.pick === String(o.id) && "on")} style={{ minHeight: 48 }} onClick={() => setAdd({ ...add, pick: String(o.id) })}>
                       <span className="rad" />
-                      <span className="col grow" style={{ gap: 0 }}>
+                      <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                         <span className={cx("sm", isLatin(o.title) && "lat ltr")} style={{ textAlign: "start" }}>
                           {o.title}
                         </span>

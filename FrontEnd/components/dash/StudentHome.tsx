@@ -124,12 +124,12 @@ export default function StudentHome() {
     <>
       <Greet name={user?.fullName} line={line} />
 
-      <div className="split t-stack" style={{ ["--aside" as string]: "360px" }}>
-        <div className="col gap-m">
+      <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "360px" }}>
+        <div className="flex flex-col gap-4">
           {next || liveClass ? (
-            <section className="card navy col gap-l" style={{ padding: 26 }}>
-              <div className="row between wrap-r gap-s">
-                <div className="row gap-s">
+            <section className="card navy flex flex-col gap-6" style={{ padding: 26 }}>
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
                   {live ? (
                     <Pill tone="live" dot>
                       {t("studentHome.started")}
@@ -146,7 +146,7 @@ export default function StudentHome() {
                   </span>
                 ) : null}
               </div>
-              <div className="col gap-xs">
+              <div className="flex flex-col gap-1">
                 <h2 className="h1">
                   {nextClass?.title ?? next?.classTitle ?? t("studentHome.classFallback")}
                   {next?.sequenceNo ? t("studentHome.session", { count: next.sequenceNo }) : ""}
@@ -162,22 +162,22 @@ export default function StudentHome() {
                 </span>
               </div>
               {lobby.data ? (
-                <div className="row wrap-r gap-l">
+                <div className="flex items-center flex-wrap gap-6">
                   {lobby.data.inside.length ? (
-                    <span className="row gap-s">
+                    <span className="flex items-center gap-2">
                       <Avs names={lobby.data.inside.map((p) => p.fullName)} />
                       <span className="sm">{t("studentHome.inside", { count: lobby.data.inside.length })}</span>
                     </span>
                   ) : null}
                   {lobby.data.agenda.steps.length ? (
-                    <span className="row gap-s sm" style={{ color: "#9DB0C2" }}>
+                    <span className="flex items-center gap-2 sm" style={{ color: "#9DB0C2" }}>
                       <Icon name="clock" size="s" />
                       {lobby.data.agenda.steps.map((s) => s.title).join(" · ")}
                     </span>
                   ) : null}
                 </div>
               ) : null}
-              <div className="row wrap-r gap-s m-col">
+              <div className="flex items-center flex-wrap gap-2 m-col">
                 {live && sessionId ? (
                   <Link className="btn pri lg" href={`/classroom/${sessionId}`}>
                     <Icon name="video" />
@@ -202,14 +202,14 @@ export default function StudentHome() {
               </div>
             </section>
           ) : (
-            <section className="card col gap-m">
+            <section className="card flex flex-col gap-4">
               <Empty icon="cal" title={t("studentHome.noClassT")} text={t("studentHome.noClassS")} action={<Link className="btn sec" href="/courses">{t("studentHome.seeCourses")}</Link>} />
             </section>
           )}
 
           {others.length ? (
-            <section className="card col gap-m">
-              <div className="row between">
+            <section className="card flex flex-col gap-4">
+              <div className="flex items-center gap-3 justify-between">
                 <b className="h3">{next && isToday(next.startsAtUtc) ? t("studentHome.todayMore") : t("studentHome.todayList")}</b>
                 <span className="xs mut">{fmtIntl(new Date(), { weekday: "long", day: "numeric", month: "long" })}</span>
               </div>
@@ -217,12 +217,12 @@ export default function StudentHome() {
                 const over = isOver(o);
                 const c = myClasses.find((x) => x.id === o.classId);
                 return (
-                  <div key={o.id} className="row gap-m wrap-r" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
-                    <span className="col" style={{ minWidth: 52, gap: 0 }}>
-                      <b className="num">{fmtTime(o.startsAtUtc)}</b>
+                  <div key={o.id} className="flex items-center gap-4 flex-wrap" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
+                    <span className="flex flex-col gap-3" style={{ minWidth: 52, gap: 0 }}>
+                      <b className="tabular-nums">{fmtTime(o.startsAtUtc)}</b>
                       <span className="xs mut">{o.isLive ? t("studentHome.live") : over ? t("studentHome.held") : t("studentHome.ahead")}</span>
                     </span>
-                    <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                    <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                       <b className="sm">
                         {c?.title ?? o.classTitle ?? t("studentHome.classFallback")}
                         {o.sequenceNo ? t("studentHome.session", { count: o.sequenceNo }) : ""}
@@ -248,16 +248,16 @@ export default function StudentHome() {
           ) : null}
         </div>
 
-        <section className="card col gap-m">
-          <div className="row between">
+        <section className="card flex flex-col gap-4">
+          <div className="flex items-center gap-3 justify-between">
             <b className="h3">{t("studentHome.progress")}</b>
             <span className="xs mut">{main?.classTitle ?? ""}</span>
           </div>
           {main ? (
             <>
-              <div className="row gap-l">
+              <div className="flex items-center gap-6">
                 <Donut value={Math.round(main.finalPercent)} label={num(Math.round(main.finalPercent))} large />
-                <div className="col gap-s grow">
+                <div className="flex flex-col gap-2 min-w-0 flex-1">
                   {(
                     [
                       [t("studentHome.attendance"), main.attendancePercent, main.weights.attendancePercent],
@@ -265,12 +265,12 @@ export default function StudentHome() {
                       [t("studentHome.quizzes"), main.quizPercent, main.weights.quizzesPercent],
                     ] as Array<[string, number | null | undefined, number]>
                   ).map(([label, v, w]) => (
-                    <div key={label} className="col gap-xs">
-                      <div className="row between xs">
+                    <div key={label} className="flex flex-col gap-1">
+                      <div className="flex items-center gap-3 justify-between xs">
                         <span className="m6">
                           {label} <span className="faint">{t("studentHome.weight", { value: pct(w) })}</span>
                         </span>
-                        <b className="num">{v == null ? "—" : pct(Math.round(v))}</b>
+                        <b className="tabular-nums">{v == null ? "—" : pct(Math.round(v))}</b>
                       </div>
                       <Bar value={v ?? 0} tone={v != null && v < 80 ? "warn" : ""} />
                     </div>
@@ -295,13 +295,13 @@ export default function StudentHome() {
       </div>
 
       {offers.map((o) => (
-        <div key={o.id} className="note navy row wrap-r">
+        <div key={o.id} className="note navy flex items-center gap-3 flex-wrap">
           <Icon name="flag" />
-          <div className="col grow" style={{ gap: 0, minWidth: 200 }}>
+          <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 200 }}>
             <b className="sm">{t("studentHome.offerT", { name: o.classTitle ?? t("studentHome.classN", { id: o.classId }) })}</b>
             <span className="xs">{o.expiresAt ? t("studentHome.offerUntil", { left: timeLeft(o.expiresAt) }) : t("studentHome.offerSoon")}</span>
           </div>
-          <div className="row gap-s">
+          <div className="flex items-center gap-2">
             <button type="button" className="btn pri sm" disabled={busy} onClick={() => void acceptOffer(o.id)}>
               {t("studentHome.acceptOffer")}
             </button>
@@ -312,9 +312,9 @@ export default function StudentHome() {
         </div>
       ))}
 
-      <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
-        <section className="card col gap-m">
-          <div className="row between">
+      <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
+        <section className="card flex flex-col gap-4">
+          <div className="flex items-center gap-3 justify-between">
             <b className="h3">{t("studentHome.homework")}</b>
             <Link className="lnk sm" href="/dashboard/homework">
               {t("studentHome.all")}
@@ -324,11 +324,11 @@ export default function StudentHome() {
             openHw.slice(0, 3).map((h) => {
               const soon = new Date(h.dueAtUtc).getTime() - Date.now() < 86_400_000;
               return (
-                <Link key={h.id} className="row top gap-m" href="/dashboard/homework" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
+                <Link key={h.id} className="flex items-start gap-4" href="/dashboard/homework" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
                   <span className={soon ? "ico warn" : "ico"}>
                     <Icon name="inbox" size="s" />
                   </span>
-                  <span className="col grow" style={{ gap: 2, minWidth: 0 }}>
+                  <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2, minWidth: 0 }}>
                     <b className="sm">{h.title}</b>
                     <span className="xs mut">
                       {h.classTitle} · {h.submissionStatus === "Draft" || h.submissionStatus === 0 ? t("studentHome.draft") : t("studentHome.notSubmitted")}
@@ -343,7 +343,7 @@ export default function StudentHome() {
           )}
         </section>
 
-        <section className="card col gap-m">
+        <section className="card flex flex-col gap-4">
           <b className="h3">{t("studentHome.myClasses")}</b>
           {myClasses.length ? (
             myClasses.map((c) => {
@@ -357,9 +357,9 @@ export default function StudentHome() {
                   className="flex min-w-0 flex-col gap-2 rounded-xl border border-(--line-2) bg-(--card) p-3 shadow-sm transition-shadow hover:shadow-md"
                   href={`/dashboard/classes/${c.id}/learn`}
                 >
-                  <span className="row gap-s">
+                  <span className="flex items-center gap-2">
                     <Lvl level={c.level} />
-                    <b className="sm grow">{c.title}</b>
+                    <b className="sm min-w-0 flex-1">{c.title}</b>
                     {c.isLive ? (
                       <Pill tone="live" dot>
                         {t("studentHome.live")}
@@ -400,9 +400,9 @@ export default function StudentHome() {
                     </div>
                   ) : null}
                   {p ? (
-                    <span className="row gap-s xs">
+                    <span className="flex items-center gap-2 xs">
                       <Bar value={p.finalPercent} />
-                      <span className="num mut whitespace-nowrap">
+                      <span className="tabular-nums mut whitespace-nowrap">
                         {t("studentHome.grade", { value: pct(Math.round(p.finalPercent)) })}
                         {done != null ? t("studentHome.attendanceShort", { value: pct(done) }) : ""}
                       </span>
@@ -416,13 +416,13 @@ export default function StudentHome() {
           )}
         </section>
 
-        <section className="card col gap-m">
+        <section className="card flex flex-col gap-4">
           <b className="h3">{t("studentHome.news")}</b>
           {(news.data ?? []).length ? (
             (news.data ?? []).slice(0, 4).map((a) => (
-              <div key={`${a.classId}-${a.id}`} className="row top gap-s">
+              <div key={`${a.classId}-${a.id}`} className="flex items-start gap-2">
                 <Av name={a.authorName} size="s" />
-                <span className="col grow" style={{ gap: 2 }}>
+                <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2 }}>
                   <span className="xs">
                     <b>{a.authorName}</b> · <span className="faint">{ago(a.publishedAt)}</span>
                   </span>
@@ -438,12 +438,12 @@ export default function StudentHome() {
         </section>
       </div>
 
-      <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
-        <section className="card row gap-m wrap-r">
+      <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2">
+        <section className="card flex items-center gap-4 flex-wrap">
           <span className="ico l navy">
             <Icon name="words" size="l" />
           </span>
-          <div className="col grow" style={{ gap: 2 }}>
+          <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2 }}>
             <b className="h3">{t("studentHome.myWords")}</b>
             <span className="sm mut">
               {t("studentHome.wordsLine", { total: words.data?.total ?? 0, due: words.data?.dueCount ?? 0 })}
@@ -454,13 +454,13 @@ export default function StudentHome() {
           </Link>
         </section>
         {unpaid ? (
-          <section className="card row gap-m wrap-r">
+          <section className="card flex items-center gap-4 flex-wrap">
             <span className="ico l warn">
               <Icon name="receipt" size="l" />
             </span>
-            <div className="col grow" style={{ gap: 2 }}>
+            <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2 }}>
               <b className="h3">{t("studentHome.invoiceOf", { name: unpaid.classTitle ?? t("studentHome.invoiceNo", { id: unpaid.id }) })}</b>
-              <span className="sm mut num">
+              <span className="sm mut tabular-nums">
                 <Money amount={unpaid.remainingAmount ?? unpaid.netAmount} currency={unpaid.currency} /> · {t("studentHome.due", { date: fmtDayDate(unpaid.dueDate) })}
               </span>
             </div>
@@ -469,11 +469,11 @@ export default function StudentHome() {
             </Link>
           </section>
         ) : (
-          <section className="card row gap-m wrap-r">
+          <section className="card flex items-center gap-4 flex-wrap">
             <span className="ico l ok">
               <Icon name="receipt" size="l" />
             </span>
-            <div className="col grow" style={{ gap: 2 }}>
+            <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2 }}>
               <b className="h3">{t("studentHome.invoices")}</b>
               <span className="sm mut">{t("studentHome.noUnpaid")}</span>
             </div>

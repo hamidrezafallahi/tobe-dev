@@ -26,14 +26,14 @@ export default function LearnIndexPage() {
       ) : rows.length === 0 ? (
         <Empty icon="route" title={t("learnIndex.emptyT")} action={<Link className="btn pri" href="/courses">{t("learnIndex.courses")}</Link>} />
       ) : (
-        <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+        <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
           {rows.map((c) => {
             const p = (progress.data ?? []).find((x) => x.classId === c.id);
             return (
-              <Link key={c.id} href={`/dashboard/classes/${c.id}/learn`} className="card col gap-m">
-                <div className="row gap-s">
+              <Link key={c.id} href={`/dashboard/classes/${c.id}/learn`} className="card flex flex-col gap-4">
+                <div className="flex items-center gap-2">
                   <Lvl level={c.level} />
-                  <b className="grow">{c.title}</b>
+                  <b className="min-w-0 flex-1">{c.title}</b>
                   {c.isLive ? (
                     <Pill tone="live" dot>
                       {t("learnIndex.live")}
@@ -42,10 +42,10 @@ export default function LearnIndexPage() {
                 </div>
                 <span className="xs mut">{[c.teacherName, c.termName].filter(Boolean).join(" · ")}</span>
                 {p ? (
-                  <div className="col gap-xs">
-                    <div className="row between xs">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-3 justify-between xs">
                       <span className="mut">{t("learnIndex.current")}</span>
-                      <b className="num">{pct(Math.round(p.finalPercent))}</b>
+                      <b className="tabular-nums">{pct(Math.round(p.finalPercent))}</b>
                     </div>
                     <Bar value={p.finalPercent} />
                     <span className="xs mut">
@@ -53,7 +53,7 @@ export default function LearnIndexPage() {
                     </span>
                   </div>
                 ) : null}
-                <span className="lnk sm row gap-xs">
+                <span className="lnk sm flex items-center gap-1">
                   {t("learnIndex.open")}
                   <Icon name="chevL" size="s" />
                 </span>

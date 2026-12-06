@@ -74,16 +74,16 @@ export default function LoginForm() {
 
   return (
     <div className="login">
-      <div className="col" style={{ overflow: "auto", padding: "28px clamp(16px,5vw,72px)" }}>
-        <div className="row between">
+      <div className="flex flex-col gap-3" style={{ overflow: "auto", padding: "28px clamp(16px,5vw,72px)" }}>
+        <div className="flex items-center gap-3 justify-between">
           <Logo />
           <Link className="lnk sm" href="/">
             {t("login.backToSite")}
             <Icon name="arrowL" size="s" />
           </Link>
         </div>
-        <main id="main" className="col gap-l" style={{ margin: "auto 0", width: "100%", maxWidth: 420, alignSelf: "center", paddingBlock: 32 }}>
-          <div className="col gap-s">
+        <main id="main" className="flex flex-col gap-6" style={{ margin: "auto 0", width: "100%", maxWidth: 420, alignSelf: "center", paddingBlock: 32 }}>
+          <div className="flex flex-col gap-2">
             <h1 className="h1">{t("login.title")}</h1>
             <p className="mut">{t("login.sub")}</p>
           </div>
@@ -100,7 +100,7 @@ export default function LoginForm() {
             </div>
           ) : null}
           {/* Before hydration the browser would send this form itself. The disabled button stops that; POST keeps the password out of the URL if a script submits it anyway. */}
-          <form className="col gap-m" method="post" onSubmit={onSubmit}>
+          <form className="flex flex-col gap-4" method="post" onSubmit={onSubmit}>
             <Field label={t("login.email")}>
               <input
                 className={cx("inp ltr", error && "err")}
@@ -112,7 +112,7 @@ export default function LoginForm() {
               />
             </Field>
             <div className="fld">
-              <span className="row between">
+              <span className="flex items-center gap-3 justify-between">
                 <label className="lbl" htmlFor="login-password">
                   {t("login.password")}
                 </label>
@@ -162,7 +162,7 @@ export default function LoginForm() {
         <h2 className="h1" style={{ color: "#fff", maxWidth: "18ch" }}>
           {t("login.afterTitle")}
         </h2>
-        <ul className="col gap-m" style={{ maxWidth: 420 }}>
+        <ul className="flex flex-col gap-4" style={{ maxWidth: 420 }}>
           {(
             [
               ["video", "login.perkLive"],
@@ -171,7 +171,7 @@ export default function LoginForm() {
               ["receipt", "login.perkInvoices"],
             ] as const
           ).map(([icon, key]) => (
-            <li key={key} className="row gap-m">
+            <li key={key} className="flex items-center gap-4">
               <span className="ico" style={{ background: "#fff", color: "var(--ink)" }}>
                 <Icon name={icon} />
               </span>

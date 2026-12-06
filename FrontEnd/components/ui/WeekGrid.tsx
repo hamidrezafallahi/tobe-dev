@@ -75,7 +75,7 @@ export default function WeekGrid({
               const body = (
                 <>
                   <b>{e.title}</b>
-                  {e.line ? <span className="num">{e.line}</span> : null}
+                  {e.line ? <span className="tabular-nums">{e.line}</span> : null}
                   {e.end - e.start > 1 && e.extra ? (
                     <>
                       <br />

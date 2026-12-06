@@ -28,24 +28,24 @@ export default async function ContactPage() {
 
   return (
     <PublicShell active="contact">
-      <section className="phead">
-        <div className="wrap col gap-s">
+      <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-2">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("contactPage.title")]]} />
           <h1 className="h1">{t("contactPage.title")}</h1>
           <p className="lead">{t("contactPage.lead")}</p>
         </div>
       </section>
-      <section className="sect s">
-        <div className="wrap split" style={{ ["--aside" as string]: "340px", ["--aside-t" as string]: "280px" }}>
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] sm:grid-cols-[minmax(0,1fr)_var(--aside-t,300px)]" style={{ ["--aside" as string]: "340px", ["--aside-t" as string]: "280px" }}>
           <ContactClient />
-          <aside className="col gap-m">
-            <div className="card col gap-m">
+          <aside className="flex flex-col gap-4">
+            <div className="card flex flex-col gap-4">
               {rows.map(([icon, label, value, latin]) => (
-                <div key={label} className="row gap-m">
+                <div key={label} className="flex items-center gap-4">
                   <span className="ico">
                     <Icon name={icon} />
                   </span>
-                  <div className="col" style={{ gap: 0, minWidth: 0 }}>
+                  <div className="flex flex-col gap-3" style={{ gap: 0, minWidth: 0 }}>
                     <span className="xs mut">{label}</span>
                     <b className={latin ? "sm ltr" : "sm"} style={{ textAlign: "start", overflowWrap: "anywhere" }}>
                       {value}
@@ -54,11 +54,11 @@ export default async function ContactPage() {
                 </div>
               ))}
             </div>
-            <Link className="card flat row gap-m hov" href="/faq">
+            <Link className="card flat flex items-center gap-4 hov" href="/faq">
               <span className="ico" style={{ background: "var(--card)" }}>
                 <Icon name="faq" />
               </span>
-              <span className="col grow" style={{ gap: 0 }}>
+              <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                 <b className="sm">{t("contactPage.faq")}</b>
                 <span className="xs mut">{t("contactPage.faqSub")}</span>
               </span>

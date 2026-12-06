@@ -144,6 +144,8 @@ function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
     .filter((g) => g.items.length > 0);
 }
 
+const dockItem = "relative flex flex-col items-center gap-0.5 pt-[9px]! text-center! [&_svg.i]:size-[23px]!";
+
 const TABS: Record<ShellRole, Array<[string, MessageKey, IconName]>> = {
   student: [["/dashboard", "shell.tab.home", "home"], ["/dashboard/calendar", "shell.tab.calendar", "cal"], ["/dashboard/homework", "shell.tab.homework", "inbox"], ["/dashboard/learn", "shell.tab.learn", "route"]],
   teacher: [["/dashboard", "shell.tab.classes", "home"], ["/dashboard/calendar", "shell.tab.calendar", "cal"], ["/dashboard/question-bank", "shell.tab.questions", "layers"], ["/dashboard/library", "shell.tab.library", "folder"]],
@@ -167,7 +169,7 @@ function NavSkeleton() {
       {[70, 55, 62, 48, 66, 52].map((w, i) => (
         <div key={i} className="s-i">
           <Skeleton h={20} w={20} style={{ flex: "none", borderRadius: 6 }} />
-          <div className="skel lx" style={{ height: 12, width: `${w}%` }} />
+          <div className="skel hidden desktop:block" style={{ height: 12, width: `${w}%` }} />
         </div>
       ))}
     </div>
@@ -257,29 +259,39 @@ export default function DashShell({
   const link = (it: NavItem) => {
     const on = isActive(pathname, it.href, allHrefs);
     return (
-      <Link key={it.href} href={it.href} className={cx("s-i", on && "on", it.badge ? "dot" : "")} title={t(it.label)} aria-current={on ? "page" : undefined}>
+      <Link
+        key={it.href}
+        href={it.href}
+        title={t(it.label)}
+        aria-current={on ? "page" : undefined}
+        className={cx(
+          "relative mb-0.5 flex h-12 items-center justify-center gap-3 rounded-[10px] text-[14.5px] whitespace-nowrap desktop:mb-0 desktop:h-[42px] desktop:justify-start desktop:px-3",
+          on ? "bg-(--teal-1) font-bold text-(--teal-7)!" : "font-medium text-(--muted)! hover:bg-(--teal-0) hover:text-(--ink)!",
+          Boolean(it.badge) && "max-desktop:after:absolute max-desktop:after:end-3.5 max-desktop:after:top-2.5 max-desktop:after:size-2 max-desktop:after:rounded-full max-desktop:after:bg-(--live)",
+        )}
+      >
         <Icon name={it.icon} />
-        <span className="lx">{t(it.label)}</span>
-        {it.badge ? <span className="cnt">{num(it.badge)}</span> : null}
+        <span className="hidden desktop:inline">{t(it.label)}</span>
+        {it.badge ? <span className="ms-auto hidden h-5 min-w-[22px] place-items-center rounded-[10px] bg-(--live) px-1.5 text-[11.5px] font-bold text-white desktop:grid">{num(it.badge)}</span> : null}
       </Link>
     );
   };
 
   return (
-    <div className="dash">
+    <div data-dashboard className="grid h-dvh grid-cols-1 grid-rows-[minmax(0,1fr)_auto] bg-(--paper) sm:grid-cols-[80px_minmax(0,1fr)] sm:grid-rows-none desktop:grid-cols-[264px_minmax(0,1fr)] print:block print:h-auto">
       <a className="skip-link" href="#main">
         {t("shell.skip")}
       </a>
-      <aside className="side">
-        <div className="s-brand">
+      <aside className="hidden min-h-0 flex-col border-e border-(--line) bg-(--card) sm:flex print:hidden">
+        <div className="flex h-18 flex-none items-center justify-center desktop:justify-start desktop:px-5 border-b border-(--line-2) max-desktop:[&_.wm]:hidden!">
           <Logo sub={role ? t(`shell.ctx.${role}`) : undefined} />
         </div>
-        <nav aria-label={t("shell.sidebar")}>
+        <nav aria-label={t("shell.sidebar")} className="flex-1 overflow-auto px-3 pt-2 pb-4 [scrollbar-width:thin]">
           {role ? (
             groups.map((g, gi) => (
               <div key={g.title ?? gi}>
-                {g.title ? <div className="s-g">{t(g.title)}</div> : null}
-                {gi ? <div className="s-gsep" aria-hidden="true" /> : null}
+                {g.title ? <div className="hidden px-3 pt-4 pb-1.5 text-[12px] font-semibold text-(--faint) desktop:block">{t(g.title)}</div> : null}
+                {gi ? <div className="mx-2.5 my-2 h-px bg-(--line-2) desktop:hidden" aria-hidden="true" /> : null}
                 {g.items.map(link)}
               </div>
             ))
@@ -287,26 +299,26 @@ export default function DashShell({
             <NavSkeleton />
           )}
         </nav>
-        <div className="s-user">
+        <div className="flex flex-none items-center justify-center gap-2.5 border-t border-(--line-2) py-3.5 desktop:justify-start desktop:px-4">
           <Av name={name} />
-          <div className="col grow lx" style={{ gap: 0 }}>
+          <div className="hidden min-w-0 flex-1 flex-col desktop:flex">
             <b className="sm" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               {name}
             </b>
             <span className="xs mut">{roleLabel(rawRole)}</span>
           </div>
-          <Link className="btn ghost sm ic lx" href="/account/password" aria-label={t("shell.changePassword")}>
+          <Link className="btn ghost sm ic max-desktop:hidden!" href="/account/password" aria-label={t("shell.changePassword")}>
             <Icon name="key" size="s" />
           </Link>
-          <button type="button" className="btn ghost sm ic lx" onClick={() => void logout()} aria-label={t("shell.logout")}>
+          <button type="button" className="btn ghost sm ic max-desktop:hidden!" onClick={() => void logout()} aria-label={t("shell.logout")}>
             <Icon name="logout" className="flip" />
           </button>
         </div>
       </aside>
 
-      <div className="dmain">
-        <header className="dtop">
-          <div className="mtitle">
+      <div className="flex min-h-0 min-w-0 flex-col">
+        <header className="relative z-20 flex h-15 flex-none items-center gap-1.5 border-b border-(--line) bg-(--card) ps-3 pe-4 sm:h-18 sm:gap-3 sm:px-6 desktop:px-8 max-sm:[&_.dt-x]:hidden! print:hidden">
+          <div className="hidden min-w-0 flex-1 items-center gap-2 text-[16px] font-bold text-(--ink) max-sm:flex [&_.mk]:size-8! [&_.mk]:shadow-[0_0_0_1px_var(--line)]">
             {back ? (
               <Link className="btn ghost sm ic" href={back} aria-label={t("shell.back")}>
                 <Icon name="arrowR" />
@@ -314,14 +326,14 @@ export default function DashShell({
             ) : (
               <Logo wordmark={false} size={32} href={null} />
             )}
-            <span>{title}</span>
+            <span className="truncate">{title}</span>
           </div>
-          {role !== "dev" ? <SearchMenu inputRef={searchRef} /> : <span className="grow dt-x" />}
-          {role !== "dev" ? <span className="kbd dt-x d-only">Ctrl K</span> : null}
-          <div className="row gap-xs ms-auto">
+          {role !== "dev" ? <SearchMenu inputRef={searchRef} /> : <span className="min-w-0 flex-1 dt-x" />}
+          {role !== "dev" ? <span className="d-only rounded-[5px] border border-(--line) px-[5px] py-px font-(family-name:--fm) text-[11px] text-(--faint) [direction:ltr]">Ctrl K</span> : null}
+          <div className="flex items-center gap-1 ms-auto">
             <LangSwitch className="dt-x" />
             <NotificationsMenu />
-            <span className="row gap-s d-only" style={{ paddingInlineStart: 8 }}>
+            <span className="d-only flex items-center gap-2 ps-2">
               <Av name={name} size="s" />
               <span className="sm m6">{name}</span>
             </span>
@@ -330,36 +342,36 @@ export default function DashShell({
             </button>
           </div>
         </header>
-        <div className="dbody">
-          <main className="inner" id="main">
+        <div data-dashboard-scroll className="min-h-0 flex-1 overflow-auto px-4 pt-[18px] pb-7 max-sm:overscroll-y-contain sm:px-6 sm:pt-6 sm:pb-12 desktop:px-8 desktop:pt-8 desktop:pb-14 print:overflow-visible">
+          <main className="mx-auto flex max-w-[1200px] flex-col gap-6 max-sm:gap-[18px]" id="main">
             {role ? <AppPrompt /> : null}
             {role ? children : <LoadingCards n={3} />}
           </main>
         </div>
       </div>
 
-      <nav className="tabbar" aria-label={t("shell.bottomNav")}>
+      <nav data-dashboard-dock className="hidden grid-cols-5 border-t border-(--line) bg-(--card) pb-[max(8px,env(safe-area-inset-bottom))] text-[11px] font-semibold text-(--faint) max-sm:grid print:hidden" aria-label={t("shell.bottomNav")}>
         {role
           ? TABS[role].map(([href, label, icon]) => (
-              <Link key={href} href={href} className={isActive(pathname, href, allHrefs) ? "on" : ""}>
+              <Link key={href} href={href} className={cx(dockItem, isActive(pathname, href, allHrefs) && "text-(--teal-7)! before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-[3px] before:bg-(--teal)")}>
                 <Icon name={icon} />
                 {t(label)}
               </Link>
             ))
           : [0, 1, 2, 3].map((i) => (
-              <div key={i} className="col gap-xs" style={{ alignItems: "center", paddingTop: 9 }} aria-hidden="true">
+              <div key={i} className="flex flex-col items-center gap-1 pt-[9px]" aria-hidden="true">
                 <Skeleton h={23} w={23} style={{ borderRadius: 7 }} />
                 <Skeleton h={9} w={32} />
               </div>
             ))}
-        <button type="button" onClick={() => setMore(true)}>
+        <button type="button" onClick={() => setMore(true)} className={dockItem}>
           <Icon name="menu" />
           {t("shell.more")}
         </button>
       </nav>
 
       <Sheet open={more} onClose={() => setMore(false)} label={t("shell.allSections")}>
-        <div className="row between">
+        <div className="flex items-center gap-3 justify-between">
           <div className="h3">{t("shell.allSections")}</div>
           <button type="button" className="btn ghost sm ic" onClick={() => setMore(false)} aria-label={t("shell.close")}>
             <Icon name="x" />
@@ -374,14 +386,14 @@ export default function DashShell({
             ) : (
               <div style={{ height: 10 }} />
             )}
-            <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 4, ["--cm" as string]: 3, gap: 8 }}>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {g.items.map((it) => {
                 const on = isActive(pathname, it.href, allHrefs);
                 return (
                   <Link
                     key={it.href}
                     href={it.href}
-                    className="col gap-xs"
+                    className="flex flex-col gap-1"
                     style={{ alignItems: "center", textAlign: "center", padding: "12px 6px", borderRadius: 14, background: on ? "var(--teal-1)" : "var(--paper)", fontSize: 12.5, fontWeight: 600, position: "relative" }}
                   >
                     <Icon name={it.icon} />
@@ -397,9 +409,9 @@ export default function DashShell({
             </div>
           </div>
         ))}
-        <div className="row" style={{ marginTop: 16, padding: 12, borderRadius: 14, background: "var(--paper)" }}>
+        <div className="flex items-center gap-3" style={{ marginTop: 16, padding: 12, borderRadius: 14, background: "var(--paper)" }}>
           <Av name={name} />
-          <div className="grow">
+          <div className="min-w-0 flex-1">
             <div className="m6 sm">{name}</div>
             <div className="xs mut">{roleLabel(rawRole)}</div>
           </div>
@@ -411,7 +423,7 @@ export default function DashShell({
             {t("shell.logout")}
           </button>
         </div>
-        <div className="row" style={{ marginTop: 10, justifyContent: "center" }}>
+        <div className="flex items-center gap-3" style={{ marginTop: 10, justifyContent: "center" }}>
           <LangSwitch />
         </div>
       </Sheet>

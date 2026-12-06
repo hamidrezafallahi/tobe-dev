@@ -76,7 +76,7 @@ export default function PublicHeader({ active, tone }: { active: PublicNavKey; t
     <>
       <AnnouncementStrip />
       <header className={cx("ptop", tone === "hero" && "on-hero", scrolled && "solid")}>
-        <div className="wrap">
+        <div className="mx-auto flex h-(--ptop-h) w-full max-w-[1240px] items-center gap-3 px-4 sm:gap-4 sm:px-7 desktop:gap-7 desktop:px-10">
           <Logo wordmark={false} size={52} />
           <nav aria-label={t("pub.mainNav")}>
             {NAV.map((n) => (
@@ -126,7 +126,7 @@ export default function PublicHeader({ active, tone }: { active: PublicNavKey; t
           <Link className="btn rnd onnavy lg block" href={signedIn ? "/dashboard" : "/login"}>
             {signedIn ? t("pub.toPanel") : t("pub.toAccount")}
           </Link>
-          <div className="row between">
+          <div className="flex items-center gap-3 justify-between">
             <SocialLinks />
             <LangSwitch />
           </div>

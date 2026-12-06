@@ -51,14 +51,14 @@ export default function VerifyClient() {
   return (
     <>
       <form
-        className="card raise col gap-m"
+        className="card raise flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           void verify(serial, hash);
         }}
       >
-        <div className="row gap-s m-col" style={{ alignItems: "flex-end" }}>
-          <div className="grow">
+        <div className="flex items-center gap-2 m-col" style={{ alignItems: "flex-end" }}>
+          <div className="min-w-0 flex-1">
             <Field label={t("verifyPage.serial")}>
               <input
                 className={cx("inp ltr", notFound && "err")}
@@ -96,7 +96,7 @@ export default function VerifyClient() {
       {notFound ? (
         <div className="note bad" role="alert">
           <Icon name="alert" />
-          <div className="col gap-xs">
+          <div className="flex flex-col gap-1">
             <b>{t("verifyPage.notFound")}</b>
             <span className="sm">{t("verifyPage.notFoundHint")}</span>
           </div>
@@ -104,41 +104,41 @@ export default function VerifyClient() {
       ) : null}
 
       {result ? (
-        <div className="col gap-m" role="status">
+        <div className="flex flex-col gap-4" role="status">
           <div className="note ok">
             <Icon name="checkC" />
             <b>{result.valid ? t("verifyPage.valid") : t("verifyPage.invalid")}</b>
           </div>
-          <div className="card raise col gap-l" style={{ borderTop: "6px solid var(--teal)" }}>
-            <div className="row between wrap-r gap-m">
+          <div className="card raise flex flex-col gap-6" style={{ borderTop: "6px solid var(--teal)" }}>
+            <div className="flex items-center justify-between flex-wrap gap-4">
               <Logo href={null} />
               <Pill tone="teal">{result.type === "Completion" ? t("verifyPage.completion") : t("verifyPage.attendanceCert")}</Pill>
             </div>
-            <div className="col gap-xs">
+            <div className="flex flex-col gap-1">
               <span className="xs mut">{t("verifyPage.issuedTo")}</span>
               <b className="h1">{result.studentName}</b>
               <span className="sm mut">
                 {t("verifyPage.forCourse")} <b style={{ color: "var(--ink)" }}>{result.classTitle}</b>
               </span>
             </div>
-            <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 2, gap: 12 }}>
-              <div className="well col" style={{ gap: 0 }}>
+            <div className="grid grid-cols-2 gap-3 desktop:grid-cols-4">
+              <div className="well flex flex-col gap-3" style={{ gap: 0 }}>
                 <span className="xs mut">{t("verifyPage.issuedAt")}</span>
-                <b className="num">{fmtDate(result.issuedAt)}</b>
+                <b className="tabular-nums">{fmtDate(result.issuedAt)}</b>
               </div>
-              <div className="well col" style={{ gap: 0 }}>
+              <div className="well flex flex-col gap-3" style={{ gap: 0 }}>
                 <span className="xs mut">{t("verifyPage.attendance")}</span>
-                <b className="num">{pct(result.attendancePercent)}</b>
+                <b className="tabular-nums">{pct(result.attendancePercent)}</b>
               </div>
               {result.finalPercent != null ? (
-                <div className="well col" style={{ gap: 0 }}>
+                <div className="well flex flex-col gap-3" style={{ gap: 0 }}>
                   <span className="xs mut">{t("verifyPage.finalGrade")}</span>
-                  <b className="num">{t("verifyPage.outOf100", { value: num(result.finalPercent) })}</b>
+                  <b className="tabular-nums">{t("verifyPage.outOf100", { value: num(result.finalPercent) })}</b>
                 </div>
               ) : null}
             </div>
-            <div className="row between wrap-r gap-s xs mut">
-              <span className="ltr num">{digits(result.serialNumber)}</span>
+            <div className="flex items-center justify-between flex-wrap gap-2 xs mut">
+              <span className="ltr tabular-nums">{digits(result.serialNumber)}</span>
               {result.hashMatches === true ? (
                 <Pill tone="ok" icon="check">
                   {t("verifyPage.hashMatch")}

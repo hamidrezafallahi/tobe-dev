@@ -43,20 +43,20 @@ function SandboxInner() {
       <div role="note" style={{ background: "var(--warn-1)", color: "var(--warn)", padding: "10px 16px", textAlign: "center", fontWeight: 600, fontSize: 13.5 }}>
         <Icon name="alert" size="s" /> {t("sandbox.banner")}
       </div>
-      <main className="col gap-l" style={{ maxWidth: 520, margin: "0 auto", padding: "40px 16px" }}>
-        <div className="row between wrap-r gap-s">
+      <main className="flex flex-col gap-6" style={{ maxWidth: 520, margin: "0 auto", padding: "40px 16px" }}>
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <Logo sub={t("sandbox.gateway")} href={null} />
-          <span className="xs mut ltr num">Authority: {authority || "—"}</span>
+          <span className="xs mut ltr tabular-nums">Authority: {authority || "—"}</span>
         </div>
         {!isStudent && !staff ? (
-          <div className="card col gap-m" style={{ textAlign: "center" }}>
+          <div className="card flex flex-col gap-4" style={{ textAlign: "center" }}>
             <b className="h3">{t("sandbox.noAccess")}</b>
             <Link className="btn sec" href="/dashboard">
               {t("sandbox.back")}
             </Link>
           </div>
         ) : !authority ? (
-          <div className="card col gap-m" style={{ alignItems: "center", textAlign: "center" }}>
+          <div className="card flex flex-col gap-4" style={{ alignItems: "center", textAlign: "center" }}>
             <span className="ico l warn" style={{ width: 64, height: 64, borderRadius: "50%" }}>
               <Icon name="alert" size="l" />
             </span>
@@ -67,7 +67,7 @@ function SandboxInner() {
             </Link>
           </div>
         ) : outcome === "ok" ? (
-          <div className="card col gap-m" style={{ alignItems: "center", textAlign: "center" }}>
+          <div className="card flex flex-col gap-4" style={{ alignItems: "center", textAlign: "center" }}>
             <span className="ico l ok" style={{ width: 64, height: 64, borderRadius: "50%" }}>
               <Icon name="check" size="l" />
             </span>
@@ -81,7 +81,7 @@ function SandboxInner() {
             </Link>
           </div>
         ) : outcome === "no" ? (
-          <div className="card col gap-m" style={{ alignItems: "center", textAlign: "center" }}>
+          <div className="card flex flex-col gap-4" style={{ alignItems: "center", textAlign: "center" }}>
             <span className="ico l bad" style={{ width: 64, height: 64, borderRadius: "50%" }}>
               <Icon name="x" size="l" />
             </span>
@@ -92,9 +92,9 @@ function SandboxInner() {
             </Link>
           </div>
         ) : (
-          <div className="card col gap-l" style={{ boxShadow: "var(--sh-l)" }}>
+          <div className="card flex flex-col gap-6" style={{ boxShadow: "var(--sh-l)" }}>
             {shown ? (
-              <div className="col gap-xs" style={{ alignItems: "center", textAlign: "center" }}>
+              <div className="flex flex-col gap-1" style={{ alignItems: "center", textAlign: "center" }}>
                 <span className="xs mut">{t("sandbox.payable")}</span>
                 <b className="h-xl" style={{ fontSize: 34 }}>
                   <Money amount={shown.remainingAmount ?? shown.netAmount} currency={shown.currency} />
@@ -107,7 +107,7 @@ function SandboxInner() {
               {shown ? (
                 <>
                   <dt>{t("sandbox.invoice")}</dt>
-                  <dd className="ltr num" style={{ textAlign: "left" }}>
+                  <dd className="ltr tabular-nums" style={{ textAlign: "left" }}>
                     INV-{num(shown.id)}
                   </dd>
                   {shown.classTitle ? (
@@ -119,7 +119,7 @@ function SandboxInner() {
                 </>
               ) : null}
             </dl>
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               <button type="button" className="btn pri lg block" disabled={busy} onClick={() => void finish(true)}>
                 {t("sandbox.succeed")}
               </button>

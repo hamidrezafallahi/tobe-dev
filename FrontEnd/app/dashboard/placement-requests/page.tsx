@@ -61,8 +61,8 @@ function ReqCard({ r, onOpen, showStatus }: { r: Req; onOpen: (r: Req) => void; 
   const stop = (e: MouseEvent) => e.stopPropagation();
   const mode = `${modeLabel(L, r.preferredMode)}${r.preferredTime ? ` · ${r.preferredTime}` : ""}`;
   return (
-    <article className="card s col gap-s hov" style={{ cursor: "pointer", minWidth: 0 }} onClick={() => onOpen(r)}>
-      <div className="row between top gap-s">
+    <article className="card s flex flex-col gap-2 hov" style={{ cursor: "pointer", minWidth: 0 }} onClick={() => onOpen(r)}>
+      <div className="flex items-start justify-between gap-2">
         <button
           type="button"
           className="b sm"
@@ -79,15 +79,15 @@ function ReqCard({ r, onOpen, showStatus }: { r: Req; onOpen: (r: Req) => void; 
           {ago(r.createdAt)}
         </span>
       </div>
-      <div className="row gap-xs">
-        <span className="xs num ltr grow" style={{ userSelect: "all", textAlign: "start", cursor: "text" }} onClick={stop}>
+      <div className="flex items-center gap-1">
+        <span className="xs tabular-nums ltr min-w-0 flex-1" style={{ userSelect: "all", textAlign: "start", cursor: "text" }} onClick={stop}>
           {r.phone}
         </span>
         <a className="btn soft xs ic" href={`tel:${r.phone}`} aria-label={t("preq.call", { name })} onClick={stop}>
           <Icon name="phone" size="s" />
         </a>
       </div>
-      <div className="row wrap-r gap-xs">
+      <div className="flex items-center flex-wrap gap-1">
         {showStatus ? <Pill tone={STATUS_TONE[r.status] ?? ""}>{statusLabel(L, r.status)}</Pill> : null}
         <Pill tone="navy" style={{ maxWidth: "100%" }}>
           <Clip>
@@ -103,7 +103,7 @@ function ReqCard({ r, onOpen, showStatus }: { r: Req; onOpen: (r: Req) => void; 
           </Pill>
         ) : null}
       </div>
-      <span className="xs row gap-xs" style={{ color: sms.color }} title={r.smsErrorCode ? codeText(r.smsErrorCode, "errors.client.smsFailed") : undefined}>
+      <span className="xs flex items-center gap-1" style={{ color: sms.color }} title={r.smsErrorCode ? codeText(r.smsErrorCode, "errors.client.smsFailed") : undefined}>
         <Icon name={sms.icon} size="s" />
         {t(sms.text)}
       </span>
@@ -244,7 +244,7 @@ export default function PlacementRequestsDashboardPage() {
             scroll
             label={t("preq.statusLabel")}
           />
-          <div className="row between wrap-r gap-s">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <span className="xs mut">
               {t("preq.shown", { shown: shown.length, total: shownTotal })}
               {query ? t("preq.searchFor", { query }) : ""}
@@ -260,7 +260,7 @@ export default function PlacementRequestsDashboardPage() {
             ) : shown.length === 0 ? (
               empty
             ) : (
-              <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1, alignItems: "start" }}>
+              <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3" style={{ alignItems: "start" }}>
                 {shown.map((r) => (
                   <ReqCard key={r.id} r={r} onOpen={openItem} />
                 ))}
@@ -281,8 +281,8 @@ export default function PlacementRequestsDashboardPage() {
                   }}
                 >
                   {PLACEMENT_REQUEST_STATUSES.map((s) => (
-                    <section key={s} className="col gap-s" aria-label={t("preq.column", { label: statusLabel(L, s), count: byStatus[s].length })} style={{ background: "var(--line-2)", borderRadius: 16, padding: 10, minWidth: 0 }}>
-                      <div className="row between" style={{ padding: "4px 6px" }}>
+                    <section key={s} className="flex flex-col gap-2" aria-label={t("preq.column", { label: statusLabel(L, s), count: byStatus[s].length })} style={{ background: "var(--line-2)", borderRadius: 16, padding: 10, minWidth: 0 }}>
+                      <div className="flex items-center gap-3 justify-between" style={{ padding: "4px 6px" }}>
                         <b className="sm">{statusLabel(L, s)}</b>
                         <Pill tone={STATUS_TONE[s]}>{num(byStatus[s].length)}</Pill>
                       </div>
@@ -297,7 +297,7 @@ export default function PlacementRequestsDashboardPage() {
                   ))}
                 </div>
               </div>
-              <div className="m-only col gap-s">
+              <div className="m-only flex flex-col gap-2">
                 {items.map((r) => (
                   <ReqCard key={r.id} r={r} onOpen={openItem} showStatus />
                 ))}
@@ -314,11 +314,11 @@ export default function PlacementRequestsDashboardPage() {
         sub={selected ? t("preq.drawerSub", { ago: ago(selected.createdAt) }) : undefined}
         footer={
           <>
-            <Link className="btn sec grow" href="/dashboard/users">
+            <Link className="btn sec min-w-0 flex-1" href="/dashboard/users">
               <Icon name="user" size="s" />
               {t("preq.createAccount")}
             </Link>
-            <button type="button" className="btn pri grow" disabled={busy || !dirty} onClick={() => void save()}>
+            <button type="button" className="btn pri min-w-0 flex-1" disabled={busy || !dirty} onClick={() => void save()}>
               {t("common.save")}
             </button>
           </>
@@ -326,11 +326,11 @@ export default function PlacementRequestsDashboardPage() {
       >
         {selected && draft ? (
           <>
-            <div className="row wrap-r gap-s">
+            <div className="flex items-center flex-wrap gap-2">
               <Pill tone={STATUS_TONE[selected.status] ?? ""} dot>
                 {statusLabel(L, selected.status)}
               </Pill>
-              <span className="xs row gap-xs" style={{ color: smsOf(selected).color }}>
+              <span className="xs flex items-center gap-1" style={{ color: smsOf(selected).color }}>
                 <Icon name={smsOf(selected).icon} size="s" />
                 {t(smsOf(selected).text)}
               </span>
@@ -338,8 +338,8 @@ export default function PlacementRequestsDashboardPage() {
             <dl className="kv">
               <dt>{t("preq.mobile")}</dt>
               <dd>
-                <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
-                  <span className="num ltr" style={{ userSelect: "all" }}>
+                <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
+                  <span className="tabular-nums ltr" style={{ userSelect: "all" }}>
                     {selected.phone}
                   </span>
                   <a className="btn soft xs ic" href={`tel:${selected.phone}`} aria-label={t("preq.call", { name: nameOf(selected) })}>
@@ -395,16 +395,16 @@ export default function PlacementRequestsDashboardPage() {
               ) : null}
             </dl>
             {selected.notes ? (
-              <div className="col gap-xs">
+              <div className="flex flex-col gap-1">
                 <span className="lbl">{t("preq.applicantNotes")}</span>
                 <div className="well sm" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
                   «{selected.notes}»
                 </div>
               </div>
             ) : null}
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               <span className="lbl">{t("preq.statusLabel")}</span>
-              <div className="row wrap-r gap-s">
+              <div className="flex items-center flex-wrap gap-2">
                 <Seg<Status> items={PIPELINE.map((s) => ({ value: s, label: t(`preq.short.${s}` as MessageKey) }))} value={draft.status} onChange={(v) => setForm({ ...draft, status: v })} label={t("preq.requestStatus")} />
                 <button
                   type="button"

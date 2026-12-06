@@ -38,12 +38,12 @@ function RequestRow({ r, onOpen, onReviewed, busy }: { r: ContactRequest; onOpen
   const { t, ago } = useI18n();
   const stop = (e: MouseEvent) => e.stopPropagation();
   return (
-    <article className="card s hov col gap-s" style={{ cursor: "pointer" }} onClick={() => onOpen(r)}>
-      <div className="row gap-s">
+    <article className="card s hov flex flex-col gap-2" style={{ cursor: "pointer" }} onClick={() => onOpen(r)}>
+      <div className="flex items-center gap-2">
         <Av name={nameOf(r)} size="s" />
         <button
           type="button"
-          className="b sm grow"
+          className="b sm min-w-0 flex-1"
           style={{ textAlign: "start", minWidth: 0, overflowWrap: "anywhere" }}
           aria-label={t("creq.details", { name: nameOf(r) })}
           onClick={(e) => {
@@ -61,27 +61,27 @@ function RequestRow({ r, onOpen, onReviewed, busy }: { r: ContactRequest; onOpen
       <p className="sm mut clamp2" style={{ overflowWrap: "anywhere" }}>
         {r.message || <span className="faint">{t("creq.noMessage")}</span>}
       </p>
-      <div className="row wrap-r gap-s xs mut">
-        <span className="num ltr" style={{ userSelect: "all", cursor: "text" }} onClick={stop}>
+      <div className="flex items-center flex-wrap gap-2 xs mut">
+        <span className="tabular-nums ltr" style={{ userSelect: "all", cursor: "text" }} onClick={stop}>
           {r.phoneNumber}
         </span>
         <a className="btn soft xs ic" href={`tel:${r.phoneNumber}`} aria-label={t("creq.call", { name: nameOf(r) })} onClick={stop}>
           <Icon name="phone" size="s" />
         </a>
         {r.preferredContactTime ? (
-          <span className="row gap-xs">
+          <span className="flex items-center gap-1">
             <Icon name="clock" size="s" />
             {r.preferredContactTime}
           </span>
         ) : null}
         {r.address ? (
-          <span className="row gap-xs">
+          <span className="flex items-center gap-1">
             <Icon name="pin" size="s" />
             {r.address}
           </span>
         ) : null}
         {r.adminNote ? (
-          <span className="row gap-xs">
+          <span className="flex items-center gap-1">
             <Icon name="note" size="s" />
             {t("creq.hasNote")}
           </span>
@@ -244,7 +244,7 @@ export default function ContactRequestsPage() {
               <Empty icon="mail" title={t("creq.emptyT")} text={emptyText} />
             </div>
           ) : (
-            <div className="col gap-s">
+            <div className="flex flex-col gap-2">
               {rows.map((r) => (
                 <RequestRow key={r.id} r={r} onOpen={open} onReviewed={(x) => void markReviewed(x)} busy={busy} />
               ))}
@@ -252,13 +252,13 @@ export default function ContactRequestsPage() {
           )}
 
           {list.data && list.data.totalCount > 0 ? (
-            <div className="row between wrap-r gap-s">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="xs mut">
                 {t("creq.count", { count: list.data.totalCount })}
                 {query ? t("creq.searchFor", { query }) : ""}
               </span>
               {pages > 1 ? (
-                <span className="row gap-s">
+                <span className="flex items-center gap-2">
                   <button type="button" className="btn sec xs" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
                     {t("creq.prev")}
                   </button>
@@ -283,7 +283,7 @@ export default function ContactRequestsPage() {
         footer={
           confirmDelete ? (
             <>
-              <span className="sm grow" style={{ color: "var(--bad)" }}>
+              <span className="sm min-w-0 flex-1" style={{ color: "var(--bad)" }}>
                 {t("creq.confirmDelete")}
               </span>
               <button type="button" className="btn sec" onClick={() => setConfirmDelete(false)} disabled={busy}>
@@ -299,12 +299,12 @@ export default function ContactRequestsPage() {
                 <Icon name="trash" size="s" />
               </button>
               {selected ? (
-                <a className="btn sec grow" href={`tel:${selected.phoneNumber}`}>
+                <a className="btn sec min-w-0 flex-1" href={`tel:${selected.phoneNumber}`}>
                   <Icon name="phone" size="s" />
                   {t("creq.callShort")}
                 </a>
               ) : null}
-              <button type="button" className="btn pri grow" disabled={busy || !dirty} onClick={() => void save()}>
+              <button type="button" className="btn pri min-w-0 flex-1" disabled={busy || !dirty} onClick={() => void save()}>
                 {t("common.save")}
               </button>
             </>
@@ -316,7 +316,7 @@ export default function ContactRequestsPage() {
             <dl className="kv">
               <dt>{t("creq.mobile")}</dt>
               <dd>
-                <span className="num ltr" style={{ userSelect: "all" }}>
+                <span className="tabular-nums ltr" style={{ userSelect: "all" }}>
                   {selected.phoneNumber}
                 </span>
               </dd>
@@ -348,15 +348,15 @@ export default function ContactRequestsPage() {
               ) : null}
             </dl>
             {selected.message ? (
-              <div className="col gap-xs">
+              <div className="flex flex-col gap-1">
                 <span className="lbl">{t("creq.message")}</span>
                 <div className="well sm" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
                   «{selected.message}»
                 </div>
               </div>
             ) : null}
-            <div className="card s row between gap-m">
-              <span className="col" style={{ gap: 0 }}>
+            <div className="card s flex items-center justify-between gap-4">
+              <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                 <b className="sm">{t("creq.reviewed")}</b>
                 <span className="xs mut">{t("creq.reviewedHint")}</span>
               </span>

@@ -40,17 +40,17 @@ export default function WaitingRoom({
         </span>
       </header>
       <div style={{ display: "grid", placeItems: "center", padding: 20, overflow: "auto" }}>
-        <div className="col gap-l" style={{ width: "100%", maxWidth: 560, alignItems: "center", textAlign: "center" }}>
+        <div className="flex flex-col gap-6" style={{ width: "100%", maxWidth: 560, alignItems: "center", textAlign: "center" }}>
           <div className="tile" style={{ width: "min(260px,70%)", aspectRatio: "4/3" }}>
             <span className="face" style={{ ["--av" as string]: "var(--av2)" }}>{name.trim()[0]}</span>
             <span className="tag">{name} (شما)</span>
           </div>
-          <div className="col gap-s" role="status" aria-live="polite">
+          <div className="flex flex-col gap-2" role="status" aria-live="polite">
             <h1 className="h2" style={{ color: "var(--stext)" }}>
               منتظر پذیرش استاد هستید
             </h1>
             <p style={{ color: "var(--smuted)" }}>استاد اتاق انتظار را فعال کرده است. به‌محض پذیرش، خودکار وارد کلاس می‌شوید.</p>
-            <div className="row gap-s" style={{ justifyContent: "center" }}>
+            <div className="flex items-center gap-2" style={{ justifyContent: "center" }}>
               <span className="rchip">
                 <span className="lv" />
                 در صف پذیرش
@@ -64,7 +64,7 @@ export default function WaitingRoom({
           {due.length ? (
             <Flashcards words={due} quick title="تا آن موقع: مرور واژه‌های امروز" />
           ) : (
-            <div className="card col gap-s" style={{ width: "100%", color: "var(--text)" }}>
+            <div className="card flex flex-col gap-2" style={{ width: "100%", color: "var(--text)" }}>
               <b className="sm">تا آن موقع</b>
               <span className="sm mut">واژه‌ای برای مرور امروز ندارید. می‌توانید تکلیف این هفته را ببینید.</span>
               <Link className="lnk sm" href="/dashboard/homework" target="_blank">
@@ -72,7 +72,7 @@ export default function WaitingRoom({
               </Link>
             </div>
           )}
-          <div className="row gap-s">
+          <div className="flex items-center gap-2">
             <button type="button" className="btn sec" style={{ background: "var(--tile-2)", color: "var(--stext)", borderColor: "transparent" }} onClick={onRecheck}>
               بررسی دوباره دستگاه‌ها
             </button>

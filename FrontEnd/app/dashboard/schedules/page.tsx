@@ -115,7 +115,7 @@ export default function SchedulesPage() {
         sub={t("schedAdmin.sub")}
         actions={
           <label className="inpw" style={{ minWidth: 240 }}>
-            <span className="sr">{t("schedAdmin.class")}</span>
+            <span className="sr-only">{t("schedAdmin.class")}</span>
             <select className="inp" value={classId} onChange={(e) => setClassId(e.target.value)}>
               {classList.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -151,8 +151,8 @@ export default function SchedulesPage() {
               </span>
             </div>
           ))}
-          <div className="split t-stack" style={{ ["--aside" as string]: "360px" }}>
-            <section className="card col gap-m">
+          <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "360px" }}>
+            <section className="card flex flex-col gap-4">
               <b className="h3">{t("schedAdmin.weeklyOf", { class: cls.title })}</b>
               <DataTable
                 rows={mine}
@@ -160,14 +160,14 @@ export default function SchedulesPage() {
                 empty={<p className="sm mut">{t("schedAdmin.noSlots")}</p>}
                 columns={[
                   { header: t("schedAdmin.day"), cell: (s) => <b>{weekdays[satIdx(s.dayOfWeek)]}</b> },
-                  { header: t("schedAdmin.start"), cell: (s) => <span className="num">{digits(hm(s.startTime))}</span> },
-                  { header: t("schedAdmin.end"), cell: (s) => <span className="num">{digits(hm(s.endTime))}</span> },
+                  { header: t("schedAdmin.start"), cell: (s) => <span className="tabular-nums">{digits(hm(s.startTime))}</span> },
+                  { header: t("schedAdmin.end"), cell: (s) => <span className="tabular-nums">{digits(hm(s.endTime))}</span> },
                   { header: t("schedAdmin.place"), cell: (s) => s.roomOrOnlineNote || t(inPerson ? "schedAdmin.inPerson" : "schedAdmin.online") },
                   {
                     header: "",
                     end: true,
                     cell: (s) => (
-                      <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                      <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                         {conflictIds.has(s.id) ? <Pill tone="bad">{t("schedAdmin.conflictPill")}</Pill> : null}
                         <button type="button" className="btn ghost xs ic" aria-label={t("schedAdmin.edit")} onClick={() => setEditing({ id: s.id, day: String(jsDay(s.dayOfWeek)), start: hm(s.startTime), end: hm(s.endTime), note: s.roomOrOnlineNote ?? "" })}>
                           <Icon name="edit" size="s" />
@@ -180,7 +180,7 @@ export default function SchedulesPage() {
                   },
                 ]}
               />
-              <form className="row wrap-r gap-s" style={{ alignItems: "flex-end" }} onSubmit={(e) => void add(e)}>
+              <form className="flex items-center flex-wrap gap-2" style={{ alignItems: "flex-end" }} onSubmit={(e) => void add(e)}>
                 <div style={{ flex: "1 1 120px" }}>
                   <Field label={t("schedAdmin.day")}>
                     <select className="inp" value={slot.day} onChange={(e) => setSlot({ ...slot, day: e.target.value })}>
@@ -215,14 +215,14 @@ export default function SchedulesPage() {
                 </button>
               </form>
             </section>
-            <section className="card col gap-m">
+            <section className="card flex flex-col gap-4">
               <b className="h3">{t("schedAdmin.generateH")}</b>
               <span className="sm mut">{t("schedAdmin.generateS")}</span>
-              <div className="row gap-s">
+              <div className="flex items-center gap-2">
                 <button type="button" className="btn sec ic" onClick={() => setWeeks((w) => Math.max(1, w - 1))} aria-label={t("schedAdmin.fewer")}>
                   <Icon name="chevR" size="s" />
                 </button>
-                <b className="h2 num grow" style={{ textAlign: "center" }}>
+                <b className="h2 tabular-nums min-w-0 flex-1" style={{ textAlign: "center" }}>
                   {t("schedAdmin.weeks", { count: weeks })}
                 </b>
                 <button type="button" className="btn sec ic" onClick={() => setWeeks((w) => Math.min(12, w + 1))} aria-label={t("schedAdmin.more")}>
@@ -238,7 +238,7 @@ export default function SchedulesPage() {
             </section>
           </div>
           {teacherWeek.length ? (
-            <section className="col gap-s d-only">
+            <section className="flex flex-col gap-2 d-only">
               <b className="h3">{t("schedAdmin.weekOf", { teacher: cls.teacherName ?? "" })}</b>
               <WeekGrid days={weekdays.map(() => "")} events={teacherWeek} label={t("schedAdmin.weekGridOf", { teacher: cls.teacherName ?? "" })} />
             </section>

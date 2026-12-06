@@ -56,7 +56,7 @@ export function Money({ amount, currency }: { amount: number | null | undefined;
   const { grp, currencyLabel } = useI18n();
   if (amount === null || amount === undefined) return <span className="mut">—</span>;
   return (
-    <span className="num">
+    <span className="tabular-nums">
       {grp(amount)} <small>{currencyLabel(currency)}</small>
     </span>
   );
@@ -66,7 +66,7 @@ export function Money({ amount, currency }: { amount: number | null | undefined;
 export function LoadingCards({ n = 3, h = 120 }: { n?: number; h?: number }) {
   const { t } = useI18n();
   return (
-    <div className="col gap-s" role="status" aria-label={t("common.loading")}>
+    <div className="flex flex-col gap-2" role="status" aria-label={t("common.loading")}>
       {Array.from({ length: n }, (_, i) => (
         <Skeleton key={i} h={h} />
       ))}
@@ -78,7 +78,7 @@ export function ErrorNote({ text, onRetry }: { text?: string | null; onRetry?: (
   return (
     <div className="note bad" role="alert">
       <Icon name="alert" />
-      <span className="sm grow">{text ?? t("kit.loadFailed")}</span>
+      <span className="sm min-w-0 flex-1">{text ?? t("kit.loadFailed")}</span>
       {onRetry ? (
         <button type="button" className="btn sec sm" onClick={onRetry}>
           {t("common.retry")}
@@ -95,7 +95,7 @@ export function Crumbs({ items }: { items: Crumb[] }) {
   return (
     <nav className="crumbs" aria-label={t("kit.breadcrumb")}>
       {items.map(([label, href], i) => (
-        <span key={`${label}-${i}`} className="row gap-xs">
+        <span key={`${label}-${i}`} className="flex items-center gap-1">
           {i ? <Icon name="chevL" size="s" /> : null}
           {href ? <Link href={href}>{label}</Link> : <span aria-current="page">{label}</span>}
         </span>
@@ -217,7 +217,7 @@ export function Steps({ labels, current }: { labels: string[]; current: number }
       {labels.map((label, i) => {
         const n = i + 1;
         return (
-          <span key={label} className="row gap-s" style={{ flex: i ? 1 : undefined }}>
+          <span key={label} className="flex items-center gap-2" style={{ flex: i ? 1 : undefined }}>
             {i ? <span className={cx("ln", current > i && "done")} /> : null}
             <span className={cx("st", current === n && "on", current > n && "done")} aria-current={current === n ? "step" : undefined}>
               <b>{current > n ? <Icon name="check" size="s" /> : num(n)}</b>
@@ -288,7 +288,7 @@ export function ColsChart({
   const m = Math.max(1, max);
   const tk = ticks ?? [0, m / 2, m];
   return (
-    <div className="col gap-s" role="img" aria-label={label}>
+    <div className="flex flex-col gap-2" role="img" aria-label={label}>
       <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: 10 }}>
         <div style={{ position: "relative", height, width: 44 }} className="xs faint">
           {tk.map((v) => (

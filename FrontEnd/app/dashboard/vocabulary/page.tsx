@@ -189,7 +189,7 @@ export default function VocabularyAdminPage() {
                   {
                     header: t("vadmin.colWord"),
                     cell: (w) => (
-                      <div className="col ltr" style={{ gap: 2, minWidth: 0 }}>
+                      <div className="flex flex-col gap-3 ltr" style={{ gap: 2, minWidth: 0 }}>
                         <b className="lat" lang="en">
                           {w.word}
                         </b>
@@ -200,7 +200,7 @@ export default function VocabularyAdminPage() {
                   {
                     header: t("vadmin.colMeaning"),
                     cell: (w) => (
-                      <div className="col gap-xs" style={{ minWidth: 0 }}>
+                      <div className="flex flex-col gap-1" style={{ minWidth: 0 }}>
                         <span className="sm">{w.meaning}</span>
                         {w.example ? (
                           <span className="xs mut ltr clamp2" lang="en">
@@ -213,7 +213,7 @@ export default function VocabularyAdminPage() {
                   {
                     header: t("vadmin.colLevel"),
                     cell: (w) => (
-                      <span className="row gap-xs">
+                      <span className="flex items-center gap-1">
                         {w.level ? <Lvl level={w.level} /> : <span className="xs mut">—</span>}
                         {w.isPublished === false ? <Pill>{t("vadmin.draft")}</Pill> : null}
                       </span>
@@ -223,7 +223,7 @@ export default function VocabularyAdminPage() {
                     header: "",
                     end: true,
                     cell: (w) => (
-                      <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                      <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                         <button type="button" className="btn sec xs" onClick={() => setDraft(toDraft(w))}>
                           <Icon name={w.canEdit ? "edit" : "eye"} size="s" />
                           {w.canEdit ? t("vadmin.edit") : t("vadmin.details")}
@@ -239,11 +239,11 @@ export default function VocabularyAdminPage() {
                 ]}
               />
               {pages > 1 ? (
-                <div className="row between gap-m">
+                <div className="flex items-center justify-between gap-4">
                   <span className="sm mut">
                     {t("vadmin.pageInfo", { total, page, pages })}
                   </span>
-                  <span className="row gap-s">
+                  <span className="flex items-center gap-2">
                     <button type="button" className="btn sec sm" disabled={page <= 1 || list.isLoading} onClick={() => setPage(page - 1)}>
                       {t("vadmin.prev")}
                     </button>
@@ -265,15 +265,15 @@ export default function VocabularyAdminPage() {
         sub={t("vadmin.title")}
         footer={
           readOnly ? (
-            <button type="button" className="btn sec grow" onClick={() => setDraft(null)}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setDraft(null)}>
               {t("vadmin.close")}
             </button>
           ) : (
             <>
-              <button type="button" className="btn sec grow" onClick={() => setDraft(null)}>
+              <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setDraft(null)}>
                 {t("common.cancel")}
               </button>
-              <button type="button" className="btn pri grow" disabled={busy || invalid} onClick={() => void save()}>
+              <button type="button" className="btn pri min-w-0 flex-1" disabled={busy || invalid} onClick={() => void save()}>
                 {t("common.save")}
               </button>
             </>
@@ -281,7 +281,7 @@ export default function VocabularyAdminPage() {
         }
       >
         {draft ? (
-          <fieldset disabled={readOnly} className="col gap-m" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          <fieldset disabled={readOnly} className="flex flex-col gap-4" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
             {readOnly ? (
               <p className="xs mut">
                 {draft.isPublished ? t("vadmin.readOnlyPublished") : t("vadmin.readOnlyOther")}
@@ -322,8 +322,8 @@ export default function VocabularyAdminPage() {
                 onChange={(e) => setDraft({ ...draft, example: e.target.value })}
               />
             </Field>
-            <div className="row between wrap-r gap-s">
-              <span className="row gap-s sm m6">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="flex items-center gap-2 sm m6">
                 {t("vadmin.publishedOnSite")}
                 <Switch on={draft.isPublished} onChange={(v) => setDraft({ ...draft, isPublished: v })} label={t("vadmin.publish")} disabled={!staff || readOnly} />
               </span>
@@ -339,10 +339,10 @@ export default function VocabularyAdminPage() {
         title={t("vadmin.deleteTitle")}
         footer={
           <>
-            <button type="button" className="btn sec grow" onClick={() => setToDelete(null)}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setToDelete(null)}>
               {t("common.cancel")}
             </button>
-            <button type="button" className="btn bad grow" disabled={busy} onClick={() => void remove()}>
+            <button type="button" className="btn bad min-w-0 flex-1" disabled={busy} onClick={() => void remove()}>
               {t("common.delete")}
             </button>
           </>

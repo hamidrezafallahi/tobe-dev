@@ -116,8 +116,8 @@ export default function ClassAttendanceReportPage() {
         <Empty icon="lock" title={t("attReport.noAccess")} />
       ) : (
         <>
-          <div className="row between wrap-r gap-s" style={{ alignItems: "flex-end" }}>
-            <div className="row wrap-r gap-s">
+          <div className="flex items-center justify-between flex-wrap gap-2" style={{ alignItems: "flex-end" }}>
+            <div className="flex items-center flex-wrap gap-2">
               <Field label={t("attReport.from")}>
                 <DateField value={from} onChange={setFrom} style={{ height: 40, width: 160 }} />
               </Field>
@@ -147,7 +147,7 @@ export default function ClassAttendanceReportPage() {
                 {
                   header: t("attReport.colStudent"),
                   cell: (r) => (
-                    <span className="row gap-s" style={{ whiteSpace: "nowrap" }}>
+                    <span className="flex items-center gap-2" style={{ whiteSpace: "nowrap" }}>
                       <Av name={r.name} size="s" />
                       <b className="sm">{r.name}</b>
                     </span>
@@ -155,7 +155,7 @@ export default function ClassAttendanceReportPage() {
                 },
                 ...sessions.map((s) => ({
                   header: (
-                    <span title={fmtDayDate(s.at)} className="num">
+                    <span title={fmtDayDate(s.at)} className="tabular-nums">
                       {t("attReport.sessionN", { n: s.seq })}
                     </span>
                   ),
@@ -179,7 +179,7 @@ export default function ClassAttendanceReportPage() {
                   cell: (r) => {
                     const marked = sessions.filter((s) => r.cells[s.id]?.status);
                     const ok = marked.filter((s) => ["Present", "Excused", "Late"].includes(String(r.cells[s.id]?.status))).length;
-                    return <b className="num">{marked.length ? pct(Math.round((ok / sessions.length) * 100)) : "—"}</b>;
+                    return <b className="tabular-nums">{marked.length ? pct(Math.round((ok / sessions.length) * 100)) : "—"}</b>;
                   },
                 },
                 ...(staff
@@ -193,7 +193,7 @@ export default function ClassAttendanceReportPage() {
                             return (
                               <button type="button" className="btn ghost xs" disabled={downloading === `c${e.certificateId}`} onClick={() => void download(`Certificates/${e.certificateId}/certificate.pdf`, `certificate-${e.serialNumber ?? e.certificateId}.pdf`, `c${e.certificateId}`)}>
                                 <Icon name="award" size="s" />
-                                <span className="num ltr">{e.serialNumber ?? "PDF"}</span>
+                                <span className="tabular-nums ltr">{e.serialNumber ?? "PDF"}</span>
                               </button>
                             );
                           return e.eligible ? (
@@ -210,9 +210,9 @@ export default function ClassAttendanceReportPage() {
               ]}
             />
           )}
-          <div className="row wrap-r gap-l xs mut">
+          <div className="flex items-center flex-wrap gap-6 xs mut">
             {Object.entries(CELL).map(([k, [l, bg, fg, label]]) => (
-              <span key={k} className="row gap-xs">
+              <span key={k} className="flex items-center gap-1">
                 <span style={{ display: "inline-grid", placeItems: "center", width: 22, height: 22, borderRadius: 6, background: bg, color: fg, fontWeight: 700 }}>{t(l)}</span>
                 {t(label)}
               </span>

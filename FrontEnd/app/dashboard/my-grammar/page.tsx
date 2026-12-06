@@ -79,17 +79,17 @@ export default function MyGrammarPage() {
           }
         />
       ) : (
-        <section className="col gap-m">
+        <section className="flex flex-col gap-4">
           <div className="toolbar">
             {chips.length > 2 ? <Chips<string> scroll items={chips} value={level} onChange={setLevel} label={t("myGrammar.level")} /> : null}
             <SearchBox value={q} onChange={setQ} placeholder={t("myGrammar.search")} className="search" />
           </div>
           {rows.length === 0 ? <p className="sm mut">{t("myGrammar.noResults")}</p> : null}
-          <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2">
             {rows.map((g) => (
-              <article key={g.id} className="card col gap-s">
-                <div className="row between gap-s">
-                  <span className="row gap-xs wrap-r" style={{ minWidth: 0 }}>
+              <article key={g.id} className="card flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1 flex-wrap" style={{ minWidth: 0 }}>
                     <Lvl level={g.level} />
                     {g.sourceSessionId ? <Pill tone="teal">{t("myGrammar.inClass")}</Pill> : null}
                     {g.isPublished ? null : <Pill>{t("myGrammar.teacherNote")}</Pill>}
@@ -100,7 +100,7 @@ export default function MyGrammarPage() {
                   {g.title}
                 </b>
                 <p className="sm mut clamp2">{g.summary}</p>
-                <div className="row gap-s wrap-r" style={{ marginTop: "auto" }}>
+                <div className="flex items-center gap-2 flex-wrap" style={{ marginTop: "auto" }}>
                   <button type="button" className="btn pri sm" onClick={() => setOpenId(g.id)}>
                     <Icon name="book" size="s" />
                     {t("myGrammar.read")}
@@ -124,12 +124,12 @@ export default function MyGrammarPage() {
         footer={
           <>
             {opened?.isPublished ? (
-              <Link className="btn sec grow" href={`/grammar/${opened.slug}`} target="_blank">
+              <Link className="btn sec min-w-0 flex-1" href={`/grammar/${opened.slug}`} target="_blank">
                 <Icon name="ext" size="s" />
                 {t("myGrammar.fullPage")}
               </Link>
             ) : null}
-            <button type="button" className="btn pri grow" onClick={() => setOpenId(null)}>
+            <button type="button" className="btn pri min-w-0 flex-1" onClick={() => setOpenId(null)}>
               {t("myGrammar.close")}
             </button>
           </>
@@ -141,7 +141,7 @@ export default function MyGrammarPage() {
           <ErrorNote text={lesson.error} onRetry={() => void lesson.refetch()} />
         ) : lesson.data ? (
           <>
-            <span className="row gap-xs">
+            <span className="flex items-center gap-1">
               <Lvl level={lesson.data.level} />
               <span className="xs mut">{t("myGrammar.readMinutes", { count: lesson.data.readMinutes })}</span>
             </span>

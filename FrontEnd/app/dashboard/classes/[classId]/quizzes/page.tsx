@@ -44,12 +44,12 @@ function TakeQuiz({ quizId }: { quizId: number }) {
   if (attempt?.completedAt) {
     const p = attempt.maxScore ? Math.round(((attempt.score ?? 0) / attempt.maxScore) * 100) : 0;
     return (
-      <section className="card col gap-m" style={{ alignItems: "center", textAlign: "center" }}>
+      <section className="card flex flex-col gap-4" style={{ alignItems: "center", textAlign: "center" }}>
         <span className={cx("ico l", p >= 70 ? "ok" : "warn")} style={{ width: 64, height: 64, borderRadius: "50%" }}>
           <Icon name={p >= 70 ? "check" : "info"} size="l" />
         </span>
         <b className={cx("h2", isLatin(quiz.title) && "lat")}>{quiz.title}</b>
-        <b className="h-xl num" style={{ fontSize: 36 }}>
+        <b className="h-xl tabular-nums" style={{ fontSize: 36 }}>
           {num(attempt.score ?? 0)} <small className="sm mut">{t("quizPage.outOf", { count: attempt.maxScore ?? quiz.maxScore })}</small>
         </b>
         <span className="sm mut">
@@ -60,17 +60,17 @@ function TakeQuiz({ quizId }: { quizId: number }) {
     );
   }
   return (
-    <section className="card col gap-l">
-      <div className="row between wrap-r gap-s">
+    <section className="card flex flex-col gap-6">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <b className={cx("h2", isLatin(quiz.title) && "lat ltr")}>{quiz.title}</b>
-        <span className="sm mut num">
+        <span className="sm mut tabular-nums">
           {t("quizPage.meta", { count: questions.length, max: quiz.maxScore })}
         </span>
       </div>
       {questions.map((q, i) => (
-        <fieldset key={q.id} className="col gap-s" style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset key={q.id} className="flex flex-col gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className={cx("m6", isLatin(q.prompt) && "lat ltr")} style={{ fontSize: 16, textAlign: isLatin(q.prompt) ? "left" : "start", width: "100%", marginBottom: 8 }}>
-            <span className="num mut">{num(i + 1)}. </span>
+            <span className="tabular-nums mut">{num(i + 1)}. </span>
             {q.prompt}
           </legend>
           <div className="opts" style={{ ["--c" as string]: isTrueFalseType(q.type) ? 2 : 2 }}>
@@ -83,7 +83,7 @@ function TakeQuiz({ quizId }: { quizId: number }) {
           </div>
         </fieldset>
       ))}
-      <div className="row between wrap-r gap-s">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <span className="sm mut">{left ? t("quizPage.unanswered", { count: left }) : t("quizPage.allAnswered")}</span>
         <button type="button" className="btn pri" disabled={busy || left > 0} onClick={() => void submit()}>
           {t("quizPage.send")}
@@ -100,8 +100,8 @@ function Results({ quizId }: { quizId: number }) {
   if (isLoading) return <LoadingCards n={1} h={160} />;
   if (error || !data) return <ErrorNote text={error} onRetry={() => void refetch()} />;
   return (
-    <div className="col gap-m">
-      <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-3">
         <Kpi label={t("quizPage.done")} value={t("quizPage.doneOf", { done: data.completedCount, total: data.studentCount })} icon="checkC" tone="ok" />
         <Kpi label={t("quizPage.classAvg")} value={data.averagePercent == null ? "—" : pct(Math.round(data.averagePercent))} icon="chart" tone="navy" />
         <Kpi label={t("quizPage.notTaken")} value={num(data.notTaken.length)} icon="clock" tone={data.notTaken.length ? "warn" : ""} />
@@ -114,21 +114,21 @@ function Results({ quizId }: { quizId: number }) {
           {
             header: t("quizPage.colStudent"),
             cell: (r) => (
-              <span className="row gap-s">
+              <span className="flex items-center gap-2">
                 <Av name={r.studentName} size="s" />
                 <b className="sm">{r.studentName}</b>
               </span>
             ),
           },
-          { header: t("quizPage.colScore"), cell: (r) => <b className="num">{t("quizPage.scoreOf", { score: r.score ?? 0, max: data.maxScore })}</b> },
-          { header: t("quizPage.colCorrect"), cell: (r) => <span className="num">{num(r.correctCount ?? 0)}/{num(r.totalQuestions ?? 0)}</span> },
+          { header: t("quizPage.colScore"), cell: (r) => <b className="tabular-nums">{t("quizPage.scoreOf", { score: r.score ?? 0, max: data.maxScore })}</b> },
+          { header: t("quizPage.colCorrect"), cell: (r) => <span className="tabular-nums">{num(r.correctCount ?? 0)}/{num(r.totalQuestions ?? 0)}</span> },
           { header: t("quizPage.colDate"), cell: (r) => <span className="xs mut">{r.completedAt ? fmtDayDate(r.completedAt) : "—"}</span> },
         ]}
       />
       {data.notTaken.length ? (
-        <div className="card s col gap-s">
+        <div className="card s flex flex-col gap-2">
           <b className="sm">{t("quizPage.notTakenList")}</b>
-          <div className="row wrap-r gap-xs">
+          <div className="flex items-center flex-wrap gap-1">
             {data.notTaken.map((s) => (
               <Pill key={s.studentUserId} tone="out">
                 {s.studentName}
@@ -230,11 +230,11 @@ export default function ClassQuizzesPage() {
       ) : quizzes.length === 0 && !canManage ? (
         <Empty icon="quiz" title={t("quizPage.noneT")} text={t("quizPage.noneS")} />
       ) : (
-        <div className="split rev t-stack" style={{ ["--aside" as string]: "320px" }}>
-          <aside className="col gap-s">
+        <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[var(--aside,360px)_minmax(0,1fr)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "320px" }}>
+          <aside className="flex flex-col gap-2">
             {quizzes.map((q) => (
-              <button key={q.id} type="button" className="card s col gap-xs" onClick={() => { setSelectedId(q.id); setTab("questions"); }} style={{ textAlign: "start", ...(q.id === selectedId ? { borderColor: "var(--teal)", boxShadow: "0 0 0 1px var(--teal) inset" } : {}) }} aria-current={q.id === selectedId ? "true" : undefined}>
-                <span className="row between gap-s">
+              <button key={q.id} type="button" className="card s flex flex-col gap-1" onClick={() => { setSelectedId(q.id); setTab("questions"); }} style={{ textAlign: "start", ...(q.id === selectedId ? { borderColor: "var(--teal)", boxShadow: "0 0 0 1px var(--teal) inset" } : {}) }} aria-current={q.id === selectedId ? "true" : undefined}>
+                <span className="flex items-center justify-between gap-2">
                   <b className={cx(isLatin(q.title) && "lat ltr")}>{q.title}</b>
                   {canManage ? q.isPublished ? <Pill tone="ok">{t("quizPage.publishedPill")}</Pill> : <Pill>{t("quizPage.draftPill")}</Pill> : null}
                 </span>
@@ -264,15 +264,15 @@ export default function ClassQuizzesPage() {
           ) : !canManage ? (
             <TakeQuiz quizId={selectedId} key={selectedId} />
           ) : (
-            <section className="card col gap-l">
-              <div className="row between wrap-r gap-s">
-                <div className="col" style={{ gap: 0 }}>
+            <section className="card flex flex-col gap-6">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex flex-col gap-3" style={{ gap: 0 }}>
                   <b className={cx("h2", quiz && isLatin(quiz.title) && "lat ltr")} style={{ textAlign: "start" }}>
                     {quiz?.title ?? selected?.title}
                   </b>
                   <span className="xs mut">{t("quizPage.autoGraded", { state: quiz?.isPublished ? t("quizPage.publishedPill") : t("quizPage.draftPill"), max: num(quiz?.maxScore ?? selected?.maxScore ?? 0) })}</span>
                 </div>
-                <div className="row gap-s wrap-r">
+                <div className="flex items-center gap-2 flex-wrap">
                   <button type="button" className="btn sec sm" disabled={locked} onClick={() => setPicking([])}>
                     <Icon name="layers" size="s" />
                     {t("quizPage.fromBank")}
@@ -310,8 +310,8 @@ export default function ClassQuizzesPage() {
                     </div>
                   ) : null}
                   {(quiz?.questions ?? []).map((q, i) => (
-                    <div key={q.id} className="col gap-s" style={{ padding: 16, border: "1px solid var(--line-2)", borderRadius: 14 }}>
-                      <div className="row between">
+                    <div key={q.id} className="flex flex-col gap-2" style={{ padding: 16, border: "1px solid var(--line-2)", borderRadius: 14 }}>
+                      <div className="flex items-center gap-3 justify-between">
                         <span className="xs mut">
                           {t("quizPage.questionN", { n: i + 1, type: isTrueFalseType(q.type) ? t("qedit.tf") : t("qedit.mcq") })}
                           {q.bankItemId ? t("quizPage.fromBankTag") : ""}
@@ -325,7 +325,7 @@ export default function ClassQuizzesPage() {
                       <p className={cx(isLatin(q.prompt) && "lat ltr")} style={{ textAlign: isLatin(q.prompt) ? "left" : "start", fontSize: 16 }}>
                         {q.prompt}
                       </p>
-                      <div className="row wrap-r gap-s">
+                      <div className="flex items-center flex-wrap gap-2">
                         {q.choices.map((c) => (
                           <span key={c.id} className="pill out" style={{ height: 30, fontSize: 13 }}>
                             <span className={cx(isLatin(c.text) && "lat ltr")}>{c.text}</span>
@@ -335,10 +335,10 @@ export default function ClassQuizzesPage() {
                     </div>
                   ))}
                   {adding ? (
-                    <div className="col gap-m" style={{ padding: 16, border: "1.5px dashed var(--teal)", borderRadius: 14 }}>
+                    <div className="flex flex-col gap-4" style={{ padding: 16, border: "1.5px dashed var(--teal)", borderRadius: 14 }}>
                       <QuestionEditor value={adding} onChange={setAdding} />
                       {error ? <span className="errmsg">{error}</span> : null}
-                      <div className="row gap-s">
+                      <div className="flex items-center gap-2">
                         <button type="button" className="btn pri sm" disabled={busy} onClick={() => void addQuestion()}>
                           {t("quizPage.addQ")}
                         </button>
@@ -377,13 +377,13 @@ export default function ClassQuizzesPage() {
         }
       >
         {creating ? (
-          <form id="quiz-form" className="col gap-m" onSubmit={(e) => void create(e)}>
+          <form id="quiz-form" className="flex flex-col gap-4" onSubmit={(e) => void create(e)}>
             <div className="fgrid">
               <Field label={t("quizPage.titleLabel")}>
                 <input className="inp" value={creating.title} onChange={(e) => setCreating({ ...creating, title: e.target.value })} maxLength={200} placeholder="Unit 7 check" required />
               </Field>
               <Field label={t("quizPage.maxScore")}>
-                <input className="inp num" type="number" min={1} max={100} value={creating.maxScore} onChange={(e) => setCreating({ ...creating, maxScore: e.target.value })} required />
+                <input className="inp tabular-nums" type="number" min={1} max={100} value={creating.maxScore} onChange={(e) => setCreating({ ...creating, maxScore: e.target.value })} required />
               </Field>
             </div>
             <b className="sm">{t("quizPage.firstQ")}</b>
@@ -408,7 +408,7 @@ export default function ClassQuizzesPage() {
           </>
         }
       >
-        <div className="col gap-xs" style={{ maxHeight: 420, overflow: "auto" }}>
+        <div className="flex flex-col gap-1" style={{ maxHeight: 420, overflow: "auto" }}>
           {(bank.data ?? []).length === 0 ? (
             <p className="sm mut">
               {t("quizPage.bankEmpty")} <Link className="lnk" href="/dashboard/question-bank">{t("quizPage.bank")}</Link>
@@ -420,7 +420,7 @@ export default function ClassQuizzesPage() {
             return (
               <label key={b.id} className={cx("opt-c", on && "on")} style={{ minHeight: 48, opacity: used ? 0.5 : 1 }}>
                 <input type="checkbox" checked={on} disabled={used} onChange={() => setPicking((p) => (p ? (p.includes(b.id) ? p.filter((x) => x !== b.id) : [...p, b.id]) : [b.id]))} />
-                <span className="col grow" style={{ gap: 0 }}>
+                <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
                   <span className={cx("sm", isLatin(b.prompt) && "lat ltr")} style={{ textAlign: "start" }}>
                     {b.prompt}
                   </span>

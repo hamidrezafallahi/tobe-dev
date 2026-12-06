@@ -14,11 +14,11 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
   }, [error]);
 
   return (
-    <main className="wrap col gap-m" role="alert" style={{ alignItems: "center", textAlign: "center", paddingBlock: 64 }}>
+    <main className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-4" role="alert" style={{ alignItems: "center", textAlign: "center", paddingBlock: 64 }}>
       <h1 className="h1">{t("errors.client.boundaryTitle")}</h1>
       <p className="lead">{t("errors.client.boundaryBody")}</p>
       {error.digest ? <p className="xs mut ltr">{t("errors.client.tracePrefix", { id: error.digest })}</p> : null}
-      <div className="row gap-s">
+      <div className="flex items-center gap-2">
         <button type="button" className="btn pri" onClick={() => retry()}>
           {t("errors.client.boundaryRetry")}
         </button>

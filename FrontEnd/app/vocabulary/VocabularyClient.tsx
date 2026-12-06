@@ -69,11 +69,11 @@ export default function VocabularyClient({
   const pending = loading || q.trim() !== term;
 
   return (
-    <section className="sect s">
-      <div className="wrap col gap-l">
-        <div className="row between wrap-r gap-m">
+    <section className="py-8 sm:py-12">
+      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
+        <div className="flex items-center justify-between flex-wrap gap-4">
           <Chips<string> scroll items={chips} value={level} onChange={setLevel} label={t("vocabPage.level")} />
-          <SearchBox value={q} onChange={setQ} placeholder={t("vocabPage.search")} className="grow" />
+          <SearchBox value={q} onChange={setQ} placeholder={t("vocabPage.search")} className="min-w-0 flex-1" />
         </div>
         <p className="sm mut" aria-live="polite">
           {pending ? t("vocabPage.searching") : failed ? t("vocabPage.failed") : t("vocabPage.count", { count: meta.total })}
@@ -81,11 +81,11 @@ export default function VocabularyClient({
         {!pending && !failed && words.length === 0 ? (
           <Empty icon="search" title={t("vocabPage.emptyT")} text={t("vocabPage.emptyS")} />
         ) : (
-          <ul className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1, listStyle: "none", padding: 0, margin: 0, opacity: pending ? 0.6 : 1 }}>
+          <ul className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3" style={{ listStyle: "none", padding: 0, margin: 0, opacity: pending ? 0.6 : 1 }}>
             {words.map((w) => (
-              <li key={w.id} className="card col gap-s">
-                <div className="row between gap-s">
-                  <div className="ltr row gap-s" style={{ alignItems: "baseline", flexWrap: "wrap" }}>
+              <li key={w.id} className="card flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="ltr flex items-center gap-2" style={{ alignItems: "baseline", flexWrap: "wrap" }}>
                     <b className="lat" lang="en" style={{ fontSize: 19 }}>
                       {w.word}
                     </b>
@@ -104,7 +104,7 @@ export default function VocabularyClient({
           </ul>
         )}
         {!failed && words.length < meta.total ? (
-          <div className="row" style={{ justifyContent: "center" }}>
+          <div className="flex items-center gap-3" style={{ justifyContent: "center" }}>
             <button type="button" className="btn sec" disabled={pending} onClick={() => void load(meta.page + 1)}>
               {t("vocabPage.more")}
             </button>

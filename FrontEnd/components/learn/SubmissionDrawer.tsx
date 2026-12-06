@@ -116,10 +116,10 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
       footer={
         target && !locked ? (
           <>
-            <button type="button" className="btn sec grow" disabled={busy} onClick={() => void send(false)}>
+            <button type="button" className="btn sec min-w-0 flex-1" disabled={busy} onClick={() => void send(false)}>
               {t("submit.saveDraft")}
             </button>
-            <button type="button" className="btn pri grow" disabled={busy || lateClosed} onClick={() => void send(true)}>
+            <button type="button" className="btn pri min-w-0 flex-1" disabled={busy || lateClosed} onClick={() => void send(true)}>
               {t("submit.send")}
             </button>
           </>
@@ -128,7 +128,7 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
     >
       {target ? (
         <>
-          <div className="row wrap-r gap-s">
+          <div className="flex items-center flex-wrap gap-2">
             <Pill tone={due < Date.now() ? "bad" : soon ? "warn" : "teal"}>
               {t("submit.due", { date: fmtFullDate(target.dueAtUtc), time: fmtTime(target.dueAtUtc) })}
               {due > Date.now() ? ` · ${timeLeft(target.dueAtUtc)}` : ""}
@@ -137,7 +137,7 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
             <Pill tone="out">{t("submit.type", { type: t(submissionTypeKey(target.submissionType)) })}</Pill>
           </div>
           {instructions ? (
-            <div className="well col gap-xs">
+            <div className="well flex flex-col gap-1">
               <b className="sm">{t("submit.instructions")}</b>
               <p className={cx("sm", isLatin(instructions) && "lat ltr")} style={{ whiteSpace: "pre-wrap", textAlign: "start" }}>
                 {instructions}
@@ -148,14 +148,14 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
           {isLoading ? (
             <p className="sm mut">{t("common.loading")}</p>
           ) : locked && sub ? (
-            <div className="col gap-m">
-              <div className="row gap-s wrap-r">
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Pill tone={graded ? "ok" : "navy"}>{graded ? t("hw.scoreOf", { score: sub.score ?? 0, max: target.maxScore }) : t(submissionStatusKey(sub.status))}</Pill>
                 {sub.isLate ? <Pill tone="warn">{t("submit.late")}</Pill> : null}
                 {sub.submittedAt ? <span className="xs mut">{t("submit.sentAt", { date: fmtFullDate(sub.submittedAt) })}</span> : null}
               </div>
               {sub.rubricContent != null || sub.rubricOrganization != null || sub.rubricLanguage != null ? (
-                <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 3, gap: 8 }}>
+                <div className="grid grid-cols-3 gap-2">
                   {(
                     [
                       [t("submit.content"), sub.rubricContent],
@@ -163,15 +163,15 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
                       [t("submit.language"), sub.rubricLanguage],
                     ] as Array<[string, number | null | undefined]>
                   ).map(([label, v]) => (
-                    <div key={label} className="well col" style={{ gap: 0, alignItems: "center" }}>
+                    <div key={label} className="well flex flex-col gap-3" style={{ gap: 0, alignItems: "center" }}>
                       <span className="xs mut">{label}</span>
-                      <b className="num">{v == null ? "—" : num(v)}</b>
+                      <b className="tabular-nums">{v == null ? "—" : num(v)}</b>
                     </div>
                   ))}
                 </div>
               ) : null}
               {sub.feedback ? (
-                <div className="note navy col" style={{ alignItems: "stretch" }}>
+                <div className="note navy flex flex-col gap-3" style={{ alignItems: "stretch" }}>
                   <b className="sm">{t("submit.feedbackOf", { name: sub.gradedByName ?? t("submit.teacher") })}</b>
                   <span className="sm" style={{ whiteSpace: "pre-wrap" }}>
                     {sub.feedback}
@@ -180,7 +180,7 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
               ) : !graded ? (
                 <p className="sm mut">{t("submit.waiting")}</p>
               ) : null}
-              <div className="col gap-s">
+              <div className="flex flex-col gap-2">
                 <b className="sm">{t("submit.yours")}</b>
                 {sub.bodyText ? (
                   <div className="well sm lat ltr" style={{ whiteSpace: "pre-wrap", textAlign: "left" }}>
@@ -201,7 +201,7 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
               </div>
             </div>
           ) : (
-            <div className="col gap-m">
+            <div className="flex flex-col gap-4">
               {sub ? <span className="xs mut">{t("submit.statusContinue", { status: t(submissionStatusKey(sub.status)) })}</span> : null}
               {fields.length > 1 ? (
                 <Seg<Mode>
@@ -214,9 +214,9 @@ export default function SubmissionDrawer({ target, onClose, onChanged }: { targe
               ) : null}
               {mode === "text" ? (
                 <label className="fld">
-                  <span className="row between">
+                  <span className="flex items-center gap-3 justify-between">
                     <span className="lbl">{t("submit.yourText")}</span>
-                    <span className="xs mut num">{t("submit.words", { count: words })}</span>
+                    <span className="xs mut tabular-nums">{t("submit.words", { count: words })}</span>
                   </span>
                   <textarea className="inp ltr lat" rows={9} style={{ fontSize: 15 }} value={bodyText} onChange={(e) => setBodyText(e.target.value)} />
                 </label>

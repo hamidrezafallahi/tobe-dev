@@ -66,7 +66,7 @@ function ValuePill({ item }: { item: FeatureItem }) {
   return (
     <Pill tone="navy" title={raw} style={{ maxWidth: "100%" }}>
       {/^-?\d+(\.\d+)?$/.test(raw) ? (
-        <span className="num">{unit === "%" ? pct(Number(raw)) : num(raw)}</span>
+        <span className="tabular-nums">{unit === "%" ? pct(Number(raw)) : num(raw)}</span>
       ) : (
         <span className="ltr" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
           {raw}
@@ -138,20 +138,20 @@ export default function DashboardFeaturesPage() {
         <>
           <div className="note navy">
             <Icon name="info" />
-            <span className="sm grow">
+            <span className="sm min-w-0 flex-1">
               {t("flags.readOnly", { file: "appsettings.json", env: "Billing__ActivateOnPay" })}
             </span>
           </div>
 
           {items.length ? (
-            <div className="row wrap-r gap-s sm">
+            <div className="flex items-center flex-wrap gap-2 sm">
               <Pill tone="navy" icon="toggle">
                 {t("flags.count", { count: items.length })}
               </Pill>
               <Pill tone="ok">{t("flags.onCount", { count: onCount })}</Pill>
               <Pill tone="out">{t("flags.offCount", { count: offCount })}</Pill>
               <span className="xs mut">
-                {t("flags.source")} <span className="ltr mono">{source}</span>
+                {t("flags.source")} <span className="ltr font-(family-name:--fm)">{source}</span>
               </span>
             </div>
           ) : null}
@@ -160,8 +160,8 @@ export default function DashboardFeaturesPage() {
             <Empty icon="toggle" title={t("flags.noneT")} />
           ) : (
             groups.map((g) => (
-              <section key={g.key} className="col gap-s" aria-labelledby={`grp-${g.key}`}>
-                <div className="row gap-s">
+              <section key={g.key} className="flex flex-col gap-2" aria-labelledby={`grp-${g.key}`}>
+                <div className="flex items-center gap-2">
                   <span className="ico sm navy">
                     <Icon name={g.icon} size="s" />
                   </span>
@@ -180,7 +180,7 @@ export default function DashboardFeaturesPage() {
                       cell: (i) => {
                         const m = META[i.configKey];
                         return (
-                          <span className="col" style={{ gap: 0, minWidth: 0 }}>
+                          <span className="flex flex-col gap-3" style={{ gap: 0, minWidth: 0 }}>
                             {m ? <b className="sm">{t(m.name)}</b> : <b className="sm lat ltr" style={{ textAlign: "start" }}>{i.name}</b>}
                             {m ? <span className="xs mut">{t(m.hint)}</span> : null}
                           </span>
@@ -190,12 +190,12 @@ export default function DashboardFeaturesPage() {
                     {
                       header: t("flags.colKey"),
                       cell: (i) => (
-                        <span className="col" style={{ gap: 0, minWidth: 0 }}>
-                          <code className="mono xs ltr" style={{ wordBreak: "break-all", textAlign: "start" }}>
+                        <span className="flex flex-col gap-3" style={{ gap: 0, minWidth: 0 }}>
+                          <code className="font-(family-name:--fm) xs ltr" style={{ wordBreak: "break-all", textAlign: "start" }}>
                             {i.configKey}
                           </code>
-                          <span className="xs faint mono ltr" style={{ wordBreak: "break-all", textAlign: "start" }} title={t("flags.envName")}>
-                            <span className="sr">{t("flags.envNameSr")}</span>
+                          <span className="xs faint font-(family-name:--fm) ltr" style={{ wordBreak: "break-all", textAlign: "start" }} title={t("flags.envName")}>
+                            <span className="sr-only">{t("flags.envNameSr")}</span>
                             {envName(i.configKey)}
                           </span>
                         </span>

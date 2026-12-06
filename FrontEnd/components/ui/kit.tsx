@@ -170,7 +170,7 @@ export function Kpi({
         ) : null}
         {label}
       </div>
-      <div className="k-v num">{value}</div>
+      <div className="k-v tabular-nums">{value}</div>
       {delta ? <div className={cx("k-d", deltaTone)}>{delta}</div> : null}
     </>
   );
@@ -186,7 +186,7 @@ export function Kpi({
 /* ─── Empty / skeleton ───────────────────────────────────────── */
 export function Empty({ icon = "inbox", title, text, action }: { icon?: IconName; title: string; text?: string; action?: ReactNode }) {
   return (
-    <div className="empty">
+    <div className="flex flex-col items-center gap-2.5 px-5 py-10 text-center text-(--muted)">
       <span className="ico l">
         <Icon name={icon} size="l" />
       </span>
@@ -216,7 +216,7 @@ export function PageHead({
 }) {
   return (
     <div className="phd">
-      <div className="col gap-xs grow" style={{ minWidth: "min(100%,300px)" }}>
+      <div className="flex flex-col gap-1 min-w-0 flex-1" style={{ minWidth: "min(100%,300px)" }}>
         {crumbs ? <Crumbs items={crumbs} /> : null}
         <h1 className={cx("h1", latin && "lat ltr")} style={latin ? { textAlign: "start" } : undefined}>
           {title}
@@ -271,7 +271,7 @@ export function SearchBox({
 }) {
   return (
     <label className={cx("inpw search", className)}>
-      <span className="sr">{placeholder}</span>
+      <span className="sr-only">{placeholder}</span>
       <Icon name="search" size="s" />
       <input
         className="inp"
@@ -309,7 +309,7 @@ export function Seg<T extends string>({
           key={it.value}
           type="button"
           aria-pressed={it.value === value}
-          className={cx(it.value === value && "on", stretch && "grow")}
+          className={cx(it.value === value && "on", stretch && "min-w-0 flex-1")}
           style={stretch ? { justifyContent: "center" } : undefined}
           onClick={() => onChange(it.value)}
         >

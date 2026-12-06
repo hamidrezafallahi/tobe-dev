@@ -37,18 +37,18 @@ export function PublicFooter() {
   const year =
     locale === "fa" ? new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric" }).format(new Date()) : String(new Date().getFullYear());
   return (
-    <footer className="foot">
-      <div className="wrap">
-        <div className="ftop">
-          <div className="fbrand">
+    <footer className="bg-(--foot) pt-9 pb-6 text-[14px] text-(--foot-fg) sm:pt-11 [&_a:hover]:text-white! [&_:focus-visible]:outline-white! print:hidden">
+      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10">
+        <div className="grid items-center justify-items-center gap-[22px] text-center sm:grid-cols-[minmax(0,1fr)_auto] sm:justify-items-stretch sm:gap-6 sm:text-start desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,.7fr)] desktop:gap-7">
+          <div className="flex min-w-0 flex-col items-center gap-2.5 sm:flex-row sm:gap-3.5 [&_.mk]:size-16!">
             <Logo wordmark={false} size={64} />
-            <div className="col" style={{ gap: 2 }}>
-              <b className="ltr">Tobe &amp; 2b International Education Group, LTD.</b>
-              <span className="ltr">www.2blanguage.com</span>
+            <div className="flex flex-col gap-0.5 max-sm:items-center">
+              <b className="ltr max-w-[25ch] text-[15px]/[1.55] font-bold text-white max-sm:text-center!">Tobe &amp; 2b International Education Group, LTD.</b>
+              <span className="ltr text-[13px] max-sm:text-center!">www.2blanguage.com</span>
             </div>
           </div>
-          <div className="fmid">
-            <nav aria-label={t("pub.footMain")}>
+          <div className="flex flex-col items-center gap-4 sm:col-span-full sm:row-start-2 sm:items-start desktop:col-auto desktop:row-auto desktop:items-center">
+            <nav className="flex flex-wrap justify-center gap-x-[22px] gap-y-1.5 sm:justify-start desktop:justify-center" aria-label={t("pub.footMain")}>
               {FOOT_NAV.map(([label, href]) => (
                 <Link key={href} href={href}>
                   {t(label)}
@@ -57,26 +57,26 @@ export function PublicFooter() {
             </nav>
             <SocialLinks />
           </div>
-          <p className="ftag lat ltr">
+          <p className="lat ltr justify-self-center text-[15px]/[1.6] text-white italic opacity-[.92] max-sm:text-center! sm:justify-self-end sm:text-[17px]/[1.6]">
             Better English
             <br />
             Brighter Future
           </p>
         </div>
-        <div className="fsub">
-          <nav aria-label={t("pub.footMore")}>
+        <div className="mt-[30px] flex flex-col flex-wrap items-center justify-between gap-x-7 gap-y-3 border-t border-white/12 pt-[22px] text-center sm:flex-row sm:text-start">
+          <nav className="flex flex-wrap justify-center gap-x-5 gap-y-1.5 sm:justify-start" aria-label={t("pub.footMore")}>
             {FOOT_MORE.map(([label, href]) => (
-              <Link key={href} href={href}>
+              <Link key={href} href={href} className="font-medium text-white! hover:underline! hover:underline-offset-[5px]">
                 {t(label)}
               </Link>
             ))}
           </nav>
-          <div className="fcontact">
+          <div className="flex flex-wrap justify-center gap-x-5 gap-y-1.5 sm:justify-start [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 [&_svg]:text-(--teal-l-on-ink)">
             <span>
               <Icon name="pin" size="s" />
               {contact.address}
             </span>
-            <span className="num">
+            <span className="tabular-nums">
               <Icon name="phone" size="s" />
               {contact.phone}
             </span>
@@ -86,7 +86,7 @@ export function PublicFooter() {
             </span>
           </div>
         </div>
-        <div className="fbot">
+        <div className="mt-5 flex flex-wrap justify-center gap-4 border-t border-white/12 pt-[18px] text-center text-[13px] sm:justify-between sm:text-start">
           <span>{t("pub.copyright", { year })}</span>
           <span>فارسی · English</span>
         </div>
@@ -112,14 +112,14 @@ export default function PublicShell({
 }) {
   const { t } = useI18n();
   return (
-    <div className="pub">
+    <div className="flex min-h-dvh flex-col bg-(--paper) [&>main]:flex-1">
       <a className="skip-link" href="#main">
         {t("shell.skip")}
       </a>
       <PublicHeader active={active} tone={tone} />
       <main id="main">{children}</main>
       {noFooter ? null : <PublicFooter />}
-      {mobileCta ? <div className="mcta m-only">{mobileCta}</div> : null}
+      {mobileCta ? <div data-mobile-cta className="m-only sticky bottom-0 z-30 flex items-center gap-3 border-t border-(--line) bg-(--card) px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(11,35,64,.06)] print:hidden">{mobileCta}</div> : null}
     </div>
   );
 }

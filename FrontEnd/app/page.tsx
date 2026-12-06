@@ -102,7 +102,7 @@ export default async function HomePage() {
       />
 
       <section className="lhero on-dark">
-        <div className="wrap lhero-g">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 lhero-g">
           <div className="lhero-t">
             <span className="lhero-eye lat ltr">Learn English, Build Your Future</span>
             <h1>
@@ -130,10 +130,10 @@ export default async function HomePage() {
       </section>
 
       <section className="lfeat" aria-labelledby="feat-h">
-        <h2 id="feat-h" className="sr">
+        <h2 id="feat-h" className="sr-only">
           {t("homePage.featuresH")}
         </h2>
-        <div className="wrap">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10">
           <ul>
             {HIGHLIGHTS.map(([icon, title, sub, href]) => (
               <li key={title}>
@@ -149,10 +149,10 @@ export default async function HomePage() {
       </section>
 
       {topCourses.length > 0 ? (
-        <section className="sect lsect" aria-labelledby="pop-h">
-          <div className="wrap col gap-l">
+        <section className="py-11 sm:py-15 desktop:py-14 lsect" aria-labelledby="pop-h">
+          <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
             <SectionHead id="pop-h" title={t("homePage.popular")} href="/courses" />
-            <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+            <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-4">
               {topCourses.map((c) => (
                 <CourseTile key={c.id} c={c} />
               ))}
@@ -161,8 +161,8 @@ export default async function HomePage() {
         </section>
       ) : null}
 
-      <section className="sect lsect alt" aria-labelledby="lvl-h">
-        <div className="wrap col gap-l">
+      <section className="py-11 sm:py-15 desktop:py-14 lsect alt" aria-labelledby="lvl-h">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
           <SectionHead
             id="lvl-h"
             title={t("homePage.levelH")}
@@ -186,31 +186,31 @@ export default async function HomePage() {
       </section>
 
       {weekClasses.length > 0 ? (
-        <section className="sect lsect" aria-labelledby="week-h">
-          <div className="wrap col gap-l">
+        <section className="py-11 sm:py-15 desktop:py-14 lsect" aria-labelledby="week-h">
+          <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
             <SectionHead id="week-h" title={t("homePage.weekH")} href="/schedule" more={t("homePage.fullSchedule")} />
-            <div className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+            <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-4">
               {weekClasses.map((c) => (
-                <Link key={c.classId} className="card s hov col gap-s" href={c.courseId ? `/courses/${c.courseId}` : "/schedule"}>
-                  <div className="row between">
+                <Link key={c.classId} className="card s hov flex flex-col gap-2" href={c.courseId ? `/courses/${c.courseId}` : "/schedule"}>
+                  <div className="flex items-center gap-3 justify-between">
                     <Lvl level={c.level} />
                     <Pill tone={c.seatsLeft < 2 ? "warn" : "teal"}>{t("homePage.seatsLeft", { count: c.seatsLeft })}</Pill>
                   </div>
                   <b>{c.courseName ?? c.classTitle}</b>
-                  <span className="sm mut row gap-xs">
+                  <span className="sm mut flex items-center gap-1">
                     <Icon name="clock" size="s" />
-                    <span className="num">
+                    <span className="tabular-nums">
                       {list(c.days)} · {fmtTime(c.startsAtUtc)}
                     </span>
                   </span>
                   {c.teacherName ? (
-                    <span className="sm mut row gap-xs">
+                    <span className="sm mut flex items-center gap-1">
                       <Icon name="user" size="s" />
                       {c.teacherName}
                     </span>
                   ) : null}
                   {classModeKeys(c).length ? (
-                    <span className="sm mut row gap-xs">
+                    <span className="sm mut flex items-center gap-1">
                       <Icon name={c.deliveryMode === "InPerson" ? "pin" : "users"} size="s" />
                       {classModeKeys(c).map((k) => t(k)).join(" · ")}
                     </span>
@@ -223,8 +223,8 @@ export default async function HomePage() {
         </section>
       ) : null}
 
-      <section className="sect s lsect" aria-labelledby="cta-h">
-        <div className="wrap">
+      <section className="py-8 sm:py-12 lsect" aria-labelledby="cta-h">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10">
           <div className="lbanner on-dark">
             <div className="lbanner-t">
               <h2 id="cta-h">{t("homePage.bannerH")}</h2>
@@ -243,10 +243,10 @@ export default async function HomePage() {
       </section>
 
       {latestArticles.length + fillGrammar.length > 0 ? (
-        <section className="sect lsect" aria-labelledby="art-h">
-          <div className="wrap col gap-l">
+        <section className="py-11 sm:py-15 desktop:py-14 lsect" aria-labelledby="art-h">
+          <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
             <SectionHead id="art-h" title={t("homePage.articles")} href={latestArticles.length ? "/articles" : "/grammar"} />
-            <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 3, ["--cm" as string]: 1 }}>
+            <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-3">
               {latestArticles.map((a) => (
                 <BlogCard key={`a${a.id}`} a={a} />
               ))}
@@ -259,10 +259,10 @@ export default async function HomePage() {
       ) : null}
 
       {teachers && teachers.length > 0 ? (
-        <section className="sect lsect alt" aria-labelledby="tch-h">
-          <div className="wrap col gap-l">
+        <section className="py-11 sm:py-15 desktop:py-14 lsect alt" aria-labelledby="tch-h">
+          <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
             <SectionHead id="tch-h" title={t("homePage.ourTeachers")} href="/teachers" more={t("homePage.allTeachers")} />
-            <div className="g mrow" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+            <div className="grid gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-4 max-sm:-mx-4 max-sm:snap-x max-sm:snap-mandatory max-sm:auto-cols-[82%] max-sm:grid-flow-col max-sm:grid-cols-none max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:scroll-px-4 max-sm:[scrollbar-width:none] max-sm:[&>*]:snap-start max-sm:[&::-webkit-scrollbar]:hidden">
               {teachers.slice(0, 4).map((tc) => (
                 <TeacherCard key={tc.id} t={tc} />
               ))}
@@ -272,22 +272,22 @@ export default async function HomePage() {
       ) : null}
 
       {reviews && reviews.reviews.length > 0 ? (
-        <section className="sect lsect" aria-labelledby="rev-h">
-          <div className="wrap col gap-l">
+        <section className="py-11 sm:py-15 desktop:py-14 lsect" aria-labelledby="rev-h">
+          <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
             <SectionHead
               id="rev-h"
               title={t("homePage.reviewsH")}
               sub={
-                <div className="row wrap-r gap-s">
+                <div className="flex items-center flex-wrap gap-2">
                   <Stars value={reviews.rating.average} />
-                  <b className="num">{t("homePage.ratingOf", { value: num(reviews.rating.average) })}</b>
+                  <b className="tabular-nums">{t("homePage.ratingOf", { value: num(reviews.rating.average) })}</b>
                   <span className="mut sm">{t("homePage.approvedReviews", { count: reviews.rating.count })}</span>
                 </div>
               }
               href="/about#reviews"
               more={t("homePage.moreReviews")}
             />
-            <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+            <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
               {reviews.reviews.map((r) => (
                 <ReviewCard key={r.id} r={r} />
               ))}
@@ -296,16 +296,16 @@ export default async function HomePage() {
         </section>
       ) : null}
 
-      <section className="sect lsect alt" aria-labelledby="cls-h">
-        <div className="wrap col gap-l">
+      <section className="py-11 sm:py-15 desktop:py-14 lsect alt" aria-labelledby="cls-h">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
           <SectionHead id="cls-h" title={t("homePage.classH")} sub={t("homePage.classSub")} href="/about" more={t("homePage.howClasses")} />
-          <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
             {FEATURES.map(([icon, title, sub]) => (
               <div key={title} className="lfcard">
                 <span className="ico">
                   <Icon name={icon} />
                 </span>
-                <div className="col gap-xs">
+                <div className="flex flex-col gap-1">
                   <h3 className="h4">{t(title)}</h3>
                   <span className="sm mut">{t(sub)}</span>
                 </div>
@@ -315,13 +315,13 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="sect lsect" aria-labelledby="steps-h">
-        <div className="wrap col gap-l">
+      <section className="py-11 sm:py-15 desktop:py-14 lsect" aria-labelledby="steps-h">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
           <SectionHead id="steps-h" title={t("homePage.stepsH")} />
-          <ol className="g" style={{ ["--c" as string]: 4, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+          <ol className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-4">
             {STEPS.map(([icon, title, sub], k) => (
-              <li key={title} className="lfcard col">
-                <div className="row between">
+              <li key={title} className="lfcard flex-col">
+                <div className="flex items-center gap-3 justify-between">
                   <span className="ico">
                     <Icon name={icon} />
                   </span>
@@ -336,15 +336,15 @@ export default async function HomePage() {
       </section>
 
       {faqs.length > 0 ? (
-        <section className="sect s lsect alt" aria-labelledby="faq-h">
-          <div className="wrap split rev t-stack" style={{ ["--aside" as string]: "340px" }}>
-            <div className="col gap-m">
+        <section className="py-8 sm:py-12 lsect alt" aria-labelledby="faq-h">
+          <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[var(--aside,360px)_minmax(0,1fr)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "340px" }}>
+            <div className="flex flex-col gap-4">
               <span className="eyebrow">{t("homePage.faqEyebrow")}</span>
               <h2 id="faq-h" className="h1">
                 {t("homePage.faqH")}
               </h2>
               <p className="mut">{t("homePage.faqText")}</p>
-              <div className="row wrap-r gap-s">
+              <div className="flex items-center flex-wrap gap-2">
                 <Link className="btn sec rnd" href="/faq">
                   {t("homePage.allQuestions")}
                 </Link>

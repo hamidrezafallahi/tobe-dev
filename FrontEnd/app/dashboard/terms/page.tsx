@@ -67,13 +67,13 @@ export default function TermsPage() {
       ) : rows.length === 0 ? (
         <Empty icon="flag" title={t("terms.empty")} action={<button type="button" className="btn pri" onClick={() => setForm({ name: "", code: "", startDate: "", endDate: "" })}>{t("terms.new")}</button>} />
       ) : (
-        <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+        <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
           {rows.map((term) => {
             const open = term.status === "Open";
             const s = stats(term.id);
             return (
-              <div key={term.id} className="card col gap-m">
-                <div className="row between">
+              <div key={term.id} className="card flex flex-col gap-4">
+                <div className="flex items-center gap-3 justify-between">
                   {open ? (
                     <Pill tone="ok" dot>
                       {t("terms.open")}
@@ -87,15 +87,15 @@ export default function TermsPage() {
                 <span className="sm mut">
                   {t("fmt.range", { from: fmtDayDate(term.startDate), to: fmtDayDate(term.endDate) })}
                 </span>
-                <div className="row gap-l sm">
+                <div className="flex items-center gap-6 sm">
                   <span>
-                    <b className="num">{num(s.classes)}</b> {t("terms.classes")}
+                    <b className="tabular-nums">{num(s.classes)}</b> {t("terms.classes")}
                   </span>
                   <span>
-                    <b className="num">{num(s.enrolled)}</b> {t("terms.enrolled")}
+                    <b className="tabular-nums">{num(s.enrolled)}</b> {t("terms.enrolled")}
                   </span>
                 </div>
-                <div className="row gap-s">
+                <div className="flex items-center gap-2">
                   {open ? (
                     <button type="button" className="btn bad-o sm" onClick={() => setClosing(term)}>
                       {t("terms.close")}
@@ -121,18 +121,18 @@ export default function TermsPage() {
         title={t("terms.closeTitle", { name: closing?.name ?? "" })}
         footer={
           <>
-            <button type="button" className="btn sec grow" onClick={() => setClosing(null)}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setClosing(null)}>
               {t("common.cancel")}
             </button>
-            <button type="button" className="btn bad grow" disabled={busy} onClick={() => closing && void setOpen(closing, false)}>
+            <button type="button" className="btn bad min-w-0 flex-1" disabled={busy} onClick={() => closing && void setOpen(closing, false)}>
               {t("terms.close")}
             </button>
           </>
         }
       >
-        <ul className="col gap-s sm">
+        <ul className="flex flex-col gap-2 sm">
           {(["terms.effect1", "terms.effect2", "terms.effect3"] as MessageKey[]).map((x) => (
-            <li key={x} className="row top gap-s">
+            <li key={x} className="flex items-start gap-2">
               <Icon name="info" size="s" />
               {t(x)}
             </li>
@@ -156,7 +156,7 @@ export default function TermsPage() {
         }
       >
         {form ? (
-          <form id="term-form" className="col gap-m" onSubmit={(e) => void save(e)}>
+          <form id="term-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
             <div className="fgrid">
               <Field label={t("terms.name")}>
                 <input className="inp" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t("terms.namePh")} maxLength={100} required />

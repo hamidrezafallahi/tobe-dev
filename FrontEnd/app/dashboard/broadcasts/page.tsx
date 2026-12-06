@@ -86,8 +86,8 @@ export default function BroadcastsPage() {
       {!staff ? (
         <Empty icon="lock" title={t("broadcast.staffOnlyT")} text={t("broadcast.staffOnlyS")} />
       ) : (
-        <div className="split t-stack" style={{ ["--aside" as string]: "420px" }}>
-          <form className="card col gap-m" onSubmit={askToSend}>
+        <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "420px" }}>
+          <form className="card flex flex-col gap-4" onSubmit={askToSend}>
             <Field label={t("broadcast.audience")}>
               <select className="inp" value={audience} onChange={(e) => pickAudience(e.target.value as BroadcastAudience)}>
                 {AUDIENCES.map((a) => (
@@ -129,7 +129,7 @@ export default function BroadcastsPage() {
             </div>
           </form>
 
-          <section className="card col gap-m">
+          <section className="card flex flex-col gap-4">
             <b className="h3">{t("broadcast.history")}</b>
             {history.isLoading ? (
               <LoadingCards n={2} />
@@ -139,8 +139,8 @@ export default function BroadcastsPage() {
               <Empty icon="megaphone" title={t("broadcast.emptyT")} text={t("broadcast.emptyS")} />
             ) : (
               (history.data ?? []).map((b) => (
-                <div key={b.id} className="col gap-xs" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
-                  <div className="row between wrap-r gap-s">
+                <div key={b.id} className="flex flex-col gap-1" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
                     <b className="sm">{b.title}</b>
                     <Pill tone="out">{b.targetName ?? t(`broadcast.aud.${b.audience}`)}</Pill>
                   </div>
@@ -163,10 +163,10 @@ export default function BroadcastsPage() {
         title={t("broadcast.confirmT")}
         footer={
           <>
-            <button type="button" className="btn sec grow" onClick={() => setConfirming(false)}>
+            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setConfirming(false)}>
               {t("common.cancel")}
             </button>
-            <button type="button" className="btn pri grow" disabled={busy || !recipients} onClick={() => void send()}>
+            <button type="button" className="btn pri min-w-0 flex-1" disabled={busy || !recipients} onClick={() => void send()}>
               {t("broadcast.send")}
             </button>
           </>

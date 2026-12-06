@@ -91,16 +91,16 @@ export default function TeacherHome() {
     <>
       <Greet name={user?.fullName} line={line} />
 
-      <div className="split t-stack" style={{ ["--aside" as string]: "380px" }}>
-        <section className="card col gap-m">
-          <div className="row between">
+      <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "380px" }}>
+        <section className="card flex flex-col gap-4">
+          <div className="flex items-center gap-3 justify-between">
             <b className="h3">{next && new Date(next.startsAtUtc).toDateString() !== new Date().toDateString() ? t("teacherHome.nextSession") : t("teacherHome.today")}</b>
             <span className="xs mut">{fmtIntl(new Date(), { weekday: "long", day: "numeric", month: "long" })}</span>
           </div>
           {next ? (
-            <div className="card navy col gap-m" style={{ padding: 20 }}>
-              <div className="row between wrap-r gap-s">
-                <div className="row gap-s">
+            <div className="card navy flex flex-col gap-4" style={{ padding: 20 }}>
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
                   {next.isLive ? (
                     <Pill tone="live" dot>
                       {t("teacherHome.live")}
@@ -131,7 +131,7 @@ export default function TeacherHome() {
                 {t("teacherHome.students", { count: next.studentCount })}
                 {next.waitlistCount ? t("teacherHome.waitlist", { count: next.waitlistCount }) : ""}
               </span>
-              <div className="row wrap-r gap-s m-col">
+              <div className="flex items-center flex-wrap gap-2 m-col">
                 {sessionCta(next, true)}
                 <Link className="btn onnavy" href={`/dashboard/classes/${next.classId}/modules`}>
                   {t("teacherHome.materials")}
@@ -144,12 +144,12 @@ export default function TeacherHome() {
           {others.map((s) => {
             const past = isOver(s);
             return (
-              <div key={s.occurrenceId} className="row gap-m wrap-r" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
-                <span className="col" style={{ minWidth: 52, gap: 0 }}>
-                  <b className="num">{fmtTime(s.startsAtUtc)}</b>
+              <div key={s.occurrenceId} className="flex items-center gap-4 flex-wrap" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
+                <span className="flex flex-col gap-3" style={{ minWidth: 52, gap: 0 }}>
+                  <b className="tabular-nums">{fmtTime(s.startsAtUtc)}</b>
                   <span className="xs mut">{s.isLive ? t("teacherHome.live") : past ? t("teacherHome.held") : t("teacherHome.ahead")}</span>
                 </span>
-                <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                   <b className="sm">
                     {t("teacherHome.sessionOf", { title: s.classTitle, n: s.sequenceNo })}
                   </b>
@@ -167,17 +167,17 @@ export default function TeacherHome() {
           })}
         </section>
 
-        <section className="card col gap-m">
+        <section className="card flex flex-col gap-4">
           <b className="h3">{t("teacherHome.todo")}</b>
           {data.todo.length ? (
             data.todo.map((item, i) => {
               const [icon, tone] = TODO[item.kind] ?? ["note", ""];
               return (
-                <Link key={`${item.kind}-${item.classId}-${item.targetId ?? i}`} className="row gap-m" href={todoHref(item)} style={{ padding: 12, borderRadius: 12, border: "1px solid var(--line-2)" }}>
+                <Link key={`${item.kind}-${item.classId}-${item.targetId ?? i}`} className="flex items-center gap-4" href={todoHref(item)} style={{ padding: 12, borderRadius: 12, border: "1px solid var(--line-2)" }}>
                   <span className={`ico ${tone}`}>
                     <Icon name={icon} size="s" />
                   </span>
-                  <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                  <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                     <b className="sm">{item.title}</b>
                     <span className="xs mut">{item.subtitle}</span>
                   </span>
@@ -194,18 +194,18 @@ export default function TeacherHome() {
         </section>
       </div>
 
-      <section className="col gap-m">
+      <section className="flex flex-col gap-4">
         <h2 className="h2">{t("teacherHome.myClasses")}</h2>
         {data.classes.length ? (
-          <div className="g" style={{ ["--c" as string]: 3, ["--ct" as string]: 2, ["--cm" as string]: 1 }}>
+          <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
             {data.classes.map((c) => {
               const fill = Math.round((c.activeCount / Math.max(1, c.capacity)) * 100);
               const att = c.avgAttendancePercent;
               return (
-                <div key={c.classId} className="card col gap-m">
-                  <div className="row gap-s">
+                <div key={c.classId} className="card flex flex-col gap-4">
+                  <div className="flex items-center gap-2">
                     <Lvl level={c.level} />
-                    <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                    <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 0 }}>
                       <b>{c.courseName ?? c.title}</b>
                       <span className="xs mut">{[c.title, c.termName, ...classModeKeys(c).map((k) => t(k))].filter(Boolean).join(" · ")}</span>
                     </div>
@@ -217,30 +217,30 @@ export default function TeacherHome() {
                     ) : null}
                   </div>
                   {c.slots.length ? (
-                    <span className="sm mut row gap-xs">
+                    <span className="sm mut flex items-center gap-1">
                       <Icon name="clock" size="s" />
                       {fmtSlots(c.slots.map(parseSlot))}
                     </span>
                   ) : null}
-                  <div className="g" style={{ ["--c" as string]: 2, ["--ct" as string]: 2, ["--cm" as string]: 2, gap: 10 }}>
-                    <div className="col gap-xs">
+                  <div className="grid grid-cols-2 gap-[10px]">
+                    <div className="flex flex-col gap-1">
                       <span className="xs mut">{t("teacherHome.capacity")}</span>
-                      <span className="row gap-s">
+                      <span className="flex items-center gap-2">
                         <Bar value={fill} tone={fill >= 100 ? "warn" : ""} />
-                        <b className="xs num">
+                        <b className="xs tabular-nums">
                           {num(c.activeCount)}/{num(c.capacity)}
                         </b>
                       </span>
                     </div>
-                    <div className="col gap-xs">
+                    <div className="flex flex-col gap-1">
                       <span className="xs mut">{t("teacherHome.avgAttendance")}</span>
-                      <span className="row gap-s">
+                      <span className="flex items-center gap-2">
                         <Bar value={att ?? 0} tone={att != null && att < 85 ? "warn" : ""} />
-                        <b className="xs num">{att == null ? "—" : pct(Math.round(att))}</b>
+                        <b className="xs tabular-nums">{att == null ? "—" : pct(Math.round(att))}</b>
                       </span>
                     </div>
                   </div>
-                  <div className="row wrap-r gap-xs">
+                  <div className="flex items-center flex-wrap gap-1">
                     <Link className="btn sec xs" href={`/dashboard/classes/${c.classId}/modules`}>
                       {t("teacherHome.modules")}
                     </Link>
@@ -268,9 +268,9 @@ export default function TeacherHome() {
       </section>
 
       {data.classes.length ? (
-        <form className="card col gap-m" style={{ maxWidth: 760 }} onSubmit={(e) => void publish(e)}>
+        <form className="card flex flex-col gap-4" style={{ maxWidth: 760 }} onSubmit={(e) => void publish(e)}>
           <b className="h3">{t("teacherHome.announce")}</b>
-          <div className="row wrap-r gap-m" style={{ alignItems: "flex-end" }}>
+          <div className="flex items-center flex-wrap gap-4" style={{ alignItems: "flex-end" }}>
             <div style={{ flex: "1 1 180px" }}>
               <Field label={t("teacherHome.class")}>
                 <select className="inp" value={classId} onChange={(e) => setClassId(e.target.value)} required>

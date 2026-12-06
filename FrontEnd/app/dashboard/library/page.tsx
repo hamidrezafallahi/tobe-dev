@@ -127,22 +127,22 @@ export default function LibraryAdminPage() {
                 cell: (i) => {
                   const k = mediaKind(i.mediaType);
                   return (
-                    <a className="row gap-s brk" href={libraryDownloadUrl(i.id)} target="_blank" rel="noopener noreferrer">
+                    <a className="flex items-center gap-2 min-w-0 wrap-anywhere" href={libraryDownloadUrl(i.id)} target="_blank" rel="noopener noreferrer">
                       <span className={cx("ico", k !== "audio" && "navy")} style={{ width: 32, height: 32, borderRadius: 8 }}>
                         <Icon name={KIND_ICON[k]} size="s" />
                       </span>
-                      <b className={cx("sm brk", isLatin(i.title) && "lat ltr")}>{i.title}</b>
+                      <b className={cx("sm min-w-0 wrap-anywhere", isLatin(i.title) && "lat ltr")}>{i.title}</b>
                     </a>
                   );
                 },
               },
               { header: t("libAdmin.colKind"), cell: (i) => t(MEDIA_KEY[mediaKind(i.mediaType)]) },
-              { header: t("libAdmin.colSize"), cell: (i) => <span className="num">{i.sizeBytes ? fileSize(i.sizeBytes) : "—"}</span> },
+              { header: t("libAdmin.colSize"), cell: (i) => <span className="tabular-nums">{i.sizeBytes ? fileSize(i.sizeBytes) : "—"}</span> },
               {
                 header: t("libAdmin.colClasses"),
                 cell: (i) =>
                   i.classes.length ? (
-                    <span className="row wrap-r gap-xs">
+                    <span className="flex items-center flex-wrap gap-1">
                       {i.classes.map((c) => (
                         <Pill key={c.classId} tone="navy">
                           {c.title}
@@ -172,7 +172,7 @@ export default function LibraryAdminPage() {
                 header: "",
                 end: true,
                 cell: (i) => (
-                  <span className="row gap-xs" style={{ justifyContent: "flex-end" }}>
+                  <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                     <button type="button" className="btn ghost xs" onClick={() => setLinking({ item: i, classId: "" })}>
                       <Icon name="link" size="s" />
                       {t("libAdmin.link")}
@@ -210,7 +210,7 @@ export default function LibraryAdminPage() {
         }
       >
         {linking ? (
-          <div className="col gap-m">
+          <div className="flex flex-col gap-4">
             <p className="sm">
               <b className={cx(isLatin(linking.item.title) && "lat")}>{linking.item.title}</b> {t("libAdmin.linkText")}
             </p>
@@ -246,8 +246,8 @@ export default function LibraryAdminPage() {
         }
       >
         {vis ? (
-          <div className="col gap-m">
-            <div className="row between sm m6">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-3 justify-between sm m6">
               <span>{t("libAdmin.showPublic")}</span>
               <Switch on={vis.isPublic} onChange={(v) => setVis({ ...vis, isPublic: v })} label={t("libAdmin.public")} />
             </div>

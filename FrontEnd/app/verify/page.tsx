@@ -20,10 +20,10 @@ export default async function VerifyPage() {
   const { t } = await getI18n();
   return (
     <PublicShell active="verify">
-      <section className="sect">
-        <div className="wrap" style={{ maxWidth: 720 }}>
-          <div className="col gap-l">
-            <div className="col gap-s" style={{ alignItems: "center", textAlign: "center" }}>
+      <section className="py-11 sm:py-15 desktop:py-20">
+        <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10" style={{ maxWidth: 720 }}>
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-2" style={{ alignItems: "center", textAlign: "center" }}>
               <span className="ico l">
                 <Icon name="shield" size="l" />
               </span>

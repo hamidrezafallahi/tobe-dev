@@ -12,7 +12,7 @@ export function Greet({ name, line, actions }: { name?: string | null; line: Rea
   const hello = h < 12 ? t("greet.morning") : h < 17 ? t("greet.day") : t("greet.evening");
   return (
     <div className="phd">
-      <div className="col gap-xs grow" style={{ minWidth: "min(100%,300px)" }}>
+      <div className="flex flex-col gap-1 min-w-0 flex-1" style={{ minWidth: "min(100%,300px)" }}>
         <h1 className="h1">
           {first ? t("greet.withName", { greeting: hello, name: first }) : hello}
         </h1>

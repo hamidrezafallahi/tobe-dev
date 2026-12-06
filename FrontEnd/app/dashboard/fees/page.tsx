@@ -73,12 +73,12 @@ export default function FeesPage() {
           </button>
         }
       />
-      <div className="row wrap-r gap-m">
-        <div className="note navy grow" style={{ minWidth: 260 }}>
+      <div className="flex items-center flex-wrap gap-4">
+        <div className="note navy min-w-0 flex-1" style={{ minWidth: 260 }}>
           <Icon name="info" />
           <span className="sm">{t("fees.note")}</span>
         </div>
-        <div className="card s row gap-m wrap-r">
+        <div className="card s flex items-center gap-4 flex-wrap">
           <span className="sm">{t("fees.activateOnPay")}</span>
           <Pill tone={policy.data?.activateOnPay ? "teal" : "out"}>{t("fees.fromServer", { state: policy.data?.activateOnPay ? t("fees.on") : t("fees.off") })}</Pill>
         </div>
@@ -101,7 +101,7 @@ export default function FeesPage() {
               {
                 header: t("fees.colName"),
                 cell: (p) => (
-                  <span className="col" style={{ gap: 0 }}>
+                  <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                     <b className="sm">{p.classTitle ?? p.courseName ?? "—"}</b>
                     {p.title ? <span className="xs mut">{p.title}</span> : null}
                   </span>
@@ -120,10 +120,10 @@ export default function FeesPage() {
               },
             ]}
           />
-          <section className="card col gap-m" style={{ maxWidth: 620 }}>
+          <section className="card flex flex-col gap-4" style={{ maxWidth: 620 }}>
             <b className="h4">{t("fees.whichPlan")}</b>
             <label className="inpw">
-              <span className="sr">{t("fees.class")}</span>
+              <span className="sr-only">{t("fees.class")}</span>
               <select className="inp" value={resolveId} onChange={(e) => setResolveId(e.target.value)}>
                 <option value="">{t("fees.pickClass")}</option>
                 {(classes.data ?? []).map((c) => (
@@ -136,7 +136,7 @@ export default function FeesPage() {
             </label>
             {resolveId && resolved.data ? (
               resolved.data.exists ? (
-                <div className="row between wrap-r gap-s well">
+                <div className="flex items-center justify-between flex-wrap gap-2 well">
                   <span className="sm">{SOURCE_KEY[String(resolved.data.source)] ? t(SOURCE_KEY[String(resolved.data.source)]) : resolved.data.source}</span>
                   <b>
                     <Money amount={resolved.data.amount} currency={resolved.data.currency} />
@@ -158,13 +158,13 @@ export default function FeesPage() {
         onClose={() => setForm(null)}
         title={t("fees.drawer")}
         footer={
-          <button type="submit" form="fee-form" className="btn pri grow" disabled={busy}>
+          <button type="submit" form="fee-form" className="btn pri min-w-0 flex-1" disabled={busy}>
             {t("common.save")}
           </button>
         }
       >
         {form ? (
-          <form id="fee-form" className="col gap-m" onSubmit={(e) => void save(e)}>
+          <form id="fee-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
             <Seg<Form["scope"]>
               items={[
                 { value: "course", label: t("fees.courseFee") },
@@ -214,7 +214,7 @@ export default function FeesPage() {
               <input className="inp" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={150} />
             </Field>
             <Field label={t("fees.amount")} hint={form.amount ? t("fees.amountHint", { amount: grp(Number(toLatinDigits(form.amount).replace(/[^\d]/g, "")) || 0) }) : undefined}>
-              <input className="inp num ltr" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
+              <input className="inp tabular-nums ltr" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
             </Field>
             <p className="xs mut">{t("fees.replaces")}</p>
           </form>
