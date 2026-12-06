@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
@@ -141,7 +142,7 @@ export default function TeacherHome() {
           ) : (
             <Empty icon="cal" title={t("teacherHome.noneAheadT")} text={t("teacherHome.noneAheadS")} action={<Link className="btn sec" href="/dashboard/calendar">{t("teacherHome.calendar")}</Link>} />
           )}
-          {others.map((s) => {
+          <ResponsiveList>{others.map((s) => {
             const past = isOver(s);
             return (
               <div key={s.occurrenceId} className="flex items-center gap-4 flex-wrap" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
@@ -164,7 +165,7 @@ export default function TeacherHome() {
                 ) : null}
               </div>
             );
-          })}
+          })}</ResponsiveList>
         </section>
 
         <section className="card flex flex-col gap-4">
@@ -198,7 +199,7 @@ export default function TeacherHome() {
         <h2 className="h2">{t("teacherHome.myClasses")}</h2>
         {data.classes.length ? (
           <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
-            {data.classes.map((c) => {
+            <ResponsiveList>{data.classes.map((c) => {
               const fill = Math.round((c.activeCount / Math.max(1, c.capacity)) * 100);
               const att = c.avgAttendancePercent;
               return (
@@ -260,7 +261,7 @@ export default function TeacherHome() {
                   </div>
                 </div>
               );
-            })}
+            })}</ResponsiveList>
           </div>
         ) : (
           <Empty icon="grid" title={t("teacherHome.noClassesT")} text={t("teacherHome.noClassesS")} />

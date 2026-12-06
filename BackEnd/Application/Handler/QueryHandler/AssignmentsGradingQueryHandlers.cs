@@ -32,11 +32,11 @@ public class GetAssignmentSubmissionsQueryHandler(IUnitOfWork db)
             .Include(s => s.Student)
             .Include(s => s.GradedBy)
             .Where(s => s.AssignmentId == request.AssignmentId && s.Status != SubmissionStatus.Draft)
+            .OrderByDescending(s => s.SubmittedAt ?? s.CreatedAt)
+            .ThenByDescending(s => s.Id)
             .ToListAsync(cancellationToken);
 
         var ordered = items
-            .OrderBy(s => s.Status == SubmissionStatus.Submitted ? 0 : 1)
-            .ThenBy(s => s.SubmittedAt)
             .Select(SubmissionMap.ToDto)
             .ToList();
 

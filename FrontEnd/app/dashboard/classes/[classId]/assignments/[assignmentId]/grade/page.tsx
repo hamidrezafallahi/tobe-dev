@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -35,7 +36,7 @@ export default function AssignmentGradePage() {
   const queue = useApi<AssignmentSubmissionItem[]>(assignmentId && canGrade ? `Assignments/${assignmentId}/submissions` : null, { id: `queue-${assignmentId}` });
   const { run, busy } = useAction();
   const assignment = useMemo(() => (list.data ?? []).find((a) => a.id === assignmentId), [list.data, assignmentId]);
-  const rows = useMemo(() => [...(queue.data ?? [])].sort((a, b) => Number(waiting(b)) - Number(waiting(a)) || (a.studentName ?? "").localeCompare(b.studentName ?? "")), [queue.data]);
+  const rows = useMemo(() => queue.data ?? [], [queue.data]);
   const [currentId, setCurrentId] = useState<number | null>(null);
   const current = rows.find((r) => r.id === currentId) ?? rows[0] ?? null;
   const max = assignment?.maxScore ?? 20;
@@ -114,7 +115,7 @@ export default function AssignmentGradePage() {
               <b className="sm" style={{ padding: "4px 6px 8px" }}>
                 {t("grade.handinsList")}
               </b>
-              {rows.map((r) => (
+              <ResponsiveList>{rows.map((r) => (
                 <button key={r.id} type="button" className="flex items-center gap-2" onClick={() => setCurrentId(r.id)} style={{ padding: 8, borderRadius: 10, background: current?.id === r.id ? "var(--teal-1)" : undefined, textAlign: "start" }} aria-current={current?.id === r.id ? "true" : undefined}>
                   <Av name={r.studentName ?? "?"} size="s" />
                   <span className="sm m6 min-w-0 flex-1" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -122,7 +123,7 @@ export default function AssignmentGradePage() {
                   </span>
                   {r.score != null ? <Pill tone="ok">{num(r.score)}</Pill> : r.isLate ? <Pill tone="bad">{t("grade.late")}</Pill> : <Pill tone="warn">{t("grade.waiting")}</Pill>}
                 </button>
-              ))}
+              ))}</ResponsiveList>
               {assignment?.studentCount && assignment.studentCount > rows.length ? (
                 <span className="xs mut" style={{ padding: "8px 6px 0" }}>
                   {t("grade.notSubmitted", { count: assignment.studentCount - rows.length })}

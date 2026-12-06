@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 
 import type { MyClass } from "@components/dash/common";
@@ -27,7 +28,7 @@ export default function LearnIndexPage() {
         <Empty icon="route" title={t("learnIndex.emptyT")} action={<Link className="btn pri" href="/courses">{t("learnIndex.courses")}</Link>} />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
-          {rows.map((c) => {
+          <ResponsiveList>{rows.map((c) => {
             const p = (progress.data ?? []).find((x) => x.classId === c.id);
             return (
               <Link key={c.id} href={`/dashboard/classes/${c.id}/learn`} className="card flex flex-col gap-4">
@@ -59,7 +60,7 @@ export default function LearnIndexPage() {
                 </span>
               </Link>
             );
-          })}
+          })}</ResponsiveList>
         </div>
       )}
     </DashShell>

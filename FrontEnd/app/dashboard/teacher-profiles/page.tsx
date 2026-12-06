@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import DashShell from "@components/shell/DashShell";
 import { MODE_KEY, TeacherCard } from "@components/site/blocks";
 import DataTable from "@components/ui/DataTable";
@@ -270,7 +271,7 @@ export default function TeacherProfilesPage() {
             {t("tprof.noneFilter")}
           </p>
         ) : (
-          list.map((tc) => {
+          <ResponsiveList resetKey={JSON.stringify([filter, q])}>{list.map((tc) => {
             const on = !narrow && tc.userId === activeId;
             return (
               <button
@@ -294,7 +295,7 @@ export default function TeacherProfilesPage() {
                 {narrow ? <Icon name="chevL" size="s" /> : null}
               </button>
             );
-          })
+          })}</ResponsiveList>
         )}
       </div>
     </aside>

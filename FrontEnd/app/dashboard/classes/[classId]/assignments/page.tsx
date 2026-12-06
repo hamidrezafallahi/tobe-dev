@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -160,7 +161,7 @@ export default function ClassAssignmentsPage() {
         />
       ) : (
         <div className="flex flex-col gap-2">
-          {rows.map((a) => {
+          <ResponsiveList>{rows.map((a) => {
             const h = mine.get(a.id);
             const open = new Date(a.dueAtUtc).getTime() > Date.now();
             return (
@@ -194,7 +195,7 @@ export default function ClassAssignmentsPage() {
                 </div>
               </div>
             );
-          })}
+          })}</ResponsiveList>
         </div>
       )}
 

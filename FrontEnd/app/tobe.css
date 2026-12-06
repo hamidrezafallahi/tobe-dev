@@ -857,3 +857,5 @@ html[dir="ltr"] .lbanner{background:radial-gradient(60% 120% at 80% 50%,rgba(255
 }
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 @media print{.ptop{display:none!important}}
+.list-navigation{grid-column:1/-1;width:100%}
+.list-anchor{position:absolute;height:0;scroll-margin-top:100px;list-style:none}

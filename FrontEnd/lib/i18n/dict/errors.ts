@@ -7,6 +7,21 @@ import type { Shape } from "@lib/i18n/shape";
  */
 export const fa = {
   errors: {
+    select_an_excel_workbook_in_xlsx_format: "یک فایل اکسل با پسوند ‎.xlsx‎ انتخاب کنید.",
+    the_excel_workbook_cannot_exceed_n_mb: "حجم فایل اکسل نباید بیشتر از {n} مگابایت باشد.",
+    the_excel_workbook_is_too_complex: "ساختار فایل اکسل بیش از حد پیچیده است.",
+    the_excel_workbook_could_not_be_read: "خواندن فایل اکسل ممکن نبود.",
+    use_the_column_headings_from_the_excel_template: "از سرستون‌های نمونهٔ اکسل استفاده کنید.",
+    import_at_most_n_users_per_excel_workbook: "در هر فایل اکسل حداکثر {n} کاربر وارد کنید.",
+    the_excel_workbook_contains_no_users: "فایل اکسل هیچ سطر کاربری ندارد.",
+    use_plain_values_in_the_excel_template_columns: "در ستون‌های نمونهٔ اکسل فقط مقدار ساده وارد کنید.",
+    id_must_be_a_positive_whole_number: "شناسه باید یک عدد صحیح مثبت باشد.",
+    id_is_repeated_in_the_excel_workbook: "شناسه در فایل اکسل تکرار شده است.",
+    the_name_email_or_phone_is_too_long: "نام، ایمیل یا شماره تلفن بیش از حد طولانی است.",
+    use_a_password_between_n_and_n2_characters: "رمز عبور باید بین {n} و {n2} نویسه باشد.",
+    use_true_or_false_for_isactive: "برای ستون IsActive مقدار TRUE یا FALSE وارد کنید.",
+    new_users_must_be_active: "حساب کاربران جدید باید فعال باشد.",
+    you_cannot_deactivate_your_own_account: "غیرفعال کردن حساب خودتان امکان‌پذیر نیست.",
     the_survey_question_must_be_between_n_and_n2_characters: "متن سؤال باید بین {n} و {n2} نویسه باشد.",
     a_multiple_choice_survey_question_requires_four_distinct_options: "سؤال چندگزینه‌ای باید چهار گزینهٔ متفاوت داشته باشد.",
     survey_questions_cannot_change_after_the_survey_opens: "بعد از باز شدن نظرسنجی، سؤال‌ها قابل تغییر نیستند.",
@@ -789,6 +804,21 @@ export const fa = {
 
 export const en: Shape<typeof fa> = {
   errors: {
+    select_an_excel_workbook_in_xlsx_format: "Select an Excel workbook in XLSX format.",
+    the_excel_workbook_cannot_exceed_n_mb: "The Excel workbook cannot exceed {n} MB.",
+    the_excel_workbook_is_too_complex: "The Excel workbook is too complex.",
+    the_excel_workbook_could_not_be_read: "The Excel workbook could not be read.",
+    use_the_column_headings_from_the_excel_template: "Use the column headings from the Excel template.",
+    import_at_most_n_users_per_excel_workbook: "Import at most {n} users per Excel workbook.",
+    the_excel_workbook_contains_no_users: "The Excel workbook contains no users.",
+    use_plain_values_in_the_excel_template_columns: "Use plain values in the Excel template columns.",
+    id_must_be_a_positive_whole_number: "ID must be a positive whole number.",
+    id_is_repeated_in_the_excel_workbook: "ID is repeated in the Excel workbook.",
+    the_name_email_or_phone_is_too_long: "The name, email or phone is too long.",
+    use_a_password_between_n_and_n2_characters: "Use a password between {n} and {n2} characters.",
+    use_true_or_false_for_isactive: "Use TRUE or FALSE for IsActive.",
+    new_users_must_be_active: "New users must be active.",
+    you_cannot_deactivate_your_own_account: "You cannot deactivate your own account.",
     the_survey_question_must_be_between_n_and_n2_characters: "The question must be between {n} and {n2} characters.",
     a_multiple_choice_survey_question_requires_four_distinct_options: "A multiple-choice question requires four distinct options.",
     survey_questions_cannot_change_after_the_survey_opens: "Questions are fixed once the survey opens.",

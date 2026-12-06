@@ -29,7 +29,7 @@ public class GetCertificatesQueryHandler(IUnitOfWork db)
             query = query.Where(c => c.Enrollment.ClassId == request.ClassId.Value);
 
         var rows = await query
-            .OrderByDescending(c => c.IssuedAt)
+            .OrderByDescending(c => c.IssuedAt).ThenByDescending(c => c.Id)
             .Take(200)
             .ToListAsync(cancellationToken);
 

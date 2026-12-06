@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ListNavigation, useListIsMobile } from "@components/ui/ResponsiveList";
 import { Chips, Empty, Lvl, SearchBox } from "@components/ui/kit";
 import { useDebouncedValue } from "@hooks/useDebouncedValue";
 import { apiGet } from "@lib/fetchJson";
 import { useI18n } from "@lib/i18n/useI18n";
-import { vocabularyQuery } from "@lib/vocabulary";
+import { VOCABULARY_PAGE_SIZE, vocabularyQuery } from "@lib/vocabulary";
 import type { VocabularyList, VocabularyWord } from "@models/redesign";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
@@ -21,30 +22,33 @@ export default function VocabularyClient({
   initialLevel: string;
 }) {
   const { t } = useI18n();
+  const mobile = useListIsMobile();
   const [q, setQ] = useState(initialQ);
   const [level, setLevel] = useState(initialLevel);
   const [words, setWords] = useState<VocabularyWord[]>(initial?.records ?? []);
   const [meta, setMeta] = useState({ total: initial?.totalCount ?? 0, page: 1, counts: initial?.levelCounts ?? [] });
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(!initial);
+  const [retryPage, setRetryPage] = useState(1);
   const term = useDebouncedValue(q.trim(), 350);
   const request = useRef(0);
-  const shown = useRef(`${initialQ}|${initialLevel}`);
+  const shown = useRef(JSON.stringify([initialQ, initialLevel, false]));
 
-  async function load(page: number) {
+  async function load(page: number, append = false) {
     const id = ++request.current;
     setLoading(true);
+    setRetryPage(page);
     const res = await apiGet<VocabularyList>(`Vocabulary?${vocabularyQuery(term, level, page)}`);
     if (id !== request.current) return; // a newer search started while this one was in flight
     setLoading(false);
     setFailed(!res);
     if (!res) return;
-    setWords((prev) => (page === 1 ? res.records : [...prev, ...res.records]));
-    setMeta({ total: res.totalCount, page, counts: res.levelCounts });
+    setWords((prev) => append ? [...new Map([...prev, ...res.records].map(word => [word.id, word])).values()] : res.records);
+    setMeta({ total: res.totalCount, page: res.pageNumber, counts: res.levelCounts });
   }
 
   useEffect(() => {
-    const key = `${term}|${level}`;
+    const key = JSON.stringify([term, level, mobile]);
     if (key === shown.current) return;
     shown.current = key;
     const params = new URLSearchParams();
@@ -55,7 +59,7 @@ export default function VocabularyClient({
     void load(1);
     // load reads term/level from this render; re-running on its identity would refetch on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [term, level]);
+  }, [term, level, mobile]);
 
   const chips = useMemo(() => {
     const byLevel = new Map(meta.counts.map((c) => [c.level ?? "", c.count]));
@@ -103,13 +107,11 @@ export default function VocabularyClient({
             ))}
           </ul>
         )}
-        {!failed && words.length < meta.total ? (
-          <div className="flex items-center gap-3" style={{ justifyContent: "center" }}>
-            <button type="button" className="btn sec" disabled={pending} onClick={() => void load(meta.page + 1)}>
-              {t("vocabPage.more")}
-            </button>
-          </div>
-        ) : null}
+        {failed ? (
+          <button type="button" className="btn sec self-center" onClick={() => void load(retryPage, mobile && retryPage > 1)}>{t("common.retry")}</button>
+        ) : (
+          <ListNavigation page={meta.page} pages={Math.ceil(meta.total / VOCABULARY_PAGE_SIZE)} busy={pending} onPage={page => void load(page, mobile)} />
+        )}
       </div>
     </section>
   );

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import DashShell from "@components/shell/DashShell";
+import ResponsiveList from "@components/ui/ResponsiveList";
 import DataTable from "@components/ui/DataTable";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, Pill, Switch } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
@@ -103,8 +104,8 @@ export default function ProgramsPage() {
       ) : list.length === 0 ? (
         <Empty icon="layers" title={t("programs.emptyT")} text={t("programs.emptyS")} />
       ) : (
-        list.map((p) => {
-          const rows = (courses.data ?? []).filter((c) => c.programId === p.id).sort((a, b) => a.levelCode.localeCompare(b.levelCode));
+        <ResponsiveList>{list.map((p) => {
+          const rows = (courses.data ?? []).filter((c) => c.programId === p.id);
           return (
             <section key={p.id} className="flex flex-col gap-2">
               <div className="flex items-center gap-2 flex-wrap">
@@ -167,7 +168,7 @@ export default function ProgramsPage() {
               />
             </section>
           );
-        })
+        })}</ResponsiveList>
       )}
 
       <Drawer

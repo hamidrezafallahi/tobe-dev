@@ -9,7 +9,7 @@ namespace Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer}")]
-public class UsersController(IMediator mediator) : ControllerBase
+public class UsersController(IMediator mediator, IServiceScopeFactory scopeFactory) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] string? role, CancellationToken ct)
@@ -34,7 +34,18 @@ public class UsersController(IMediator mediator) : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
         => (await mediator.Send(new DeleteUserCommand(id, User.GetUserId()), ct)).ToActionResult();
+
+    [HttpPost("import")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(UsersWorkbookImport.MaxFileBytes + 65536)]
+    [ProducesResponseType(typeof(Common.ServiceResult<UsersImportResult>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Common.ServiceResponse), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Import([FromForm] ImportUsersRequest request, CancellationToken ct)
+        => (await UsersWorkbookImport.RunAsync(request.File, User.GetUserId(), scopeFactory, ct)).ToActionResult();
 }
+
+/// <summary>Excel workbook containing the users to create or update.</summary>
+public sealed record ImportUsersRequest(IFormFile File);
 
 public record CreateUserRequest(string Email, string Password, string FullName, string Role, string? Phone);
 public record UpdateUserRequest(string FullName, string? Phone, string? Role, bool IsActive, string? NewPassword);

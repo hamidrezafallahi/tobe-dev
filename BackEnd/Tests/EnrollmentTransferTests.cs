@@ -56,8 +56,8 @@ public class EnrollmentTransferTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(studentId, data.GetProperty("toEnrollment").GetProperty("studentUserId").GetInt32());
 
         var sourceAudit = await GetJsonAsync(director, $"/api/Classes/enrollments/{enrollmentId}/audit");
-        var lastSource = sourceAudit.GetProperty("data").EnumerateArray().Last();
-        Assert.Equal("TransferredOut", lastSource.GetProperty("toStatus").GetString());
+        var latestSource = sourceAudit.GetProperty("data")[0];
+        Assert.Equal("TransferredOut", latestSource.GetProperty("toStatus").GetString());
 
         var targetEnrollmentId = data.GetProperty("toEnrollment").GetProperty("id").GetInt32();
         var targetAudit = await GetJsonAsync(director, $"/api/Classes/enrollments/{targetEnrollmentId}/audit");

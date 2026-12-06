@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -105,7 +106,7 @@ export default function ClassLearnPage() {
                   </div>
                   {m.items.length ? (
                     <ul className="list">
-                      {m.items.map((it) => {
+                      <ResponsiveList inList>{m.items.map((it) => {
                         const href = itemHref(it);
                         const [icon, label] = itemMeta(it);
                         const external = !isModuleGrammar(it.contentType);
@@ -132,7 +133,7 @@ export default function ClassLearnPage() {
                             )}
                           </li>
                         );
-                      })}
+                      })}</ResponsiveList>
                     </ul>
                   ) : (
                     <p className="sm mut">{t("classLearn.noItems")}</p>

@@ -40,7 +40,7 @@ public class GetMyNotificationsQueryHandler(
 
         var items = await db.InAppNotifications
             .Where(n => n.UserId == request.UserId)
-            .OrderByDescending(n => n.SentAt)
+            .OrderByDescending(n => n.SentAt).ThenByDescending(n => n.Id)
             .Take(50)
             .Select(n => new InAppNotificationDto(
                 n.Id,

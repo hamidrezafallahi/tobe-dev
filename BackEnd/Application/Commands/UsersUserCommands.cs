@@ -18,12 +18,13 @@ public record CreateUserCommand(
 
 public record UpdateUserCommand(
     int Id,
-    string FullName,
+    string? FullName,
     string? Phone,
     string? Role,
-    bool IsActive,
+    bool? IsActive,
     string? NewPassword,
-    int? CurrentUserId) : IRequest<ServiceResult<UserDto>>;
+    int? CurrentUserId,
+    bool KeepEmptyProfileFields = false) : IRequest<ServiceResult<UserDto>>;
 
 public record DeleteUserCommand(int Id, int? CurrentUserId) : IRequest<ServiceResult<object>>;
 

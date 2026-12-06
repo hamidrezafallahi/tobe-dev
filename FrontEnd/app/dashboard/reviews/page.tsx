@@ -1,13 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { ListNavigation } from "@components/ui/ResponsiveList";
+import { useState } from "react";
 import Link from "next/link";
 
+import { useDebouncedValue } from "@hooks/useDebouncedValue";
 import DashShell from "@components/shell/DashShell";
 import { Av, Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Stars, StatusPill, Tabs, type Tone } from "@components/ui/kit";
 import { toLatinDigits } from "@lib/fa";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
+import { usePagedApi } from "@lib/usePagedApi";
+import type { PagedList } from "@models/siteContent";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import type { ReviewAdmin, ReviewStatus } from "@models/index";
@@ -17,15 +21,15 @@ type TabKey = ReviewStatus | "all";
 type Target = "all" | "Teacher" | "Institute";
 type Act = "approve" | "reject";
 
-/** Backend clamps `take` to 500; each status list is fetched separately so the tabs can show counts. */
-const TAKE = 500;
-const STATUSES: ReviewStatus[] = ["Pending", "Approved", "Rejected"];
+type ReviewPage = PagedList<ReviewAdmin> & {
+  statusCounts: Partial<Record<ReviewStatus, number>>;
+  targetCounts: Partial<Record<Exclude<Target, "all">, number>>;
+};
 const STATUS_TONE: Record<string, [MessageKey, Tone]> = {
   Pending: ["reviewsAdmin.status.Pending", "warn"],
   Approved: ["reviewsAdmin.status.Approved", "ok"],
   Rejected: ["reviewsAdmin.status.Rejected", "bad"],
 };
-const ORDER: Record<ReviewStatus, number> = { Pending: 0, Approved: 1, Rejected: 2 };
 
 /** Search key: Latin digits, Persian ی/ک, ZWNJ as space, lower case. */
 const norm = (s: string | null | undefined) =>
@@ -40,9 +44,6 @@ export default function ReviewsPage() {
   const { t } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
-  const pending = useApi<ReviewAdmin[]>(staff ? `Reviews/admin?status=Pending&take=${TAKE}` : null, { id: "reviews-admin-Pending" });
-  const approved = useApi<ReviewAdmin[]>(staff ? `Reviews/admin?status=Approved&take=${TAKE}` : null, { id: "reviews-admin-Approved" });
-  const rejected = useApi<ReviewAdmin[]>(staff ? `Reviews/admin?status=Rejected&take=${TAKE}` : null, { id: "reviews-admin-Rejected" });
   // Same query (url + id) as the sidebar badge in DashShell, so refetching it keeps the badge in sync.
   const badge = useApi<ReviewAdmin[]>(staff ? "Reviews/admin?status=Pending&take=50" : null, { id: "shell-reviews" });
   const { run } = useAction();
@@ -51,39 +52,21 @@ export default function ReviewsPage() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<{ id: number; act: Act } | null>(null);
 
-  const lists = useMemo<Record<ReviewStatus, ReviewAdmin[]>>(
-    () => ({ Pending: pending.data ?? [], Approved: approved.data ?? [], Rejected: rejected.data ?? [] }),
-    [pending.data, approved.data, rejected.data]
-  );
-  const sources = tab === "all" ? [pending, approved, rejected] : [{ Pending: pending, Approved: approved, Rejected: rejected }[tab]];
-  const isLoading = sources.some((s) => s.isLoading);
-  const error = sources.find((s) => s.error)?.error ?? null;
-  const fetching = pending.isFetching || approved.isFetching || rejected.isFetching;
+  const term = useDebouncedValue(norm(q.trim()), 300);
+  const params = new URLSearchParams();
+  if (tab !== "all") params.set("status", tab);
+  if (target !== "all") params.set("target", target);
+  if (term) params.set("q", term);
+  const url = "Reviews/admin/page" + (params.size ? "?" + params.toString() : "");
+  const list = usePagedApi<ReviewAdmin, ReviewPage>(staff ? url : null, { id: "reviews-admin", keyOf: row => row.id });
+  const { rows, pending: isLoading, error, isFetching: fetching } = list;
+  const meta = list.data ?? list.lastData;
+  const byStatus = meta?.statusCounts;
+  const byTarget = meta?.targetCounts;
+  const activeCount = (byTarget?.Teacher ?? 0) + (byTarget?.Institute ?? 0);
 
-  const inTab = useMemo(
-    () =>
-      tab === "all"
-        ? [...lists.Pending, ...lists.Approved, ...lists.Rejected].sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.createdAt.localeCompare(a.createdAt))
-        : lists[tab],
-    [lists, tab]
-  );
-  const term = norm(q.trim());
-  const rows = inTab
-    .filter((r) => target === "all" || r.targetType === target)
-    .filter(
-      (r) =>
-        !term ||
-        norm(r.authorFullName).includes(term) ||
-        norm(r.authorDisplayName).includes(term) ||
-        norm(r.teacherName).includes(term) ||
-        norm(r.comment).includes(term)
-    );
-  const capped = STATUSES.some((s) => (tab === "all" || tab === s) && lists[s].length >= TAKE);
-  // Counts stay hidden until each list has loaded, so a tab never shows a misleading ۰.
-  const allLoaded = pending.data !== undefined && approved.data !== undefined && rejected.data !== undefined;
-
-  function refreshAll() {
-    return Promise.allSettled([pending.refetch(), approved.refetch(), rejected.refetch(), badge.refetch()]);
+  async function refreshAll() {
+    await Promise.allSettled([list.refresh(), badge.refetch()]);
   }
 
   async function moderate(r: ReviewAdmin, act: Act, note: string) {
@@ -123,10 +106,10 @@ export default function ReviewsPage() {
         <>
           <Tabs<TabKey>
             items={[
-              { value: "Pending", label: t("reviewsAdmin.status.Pending"), count: pending.data?.length },
-              { value: "Approved", label: t("reviewsAdmin.status.Approved"), count: approved.data?.length },
-              { value: "Rejected", label: t("reviewsAdmin.status.Rejected"), count: rejected.data?.length },
-              { value: "all", label: t("reviewsAdmin.all"), count: allLoaded ? lists.Pending.length + lists.Approved.length + lists.Rejected.length : undefined },
+              { value: "Pending", label: t("reviewsAdmin.status.Pending"), count: byStatus ? byStatus.Pending ?? 0 : undefined },
+              { value: "Approved", label: t("reviewsAdmin.status.Approved"), count: byStatus ? byStatus.Approved ?? 0 : undefined },
+              { value: "Rejected", label: t("reviewsAdmin.status.Rejected"), count: byStatus ? byStatus.Rejected ?? 0 : undefined },
+              { value: "all", label: t("reviewsAdmin.all"), count: byStatus ? Object.values(byStatus).reduce((sum, count) => sum + count, 0) : undefined },
             ]}
             value={tab}
             onChange={setTab}
@@ -136,9 +119,9 @@ export default function ReviewsPage() {
             <SearchBox value={q} onChange={setQ} placeholder={t("reviewsAdmin.search")} className="search" />
             <Chips<Target>
               items={[
-                { value: "all", label: t("reviewsAdmin.all"), count: inTab.length },
-                { value: "Teacher", label: t("reviewsAdmin.aboutTeacher"), count: inTab.filter((r) => r.targetType === "Teacher").length },
-                { value: "Institute", label: t("reviewsAdmin.aboutInstitute"), count: inTab.filter((r) => r.targetType === "Institute").length },
+                { value: "all", label: t("reviewsAdmin.all"), count: activeCount },
+                { value: "Teacher", label: t("reviewsAdmin.aboutTeacher"), count: byTarget?.Teacher ?? 0 },
+                { value: "Institute", label: t("reviewsAdmin.aboutInstitute"), count: byTarget?.Institute ?? 0 },
               ]}
               value={target}
               onChange={setTarget}
@@ -149,12 +132,12 @@ export default function ReviewsPage() {
           {isLoading ? (
             <LoadingCards n={3} h={150} />
           ) : error ? (
-            <ErrorNote text={error} onRetry={() => void refreshAll()} />
+            <ErrorNote text={error} onRetry={() => void list.refetch()} />
           ) : rows.length === 0 ? (
-            inTab.length === 0 && tab === "Pending" ? (
+            activeCount === 0 && tab === "Pending" ? (
               <Empty icon="checkC" title={t("reviewsAdmin.queueEmptyT")} text={t("reviewsAdmin.queueEmptyS")} />
             ) : (
-              <Empty icon="chat" title={inTab.length ? t("reviewsAdmin.noneFilter") : t("reviewsAdmin.noneStatus")} />
+              <Empty icon="chat" title={activeCount ? t("reviewsAdmin.noneFilter") : t("reviewsAdmin.noneStatus")} />
             )
           ) : (
             <div className="flex flex-col gap-4">
@@ -168,7 +151,7 @@ export default function ReviewsPage() {
                   onModerate={moderate}
                 />
               ))}
-              {capped ? <p className="xs faint">{t("reviewsAdmin.capped", { count: TAKE })}</p> : null}
+              <ListNavigation page={list.page} pages={list.pages} onPage={list.goTo} busy={fetching} />
             </div>
           )}
         </>

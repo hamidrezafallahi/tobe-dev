@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
@@ -159,7 +160,7 @@ export default function GrammarAdminPage() {
   const listPanel = (
     <aside className={cx("card s flex flex-col gap-1", form && "dt-only")} style={{ maxHeight: "calc(100dvh - 180px)", overflow: "auto" }}>
       <SearchBox value={q} onChange={setQ} placeholder={t("gadmin.search")} />
-      {shown.map((l) => (
+      <ResponsiveList resetKey={JSON.stringify([q])}>{shown.map((l) => (
         <button key={l.id} type="button" className="flex items-center gap-2" onClick={() => setSelectedId(l.id)} style={{ padding: 10, borderRadius: 10, textAlign: "start", background: selectedId === l.id ? "var(--teal-1)" : undefined }} aria-current={selectedId === l.id ? "true" : undefined}>
           <Lvl level={l.level} />
           <span className={cx("sm m6 min-w-0 flex-1", isLatin(l.title) && "lat ltr")} style={{ textAlign: "start", minWidth: 0 }}>
@@ -167,7 +168,7 @@ export default function GrammarAdminPage() {
           </span>
           {l.isPublished ? null : <Pill>{t("gadmin.draft")}</Pill>}
         </button>
-      ))}
+      ))}</ResponsiveList>
       {shown.length === 0 ? <p className="sm mut" style={{ padding: 8 }}>{t("gadmin.notFound")}</p> : null}
     </aside>
   );

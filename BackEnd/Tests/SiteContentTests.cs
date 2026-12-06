@@ -36,6 +36,9 @@ public class SiteContentTests : IClassFixture<InstituteApiFactory>
 
         var forStaff = await ListFaqIdsAsync(staff, "/api/Faqs?pageSize=200");
         Assert.Contains(draft, forStaff);
+        var page = await GetOkAsync(staff, "/api/Faqs?newest=true&published=false&page=1&pageSize=1");
+        Assert.Equal(draft, page.GetProperty("records")[0].GetProperty("id").GetInt32());
+        Assert.Contains(published, page.GetProperty("displayOrderIds").EnumerateArray().Select(value => value.GetInt32()));
 
         await SendOkAsync(staff, HttpMethod.Put, "/api/Faqs/active", new { id = draft, isActive = true });
         Assert.Contains(draft, await ListFaqIdsAsync(null, "/api/Faqs?pageSize=200"));

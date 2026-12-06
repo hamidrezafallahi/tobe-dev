@@ -45,7 +45,7 @@ public class GetMyAnnouncementsQueryHandler(IUnitOfWork db)
         }
 
         var items = await query
-            .OrderByDescending(a => a.PublishedAt)
+            .OrderByDescending(a => a.PublishedAt).ThenByDescending(a => a.Id)
             .Take(50)
             .Select(a => new ClassAnnouncementDto(
                 a.Id,
@@ -68,7 +68,7 @@ public class GetMyAnnouncementsQueryHandler(IUnitOfWork db)
         {
             var broadcasts = await db.NotificationBroadcasts
                 .Where(b => broadcastIds.Contains(b.Id))
-                .OrderByDescending(b => b.PublishedAt)
+                .OrderByDescending(b => b.PublishedAt).ThenByDescending(b => b.Id)
                 .Take(50)
                 .Select(b => new ClassAnnouncementDto(
                     b.Id,
@@ -81,7 +81,7 @@ public class GetMyAnnouncementsQueryHandler(IUnitOfWork db)
                     b.PublishedAt))
                 .ToListAsync(cancellationToken);
             items = items.Concat(broadcasts)
-                .OrderByDescending(a => a.PublishedAt)
+                .OrderByDescending(a => a.PublishedAt).ThenByDescending(a => a.Id)
                 .Take(50)
                 .ToList();
         }

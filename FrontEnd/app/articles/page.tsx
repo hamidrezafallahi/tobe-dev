@@ -1,3 +1,4 @@
+import ResponsiveList from "@components/ui/ResponsiveList";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -73,7 +74,7 @@ export default async function ArticlesPage() {
             />
           ) : (
             <ul className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-              {articles.map((a) => (
+              <ResponsiveList inList>{articles.map((a) => (
                 <li key={a.id}>
                   <Link className="card hov flex flex-col gap-2" style={{ height: "100%" }} href={articleHref(a.slug)}>
                     {a.thumbnailFile ? (
@@ -92,7 +93,7 @@ export default async function ArticlesPage() {
                     </span>
                   </Link>
                 </li>
-              ))}
+              ))}</ResponsiveList>
             </ul>
           )}
         </div>

@@ -19,7 +19,11 @@ public class GetUsersQueryHandler(IUnitOfWork db) : IRequestHandler<GetUsersQuer
             // One account per public-link visitor; they would crowd out the institute's real users.
             query = query.Where(u => u.Role.Name != RoleNames.Guest);
 
-        var users = await query.OrderBy(u => u.FullName)
+        // Role-specific lookups populate teacher/student selectors; the main directory is newest first.
+        var ordered = string.IsNullOrWhiteSpace(request.Role)
+            ? query.OrderByDescending(u => u.CreatedAt).ThenByDescending(u => u.Id)
+            : query.OrderBy(u => u.FullName).ThenBy(u => u.Id);
+        var users = await ordered
             .Select(u => new UserDto(u.Id, u.Email, u.FullName, u.Phone, u.Role.Name, u.IsActive, u.MustChangePassword))
             .ToListAsync(cancellationToken);
 

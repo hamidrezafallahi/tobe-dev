@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
 using Xunit;
 
 namespace LanguageInstitute.Tests;
@@ -99,6 +101,101 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
             newPassword = "Student#54321"
         });
         (await _client.SendAsync(req)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task Staff_import_creates_and_updates_valid_rows_and_reports_failed_rows()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var staff = await LoginAsync("staff@institute.local", "ChangeMe!123");
+        var studentId = await CreateUserAsync(director, "Student");
+        var directorId = await CreateUserAsync(director, "Director");
+        var email = $"import-{Guid.NewGuid():N}@institute.local";
+        var bytes = Workbook(
+            ["ID", "FullName", "Email", "Phone", "Role", "Password", "IsActive"],
+            [null, "Imported Student", email, "۰۹۱۲۳۴۵۶۷۸۹", "Student", "Account#12345"],
+            [$"{studentId}", "Renamed Student", "ignored@institute.local", null, null, null, "FALSE"],
+            [$"{directorId}", "Unauthorized name"],
+            ["2147483647", "Unknown target"],
+            ["invalid", "Invalid target"],
+            [null, "Duplicate email", email, null, "Student", "Account#12345"]);
+
+        using var request = ImportRequest(staff, bytes);
+        using var response = await _client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var result = body.RootElement.GetProperty("data");
+        Assert.Equal(1, result.GetProperty("created").GetInt32());
+        Assert.Equal(1, result.GetProperty("updated").GetInt32());
+        Assert.Equal(new uint[] { 4, 5, 6, 7 }, result.GetProperty("errors").EnumerateArray()
+            .Select(error => error.GetProperty("row").GetUInt32()));
+        Assert.Equal("you_cannot_change_an_account_with_this_role",
+            result.GetProperty("errors")[0].GetProperty("code").GetString());
+
+        var student = (await GetJsonAsync(staff, $"/api/Users/{studentId}")).GetProperty("data");
+        Assert.Equal("Renamed Student", student.GetProperty("fullName").GetString());
+        Assert.NotEqual("ignored@institute.local", student.GetProperty("email").GetString());
+        Assert.Equal("Student", student.GetProperty("role").GetString());
+        Assert.False(student.GetProperty("isActive").GetBoolean());
+        var users = (await GetJsonAsync(staff, "/api/Users?role=Student")).GetProperty("data");
+        var imported = Assert.Single(users.EnumerateArray(), user => user.GetProperty("email").GetString() == email);
+        Assert.Equal("09123456789", imported.GetProperty("phone").GetString());
+    }
+
+    [Fact]
+    public async Task Excel_import_requires_staff_access_and_rejects_bad_headers()
+    {
+        var student = await LoginAsync("student@institute.local", "ChangeMe!123");
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var bytes = Workbook(["Wrong", "FullName"], [null, "No user"]);
+        using var forbidden = ImportRequest(student, bytes);
+        using var invalid = ImportRequest(director, bytes);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(forbidden)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(invalid)).StatusCode);
+    }
+
+    private static HttpRequestMessage ImportRequest(string token, byte[] bytes)
+    {
+        var content = new MultipartFormDataContent();
+        content.Add(new ByteArrayContent(bytes), "file", "users.xlsx");
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/Users/import") { Content = content };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return request;
+    }
+
+    private static byte[] Workbook(params string?[][] values)
+    {
+        using var stream = new MemoryStream();
+        using (var document = SpreadsheetDocument.Create(stream, DocumentFormat.OpenXml.SpreadsheetDocumentType.Workbook))
+        {
+            var book = document.AddWorkbookPart();
+            book.Workbook = new Workbook();
+            var sheet = book.AddNewPart<WorksheetPart>();
+            var rows = new SheetData();
+            sheet.Worksheet = new Worksheet(rows);
+            book.Workbook.AppendChild(new Sheets()).Append(new Sheet
+            {
+                Id = book.GetIdOfPart(sheet),
+                SheetId = 1,
+                Name = "Users"
+            });
+            for (var index = 0; index < values.Length; index++)
+            {
+                var row = rows.AppendChild(new Row { RowIndex = (uint)(index + 1) });
+                for (var column = 0; column < values[index].Length; column++)
+                {
+                    if (values[index][column] is not { } value)
+                        continue;
+                    row.Append(new Cell
+                    {
+                        CellReference = $"{(char)('A' + column)}{index + 1}",
+                        DataType = CellValues.InlineString,
+                        InlineString = new InlineString(new Text(value))
+                    });
+                }
+            }
+        }
+        return stream.ToArray();
     }
 
     private async Task<int> CreateUserAsync(string token, string role)

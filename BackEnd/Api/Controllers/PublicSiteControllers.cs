@@ -131,6 +131,17 @@ public class ReviewsController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> Admin([FromQuery] string? status, [FromQuery] int take = 100, CancellationToken ct = default)
         => (await mediator.Send(new GetReviewsAdminQuery(status, take), ct)).ToActionResult();
 
+    [HttpGet("admin/page")]
+    [Authorize(Roles = PublicSiteRoles.Staff)]
+    public async Task<IActionResult> AdminPage(
+        [FromQuery] string? status,
+        [FromQuery] string? target,
+        [FromQuery] string? q,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
+        => (await mediator.Send(new GetReviewsAdminPageQuery(status, target, q, page, pageSize), ct)).ToActionResult();
+
     [HttpPost("{id:int}/approve")]
     [Authorize(Roles = PublicSiteRoles.Staff)]
     public Task<IActionResult> Approve(int id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ModerateReviewRequest? request, CancellationToken ct)
@@ -177,8 +188,10 @@ public class PlacementRequestsController(IMediator mediator) : ControllerBase
         [FromQuery] string? status,
         [FromQuery] string? search,
         [FromQuery] int take = 50,
-        CancellationToken ct = default)
-        => (await mediator.Send(new GetPlacementRequestsQuery(status, search, take), ct)).ToActionResult();
+        CancellationToken ct = default,
+        [FromQuery] int? page = null,
+        [FromQuery] int? id = null)
+        => (await mediator.Send(new GetPlacementRequestsQuery(status, search, take, page, id), ct)).ToActionResult();
 
     [HttpPut("{id:int}/status")]
     [Authorize(Roles = PublicSiteRoles.Staff)]

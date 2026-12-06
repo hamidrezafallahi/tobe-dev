@@ -19,6 +19,13 @@ public record SiteFeedbackDto(int Id, string Message, DateOnly SubmittedOn);
 
 // ---------- announcement bar ----------
 
+public record AnnouncementBarListDto(
+    IReadOnlyList<AnnouncementBarDto> Records,
+    int TotalCount,
+    int PageNumber,
+    int PageSize,
+    int NextDisplayOrder) : PagedListDto<AnnouncementBarDto>(Records, TotalCount, PageNumber, PageSize);
+
 public record AnnouncementBarDto(
     int Id,
     bool IsActive,
@@ -78,6 +85,14 @@ public record CustomFontDto(
     DateTime? UpdatedAt);
 
 // ---------- FAQ ----------
+
+public record FaqPageDto(
+    IReadOnlyList<FaqDto> Records,
+    int TotalCount,
+    int PageNumber,
+    int PageSize,
+    IReadOnlyList<int>? DisplayOrderIds = null,
+    int? PublishedCount = null) : PagedListDto<FaqDto>(Records, TotalCount, PageNumber, PageSize);
 
 public record FaqDto(
     int Id,

@@ -1,3 +1,4 @@
+import ResponsiveList from "@components/ui/ResponsiveList";
 import { Icon } from "@components/ui/kit";
 import type { Faq } from "@models/siteContent";
 
@@ -16,12 +17,12 @@ export function faqPageLd(items: FaqItem[]) {
   };
 }
 
-/** FAQ accordion on native <details>, so it works without JavaScript and every answer is in the server HTML. */
+/** FAQ accordion uses native <details> for keyboard and screen-reader access. */
 export default function FaqList({ items, openFirst = true }: { items: FaqItem[]; openFirst?: boolean }) {
   if (!items.length) return null;
   return (
     <div className="faq">
-      {items.map((f, i) => (
+      <ResponsiveList>{items.map((f, i) => (
         <details key={f.id} open={openFirst && i === 0}>
           <summary>
             {f.question}
@@ -31,7 +32,7 @@ export default function FaqList({ items, openFirst = true }: { items: FaqItem[];
           </summary>
           <p className="ans">{f.answer}</p>
         </details>
-      ))}
+      ))}</ResponsiveList>
     </div>
   );
 }

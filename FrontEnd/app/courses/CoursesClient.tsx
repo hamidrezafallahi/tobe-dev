@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -10,7 +11,7 @@ import { useI18n } from "@lib/i18n/useI18n";
 import type { PublicCourseCard } from "@models/index";
 
 type Band = "all" | "Pre" | "A" | "B" | "C";
-type Sort = "suggested" | "fee" | "level" | "open";
+type Sort = "newest" | "suggested" | "fee" | "level" | "open";
 
 function bandOf(level: string): Band {
   if (/^Pre/i.test(level)) return "Pre";
@@ -28,14 +29,14 @@ export default function CoursesClient({
   initialLevel: string | null;
   initialLanguage: string | null;
 }) {
-  const { t, num } = useI18n();
+  const { t } = useI18n();
   const languages = useMemo(() => [...new Set(courses.map((c) => c.language).filter(Boolean))], [courses]);
   const [lang, setLang] = useState<string>(initialLanguage && languages.includes(initialLanguage) ? initialLanguage : "all");
   const [band, setBand] = useState<Band>(initialLevel ? bandOf(initialLevel) : "all");
   const [mode, setMode] = useState<string>("all");
   const [openOnly, setOpenOnly] = useState(false);
   const [q, setQ] = useState("");
-  const [sort, setSort] = useState<Sort>("suggested");
+  const [sort, setSort] = useState<Sort>("newest");
   const [sheet, setSheet] = useState(false);
 
   const modes = useMemo(() => [...new Set(courses.flatMap((c) => c.teachingModes))], [courses]);
@@ -51,6 +52,7 @@ export default function CoursesClient({
         (!term || `${c.name} ${c.programName} ${c.levelCode} ${c.shortDescription ?? ""}`.toLowerCase().includes(term))
     );
     const sorted = [...filtered];
+    if (sort === "suggested") sorted.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || LEVEL_ORDER.indexOf(a.levelCode) - LEVEL_ORDER.indexOf(b.levelCode) || a.name.localeCompare(b.name));
     if (sort === "fee") sorted.sort((a, b) => (a.feeAmount ?? Infinity) - (b.feeAmount ?? Infinity));
     if (sort === "level") sorted.sort((a, b) => LEVEL_ORDER.indexOf(a.levelCode) - LEVEL_ORDER.indexOf(b.levelCode));
     if (sort === "open") sorted.sort((a, b) => b.openClassCount - a.openClassCount);
@@ -150,6 +152,7 @@ export default function CoursesClient({
               <label className="inpw">
                 <span className="sr-only">{t("coursesPage.sort")}</span>
                 <select className="inp" style={{ height: 36, fontSize: 13.5, width: "auto" }} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+                  <option value="newest">{t("coursesPage.sortNewest")}</option>
                   <option value="suggested">{t("coursesPage.sortSuggested")}</option>
                   <option value="open">{t("coursesPage.sortOpen")}</option>
                   <option value="fee">{t("coursesPage.sortFee")}</option>
@@ -162,7 +165,7 @@ export default function CoursesClient({
             <Empty icon="book" title={t("coursesPage.emptyT")} text={t("coursesPage.emptyS")} />
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
-              {cards}
+              <ResponsiveList resetKey={JSON.stringify([q, lang, band, mode, openOnly, sort])}>{cards}</ResponsiveList>
             </div>
           )}
         </div>

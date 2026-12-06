@@ -1,7 +1,8 @@
 "use client";
 
+import { ListNavigation } from "@components/ui/ResponsiveList";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import DashShell from "@components/shell/DashShell";
 import ColorField from "@components/settings/ColorField";
@@ -15,6 +16,7 @@ import { refreshSite } from "@lib/refreshSite";
 import { SITE_TAGS } from "@lib/siteTags";
 import { contrastRatio, HEX } from "@lib/theme";
 import { useNow } from "@lib/useNow";
+import { usePagedApi } from "@lib/usePagedApi";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import type { AnnouncementBar, PagedList } from "@models/siteContent";
@@ -120,7 +122,7 @@ export default function AnnouncementBarsPage() {
   const { t, num, fileSize } = L;
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
-  const list = useApi<PagedList<AnnouncementBar>>(staff ? "AnnouncementBars?pageSize=200" : null, { id: "announcement-bars" });
+  const list = usePagedApi<AnnouncementBar, PagedList<AnnouncementBar> & { nextDisplayOrder: number }>(staff ? "AnnouncementBars?pageSize=20" : null, { id: "announcement-bars", keyOf: row => row.id });
   const current = useApi<AnnouncementBar | null>(staff ? "AnnouncementBars/current" : null, { id: "announcement-current" });
   const { run, busy } = useAction();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -132,7 +134,7 @@ export default function AnnouncementBarsPage() {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
   }, []);
 
-  const bars = useMemo(() => list.data?.records ?? [], [list.data]);
+  const bars = list.rows;
   const currentBar = current.data ?? null;
 
   /** Local preview of a picked image; the previous object URL is released. */
@@ -149,7 +151,8 @@ export default function AnnouncementBarsPage() {
 
   async function changed(ok: boolean) {
     if (!ok) return;
-    await Promise.all([list.refetch(), current.refetch()]);
+    list.refresh();
+    await current.refetch();
     void refreshSite(SITE_TAGS.announcement);
   }
 
@@ -188,7 +191,7 @@ export default function AnnouncementBarsPage() {
 
   const error = draft ? validate(draft) : null;
   const ratio = draft && HEX.test(draft.backgroundColor) && HEX.test(draft.textColor) ? contrastRatio(draft.textColor, draft.backgroundColor) : 0;
-  const nextOrder = bars.length ? Math.max(...bars.map((b) => b.displayOrder)) + 1 : 0;
+  const nextOrder = (list.data ?? list.lastData)?.nextDisplayOrder ?? 0;
   const previewImage = draft ? (draft.file ? filePreview : draft.removeImage ? "" : draft.imageUrl) : "";
 
   return (
@@ -213,7 +216,7 @@ export default function AnnouncementBarsPage() {
       />
       {!staff ? (
         <Empty icon="lock" title={t("abar.staffOnlyT")} text={t("abar.staffOnlyS")} />
-      ) : list.isLoading ? (
+      ) : list.pending ? (
         <LoadingCards n={3} />
       ) : list.error ? (
         <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
@@ -277,6 +280,7 @@ export default function AnnouncementBarsPage() {
                   </div>
                 );
               })}
+              <ListNavigation page={list.page} pages={list.pages} onPage={list.goTo} busy={list.isFetching} />
             </div>
           )}
         </>

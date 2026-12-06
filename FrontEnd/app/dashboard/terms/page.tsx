@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import { useState, type FormEvent } from "react";
 
 import DashShell from "@components/shell/DashShell";
@@ -68,7 +69,7 @@ export default function TermsPage() {
         <Empty icon="flag" title={t("terms.empty")} action={<button type="button" className="btn pri" onClick={() => setForm({ name: "", code: "", startDate: "", endDate: "" })}>{t("terms.new")}</button>} />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
-          {rows.map((term) => {
+          <ResponsiveList>{rows.map((term) => {
             const open = term.status === "Open";
             const s = stats(term.id);
             return (
@@ -111,7 +112,7 @@ export default function TermsPage() {
                 </div>
               </div>
             );
-          })}
+          })}</ResponsiveList>
         </div>
       )}
 

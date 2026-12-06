@@ -1,3 +1,4 @@
+import ResponsiveList from "@components/ui/ResponsiveList";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -208,7 +209,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
               <div className="flex flex-col gap-4">
                 <h2 className="h2">{t("coursePage.teachers")}</h2>
                 <div className="grid grid-cols-1 gap-3 sm:gap-5 desktop:grid-cols-2">
-                  {c.teachers.map((tc) => (
+                  <ResponsiveList>{c.teachers.map((tc) => (
                     <Link key={tc.teacherProfileId} className="card s hov flex items-center gap-4" href={`/teachers/${tc.teacherProfileId}`}>
                       <Av name={tc.fullName} size="l" src={tc.photoUrl} />
                       <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
@@ -217,7 +218,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
                       </span>
                       <Icon name="chevL" size="s" />
                     </Link>
-                  ))}
+                  ))}</ResponsiveList>
                 </div>
               </div>
             ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
@@ -204,7 +205,7 @@ export default function CoursePagesDashboardPage() {
       <span className="xs mut" style={{ padding: "4px 8px" }}>
         {t("cpages.counts", { published, drafts, none: courses.length - published - drafts })}
       </span>
-      {shown.map((c) => {
+      <ResponsiveList>{shown.map((c) => {
         const [label, tone] = statusOf(c);
         const on = selectedId === c.courseId;
         return (
@@ -229,7 +230,7 @@ export default function CoursePagesDashboardPage() {
             <Pill tone={tone}>{t(label)}</Pill>
           </button>
         );
-      })}
+      })}</ResponsiveList>
       {shown.length === 0 ? <p className="sm mut" style={{ padding: 8 }}>{t("cpages.notFound")}</p> : null}
     </aside>
   );

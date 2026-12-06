@@ -34,8 +34,10 @@ public class FaqsController(IMediator mediator) : ControllerBase
         [FromQuery] int? pageSize,
         [FromQuery] string? q,
         [FromQuery] bool? onlyActives,
-        CancellationToken ct)
-        => (await mediator.Send(new GetFaqsQuery(page, pageSize, q, onlyActives, SiteSettingsRoles.IsContentEditor(User)), ct))
+        CancellationToken ct,
+        [FromQuery] bool newest = false,
+        [FromQuery] bool? published = null)
+        => (await mediator.Send(new GetFaqsQuery(page, pageSize, q, onlyActives, SiteSettingsRoles.IsContentEditor(User), newest, published), ct))
             .ToActionResult();
 
     [HttpGet("{id:int}")]

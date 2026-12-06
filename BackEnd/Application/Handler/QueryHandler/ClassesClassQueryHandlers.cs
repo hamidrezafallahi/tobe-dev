@@ -22,7 +22,7 @@ public class GetClassesQueryHandler(IUnitOfWork db) : IRequestHandler<GetClasses
             .Include(c => c.Term)
             .Include(c => c.Course)
             .Include(c => c.Enrollments)
-            .OrderBy(c => c.Title)
+            .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
             .Select(c => new CourseClassDto(
                 c.Id,
                 c.Title,
@@ -109,7 +109,7 @@ public class GetClassEnrollmentsQueryHandler(IUnitOfWork db)
             query = query.Where(e => e.Status == status);
 
         var items = await query
-            .OrderByDescending(e => e.EnrolledAt)
+            .OrderByDescending(e => e.EnrolledAt).ThenByDescending(e => e.Id)
             .ToListAsync(cancellationToken);
 
         return ServiceResult<List<ClassEnrollmentDto>>.Ok(
@@ -129,7 +129,7 @@ public class GetEnrollmentAuditQueryHandler(IUnitOfWork db)
 
         var items = await db.EnrollmentStatusChanges
             .Where(c => c.EnrollmentId == request.EnrollmentId)
-            .OrderBy(c => c.ChangedAt)
+            .OrderByDescending(c => c.ChangedAt).ThenByDescending(c => c.Id)
             .Select(c => new EnrollmentStatusChangeDto(
                 c.Id,
                 c.EnrollmentId,
@@ -194,7 +194,7 @@ public class GetMyClassesQueryHandler(IUnitOfWork db) : IRequestHandler<GetMyCla
         else if (role.Equals(RoleNames.Teacher, StringComparison.OrdinalIgnoreCase))
             query = query.Where(c => c.TeacherUserId == request.UserId);
 
-        var classes = await query.OrderBy(c => c.Title).ToListAsync(cancellationToken);
+        var classes = await query.OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id).ToListAsync(cancellationToken);
         var classIds = classes.Select(c => c.Id).ToList();
         var openSessions = await db.LiveSessions
             .Where(s => classIds.Contains(s.ClassId) && s.Status == LanguageInstitute.Domain.Enums.LiveSessionStatus.Open)

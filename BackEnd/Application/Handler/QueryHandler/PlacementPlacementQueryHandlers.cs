@@ -19,7 +19,7 @@ public class GetPublishedPlacementTestsQueryHandler(IUnitOfWork db)
     {
         var items = await db.PlacementTests
             .Where(t => t.IsPublished)
-            .OrderBy(t => t.Title)
+            .OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id)
             .Select(t => new PlacementTestSummaryDto(
                 t.Id,
                 t.Title,
@@ -73,7 +73,7 @@ public class GetMyPlacementAttemptsQueryHandler(IUnitOfWork db)
     {
         var items = await db.PlacementAttempts
             .Where(a => a.UserId == request.UserId)
-            .OrderByDescending(a => a.StartedAt)
+            .OrderByDescending(a => a.StartedAt).ThenByDescending(a => a.Id)
             .Select(a => new PlacementAttemptDto(
                 a.Id,
                 a.TestId,
@@ -102,7 +102,7 @@ public class GetPlacementAdmissionQueryHandler(IUnitOfWork db)
 
         var latest = await db.PlacementAttempts
             .Where(a => a.UserId == request.StudentUserId && a.CompletedAt != null)
-            .OrderByDescending(a => a.CompletedAt)
+            .OrderByDescending(a => a.CompletedAt).ThenByDescending(a => a.Id)
             .Select(a => new PlacementAttemptDto(
                 a.Id,
                 a.TestId,

@@ -1,7 +1,8 @@
 "use client";
 
+import { ListNavigation } from "@components/ui/ResponsiveList";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode } from "react";
 
 import DashShell from "@components/shell/DashShell";
 import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Seg, cx, type IconName, type Tone } from "@components/ui/kit";
@@ -11,6 +12,7 @@ import { codeText } from "@lib/errors";
 import { toLatinDigits } from "@lib/fa";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
+import { usePagedApi } from "@lib/usePagedApi";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { PLACEMENT_REQUEST_STATUSES, type PlacementRequestItem, type PlacementRequestList, type PlacementRequestStatus } from "@models/index";
@@ -19,7 +21,7 @@ import { useAppSelector } from "@store/index";
 type Status = PlacementRequestStatus;
 type Filter = "all" | Status;
 type Req = PlacementRequestItem;
-type List = Omit<PlacementRequestList, "items"> & { items: Req[] };
+type List = PlacementRequestList & { pageNumber: number; pageSize: number; statusCounts: Partial<Record<Status, number>> };
 type Draft = { status: Status; note: string };
 
 /** Status tones; labels: preq.status.* (long) and preq.short.* (pipeline buttons). */
@@ -40,9 +42,13 @@ const nameOf = (r: Req) => `${r.firstName} ${r.lastName}`.trim();
 const smsOf = (r: Req) => SMS[r.smsStatus] ?? SMS.NotSent;
 const isStatus = (v: string | null): v is Status => Boolean(v) && (PLACEMENT_REQUEST_STATUSES as readonly string[]).includes(v as string);
 
-/** Same query params as before: newest 100, optional status and search. */
+function subscribeToLocation(listener: () => void) {
+  window.addEventListener("popstate", listener);
+  return () => window.removeEventListener("popstate", listener);
+}
+
 function listUrl(filter: Filter, search: string) {
-  const p = new URLSearchParams({ take: "100" });
+  const p = new URLSearchParams({ take: "20" });
   if (filter !== "all") p.set("status", filter);
   if (search) p.set("search", search);
   return `PlacementRequests?${p.toString()}`;
@@ -122,41 +128,38 @@ export default function PlacementRequestsDashboardPage() {
   const { t, num, ago, fmtDayDate, fmtTime } = L;
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
-  const [filter, setFilter] = useState<Filter>("all");
+  const urlSearch = useSyncExternalStore(subscribeToLocation, () => window.location.search, () => "");
+  const params = new URLSearchParams(urlSearch);
+  const statusFromUrl = params.get("status");
+  const [chosenFilter, setFilter] = useState<Filter>();
+  const filter = chosenFilter ?? (isStatus(statusFromUrl) ? statusFromUrl : "all");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState<number | null>(null);
+  const [chosenId, setOpenId] = useState<number | null>();
+  const openId = chosenId === undefined ? Number(params.get("id")) || null : chosenId;
   const [form, setForm] = useState<Draft | null>(null);
 
-  const all = useApi<List>(staff ? listUrl("all", query) : null, { id: "placement-requests" });
-  const filtered = useApi<List>(staff && filter !== "all" ? listUrl(filter, query) : null, { id: "placement-requests-status" });
+  const page = usePagedApi<Req, List>(staff ? listUrl(filter, query) : null, {
+    id: "placement-requests", keyOf: row => row.id,
+    selectPage: data => ({ ...data, totalCount: data.total, records: data.items }),
+  });
+  const detail = useApi<PlacementRequestList>(staff && openId !== null ? `PlacementRequests?id=${openId}` : null);
   const { run, busy } = useAction();
 
-  useEffect(() => {
-    const p = new URLSearchParams(window.location.search);
-    const st = p.get("status");
-    if (isStatus(st)) setFilter(st);
-    const id = Number(p.get("id"));
-    if (id) setOpenId(id);
-  }, []);
 
-  const list = all.data;
-  const items = useMemo(() => all.data?.items ?? [], [all.data]);
+  const list = page.data ?? page.lastData;
+  const { rows: items } = page;
   const byStatus = useMemo(() => {
     const m = Object.fromEntries(PLACEMENT_REQUEST_STATUSES.map((s) => [s, [] as Req[]])) as Record<Status, Req[]>;
     for (const r of items) (m[r.status] ??= []).push(r);
     return m;
   }, [items]);
-  const shown = filter === "all" ? items : filtered.data?.items ?? [];
-  const shownTotal = filter === "all" ? list?.total ?? 0 : filtered.data?.total ?? 0;
-  const truncated = Boolean(list && list.total > items.length);
-  const selected = openId === null ? null : [...items, ...(filtered.data?.items ?? [])].find((r) => r.id === openId) ?? null;
+  const selected = openId === null ? null : items.find(r => r.id === openId) ?? detail.currentData?.items[0] ?? null;
   const draft: Draft | null = form ?? (selected ? { status: selected.status, note: selected.staffNote ?? "" } : null);
   const dirty = Boolean(selected && draft && (draft.status !== selected.status || draft.note !== (selected.staffNote ?? "")));
 
   function refresh() {
-    void all.refetch();
-    if (filter !== "all") void filtered.refetch();
+    page.refresh();
   }
   function openItem(r: Req) {
     setOpenId(r.id);
@@ -196,19 +199,19 @@ export default function PlacementRequestsDashboardPage() {
         sub={`${t("preq.sub")}${list ? t("preq.subNew", { count: list.newCount }) : ""}`}
         actions={
           staff ? (
-            <button type="button" className="btn sec" disabled={all.isFetching} onClick={refresh}>
+            <button type="button" className="btn sec" disabled={page.isFetching} onClick={refresh}>
               <Icon name="rotate" size="s" />
-              {all.isFetching ? t("preq.refreshing") : t("preq.refresh")}
+              {page.isFetching ? t("preq.refreshing") : t("preq.refresh")}
             </button>
           ) : null
         }
       />
       {!staff ? (
         <Empty icon="lock" title={t("abar.staffOnlyT")} text={t("abar.staffOnlyS")} />
-      ) : all.isLoading ? (
+      ) : page.pending && !list ? (
         <LoadingCards n={3} />
-      ) : all.error || !list ? (
-        <ErrorNote text={all.error ?? t("preq.loadFailed")} onRetry={() => void all.refetch()} />
+      ) : page.error ? (
+        <ErrorNote text={page.error} onRetry={() => void page.refetch()} />
       ) : (
         <>
           <form className="toolbar" role="search" onSubmit={applySearch}>
@@ -238,7 +241,7 @@ export default function PlacementRequestsDashboardPage() {
             ) : null}
           </form>
           <Chips<Filter>
-            items={[{ value: "all", label: t("preq.all"), count: list.total }, ...PLACEMENT_REQUEST_STATUSES.map((s) => ({ value: s, label: statusLabel(L, s), count: byStatus[s].length }))]}
+            items={[{ value: "all", label: t("preq.all"), count: Object.values(list?.statusCounts ?? {}).reduce((sum, count) => sum + count, 0) }, ...PLACEMENT_REQUEST_STATUSES.map((s) => ({ value: s, label: statusLabel(L, s), count: list?.statusCounts[s] ?? 0 }))]}
             value={filter}
             onChange={setFilter}
             scroll
@@ -246,26 +249,25 @@ export default function PlacementRequestsDashboardPage() {
           />
           <div className="flex items-center justify-between flex-wrap gap-2">
             <span className="xs mut">
-              {t("preq.shown", { shown: shown.length, total: shownTotal })}
+              {t("preq.shown", { shown: items.length, total: list?.total ?? 0 })}
               {query ? t("preq.searchFor", { query }) : ""}
             </span>
-            {truncated && filter === "all" ? <span className="xs mut">{t("preq.truncated")}</span> : null}
           </div>
 
           {filter !== "all" ? (
-            filtered.isLoading ? (
+            page.pending ? (
               <LoadingCards n={3} />
-            ) : filtered.error ? (
-              <ErrorNote text={filtered.error} onRetry={() => void filtered.refetch()} />
-            ) : shown.length === 0 ? (
+            ) : items.length === 0 ? (
               empty
             ) : (
               <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3" style={{ alignItems: "start" }}>
-                {shown.map((r) => (
+                {items.map((r) => (
                   <ReqCard key={r.id} r={r} onOpen={openItem} />
                 ))}
               </div>
             )
+          ) : page.pending ? (
+            <LoadingCards n={3} />
           ) : items.length === 0 ? (
             empty
           ) : (
@@ -304,6 +306,7 @@ export default function PlacementRequestsDashboardPage() {
               </div>
             </>
           )}
+          <ListNavigation page={page.page} pages={page.pages} onPage={page.goTo} busy={page.isFetching} />
         </>
       )}
 

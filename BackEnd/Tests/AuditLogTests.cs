@@ -23,6 +23,36 @@ public class AuditLogTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
+    public async Task Search_pages_filtered_logs_newest_first_without_repeating_rows()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var action = $"Paging-{Guid.NewGuid():N}";
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.AuditLogs.AddRange(Enumerable.Range(1, 5)
+                .Select(id => LanguageInstitute.Domain.Entities.AuditLog.Create(action, "User", id, null)));
+            await db.SaveChangesAsync();
+        }
+
+        var collected = new List<int>();
+        for (var page = 1; page <= 3; page++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/AuditLogs?action={action}&page={page}&take=2");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", director);
+            using var response = await _client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var data = json.RootElement.GetProperty("data");
+            Assert.Equal(5, data.GetProperty("totalCount").GetInt32());
+            Assert.Equal(page, data.GetProperty("pageNumber").GetInt32());
+            collected.AddRange(data.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("entityId").GetInt32()));
+        }
+
+        Assert.Equal(new[] { 5, 4, 3, 2, 1 }, collected);
+    }
+
+    [Fact]
     public async Task P085_Enroll_pay_role_grade_kick_are_searchable_by_director()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");

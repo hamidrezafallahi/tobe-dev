@@ -19,7 +19,7 @@ public class GetProgramsQueryHandler(IUnitOfWork db)
     {
         var items = await db.AcademicPrograms
             .Include(p => p.Courses)
-            .OrderBy(p => p.Name)
+            .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
             .ToListAsync(cancellationToken);
         return ServiceResult<List<ProgramDto>>.Ok(items.Select(CatalogMap.ToDto).ToList());
     }
@@ -52,7 +52,7 @@ public class GetCoursesQueryHandler(IUnitOfWork db)
         if (request.ProgramId is int programId)
             query = query.Where(c => c.ProgramId == programId);
 
-        var items = await query.OrderBy(c => c.Program.Name).ThenBy(c => c.LevelCode).ThenBy(c => c.Name)
+        var items = await query.OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
             .ToListAsync(cancellationToken);
         return ServiceResult<List<CourseDto>>.Ok(items.Select(CatalogMap.ToDto).ToList());
     }

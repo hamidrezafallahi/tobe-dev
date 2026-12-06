@@ -3,11 +3,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import DashShell from "@components/shell/DashShell";
+import { ListNavigation } from "@components/ui/ResponsiveList";
+import { usePagedApi } from "@lib/usePagedApi";
 import DataTable from "@components/ui/DataTable";
 import { Av, ENROLL_TONE, Empty, ErrorNote, Field, INVOICE_TONE, Icon, LoadingCards, PageHead, Pill, SearchBox, cx, type Tone } from "@components/ui/kit";
-import { Drawer } from "@components/ui/overlay";
+import { Drawer, useToast } from "@components/ui/overlay";
 import { DateField } from "@components/ui/DateTime";
 import { toLatinDigits } from "@lib/fa";
+import { apiGet } from "@lib/fetchJson";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useApi } from "@lib/useApi";
@@ -25,14 +28,14 @@ type AuditRow = {
   afterJson: string | null;
   at: string;
 };
-type AuditSearch = { items: AuditRow[] };
+type AuditSearch = { items: AuditRow[]; totalCount: number; pageNumber: number; pageSize: number };
 type UserLite = { id: number; fullName: string; role: string };
 type Obj = Record<string, unknown>;
 type Filters = { q: string; actor: string; action: string; entityType: string; entityId: string; from: string; to: string };
 
 const EMPTY: Filters = { q: "", actor: "", action: "", entityType: "", entityId: "", from: "", to: "" };
-const PAGE = 100;
-const MAX_TAKE = 500;
+const PAGE_SIZE = 30;
+const EXPORT_LIMIT = 500;
 
 /** Actions written by the backend (Domain AuditActions); labels: audit.action.*. */
 const ACTION_TONE: Record<string, Tone> = {
@@ -157,13 +160,14 @@ export default function DashboardAuditPage() {
   const [filters, setFilters] = useState<Filters>(EMPTY);
   const [qInput, setQInput] = useState("");
   const [idInput, setIdInput] = useState("");
-  const [take, setTake] = useState(PAGE);
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState<AuditRow | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const toast = useToast();
 
   const patch = (p: Partial<Filters>) => {
     setFilters((f) => ({ ...f, ...p }));
-    setTake(PAGE);
+
   };
   // Free-text and entity id apply after a short pause in typing.
   useEffect(() => {
@@ -172,14 +176,14 @@ export default function DashboardAuditPage() {
     if (q === filters.q && entityId === filters.entityId) return;
     const timer = window.setTimeout(() => {
       setFilters((f) => ({ ...f, q, entityId }));
-      setTake(PAGE);
+
     }, 400);
     return () => window.clearTimeout(timer);
   }, [qInput, idInput, filters.q, filters.entityId]);
 
   const url = useMemo(() => {
     const p = new URLSearchParams();
-    p.set("take", String(take));
+    p.set("take", String(PAGE_SIZE));
     if (filters.action) p.set("action", filters.action);
     if (filters.entityType) p.set("entityType", filters.entityType);
     if (filters.entityId) p.set("entityId", filters.entityId);
@@ -188,11 +192,15 @@ export default function DashboardAuditPage() {
     if (filters.from && dayIso(filters.from, false)) p.set("fromUtc", dayIso(filters.from, false));
     if (filters.to && dayIso(filters.to, true)) p.set("toUtc", dayIso(filters.to, true));
     return `AuditLogs?${p.toString()}`;
-  }, [filters, take]);
+  }, [filters]);
 
-  const { data, isLoading, isFetching, error, refetch } = useApi<AuditSearch>(canView ? url : null, { id: `audit-${url}` });
+  const list = usePagedApi<AuditRow, AuditSearch>(canView ? url : null, {
+    keyOf: row => row.id,
+    selectPage: data => ({ ...data, records: data.items }),
+  });
+  const { pending: isLoading, isFetching, error, refetch } = list;
   const users = useApi<UserLite[]>(canView ? "Users" : null, { id: "users-all" });
-  const rows = useMemo(() => (data?.items ?? []).map((r) => ({ ...r, at: utcIso(r.at) })), [data]);
+  const rows = list.rows.map((r) => ({ ...r, at: utcIso(r.at) }));
 
   const actorOptions = useMemo(() => {
     const m = new Map<number, string>();
@@ -208,10 +216,19 @@ export default function DashboardAuditPage() {
     setQInput("");
     setIdInput("");
     setFilters(EMPTY);
-    setTake(PAGE);
+
   }
 
-  function exportCsv() {
+  async function exportCsv() {
+    const params = new URLSearchParams(url.split("?")[1]);
+    params.set("take", String(EXPORT_LIMIT));
+    setExporting(true);
+    const result = await apiGet<Pick<AuditSearch, "items">>(`AuditLogs?${params}`);
+    setExporting(false);
+    if (!result) {
+      toast(t("common.loadError"), true);
+      return;
+    }
     const head = ["Id", "AtUtc", "Actor", "ActorUserId", "Action", "EntityType", "EntityId", "Before", "After"];
     const esc = (v: string | number | null) => {
       let s = v === null ? "" : String(v);
@@ -219,7 +236,7 @@ export default function DashboardAuditPage() {
       if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
       return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
-    const lines = [head.join(","), ...rows.map((r) => [r.id, r.at, r.actorName, r.actorUserId, r.action, r.entityType, r.entityId, r.beforeJson, r.afterJson].map(esc).join(","))];
+    const lines = [head.join(","), ...result.items.map((r) => [r.id, utcIso(r.at), r.actorName, r.actorUserId, r.action, r.entityType, r.entityId, r.beforeJson, r.afterJson].map(esc).join(","))];
     const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const href = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -257,7 +274,7 @@ export default function DashboardAuditPage() {
         actions={
           canView ? (
             <>
-              <button type="button" className="btn sec" disabled={!rows.length} onClick={exportCsv}>
+              <button type="button" className="btn sec" disabled={!rows.length || exporting} aria-busy={exporting} onClick={() => void exportCsv()}>
                 <Icon name="download" size="s" />
                 CSV
               </button>
@@ -339,7 +356,7 @@ export default function DashboardAuditPage() {
           ) : (
             <div className="flex flex-col gap-4" aria-busy={isFetching} style={{ opacity: isFetching ? 0.6 : undefined, transition: "opacity .15s" }}>
               <DataTable
-                rows={rows}
+                rows={rows} pageSize={false}
                 rowKey={(r) => r.id}
                 caption={t("audit.caption")}
                 empty={<Empty icon="hist" title={t("audit.emptyT")} text={anyFilter ? t("audit.emptyFiltered") : t("audit.emptyNone")} />}
@@ -383,14 +400,8 @@ export default function DashboardAuditPage() {
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="xs mut">
                     {t("audit.count", { count: rows.length })}
-                    {rows.length >= take ? t("audit.recent") : ""}
-                    {rows.length >= MAX_TAKE ? t("audit.max") : ""}
                   </span>
-                  {rows.length >= take && take < MAX_TAKE ? (
-                    <button type="button" className="btn sec sm" disabled={isFetching} onClick={() => setTake((t) => Math.min(MAX_TAKE, t + PAGE))}>
-                      {isFetching ? t("audit.fetching") : t("audit.showMore")}
-                    </button>
-                  ) : null}
+                  <ListNavigation page={list.page} pages={list.pages} onPage={list.goTo} busy={isFetching} />
                 </div>
               ) : null}
             </div>

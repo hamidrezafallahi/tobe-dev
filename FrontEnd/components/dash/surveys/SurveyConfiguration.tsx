@@ -6,7 +6,8 @@ import { Empty, ErrorNote, Field, LoadingCards } from "@components/ui/kit";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import type { SurveyFormData, SurveyPage, SurveyQuestion, SurveyQuestionKind } from "@models/surveys";
-import PageButtons from "./PageButtons";
+import { ListNavigation } from "@components/ui/ResponsiveList";
+import { usePagedApi } from "@lib/usePagedApi";
 
 const kinds: SurveyQuestionKind[] = ["Text", "Choice", "Rating", "Score"];
 
@@ -49,10 +50,9 @@ function QuestionCreator({ onSaved }: { onSaved: () => void }) {
 
 export default function SurveyConfiguration({ classId }: { classId: string }) {
   const { t } = useI18n();
-  const [page, setPage] = useState(1);
   const url = `MidcourseSurveys/${classId}/configuration`;
   const config = useApi<SurveyFormData>(url, { fresh: true });
-  const bank = useApi<SurveyPage<SurveyQuestion>>(`MidcourseSurveys/questions?page=${page}`);
+  const bank = usePagedApi<SurveyQuestion, SurveyPage<SurveyQuestion>>("MidcourseSurveys/questions", { keyOf: row => row.id });
   const { run, busy } = useAction();
   const [selection, setSelection] = useState<number[] | null>(null);
   const [selectAll, setSelectAll] = useState(false);
@@ -77,7 +77,7 @@ export default function SurveyConfiguration({ classId }: { classId: string }) {
   if (!config.data) return <LoadingCards n={2} />;
   return (
     <div className="grid max-w-4xl gap-4">
-      {!locked ? <QuestionCreator onSaved={() => { setPage(1); if (page === 1) void bank.refetch(); }} /> : null}
+      {!locked ? <QuestionCreator onSaved={bank.refresh} /> : null}
       <form className="grid gap-3 rounded-xl border border-(--line) bg-(--card) p-4" onSubmit={save}>
         <h2 className="text-base font-semibold">{t("surveys.configuration")}</h2>
         <p className="text-sm text-(--muted)">{t(locked ? "surveys.locked" : "surveys.waiting")}</p>
@@ -93,7 +93,7 @@ export default function SurveyConfiguration({ classId }: { classId: string }) {
         {!locked && bank.error ? <ErrorNote text={bank.error} onRetry={() => void bank.refetch()} /> : null}
         {!locked && bank.data?.totalCount === 0 ? <Empty icon="list" title={t("surveys.bank")} /> : null}
         <ul className="m-0 grid list-none gap-2 p-0">
-          {(locked ? config.data.questions : bank.data?.records ?? []).map(question => (
+          {(locked ? config.data.questions : bank.rows).map(question => (
             <li key={question.id} className="rounded-lg border border-(--line) p-3">
               <label className="flex items-start gap-2">
                 {!locked ? <input type="checkbox" className="mt-1 accent-(--teal)" disabled={selectAll}
@@ -104,7 +104,7 @@ export default function SurveyConfiguration({ classId }: { classId: string }) {
             </li>
           ))}
         </ul>
-        {!locked && bank.data ? <PageButtons data={bank.data} onPage={setPage} /> : null}
+        {!locked && bank.data ? <ListNavigation page={bank.page} pages={bank.pages} onPage={bank.goTo} busy={bank.isFetching} /> : null}
         <button className="btn pri justify-self-start" type="submit" disabled={busy || (!selectAll && selected.length === 0)}>{t("surveys.save")}</button>
       </form>
     </div>

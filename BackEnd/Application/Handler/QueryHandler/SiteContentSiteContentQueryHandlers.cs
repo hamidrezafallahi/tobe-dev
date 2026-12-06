@@ -7,15 +7,17 @@ using Microsoft.EntityFrameworkCore;
 namespace LanguageInstitute.Application.Features.SiteContent;
 
 public class GetFaqsQueryHandler(IUnitOfWork db)
-    : IRequestHandler<GetFaqsQuery, ServiceResult<PagedListDto<FaqDto>>>
+    : IRequestHandler<GetFaqsQuery, ServiceResult<FaqPageDto>>
 {
-    public async Task<ServiceResult<PagedListDto<FaqDto>>> Handle(GetFaqsQuery request, CancellationToken cancellationToken)
+    public async Task<ServiceResult<FaqPageDto>> Handle(GetFaqsQuery request, CancellationToken cancellationToken)
     {
         var (page, size) = SiteContentMap.Paging(request.Page, request.PageSize);
         IQueryable<Faq> query = db.Faqs;
 
         if (!request.IncludeDrafts || request.OnlyActives == true)
             query = query.Where(f => f.IsActive);
+        else if (request.Published is bool published)
+            query = query.Where(f => f.IsActive == published);
 
         if (!string.IsNullOrWhiteSpace(request.Q))
         {
@@ -24,15 +26,23 @@ public class GetFaqsQueryHandler(IUnitOfWork db)
         }
 
         var total = await query.CountAsync(cancellationToken);
-        var rows = await query
-            .OrderBy(f => f.DisplayOrder)
-            .ThenBy(f => f.Id)
+        page = Math.Min(page, total == 0 ? 1 : (total - 1) / size + 1);
+        var ordered = request.Newest
+            ? query.OrderByDescending(f => f.CreatedAt).ThenByDescending(f => f.Id)
+            : query.OrderBy(f => f.DisplayOrder).ThenBy(f => f.Id);
+        var rows = await ordered
             .Skip((page - 1) * size)
             .Take(size)
             .ToListAsync(cancellationToken);
 
-        return ServiceResult<PagedListDto<FaqDto>>.Ok(
-            new PagedListDto<FaqDto>(rows.Select(SiteContentMap.ToDto).ToList(), total, page, size));
+        if (!request.IncludeDrafts || !request.Newest)
+            return ServiceResult<FaqPageDto>.Ok(new(rows.Select(SiteContentMap.ToDto).ToList(), total, page, size));
+
+        var displayOrderIds = await db.Faqs.OrderBy(f => f.DisplayOrder).ThenBy(f => f.Id)
+            .Select(f => f.Id).ToListAsync(cancellationToken);
+        var publishedCount = await db.Faqs.CountAsync(f => f.IsActive, cancellationToken);
+        return ServiceResult<FaqPageDto>.Ok(
+            new(rows.Select(SiteContentMap.ToDto).ToList(), total, page, size, displayOrderIds, publishedCount));
     }
 }
 
@@ -148,9 +158,9 @@ public class GetCurrentAnnouncementBarQueryHandler(IUnitOfWork db)
 }
 
 public class GetAnnouncementBarsQueryHandler(IUnitOfWork db)
-    : IRequestHandler<GetAnnouncementBarsQuery, ServiceResult<PagedListDto<AnnouncementBarDto>>>
+    : IRequestHandler<GetAnnouncementBarsQuery, ServiceResult<AnnouncementBarListDto>>
 {
-    public async Task<ServiceResult<PagedListDto<AnnouncementBarDto>>> Handle(GetAnnouncementBarsQuery request, CancellationToken cancellationToken)
+    public async Task<ServiceResult<AnnouncementBarListDto>> Handle(GetAnnouncementBarsQuery request, CancellationToken cancellationToken)
     {
         var (page, size) = SiteContentMap.Paging(request.Page, request.PageSize);
         IQueryable<AnnouncementBar> query = db.AnnouncementBars;
@@ -165,15 +175,18 @@ public class GetAnnouncementBarsQueryHandler(IUnitOfWork db)
         }
 
         var total = await query.CountAsync(cancellationToken);
+        page = Math.Min(page, total == 0 ? 1 : (total - 1) / size + 1);
+        var highestOrder = await db.AnnouncementBars.MaxAsync(b => (int?)b.DisplayOrder, cancellationToken);
+        var nextOrder = highestOrder is null ? 0 : highestOrder.Value == int.MaxValue ? int.MaxValue : highestOrder.Value + 1;
         var rows = await query
-            .OrderBy(b => b.DisplayOrder)
+            .OrderByDescending(b => b.CreatedAt)
             .ThenByDescending(b => b.Id)
             .Skip((page - 1) * size)
             .Take(size)
             .ToListAsync(cancellationToken);
 
-        return ServiceResult<PagedListDto<AnnouncementBarDto>>.Ok(
-            new PagedListDto<AnnouncementBarDto>(rows.Select(SiteContentMap.ToDto).ToList(), total, page, size));
+        return ServiceResult<AnnouncementBarListDto>.Ok(
+            new AnnouncementBarListDto(rows.Select(SiteContentMap.ToDto).ToList(), total, page, size, nextOrder));
     }
 }
 
@@ -225,7 +238,7 @@ public class GetThemeSettingsQueryHandler(IUnitOfWork db)
 
         var total = await query.CountAsync(cancellationToken);
         var rows = await query
-            .OrderByDescending(t => t.IsActive)
+            .OrderByDescending(t => t.CreatedAt)
             .ThenByDescending(t => t.Id)
             .Skip((page - 1) * size)
             .Take(size)
@@ -279,7 +292,7 @@ public class GetCustomFontsQueryHandler(IUnitOfWork db)
         }
 
         var total = await query.CountAsync(cancellationToken);
-        var rows = await query.OrderBy(f => f.Id).Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
+        var rows = await query.OrderByDescending(f => f.CreatedAt).ThenByDescending(f => f.Id).Skip((page - 1) * size).Take(size).ToListAsync(cancellationToken);
         return ServiceResult<PagedListDto<CustomFontDto>>.Ok(
             new PagedListDto<CustomFontDto>(rows.Select(SiteContentMap.ToDto).ToList(), total, page, size));
     }

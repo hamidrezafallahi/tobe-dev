@@ -17,7 +17,7 @@ public class GetAcademicTermsQueryHandler(IUnitOfWork db)
         CancellationToken cancellationToken)
     {
         var items = await db.AcademicTerms
-            .OrderByDescending(t => t.StartDate)
+            .OrderByDescending(t => t.StartDate).ThenByDescending(t => t.Id)
             .ToListAsync(cancellationToken);
         return ServiceResult<List<AcademicTermDto>>.Ok(items.Select(Map.ToDto).ToList());
     }

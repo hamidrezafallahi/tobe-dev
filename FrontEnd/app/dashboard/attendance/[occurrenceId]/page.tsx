@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -101,7 +102,7 @@ export default function OccurrenceAttendancePage() {
           )}
 
           <div className="card flex flex-col gap-3" style={{ padding: "6px 18px" }}>
-            {rows.map((r) => {
+            <ResponsiveList>{rows.map((r) => {
               const s = byStudent.get(r.studentUserId);
               const minutes = s ? Math.round(s.presentSeconds / 60) : null;
               return (
@@ -135,7 +136,7 @@ export default function OccurrenceAttendancePage() {
                   </button>
                 </div>
               );
-            })}
+            })}</ResponsiveList>
           </div>
           <div className="flex items-center justify-between flex-wrap gap-2">
             <span className="sm mut">

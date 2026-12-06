@@ -17,7 +17,8 @@ public record PublicCourseCardDto(
     decimal? FeeAmount,
     string? FeeCurrency,
     int OpenClassCount,
-    IReadOnlyList<string>? TeacherNames = null);
+    IReadOnlyList<string>? TeacherNames = null,
+    int SortOrder = 0);
 
 public record PublicCourseTeacherDto(int TeacherProfileId, string FullName, string? Headline, string? PhotoUrl);
 
@@ -94,7 +95,8 @@ public record PublicTeacherCardDto(
     int? YearsOfExperience,
     IReadOnlyList<string> TeachingModes,
     IReadOnlyList<TeacherLanguageDto> Languages,
-    RatingSummaryDto Rating);
+    RatingSummaryDto Rating,
+    int SortOrder = 0);
 
 public record TeacherCourseDto(int? CourseId, string Name, string Level, bool IsPublicCourse);
 
@@ -198,7 +200,19 @@ public record PlacementRequestDto(
     int? RequestedClassId = null,
     string? RequestedClassTitle = null);
 
+public record ReviewAdminPageDto(
+    IReadOnlyList<ReviewAdminDto> Records,
+    int TotalCount,
+    int PageNumber,
+    int PageSize,
+    IReadOnlyDictionary<string, int> StatusCounts,
+    IReadOnlyDictionary<string, int> TargetCounts)
+    : PagedListDto<ReviewAdminDto>(Records, TotalCount, PageNumber, PageSize);
+
 public record PlacementRequestListDto(
     int Total,
     int NewCount,
-    IReadOnlyList<PlacementRequestDto> Items);
+    IReadOnlyList<PlacementRequestDto> Items,
+    int? PageNumber = null,
+    int? PageSize = null,
+    IReadOnlyDictionary<string, int>? StatusCounts = null);

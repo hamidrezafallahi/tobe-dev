@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -86,7 +87,7 @@ export default function MyGrammarPage() {
           </div>
           {rows.length === 0 ? <p className="sm mut">{t("myGrammar.noResults")}</p> : null}
           <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2">
-            {rows.map((g) => (
+            <ResponsiveList resetKey={JSON.stringify([q,level])}>{rows.map((g) => (
               <article key={g.id} className="card flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1 flex-wrap" style={{ minWidth: 0 }}>
@@ -111,7 +112,7 @@ export default function MyGrammarPage() {
                   </button>
                 </div>
               </article>
-            ))}
+            ))}</ResponsiveList>
           </div>
         </section>
       )}

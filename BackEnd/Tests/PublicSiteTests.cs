@@ -275,6 +275,9 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         var adminRow = pendingAdmin.GetProperty("data").EnumerateArray().Single(r => r.GetProperty("id").GetInt32() == reviewId);
         Assert.Equal("Leila Rahimi", adminRow.GetProperty("teacherName").GetString());
         Assert.Equal("Sara Ahmadi", adminRow.GetProperty("authorFullName").GetString());
+        var page = (await GetAuthedAsync(director, "/api/Reviews/admin/page?status=Pending&target=Teacher&q=sara%20ahmadi&page=1&pageSize=1")).GetProperty("data");
+        Assert.Equal(reviewId, page.GetProperty("records")[0].GetProperty("id").GetInt32());
+        Assert.True(page.GetProperty("targetCounts").GetProperty("Teacher").GetInt32() >= 1);
 
         using var approve = AuthedJson(director, HttpMethod.Post, $"/api/Reviews/{reviewId}/approve", new { });
         Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(approve)).StatusCode);
@@ -382,6 +385,10 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         Assert.Equal("New", first.GetProperty("status").GetString());
         Assert.Equal("Sent", first.GetProperty("smsStatus").GetString());
         Assert.True(list.GetProperty("newCount").GetInt32() >= 1);
+        var page = (await GetAuthedAsync(staff, "/api/PlacementRequests?search=Jafari&page=1&take=1")).GetProperty("data");
+        Assert.Equal(id, page.GetProperty("items")[0].GetProperty("id").GetInt32());
+        Assert.Equal(1, page.GetProperty("pageSize").GetInt32());
+        Assert.True(page.GetProperty("statusCounts").GetProperty("New").GetInt32() >= 1);
 
         using var update = AuthedJson(staff, HttpMethod.Put, $"/api/PlacementRequests/{id}/status",
             new { status = "Contacted", staffNote = "Called; test on Saturday" });

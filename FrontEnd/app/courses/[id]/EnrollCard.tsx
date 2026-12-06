@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -32,7 +33,7 @@ export default function EnrollCard({
       {classes.length > 0 ? (
         <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("enrollCard.openClasses")}>
           <b className="sm">{t("enrollCard.openClasses")}</b>
-          {classes.map((k) => {
+          <ResponsiveList>{classes.map((k) => {
             const low = k.seatsLeft < 3;
             const full = k.seatsLeft <= 0;
             return (
@@ -61,7 +62,7 @@ export default function EnrollCard({
                 </span>
               </button>
             );
-          })}
+          })}</ResponsiveList>
         </div>
       ) : (
         <p className="sm mut">{t("enrollCard.noOpen")}</p>

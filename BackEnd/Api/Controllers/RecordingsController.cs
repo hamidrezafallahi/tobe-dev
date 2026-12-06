@@ -62,10 +62,12 @@ public class RecordingsController(IMediator mediator, IRecordingFileStore files,
 
     [HttpGet("api/Recordings")]
     [Authorize(Roles = $"{RoleNames.Teacher},{RoleNames.Director},{RoleNames.Developer}")]
-    public async Task<IActionResult> List([FromQuery] int? classId, CancellationToken ct)
+    public async Task<IActionResult> List([FromQuery] int? classId, CancellationToken ct, [FromQuery] int? page = null, [FromQuery] int pageSize = 20)
     {
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
+        if (page is int number)
+            return (await mediator.Send(new ListSessionRecordingsPageQuery(userId.Value, classId, number, pageSize), ct)).ToActionResult();
         return (await mediator.Send(new ListSessionRecordingsQuery(userId.Value, classId), ct)).ToActionResult();
     }
 

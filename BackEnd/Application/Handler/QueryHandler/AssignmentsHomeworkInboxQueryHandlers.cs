@@ -30,6 +30,7 @@ public class GetHomeworkInboxQueryHandler(IUnitOfWork db)
         var assignments = await db.ClassAssignments
             .Include(a => a.Class)
             .Where(a => classIds.Contains(a.ClassId))
+            .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
             .ToListAsync(cancellationToken);
 
         var assignmentIds = assignments.Select(a => a.Id).ToList();
@@ -63,8 +64,8 @@ public class GetHomeworkInboxQueryHandler(IUnitOfWork db)
             };
         }).ToList();
 
-        var open = items.Where(x => x.IsOpen).OrderBy(x => x.Item.DueAtUtc).Select(x => x.Item).ToList();
-        var past = items.Where(x => !x.IsOpen).OrderByDescending(x => x.Item.DueAtUtc).Select(x => x.Item).ToList();
+        var open = items.Where(x => x.IsOpen).Select(x => x.Item).ToList();
+        var past = items.Where(x => !x.IsOpen).Select(x => x.Item).ToList();
         return ServiceResult<HomeworkInboxDto>.Ok(new HomeworkInboxDto(open, past));
     }
 }

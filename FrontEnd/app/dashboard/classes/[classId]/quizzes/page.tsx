@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -129,11 +130,11 @@ function Results({ quizId }: { quizId: number }) {
         <div className="card s flex flex-col gap-2">
           <b className="sm">{t("quizPage.notTakenList")}</b>
           <div className="flex items-center flex-wrap gap-1">
-            {data.notTaken.map((s) => (
+            <ResponsiveList>{data.notTaken.map((s) => (
               <Pill key={s.studentUserId} tone="out">
                 {s.studentName}
               </Pill>
-            ))}
+            ))}</ResponsiveList>
           </div>
         </div>
       ) : null}
@@ -232,7 +233,7 @@ export default function ClassQuizzesPage() {
       ) : (
         <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[var(--aside,360px)_minmax(0,1fr)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "320px" }}>
           <aside className="flex flex-col gap-2">
-            {quizzes.map((q) => (
+            <ResponsiveList>{quizzes.map((q) => (
               <button key={q.id} type="button" className="card s flex flex-col gap-1" onClick={() => { setSelectedId(q.id); setTab("questions"); }} style={{ textAlign: "start", ...(q.id === selectedId ? { borderColor: "var(--teal)", boxShadow: "0 0 0 1px var(--teal) inset" } : {}) }} aria-current={q.id === selectedId ? "true" : undefined}>
                 <span className="flex items-center justify-between gap-2">
                   <b className={cx(isLatin(q.title) && "lat ltr")}>{q.title}</b>
@@ -245,7 +246,7 @@ export default function ClassQuizzesPage() {
                     : ""}
                 </span>
               </button>
-            ))}
+            ))}</ResponsiveList>
             {canManage ? (
               <>
                 <button type="button" className="btn sec block" onClick={() => { setError(""); setCreating({ title: "", maxScore: "10", q: emptyMcq() }); }}>
@@ -414,7 +415,7 @@ export default function ClassQuizzesPage() {
               {t("quizPage.bankEmpty")} <Link className="lnk" href="/dashboard/question-bank">{t("quizPage.bank")}</Link>
             </p>
           ) : null}
-          {(bank.data ?? []).map((b) => {
+          <ResponsiveList>{(bank.data ?? []).map((b) => {
             const used = usedBank.has(b.id);
             const on = picking?.includes(b.id) ?? false;
             return (
@@ -431,7 +432,7 @@ export default function ClassQuizzesPage() {
                 </span>
               </label>
             );
-          })}
+          })}</ResponsiveList>
         </div>
       </Modal>
     </DashShell>

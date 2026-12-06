@@ -24,5 +24,8 @@ public record GetReviewEligibilityQuery(int? TeacherProfileId, int CurrentUserId
 
 public record GetReviewsAdminQuery(string? Status, int Take = 100) : IRequest<ServiceResult<List<ReviewAdminDto>>>;
 
-public record GetPlacementRequestsQuery(string? Status, string? Search, int Take = 50)
+public record GetReviewsAdminPageQuery(string? Status, string? Target, string? Search, int Page, int PageSize)
+    : IRequest<ServiceResult<ReviewAdminPageDto>>;
+
+public record GetPlacementRequestsQuery(string? Status, string? Search, int Take = 50, int? Page = null, int? Id = null)
     : IRequest<ServiceResult<PlacementRequestListDto>>;

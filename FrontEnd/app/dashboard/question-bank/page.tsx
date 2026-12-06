@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import { useMemo, useState, type FormEvent } from "react";
 
 import QuestionEditor, { emptyMcq, questionBody, questionErrorKey, type DraftQuestion } from "@components/learn/QuestionEditor";
@@ -87,7 +88,7 @@ export default function QuestionBankPage() {
             <Empty icon="layers" title={items.length ? t("qbank.noneFilter") : t("qbank.emptyT")} text={t("qbank.emptyS")} />
           ) : (
             <div className="flex flex-col gap-2">
-              {rows.map((i) => (
+              <ResponsiveList resetKey={JSON.stringify([level,q])}>{rows.map((i) => (
                 <div key={i.id} className="card s flex items-start gap-4 flex-wrap">
                   <div className="flex flex-col gap-2 min-w-0 flex-1" style={{ minWidth: 240 }}>
                     <span className="flex items-center gap-2">
@@ -115,7 +116,7 @@ export default function QuestionBankPage() {
                     </button>
                   ) : null}
                 </div>
-              ))}
+              ))}</ResponsiveList>
             </div>
           )}
         </>

@@ -7,8 +7,8 @@ namespace LanguageInstitute.Application.Features.SiteContent;
 /// <summary>
 /// FAQ list. Visitors only ever get published questions; staff see drafts too unless <paramref name="OnlyActives"/> is true.
 /// </summary>
-public record GetFaqsQuery(int? Page, int? PageSize, string? Q, bool? OnlyActives, bool IncludeDrafts)
-    : IRequest<ServiceResult<PagedListDto<FaqDto>>>;
+public record GetFaqsQuery(int? Page, int? PageSize, string? Q, bool? OnlyActives, bool IncludeDrafts, bool Newest = false, bool? Published = null)
+    : IRequest<ServiceResult<FaqPageDto>>;
 
 public record GetFaqByIdQuery(int Id, bool IncludeDrafts) : IRequest<ServiceResult<FaqDto>>;
 
@@ -25,7 +25,7 @@ public record GetContactRequestByIdQuery(int Id) : IRequest<ServiceResult<Contac
 public record GetCurrentAnnouncementBarQuery : IRequest<ServiceResult<AnnouncementBarDto>>;
 
 public record GetAnnouncementBarsQuery(int? Page, int? PageSize, string? Q, bool? OnlyActives)
-    : IRequest<ServiceResult<PagedListDto<AnnouncementBarDto>>>;
+    : IRequest<ServiceResult<AnnouncementBarListDto>>;
 
 public record GetAnnouncementBarByIdQuery(int Id) : IRequest<ServiceResult<AnnouncementBarDto>>;
 

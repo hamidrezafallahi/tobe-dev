@@ -20,7 +20,7 @@ public class ListActiveLiveSessionsQueryHandler(IUnitOfWork db)
             .Include(s => s.Teacher)
             .Include(s => s.Participants)
             .Where(s => s.Status == LiveSessionStatus.Open)
-            .OrderByDescending(s => s.StartedAt)
+            .OrderByDescending(s => s.StartedAt).ThenByDescending(s => s.Id)
             .ToListAsync(cancellationToken);
 
         return ServiceResult<List<LiveSessionDto>>.Ok(sessions.Select(s => LiveSessionMaps.ToDto(s)).ToList());

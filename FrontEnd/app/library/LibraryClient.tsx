@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -57,7 +58,7 @@ export default function LibraryClient() {
           <Empty icon="folder" title={t("libraryPage.emptyT")} text={t("libraryPage.emptyS")} />
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
-            {list.map((i) => {
+            <ResponsiveList resetKey={JSON.stringify([kind,q])}>{list.map((i) => {
               const k = mediaKind(i.mediaType);
               const url = libraryDownloadUrl(i.id);
               // Audio and video play from the copy the server makes for every device.
@@ -107,7 +108,7 @@ export default function LibraryClient() {
                   </div>
                 </div>
               );
-            })}
+            })}</ResponsiveList>
           </div>
         )}
       </div>

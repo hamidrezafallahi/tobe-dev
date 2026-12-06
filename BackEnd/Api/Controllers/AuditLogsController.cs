@@ -22,7 +22,8 @@ public class AuditLogsController(IMediator mediator) : ControllerBase
         [FromQuery] DateTime? fromUtc,
         [FromQuery] DateTime? toUtc,
         [FromQuery] int take = 100,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        [FromQuery] int? page = null)
         => (await mediator.Send(new SearchAuditLogsQuery(
-            action, entityType, entityId, actorUserId, q, fromUtc, toUtc, take), ct)).ToActionResult();
+            action, entityType, entityId, actorUserId, q, fromUtc, toUtc, take, page), ct)).ToActionResult();
 }

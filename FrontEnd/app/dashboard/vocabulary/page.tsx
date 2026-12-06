@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
+import { ListNavigation } from "@components/ui/ResponsiveList";
+import { usePagedApi } from "@lib/usePagedApi";
 import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, Pill, SearchBox, Seg, Switch } from "@components/ui/kit";
 import { Drawer, Modal } from "@components/ui/overlay";
 import { useDebouncedValue } from "@hooks/useDebouncedValue";
 import { useI18n } from "@lib/i18n/useI18n";
-import { useAction, useApi } from "@lib/useApi";
+import { useAction } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { vocabularyQuery, VOCABULARY_PAGE_SIZE } from "@lib/vocabulary";
 import type { VocabularyList, VocabularyWord } from "@models/redesign";
@@ -60,19 +62,14 @@ export default function VocabularyAdminPage() {
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("");
   const [show, setShow] = useState<"all" | "drafts">("all");
-  const [page, setPage] = useState(1);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [toDelete, setToDelete] = useState<VocabularyWord | null>(null);
   const term = useDebouncedValue(search.trim(), 350);
-  const url = canAuthor ? `Vocabulary/admin?${vocabularyQuery(term, level, page)}${show === "drafts" ? "&drafts=true" : ""}` : null;
-  const list = useApi<VocabularyList>(url, { id: url ?? "vocabulary-admin" });
+  const url = canAuthor ? `Vocabulary/admin?${vocabularyQuery(term, level)}${show === "drafts" ? "&drafts=true" : ""}` : null;
+  const list = usePagedApi<VocabularyWord, VocabularyList>(url, { keyOf: row => row.id });
   const { run, busy } = useAction();
 
-  useEffect(() => setPage(1), [term, level, show]);
-
-  const rows = list.data?.records ?? [];
-  const total = list.data?.totalCount ?? 0;
-  const pages = Math.max(1, Math.ceil(total / VOCABULARY_PAGE_SIZE));
+  const rows = list.rows;
 
   const chips = useMemo(() => {
     const counts = list.data?.levelCounts ?? [];
@@ -100,7 +97,7 @@ export default function VocabularyAdminPage() {
       : await run("Vocabulary", "POST", body, staff ? t("vadmin.added") : t("vadmin.addedDraft"));
     if (!r.ok) return;
     setDraft(null);
-    await list.refetch();
+    list.refresh();
   }
 
   async function remove() {
@@ -108,7 +105,7 @@ export default function VocabularyAdminPage() {
     const r = await run(`Vocabulary/${toDelete.id}`, "DELETE", undefined, t("vadmin.deleted"));
     if (!r.ok) return;
     setToDelete(null);
-    await list.refetch();
+    list.refresh();
   }
 
   const readOnly = draft !== null && !draft.canEdit;
@@ -171,14 +168,14 @@ export default function VocabularyAdminPage() {
             />
             <SearchBox value={search} onChange={setSearch} placeholder={t("vadmin.search")} className="search" />
           </div>
-          {list.isLoading && !list.data ? (
+          {list.pending ? (
             <LoadingCards n={3} />
           ) : list.error ? (
             <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
           ) : (
             <>
               <DataTable<VocabularyWord>
-                rows={rows}
+                rows={rows} pageSize={false}
                 rowKey={(w) => w.id}
                 empty={
                   <div className="card">
@@ -238,21 +235,7 @@ export default function VocabularyAdminPage() {
                   },
                 ]}
               />
-              {pages > 1 ? (
-                <div className="flex items-center justify-between gap-4">
-                  <span className="sm mut">
-                    {t("vadmin.pageInfo", { total, page, pages })}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <button type="button" className="btn sec sm" disabled={page <= 1 || list.isLoading} onClick={() => setPage(page - 1)}>
-                      {t("vadmin.prev")}
-                    </button>
-                    <button type="button" className="btn sec sm" disabled={page >= pages || list.isLoading} onClick={() => setPage(page + 1)}>
-                      {t("vadmin.next")}
-                    </button>
-                  </span>
-                </div>
-              ) : null}
+              <ListNavigation page={list.page} pages={list.pages} onPage={list.goTo} busy={list.isFetching} />
             </>
           )}
         </>

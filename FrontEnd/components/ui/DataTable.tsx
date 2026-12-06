@@ -1,4 +1,8 @@
+"use client";
+
 import type { ReactNode } from "react";
+
+import { useListWindow } from "./ResponsiveList";
 
 export type Column<T> = {
   /** Header text; an empty header puts the cell in the card footer on phones (actions). */
@@ -17,6 +21,8 @@ export default function DataTable<T>({
   scroll,
   empty,
   caption,
+  pageSize,
+  resetKey,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -25,7 +31,10 @@ export default function DataTable<T>({
   scroll?: number;
   empty?: ReactNode;
   caption?: string;
+  pageSize?: number | false;
+  resetKey?: string;
 }) {
+  const { visible, offset, setAnchor, controls } = useListWindow(rows, pageSize, resetKey);
   if (rows.length === 0 && empty) return <>{empty}</>;
 
   const table = (
@@ -41,8 +50,8 @@ export default function DataTable<T>({
         </tr>
       </thead>
       <tbody>
-        {rows.map((r, ri) => (
-          <tr key={rowKey(r, ri)}>
+        {visible.map((r, ri) => (
+          <tr key={rowKey(r, offset + ri)}>
             {columns.map((c, i) => (
               <td key={i} className={c.end ? "t-end" : undefined}>
                 {c.cell(r)}
@@ -54,13 +63,15 @@ export default function DataTable<T>({
     </table>
   );
 
-  if (scroll) return <div className="tbl-w">{table}</div>;
+  const anchor = controls ? <div ref={setAnchor} className="list-anchor" aria-hidden="true" /> : null;
+  if (scroll) return <>{anchor}<div className="tbl-w">{table}</div>{controls}</>;
 
   return (
     <>
+      {anchor}
       <div className="tbl-w mcards">{table}</div>
       <div className="mlist">
-        {rows.map((r, ri) => {
+        {visible.map((r, ri) => {
           const body: ReactNode[] = [];
           const foot: ReactNode[] = [];
           columns.forEach((c, i) => {
@@ -75,7 +86,7 @@ export default function DataTable<T>({
               );
           });
           return (
-            <div className="mi" key={rowKey(r, ri)}>
+            <div className="mi" key={rowKey(r, offset + ri)}>
               <div>{columns[0].cell(r)}</div>
               {body.length ? <dl>{body}</dl> : null}
               {foot.length ? <div className="mi-f">{foot}</div> : null}
@@ -83,6 +94,7 @@ export default function DataTable<T>({
           );
         })}
       </div>
+      {controls}
     </>
   );
 }

@@ -118,7 +118,7 @@ export default function LibraryAdminPage() {
             />
           </div>
           <DataTable
-            rows={rows}
+            rows={rows} resetKey={JSON.stringify([kind, q])}
             rowKey={(i) => i.id}
             empty={<Empty icon="folder" title={items.length ? t("libAdmin.noneFilter") : t("libAdmin.noneYet")} />}
             columns={[

@@ -49,7 +49,7 @@ public class GetClassAssignmentsQueryHandler(IUnitOfWork db)
         var items = await db.ClassAssignments
             .Include(a => a.CreatedByTeacher)
             .Where(a => a.ClassId == request.ClassId)
-            .OrderBy(a => a.DueAtUtc)
+            .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
             .Select(a => AssignmentMap.ToDto(a))
             .ToListAsync(cancellationToken);
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import DashShell from "@components/shell/DashShell";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, Switch, cx } from "@components/ui/kit";
 import { useI18n } from "@lib/i18n/useI18n";
@@ -257,7 +258,7 @@ export default function PlacementManagePage() {
               {draft && !draft.id ? editor : null}
               {data.questions.length === 0 ? <p className="sm mut">{t("placementAdmin.noQuestions")}</p> : null}
               <ol className="flex flex-col gap-2" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                {data.questions.map((q, i) =>
+                <ResponsiveList inList resetKey={String(testId)}>{data.questions.map((q, i) =>
                   draft?.id === q.id ? (
                     <li key={q.id}>{editor}</li>
                   ) : (
@@ -295,7 +296,7 @@ export default function PlacementManagePage() {
                       </ul>
                     </li>
                   )
-                )}
+                )}</ResponsiveList>
               </ol>
             </div>
           )}

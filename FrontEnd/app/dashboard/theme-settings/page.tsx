@@ -1,5 +1,6 @@
 "use client";
 
+import { ListNavigation } from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -12,6 +13,7 @@ import { useI18n } from "@lib/i18n/useI18n";
 import { refreshSite, reloadThemeStylesheet } from "@lib/refreshSite";
 import { SITE_TAGS } from "@lib/siteTags";
 import { colorLabelKey, toPalette } from "@lib/theme";
+import { usePagedApi } from "@lib/usePagedApi";
 import { useAction, useApi } from "@lib/useApi";
 import { hasDirectorAccess } from "@lib/utils";
 import type { PagedList, ThemeColorKey, ThemeSetting } from "@models/siteContent";
@@ -50,7 +52,7 @@ export default function ThemeSettingsPage() {
   const { t, num, locale } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const director = hasDirectorAccess(role);
-  const list = useApi<PagedList<ThemeSetting>>(director ? "ThemeSettings?pageSize=200" : null, { id: "theme-settings" });
+  const list = usePagedApi<ThemeSetting, PagedList<ThemeSetting>>(director ? "ThemeSettings?pageSize=20" : null, { id: "theme-settings", fresh: true, keyOf: row => row.id });
   const fonts = useApi<CustomFontDto[]>(director ? "CustomFonts/public" : null, { id: "custom-fonts" });
   const customFonts = useMemo(() => toCustomFontOptions(fonts.data), [fonts.data]);
   const fontsLine = (th: ThemeSetting) =>
@@ -58,21 +60,23 @@ export default function ThemeSettingsPage() {
   const { run, busy } = useAction();
   const [confirmId, setConfirmId] = useState<number | null>(null);
 
-  const themes = useMemo(() => list.data?.records ?? [], [list.data]);
-  const live = themes.find((x) => x.isActive) ?? null;
+  const themes = list.rows;
+  const active = useApi<ThemeSetting>(director ? "ThemeSettings/active" : null, { id: "theme-active" });
+  const live = active.data ?? null;
 
   async function activate(theme: ThemeSetting) {
     const r = await run("ThemeSettings/active", "PUT", { id: theme.id, isActive: true }, t("theme.activated", { name: theme.name }));
     if (!r.ok) return;
     await refreshSite(SITE_TAGS.theme);
-    await Promise.all([reloadThemeStylesheet(), list.refetch()]);
+    list.refresh();
+    await Promise.all([reloadThemeStylesheet(), active.refetch()]);
   }
 
   async function remove(theme: ThemeSetting) {
     const r = await run(`ThemeSettings/${theme.id}`, "DELETE", undefined, t("theme.deleted", { name: theme.name }));
     if (!r.ok) return;
     setConfirmId(null);
-    await list.refetch();
+    list.refresh();
   }
 
   return (
@@ -97,7 +101,7 @@ export default function ThemeSettingsPage() {
       />
       {!director ? (
         <Empty icon="lock" title={t("theme.directorOnlyT")} text={t("theme.directorOnlyS")} />
-      ) : list.isLoading ? (
+      ) : list.pending ? (
         <LoadingCards n={2} h={220} />
       ) : list.error ? (
         <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
@@ -152,7 +156,7 @@ export default function ThemeSettingsPage() {
 
           <div className="flex items-center gap-3 justify-between">
             <h2 className="h2">{t("theme.all")}</h2>
-            <span className="sm mut">{t("theme.count", { count: themes.length })}</span>
+            <span className="sm mut">{t("theme.count", { count: (list.data ?? list.lastData)?.totalCount ?? themes.length })}</span>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
             {themes.map((theme) => (
@@ -225,6 +229,7 @@ export default function ThemeSettingsPage() {
                 {t("theme.newHint")}
               </span>
             </Link>
+            <div className="list-navigation"><ListNavigation page={list.page} pages={list.pages} onPage={list.goTo} busy={list.isFetching} /></div>
           </div>
         </>
       )}

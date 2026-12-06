@@ -15,6 +15,7 @@ public record SearchAuditLogsQuery(
     string? Q,
     DateTime? FromUtc,
     DateTime? ToUtc,
-    int Take = 100)
+    int Take = 100,
+    int? Page = null)
     : IRequest<ServiceResult<AuditLogSearchResultDto>>;
 

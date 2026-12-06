@@ -35,8 +35,8 @@ public class GetQuestionBankQueryHandler(IUnitOfWork db)
             query = query.Where(i => i.LevelCode == level);
 
         var items = await query
-            .OrderBy(i => i.LevelCode)
-            .ThenBy(i => i.Id)
+            .OrderByDescending(i => i.CreatedAt)
+            .ThenByDescending(i => i.Id)
             .ToListAsync(cancellationToken);
 
         var ids = items.Select(i => i.Id).ToList();

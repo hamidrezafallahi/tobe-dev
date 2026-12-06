@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo, useState, type SyntheticEvent } from "react";
+import { ListNavigation } from "@components/ui/ResponsiveList";
+import { useState, type SyntheticEvent } from "react";
 
 import DashShell from "@components/shell/DashShell";
 import { Chips, Empty, ErrorNote, Icon, LoadingCards, PageHead, Pill, type Tone } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
 import { browserApiBaseUrl } from "@lib/api";
 import { clockFa, fa, fullDateFa, sizeFa, timeFa } from "@lib/fa";
-import { useAction, useApi } from "@lib/useApi";
+import { usePagedApi } from "@lib/usePagedApi";
+import type { PagedList } from "@models/siteContent";
+import { useAction } from "@lib/useApi";
 
 /** SessionRecordingListItemDto */
 type Recording = {
@@ -26,6 +29,8 @@ type Recording = {
   durationSeconds: number;
   failureReason: string | null;
 };
+
+type RecordingPage = PagedList<Recording> & { classes: { id: number; title: string; count: number }[] };
 
 const fileUrl = (id: number, download = false) => `${browserApiBaseUrl}/Recordings/${id}/file${download ? "?download=true" : ""}`;
 
@@ -52,25 +57,22 @@ function fixUnknownDuration(e: SyntheticEvent<HTMLVideoElement>) {
 
 /** Class recordings: what the teacher's browser recorded (the class as the teacher saw it, with everyone's sound). */
 export default function RecordingsPage() {
-  const { data, isLoading, error, refetch } = useApi<Recording[]>("Recordings", { id: "recordings" });
   const { run, busy } = useAction();
   const [classId, setClassId] = useState("all");
   const [playing, setPlaying] = useState<Recording | null>(null);
   const [removing, setRemoving] = useState<Recording | null>(null);
 
-  const items = useMemo(() => data ?? [], [data]);
-  const classes = useMemo(() => {
-    const seen = new Map<number, { title: string; count: number }>();
-    for (const r of items) seen.set(r.classId, { title: r.classTitle, count: (seen.get(r.classId)?.count ?? 0) + 1 });
-    return [...seen.entries()];
-  }, [items]);
-  const rows = classId === "all" ? items : items.filter((r) => String(r.classId) === classId);
+  const list = usePagedApi<Recording, RecordingPage>(classId === "all" ? "Recordings" : `Recordings?classId=${classId}`, {
+    id: "recordings", fresh: true, keyOf: row => row.id,
+  });
+  const { rows, pending: isLoading, error, refetch } = list;
+  const classes = (list.data ?? list.lastData)?.classes ?? [];
 
   async function remove() {
     if (!removing) return;
     const r = await run(`Recordings/${removing.id}`, "DELETE", undefined, "ضبط حذف شد");
     setRemoving(null);
-    if (r.ok) void refetch();
+    if (r.ok) list.refresh();
   }
 
   return (
@@ -91,7 +93,7 @@ export default function RecordingsPage() {
           scroll
           value={classId}
           onChange={setClassId}
-          items={[{ value: "all", label: "همه", count: items.length }, ...classes.map(([id, c]) => ({ value: String(id), label: c.title, count: c.count }))]}
+          items={[{ value: "all", label: "همه", count: classes.reduce((total, c) => total + c.count, 0) }, ...classes.map((c) => ({ value: String(c.id), label: c.title, count: c.count }))]}
         />
       ) : null}
       {error ? (
@@ -152,6 +154,7 @@ export default function RecordingsPage() {
               </article>
             );
           })}
+          <div className="list-navigation"><ListNavigation page={list.page} pages={list.pages} onPage={list.goTo} busy={list.isFetching} /></div>
         </div>
       )}
 

@@ -1021,6 +1021,7 @@ export interface PublicCourseCard {
   feeAmount?: number | null;
   feeCurrency?: string | null;
   openClassCount: number;
+  sortOrder?: number;
 }
 
 export interface PublicCourseTeacher {
@@ -1095,6 +1096,7 @@ export interface PublicTeacherCard {
   teachingModes: TeachingMode[];
   languages: TeacherLanguage[];
   rating: RatingSummary;
+  sortOrder?: number;
 }
 
 export interface TeacherCourse {

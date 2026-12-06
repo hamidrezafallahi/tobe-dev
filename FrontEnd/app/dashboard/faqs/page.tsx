@@ -1,23 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import DashShell from "@components/shell/DashShell";
 import FaqList from "@components/site/FaqList";
+import { ListNavigation } from "@components/ui/ResponsiveList";
+import { useDebouncedValue } from "@hooks/useDebouncedValue";
 import DataTable from "@components/ui/DataTable";
 import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, SearchBox, Switch } from "@components/ui/kit";
 import { Drawer, Modal } from "@components/ui/overlay";
 import { useI18n } from "@lib/i18n/useI18n";
 import { refreshSite } from "@lib/refreshSite";
 import { SITE_TAGS } from "@lib/siteTags";
-import { useAction, useApi } from "@lib/useApi";
+import { usePagedApi } from "@lib/usePagedApi";
+import { useAction } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import type { Faq, PagedList } from "@models/siteContent";
 import { useAppSelector } from "@store/index";
 
 type Filter = "all" | "pub" | "draft";
-type Draft = { id: number | null; question: string; answer: string; order: string; isActive: boolean };
+type Draft = { id: number | null; question: string; answer: string; order: string; isActive: boolean; originalActive?: boolean };
+type FaqPage = PagedList<Faq> & { displayOrderIds: number[]; publishedCount: number };
 
 const QUESTION_MAX = 500;
 const ANSWER_MAX = 4000;
@@ -31,21 +35,19 @@ export default function FaqsAdminPage() {
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [toDelete, setToDelete] = useState<Faq | null>(null);
-  const list = useApi<PagedList<Faq>>(staff ? "Faqs?pageSize=200" : null, { id: "faqs-admin" });
+  const term = useDebouncedValue(search.trim(), 300);
+  const params = new URLSearchParams({ newest: "true", pageSize: "20" });
+  if (filter !== "all") params.set("published", String(filter === "pub"));
+  if (term) params.set("q", term);
+  const list = usePagedApi<Faq, FaqPage>(staff ? `Faqs?${params}` : null, { id: "faqs-admin", keyOf: row => row.id });
   const { run, busy } = useAction();
-
-  const all = useMemo(() => list.data?.records ?? [], [list.data]);
-  const published = all.filter((f) => f.isActive).length;
-  const shown = all.filter((f) => {
-    if (filter === "pub" && !f.isActive) return false;
-    if (filter === "draft" && f.isActive) return false;
-    const q = search.trim();
-    return !q || f.question.includes(q) || f.answer.includes(q);
-  });
+  const meta = list.data ?? list.lastData;
+  const orderIds = meta?.displayOrderIds ?? [];
+  const published = meta?.publishedCount ?? 0;
 
   async function changed(ok: boolean) {
     if (!ok) return;
-    await list.refetch();
+    await list.refresh();
     void refreshSite(SITE_TAGS.faqs);
   }
 
@@ -55,7 +57,7 @@ export default function FaqsAdminPage() {
   }
 
   async function move(f: Faq, delta: -1 | 1) {
-    const ids = all.map((x) => x.id);
+    const ids = [...orderIds];
     const i = ids.indexOf(f.id);
     const j = i + delta;
     if (i < 0 || j < 0 || j >= ids.length) return;
@@ -72,8 +74,7 @@ export default function FaqsAdminPage() {
       ? await run("Faqs", "PUT", { id: draft.id, ...body }, t("faqAdmin.saved"))
       : await run("Faqs", "POST", { ...body, isActive: draft.isActive }, t("faqAdmin.added"));
     if (r.ok && draft.id) {
-      const current = all.find((f) => f.id === draft.id);
-      if (current && current.isActive !== draft.isActive) await run("Faqs/active", "PUT", { id: draft.id, isActive: draft.isActive }, undefined, { silent: true });
+      if (draft.originalActive !== draft.isActive) await run("Faqs/active", "PUT", { id: draft.id, isActive: draft.isActive }, undefined, { silent: true });
     }
     if (r.ok) setDraft(null);
     await changed(r.ok);
@@ -110,7 +111,7 @@ export default function FaqsAdminPage() {
       />
       {!staff ? (
         <Empty icon="lock" title={t("abar.staffOnlyT")} text={t("abar.staffOnlyS")} />
-      ) : list.isLoading ? (
+      ) : list.pending ? (
         <LoadingCards n={3} />
       ) : list.error ? (
         <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
@@ -119,9 +120,9 @@ export default function FaqsAdminPage() {
           <div className="toolbar">
             <Chips<Filter>
               items={[
-                { value: "all", label: t("faqAdmin.all"), count: all.length },
+                { value: "all", label: t("faqAdmin.all"), count: orderIds.length },
                 { value: "pub", label: t("faqAdmin.pubPill"), count: published },
-                { value: "draft", label: t("faqAdmin.draftPill"), count: all.length - published },
+                { value: "draft", label: t("faqAdmin.draftPill"), count: orderIds.length - published },
               ]}
               value={filter}
               onChange={setFilter}
@@ -130,11 +131,11 @@ export default function FaqsAdminPage() {
             <SearchBox value={search} onChange={setSearch} placeholder={t("faqAdmin.search")} className="search" />
           </div>
           <DataTable<Faq>
-            rows={shown}
+            rows={list.rows} pageSize={false}
             rowKey={(f) => f.id}
             empty={
               <div className="card">
-                <Empty icon="faq" title={all.length ? t("faqAdmin.noneFound") : t("faqAdmin.noneYet")} text={all.length ? t("faqAdmin.changeFilter") : t("faqAdmin.writeFirst")} />
+                <Empty icon="faq" title={orderIds.length ? t("faqAdmin.noneFound") : t("faqAdmin.noneYet")} text={orderIds.length ? t("faqAdmin.changeFilter") : t("faqAdmin.writeFirst")} />
               </div>
             }
             columns={[
@@ -150,7 +151,7 @@ export default function FaqsAdminPage() {
               {
                 header: t("faqAdmin.colOrder"),
                 cell: (f) => {
-                  const i = all.findIndex((x) => x.id === f.id);
+                  const i = orderIds.indexOf(f.id);
                   return (
                     <span className="flex items-center gap-1">
                       <button type="button" className="btn ghost xs ic" aria-label={t("faqAdmin.moveUp", { q: f.question })} disabled={busy || i <= 0} onClick={() => void move(f, -1)}>
@@ -159,7 +160,7 @@ export default function FaqsAdminPage() {
                       <b className="tabular-nums sm" style={{ minWidth: 18, textAlign: "center" }}>
                         {num(i + 1)}
                       </b>
-                      <button type="button" className="btn ghost xs ic" aria-label={t("faqAdmin.moveDown", { q: f.question })} disabled={busy || i < 0 || i >= all.length - 1} onClick={() => void move(f, 1)}>
+                      <button type="button" className="btn ghost xs ic" aria-label={t("faqAdmin.moveDown", { q: f.question })} disabled={busy || i < 0 || i >= orderIds.length - 1} onClick={() => void move(f, 1)}>
                         <Icon name="chevD" size="s" />
                       </button>
                     </span>
@@ -183,7 +184,7 @@ export default function FaqsAdminPage() {
                     <button
                       type="button"
                       className="btn sec xs"
-                      onClick={() => setDraft({ id: f.id, question: f.question, answer: f.answer, order: String(f.displayOrder), isActive: f.isActive })}
+                      onClick={() => setDraft({ id: f.id, question: f.question, answer: f.answer, order: String(f.displayOrder), isActive: f.isActive, originalActive: f.isActive })}
                     >
                       <Icon name="edit" size="s" />
                       {t("faqAdmin.edit")}
@@ -196,6 +197,7 @@ export default function FaqsAdminPage() {
               },
             ]}
           />
+          <ListNavigation page={list.page} pages={list.pages} onPage={list.goTo} busy={list.isFetching} />
         </>
       )}
 

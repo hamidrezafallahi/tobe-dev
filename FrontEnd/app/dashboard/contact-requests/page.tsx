@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState, type FormEvent, type MouseEvent } from "react";
 
+import { ListNavigation } from "@components/ui/ResponsiveList";
+import { usePagedApi } from "@lib/usePagedApi";
 import DashShell from "@components/shell/DashShell";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Switch, Tabs } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
@@ -27,8 +29,8 @@ function idFromUrl(): number | null {
   return Number(new URLSearchParams(window.location.search).get("id")) || null;
 }
 
-function listUrl(tab: Tab, query: string, page: number) {
-  const p = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+function listUrl(tab: Tab, query: string) {
+  const p = new URLSearchParams({ pageSize: String(PAGE_SIZE) });
   if (tab !== "all") p.set("isReviewed", tab === "done" ? "true" : "false");
   if (query) p.set("q", query);
   return `ContactRequests?${p.toString()}`;
@@ -114,26 +116,24 @@ export default function ContactRequestsPage() {
   const [tab, setTab] = useState<Tab>("new");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<number | null>(idFromUrl);
   const [form, setForm] = useState<Draft | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const list = useApi<ContactRequestList>(staff ? listUrl(tab, query, page) : null, { id: "contact-requests" });
+  const list = usePagedApi<ContactRequest, ContactRequestList>(staff ? listUrl(tab, query) : null, { id: "contact-requests", keyOf: row => row.id });
   const counts = useApi<ContactRequestList>(staff ? "ContactRequests?pageSize=1" : null, { id: "contact-requests-counts" });
   const detail = useApi<ContactRequest>(staff && openId ? `ContactRequests/${openId}` : null, { id: `contact-request-${openId}` });
   const { run, busy } = useAction();
 
-  const rows = list.data?.records ?? [];
+  const rows = list.rows;
   const selected = openId === null ? null : rows.find((r) => r.id === openId) ?? detail.data ?? null;
   const draft: Draft | null = form ?? (selected ? { reviewed: selected.isReviewed, note: selected.adminNote ?? "" } : null);
   const dirty = Boolean(selected && draft && (draft.reviewed !== selected.isReviewed || draft.note !== (selected.adminNote ?? "")));
   const all = counts.data?.totalCount ?? 0;
   const fresh = counts.data?.unreviewedCount ?? list.data?.unreviewedCount ?? 0;
-  const pages = Math.max(1, Math.ceil((list.data?.totalCount ?? 0) / PAGE_SIZE));
 
   function refresh() {
-    void list.refetch();
+    list.refresh();
     void counts.refetch();
     if (openId) void detail.refetch();
     dispatch(apiService.util.invalidateTags([{ type: "session", id: "shell-contacts" }]));
@@ -151,7 +151,7 @@ export default function ContactRequestsPage() {
   function applySearch(e: FormEvent) {
     e.preventDefault();
     setQuery(toLatinDigits(search.trim()));
-    setPage(1);
+
   }
   async function markReviewed(r: ContactRequest) {
     const res = await run("ContactRequests", "PUT", { id: r.id, isReviewed: true }, t("creq.reviewedToast", { name: nameOf(r) }));
@@ -213,7 +213,7 @@ export default function ContactRequestsPage() {
             value={tab}
             onChange={(v) => {
               setTab(v);
-              setPage(1);
+
             }}
             label={t("creq.tabsLabel")}
           />
@@ -224,7 +224,7 @@ export default function ContactRequestsPage() {
                 setSearch(v);
                 if (!v.trim()) {
                   setQuery("");
-                  setPage(1);
+
                 }
               }}
               placeholder={t("creq.searchPlaceholder")}
@@ -235,7 +235,7 @@ export default function ContactRequestsPage() {
             </button>
           </form>
 
-          {list.isLoading ? (
+          {list.pending ? (
             <LoadingCards n={3} />
           ) : list.error ? (
             <ErrorNote text={list.error} onRetry={() => void list.refetch()} />
@@ -257,19 +257,7 @@ export default function ContactRequestsPage() {
                 {t("creq.count", { count: list.data.totalCount })}
                 {query ? t("creq.searchFor", { query }) : ""}
               </span>
-              {pages > 1 ? (
-                <span className="flex items-center gap-2">
-                  <button type="button" className="btn sec xs" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                    {t("creq.prev")}
-                  </button>
-                  <span className="xs mut">
-                    {t("creq.pageOf", { page, pages })}
-                  </span>
-                  <button type="button" className="btn sec xs" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
-                    {t("creq.next")}
-                  </button>
-                </span>
-              ) : null}
+              <ListNavigation page={list.page} pages={list.pages} onPage={list.goTo} busy={list.isFetching} />
             </div>
           ) : null}
         </>

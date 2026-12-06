@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -55,7 +56,7 @@ export default function GrammarListClient({ lessons }: { lessons: GrammarListIte
           <Empty icon="note" title={t("grammarPage.emptyT")} text={t("grammarPage.emptyS")} />
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
-            {list.map((l) => (
+            <ResponsiveList resetKey={JSON.stringify([f,q])}>{list.map((l) => (
               <Link key={l.id} className="card hov flex flex-col gap-4" href={`/grammar/${l.slug}`}>
                 <div className="flex items-center gap-3 justify-between">
                   <Lvl level={l.level} />
@@ -73,7 +74,7 @@ export default function GrammarListClient({ lessons }: { lessons: GrammarListIte
                   <span className="sm mut">{l.summary}</span>
                 </div>
               </Link>
-            ))}
+            ))}</ResponsiveList>
           </div>
         )}
       </div>

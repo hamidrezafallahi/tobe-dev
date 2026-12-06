@@ -15,6 +15,7 @@ export function useApi<T>(url: string | null | undefined, opts?: { id?: string |
   const failure = useMemo(() => (res.isError || !ok ? failureFromRtk({ data: res.data, error: res.error }) : null), [res.isError, res.error, res.data, ok]);
   return {
     data: (ok ? res.data?.data : undefined) as T | undefined,
+    currentData: (res.currentData?.isSuccess !== false ? res.currentData?.data : undefined) as T | undefined,
     /** What went wrong, in the visitor's language; null while there is no failure. */
     error: failure ? errorText(failure, locale) : null,
     failure,

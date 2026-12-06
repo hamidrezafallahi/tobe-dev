@@ -126,7 +126,11 @@ public class Wave0StabilizeTests : IClassFixture<InstituteApiFactory>
         var student = await LoginAsync("student@institute.local", "ChangeMe!123");
         var teacher = await LoginAsync("teacher@institute.local", "ChangeMe!123");
         var mine = await GetJsonAsync(teacher, "/api/Classes/mine");
-        var classId = mine.GetProperty("data")[0].GetProperty("id").GetInt32();
+        var studentClasses = await GetJsonAsync(student, "/api/Classes/mine");
+        var enrolledIds = studentClasses.GetProperty("data").EnumerateArray()
+            .Select(c => c.GetProperty("id").GetInt32()).ToHashSet();
+        var classId = mine.GetProperty("data").EnumerateArray()
+            .Select(c => c.GetProperty("id").GetInt32()).First(enrolledIds.Contains);
         var sessionId = await OpenSessionAsync(teacher, classId);
 
         using var req = new HttpRequestMessage(HttpMethod.Post, $"/api/LiveSessions/{sessionId}/join");

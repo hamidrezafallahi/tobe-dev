@@ -23,6 +23,38 @@ public class RecordingMetadataTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
+    public async Task Recording_pages_keep_class_totals_and_return_newest_first()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var teacher = await LoginAsync("teacher@institute.local", "ChangeMe!123");
+        var teacherId = await FindUserIdAsync(director, "Teacher");
+        var classId = await CreateClassAsync(director, teacherId);
+        var sessionId = await OpenSessionAsync(teacher, classId);
+        int[] expected;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var recordings = Enumerable.Range(1, 3).Select(index =>
+            {
+                var recording = LanguageInstitute.Domain.Entities.SessionRecording.Start(sessionId, teacherId, "video/webm", $"paging-{index}.webm");
+                recording.Finish(128, 1);
+                return recording;
+            }).ToArray();
+            db.SessionRecordings.AddRange(recordings);
+            await db.SaveChangesAsync();
+            expected = recordings.Reverse().Select(row => row.Id).ToArray();
+        }
+
+        var first = (await GetJsonAsync(teacher, $"/api/Recordings?classId={classId}&page=1&pageSize=2")).GetProperty("data");
+        var second = (await GetJsonAsync(teacher, $"/api/Recordings?classId={classId}&page=2&pageSize=2")).GetProperty("data");
+        Assert.Equal(3, first.GetProperty("totalCount").GetInt32());
+        Assert.Contains(first.GetProperty("classes").EnumerateArray(), row =>
+            row.GetProperty("id").GetInt32() == classId && row.GetProperty("count").GetInt32() == 3);
+        Assert.Equal(expected, first.GetProperty("records").EnumerateArray()
+            .Concat(second.GetProperty("records").EnumerateArray()).Select(row => row.GetProperty("id").GetInt32()));
+    }
+
+    [Fact]
     public async Task P081_Start_then_stop_marks_Available_with_path()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");

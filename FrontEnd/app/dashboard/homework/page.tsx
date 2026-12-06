@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import { useState } from "react";
 
 import SubmissionDrawer, { type SubmissionTarget } from "@components/learn/SubmissionDrawer";
@@ -55,7 +56,7 @@ export default function HomeworkInboxPage() {
             <Empty icon={tab === "open" ? "checkC" : "inbox"} title={tab === "open" ? t("hw.noOpen") : t("hw.noPast")} />
           ) : (
             <div className="flex flex-col gap-2">
-              {items.map((h) => {
+              <ResponsiveList>{items.map((h) => {
                 const isPast = tab === "past";
                 const soon = new Date(h.dueAtUtc).getTime() - Date.now() < 86_400_000;
                 return (
@@ -81,7 +82,7 @@ export default function HomeworkInboxPage() {
                     </div>
                   </div>
                 );
-              })}
+              })}</ResponsiveList>
             </div>
           )}
         </>

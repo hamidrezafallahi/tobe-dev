@@ -33,7 +33,7 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
             query = query.Where(p => p.Course.LevelCode == level);
         }
 
-        var profiles = await query.ToListAsync(cancellationToken);
+        var profiles = await query.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).ToListAsync(cancellationToken);
         var courseIds = profiles.Select(p => p.CourseId).ToList();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
@@ -70,9 +70,6 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(f => f.CreatedAt).First());
 
         var items = profiles
-            .OrderBy(p => p.SortOrder)
-            .ThenBy(p => CefrLevels.Codes.ToList().IndexOf(p.Course.LevelCode))
-            .ThenBy(p => p.Course.Name)
             .Select(p =>
             {
                 latestFee.TryGetValue(p.CourseId, out var fee);
@@ -91,7 +88,8 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
                     fee?.Amount,
                     fee?.Currency,
                     openClassCounts.GetValueOrDefault(p.CourseId),
-                    teacherNames.GetValueOrDefault(p.CourseId) ?? []);
+                    teacherNames.GetValueOrDefault(p.CourseId) ?? [],
+                    p.SortOrder);
             })
             .ToList();
 
@@ -169,7 +167,7 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
                 && r.Status == ReviewStatus.Approved
                 && r.TeacherUserId != null
                 && teacherUserIds.Contains(r.TeacherUserId.Value))
-            .OrderByDescending(r => r.CreatedAt)
+            .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
             .ToListAsync(cancellationToken);
 
         return ServiceResult<PublicCourseDetailDto>.Ok(new PublicCourseDetailDto(
@@ -207,7 +205,7 @@ public class GetCoursePublicProfilesAdminQueryHandler(IUnitOfWork db)
     {
         var courses = await db.Courses.AsNoTracking()
             .Include(c => c.Program)
-            .OrderBy(c => c.Program.Name).ThenBy(c => c.Name)
+            .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
             .ToListAsync(cancellationToken);
         var profiles = await db.CoursePublicProfiles.AsNoTracking()
             .ToDictionaryAsync(p => p.CourseId, cancellationToken);
@@ -240,7 +238,7 @@ public class GetPublicTeachersQueryHandler(IUnitOfWork db)
             query = query.Where(p => p.Languages.Any(l => l.Language == language));
         }
 
-        var profiles = await query.ToListAsync(cancellationToken);
+        var profiles = await query.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).ToListAsync(cancellationToken);
         var userIds = profiles.Select(p => p.UserId).ToList();
         var ratings = await db.Reviews
             .Where(r => r.TargetType == ReviewTargetType.Teacher
@@ -253,7 +251,6 @@ public class GetPublicTeachersQueryHandler(IUnitOfWork db)
             .ToDictionary(g => g.Key, g => (IReadOnlyCollection<int>)g.Select(x => x.Rating).ToList());
 
         var items = profiles
-            .OrderBy(p => p.SortOrder).ThenBy(p => p.User.FullName)
             .Select(p => new PublicTeacherCardDto(
                 p.Id,
                 p.User.FullName,
@@ -262,7 +259,8 @@ public class GetPublicTeachersQueryHandler(IUnitOfWork db)
                 p.YearsOfExperience,
                 TeachingModeNames.ToNames(p.TeachingModes),
                 PublicSiteMap.Languages(p),
-                PublicSiteMap.Rating(byTeacher.GetValueOrDefault(p.UserId) ?? [])))
+                PublicSiteMap.Rating(byTeacher.GetValueOrDefault(p.UserId) ?? []),
+                p.SortOrder))
             .ToList();
 
         return ServiceResult<List<PublicTeacherCardDto>>.Ok(items);
@@ -327,7 +325,7 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
             .Where(r => r.TargetType == ReviewTargetType.Teacher
                 && r.TeacherUserId == profile.UserId
                 && r.Status == ReviewStatus.Approved)
-            .OrderByDescending(r => r.CreatedAt)
+            .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
             .ToListAsync(cancellationToken);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -391,7 +389,7 @@ public class GetTeacherProfilesAdminQueryHandler(IUnitOfWork db)
     {
         var teachers = await db.Users.AsNoTracking()
             .Where(u => u.Role.Name == RoleNames.Teacher)
-            .OrderBy(u => u.FullName)
+            .OrderByDescending(u => u.CreatedAt).ThenByDescending(u => u.Id)
             .ToListAsync(cancellationToken);
         var profiles = await db.TeacherProfiles.AsNoTracking()
             .Include(p => p.Languages)
@@ -419,7 +417,7 @@ public class GetInstituteReviewsQueryHandler(IUnitOfWork db)
         var ratings = await approved.Select(r => r.Rating).ToListAsync(cancellationToken);
         var take = Math.Clamp(request.Take, 1, 100);
         var latest = await approved
-            .OrderByDescending(r => r.CreatedAt)
+            .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
             .Take(take)
             .ToListAsync(cancellationToken);
 
@@ -471,10 +469,72 @@ public class GetReviewsAdminQueryHandler(IUnitOfWork db)
         }
 
         var items = await query
-            .OrderByDescending(r => r.CreatedAt)
+            .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
             .Take(Math.Clamp(request.Take, 1, 500))
             .ToListAsync(cancellationToken);
         return ServiceResult<List<ReviewAdminDto>>.Ok(items.Select(PublicSiteMap.ToAdmin).ToList());
+    }
+}
+
+public class GetReviewsAdminPageQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetReviewsAdminPageQuery, ServiceResult<ReviewAdminPageDto>>
+{
+    public async Task<ServiceResult<ReviewAdminPageDto>> Handle(
+        GetReviewsAdminPageQuery request, CancellationToken cancellationToken)
+    {
+        ReviewStatus? statusFilter = null;
+        if (!string.IsNullOrWhiteSpace(request.Status))
+        {
+            if (!Enum.TryParse<ReviewStatus>(request.Status, true, out var status) || !Enum.IsDefined(status))
+                return ServiceResult<ReviewAdminPageDto>.Failed("Unknown review status.");
+            statusFilter = status;
+        }
+
+        ReviewTargetType? targetFilter = null;
+        if (!string.IsNullOrWhiteSpace(request.Target))
+        {
+            if (!Enum.TryParse<ReviewTargetType>(request.Target, true, out var target) || !Enum.IsDefined(target))
+                return ServiceResult<ReviewAdminPageDto>.Failed("Unknown review target.");
+            targetFilter = target;
+        }
+
+        var reviews = db.Reviews.AsNoTracking().AsQueryable();
+        var counts = await reviews.GroupBy(r => new { r.Status, r.TargetType })
+            .Select(g => new { g.Key.Status, g.Key.TargetType, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        var statusCounts = counts.GroupBy(c => c.Status)
+            .ToDictionary(g => g.Key.ToString(), g => g.Sum(c => c.Count));
+        var targetCounts = counts.Where(c => statusFilter == null || c.Status == statusFilter)
+            .GroupBy(c => c.TargetType)
+            .ToDictionary(g => g.Key.ToString(), g => g.Sum(c => c.Count));
+
+        if (statusFilter is { } statusValue)
+            reviews = reviews.Where(r => r.Status == statusValue);
+        if (targetFilter is { } targetValue)
+            reviews = reviews.Where(r => r.TargetType == targetValue);
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLowerInvariant();
+            reviews = reviews.Where(r => (r.Author.FullName + "\n" + r.AuthorDisplayName + "\n"
+                    + (r.Teacher == null ? "" : r.Teacher.FullName) + "\n" + r.Comment)
+                .ToLower().Replace("ي", "ی").Replace("ك", "ک").Replace("‌", " ")
+                .Replace("۰", "0").Replace("۱", "1").Replace("۲", "2").Replace("۳", "3").Replace("۴", "4")
+                .Replace("۵", "5").Replace("۶", "6").Replace("۷", "7").Replace("۸", "8").Replace("۹", "9")
+                .Replace("٠", "0").Replace("١", "1").Replace("٢", "2").Replace("٣", "3").Replace("٤", "4")
+                .Replace("٥", "5").Replace("٦", "6").Replace("٧", "7").Replace("٨", "8").Replace("٩", "9")
+                .Contains(term));
+        }
+
+        var total = await reviews.CountAsync(cancellationToken);
+        var size = Math.Clamp(request.PageSize, 1, 100);
+        var page = Math.Clamp(request.Page, 1, total == 0 ? 1 : (total - 1) / size + 1);
+        var rows = await reviews.Include(r => r.Author).Include(r => r.Teacher)
+            .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+            .Skip((page - 1) * size).Take(size)
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<ReviewAdminPageDto>.Ok(new(
+            rows.Select(PublicSiteMap.ToAdmin).ToList(), total, page, size, statusCounts, targetCounts));
     }
 }
 
@@ -489,11 +549,12 @@ public class GetPlacementRequestsQueryHandler(IUnitOfWork db)
     {
         var query = db.PlacementRequests.AsNoTracking().AsQueryable();
 
+        PlacementRequestStatus? statusFilter = null;
         if (!string.IsNullOrWhiteSpace(request.Status))
         {
             if (!Enum.TryParse<PlacementRequestStatus>(request.Status, true, out var status) || !Enum.IsDefined(status))
                 return ServiceResult<PlacementRequestListDto>.Failed("Unknown request status.");
-            query = query.Where(p => p.Status == status);
+            statusFilter = status;
         }
 
         if (!string.IsNullOrWhiteSpace(request.Search))
@@ -506,12 +567,32 @@ public class GetPlacementRequestsQueryHandler(IUnitOfWork db)
                 || p.Language.Contains(term));
         }
 
-        var total = await query.CountAsync(cancellationToken);
+        if (request.Id is int id)
+            query = query.Where(p => p.Id == id);
+
+        Dictionary<string, int>? counts = null;
+        if (request.Page.HasValue)
+        {
+            var groups = await query.GroupBy(p => p.Status)
+                .Select(g => new { Status = g.Key, Count = g.Count() })
+                .ToListAsync(cancellationToken);
+            counts = groups.ToDictionary(g => g.Status.ToString(), g => g.Count);
+        }
+
+        if (statusFilter is { } filter)
+            query = query.Where(p => p.Status == filter);
+        var total = counts is null ? await query.CountAsync(cancellationToken)
+            : statusFilter is { } selected ? counts.GetValueOrDefault(selected.ToString()) : counts.Values.Sum();
+        var size = Math.Clamp(request.Take, 1, 500);
+        int? page = request.Page is int requested
+            ? Math.Clamp(requested, 1, total == 0 ? 1 : (total - 1) / size + 1)
+            : null;
         var newCount = await db.PlacementRequests.CountAsync(p => p.Status == PlacementRequestStatus.New, cancellationToken);
         var items = await query
             .OrderByDescending(p => p.CreatedAt)
             .ThenByDescending(p => p.Id)
-            .Take(Math.Clamp(request.Take, 1, 500))
+            .Skip(((page ?? 1) - 1) * size)
+            .Take(size)
             .ToListAsync(cancellationToken);
 
         var classIds = items.Where(p => p.RequestedClassId != null).Select(p => p.RequestedClassId!.Value).Distinct().ToList();
@@ -523,6 +604,7 @@ public class GetPlacementRequestsQueryHandler(IUnitOfWork db)
 
         return ServiceResult<PlacementRequestListDto>.Ok(new PlacementRequestListDto(
             total, newCount, items.Select(p => PublicSiteMap.ToDto(p,
-                p.RequestedClassId is int cid ? classTitles.GetValueOrDefault(cid) : null)).ToList()));
+                p.RequestedClassId is int cid ? classTitles.GetValueOrDefault(cid) : null)).ToList(),
+            page, page.HasValue ? size : null, counts));
     }
 }

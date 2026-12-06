@@ -17,9 +17,10 @@ public class GetPublishedGrammarLessonsQueryHandler(IUnitOfWork db)
             .AsNoTracking()
             .Include(l => l.PracticeQuestions)
             .Where(l => l.IsPublished)
+            .OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id)
             .ToListAsync(cancellationToken);
 
-        var items = GrammarOrdering.Sort(lessons).Select(GrammarMap.ToListDto).ToList();
+        var items = lessons.Select(GrammarMap.ToListDto).ToList();
         return ServiceResult<List<GrammarLessonListDto>>.Ok(items);
     }
 }
@@ -37,11 +38,12 @@ public class GetGrammarLessonBySlugQueryHandler(IUnitOfWork db)
         if (lesson is null)
             return ServiceResult<GrammarLessonDto>.Failed("Lesson not found.");
 
-        // Previous / next lesson in the same order as the public list (by CEFR level, then title).
+        // Previous / next lesson in the same order as the public list (newest first).
         var all = await db.GrammarLessons.AsNoTracking()
             .Where(l => l.IsPublished)
+            .OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id)
             .ToListAsync(cancellationToken);
-        var ordered = GrammarOrdering.Sort(all).ToList();
+        var ordered = all;
         var index = ordered.FindIndex(l => l.Id == lesson.Id);
         var previous = index > 0 ? ordered[index - 1] : null;
         var next = index >= 0 && index < ordered.Count - 1 ? ordered[index + 1] : null;
@@ -61,20 +63,6 @@ public class GetGrammarLessonBySlugQueryHandler(IUnitOfWork db)
         lesson.RelatedCourse?.Name,
         lesson.RelatedCourse?.LevelCode,
         GrammarMap.Practice(lesson));
-}
-
-internal static class GrammarOrdering
-{
-    public static IEnumerable<GrammarLesson> Sort(IEnumerable<GrammarLesson> lessons) =>
-        lessons
-            .OrderBy(l => LevelRank(l.Level))
-            .ThenBy(l => l.Title, StringComparer.OrdinalIgnoreCase);
-
-    private static int LevelRank(string level)
-    {
-        var index = LanguageInstitute.Domain.Enums.CefrLevels.Codes.ToList().IndexOf(level);
-        return index < 0 ? int.MaxValue : index;
-    }
 }
 
 internal static class GrammarMap
@@ -132,11 +120,9 @@ public class GetAllGrammarLessonsQueryHandler(IUnitOfWork db)
         var lessons = await query
             .AsNoTracking()
             .Include(l => l.PracticeQuestions)
+            .OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id)
             .ToListAsync(cancellationToken);
         var items = lessons
-            .OrderBy(l => l.IsPublished)
-            .ThenBy(l => l.Level)
-            .ThenBy(l => l.Title)
             .Select(GrammarMap.ToListDto)
             .ToList();
 

@@ -46,7 +46,10 @@ public record AuditLogDto(
     string? AfterJson,
     DateTime At);
 
-public record AuditLogSearchResultDto(IReadOnlyList<AuditLogDto> Items);
+public record SessionRecordingClassDto(int Id, string Title, int Count);
+public record SessionRecordingPageDto(IReadOnlyList<SessionRecordingListItemDto> Records, int TotalCount, int PageNumber, int PageSize, IReadOnlyList<SessionRecordingClassDto> Classes);
+
+public record AuditLogSearchResultDto(IReadOnlyList<AuditLogDto> Items, int? TotalCount = null, int? PageNumber = null, int? PageSize = null);
 
 public record RoleDto(int Id, string Name);
 

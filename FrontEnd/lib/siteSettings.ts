@@ -33,7 +33,13 @@ export function getCurrentAnnouncement(): Promise<AnnouncementBar | null> {
 }
 
 /** Published questions in display order; rows without text are dropped so no empty accordion renders. */
-export async function getPublishedFaqs(limit = 100): Promise<Faq[]> {
-  const page = await getPublic<PagedList<Faq>>(`Faqs?page=1&pageSize=${limit}&onlyActives=true`, SITE_TAGS.faqs);
-  return (page?.records ?? []).filter((f) => f.question?.trim() && f.answer?.trim());
+export async function getPublishedFaqs(limit?: number): Promise<Faq[]> {
+  const fetchPage = (page: number, size: number) =>
+    getPublic<PagedList<Faq>>(`Faqs?page=${page}&pageSize=${size}&onlyActives=true`, SITE_TAGS.faqs);
+  const first = await fetchPage(1, limit ?? 100);
+  if (!first) return [];
+  const count = limit === undefined ? Math.ceil(first.totalCount / first.pageSize) : 1;
+  const rest = await Promise.all(Array.from({ length: Math.max(0, count - 1) }, (_, index) => fetchPage(index + 2, first.pageSize)));
+  const records = [...first.records, ...rest.flatMap(page => page?.records ?? [])];
+  return records.filter((f) => f.question?.trim() && f.answer?.trim());
 }

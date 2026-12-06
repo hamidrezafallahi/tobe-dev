@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import DashShell from "@components/shell/DashShell";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
@@ -138,7 +139,7 @@ export default function BroadcastsPage() {
             ) : (history.data ?? []).length === 0 ? (
               <Empty icon="megaphone" title={t("broadcast.emptyT")} text={t("broadcast.emptyS")} />
             ) : (
-              (history.data ?? []).map((b) => (
+              <ResponsiveList>{(history.data ?? []).map((b) => (
                 <div key={b.id} className="flex flex-col gap-1" style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}>
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <b className="sm">{b.title}</b>
@@ -151,7 +152,7 @@ export default function BroadcastsPage() {
                     {b.authorName} · {ago(b.publishedAt)} · {t("broadcast.reached", { count: num(b.recipientCount) })}
                   </span>
                 </div>
-              ))
+              ))}</ResponsiveList>
             )}
           </section>
         </div>

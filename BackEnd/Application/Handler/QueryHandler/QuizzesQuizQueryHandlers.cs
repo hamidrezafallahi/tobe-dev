@@ -26,7 +26,7 @@ public class GetClassQuizzesQueryHandler(IUnitOfWork db)
             query = query.Where(q => q.IsPublished);
 
         var items = await query
-            .OrderBy(q => q.Title)
+            .OrderByDescending(q => q.CreatedAt).ThenByDescending(q => q.Id)
             .Select(q => new ClassQuizSummaryDto(
                 q.Id,
                 q.ClassId,

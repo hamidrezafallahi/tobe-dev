@@ -74,9 +74,6 @@ public class UpdateUserCommandHandler(
         if (!RoleNames.CanAssignRole(callerRole, user.Role.Name))
             return ServiceResult<UserDto>.Forbidden("You cannot change an account with this role.");
 
-        user.UpdateProfile(request.FullName, request.Phone, request.CurrentUserId);
-        user.SetActive(request.IsActive, request.CurrentUserId);
-
         var beforeRole = user.Role.Name;
         string roleName = beforeRole;
         var roleChanged = false;
@@ -98,6 +95,14 @@ public class UpdateUserCommandHandler(
 
             roleName = role.Name;
         }
+
+        if (!request.KeepEmptyProfileFields || request.FullName is not null || request.Phone is not null)
+            user.UpdateProfile(
+                request.FullName ?? (request.KeepEmptyProfileFields ? user.FullName : string.Empty),
+                request.KeepEmptyProfileFields ? request.Phone ?? user.Phone : request.Phone,
+                request.CurrentUserId);
+        if (request.IsActive is bool isActive)
+            user.SetActive(isActive, request.CurrentUserId);
 
         if (!string.IsNullOrWhiteSpace(request.NewPassword))
             user.SetPasswordHash(passwordHasher.HashPassword(user, request.NewPassword), request.CurrentUserId);

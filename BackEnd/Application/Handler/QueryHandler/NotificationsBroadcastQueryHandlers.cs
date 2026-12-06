@@ -14,7 +14,7 @@ public class GetNotificationBroadcastsQueryHandler(IUnitOfWork db)
         CancellationToken cancellationToken)
     {
         var rows = await db.NotificationBroadcasts
-            .OrderByDescending(b => b.PublishedAt)
+            .OrderByDescending(b => b.PublishedAt).ThenByDescending(b => b.Id)
             .Take(50)
             .Select(b => new
             {

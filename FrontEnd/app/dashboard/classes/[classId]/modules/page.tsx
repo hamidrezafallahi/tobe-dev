@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -174,7 +175,7 @@ export default function ClassModulesPage() {
             <Empty icon="layers" title={t("modules.emptyT")} text={t("modules.emptyS")} action={<button type="button" className="btn pri" onClick={() => setCreating(true)}>{t("modules.new")}</button>} />
           ) : (
             <div className="flex flex-col gap-4">
-              {modules.map((m, i) => (
+              <ResponsiveList>{modules.map((m, i) => (
                 <section
                   key={m.id}
                   className="card flex flex-col gap-4"
@@ -244,7 +245,7 @@ export default function ClassModulesPage() {
 
                   {m.items.length ? (
                     <ul className="flex flex-col gap-1">
-                      {m.items.map((it, j) => {
+                      <ResponsiveList inList>{m.items.map((it, j) => {
                         const [icon, label] = itemMeta(it);
                         return (
                           <li
@@ -285,7 +286,7 @@ export default function ClassModulesPage() {
                             </span>
                           </li>
                         );
-                      })}
+                      })}</ResponsiveList>
                     </ul>
                   ) : (
                     <p className="sm mut">{t("modules.noItems")}</p>
@@ -305,7 +306,7 @@ export default function ClassModulesPage() {
                     </button>
                   </div>
                 </section>
-              ))}
+              ))}</ResponsiveList>
             </div>
           )}
         </>

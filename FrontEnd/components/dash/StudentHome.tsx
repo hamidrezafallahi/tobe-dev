@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useMemo } from "react";
 
@@ -213,7 +214,7 @@ export default function StudentHome() {
                 <b className="h3">{next && isToday(next.startsAtUtc) ? t("studentHome.todayMore") : t("studentHome.todayList")}</b>
                 <span className="xs mut">{fmtIntl(new Date(), { weekday: "long", day: "numeric", month: "long" })}</span>
               </div>
-              {others.map((o) => {
+              <ResponsiveList>{others.map((o) => {
                 const over = isOver(o);
                 const c = myClasses.find((x) => x.id === o.classId);
                 return (
@@ -243,7 +244,7 @@ export default function StudentHome() {
                     ) : null}
                   </div>
                 );
-              })}
+              })}</ResponsiveList>
             </section>
           ) : null}
         </div>
@@ -294,7 +295,7 @@ export default function StudentHome() {
         </section>
       </div>
 
-      {offers.map((o) => (
+      <ResponsiveList>{offers.map((o) => (
         <div key={o.id} className="note navy flex items-center gap-3 flex-wrap">
           <Icon name="flag" />
           <div className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0, minWidth: 200 }}>
@@ -310,7 +311,7 @@ export default function StudentHome() {
             </button>
           </div>
         </div>
-      ))}
+      ))}</ResponsiveList>
 
       <div className="grid grid-cols-1 gap-3 sm:gap-5 sm:grid-cols-2 desktop:grid-cols-3">
         <section className="card flex flex-col gap-4">
@@ -377,7 +378,7 @@ export default function StudentHome() {
                         {t("studentHome.sessionCount", { count: sessions.length })}
                       </span>
                       <ol role="list" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                        {sessions.map((session) => {
+                        <ResponsiveList inList>{sessions.map((session) => {
                           const tone = sessionTone(session);
                           const number = num(session.sequenceNo);
                           const status = session.isLive && tone === "pending" ? "live" : tone;
@@ -395,7 +396,7 @@ export default function StudentHome() {
                               <span className="sr-only">{label}</span>
                             </li>
                           );
-                        })}
+                        })}</ResponsiveList>
                       </ol>
                     </div>
                   ) : null}

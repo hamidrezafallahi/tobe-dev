@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
@@ -254,7 +255,7 @@ export default function ClassEnrollmentsPage() {
           ) : (
             <div className="flex flex-col gap-2">
               {wl.length === 0 ? <Empty icon="clock" title={t("enrollPage.waitlistEmptyT")} text={t("enrollPage.waitlistEmptyS")} /> : null}
-              {wl.map((w) => (
+              <ResponsiveList>{wl.map((w) => (
                 <div key={w.id} className="card s flex items-center gap-4 flex-wrap">
                   <b className="tabular-nums" style={{ fontSize: 20, color: "var(--faint)" }}>
                     {num(w.position)}
@@ -271,7 +272,7 @@ export default function ClassEnrollmentsPage() {
                     </button>
                   ) : null}
                 </div>
-              ))}
+              ))}</ResponsiveList>
               <p className="xs mut">{t("enrollPage.autoOffer")}</p>
             </div>
           )}

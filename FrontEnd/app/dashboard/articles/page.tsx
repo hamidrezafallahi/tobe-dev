@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import DashShell from "@components/shell/DashShell";
@@ -230,7 +231,7 @@ export default function ArticlesAdminPage() {
 
   const listPanel = (
     <aside className={cx("card s flex flex-col gap-1", form && "dt-only")} style={{ maxHeight: "calc(100dvh - 180px)", overflow: "auto" }}>
-      {articles.map((a) => (
+      <ResponsiveList>{articles.map((a) => (
         <button
           key={a.id}
           type="button"
@@ -244,7 +245,7 @@ export default function ArticlesAdminPage() {
           </span>
           {a.isPublished ? <Pill tone="ok">{t("articlesAdmin.published")}</Pill> : <Pill>{t("articlesAdmin.draft")}</Pill>}
         </button>
-      ))}
+      ))}</ResponsiveList>
       {articles.length === 0 ? (
         <p className="sm mut" style={{ padding: 8 }}>
           {t("articlesAdmin.empty")}

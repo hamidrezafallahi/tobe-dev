@@ -1,20 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { ListNavigation } from "@components/ui/ResponsiveList";
+import { usePagedApi } from "@lib/usePagedApi";
 
 import { ErrorNote, LoadingCards } from "@components/ui/kit";
 import { useI18n } from "@lib/i18n/useI18n";
-import { useApi } from "@lib/useApi";
 import type { SurveyReport } from "@models/surveys";
-import PageButtons from "./PageButtons";
 
 export default function SurveyResults({ classId }: { classId: string }) {
   const { t, num } = useI18n();
-  const [page, setPage] = useState(1);
-  const report = useApi<SurveyReport>(`MidcourseSurveys/${classId}/results?page=${page}`, { fresh: true });
+  const report = usePagedApi<NonNullable<SurveyReport["students"]>["records"][number], SurveyReport>(`MidcourseSurveys/${classId}/results`, { fresh: true, selectPage: data => data.students, keyOf: row => row.studentId });
   if (report.error) return <ErrorNote text={report.error} onRetry={() => void report.refetch()} />;
-  if (!report.data) return <LoadingCards n={2} />;
-  const { students, results, responseCount } = report.data;
+  const data = report.data ?? report.lastData;
+  if (!data) return <LoadingCards n={2} />;
+  const { students, results, responseCount } = data;
   const questions = new Map(results.map(result => [result.question.id, result.question]));
   return (
     <div className="grid max-w-4xl gap-4">
@@ -36,7 +35,7 @@ export default function SurveyResults({ classId }: { classId: string }) {
           </ul>
         </section>
       ))}
-      {students?.records.map(student => (
+      {report.rows.map(student => (
         <details key={student.studentId} className="rounded-xl border border-(--line) bg-(--card) p-4">
           <summary className="cursor-pointer font-semibold">{student.studentName}</summary>
           <dl className="mt-3 grid gap-2">
@@ -52,7 +51,7 @@ export default function SurveyResults({ classId }: { classId: string }) {
           </dl>
         </details>
       ))}
-      {students ? <PageButtons data={students} onPage={setPage} /> : null}
+      {students ? <ListNavigation page={report.page} pages={report.pages} onPage={report.goTo} busy={report.isFetching} /> : null}
     </div>
   );
 }

@@ -69,7 +69,7 @@ public class GetMyWaitlistQueryHandler(IUnitOfWork db, INotificationQueue queue)
                 && (w.Status == WaitlistStatus.Waiting
                     || w.Status == WaitlistStatus.Offered
                     || w.Status == WaitlistStatus.Expired))
-            .OrderByDescending(w => w.QueuedAt)
+            .OrderByDescending(w => w.QueuedAt).ThenByDescending(w => w.Id)
             .ToListAsync(cancellationToken);
 
         return ServiceResult<List<WaitlistEntryDto>>.Ok(

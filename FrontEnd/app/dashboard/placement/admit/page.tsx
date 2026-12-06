@@ -1,5 +1,6 @@
 "use client";
 
+import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
@@ -397,14 +398,14 @@ export default function PlacementAdmitPage() {
                     <Icon name="info" />
                     <span className="sm">
                       {t("admit.fullNote", { count: full.length })}{" "}
-                      {full.map((c, i) => (
+                      <ResponsiveList>{full.map((c, i) => (
                         <span key={c.classId}>
                           {i ? t("fmt.listSep") : ""}
                           <Link className="lnk" href={`/dashboard/classes/${c.classId}/enrollments`}>
                             {c.title}
                           </Link>
                         </span>
-                      ))}
+                      ))}</ResponsiveList>
                     </span>
                   </div>
                 ) : null}

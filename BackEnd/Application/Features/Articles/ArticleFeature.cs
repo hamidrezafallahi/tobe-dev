@@ -200,7 +200,7 @@ public class GetAllArticlesQueryHandler(IUnitOfWork db)
     public async Task<ServiceResult<List<ArticleSummaryDto>>> Handle(GetAllArticlesQuery request, CancellationToken ct)
     {
         var rows = await db.Articles.WithRelations()
-            .OrderBy(a => a.IsPublished).ThenByDescending(a => a.UpdatedAt ?? a.CreatedAt)
+            .OrderByDescending(a => a.UpdatedAt ?? a.CreatedAt)
             .ToListAsync(ct);
         return ServiceResult<List<ArticleSummaryDto>>.Ok(rows.Select(ArticleMap.Summary).ToList());
     }

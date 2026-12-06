@@ -58,7 +58,7 @@ public class GetLibraryItemsQueryHandler(IUnitOfWork db)
             return ServiceResult<List<LibraryItemDto>>.Forbidden("Forbidden.");
         }
 
-        var items = await query.OrderByDescending(i => i.CreatedAt)
+        var items = await query.OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.Id)
             .Select(i => new LibraryItemDto(
                 i.Id, i.Title, i.Description, i.MediaType, i.FilePath, i.MimeType,
                 i.UploadedByUserId, i.UploadedBy.FullName, i.CreatedAt))

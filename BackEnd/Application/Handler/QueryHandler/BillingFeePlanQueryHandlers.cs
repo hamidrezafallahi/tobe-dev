@@ -28,7 +28,7 @@ public class GetFeePlansQueryHandler(IUnitOfWork db)
             query = query.Where(p => p.TermId == request.TermId);
 
         var rows = await query
-            .OrderBy(p => p.Title)
+            .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
             .ThenBy(p => p.Id)
             .ToListAsync(cancellationToken);
         return ServiceResult<List<FeePlanDto>>.Ok(rows.Select(FeePlanMapper.ToDto).ToList());

@@ -54,14 +54,9 @@ public class GetVocabularyWordsQueryHandler(IUnitOfWork db)
 
         var total = await query.CountAsync(cancellationToken);
 
-        var ordered = string.IsNullOrEmpty(q)
-            ? query.OrderBy(w => w.NormalizedWord)
-            : query
-                .OrderBy(w => w.NormalizedWord == q ? 0 : w.NormalizedWord.StartsWith(q) ? 1 : 2)
-                .ThenBy(w => w.NormalizedWord.Length)
-                .ThenBy(w => w.NormalizedWord);
-
-        var words = await ordered
+        var words = await query
+            .OrderByDescending(w => w.CreatedAt)
+            .ThenByDescending(w => w.Id)
             .Skip((page - 1) * size)
             .Take(size)
             .ToListAsync(cancellationToken);

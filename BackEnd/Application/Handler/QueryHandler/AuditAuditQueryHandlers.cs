@@ -51,8 +51,18 @@ public class SearchAuditLogsQueryHandler(IUnitOfWork db)
                 || (a.AfterJson != null && a.AfterJson.ToLower().Contains(q)));
         }
 
-        var rows = await query
-            .OrderByDescending(a => a.At)
+        var ordered = query.OrderByDescending(a => a.At).ThenByDescending(a => a.Id);
+        int? total = null;
+        int? page = null;
+        IQueryable<AuditLog> window = ordered;
+        if (request.Page is int requested)
+        {
+            total = await query.CountAsync(cancellationToken);
+            page = Math.Clamp(requested, 1, total.Value == 0 ? 1 : (total.Value - 1) / take + 1);
+            window = ordered.Skip((page.Value - 1) * take);
+        }
+
+        var rows = await window
             .Take(take)
             .Select(a => new AuditLogDto(
                 a.Id,
@@ -66,7 +76,7 @@ public class SearchAuditLogsQueryHandler(IUnitOfWork db)
                 a.At))
             .ToListAsync(cancellationToken);
 
-        return ServiceResult<AuditLogSearchResultDto>.Ok(new AuditLogSearchResultDto(rows));
+        return ServiceResult<AuditLogSearchResultDto>.Ok(new AuditLogSearchResultDto(rows, total, page, page.HasValue ? take : null));
     }
 }
 

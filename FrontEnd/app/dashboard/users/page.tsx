@@ -6,6 +6,7 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Seg, Switch, Tabs } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
+import { errorText, type ApiFailure } from "@lib/errors";
 import { toLatinDigits } from "@lib/fa";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
@@ -15,6 +16,11 @@ import { useAppSelector } from "@store/index";
 type User = { id: number; email: string; fullName: string; phone?: string | null; role: string; isActive: boolean; mustChangePassword: boolean };
 type Form = { id?: number; fullName: string; email: string; phone: string; role: string; password: string; isActive: boolean };
 type Status = "all" | "active" | "inactive" | "must";
+type ImportResult = {
+  created: number;
+  updated: number;
+  errors: (Pick<ApiFailure, "code" | "args" | "fieldErrors"> & { row: number })[];
+};
 const ROLES = ["Student", "Teacher", "Staff", "Director"] as const;
 const ROLE_TONE: Record<string, "" | "teal" | "navy" | "warn"> = { Student: "", Teacher: "teal", Staff: "navy", Director: "warn", Developer: "navy" };
 
@@ -27,15 +33,19 @@ function genPassword() {
 
 /** Accounts for every role: create (with an initial password), edit, deactivate. */
 export default function UsersPage() {
-  const { t, roleLabel } = useI18n();
+  const { t, locale, roleLabel } = useI18n();
   const me = useAppSelector((s) => s.auth.user);
   const myRole = useAppSelector((s) => s.auth.role);
   const { data, isLoading, error, refetch } = useApi<User[]>("Users", { id: "users-all" });
   const { run, busy } = useAction();
+  const { run: importWorkbook, busy: importing } = useAction();
   const [tab, setTab] = useState("all");
   const [status, setStatus] = useState<Status>("all");
   const [q, setQ] = useState("");
   const [form, setForm] = useState<Form | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
 
   const users = useMemo(() => data ?? [], [data]);
   const count = (r: string) => users.filter((u) => u.role === r).length;
@@ -44,9 +54,8 @@ export default function UsersPage() {
     .filter((u) => (status === "active" ? u.isActive : status === "inactive" ? !u.isActive : status === "must" ? u.mustChangePassword : true))
     .filter((u) => {
       const term = toLatinDigits(q.trim()).toLowerCase();
-      return !term || u.fullName.toLowerCase().includes(term) || u.email.toLowerCase().includes(term) || (u.phone ?? "").includes(term);
-    })
-    .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      return !term || String(u.id) === term || u.fullName.toLowerCase().includes(term) || u.email.toLowerCase().includes(term) || (u.phone ?? "").includes(term);
+    });
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -66,16 +75,45 @@ export default function UsersPage() {
     if (r.ok) void refetch();
   }
 
+  async function submitImport(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!importFile || importing) return;
+    const importForm = e.currentTarget;
+    const body = new FormData();
+    body.append("file", importFile);
+    setImportResult(null);
+    const result = await importWorkbook<ImportResult>("Users/import", "POST", body);
+    if (result.ok && result.data) {
+      setImportResult(result.data);
+      setImportFile(null);
+      importForm.reset();
+      if (result.data.created || result.data.updated) void refetch();
+    }
+  }
+
+  function closeImport() {
+    if (importing) return;
+    setImportOpen(false);
+    setImportFile(null);
+    setImportResult(null);
+  }
+
   return (
     <DashShell title={t("usersAdmin.title")}>
       <PageHead
         title={t("usersAdmin.title")}
         sub={t("usersAdmin.sub")}
         actions={
-          <button type="button" className="btn pri" onClick={() => setForm({ fullName: "", email: "", phone: "", role: tab !== "all" && canAssignRole(myRole, tab) ? tab : "Student", password: genPassword(), isActive: true })}>
-            <Icon name="plus" size="s" />
-            {t("usersAdmin.new")}
-          </button>
+          <>
+            <button type="button" className="btn sec" onClick={() => setImportOpen(true)}>
+              <Icon name="upload" size="s" />
+              {t("usersAdmin.importExcel")}
+            </button>
+            <button type="button" className="btn pri" onClick={() => setForm({ fullName: "", email: "", phone: "", role: tab !== "all" && canAssignRole(myRole, tab) ? tab : "Student", password: genPassword(), isActive: true })}>
+              <Icon name="plus" size="s" />
+              {t("usersAdmin.new")}
+            </button>
+          </>
         }
       />
       {isLoading ? (
@@ -103,10 +141,11 @@ export default function UsersPage() {
             </label>
           </div>
           <DataTable
-            rows={rows}
+            rows={rows} resetKey={JSON.stringify([tab, status, q])}
             rowKey={(u) => u.id}
             empty={<Empty icon="users" title={t("usersAdmin.emptyT")} />}
             columns={[
+              { header: t("usersAdmin.colId"), cell: (u) => <span className="tabular-nums ltr">{u.id}</span> },
               {
                 header: t("usersAdmin.colUser"),
                 cell: (u) => (
@@ -156,6 +195,59 @@ export default function UsersPage() {
           />
         </>
       )}
+
+      <Drawer
+        open={importOpen}
+        onClose={closeImport}
+        title={t("usersAdmin.importExcel")}
+        footer={
+          <button type="submit" form="users-import" className="btn pri flex-1" disabled={importing || !importFile}>
+            {importing ? t("usersAdmin.importing") : t("usersAdmin.importExcel")}
+          </button>
+        }
+      >
+        {importOpen && (
+          <form id="users-import" className="flex flex-col gap-4" onSubmit={(e) => void submitImport(e)}>
+            <p className="sm mut">{t("usersAdmin.importHint")}</p>
+            <a className="btn sec self-start" href="/users-import-template.xlsx" download>
+              {t("usersAdmin.downloadTemplate")}
+            </a>
+            <Field label={t("usersAdmin.importFile")} hint={t("usersAdmin.importLimit")}>
+              <input
+                className="inp"
+                name="file"
+                type="file"
+                accept=".xlsx"
+                disabled={importing}
+                required
+                onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
+              />
+            </Field>
+            {importResult && (
+              <div role="status" className="flex flex-col gap-2 sm">
+                <b>{t("usersAdmin.importSummary", {
+                  created: importResult.created,
+                  updated: importResult.updated,
+                  failed: importResult.errors.length,
+                })}</b>
+                {importResult.errors.length > 0 && (
+                  <>
+                    <p className="mut">{t("usersAdmin.importRetry")}</p>
+                    <ul className="list-disc ps-5">
+                      {importResult.errors.map(({ row, ...failure }) => (
+                        <li key={row}>{t("usersAdmin.importRow", {
+                          row,
+                          error: errorText({ kind: "server", status: 400, ...failure }, locale),
+                        })}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
+          </form>
+        )}
+      </Drawer>
 
       <Drawer
         open={form !== null}
