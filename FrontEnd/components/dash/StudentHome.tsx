@@ -13,6 +13,21 @@ import { useAppSelector } from "@store/index";
 
 const OPEN_INVOICE = new Set(["Issued", "PartiallyPaid", "Overdue"]);
 
+const SESSION_TONES = {
+  completed: "border-emerald-700 bg-emerald-700 text-white",
+  cancelled: "border-red-700 bg-red-700 text-white",
+  pending: "border-slate-300 bg-white text-slate-800",
+};
+
+function sessionTone(session: OccurrenceItem) {
+  if (session.status === "Cancelled") return "cancelled";
+  // The API keeps the linked occurrence in Live status after its room closes.
+  if (session.status === "Completed" || (session.status === "Live" && session.isLive === false)) {
+    return "completed";
+  }
+  return "pending";
+}
+
 /** Over: its time has passed, or the teacher already ended it (the session id stays on the occurrence). */
 function isOver(o: OccurrenceItem) {
   return !o.isLive && (Boolean(o.liveSessionId) || new Date(o.endsAtUtc).getTime() < Date.now());
@@ -27,7 +42,7 @@ export default function StudentHome() {
   const user = useAppSelector((s) => s.auth.user);
   const { fromUtc, toUtc } = useMemo(() => windowUtc(0, 8), []);
   const classes = useApi<MyClass[]>("Classes/mine", { id: "mine" });
-  const occ = useApi<OccurrenceItem[]>(`Occurrences/mine?fromUtc=${encodeURIComponent(fromUtc)}&toUtc=${encodeURIComponent(toUtc)}`, { id: "home-occ" });
+  const occ = useApi<OccurrenceItem[]>("Occurrences/mine", { id: "home-occ" });
   const progress = useApi<StudentProgress[]>("Progress/mine", { id: "progress-mine" });
   const waitlist = useApi<WaitlistEntryItem[]>("Waitlist/mine", { id: "mine" });
   const inbox = useApi<HomeworkInbox>("Assignments/inbox", { id: "shell-inbox" });
@@ -37,8 +52,26 @@ export default function StudentHome() {
   const { run, busy } = useAction();
 
   const myClasses = classes.data ?? [];
+  const sessionsByClass = useMemo(() => {
+    const grouped = new Map<number, OccurrenceItem[]>();
+    for (const session of occ.data ?? []) {
+      const sessions = grouped.get(session.classId);
+      if (sessions) sessions.push(session);
+      else grouped.set(session.classId, [session]);
+    }
+    for (const sessions of grouped.values()) {
+      sessions.sort((a, b) => a.sequenceNo - b.sequenceNo);
+    }
+    return grouped;
+  }, [occ.data]);
+  const from = Date.parse(fromUtc);
+  const to = Date.parse(toUtc);
+  const recentOccurrences = (occ.data ?? []).filter((o) => {
+    const starts = Date.parse(o.startsAtUtc);
+    return starts >= from && starts < to;
+  });
   const liveClass = myClasses.find((c) => c.isLive && c.sessionId);
-  const upcoming = (occ.data ?? [])
+  const upcoming = recentOccurrences
     // A class the teacher already ended keeps its liveSessionId but is no longer live — it is not "upcoming".
     .filter((o) => o.status !== "Cancelled" && new Date(o.endsAtUtc).getTime() > Date.now() && (o.isLive || !o.liveSessionId))
     .sort((a, b) => a.startsAtUtc.localeCompare(b.startsAtUtc));
@@ -59,7 +92,7 @@ export default function StudentHome() {
   const dueToday = openHw.filter((h) => isToday(h.dueAtUtc)).length;
 
   // Every class of the day, held ones included; the hero card shows `next`, the rest are listed under it.
-  const today = (occ.data ?? []).filter((o) => o.status !== "Cancelled" && isToday(o.startsAtUtc)).sort((a, b) => a.startsAtUtc.localeCompare(b.startsAtUtc));
+  const today = recentOccurrences.filter((o) => o.status !== "Cancelled" && isToday(o.startsAtUtc)).sort((a, b) => a.startsAtUtc.localeCompare(b.startsAtUtc));
   const others = today.filter((o) => o.id !== next?.id);
   const todayCount = today.length;
   const line =
@@ -316,9 +349,14 @@ export default function StudentHome() {
             myClasses.map((c) => {
               const p = prog.find((x) => x.classId === c.id);
               const nx = upcoming.find((o) => o.classId === c.id);
+              const sessions = sessionsByClass.get(c.id) ?? [];
               const done = p && p.occurrenceCount ? Math.round((p.presentOrExcusedCount / Math.max(1, p.occurrenceCount)) * 100) : null;
               return (
-                <Link key={c.id} className="col gap-s" href={`/dashboard/classes/${c.id}/learn`} style={{ padding: 12, borderRadius: 12, border: "1px solid var(--line-2)" }}>
+                <Link
+                  key={c.id}
+                  className="flex min-w-0 flex-col gap-2 rounded-xl border border-(--line-2) bg-(--card) p-3 shadow-sm transition-shadow hover:shadow-md"
+                  href={`/dashboard/classes/${c.id}/learn`}
+                >
                   <span className="row gap-s">
                     <Lvl level={c.level} />
                     <b className="sm grow">{c.title}</b>
@@ -333,10 +371,38 @@ export default function StudentHome() {
                     ) : null}
                   </span>
                   <span className="xs mut">{[c.teacherName, c.termName].filter(Boolean).join(" · ")}</span>
+                  {sessions.length > 0 ? (
+                    <div className="flex flex-col gap-2 border-t border-(--line) pt-3">
+                      <span className="text-xs font-semibold text-(--text)">
+                        {t("studentHome.sessionCount", { count: sessions.length })}
+                      </span>
+                      <ol role="list" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+                        {sessions.map((session) => {
+                          const tone = sessionTone(session);
+                          const number = num(session.sequenceNo);
+                          const status = session.isLive && tone === "pending" ? "live" : tone;
+                          const label = t("studentHome.sessionLabel", {
+                            number,
+                            status: t(`studentHome.sessionStatus.${status}`),
+                          });
+                          return (
+                            <li
+                              key={session.id}
+                              title={label}
+                              className={`grid size-8 shrink-0 place-items-center rounded-full border text-xs font-semibold tabular-nums ${SESSION_TONES[tone]}`}
+                            >
+                              <span aria-hidden="true">{number}</span>
+                              <span className="sr-only">{label}</span>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  ) : null}
                   {p ? (
                     <span className="row gap-s xs">
                       <Bar value={p.finalPercent} />
-                      <span className="num mut" style={{ whiteSpace: "nowrap" }}>
+                      <span className="num mut whitespace-nowrap">
                         {t("studentHome.grade", { value: pct(Math.round(p.finalPercent)) })}
                         {done != null ? t("studentHome.attendanceShort", { value: pct(done) }) : ""}
                       </span>

@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import Icon from "@components/ui/Icon";
 import { useI18n } from "@lib/i18n/useI18n";
 
+const SCROLL_THRESHOLD_PX = 100;
+
 function dashboardScrollArea() {
   return document.querySelector<HTMLElement>(".dash .dbody");
 }
@@ -20,7 +22,7 @@ export default function ScrollToTop() {
     function updateVisibility() {
       const dashboard = dashboardScrollArea();
       const scrollTop = dashboard?.scrollTop ?? window.scrollY;
-      setVisible(mobile.matches && scrollTop > window.innerHeight);
+      setVisible(mobile.matches && scrollTop >= SCROLL_THRESHOLD_PX);
     }
 
     function onScroll(event: Event) {
@@ -49,7 +51,7 @@ export default function ScrollToTop() {
   return (
     <button
       type="button"
-      className="btn pri ic m-only scroll-to-top"
+      className="fixed end-4 bottom-[calc(16px+env(safe-area-inset-bottom))] z-35 grid size-11 cursor-pointer place-items-center rounded-full bg-(--teal) text-white shadow-(--sh) hover:bg-(--teal-7) [body:has(.mcta)_&]:bottom-[calc(84px+env(safe-area-inset-bottom))] [body:has(.dash_.tabbar)_&]:bottom-[calc(84px+env(safe-area-inset-bottom))]"
       aria-label={t("common.backToTop")}
       onClick={scrollToTop}
     >
