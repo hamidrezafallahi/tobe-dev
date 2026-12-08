@@ -15,6 +15,19 @@ public class UsersController(IMediator mediator, IServiceScopeFactory scopeFacto
     public async Task<IActionResult> GetAll([FromQuery] string? role, CancellationToken ct)
         => (await mediator.Send(new GetUsersQuery(role), ct)).ToActionResult();
 
+    /// <summary>Download all accounts in the user directory as an Excel workbook.</summary>
+    [HttpGet("export.xlsx")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, UsersWorkbookExport.ContentType)]
+    public async Task<IActionResult> Export(CancellationToken ct)
+    {
+        var result = await mediator.Send(new GetUsersQuery(), ct);
+        if (!result.IsSuccess || result.Data is null)
+            return result.ToActionResult();
+
+        return File(UsersWorkbookExport.Write(result.Data, ct), UsersWorkbookExport.ContentType, "users.xlsx");
+    }
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id, CancellationToken ct)
         => (await mediator.Send(new GetUserByIdQuery(id), ct)).ToActionResult();

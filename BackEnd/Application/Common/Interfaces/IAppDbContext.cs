@@ -68,19 +68,18 @@ public static class RoleNames
 
     /// <summary>
     /// Whether <paramref name="callerRole"/> may give <paramref name="targetRole"/> to an account,
-    /// or edit/delete an account that holds it. Developer: any role. Director: any but Developer.
-    /// Staff: Student, Teacher and Staff only.
+    /// or edit/delete an account that holds it. Director and Developer can manage Director, Staff,
+    /// Teacher and Student accounts. Staff can manage Teacher and Student accounts.
     /// </summary>
     public static bool CanAssignRole(string? callerRole, string? targetRole)
     {
-        if (IsDeveloper(callerRole))
-            return true;
-        if (targetRole is null || IsDeveloper(targetRole))
-            return false;
-        if (HasDirectorAccess(callerRole))
-            return true;
-        return HasStaffAccess(callerRole)
-            && !targetRole.Equals(Director, StringComparison.OrdinalIgnoreCase);
+        if (string.Equals(targetRole, Staff, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(targetRole, Director, StringComparison.OrdinalIgnoreCase))
+            return HasDirectorAccess(callerRole);
+
+        return HasStaffAccess(callerRole) &&
+            (string.Equals(targetRole, Teacher, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(targetRole, Student, StringComparison.OrdinalIgnoreCase));
     }
 
     public static bool CanOpenLiveSession(string? role) =>

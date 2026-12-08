@@ -4,3 +4,9 @@ GET {{Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+GET {{Api_HostAddress}}/api/Users/export.xlsx
+Authorization: Bearer {{accessToken}}
+Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+###

@@ -5,12 +5,13 @@ import { useMemo, useState, type FormEvent } from "react";
 import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Seg, Switch, Tabs } from "@components/ui/kit";
-import { Drawer } from "@components/ui/overlay";
+import { Drawer, useToast } from "@components/ui/overlay";
+import { downloadApiFile } from "@lib/download";
 import { errorText, type ApiFailure } from "@lib/errors";
 import { toLatinDigits } from "@lib/fa";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
-import { canAssignRole } from "@lib/utils";
+import { canAssignRole, hasStaffAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
 
 type User = { id: number; email: string; fullName: string; phone?: string | null; role: string; isActive: boolean; mustChangePassword: boolean };
@@ -34,6 +35,7 @@ function genPassword() {
 /** Accounts for every role: create (with an initial password), edit, deactivate. */
 export default function UsersPage() {
   const { t, locale, roleLabel } = useI18n();
+  const toast = useToast();
   const me = useAppSelector((s) => s.auth.user);
   const myRole = useAppSelector((s) => s.auth.role);
   const { data, isLoading, error, refetch } = useApi<User[]>("Users", { id: "users-all" });
@@ -43,6 +45,7 @@ export default function UsersPage() {
   const [status, setStatus] = useState<Status>("all");
   const [q, setQ] = useState("");
   const [form, setForm] = useState<Form | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
@@ -75,6 +78,13 @@ export default function UsersPage() {
     if (r.ok) void refetch();
   }
 
+  async function exportUsers() {
+    setExporting(true);
+    const failure = await downloadApiFile("Users/export.xlsx", "users.xlsx");
+    setExporting(false);
+    if (failure) toast(errorText(failure, locale), true);
+  }
+
   async function submitImport(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!importFile || importing) return;
@@ -105,6 +115,12 @@ export default function UsersPage() {
         sub={t("usersAdmin.sub")}
         actions={
           <>
+            {hasStaffAccess(myRole) && (
+              <button type="button" className="btn sec" disabled={exporting} onClick={() => void exportUsers()}>
+                <Icon name="download" size="s" />
+                {exporting ? t("usersAdmin.exporting") : t("usersAdmin.exportAll")}
+              </button>
+            )}
             <button type="button" className="btn sec" onClick={() => setImportOpen(true)}>
               <Icon name="upload" size="s" />
               {t("usersAdmin.importExcel")}
@@ -177,7 +193,6 @@ export default function UsersPage() {
                 header: "",
                 end: true,
                 cell: (u) =>
-                  // The server refuses these for accounts above the caller's role.
                   !canAssignRole(myRole, u.role) ? null : (
                     <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                       <button type="button" className="btn ghost xs" onClick={() => setForm({ id: u.id, fullName: u.fullName, email: u.email, phone: u.phone ?? "", role: u.role, password: "", isActive: u.isActive })}>

@@ -8,7 +8,7 @@ using Xunit;
 
 namespace LanguageInstitute.Tests;
 
-/// <summary>Staff cannot create or manage Director/Developer accounts; Director cannot touch Developer.</summary>
+/// <summary>User directory role permissions and workbook transfers.</summary>
 public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
 {
     private readonly HttpClient _client;
@@ -21,11 +21,14 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
     [Theory]
     [InlineData("staff@institute.local", "Director", HttpStatusCode.Forbidden)]
     [InlineData("staff@institute.local", "Developer", HttpStatusCode.Forbidden)]
-    [InlineData("staff@institute.local", "Staff", HttpStatusCode.OK)]
+    [InlineData("staff@institute.local", "Staff", HttpStatusCode.Forbidden)]
     [InlineData("staff@institute.local", "Teacher", HttpStatusCode.OK)]
     [InlineData("director@institute.local", "Developer", HttpStatusCode.Forbidden)]
     [InlineData("director@institute.local", "Director", HttpStatusCode.OK)]
-    [InlineData("developer@institute.local", "Developer", HttpStatusCode.OK)]
+    [InlineData("director@institute.local", "Staff", HttpStatusCode.OK)]
+    [InlineData("developer@institute.local", "Developer", HttpStatusCode.Forbidden)]
+    [InlineData("developer@institute.local", "Director", HttpStatusCode.OK)]
+    [InlineData("developer@institute.local", "Staff", HttpStatusCode.OK)]
     public async Task Create_user_respects_caller_role(string callerEmail, string role, HttpStatusCode expected)
     {
         var caller = await LoginAsync(callerEmail, "ChangeMe!123");
@@ -39,25 +42,30 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(expected, (await _client.SendAsync(req)).StatusCode);
     }
 
-    [Fact]
-    public async Task Staff_cannot_promote_a_student_to_director()
+    [Theory]
+    [InlineData("staff@institute.local", "Director", HttpStatusCode.Forbidden)]
+    [InlineData("staff@institute.local", "Staff", HttpStatusCode.Forbidden)]
+    [InlineData("director@institute.local", "Director", HttpStatusCode.OK)]
+    [InlineData("developer@institute.local", "Staff", HttpStatusCode.OK)]
+    [InlineData("developer@institute.local", "Developer", HttpStatusCode.Forbidden)]
+    public async Task Promotion_respects_caller_role(string callerEmail, string role, HttpStatusCode expected)
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
-        var staff = await LoginAsync("staff@institute.local", "ChangeMe!123");
+        var caller = await LoginAsync(callerEmail, "ChangeMe!123");
         var studentId = await CreateUserAsync(director, "Student");
 
-        using var req = AuthedJson(staff, HttpMethod.Put, $"/api/Users/{studentId}", new
+        using var req = AuthedJson(caller, HttpMethod.Put, $"/api/Users/{studentId}", new
         {
             fullName = "Promoted",
             phone = (string?)null,
-            role = "Director",
+            role,
             isActive = true,
             newPassword = (string?)null
         });
-        Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(req)).StatusCode);
+        Assert.Equal(expected, (await _client.SendAsync(req)).StatusCode);
 
         var user = await GetJsonAsync(director, $"/api/Users/{studentId}");
-        Assert.Equal("Student", user.GetProperty("data").GetProperty("role").GetString());
+        Assert.Equal(expected == HttpStatusCode.OK ? role : "Student", user.GetProperty("data").GetProperty("role").GetString());
     }
 
     [Fact]
@@ -118,7 +126,8 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
             [$"{directorId}", "Unauthorized name"],
             ["2147483647", "Unknown target"],
             ["invalid", "Invalid target"],
-            [null, "Duplicate email", email, null, "Student", "Account#12345"]);
+            [null, "Duplicate email", email, null, "Student", "Account#12345"],
+            [null, "New Staff", $"import-{Guid.NewGuid():N}@institute.local", null, "Staff", "Account#12345"]);
 
         using var request = ImportRequest(staff, bytes);
         using var response = await _client.SendAsync(request);
@@ -127,10 +136,12 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         var result = body.RootElement.GetProperty("data");
         Assert.Equal(1, result.GetProperty("created").GetInt32());
         Assert.Equal(1, result.GetProperty("updated").GetInt32());
-        Assert.Equal(new uint[] { 4, 5, 6, 7 }, result.GetProperty("errors").EnumerateArray()
+        Assert.Equal(new uint[] { 4, 5, 6, 7, 8 }, result.GetProperty("errors").EnumerateArray()
             .Select(error => error.GetProperty("row").GetUInt32()));
         Assert.Equal("you_cannot_change_an_account_with_this_role",
             result.GetProperty("errors")[0].GetProperty("code").GetString());
+        Assert.Equal("you_cannot_create_an_account_with_this_role",
+            result.GetProperty("errors")[4].GetProperty("code").GetString());
 
         var student = (await GetJsonAsync(staff, $"/api/Users/{studentId}")).GetProperty("data");
         Assert.Equal("Renamed Student", student.GetProperty("fullName").GetString());
@@ -140,6 +151,40 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         var users = (await GetJsonAsync(staff, "/api/Users?role=Student")).GetProperty("data");
         var imported = Assert.Single(users.EnumerateArray(), user => user.GetProperty("email").GetString() == email);
         Assert.Equal("09123456789", imported.GetProperty("phone").GetString());
+    }
+
+    [Theory]
+    [InlineData("staff@institute.local", HttpStatusCode.OK)]
+    [InlineData("director@institute.local", HttpStatusCode.OK)]
+    [InlineData("developer@institute.local", HttpStatusCode.OK)]
+    [InlineData("student@institute.local", HttpStatusCode.Forbidden)]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    public async Task Excel_export_downloads_the_full_directory_for_admin_roles(string? email, HttpStatusCode expected)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/Users/export.xlsx?role=Student");
+        if (email is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(email, "ChangeMe!123"));
+
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(expected, response.StatusCode);
+        if (expected != HttpStatusCode.OK)
+            return;
+
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("users.xlsx", response.Content.Headers.ContentDisposition?.FileNameStar);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        using var stream = await response.Content.ReadAsStreamAsync();
+        using var workbook = SpreadsheetDocument.Open(stream, false);
+        var rows = workbook.WorkbookPart!.WorksheetParts.Single().Worksheet.GetFirstChild<SheetData>()!
+            .Elements<Row>().ToList();
+        Assert.Equal(new[] { "ID", "FullName", "Email", "Phone", "Role", "IsActive", "MustChangePassword" },
+            rows[0].Elements<Cell>().Select(cell => cell.InnerText));
+        var roles = rows.Skip(1).Select(row => row.Elements<Cell>().ElementAt(4).InnerText).ToArray();
+        Assert.Contains("Student", roles);
+        Assert.Contains("Teacher", roles);
+        Assert.Contains("Staff", roles);
+        Assert.Contains("Director", roles);
+        Assert.Contains("Developer", roles);
     }
 
     [Fact]

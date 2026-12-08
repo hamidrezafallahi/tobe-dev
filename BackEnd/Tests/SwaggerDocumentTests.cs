@@ -21,5 +21,6 @@ public class SwaggerDocumentTests : IClassFixture<InstituteApiFactory>
         var provider = _factory.Services.GetRequiredService<ISwaggerProvider>();
         var doc = provider.GetSwagger("v1");
         Assert.Contains("/api/Backup/restore", doc.Paths.Keys);
+        Assert.Contains("/api/Users/export.xlsx", doc.Paths.Keys);
     }
 }
