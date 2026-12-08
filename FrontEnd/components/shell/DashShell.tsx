@@ -17,8 +17,9 @@ import { useApi } from "@lib/useApi";
 import type { HomeworkInbox, ReviewAdmin } from "@models/index";
 import type { StaffDashboard } from "@models/redesign";
 import type { ContactRequestList } from "@models/siteContent";
+import { apiService } from "@services/apiService";
 import { clearSession } from "@store/authSlice";
-import { useAppDispatch, useAppSelector } from "@store/index";
+import { persistor, useAppDispatch, useAppSelector } from "@store/index";
 import { useAuthReady } from "@store/provider";
 
 type NavItem = { href: string; label: MessageKey; icon: IconName; badge?: number; directorOnly?: boolean };
@@ -253,7 +254,9 @@ export default function DashShell({
     setUnreadBadge(0);
     await fetch("/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
     dispatch(clearSession());
-    router.push("/login");
+    dispatch(apiService.util.resetApiState());
+    await persistor?.flush();
+    window.location.replace("/login");
   }
 
   const link = (it: NavItem) => {

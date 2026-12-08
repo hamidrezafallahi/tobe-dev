@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 
 import { contactDetails } from "@components/site/contact";
@@ -10,13 +10,13 @@ import { errorText, failureOf } from "@lib/errors";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useHydrated } from "@lib/useNow";
 import type { UserRole } from "@models/index";
+import { apiService } from "@services/apiService";
 import { clearSession, setSession } from "@store/authSlice";
-import { useAppDispatch } from "@store/index";
+import { persistor, useAppDispatch } from "@store/index";
 
 /** Sign-in with a calm brand panel on desktop; form only on tablet/phone. */
 export default function LoginForm() {
   const { t } = useI18n();
-  const router = useRouter();
   const sp = useSearchParams();
   const dispatch = useAppDispatch();
   const hydrated = useHydrated();
@@ -52,6 +52,7 @@ export default function LoginForm() {
         return;
       }
       const role = (data.data?.role as UserRole) || "Student";
+      dispatch(apiService.util.resetApiState());
       dispatch(
         setSession({
           role,
@@ -64,7 +65,8 @@ export default function LoginForm() {
         })
       );
       const next = sp.get("next");
-      router.push(data.data?.mustChangePassword ? "/account/password?forced=1" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
+      await persistor?.flush();
+      window.location.assign(data.data?.mustChangePassword ? "/account/password?forced=1" : next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
     } catch {
       setError(t("login.network"));
     } finally {

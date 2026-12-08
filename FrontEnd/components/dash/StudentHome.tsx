@@ -128,7 +128,7 @@ export default function StudentHome() {
       <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "360px" }}>
         <div className="flex flex-col gap-4">
           {next || liveClass ? (
-            <section className="card navy flex flex-col gap-6" style={{ padding: 26 }}>
+            <section className="card navy student-next-card flex flex-col gap-6">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   {live ? (

@@ -91,6 +91,7 @@ svg.i.fill{fill:currentColor}
 .card.s{padding:16px;border-radius:var(--r)}
 .card.flat{background:var(--teal-0);border-color:transparent}
 .card.navy{background:var(--ink);border-color:var(--ink);color:#DCE6F0}
+.student-next-card{padding:26px}
 .card.navy .h2,.card.navy .h3,.card.navy .h1{color:#fff}
 .card.raise{box-shadow:var(--sh)}
 .card.hov{transition:border-color .15s,box-shadow .15s}
@@ -809,6 +810,7 @@ html[dir="ltr"] .lbanner{background:radial-gradient(60% 120% at 80% 50%,rgba(255
   .opts{grid-template-columns:minmax(0,1fr)}
   .inp{font-size:16px}
   .card{padding:16px;border-radius:16px}
+  .student-next-card .m-col > .btn{width:100%;min-width:0;white-space:normal;height:auto;min-height:54px;padding-block:10px;line-height:1.35;text-align:center}
   .btn.m-block{width:100%}
   .m-col{flex-direction:column;align-items:stretch}
   .ptop .logo.mark .mk{width:44px;height:44px}
