@@ -200,8 +200,8 @@ export function useClassroomTools({
     setAgendaStep: (index: number | null) => invoke("SetAgendaStep", index),
     sendReaction: (kind: ReactionKind) => invoke("SendReaction", kind),
     reportTalkTime: (seconds: number) => invoke("ReportTalkTime", seconds),
-    pinWord: (w: { word: string; ipa?: string; partOfSpeech?: string; meaning?: string; example?: string }) =>
-      invoke("PinWord", w.word, w.ipa || null, w.partOfSpeech || null, w.meaning || null, w.example || null),
+    pinWord: (w: { word: string; ipa?: string; partOfSpeech?: string; meaning?: string; example?: string; languageId: number }) =>
+      invoke("PinWordInLanguage", w.word, w.ipa || null, w.partOfSpeech || null, w.meaning || null, w.example || null, w.languageId),
     /** Pin a word from the word list (found with the pin search) with its saved details. */
     pinBankWord: (vocabularyWordId: number) => invoke("PinBankWord", vocabularyWordId),
     unpinWord: (id: number) => invoke("UnpinWord", id),

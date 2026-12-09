@@ -133,6 +133,13 @@ public partial class ClassroomHub
             conn.SessionId, conn.UserId, word, ipa, partOfSpeech, meaning, example));
     }
 
+    public async Task PinWordInLanguage(string word, string? ipa, string? partOfSpeech, string? meaning, string? example, int languageId)
+    {
+        var conn = RequireAdmitted();
+        await PinWordAsync(conn, new PinSessionWordCommand(
+            conn.SessionId, conn.UserId, word, ipa, partOfSpeech, meaning, example, LanguageId: languageId));
+    }
+
     /// <summary>Pins a word from the word list (found with the pin search) with its saved details.</summary>
     public async Task PinBankWord(int vocabularyWordId)
     {

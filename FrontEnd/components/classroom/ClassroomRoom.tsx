@@ -820,13 +820,13 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
   const pinSavedWord = (w: VocabularyWord) => void pinWith(() => tools.pinBankWord(w.id), `«${w.word}» برای همه سنجاق شد`);
   const pinSavedLesson = (l: GrammarListItem) => void pinWith(() => tools.pinGrammar(l.id), `«${l.title}» برای همه سنجاق شد`);
   async function pinNewWord(f: NewWord) {
-    const typed = { word: f.word.trim(), ipa: f.ipa.trim(), partOfSpeech: f.partOfSpeech.trim(), meaning: f.meaning.trim(), example: f.example.trim() };
+    const typed = { languageId: f.languageId, word: f.word.trim(), ipa: f.ipa.trim(), partOfSpeech: f.partOfSpeech.trim(), meaning: f.meaning.trim(), example: f.example.trim() };
     if (!f.saveToBank) return pinWith(() => tools.pinWord(typed), "واژه برای همه سنجاق شد");
     setPinBusy(true);
     const r = await run<{ id: number }>(
       "Vocabulary",
       "POST",
-      { word: typed.word, meaning: typed.meaning, ipa: typed.ipa || null, partOfSpeech: typed.partOfSpeech || null, example: typed.example || null },
+      { languageId: typed.languageId, word: typed.word, meaning: typed.meaning, ipa: typed.ipa || null, partOfSpeech: typed.partOfSpeech || null, example: typed.example || null },
       undefined,
       { silent: true }
     );
@@ -845,6 +845,7 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       slug,
       summary: g.summary.trim(),
       level: g.level,
+      languageId: g.languageId,
       contentHtml: null,
       contentMd: g.contentMd.trim() || null,
       pdfPath: null,
@@ -1597,13 +1598,12 @@ function LiveRoom({ sessionId, ready, onRecheck }: { sessionId: string; ready: P
       <PollCreator open={modal === "poll"} onClose={() => setModal(null)} onStart={(q, options, anonymous) => { setModal(null); act(tools.startPoll(q, options, anonymous)); }} />
       <TimerPicker open={modal === "timer"} onClose={() => setModal(null)} onStart={(seconds, label) => { setModal(null); act(tools.startTimer(seconds, label)); }} />
       {canModerate ? <PublicLinkModal open={modal === "link"} sessionId={sessionId} onClose={() => setModal(null)} /> : null}
-      {canModerate ? (
+      {canModerate && modal === "pin" ? (
         <PinModal
-          open={modal === "pin"}
           kind={pinKind}
           onKind={setPinKind}
           onClose={() => setModal(null)}
-          pinnedWords={tools.words.map((w) => w.word)}
+          pinnedWords={tools.words}
           pinnedLessonIds={tools.grammar.map((g) => g.grammarLessonId)}
           classLevel={lobby?.level}
           busy={pinBusy}

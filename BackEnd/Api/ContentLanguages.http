@@ -1,0 +1,20 @@
+@baseUrl = http://localhost:8080
+@token = replace-with-a-teacher-or-staff-token
+
+### List language choices
+GET {{baseUrl}}/api/ContentLanguages
+
+### Read the English language
+GET {{baseUrl}}/api/ContentLanguages/1
+
+### Look up an unknown language
+GET {{baseUrl}}/api/ContentLanguages/2147483647
+
+### Add or select a language
+POST {{baseUrl}}/api/ContentLanguages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "French"
+}

@@ -23,8 +23,9 @@ public class VocabularyController(IMediator mediator) : ControllerBase
         [FromQuery] string? level,
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
+        [FromQuery] int? languageId,
         CancellationToken ct)
-        => (await mediator.Send(new GetVocabularyWordsQuery(q, level, page, pageSize), ct)).ToActionResult();
+        => (await mediator.Send(new GetVocabularyWordsQuery(q, level, page, pageSize, LanguageId: languageId), ct)).ToActionResult();
 
     [HttpGet("admin")]
     [Authorize(Roles = Authors)]
@@ -33,12 +34,13 @@ public class VocabularyController(IMediator mediator) : ControllerBase
         [FromQuery] string? level,
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
+        [FromQuery] int? languageId,
         [FromQuery] bool drafts,
         CancellationToken ct)
     {
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
-        return (await mediator.Send(new GetVocabularyWordsQuery(q, level, page, pageSize, userId.Value, drafts), ct)).ToActionResult();
+        return (await mediator.Send(new GetVocabularyWordsQuery(q, level, page, pageSize, userId.Value, drafts, languageId), ct)).ToActionResult();
     }
 
     [HttpPost]
@@ -49,7 +51,7 @@ public class VocabularyController(IMediator mediator) : ControllerBase
         if (userId is null) return Unauthorized();
         return (await mediator.Send(new CreateVocabularyWordCommand(
             request.Word ?? string.Empty, request.Meaning ?? string.Empty, request.Ipa, request.Example, request.Level, userId.Value,
-            request.PartOfSpeech, request.IsPublished), ct))
+            request.PartOfSpeech, request.IsPublished, request.LanguageId), ct))
             .ToActionResult();
     }
 
@@ -61,7 +63,7 @@ public class VocabularyController(IMediator mediator) : ControllerBase
         if (userId is null) return Unauthorized();
         return (await mediator.Send(new UpdateVocabularyWordCommand(
             id, request.Word ?? string.Empty, request.Meaning ?? string.Empty, request.Ipa, request.Example, request.Level, userId.Value,
-            request.PartOfSpeech, request.IsPublished), ct))
+            request.PartOfSpeech, request.IsPublished, request.LanguageId), ct))
             .ToActionResult();
     }
 
@@ -82,4 +84,5 @@ public record VocabularyWordRequest(
     string? Example,
     string? Level,
     string? PartOfSpeech = null,
-    bool? IsPublished = null);
+    bool? IsPublished = null,
+    int? LanguageId = null);

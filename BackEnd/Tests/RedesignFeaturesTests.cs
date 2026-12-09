@@ -438,12 +438,16 @@ public class RedesignFeaturesTests : IClassFixture<InstituteApiFactory>
         var sessionId = await TestOccurrenceHelper.OpenLiveSessionAsync(_client, teacher, classId);
         var student = await LoginAsync(await StudentEmailAsync(director, studentId), StudentPw);
 
+        var language = await SendAsync(teacher, HttpMethod.Post, "/api/ContentLanguages", new { name = "French" });
+        var languageId = language.GetProperty("data").GetProperty("id").GetInt32();
+
         // A lesson and a word the teacher finds with the pin search instead of typing them again.
         var slug = $"pin-{Guid.NewGuid():N}"[..16];
         var lesson = await SendAsync(director, HttpMethod.Post, "/api/Grammar", new
         {
             title = "Pinned lesson",
             slug,
+            languageId,
             summary = "When to use it",
             level = "B1",
             contentMd = "## Form\n\n> have + past participle",
@@ -452,7 +456,7 @@ public class RedesignFeaturesTests : IClassFixture<InstituteApiFactory>
         var lessonId = lesson.GetProperty("data").GetProperty("id").GetInt32();
         var wordText = $"pinword{Guid.NewGuid():N}"[..14];
         var word = await SendAsync(teacher, HttpMethod.Post, "/api/Vocabulary",
-            new { word = wordText, meaning = "واژهٔ آزمایشی", partOfSpeech = "noun", example = "A test word." });
+            new { word = wordText, meaning = "واژهٔ آزمایشی", partOfSpeech = "noun", example = "A test word.", languageId });
         var wordId = word.GetProperty("data").GetProperty("id").GetInt32();
 
         await using var teacherHub = BuildHub(teacher);
@@ -472,12 +476,15 @@ public class RedesignFeaturesTests : IClassFixture<InstituteApiFactory>
         var w = await wordPinned.Task.WaitAsync(TimeSpan.FromSeconds(8));
         Assert.Equal(wordText, w.GetProperty("word").GetProperty("word").GetString());
         Assert.Equal("noun", w.GetProperty("word").GetProperty("partOfSpeech").GetString());
+        Assert.Equal(languageId, w.GetProperty("word").GetProperty("languageId").GetInt32());
+        await teacherHub.InvokeAsync("PinWordInLanguage", wordText, null, null, "English meaning", null, 1);
         Assert.Contains(studentId, w.GetProperty("autoSavedForUserIds").EnumerateArray().Select(x => x.GetInt32()));
 
         await teacherHub.InvokeAsync("PinGrammar", lessonId);
         var g = await grammarPinned.Task.WaitAsync(TimeSpan.FromSeconds(8));
         Assert.Equal(lessonId, g.GetProperty("grammar").GetProperty("grammarLessonId").GetInt32());
         Assert.Equal("Pinned lesson", g.GetProperty("grammar").GetProperty("title").GetString());
+        Assert.Equal(languageId, g.GetProperty("grammar").GetProperty("languageId").GetInt32());
         Assert.Contains(studentId, g.GetProperty("autoSavedForUserIds").EnumerateArray().Select(x => x.GetInt32()));
 
         // The same lesson twice in one session is refused, and students cannot pin.
@@ -489,8 +496,12 @@ public class RedesignFeaturesTests : IClassFixture<InstituteApiFactory>
         Assert.True(pinnedHere.GetProperty("data")[0].GetProperty("savedByMe").GetBoolean());
 
         var words = await GetJsonAsync(student, "/api/WordBank");
-        Assert.Contains(words.GetProperty("data").GetProperty("items").EnumerateArray(),
-            x => x.GetProperty("word").GetString() == wordText);
+        var savedLanguages = words.GetProperty("data").GetProperty("items").EnumerateArray()
+            .Where(x => x.GetProperty("word").GetString() == wordText)
+            .Select(x => x.GetProperty("languageId").GetInt32())
+            .Order()
+            .ToArray();
+        Assert.Equal(new[] { 1, languageId }, savedLanguages);
 
         var bank = await GetJsonAsync(student, "/api/GrammarBank");
         var mine = bank.GetProperty("data").EnumerateArray().Single(x => x.GetProperty("grammarLessonId").GetInt32() == lessonId);

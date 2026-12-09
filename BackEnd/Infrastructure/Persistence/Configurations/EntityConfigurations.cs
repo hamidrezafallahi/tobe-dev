@@ -215,6 +215,8 @@ public class GrammarLessonConfiguration : IEntityTypeConfiguration<GrammarLesson
     public void Configure(EntityTypeBuilder<GrammarLesson> builder)
     {
         BaseEntityConfig.ConfigureBase(builder);
+        builder.Property(x => x.LanguageId).HasDefaultValue(ContentLanguage.EnglishId);
+        builder.HasOne<ContentLanguage>().WithMany().HasForeignKey(x => x.LanguageId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Slug).HasMaxLength(220).IsRequired();
         builder.HasIndex(x => x.Slug).IsUnique();

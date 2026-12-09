@@ -16,7 +16,7 @@ internal static class VocabularyMap
     public const string NoAccess = "Only teachers and institute staff can access words.";
 
     public static VocabularyWordDto ToDto(VocabularyWord w, bool canEdit = false) =>
-        new(w.Id, w.Word, w.Meaning, w.Ipa, w.Example, w.Level, w.PartOfSpeech, w.IsPublished, canEdit);
+        new(w.Id, w.Word, w.Meaning, w.Ipa, w.Example, w.Level, w.PartOfSpeech, w.IsPublished, canEdit, w.LanguageId);
 }
 
 /// <summary>Who may manage words: staff (director, staff, developer) edit and publish all; teachers add drafts and edit their own.</summary>
@@ -48,18 +48,23 @@ public class CreateVocabularyWordCommandHandler(IUnitOfWork db)
         if (!access.CanAuthor)
             return ServiceResult<VocabularyWordDto>.Forbidden(VocabularyMap.NoAccess);
 
+        if (request.LanguageId is int languageId &&
+            !await db.ContentLanguages.AnyAsync(l => l.Id == languageId, cancellationToken))
+            return ServiceResult<VocabularyWordDto>.Failed("Language not found.");
+
         VocabularyWord word;
         try
         {
             word = VocabularyWord.Create(request.Word, request.Meaning, request.Ipa, request.Example, request.Level,
-                request.CurrentUserId, request.PartOfSpeech, access.IsStaff && request.IsPublished != false);
+                request.CurrentUserId, request.PartOfSpeech, access.IsStaff && request.IsPublished != false,
+                request.LanguageId ?? ContentLanguage.EnglishId);
         }
         catch (DomainException ex)
         {
             return ServiceResult<VocabularyWordDto>.Failed(ex.Message);
         }
 
-        if (await db.VocabularyWords.AnyAsync(w => w.NormalizedWord == word.NormalizedWord, cancellationToken))
+        if (await db.VocabularyWords.AnyAsync(w => w.LanguageId == word.LanguageId && w.NormalizedWord == word.NormalizedWord, cancellationToken))
             return ServiceResult<VocabularyWordDto>.Conflict(VocabularyMap.Duplicate);
 
         db.VocabularyWords.Add(word);
@@ -83,10 +88,14 @@ public class UpdateVocabularyWordCommandHandler(IUnitOfWork db)
         if (!access.CanEdit(request.CurrentUserId, word.IsPublished, word.CreatedBy))
             return ServiceResult<VocabularyWordDto>.Forbidden(VocabularyMap.OnlyOwnDrafts);
 
+        if (request.LanguageId is int languageId &&
+            !await db.ContentLanguages.AnyAsync(l => l.Id == languageId, cancellationToken))
+            return ServiceResult<VocabularyWordDto>.Failed("Language not found.");
+
         try
         {
             word.Update(request.Word, request.Meaning, request.Ipa, request.Example, request.Level,
-                request.CurrentUserId, request.PartOfSpeech);
+                request.CurrentUserId, request.PartOfSpeech, request.LanguageId);
         }
         catch (DomainException ex)
         {
@@ -95,7 +104,7 @@ public class UpdateVocabularyWordCommandHandler(IUnitOfWork db)
         if (access.IsStaff && request.IsPublished is bool publish && publish != word.IsPublished)
             word.SetPublished(publish, request.CurrentUserId);
 
-        if (await db.VocabularyWords.AnyAsync(w => w.NormalizedWord == word.NormalizedWord && w.Id != word.Id, cancellationToken))
+        if (await db.VocabularyWords.AnyAsync(w => w.LanguageId == word.LanguageId && w.NormalizedWord == word.NormalizedWord && w.Id != word.Id, cancellationToken))
             return ServiceResult<VocabularyWordDto>.Conflict(VocabularyMap.Duplicate);
 
         await db.SaveChangesAsync(cancellationToken);

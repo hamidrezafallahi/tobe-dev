@@ -13,7 +13,8 @@ public record VocabularyWordDto(
     string? Level,
     string? PartOfSpeech = null,
     bool IsPublished = true,
-    bool CanEdit = false);
+    bool CanEdit = false,
+    int LanguageId = 1);
 
 /// <summary>How many words match the search at each level; <see cref="Level"/> is null for words without a level.</summary>
 public record VocabularyLevelCountDto(string? Level, int Count);

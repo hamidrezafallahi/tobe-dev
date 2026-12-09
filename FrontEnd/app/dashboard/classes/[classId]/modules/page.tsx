@@ -6,6 +6,8 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import ClassHead from "@components/shell/ClassHead";
+import ContentLanguageSelect, { useContentLanguages } from "@components/ui/ContentLanguageSelect";
+import { ENGLISH_LANGUAGE_ID, languageName } from "@lib/contentLanguages";
 import DashShell from "@components/shell/DashShell";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, Pill, SearchBox, Switch, cx, type IconName } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
@@ -53,6 +55,8 @@ export default function ClassModulesPage() {
   const canManage = hasStaffAccess(role) || role === "Teacher";
   const path = useApi<ClassLearningPathModule[]>(classId && canManage ? `Modules/learning-path?classId=${classId}` : null, { id: `path-${classId}` });
   const library = useApi<LibraryItemApi[]>(canManage ? "Library" : null, { id: "library-all" });
+  const [grammarLanguageId, setGrammarLanguageId] = useState(ENGLISH_LANGUAGE_ID);
+  const languages = useContentLanguages(canManage).data;
   const grammarUrl = hasStaffAccess(role) ? "Grammar/admin/all" : "Grammar";
   const grammar = useApi<GrammarLessonApi[]>(canManage ? grammarUrl : null, { id: `grammar-${grammarUrl}` });
   const { run, busy } = useAction();
@@ -127,10 +131,10 @@ export default function ClassModulesPage() {
       add.kind === "library"
         ? (library.data ?? []).map((l) => ({ id: l.id, title: l.title, sub: l.mediaType }))
         : add.kind === "grammar"
-          ? (grammar.data ?? []).map((g) => ({ id: g.id, title: g.title, sub: [g.level, g.isPublished === false ? t("modules.notPublished") : null].filter(Boolean).join(" · ") }))
+          ? (grammar.data ?? []).filter((g) => !grammarLanguageId || (g.languageId ?? ENGLISH_LANGUAGE_ID) === grammarLanguageId).map((g) => ({ id: g.id, title: g.title, sub: [languageName(languages ?? [], g.languageId), g.level, g.isPublished === false ? t("modules.notPublished") : null].filter(Boolean).join(" · ") }))
           : [];
     return list.filter((o) => !q || o.title.toLowerCase().includes(q));
-  }, [add, library.data, grammar.data, t]);
+  }, [add, library.data, grammar.data, grammarLanguageId, languages, t]);
 
   return (
     <DashShell title={t("modules.title")} back="/dashboard">
@@ -340,6 +344,9 @@ export default function ClassModulesPage() {
               </>
             ) : (
               <>
+                {add.kind === "grammar" ? (
+                  <ContentLanguageSelect value={grammarLanguageId} onChange={(id) => { setGrammarLanguageId(id); setAdd({ ...add, pick: "" }); }} languages={languages} allowAll />
+                ) : null}
                 <SearchBox value={add.q} onChange={(q) => setAdd({ ...add, q })} placeholder={t("modules.search")} autoFocus />
                 <div className="flex flex-col gap-1" style={{ maxHeight: 320, overflow: "auto" }} role="radiogroup" aria-label={t("modules.pick")}>
                   {options.length === 0 ? <p className="sm mut">{t("modules.noneFound")}</p> : null}

@@ -8,6 +8,8 @@ import type { ChatMessageDto, RoomState, WaitingParticipant } from "@hooks/useCl
 import type { Reaction } from "@hooks/useClassroomTools";
 import { fa, pct, timeFa } from "@lib/fa";
 import type { MediaAvRequest } from "@lib/classroomMediaPermission";
+import ContentLanguageSelect, { useContentLanguages } from "@components/ui/ContentLanguageSelect";
+import { ENGLISH_LANGUAGE_ID } from "@lib/contentLanguages";
 import { renderLesson } from "@lib/grammarMd";
 import { isPreparingPlayback, libraryDownloadUrl, mapLibraryItem, type LibraryItem } from "@models/index";
 import type { SessionGrammar, SessionVocabulary } from "@models/redesign";
@@ -610,13 +612,17 @@ export function WordsTab({
   onUnpin: (id: number) => void;
   onAdd: () => void;
 }) {
+  const [languageId, setLanguageId] = useState(0);
+  const languages = useContentLanguages().data;
+  const shown = words.filter((w) => !languageId || (w.languageId ?? ENGLISH_LANGUAGE_ID) === languageId);
   const unsaved = words.filter((w) => !w.savedByMe).length;
   return (
     <>
       <div className="rp-b">
         <p className="xs mut">واژه‌هایی که استاد در این جلسه سنجاق کرده؛ برای زبان‌آموزان حاضر خودکار در «واژه‌های من» ذخیره می‌شوند.</p>
-        {words.length === 0 ? <p className="sm mut">هنوز واژه‌ای سنجاق نشده است.</p> : null}
-        {words.map((w) => (
+        <ContentLanguageSelect value={languageId} onChange={setLanguageId} languages={languages} allowAll />
+        {shown.length === 0 ? <p className="sm mut">واژه‌ای پیدا نشد.</p> : null}
+        {shown.map((w) => (
           <WordCard key={w.id} w={w} onSave={canModerate ? undefined : () => onSave(w.id)} onUnpin={canModerate ? () => onUnpin(w.id) : undefined} />
         ))}
       </div>
@@ -655,13 +661,17 @@ export function GrammarTab({
   onUnpin: (id: number) => void;
   onAdd: () => void;
 }) {
+  const [languageId, setLanguageId] = useState(0);
+  const languages = useContentLanguages().data;
+  const shown = items.filter((g) => !languageId || (g.languageId ?? ENGLISH_LANGUAGE_ID) === languageId);
   const unsaved = items.filter((g) => !g.savedByMe).length;
   return (
     <>
       <div className="rp-b">
         <p className="xs mut">درس‌های گرامری که استاد در این جلسه سنجاق کرده؛ برای زبان‌آموزان حاضر خودکار در «گرامر من» ذخیره می‌شوند.</p>
-        {items.length === 0 ? <p className="sm mut">هنوز درس گرامری سنجاق نشده است.</p> : null}
-        {items.map((g) => (
+        <ContentLanguageSelect value={languageId} onChange={setLanguageId} languages={languages} allowAll />
+        {shown.length === 0 ? <p className="sm mut">درس گرامری پیدا نشد.</p> : null}
+        {shown.map((g) => (
           <GrammarCard key={g.id} g={g} onOpen={() => onOpen(g)} onSave={canModerate ? undefined : () => onSave(g.id)} onUnpin={canModerate ? () => onUnpin(g.id) : undefined} />
         ))}
       </div>

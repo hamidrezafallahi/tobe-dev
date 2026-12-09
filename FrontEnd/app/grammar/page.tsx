@@ -4,6 +4,7 @@ import PublicShell from "@components/shell/PublicShell";
 import { JsonLd } from "@components/site/blocks";
 import { Crumbs } from "@components/ui/kit";
 import { siteBaseUrl } from "@lib/api";
+import type { ContentLanguage } from "@lib/contentLanguages";
 import { getI18n } from "@lib/i18n/server";
 import { serverGet } from "@lib/serverApi";
 import type { GrammarListItem } from "@models/redesign";
@@ -22,8 +23,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function GrammarListPage() {
-  const lessons = (await serverGet<GrammarListItem[]>("Grammar")) ?? [];
-  const { t } = await getI18n();
+  const [records, languages, { t }] = await Promise.all([
+    serverGet<GrammarListItem[]>("Grammar"),
+    serverGet<ContentLanguage[]>("ContentLanguages"),
+    getI18n(),
+  ]);
+  const lessons = records ?? [];
   return (
     <PublicShell active="grammar">
       <JsonLd
@@ -44,7 +49,7 @@ export default async function GrammarListPage() {
           </div>
         </div>
       </section>
-      <GrammarListClient lessons={lessons} />
+      <GrammarListClient lessons={lessons} languages={languages} />
     </PublicShell>
   );
 }

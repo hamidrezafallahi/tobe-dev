@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 
 import { ListNavigation } from "@components/ui/ResponsiveList";
 import { usePagedApi } from "@lib/usePagedApi";
+import ContentLanguageSelect, { useContentLanguages } from "@components/ui/ContentLanguageSelect";
+import { ENGLISH_LANGUAGE_ID, languageName } from "@lib/contentLanguages";
 import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Chips, Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, Pill, SearchBox, Seg, Switch } from "@components/ui/kit";
@@ -13,7 +15,7 @@ import { useDebouncedValue } from "@hooks/useDebouncedValue";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
-import { vocabularyQuery, VOCABULARY_PAGE_SIZE } from "@lib/vocabulary";
+import { vocabularyQuery } from "@lib/vocabulary";
 import type { VocabularyList, VocabularyWord } from "@models/redesign";
 import { useAppSelector } from "@store/index";
 
@@ -32,11 +34,12 @@ type Draft = {
   partOfSpeech: string;
   example: string;
   level: string;
+  languageId: number;
   isPublished: boolean;
   canEdit: boolean;
 };
 
-const EMPTY: Draft = { id: null, word: "", meaning: "", ipa: "", partOfSpeech: "", example: "", level: "", isPublished: true, canEdit: true };
+const EMPTY: Draft = { id: null, word: "", meaning: "", ipa: "", partOfSpeech: "", example: "", level: "", languageId: ENGLISH_LANGUAGE_ID, isPublished: true, canEdit: true };
 
 const toDraft = (w: VocabularyWord): Draft => ({
   id: w.id,
@@ -46,6 +49,7 @@ const toDraft = (w: VocabularyWord): Draft => ({
   partOfSpeech: w.partOfSpeech ?? "",
   example: w.example ?? "",
   level: w.level ?? "",
+  languageId: w.languageId ?? ENGLISH_LANGUAGE_ID,
   isPublished: w.isPublished !== false,
   canEdit: Boolean(w.canEdit),
 });
@@ -56,16 +60,18 @@ const toDraft = (w: VocabularyWord): Draft => ({
  */
 export default function VocabularyAdminPage() {
   const { t } = useI18n();
+  const [languageId, setLanguageId] = useState(ENGLISH_LANGUAGE_ID);
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const canAuthor = staff || role === "Teacher";
+  const languages = useContentLanguages(canAuthor).data;
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("");
   const [show, setShow] = useState<"all" | "drafts">("all");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [toDelete, setToDelete] = useState<VocabularyWord | null>(null);
   const term = useDebouncedValue(search.trim(), 350);
-  const url = canAuthor ? `Vocabulary/admin?${vocabularyQuery(term, level)}${show === "drafts" ? "&drafts=true" : ""}` : null;
+  const url = canAuthor ? `Vocabulary/admin?${vocabularyQuery(term, level, undefined, languageId)}${show === "drafts" ? "&drafts=true" : ""}` : null;
   const list = usePagedApi<VocabularyWord, VocabularyList>(url, { keyOf: row => row.id });
   const { run, busy } = useAction();
 
@@ -90,6 +96,7 @@ export default function VocabularyAdminPage() {
       partOfSpeech: draft.partOfSpeech.trim() || null,
       example: draft.example.trim() || null,
       level: draft.level || null,
+      languageId: draft.languageId,
       isPublished: staff ? draft.isPublished : null,
     };
     const r = draft.id
@@ -166,6 +173,7 @@ export default function VocabularyAdminPage() {
               onChange={setShow}
               label={t("vadmin.publishState")}
             />
+            <ContentLanguageSelect value={languageId} onChange={setLanguageId} languages={languages} allowAll />
             <SearchBox value={search} onChange={setSearch} placeholder={t("vadmin.search")} className="search" />
           </div>
           {list.pending ? (
@@ -187,7 +195,7 @@ export default function VocabularyAdminPage() {
                     header: t("vadmin.colWord"),
                     cell: (w) => (
                       <div className="flex flex-col gap-3 ltr" style={{ gap: 2, minWidth: 0 }}>
-                        <b className="lat" lang="en">
+                        <b className="lat" lang={(w.languageId ?? ENGLISH_LANGUAGE_ID) === ENGLISH_LANGUAGE_ID ? "en" : undefined}>
                           {w.word}
                         </b>
                         {w.ipa || w.partOfSpeech ? <span className="xs mut">{[w.ipa, w.partOfSpeech].filter(Boolean).join(" · ")}</span> : null}
@@ -200,7 +208,7 @@ export default function VocabularyAdminPage() {
                       <div className="flex flex-col gap-1" style={{ minWidth: 0 }}>
                         <span className="sm">{w.meaning}</span>
                         {w.example ? (
-                          <span className="xs mut ltr clamp2" lang="en">
+                          <span className="xs mut ltr clamp2" lang={(w.languageId ?? ENGLISH_LANGUAGE_ID) === ENGLISH_LANGUAGE_ID ? "en" : undefined}>
                             {w.example}
                           </span>
                         ) : null}
@@ -211,6 +219,7 @@ export default function VocabularyAdminPage() {
                     header: t("vadmin.colLevel"),
                     cell: (w) => (
                       <span className="flex items-center gap-1">
+                        <span className="xs mut">{languageName(languages ?? [], w.languageId)}</span>
                         {w.level ? <Lvl level={w.level} /> : <span className="xs mut">—</span>}
                         {w.isPublished === false ? <Pill>{t("vadmin.draft")}</Pill> : null}
                       </span>
@@ -270,8 +279,9 @@ export default function VocabularyAdminPage() {
                 {draft.isPublished ? t("vadmin.readOnlyPublished") : t("vadmin.readOnlyOther")}
               </p>
             ) : null}
+            <ContentLanguageSelect key={draft.id ?? "new"} value={draft.languageId} onChange={(id) => setDraft((current) => current && { ...current, languageId: id })} languages={languages} allowAdd={!readOnly} disabled={readOnly || busy} />
             <Field label={t("vadmin.word")} hint={t("vadmin.wordHint")}>
-              <input className="inp ltr" lang="en" value={draft.word} maxLength={WORD_MAX} placeholder="journey" onChange={(e) => setDraft({ ...draft, word: e.target.value })} />
+              <input className="inp" dir="auto" lang={draft.languageId === ENGLISH_LANGUAGE_ID ? "en" : undefined} value={draft.word} maxLength={WORD_MAX} placeholder="journey" onChange={(e) => setDraft({ ...draft, word: e.target.value })} />
             </Field>
             <Field label={t("vadmin.meaning")} hint={t("vadmin.chars", { count: draft.meaning.length, max: MEANING_MAX })}>
               <input className="inp" value={draft.meaning} maxLength={MEANING_MAX} placeholder={t("vadmin.meaningPlaceholder")} onChange={(e) => setDraft({ ...draft, meaning: e.target.value })} />
@@ -281,7 +291,7 @@ export default function VocabularyAdminPage() {
                 <input className="inp ltr" value={draft.ipa} maxLength={IPA_MAX} placeholder="/ˈdʒɝni/" onChange={(e) => setDraft({ ...draft, ipa: e.target.value })} />
               </Field>
               <Field label={t("vadmin.pos")} optional>
-                <input className="inp ltr" lang="en" value={draft.partOfSpeech} maxLength={POS_MAX} placeholder="noun" onChange={(e) => setDraft({ ...draft, partOfSpeech: e.target.value })} />
+                <input className="inp ltr" lang={draft.languageId === ENGLISH_LANGUAGE_ID ? "en" : undefined} value={draft.partOfSpeech} maxLength={POS_MAX} placeholder="noun" onChange={(e) => setDraft({ ...draft, partOfSpeech: e.target.value })} />
               </Field>
             </div>
             <Field label={t("vadmin.level")} optional hint={t("vadmin.levelHint")}>
@@ -297,7 +307,7 @@ export default function VocabularyAdminPage() {
             <Field label={t("vadmin.example")} optional hint={t("vadmin.chars", { count: draft.example.length, max: EXAMPLE_MAX })}>
               <textarea
                 className="inp ltr"
-                lang="en"
+                lang={draft.languageId === ENGLISH_LANGUAGE_ID ? "en" : undefined}
                 rows={3}
                 value={draft.example}
                 maxLength={EXAMPLE_MAX}

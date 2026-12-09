@@ -148,6 +148,49 @@ public class VocabularyTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(teacher, HttpMethod.Put, $"/api/Vocabulary/{id}", body)).StatusCode);
     }
 
+
+    [Fact]
+    public async Task Shared_languages_scope_vocabulary_and_grammar_search_and_survive_edits()
+    {
+        const string catalog = "/api/ContentLanguages";
+        var staff = await LoginAsync("staff@institute.local");
+        var teacher = await LoginAsync("teacher@institute.local");
+        var denied = await _client.PostAsJsonAsync(catalog, new { name = "French" });
+        Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+
+        var added = await SendAsync(teacher, HttpMethod.Post, catalog, new { name = " French " });
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        var french = (await DataAsync(added)).GetProperty("id").GetInt32();
+        var location = Assert.IsType<Uri>(added.Headers.Location, exactMatch: false);
+        Assert.Equal("French", (await GetAsync(location.ToString())).GetProperty("name").GetString());
+        var same = await DataAsync(await SendAsync(staff, HttpMethod.Post, catalog, new { name = "french" }));
+        Assert.Equal(french, same.GetProperty("id").GetInt32());
+        var italian = (await DataAsync(await SendAsync(teacher, HttpMethod.Post, catalog, new { name = "Italian" })))
+            .GetProperty("id").GetInt32();
+        Assert.Contains((await GetAsync(catalog)).EnumerateArray(), l => l.GetProperty("id").GetInt32() == 1);
+
+        var body = new { word = "menu", meaning = "فهرست", level = "A1", languageId = french };
+        var created = await DataAsync(await SendAsync(staff, HttpMethod.Post, "/api/Vocabulary", body));
+        var wordId = created.GetProperty("id").GetInt32();
+        Assert.Equal(french, created.GetProperty("languageId").GetInt32());
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(staff, HttpMethod.Post, "/api/Vocabulary", body)).StatusCode);
+        await DataAsync(await SendAsync(staff, HttpMethod.Post, "/api/Vocabulary", body with { languageId = italian }));
+        Assert.Equal(1, (await GetAsync($"/api/Vocabulary?q=menu&level=A1&languageId={french}")).GetProperty("totalCount").GetInt32());
+
+        var edited = await DataAsync(await SendAsync(staff, HttpMethod.Put, $"/api/Vocabulary/{wordId}",
+            new { body.word, body.meaning, body.level }));
+        Assert.Equal(french, edited.GetProperty("languageId").GetInt32());
+
+        var lesson = new { title = "Les adjectifs", slug = "les-adjectifs", summary = "L’accord", level = "A1", languageId = french, isPublished = true };
+        var createdLesson = await DataAsync(await SendAsync(staff, HttpMethod.Post, "/api/Grammar", lesson));
+        var lessonId = createdLesson.GetProperty("id").GetInt32();
+        Assert.Single((await GetAsync($"/api/Grammar?languageId={french}")).EnumerateArray());
+        var updatedLesson = await DataAsync(await SendAsync(staff, HttpMethod.Put, $"/api/Grammar/{lessonId}", lesson with { languageId = italian }));
+        Assert.Equal(italian, updatedLesson.GetProperty("languageId").GetInt32());
+        Assert.Empty((await GetAsync($"/api/Grammar?languageId={french}")).EnumerateArray());
+        Assert.Single((await GetAsync($"/api/Grammar?languageId={italian}")).EnumerateArray());
+    }
+
     private async Task<string> LoginAsync(string email)
     {
         var res = await _client.PostAsJsonAsync("/api/Identity/login", new { email, password = "ChangeMe!123" });

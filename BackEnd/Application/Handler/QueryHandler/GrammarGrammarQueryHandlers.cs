@@ -16,7 +16,7 @@ public class GetPublishedGrammarLessonsQueryHandler(IUnitOfWork db)
         var lessons = await db.GrammarLessons
             .AsNoTracking()
             .Include(l => l.PracticeQuestions)
-            .Where(l => l.IsPublished)
+            .Where(l => l.IsPublished && (request.LanguageId == null || l.LanguageId == request.LanguageId))
             .OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id)
             .ToListAsync(cancellationToken);
 
@@ -40,7 +40,7 @@ public class GetGrammarLessonBySlugQueryHandler(IUnitOfWork db)
 
         // Previous / next lesson in the same order as the public list (newest first).
         var all = await db.GrammarLessons.AsNoTracking()
-            .Where(l => l.IsPublished)
+            .Where(l => l.IsPublished && l.LanguageId == lesson.LanguageId)
             .OrderByDescending(l => l.CreatedAt).ThenByDescending(l => l.Id)
             .ToListAsync(cancellationToken);
         var ordered = all;
@@ -62,7 +62,7 @@ public class GetGrammarLessonBySlugQueryHandler(IUnitOfWork db)
         lesson.RelatedCourseId,
         lesson.RelatedCourse?.Name,
         lesson.RelatedCourse?.LevelCode,
-        GrammarMap.Practice(lesson));
+        GrammarMap.Practice(lesson), LanguageId: lesson.LanguageId);
 }
 
 internal static class GrammarMap
@@ -71,7 +71,7 @@ internal static class GrammarMap
         l.Id, l.Title, l.Slug, l.Summary, l.Level, l.IsPublished, l.ContentMd,
         l.ReadMinutes(),
         !string.IsNullOrWhiteSpace(l.PdfPath),
-        l.PracticeQuestions.Count(q => !q.IsDeleted));
+        l.PracticeQuestions.Count(q => !q.IsDeleted), l.LanguageId);
 
     public static List<GrammarPracticeDto> Practice(GrammarLesson lesson) =>
         lesson.PracticeQuestions
@@ -114,6 +114,8 @@ public class GetAllGrammarLessonsQueryHandler(IUnitOfWork db)
             return ServiceResult<List<GrammarLessonListDto>>.Failed(access.Error.Error!, access.Error.StatusCode);
 
         var query = db.GrammarLessons.AsQueryable();
+        if (request.LanguageId is int languageId)
+            query = query.Where(l => l.LanguageId == languageId);
         if (access.IsTeacher)
             query = query.Where(l => l.IsPublished || l.CreatedBy == request.CurrentUserId);
 

@@ -78,5 +78,6 @@ public interface IThemeSettingRepository : IRepository<ThemeSetting> { }
 public interface ICustomFontRepository : IRepository<CustomFont> { }
 public interface IFaqRepository : IRepository<Faq> { }
 public interface IVocabularyWordRepository : IRepository<VocabularyWord> { }
+public interface IContentLanguageRepository : IRepository<ContentLanguage> { }
 public interface IContactRequestRepository : IRepository<ContactRequest> { }
 public interface ISiteFeedbackRepository : IRepository<SiteFeedback> { }

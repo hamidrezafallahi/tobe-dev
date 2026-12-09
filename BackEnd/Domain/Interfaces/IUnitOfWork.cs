@@ -80,5 +80,6 @@ public interface IUnitOfWork
     IContactRequestRepository ContactRequests { get; }
     ISiteFeedbackRepository SiteFeedback { get; }
     IVocabularyWordRepository VocabularyWords { get; }
+    IContentLanguageRepository ContentLanguages { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

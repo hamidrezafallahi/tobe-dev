@@ -36,6 +36,9 @@ public class GetVocabularyWordsQueryHandler(IUnitOfWork db)
             query = query.Where(w => w.IsPublished);
         }
 
+        if (request.LanguageId is int languageId)
+            query = query.Where(w => w.LanguageId == languageId);
+
         var q = request.Q?.Trim().ToLowerInvariant();
         if (q is { Length: > MaxQueryLength })
             q = q[..MaxQueryLength];

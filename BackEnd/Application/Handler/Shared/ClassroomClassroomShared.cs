@@ -81,21 +81,21 @@ internal static class ClassroomMaps
         session.AgendaStepStartedAt);
 
     public static SessionVocabularyDto Vocabulary(SessionVocabularyItem v, bool savedByMe) => new(
-        v.Id, v.LiveSessionId, v.Word, v.Ipa, v.PartOfSpeech, v.Meaning, v.Example, v.CreatedAt, savedByMe);
+        v.Id, v.LiveSessionId, v.Word, v.Ipa, v.PartOfSpeech, v.Meaning, v.Example, v.CreatedAt, savedByMe, v.LanguageId);
 
     /// <summary><paramref name="g"/> must have its GrammarLesson loaded.</summary>
     public static SessionGrammarDto Grammar(SessionGrammarItem g, bool savedByMe) => new(
         g.Id, g.LiveSessionId, g.GrammarLessonId, g.GrammarLesson.Title, g.GrammarLesson.Slug, g.GrammarLesson.Level,
-        g.GrammarLesson.Summary, g.GrammarLesson.ContentMd, g.GrammarLesson.IsPublished, g.CreatedAt, savedByMe);
+        g.GrammarLesson.Summary, g.GrammarLesson.ContentMd, g.GrammarLesson.IsPublished, g.CreatedAt, savedByMe, g.GrammarLesson.LanguageId);
 
     /// <summary><paramref name="s"/> must have its GrammarLesson loaded.</summary>
     public static StudentGrammarDto StudentGrammar(StudentGrammarLesson s) => new(
         s.Id, s.GrammarLessonId, s.GrammarLesson.Title, s.GrammarLesson.Slug, s.GrammarLesson.Level, s.GrammarLesson.Summary,
-        s.GrammarLesson.IsPublished, s.GrammarLesson.ReadMinutes(), s.SourceSessionId, s.CreatedAt);
+        s.GrammarLesson.IsPublished, s.GrammarLesson.ReadMinutes(), s.SourceSessionId, s.CreatedAt, s.GrammarLesson.LanguageId);
 
     public static StudentWordDto Word(StudentWord w, DateTime nowUtc) => new(
         w.Id, w.Word, w.Ipa, w.Meaning, w.Example, w.Box, w.DueAt, w.IsDue(nowUtc), w.ReviewCount,
-        w.LastReviewedAt, w.SourceSessionId, w.CreatedAt);
+        w.LastReviewedAt, w.SourceSessionId, w.CreatedAt, w.LanguageId);
 
     public static SessionFeedbackDto Feedback(SessionFeedback f) => new(f.Rating, f.TagList, f.Comment, f.CreatedAt);
 
@@ -133,24 +133,26 @@ internal static class WordBank
         int? sourceSessionId,
         int? sourceVocabularyItemId,
         CancellationToken ct,
-        IDictionary<string, StudentWord>? pending = null)
+        IDictionary<string, StudentWord>? pending = null,
+        int languageId = ContentLanguage.EnglishId)
     {
         var normalized = StudentWord.Normalize(word);
-        if (pending is not null && pending.TryGetValue($"{userId}:{normalized}", out var queued))
+        var key = $"{userId}:{languageId}:{normalized}";
+        if (pending is not null && pending.TryGetValue(key, out var queued))
             return (queued, false);
 
         var existing = await db.StudentWords
-            .FirstOrDefaultAsync(w => w.UserId == userId && w.NormalizedWord == normalized, ct);
+            .FirstOrDefaultAsync(w => w.UserId == userId && w.LanguageId == languageId && w.NormalizedWord == normalized, ct);
         if (existing is not null)
         {
             existing.MergeDetails(ipa, meaning, example);
             return (existing, false);
         }
 
-        var created = StudentWord.Create(userId, word, ipa, meaning, example, sourceSessionId, sourceVocabularyItemId);
+        var created = StudentWord.Create(userId, word, ipa, meaning, example, sourceSessionId, sourceVocabularyItemId, languageId);
         db.StudentWords.Add(created);
         if (pending is not null)
-            pending[$"{userId}:{normalized}"] = created;
+            pending[key] = created;
         return (created, true);
     }
 }

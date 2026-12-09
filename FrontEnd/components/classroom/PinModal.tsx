@@ -1,30 +1,31 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
+import ContentLanguageSelect, { useContentLanguages } from "@components/ui/ContentLanguageSelect";
+import { ENGLISH_LANGUAGE_ID, languageName } from "@lib/contentLanguages";
 import { Field, Icon, Lvl, Pill, SearchBox, Seg, cx } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
 import { useDebouncedValue } from "@hooks/useDebouncedValue";
 import { fa } from "@lib/fa";
 import { useApi } from "@lib/useApi";
 import { CEFR_LEVELS } from "@models/index";
-import type { GrammarListItem, VocabularyList, VocabularyWord } from "@models/redesign";
+import type { GrammarListItem, SessionVocabulary, VocabularyList, VocabularyWord } from "@models/redesign";
 
 export type PinKind = "word" | "grammar";
-export type NewWord = { word: string; ipa: string; partOfSpeech: string; meaning: string; example: string; saveToBank: boolean };
-export type NewGrammar = { title: string; level: string; summary: string; contentMd: string };
+export type NewWord = { languageId: number; word: string; ipa: string; partOfSpeech: string; meaning: string; example: string; saveToBank: boolean };
+export type NewGrammar = { languageId: number; title: string; level: string; summary: string; contentMd: string };
 
 const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 const norm = (s: string) => s.trim().toLowerCase();
-const blankWord = (word = ""): NewWord => ({ word, ipa: "", partOfSpeech: "", meaning: "", example: "", saveToBank: true });
-const blankGrammar = (title: string, level: string): NewGrammar => ({ title, level, summary: "", contentMd: "" });
+const blankWord = (word: string, languageId: number): NewWord => ({ word, languageId, ipa: "", partOfSpeech: "", meaning: "", example: "", saveToBank: true });
+const blankGrammar = (title: string, level: string, languageId: number): NewGrammar => ({ title, level, languageId, summary: "", contentMd: "" });
 
 /**
  * Teacher's pin dialog: choose word or grammar, search what is already saved and pin it; only when it is not there,
  * write a new one (a new word can also go into the word list, a new lesson is kept as the teacher's grammar draft).
  */
 export function PinModal({
-  open,
   kind,
   onKind,
   onClose,
@@ -37,12 +38,11 @@ export function PinModal({
   onPinGrammar,
   onNewGrammar,
 }: {
-  open: boolean;
   kind: PinKind;
   onKind: (k: PinKind) => void;
   onClose: () => void;
   /** Words already pinned in this session (shown as pinned in the results). */
-  pinnedWords: string[];
+  pinnedWords: SessionVocabulary[];
   pinnedLessonIds: number[];
   /** Default level of a new lesson and the level listed first. */
   classLevel?: string | null;
@@ -52,39 +52,34 @@ export function PinModal({
   onPinGrammar: (lesson: GrammarListItem) => void;
   onNewGrammar: (g: NewGrammar) => void;
 }) {
+  const [languageId, setLanguageId] = useState(ENGLISH_LANGUAGE_ID);
+  const languages = useContentLanguages().data;
   const [wordQ, setWordQ] = useState("");
   const [grammarQ, setGrammarQ] = useState("");
   const [wordForm, setWordForm] = useState<NewWord | null>(null);
   const [grammarForm, setGrammarForm] = useState<NewGrammar | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    setWordQ("");
-    setGrammarQ("");
-    setWordForm(null);
-    setGrammarForm(null);
-  }, [open]);
 
   const level = classLevel && (CEFR_LEVELS as readonly string[]).includes(classLevel) ? classLevel : "B1";
 
   // Words: server search over the whole word list (published words and drafts).
   const wordTerm = useDebouncedValue(wordQ.trim(), 300);
-  const wordUrl = open && kind === "word" && wordTerm ? `Vocabulary/admin?q=${encodeURIComponent(wordTerm)}&pageSize=8` : null;
+  const wordUrl = kind === "word" && wordTerm ? `Vocabulary/admin?q=${encodeURIComponent(wordTerm)}&pageSize=8${languageId ? `&languageId=${languageId}` : ""}` : null;
   const wordRes = useApi<VocabularyList>(wordUrl, { id: wordUrl ?? "pin-word-search" });
-  const wordRows = wordTerm ? wordRes.data?.records ?? [] : [];
-  const pinnedSet = useMemo(() => new Set(pinnedWords.map(norm)), [pinnedWords]);
-  const exactWord = wordRows.some((w) => norm(w.word) === norm(wordTerm));
+  const wordRows = wordTerm ? wordRes.currentData?.records ?? [] : [];
+  const pinnedSet = useMemo(() => new Set(pinnedWords.map((w) => `${w.languageId ?? ENGLISH_LANGUAGE_ID}:${norm(w.word)}`)), [pinnedWords]);
+  const exactWord = wordRows.some((w) => (w.languageId ?? ENGLISH_LANGUAGE_ID) === (languageId || ENGLISH_LANGUAGE_ID) && norm(w.word) === norm(wordTerm));
   const searchingWord = Boolean(wordTerm) && (wordRes.isLoading || wordRes.isFetching || wordTerm !== wordQ.trim());
 
   // Grammar: the lessons this teacher can use (published + own drafts), filtered here.
-  const lessonsRes = useApi<GrammarListItem[]>(open && kind === "grammar" ? "Grammar/admin/all" : null, { id: "grammar-admin" });
+  const lessonsRes = useApi<GrammarListItem[]>(kind === "grammar" ? "Grammar/admin/all" : null, { id: "grammar-admin" });
   const lessons = useMemo(() => {
     const term = norm(grammarQ);
-    const all = lessonsRes.data ?? [];
+    const all = (lessonsRes.data ?? []).filter((l) => !languageId || (l.languageId ?? ENGLISH_LANGUAGE_ID) === languageId);
     const hits = term
       ? all.filter((l) => norm(l.title).includes(term) || norm(l.slug.replace(/-/g, " ")).includes(term) || norm(l.summary).includes(term))
       : [...all].sort((a, b) => Number(b.level === level) - Number(a.level === level));
     return hits.slice(0, 30);
-  }, [lessonsRes.data, grammarQ, level]);
+  }, [lessonsRes.data, grammarQ, level, languageId]);
 
   const wordInvalid = !wordForm || !wordForm.word.trim() || (wordForm.saveToBank && !wordForm.meaning.trim());
   const grammarInvalid = !grammarForm || !grammarForm.title.trim() || !grammarForm.summary.trim();
@@ -115,7 +110,7 @@ export function PinModal({
     );
 
   return (
-    <Modal open={open} onClose={onClose} title="سنجاق برای کلاس" footer={footer}>
+    <Modal open onClose={onClose} title="سنجاق برای کلاس" footer={footer}>
       <Seg<PinKind>
         items={[
           { value: "word", label: "واژه" },
@@ -129,8 +124,11 @@ export function PinModal({
       {kind === "word" ? (
         wordForm ? (
           <div className="fgrid">
+            <div className="full">
+              <ContentLanguageSelect value={wordForm.languageId} onChange={(id) => setWordForm((current) => current && { ...current, languageId: id })} languages={languages} allowAdd disabled={busy} />
+            </div>
             <Field label="واژه">
-              <input className="inp ltr lat" value={wordForm.word} onChange={(e) => setWordForm({ ...wordForm, word: e.target.value })} maxLength={80} autoFocus />
+              <input className="inp" dir="auto" value={wordForm.word} onChange={(e) => setWordForm({ ...wordForm, word: e.target.value })} maxLength={80} autoFocus />
             </Field>
             <Field label="تلفظ (IPA)" optional>
               <input className="inp ltr lat" value={wordForm.ipa} onChange={(e) => setWordForm({ ...wordForm, ipa: e.target.value })} placeholder="/aɪˈtɪn.ər.ər.i/" maxLength={80} />
@@ -143,7 +141,7 @@ export function PinModal({
             </Field>
             <div className="full">
               <Field label="مثال" optional>
-                <input className="inp ltr lat" value={wordForm.example} onChange={(e) => setWordForm({ ...wordForm, example: e.target.value })} maxLength={300} />
+                <input className="inp" dir="auto" value={wordForm.example} onChange={(e) => setWordForm({ ...wordForm, example: e.target.value })} maxLength={300} />
               </Field>
             </div>
             <label className="full flex items-center gap-2 sm" style={{ alignItems: "flex-start" }}>
@@ -158,20 +156,24 @@ export function PinModal({
           </div>
         ) : (
           <div className="flex flex-col gap-2">
+            <ContentLanguageSelect value={languageId} onChange={setLanguageId} languages={languages} allowAll />
             <SearchBox value={wordQ} onChange={setWordQ} placeholder="جستجو در واژه‌های ذخیره‌شده…" />
             {!wordTerm ? (
-              <p className="xs mut">واژه یا معنی آن را بنویسید. اگر در فهرست باشد همان را سنجاق کنید؛ اگر نبود، واژهٔ تازه بنویسید.</p>
+              <button type="button" className="btn sec sm self-start" onClick={() => setWordForm(blankWord("", languageId || ENGLISH_LANGUAGE_ID))}>
+                <Icon name="plus" size="s" /> واژهٔ تازه
+              </button>
             ) : wordRes.error ? (
               <p className="xs" style={{ color: "var(--bad)" }}>جستجو ممکن نشد؛ دوباره تلاش کنید.</p>
             ) : (
               <div className="flex flex-col gap-1" aria-live="polite" aria-busy={searchingWord}>
                 {wordRows.map((w) => {
-                  const already = pinnedSet.has(norm(w.word));
+                  const already = pinnedSet.has(`${w.languageId ?? ENGLISH_LANGUAGE_ID}:${norm(w.word)}`);
                   return (
                     <div key={w.id} className="flex items-center gap-2" style={{ padding: "8px 10px", border: "1px solid var(--line-2)", borderRadius: 12 }}>
                       <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2, minWidth: 0 }}>
                         <span className="flex items-center gap-1 flex-wrap">
-                          <b className="lat ltr">{w.word}</b>
+                          <b className="lat" dir="auto">{w.word}</b>
+                          <span className="xs mut">{languageName(languages ?? [], w.languageId)}</span>
                           {w.level ? <Lvl level={w.level} /> : null}
                           {w.isPublished === false ? <Pill>پیش‌نویس</Pill> : null}
                         </span>
@@ -187,7 +189,7 @@ export function PinModal({
                 })}
                 {!searchingWord && wordRows.length === 0 ? <p className="xs mut">«{wordTerm}» در فهرست واژه‌ها نیست.</p> : null}
                 {!searchingWord && !exactWord ? (
-                  <button type="button" className="btn sec sm" style={{ alignSelf: "flex-start" }} onClick={() => setWordForm(blankWord(isLatin(wordTerm) ? wordTerm : ""))}>
+                  <button type="button" className="btn sec sm" style={{ alignSelf: "flex-start" }} onClick={() => setWordForm(blankWord(isLatin(wordTerm) ? wordTerm : "", languageId || ENGLISH_LANGUAGE_ID))}>
                     <Icon name="plus" size="s" />
                     {isLatin(wordTerm) ? <>واژهٔ تازه: <span className="lat ltr">{wordTerm}</span></> : "واژهٔ تازه"}
                   </button>
@@ -198,6 +200,7 @@ export function PinModal({
         )
       ) : grammarForm ? (
         <div className="flex flex-col gap-4">
+          <ContentLanguageSelect value={grammarForm.languageId} onChange={(id) => setGrammarForm((current) => current && { ...current, languageId: id })} languages={languages} allowAdd disabled={busy} />
           <div className="fgrid">
             <Field label="عنوان درس">
               <input className={cx("inp", isLatin(grammarForm.title) && "ltr")} value={grammarForm.title} onChange={(e) => setGrammarForm({ ...grammarForm, title: e.target.value })} maxLength={200} placeholder="Present perfect" autoFocus />
@@ -216,12 +219,13 @@ export function PinModal({
             <textarea className="inp" rows={2} value={grammarForm.summary} onChange={(e) => setGrammarForm({ ...grammarForm, summary: e.target.value })} maxLength={500} />
           </Field>
           <Field label="ساختار و مثال‌ها" optional hint="Markdown؛ مثلاً «> have + past participle» و فهرست مثال‌ها با «- ».">
-            <textarea className="inp ltr" rows={5} dir="auto" value={grammarForm.contentMd} onChange={(e) => setGrammarForm({ ...grammarForm, contentMd: e.target.value })} style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 13 }} />
+            <textarea className="inp" rows={5} dir="auto" value={grammarForm.contentMd} onChange={(e) => setGrammarForm({ ...grammarForm, contentMd: e.target.value })} style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 13 }} />
           </Field>
           <p className="xs mut">درس به‌صورت پیش‌نویس در بخش «گرامر» پنل شما ذخیره می‌شود تا بعد از کلاس کاملش کنید.</p>
         </div>
       ) : (
         <div className="flex flex-col gap-2">
+          <ContentLanguageSelect value={languageId} onChange={setLanguageId} languages={languages} allowAll />
           <SearchBox value={grammarQ} onChange={setGrammarQ} placeholder="جستجو در درس‌های گرامر…" />
           {lessonsRes.isLoading ? (
             <p className="xs mut">در حال دریافت درس‌ها…</p>
@@ -236,6 +240,7 @@ export function PinModal({
                     <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2, minWidth: 0 }}>
                       <span className="flex items-center gap-1 flex-wrap">
                         <Lvl level={l.level} />
+                        <span className="xs mut">{languageName(languages ?? [], l.languageId)}</span>
                         <b className={cx("sm", isLatin(l.title) && "lat ltr")}>{l.title}</b>
                         {l.isPublished ? null : <Pill>پیش‌نویس</Pill>}
                       </span>
@@ -253,8 +258,8 @@ export function PinModal({
           )}
           {!lessonsRes.isLoading && !lessonsRes.error ? (
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="xs mut">{fa((lessonsRes.data ?? []).length)} درس در دسترس</span>
-              <button type="button" className="btn sec sm" onClick={() => setGrammarForm(blankGrammar(grammarQ.trim(), level))}>
+              <span className="xs mut">{fa(lessons.length)} درس در دسترس</span>
+              <button type="button" className="btn sec sm" onClick={() => setGrammarForm(blankGrammar(grammarQ.trim(), level, languageId || ENGLISH_LANGUAGE_ID))}>
                 <Icon name="plus" size="s" />
                 {grammarQ.trim() && lessons.length === 0 ? `درس تازه: ${grammarQ.trim()}` : "درس تازه"}
               </button>

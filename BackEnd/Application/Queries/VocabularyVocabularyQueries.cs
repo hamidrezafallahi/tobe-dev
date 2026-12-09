@@ -16,5 +16,6 @@ public record GetVocabularyWordsQuery(
     int? Page,
     int? PageSize,
     int? CurrentUserId = null,
-    bool DraftsOnly = false)
+    bool DraftsOnly = false,
+    int? LanguageId = null)
     : IRequest<ServiceResult<VocabularyListDto>>;

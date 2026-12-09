@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Icon, Seg, cx } from "@components/ui/kit";
 import { apiGet } from "@lib/fetchJson";
+import { ENGLISH_LANGUAGE_ID } from "@lib/contentLanguages";
 import { useI18n } from "@lib/i18n/useI18n";
 import type { VocabularyList, VocabularyWord } from "@models/redesign";
 
@@ -60,7 +61,7 @@ export default function VocabularyPractice() {
 
   async function start() {
     setState("loading");
-    const query = (page: number) => `Vocabulary?${new URLSearchParams({ ...(level ? { level } : {}), page: String(page), pageSize: String(POOL) })}`;
+    const query = (page: number) => `Vocabulary?${new URLSearchParams({ ...(level ? { level } : {}), languageId: String(ENGLISH_LANGUAGE_ID), page: String(page), pageSize: String(POOL) })}`;
     let list = await apiGet<VocabularyList>(query(1));
     const pages = list ? Math.ceil(list.totalCount / POOL) : 0;
     if (list && pages > 1) {

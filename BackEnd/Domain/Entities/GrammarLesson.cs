@@ -14,6 +14,7 @@ public class GrammarLesson : BaseEntity
     public string? ContentMd { get; private set; }
     public string? PdfPath { get; private set; }
     public string Level { get; private set; } = string.Empty;
+    public int LanguageId { get; private set; } = ContentLanguage.EnglishId;
     public bool IsPublished { get; private set; }
     /// <summary>Catalog course whose classes teach this structure ("practise it in class").</summary>
     public int? RelatedCourseId { get; private set; }
@@ -30,7 +31,8 @@ public class GrammarLesson : BaseEntity
         string? contentMd = null,
         string? pdfPath = null,
         bool isPublished = false,
-        int? currentUserId = null)
+        int? currentUserId = null,
+        int? languageId = null)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new DomainException("Title is required.");
@@ -48,6 +50,7 @@ public class GrammarLesson : BaseEntity
             ContentHtml = contentHtml,
             ContentMd = contentMd,
             PdfPath = string.IsNullOrWhiteSpace(pdfPath) ? null : pdfPath.Trim(),
+            LanguageId = languageId ?? ContentLanguage.EnglishId,
             IsPublished = isPublished
         };
         lesson.MarkCreated(currentUserId);
@@ -63,7 +66,8 @@ public class GrammarLesson : BaseEntity
         string? contentMd,
         string? pdfPath,
         bool isPublished,
-        int? currentUserId = null)
+        int? currentUserId = null,
+        int? languageId = null)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new DomainException("Title is required.");
@@ -79,6 +83,7 @@ public class GrammarLesson : BaseEntity
         ContentHtml = contentHtml;
         ContentMd = contentMd;
         PdfPath = string.IsNullOrWhiteSpace(pdfPath) ? null : pdfPath.Trim();
+        LanguageId = languageId ?? LanguageId;
         IsPublished = isPublished;
         MarkUpdated(currentUserId);
     }

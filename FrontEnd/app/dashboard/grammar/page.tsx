@@ -4,6 +4,8 @@ import ResponsiveList from "@components/ui/ResponsiveList";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
+import ContentLanguageSelect, { useContentLanguages } from "@components/ui/ContentLanguageSelect";
+import { ENGLISH_LANGUAGE_ID, languageName } from "@lib/contentLanguages";
 import DashShell from "@components/shell/DashShell";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, Pill, SearchBox, Seg, Switch, cx } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
@@ -22,15 +24,18 @@ type Form = {
   slug: string;
   summary: string;
   level: string;
+  languageId: number;
   contentMd: string;
   pdfPath: string;
   isPublished: boolean;
   relatedCourseId: string;
   practice: Practice[];
 };
-const blank = (): Form => ({ title: "", slug: "", summary: "", level: "B1", contentMd: "## کِی استفاده می‌کنیم؟\n\n## ساختار\n\n> \n\n## مثال‌ها\n\n- \n\n## اشتباه‌های رایج فارسی‌زبان‌ها\n\n- ", pdfPath: "", isPublished: false, relatedCourseId: "", practice: [] });
+const blank = (): Form => ({ title: "", slug: "", summary: "", level: "B1", languageId: ENGLISH_LANGUAGE_ID, contentMd: "## کِی استفاده می‌کنیم؟\n\n## ساختار\n\n> \n\n## مثال‌ها\n\n- \n\n## اشتباه‌های رایج فارسی‌زبان‌ها\n\n- ", pdfPath: "", isPublished: false, relatedCourseId: "", practice: [] });
 const slugify = (s: string) =>
   s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, "")
     .trim()
@@ -42,10 +47,12 @@ const isLatin = (s: string) => /[A-Za-z]/.test(s) && !/[؀-ۿ]/.test(s);
 /** Write, preview and publish grammar lessons (Markdown + practice questions + related course). */
 export default function GrammarAdminPage() {
   const { t } = useI18n();
+  const [languageId, setLanguageId] = useState(ENGLISH_LANGUAGE_ID);
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const toast = useToast();
   const list = useApi<GrammarListItem[]>("Grammar/admin/all", { id: "grammar-admin" });
+  const languages = useContentLanguages().data;
   const courses = useApi<PublicCourseCard[]>("PublicCourses", { id: "public-courses" });
   const { run, busy } = useAction();
   const [selectedId, setSelectedId] = useState<number | "new" | null>(null);
@@ -57,14 +64,16 @@ export default function GrammarAdminPage() {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const slugTouched = useRef(false);
+  const fallbackSlug = useRef("");
 
   const lessons = list.data ?? [];
-  const shown = lessons.filter((l) => !q.trim() || l.title.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = lessons.filter((l) => (!languageId || (l.languageId ?? ENGLISH_LANGUAGE_ID) === languageId) && (!q.trim() || l.title.toLowerCase().includes(q.trim().toLowerCase())));
   const published = lessons.filter((l) => l.isPublished).length;
 
   useEffect(() => {
     if (selectedId === "new") {
       slugTouched.current = false;
+      fallbackSlug.current = "";
       setForm(blank());
       setMode("w");
     }
@@ -79,6 +88,7 @@ export default function GrammarAdminPage() {
       slug: l.slug,
       summary: l.summary ?? "",
       level: l.level,
+      languageId: l.languageId ?? ENGLISH_LANGUAGE_ID,
       contentMd: l.contentMd ?? "",
       pdfPath: l.pdfPath ?? "",
       isPublished: l.isPublished,
@@ -131,6 +141,7 @@ export default function GrammarAdminPage() {
       slug: form.slug.trim(),
       summary: form.summary.trim(),
       level: form.level,
+      languageId: form.languageId,
       contentHtml: null,
       contentMd: form.contentMd,
       pdfPath: form.pdfPath || null,
@@ -159,10 +170,12 @@ export default function GrammarAdminPage() {
 
   const listPanel = (
     <aside className={cx("card s flex flex-col gap-1", form && "dt-only")} style={{ maxHeight: "calc(100dvh - 180px)", overflow: "auto" }}>
+      <ContentLanguageSelect value={languageId} onChange={setLanguageId} languages={languages} allowAll />
       <SearchBox value={q} onChange={setQ} placeholder={t("gadmin.search")} />
-      <ResponsiveList resetKey={JSON.stringify([q])}>{shown.map((l) => (
+      <ResponsiveList resetKey={JSON.stringify([q, languageId])}>{shown.map((l) => (
         <button key={l.id} type="button" className="flex items-center gap-2" onClick={() => setSelectedId(l.id)} style={{ padding: 10, borderRadius: 10, textAlign: "start", background: selectedId === l.id ? "var(--teal-1)" : undefined }} aria-current={selectedId === l.id ? "true" : undefined}>
           <Lvl level={l.level} />
+          <span className="xs mut">{languageName(languages ?? [], l.languageId)}</span>
           <span className={cx("sm m6 min-w-0 flex-1", isLatin(l.title) && "lat ltr")} style={{ textAlign: "start", minWidth: 0 }}>
             {l.title}
           </span>
@@ -206,6 +219,7 @@ export default function GrammarAdminPage() {
             )
           ) : (
             <form className="card flex flex-col gap-4" onSubmit={(e) => void save(e)}>
+              <ContentLanguageSelect key={form.id ?? "new"} value={form.languageId} onChange={(id) => setForm((current) => current && { ...current, languageId: id })} languages={languages} allowAdd disabled={busy} />
               <button type="button" className="btn ghost sm m-only" style={{ alignSelf: "flex-start" }} onClick={() => { setSelectedId(null); setForm(null); }}>
                 <Icon name="arrowR" size="s" />
                 {t("gadmin.backList")}
@@ -216,7 +230,14 @@ export default function GrammarAdminPage() {
                     className="inp"
                     value={form.title}
                     maxLength={200}
-                    onChange={(e) => setForm({ ...form, title: e.target.value, slug: slugTouched.current ? form.slug : slugify(e.target.value) })}
+                    onChange={(e) => {
+                      const title = e.target.value;
+                      const generated = slugify(title);
+                      if (!fallbackSlug.current && title.trim() && !generated)
+                        fallbackSlug.current = `lesson-${Date.now().toString(36)}`;
+                      const slug = slugTouched.current ? form.slug : generated || (title.trim() ? fallbackSlug.current : "");
+                      setForm({ ...form, title, slug });
+                    }}
                     required
                   />
                 </Field>

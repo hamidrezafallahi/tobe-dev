@@ -113,6 +113,7 @@ export interface ClassLearningPathModule {
 }
 
 export interface GrammarLessonApi {
+  languageId?: number;
   id: number;
   title: string;
   slug: string;

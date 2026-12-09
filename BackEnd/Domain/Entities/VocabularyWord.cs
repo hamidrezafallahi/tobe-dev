@@ -29,6 +29,7 @@ public class VocabularyWord : BaseEntity
     public string? Level { get; private set; }
     /// <summary>noun, verb, phrasal verb…; optional.</summary>
     public string? PartOfSpeech { get; private set; }
+    public int LanguageId { get; private set; } = ContentLanguage.EnglishId;
     public bool IsPublished { get; private set; }
 
     public static VocabularyWord Create(
@@ -39,9 +40,10 @@ public class VocabularyWord : BaseEntity
         string? level,
         int? currentUserId = null,
         string? partOfSpeech = null,
-        bool isPublished = true)
+        bool isPublished = true,
+        int languageId = ContentLanguage.EnglishId)
     {
-        var entity = new VocabularyWord { IsPublished = isPublished };
+        var entity = new VocabularyWord { IsPublished = isPublished, LanguageId = languageId };
         entity.Set(word, meaning, ipa, example, level, partOfSpeech);
         entity.MarkCreated(currentUserId);
         return entity;
@@ -54,9 +56,11 @@ public class VocabularyWord : BaseEntity
         string? example,
         string? level,
         int? currentUserId = null,
-        string? partOfSpeech = null)
+        string? partOfSpeech = null,
+        int? languageId = null)
     {
         Set(word, meaning, ipa, example, level, partOfSpeech);
+        LanguageId = languageId ?? LanguageId;
         MarkUpdated(currentUserId);
     }
 

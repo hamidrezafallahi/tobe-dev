@@ -27,7 +27,8 @@ public record PinSessionWordCommand(
     string? PartOfSpeech,
     string? Meaning,
     string? Example,
-    int? VocabularyWordId = null) : IRequest<ServiceResult<PinnedWordResultDto>>;
+    int? VocabularyWordId = null,
+    int? LanguageId = null) : IRequest<ServiceResult<PinnedWordResultDto>>;
 
 public record PinnedWordResultDto(SessionVocabularyDto Word, IReadOnlyList<int> AutoSavedForUserIds);
 

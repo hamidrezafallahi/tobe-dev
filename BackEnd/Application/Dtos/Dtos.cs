@@ -306,7 +306,8 @@ public record GrammarLessonListDto(
     string? ContentMd,
     int ReadMinutes = 1,
     bool HasPdf = false,
-    int PracticeCount = 0);
+    int PracticeCount = 0,
+    int LanguageId = 1);
 
 public record GrammarLessonDto(
     int Id,
@@ -324,7 +325,8 @@ public record GrammarLessonDto(
     string? RelatedCourseLevel = null,
     IReadOnlyList<GrammarPracticeDto>? Practice = null,
     GrammarNeighborDto? Previous = null,
-    GrammarNeighborDto? Next = null);
+    GrammarNeighborDto? Next = null,
+    int LanguageId = 1);
 
 public record ChatMessageDto(
     int Id,

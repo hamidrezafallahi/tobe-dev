@@ -25,6 +25,7 @@ export interface SessionAgenda {
 }
 
 export interface SessionVocabulary {
+  languageId?: number;
   id: number;
   liveSessionId: number;
   word: string;
@@ -38,6 +39,7 @@ export interface SessionVocabulary {
 
 /** A grammar lesson pinned in a live session; text comes from the lesson itself. */
 export interface SessionGrammar {
+  languageId?: number;
   id: number;
   liveSessionId: number;
   grammarLessonId: number;
@@ -54,6 +56,7 @@ export interface SessionGrammar {
 
 /** One lesson in a student's "My grammar" list. */
 export interface StudentGrammar {
+  languageId?: number;
   id: number;
   grammarLessonId: number;
   title: string;
@@ -127,6 +130,7 @@ export interface SessionSummary {
 }
 
 export interface StudentWord {
+  languageId?: number;
   id: number;
   word: string;
   ipa?: string | null;
@@ -309,6 +313,7 @@ export interface GrammarPractice {
 }
 
 export interface GrammarListItem {
+  languageId?: number;
   id: number;
   title: string;
   slug: string;
@@ -322,6 +327,7 @@ export interface GrammarListItem {
 }
 
 export interface GrammarLessonFull {
+  languageId?: number;
   id: number;
   title: string;
   slug: string;
@@ -404,6 +410,7 @@ export interface QuizResults {
 }
 
 export interface VocabularyWord {
+  languageId?: number;
   id: number;
   word: string;
   meaning: string;

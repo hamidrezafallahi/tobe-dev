@@ -138,22 +138,30 @@ public class PinSessionWordCommandHandler(IUnitOfWork db)
 
         var (word, ipa, partOfSpeech, meaning, example) =
             (request.Word, request.Ipa, request.PartOfSpeech, request.Meaning, request.Example);
+        var languageId = request.LanguageId ?? ContentLanguage.EnglishId;
         if (request.VocabularyWordId is int vocabularyWordId)
         {
             var saved = await db.VocabularyWords.AsNoTracking()
                 .FirstOrDefaultAsync(w => w.Id == vocabularyWordId, cancellationToken);
             if (saved is null)
                 return ServiceResult<PinnedWordResultDto>.NotFound("Word not found.");
+            languageId = saved.LanguageId;
             // The word list allows longer examples than a pinned card.
             (word, ipa, partOfSpeech, meaning, example) = (saved.Word, saved.Ipa, saved.PartOfSpeech, saved.Meaning,
                 Clip(saved.Example, SessionVocabularyItem.ExampleMaxLength));
+        }
+
+        else if (request.LanguageId is not null &&
+                 !await db.ContentLanguages.AnyAsync(l => l.Id == languageId, cancellationToken))
+        {
+            return ServiceResult<PinnedWordResultDto>.Failed("Language not found.");
         }
 
         SessionVocabularyItem item;
         try
         {
             item = SessionVocabularyItem.Create(
-                session.Id, session.ClassId, word, ipa, partOfSpeech, meaning, example, request.CurrentUserId);
+                session.Id, session.ClassId, word, ipa, partOfSpeech, meaning, example, request.CurrentUserId, languageId);
         }
         catch (DomainException ex)
         {
@@ -169,7 +177,7 @@ public class PinSessionWordCommandHandler(IUnitOfWork db)
         foreach (var studentId in studentIds)
         {
             await WordBank.UpsertAsync(db, studentId, item.Word, item.Ipa, item.Meaning, item.Example,
-                session.Id, item.Id, cancellationToken, pending);
+                session.Id, item.Id, cancellationToken, pending, item.LanguageId);
         }
         await db.SaveChangesAsync(cancellationToken);
 
@@ -364,7 +372,7 @@ public class SaveSessionWordsCommandHandler(IUnitOfWork db)
         foreach (var v in items)
         {
             var (word, isNew) = await WordBank.UpsertAsync(db, request.CurrentUserId, v.Word, v.Ipa, v.Meaning,
-                v.Example, session.Id, v.Id, cancellationToken, pending);
+                v.Example, session.Id, v.Id, cancellationToken, pending, v.LanguageId);
             if (isNew) added++; else already++;
             saved.Add(word);
         }

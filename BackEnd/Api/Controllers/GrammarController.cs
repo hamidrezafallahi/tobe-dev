@@ -13,8 +13,8 @@ public class GrammarController(IMediator mediator) : ControllerBase
 {
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> ListPublished(CancellationToken ct)
-        => (await mediator.Send(new GetPublishedGrammarLessonsQuery(), ct)).ToActionResult();
+    public async Task<IActionResult> ListPublished([FromQuery] int? languageId, CancellationToken ct)
+        => (await mediator.Send(new GetPublishedGrammarLessonsQuery(languageId), ct)).ToActionResult();
 
     [HttpGet("{slug}")]
     [AllowAnonymous]
@@ -23,11 +23,11 @@ public class GrammarController(IMediator mediator) : ControllerBase
 
     [HttpGet("admin/all")]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
-    public async Task<IActionResult> ListAll(CancellationToken ct)
+    public async Task<IActionResult> ListAll([FromQuery] int? languageId, CancellationToken ct)
     {
         var userId = User.GetUserId();
         if (userId is null) return Unauthorized();
-        return (await mediator.Send(new GetAllGrammarLessonsQuery(userId.Value), ct)).ToActionResult();
+        return (await mediator.Send(new GetAllGrammarLessonsQuery(userId.Value, languageId), ct)).ToActionResult();
     }
 
     [HttpPost]
@@ -36,7 +36,7 @@ public class GrammarController(IMediator mediator) : ControllerBase
         => (await mediator.Send(new CreateGrammarLessonCommand(
             request.Title, request.Slug, request.Summary, request.Level,
             request.ContentHtml, request.ContentMd, request.PdfPath, request.IsPublished, User.GetUserId(),
-            request.RelatedCourseId, request.Practice), ct))
+            request.RelatedCourseId, request.Practice, request.LanguageId), ct))
             .ToActionResult();
 
     [HttpGet("admin/{id:int}")]
@@ -54,7 +54,7 @@ public class GrammarController(IMediator mediator) : ControllerBase
         => (await mediator.Send(new UpdateGrammarLessonCommand(
             id, request.Title, request.Slug, request.Summary, request.Level,
             request.ContentHtml, request.ContentMd, request.PdfPath, request.IsPublished, User.GetUserId(),
-            request.RelatedCourseId, request.Practice), ct))
+            request.RelatedCourseId, request.Practice, request.LanguageId), ct))
             .ToActionResult();
 
     [HttpPost("{id:int}/publish")]
@@ -82,7 +82,8 @@ public record CreateGrammarRequest(
     string? PdfPath,
     bool IsPublished,
     int? RelatedCourseId = null,
-    List<GrammarPracticeInput>? Practice = null);
+    List<GrammarPracticeInput>? Practice = null,
+    int? LanguageId = null);
 
 public record UpdateGrammarRequest(
     string Title,
@@ -94,4 +95,5 @@ public record UpdateGrammarRequest(
     string? PdfPath,
     bool IsPublished,
     int? RelatedCourseId = null,
-    List<GrammarPracticeInput>? Practice = null);
+    List<GrammarPracticeInput>? Practice = null,
+    int? LanguageId = null);

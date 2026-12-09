@@ -5,6 +5,7 @@ import PublicShell from "@components/shell/PublicShell";
 import { JsonLd } from "@components/site/blocks";
 import { Crumbs } from "@components/ui/kit";
 import { siteBaseUrl } from "@lib/api";
+import { ENGLISH_LANGUAGE_ID, type ContentLanguage } from "@lib/contentLanguages";
 import { getI18n } from "@lib/i18n/server";
 import { serverGet } from "@lib/serverApi";
 import { vocabularyQuery } from "@lib/vocabulary";
@@ -18,21 +19,27 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
   return {
     title: t("vocabPage.title"),
-    description: "فهرست واژه‌های پرکاربرد انگلیسی از سطح A1 تا C2 با معنی فارسی، تلفظ (IPA) و جملهٔ نمونه؛ با جستجوی انگلیسی یا فارسی.",
+    description: "فهرست واژه‌های پرکاربرد با معنی فارسی، تلفظ و جملهٔ نمونه؛ با جستجو و فیلتر زبان و سطح.",
     alternates: { canonical: "/vocabulary" },
   };
 }
 
-export default async function VocabularyPage({ searchParams }: { searchParams: Promise<{ q?: string; level?: string }> }) {
+export default async function VocabularyPage({ searchParams }: { searchParams: Promise<{ q?: string; level?: string; languageId?: string }> }) {
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
   const level = sp.level ?? "";
-  const list = await serverGet<VocabularyList>(`Vocabulary?${vocabularyQuery(q, level, 1)}`);
-  const { t } = await getI18n();
+  const requestedLanguage = Number(sp.languageId ?? ENGLISH_LANGUAGE_ID);
+  const languageId = Number.isSafeInteger(requestedLanguage) && requestedLanguage >= 0 && requestedLanguage <= 2147483647
+    ? requestedLanguage : ENGLISH_LANGUAGE_ID;
+  const [list, languages, { t }] = await Promise.all([
+    serverGet<VocabularyList>(`Vocabulary?${vocabularyQuery(q, level, 1, languageId)}`),
+    serverGet<ContentLanguage[]>("ContentLanguages"),
+    getI18n(),
+  ]);
 
   return (
     <PublicShell active="vocabulary">
-      {!q && !level && list?.records.length ? (
+      {!q && !level && languageId === ENGLISH_LANGUAGE_ID && list?.records.length ? (
         <JsonLd
           data={{
             "@context": "https://schema.org",
@@ -56,7 +63,7 @@ export default async function VocabularyPage({ searchParams }: { searchParams: P
           </Link>
         </div>
       </section>
-      <VocabularyClient initial={list} initialQ={q} initialLevel={level} />
+      <VocabularyClient initial={list} initialQ={q} initialLevel={level} initialLanguageId={languageId} languages={languages} />
     </PublicShell>
   );
 }

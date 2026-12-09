@@ -67,10 +67,10 @@ public class GetSessionVocabularyQueryHandler(IUnitOfWork db)
             .ToListAsync(cancellationToken);
         var saved = await SavedWordsAsync(db, request.CurrentUserId, items, cancellationToken);
         return ServiceResult<List<SessionVocabularyDto>>.Ok(
-            items.Select(v => ClassroomMaps.Vocabulary(v, saved.Contains(StudentWord.Normalize(v.Word)))).ToList());
+            items.Select(v => ClassroomMaps.Vocabulary(v, saved.Contains((v.LanguageId, StudentWord.Normalize(v.Word))))).ToList());
     }
 
-    internal static async Task<HashSet<string>> SavedWordsAsync(
+    internal static async Task<HashSet<(int LanguageId, string Word)>> SavedWordsAsync(
         IUnitOfWork db, int userId, IReadOnlyCollection<SessionVocabularyItem> items, CancellationToken ct)
     {
         var normalized = items.Select(v => StudentWord.Normalize(v.Word)).Distinct().ToList();
@@ -78,9 +78,9 @@ public class GetSessionVocabularyQueryHandler(IUnitOfWork db)
             return [];
         var rows = await db.StudentWords.AsNoTracking()
             .Where(w => w.UserId == userId && normalized.Contains(w.NormalizedWord))
-            .Select(w => w.NormalizedWord)
+            .Select(w => new { w.LanguageId, w.NormalizedWord })
             .ToListAsync(ct);
-        return rows.ToHashSet();
+        return rows.Select(w => (w.LanguageId, w.NormalizedWord)).ToHashSet();
     }
 }
 
@@ -213,7 +213,7 @@ public class GetSessionSummaryQueryHandler(IUnitOfWork db)
             .OrderBy(v => v.CreatedAt)
             .ToListAsync(cancellationToken);
         var saved = await GetSessionVocabularyQueryHandler.SavedWordsAsync(db, request.CurrentUserId, vocab, cancellationToken);
-        var words = vocab.Select(v => ClassroomMaps.Vocabulary(v, saved.Contains(StudentWord.Normalize(v.Word)))).ToList();
+        var words = vocab.Select(v => ClassroomMaps.Vocabulary(v, saved.Contains((v.LanguageId, StudentWord.Normalize(v.Word))))).ToList();
 
         var homework = await db.ClassAssignments.AsNoTracking()
             .Include(a => a.CreatedByTeacher)

@@ -22,7 +22,8 @@ public record SessionVocabularyDto(
     string? Meaning,
     string? Example,
     DateTime CreatedAt,
-    bool SavedByMe);
+    bool SavedByMe,
+    int LanguageId = 1);
 
 /// <summary>A grammar lesson pinned in a session; content comes from the lesson itself (edits show up in class).</summary>
 public record SessionGrammarDto(
@@ -36,7 +37,8 @@ public record SessionGrammarDto(
     string? ContentMd,
     bool IsPublished,
     DateTime CreatedAt,
-    bool SavedByMe);
+    bool SavedByMe,
+    int LanguageId = 1);
 
 /// <summary>One lesson in a student's "My grammar" list.</summary>
 public record StudentGrammarDto(
@@ -49,7 +51,8 @@ public record StudentGrammarDto(
     bool IsPublished,
     int ReadMinutes,
     int? SourceSessionId,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    int LanguageId = 1);
 
 public record GrammarSaveResultDto(int Added, int AlreadySaved);
 
@@ -128,7 +131,8 @@ public record StudentWordDto(
     int ReviewCount,
     DateTime? LastReviewedAt,
     int? SourceSessionId,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    int LanguageId = 1);
 
 public record WordBankStatsDto(int Total, int DueCount, int MasteredCount, int AddedThisWeek);
 

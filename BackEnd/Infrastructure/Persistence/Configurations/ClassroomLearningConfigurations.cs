@@ -37,6 +37,8 @@ public class SessionVocabularyItemConfiguration : IEntityTypeConfiguration<Sessi
 {
     public void Configure(EntityTypeBuilder<SessionVocabularyItem> builder)
     {
+        builder.Property(x => x.LanguageId).HasDefaultValue(ContentLanguage.EnglishId);
+        builder.HasOne<ContentLanguage>().WithMany().HasForeignKey(x => x.LanguageId).OnDelete(DeleteBehavior.Restrict);
         BaseEntityConfig.ConfigureBase(builder);
         builder.ToTable("SessionVocabularyItems");
         builder.Property(x => x.Word).HasMaxLength(SessionVocabularyItem.WordMaxLength).IsRequired();
@@ -84,6 +86,8 @@ public class StudentWordConfiguration : IEntityTypeConfiguration<StudentWord>
 {
     public void Configure(EntityTypeBuilder<StudentWord> builder)
     {
+        builder.Property(x => x.LanguageId).HasDefaultValue(ContentLanguage.EnglishId);
+        builder.HasOne<ContentLanguage>().WithMany().HasForeignKey(x => x.LanguageId).OnDelete(DeleteBehavior.Restrict);
         BaseEntityConfig.ConfigureBase(builder);
         builder.ToTable("StudentWords");
         builder.Property(x => x.Word).HasMaxLength(SessionVocabularyItem.WordMaxLength).IsRequired();
@@ -93,7 +97,7 @@ public class StudentWordConfiguration : IEntityTypeConfiguration<StudentWord>
         builder.Property(x => x.Example).HasMaxLength(SessionVocabularyItem.ExampleMaxLength);
         builder.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
-        builder.HasIndex(x => new { x.UserId, x.NormalizedWord }).IsUnique().HasFilter("\"IsDeleted\" = false");
+        builder.HasIndex(x => new { x.UserId, x.LanguageId, x.NormalizedWord }).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.HasIndex(x => new { x.UserId, x.DueAt });
     }
 }

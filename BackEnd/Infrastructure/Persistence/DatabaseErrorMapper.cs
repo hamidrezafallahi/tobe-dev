@@ -39,6 +39,7 @@ public static class DatabaseErrorMapper
         ["IX_Courses_ProgramId_Name"] = "Course name already exists in this program.",
         ["IX_FeePlans_ClassId"] = "A fee plan already exists for this class.",
         ["IX_FeePlans_CourseId"] = "A fee plan already exists for this course.",
+        ["IX_ContentLanguages_NormalizedName"] = "This language already exists.",
         ["IX_GrammarLessons_Slug"] = "Slug already exists.",
         ["IX_Articles_Slug"] = "Slug already exists.",
         ["IX_Tags_Slug"] = "Tag already exists.",
@@ -49,10 +50,10 @@ public static class DatabaseErrorMapper
         ["IX_QuizAttempts_QuizId_StudentUserId"] = "Already submitted.",
         ["IX_QuizQuestions_QuizId_BankItemId"] = "Question already in this quiz.",
         ["IX_StudentGrammarLessons_UserId_GrammarLessonId"] = "This lesson is already in the list.",
-        ["IX_StudentWords_UserId_NormalizedWord"] = "This word is already in the list.",
+        ["IX_StudentWords_UserId_LanguageId_NormalizedWord"] = "This word is already in the list.",
         ["IX_TeacherProfiles_UserId"] = "This teacher already has a public profile.",
         ["IX_Users_Email"] = "Email is already registered.",
-        ["IX_VocabularyWords_NormalizedWord"] = "This word is already in the list.",
+        ["IX_VocabularyWords_LanguageId_NormalizedWord"] = "This word is already in the list.",
         ["IX_WaitlistEntries_ClassId_StudentUserId"] = "Student is already on the waitlist.",
     };
 

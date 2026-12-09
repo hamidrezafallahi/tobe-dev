@@ -29,10 +29,14 @@ public class CreateGrammarLessonCommandHandler(IUnitOfWork db)
         if (!access.CanAuthor)
             return ServiceResult<GrammarLessonDto>.Forbidden("Only teachers or staff can author grammar lessons.");
 
+        if (request.LanguageId is int languageId &&
+            !await db.ContentLanguages.AnyAsync(l => l.Id == languageId, cancellationToken))
+            return ServiceResult<GrammarLessonDto>.Failed("Language not found.");
+
         var publish = request.IsPublished && access.CanPublish;
         var lesson = GrammarLesson.Create(
             request.Title, request.Slug, request.Summary, request.Level,
-            request.ContentHtml, request.ContentMd, request.PdfPath, publish, request.CurrentUserId);
+            request.ContentHtml, request.ContentMd, request.PdfPath, publish, request.CurrentUserId, request.LanguageId);
 
         if (await db.GrammarLessons.AnyAsync(l => l.Slug == lesson.Slug, cancellationToken))
             return ServiceResult<GrammarLessonDto>.Failed("Slug already exists.");
@@ -69,9 +73,13 @@ public class UpdateGrammarLessonCommandHandler(IUnitOfWork db)
         if (access.IsTeacher && (lesson.CreatedBy != request.CurrentUserId || lesson.IsPublished))
             return ServiceResult<GrammarLessonDto>.Forbidden("Teachers can only edit their own drafts.");
 
+        if (request.LanguageId is int languageId &&
+            !await db.ContentLanguages.AnyAsync(l => l.Id == languageId, cancellationToken))
+            return ServiceResult<GrammarLessonDto>.Failed("Language not found.");
+
         var publish = access.CanPublish ? request.IsPublished : false;
         lesson.Update(request.Title, request.Slug, request.Summary, request.Level,
-            request.ContentHtml, request.ContentMd, request.PdfPath, publish, request.CurrentUserId);
+            request.ContentHtml, request.ContentMd, request.PdfPath, publish, request.CurrentUserId, request.LanguageId);
 
         if (await db.GrammarLessons.AnyAsync(l => l.Slug == lesson.Slug && l.Id != lesson.Id, cancellationToken))
             return ServiceResult<GrammarLessonDto>.Failed("Slug already exists.");

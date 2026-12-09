@@ -52,6 +52,7 @@ public class SessionVocabularyItem : BaseEntity
     public LiveSession LiveSession { get; private set; } = null!;
     public int ClassId { get; private set; }
     public string Word { get; private set; } = string.Empty;
+    public int LanguageId { get; private set; } = ContentLanguage.EnglishId;
     public string? Ipa { get; private set; }
     public string? PartOfSpeech { get; private set; }
     public string? Meaning { get; private set; }
@@ -66,12 +67,14 @@ public class SessionVocabularyItem : BaseEntity
         string? partOfSpeech,
         string? meaning,
         string? example,
-        int pinnedByUserId)
+        int pinnedByUserId,
+        int languageId = ContentLanguage.EnglishId)
     {
         var item = new SessionVocabularyItem
         {
             LiveSessionId = liveSessionId,
             ClassId = classId,
+            LanguageId = languageId,
             Word = WordText.Required(word, WordMaxLength, "Word"),
             Ipa = WordText.Optional(ipa, IpaMaxLength, "IPA"),
             PartOfSpeech = WordText.Optional(partOfSpeech, PartOfSpeechMaxLength, "Part of speech"),
@@ -154,6 +157,7 @@ public class StudentWord : BaseEntity
     public int UserId { get; private set; }
     public User User { get; private set; } = null!;
     public string Word { get; private set; } = string.Empty;
+    public int LanguageId { get; private set; } = ContentLanguage.EnglishId;
     /// <summary>Lower-cased word used for de-duplication.</summary>
     public string NormalizedWord { get; private set; } = string.Empty;
     public string? Ipa { get; private set; }
@@ -173,7 +177,8 @@ public class StudentWord : BaseEntity
         string? meaning,
         string? example,
         int? sourceSessionId = null,
-        int? sourceVocabularyItemId = null)
+        int? sourceVocabularyItemId = null,
+        int languageId = ContentLanguage.EnglishId)
     {
         if (userId <= 0)
             throw new DomainException("User is required.");
@@ -183,6 +188,7 @@ public class StudentWord : BaseEntity
             UserId = userId,
             Word = text,
             NormalizedWord = Normalize(text),
+            LanguageId = languageId,
             Ipa = WordText.Optional(ipa, SessionVocabularyItem.IpaMaxLength, "IPA"),
             Meaning = WordText.Optional(meaning, SessionVocabularyItem.MeaningMaxLength, "Meaning"),
             Example = WordText.Optional(example, SessionVocabularyItem.ExampleMaxLength, "Example"),

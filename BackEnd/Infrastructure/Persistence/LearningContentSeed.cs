@@ -82,7 +82,7 @@ internal static class LearningContentSeed
     {
         var items = Read<WordSeed>(VocabularyFile);
         var known = new HashSet<string>(
-            await db.VocabularyWords.IgnoreQueryFilters().Select(w => w.NormalizedWord).ToListAsync(),
+            await db.VocabularyWords.IgnoreQueryFilters().Where(w => w.LanguageId == ContentLanguage.EnglishId).Select(w => w.NormalizedWord).ToListAsync(),
             StringComparer.Ordinal);
 
         var added = 0;

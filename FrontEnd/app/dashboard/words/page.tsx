@@ -4,6 +4,8 @@ import { useMemo, useState, type FormEvent } from "react";
 
 import Flashcards from "@components/learn/Flashcards";
 import { speak } from "@components/classroom/Panels";
+import ContentLanguageSelect, { useContentLanguages } from "@components/ui/ContentLanguageSelect";
+import { ENGLISH_LANGUAGE_ID } from "@lib/contentLanguages";
 import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Empty, ErrorNote, Field, Icon, Kpi, LoadingCards, PageHead, Pill, SearchBox, Seg } from "@components/ui/kit";
@@ -25,11 +27,13 @@ export default function WordsPage() {
   const { data, isLoading, error, refetch } = useApi<WordBank>("WordBank?take=500", { id: "wordbank-all" });
   const { run, busy } = useAction();
   const [filter, setFilter] = useState<Filter>("all");
+  const [languageId, setLanguageId] = useState(0);
+  const languages = useContentLanguages().data;
   const [q, setQ] = useState("");
   const [reviewing, setReviewing] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
 
-  const items = data?.items ?? [];
+  const items = useMemo(() => (data?.items ?? []).filter((w) => !languageId || (w.languageId ?? ENGLISH_LANGUAGE_ID) === languageId), [data, languageId]);
   const due = items.filter((w) => w.isDue);
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -98,11 +102,12 @@ export default function WordsPage() {
             </div>
           ) : null}
 
-          {items.length === 0 ? (
+          {!data?.items.length ? (
             <Empty icon="words" title={t("words.emptyT")} text={t("words.emptyS")} action={<button type="button" className="btn pri" onClick={() => setDraft({ ...EMPTY })}>{t("words.addWord")}</button>} />
           ) : (
             <section className="flex flex-col gap-4">
               <div className="toolbar">
+                    <ContentLanguageSelect value={languageId} onChange={setLanguageId} languages={languages} allowAll />
                 <SearchBox value={q} onChange={setQ} placeholder={t("words.search")} className="search" />
                 <Seg<Filter>
                   items={[

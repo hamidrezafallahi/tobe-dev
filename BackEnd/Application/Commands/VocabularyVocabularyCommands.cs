@@ -16,7 +16,8 @@ public record CreateVocabularyWordCommand(
     string? Level,
     int CurrentUserId,
     string? PartOfSpeech = null,
-    bool? IsPublished = null) : IRequest<ServiceResult<VocabularyWordDto>>;
+    bool? IsPublished = null,
+    int? LanguageId = null) : IRequest<ServiceResult<VocabularyWordDto>>;
 
 /// <summary>
 /// Replaces every field of a word; empty optional fields are cleared. Staff edit any word and may publish or unpublish it
@@ -31,6 +32,7 @@ public record UpdateVocabularyWordCommand(
     string? Level,
     int CurrentUserId,
     string? PartOfSpeech = null,
-    bool? IsPublished = null) : IRequest<ServiceResult<VocabularyWordDto>>;
+    bool? IsPublished = null,
+    int? LanguageId = null) : IRequest<ServiceResult<VocabularyWordDto>>;
 
 public record DeleteVocabularyWordCommand(int Id, int CurrentUserId) : IRequest<ServiceResult<object>>;

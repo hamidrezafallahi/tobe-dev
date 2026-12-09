@@ -11,6 +11,7 @@ const API_TAG_TYPES = [
   "schedule",
   "schedules",
   "grammar",
+  "contentlanguages",
   "library",
   "session",
   "livesessions",

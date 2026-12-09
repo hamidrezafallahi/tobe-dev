@@ -117,6 +117,8 @@ public class VocabularyWordConfiguration : IEntityTypeConfiguration<VocabularyWo
     {
         BaseEntityConfig.ConfigureBase(builder);
         builder.ToTable("VocabularyWords");
+        builder.Property(x => x.LanguageId).HasDefaultValue(ContentLanguage.EnglishId);
+        builder.HasOne<ContentLanguage>().WithMany().HasForeignKey(x => x.LanguageId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.Word).HasMaxLength(VocabularyWord.WordMaxLength).IsRequired();
         builder.Property(x => x.NormalizedWord).HasMaxLength(VocabularyWord.WordMaxLength).IsRequired();
         builder.Property(x => x.Meaning).HasMaxLength(VocabularyWord.MeaningMaxLength).IsRequired();
@@ -124,7 +126,7 @@ public class VocabularyWordConfiguration : IEntityTypeConfiguration<VocabularyWo
         builder.Property(x => x.Example).HasMaxLength(VocabularyWord.ExampleMaxLength);
         builder.Property(x => x.Level).HasMaxLength(10);
         builder.Property(x => x.PartOfSpeech).HasMaxLength(VocabularyWord.PartOfSpeechMaxLength);
-        builder.HasIndex(x => x.NormalizedWord).IsUnique().HasFilter("\"IsDeleted\" = false");
+        builder.HasIndex(x => new { x.LanguageId, x.NormalizedWord }).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.HasIndex(x => x.Level);
     }
 }

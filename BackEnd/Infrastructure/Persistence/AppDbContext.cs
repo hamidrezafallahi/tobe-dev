@@ -81,6 +81,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ContactRequest> ContactRequests => Set<ContactRequest>();
     public DbSet<SiteFeedback> SiteFeedback => Set<SiteFeedback>();
     public DbSet<VocabularyWord> VocabularyWords => Set<VocabularyWord>();
+    public DbSet<ContentLanguage> ContentLanguages => Set<ContentLanguage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

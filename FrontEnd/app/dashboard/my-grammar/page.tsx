@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import PracticeQuiz from "@/app/grammar/[slug]/PracticeQuiz";
+import ContentLanguageSelect, { useContentLanguages } from "@components/ui/ContentLanguageSelect";
+import { ENGLISH_LANGUAGE_ID } from "@lib/contentLanguages";
 import DashShell from "@components/shell/DashShell";
 import { Chips, Empty, ErrorNote, Icon, LoadingCards, Lvl, PageHead, Pill, SearchBox, cx } from "@components/ui/kit";
 import { Drawer } from "@components/ui/overlay";
@@ -21,12 +23,14 @@ export default function MyGrammarPage() {
   const { t, fmtDayDate } = useI18n();
   const { data, isLoading, error, refetch } = useApi<StudentGrammar[]>("GrammarBank", { id: "grammar-bank" });
   const { run } = useAction();
+  const [languageId, setLanguageId] = useState(0);
+  const languages = useContentLanguages().data;
   const [q, setQ] = useState("");
   const [level, setLevel] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
   const lesson = useApi<GrammarLessonFull>(openId ? `GrammarBank/${openId}` : null, { id: `grammar-bank-${openId}` });
 
-  const items = useMemo(() => data ?? [], [data]);
+  const items = useMemo(() => (data ?? []).filter((g) => !languageId || (g.languageId ?? ENGLISH_LANGUAGE_ID) === languageId), [data, languageId]);
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
     return items
@@ -68,7 +72,7 @@ export default function MyGrammarPage() {
         <LoadingCards n={3} />
       ) : error ? (
         <ErrorNote text={error} onRetry={() => void refetch()} />
-      ) : items.length === 0 ? (
+      ) : !data?.length ? (
         <Empty
           icon="note"
           title={t("myGrammar.emptyT")}
@@ -83,6 +87,7 @@ export default function MyGrammarPage() {
         <section className="flex flex-col gap-4">
           <div className="toolbar">
             {chips.length > 2 ? <Chips<string> scroll items={chips} value={level} onChange={setLevel} label={t("myGrammar.level")} /> : null}
+            <ContentLanguageSelect value={languageId} onChange={setLanguageId} languages={languages} allowAll />
             <SearchBox value={q} onChange={setQ} placeholder={t("myGrammar.search")} className="search" />
           </div>
           {rows.length === 0 ? <p className="sm mut">{t("myGrammar.noResults")}</p> : null}

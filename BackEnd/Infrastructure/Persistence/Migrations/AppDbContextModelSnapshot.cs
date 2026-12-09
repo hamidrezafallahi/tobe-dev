@@ -1493,6 +1493,41 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.ToTable("ContactRequests", (string)null);
                 });
 
+            modelBuilder.Entity("LanguageInstitute.Domain.Entities.ContentLanguage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<int>("Id"), 2L, null, null, null, null, null);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("ContentLanguages", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "English",
+                            NormalizedName = "ENGLISH"
+                        });
+                });
+
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.Course", b =>
                 {
                     b.Property<int>("Id")
@@ -2203,6 +2238,11 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsPublished")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("LanguageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<string>("Level")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -2239,6 +2279,8 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("LanguageId");
 
                     b.HasIndex("RelatedCourseId");
 
@@ -4536,6 +4578,11 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("LanguageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<int>("LiveSessionId")
                         .HasColumnType("integer");
 
@@ -4566,6 +4613,8 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClassId");
 
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("LanguageId");
 
                     b.HasIndex("LiveSessionId");
 
@@ -4687,6 +4736,11 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("LanguageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<DateTime?>("LastReviewedAt")
                         .HasColumnType("timestamp without time zone");
 
@@ -4726,9 +4780,11 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("IsDeleted");
 
+                    b.HasIndex("LanguageId");
+
                     b.HasIndex("UserId", "DueAt");
 
-                    b.HasIndex("UserId", "NormalizedWord")
+                    b.HasIndex("UserId", "LanguageId", "NormalizedWord")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
 
@@ -5285,6 +5341,11 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsPublished")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("LanguageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<string>("Level")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
@@ -5320,7 +5381,7 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Level");
 
-                    b.HasIndex("NormalizedWord")
+                    b.HasIndex("LanguageId", "NormalizedWord")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
 
@@ -5882,6 +5943,12 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.GrammarLesson", b =>
                 {
+                    b.HasOne("LanguageInstitute.Domain.Entities.ContentLanguage", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LanguageInstitute.Domain.Entities.Course", "RelatedCourse")
                         .WithMany()
                         .HasForeignKey("RelatedCourseId")
@@ -6331,6 +6398,12 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.SessionVocabularyItem", b =>
                 {
+                    b.HasOne("LanguageInstitute.Domain.Entities.ContentLanguage", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LanguageInstitute.Domain.Entities.LiveSession", "LiveSession")
                         .WithMany()
                         .HasForeignKey("LiveSessionId")
@@ -6361,6 +6434,12 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.StudentWord", b =>
                 {
+                    b.HasOne("LanguageInstitute.Domain.Entities.ContentLanguage", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LanguageInstitute.Domain.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -6418,6 +6497,15 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("LanguageInstitute.Domain.Entities.VocabularyWord", b =>
+                {
+                    b.HasOne("LanguageInstitute.Domain.Entities.ContentLanguage", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.WaitlistEntry", b =>

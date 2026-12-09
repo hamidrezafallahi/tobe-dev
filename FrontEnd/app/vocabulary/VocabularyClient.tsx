@@ -6,6 +6,8 @@ import { ListNavigation, useListIsMobile } from "@components/ui/ResponsiveList";
 import { Chips, Empty, Lvl, SearchBox } from "@components/ui/kit";
 import { useDebouncedValue } from "@hooks/useDebouncedValue";
 import { apiGet } from "@lib/fetchJson";
+import ContentLanguageSelect from "@components/ui/ContentLanguageSelect";
+import { ENGLISH_LANGUAGE_ID, languageName, type ContentLanguage } from "@lib/contentLanguages";
 import { useI18n } from "@lib/i18n/useI18n";
 import { VOCABULARY_PAGE_SIZE, vocabularyQuery } from "@lib/vocabulary";
 import type { VocabularyList, VocabularyWord } from "@models/redesign";
@@ -16,15 +18,20 @@ export default function VocabularyClient({
   initial,
   initialQ,
   initialLevel,
+  initialLanguageId,
+  languages,
 }: {
   initial: VocabularyList | null;
   initialQ: string;
   initialLevel: string;
+  initialLanguageId: number;
+  languages: ContentLanguage[] | null;
 }) {
   const { t } = useI18n();
   const mobile = useListIsMobile();
   const [q, setQ] = useState(initialQ);
   const [level, setLevel] = useState(initialLevel);
+  const [languageId, setLanguageId] = useState(initialLanguageId);
   const [words, setWords] = useState<VocabularyWord[]>(initial?.records ?? []);
   const [meta, setMeta] = useState({ total: initial?.totalCount ?? 0, page: 1, counts: initial?.levelCounts ?? [] });
   const [loading, setLoading] = useState(false);
@@ -32,13 +39,13 @@ export default function VocabularyClient({
   const [retryPage, setRetryPage] = useState(1);
   const term = useDebouncedValue(q.trim(), 350);
   const request = useRef(0);
-  const shown = useRef(JSON.stringify([initialQ, initialLevel, false]));
+  const shown = useRef(JSON.stringify([initialQ, initialLevel, initialLanguageId, false]));
 
   async function load(page: number, append = false) {
     const id = ++request.current;
     setLoading(true);
     setRetryPage(page);
-    const res = await apiGet<VocabularyList>(`Vocabulary?${vocabularyQuery(term, level, page)}`);
+    const res = await apiGet<VocabularyList>(`Vocabulary?${vocabularyQuery(term, level, page, languageId)}`);
     if (id !== request.current) return; // a newer search started while this one was in flight
     setLoading(false);
     setFailed(!res);
@@ -48,18 +55,19 @@ export default function VocabularyClient({
   }
 
   useEffect(() => {
-    const key = JSON.stringify([term, level, mobile]);
+    const key = JSON.stringify([term, level, languageId, mobile]);
     if (key === shown.current) return;
     shown.current = key;
     const params = new URLSearchParams();
     if (term) params.set("q", term);
     if (level) params.set("level", level);
+    if (languageId !== ENGLISH_LANGUAGE_ID) params.set("languageId", String(languageId));
     const qs = params.toString();
     window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
     void load(1);
     // load reads term/level from this render; re-running on its identity would refetch on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [term, level, mobile]);
+  }, [term, level, languageId, mobile]);
 
   const chips = useMemo(() => {
     const byLevel = new Map(meta.counts.map((c) => [c.level ?? "", c.count]));
@@ -77,6 +85,7 @@ export default function VocabularyClient({
       <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6">
         <div className="flex items-center justify-between flex-wrap gap-4">
           <Chips<string> scroll items={chips} value={level} onChange={setLevel} label={t("vocabPage.level")} />
+          <ContentLanguageSelect value={languageId} onChange={setLanguageId} languages={languages} allowAll />
           <SearchBox value={q} onChange={setQ} placeholder={t("vocabPage.search")} className="min-w-0 flex-1" />
         </div>
         <p className="sm mut" aria-live="polite">
@@ -89,17 +98,17 @@ export default function VocabularyClient({
             {words.map((w) => (
               <li key={w.id} className="card flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="ltr flex items-center gap-2" style={{ alignItems: "baseline", flexWrap: "wrap" }}>
-                    <b className="lat" lang="en" style={{ fontSize: 19 }}>
+                  <div className="flex items-center gap-2" style={{ alignItems: "baseline", flexWrap: "wrap" }}>
+                    <b className="lat" dir="auto" lang={(w.languageId ?? ENGLISH_LANGUAGE_ID) === ENGLISH_LANGUAGE_ID ? "en" : undefined} style={{ fontSize: 19 }}>
                       {w.word}
                     </b>
                     {w.ipa ? <span className="sm mut">{w.ipa}</span> : null}
                   </div>
-                  <Lvl level={w.level} />
+                  <span className="flex items-center gap-2 xs mut">{languageName(languages ?? [], w.languageId)} <Lvl level={w.level} /></span>
                 </div>
                 <span>{w.meaning}</span>
                 {w.example ? (
-                  <span className="sm mut ltr" lang="en">
+                  <span className="sm mut" dir="auto" lang={(w.languageId ?? ENGLISH_LANGUAGE_ID) === ENGLISH_LANGUAGE_ID ? "en" : undefined}>
                     {w.example}
                   </span>
                 ) : null}
