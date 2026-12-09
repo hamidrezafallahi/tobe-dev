@@ -45,9 +45,8 @@ export default function ContentLanguageSelect({
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="sm">{label}</label>
-      <div className="flex flex-wrap items-center gap-2">
-        <select id={id} className="inp w-auto max-w-full" value={value ?? 0} disabled={disabled || busy} onChange={(e) => onChange(Number(e.target.value))}>
+       <div className="flex flex-wrap items-center gap-2">
+        <select id={id} className="w-auto max-w-full inp" value={value ?? 0} disabled={disabled || busy} onChange={(e) => onChange(Number(e.target.value))}>
           {allowAll ? <option value={0}>{fa ? "همهٔ زبان‌ها" : "All languages"}</option> : null}
           {missing ? <option value={value}>{added?.id === value ? added.name : label}</option> : null}
           {options.map((language) => <option key={language.id} value={language.id}>{language.name}</option>)}
@@ -61,7 +60,7 @@ export default function ContentLanguageSelect({
       {allowAdd && adding ? (
         <div className="flex flex-wrap items-center gap-2">
           <input
-            className="inp min-w-0 flex-1"
+            className="flex-1 min-w-0 inp"
             autoFocus
             aria-label={fa ? "نام زبان جدید" : "New language name"}
             placeholder={fa ? "مثلاً فرانسوی" : "e.g. French"}
