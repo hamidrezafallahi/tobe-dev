@@ -150,7 +150,7 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         Assert.False(student.GetProperty("isActive").GetBoolean());
         var users = (await GetJsonAsync(staff, "/api/Users?role=Student")).GetProperty("data");
         var imported = Assert.Single(users.EnumerateArray(), user => user.GetProperty("email").GetString() == email);
-        Assert.Equal("09123456789", imported.GetProperty("phone").GetString());
+        Assert.Equal("+989123456789", imported.GetProperty("phone").GetString());
     }
 
     [Theory]

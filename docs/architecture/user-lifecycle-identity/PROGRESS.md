@@ -6,7 +6,7 @@ Branch: feature/user-lifecycle-identity-management
 |---|---|
 | T01 Architecture audit | Static review documented; runtime/catalog and exhaustive non-FK references remain unverified |
 | T02 Normalization & database | T02.1-R/T02.2/T02.3 fixture gates COMPLETE; T02.4 technical PASS / conditional T03 development GO / operational NO-GO |
-| T03 User editing | T03.1 API 39/39 PASS; T03.1-R PostgreSQL handler fixture CI pending; activation blocked |
+| T03 User editing | T03.1 COMPLETE (isolated); T03.2 creation/identity reservation implemented, shared CI pending; activation blocked |
 | T04 Authentication | Not started |
 | T05 Lifecycle | Not started |
 | T06 Frontend | Not started |
@@ -52,3 +52,7 @@ Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and M
 ## T03.1 API evidence / PostgreSQL gate
 - Run 48830977600 / commit 45698a38c8a94b9be2e08d0407f1db0177f0f2d1: both jobs SUCCESS. user-contracts job 150145016350: 39/39 focused API tests passed (SQLite); isolated-postgres job 150145015763: all prior migration, catalog, canonical and rollback markers passed. NU1903 persists. No PG authorization-handler race had been run on this commit.
 - Added direct real PG handler contention fixture using separate restored baseline DB; CI pending. T03.2 not started until verified. See T03.1-R-PG-AUTHORIZATION.md. No runtime or schema changes.
+
+## T03.1 closure and T03.2 implementation
+- Run 48832028985 / commit 60e65947f5c0bf6143454dd79da8835d8b796704: both jobs SUCCESS. user-contracts 150148704248: 39/39; isolated-postgres 150148704600: PG_AUTHORIZATION_MATRIX_COMPLETE, both last Director races (deactivate/delete and demote/deactivate, one success and one invariant 409 each), PG_STALE_ACTOR_RACE_COMPLETE and T03.1_POSTGRES_AUTHORIZATION_COMPLETE. Existing T02 markers passed. T03.1 isolated technical gate closed; no production readiness implied.
+- See T03.2-NORMALIZATION-RESERVATION.md. Shared canonical creation and all-state collision checks for admin/Excel/public registration; no direct identity edit or ownership bypass. Existing test job extended with one focused regression, no extra workflow. Next T03.3 secure change request and verification, coordinate T04 sessions; avoid separate test-only phases unless a material failure requires repair. Operational T02 and dependency gates remain open.

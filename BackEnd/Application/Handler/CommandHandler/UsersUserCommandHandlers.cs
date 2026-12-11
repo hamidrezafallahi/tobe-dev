@@ -1,5 +1,6 @@
 ﻿using Common;
 using FluentValidation;
+using LanguageInstitute.Application.Common.Identity;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Entities;
@@ -41,15 +42,25 @@ public class CreateUserCommandHandler(
         if (!RoleNames.CanAssignRole(callerRole, roleName))
             return ServiceResult<UserDto>.Forbidden("You cannot create an account with this role.");
 
-        var email = request.Email.Trim().ToLowerInvariant();
-        if (await db.Users.AnyAsync(u => u.Email == email, cancellationToken))
-            return ServiceResult<UserDto>.Failed("Email is already registered.");
+        var email = IdentityNormalizer.Email(request.Email);
+        var phone = IdentityNormalizer.Phone(request.Phone);
+        if (email.State != IdentityValueState.Valid || IdentityReservation.IsInternalEmail(email.Canonical!))
+            return ServiceResult<UserDto>.Failed("Use a valid email address.");
+        if (phone.State == IdentityValueState.Invalid)
+            return ServiceResult<UserDto>.Failed("Use a valid phone number.");
+        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, phone.Canonical, null, cancellationToken);
+        if (conflict == IdentityConflict.Email)
+            return ServiceResult<UserDto>.Conflict("Email is already registered.");
+        if (conflict == IdentityConflict.Phone)
+            return ServiceResult<UserDto>.Conflict("Phone is already registered.");
+        if (conflict == IdentityConflict.CapacityExceeded)
+            return ServiceResult<UserDto>.Failed("Identity check is temporarily unavailable.", 503);
 
         var role = await db.Roles.FirstOrDefaultAsync(r => r.Name == roleName, cancellationToken);
         if (role is null)
             return ServiceResult<UserDto>.Failed("Role not found.");
 
-        var user = User.Create(email, "temp", request.FullName, role.Id, request.Phone, request.CurrentUserId);
+        var user = User.Create(email.Canonical!, "temp", request.FullName, role.Id, phone.Canonical, request.CurrentUserId);
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password), request.CurrentUserId);
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);
@@ -92,8 +103,7 @@ public class UpdateUserCommandHandler(
         if (request.PhoneSpecified || request.Phone is not null)
         {
             // Null/blank echo is compatible for accounts without a number, never clears an existing number.
-            var proposed = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
-            if (!string.Equals(proposed, user.Phone, StringComparison.Ordinal))
+            if (!IdentityReservation.IsSamePhone(user.Phone, request.Phone))
                 return ServiceResult<UserDto>.Forbidden("Identity changes require ownership verification.");
         }
 

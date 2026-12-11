@@ -12,6 +12,8 @@ on:
       - 'BackEnd/Application/Application.csproj'
       - 'BackEnd/Application/Commands/UsersUserCommands.cs'
       - 'BackEnd/Application/Handler/CommandHandler/UsersUserCommandHandlers.cs'
+      - 'BackEnd/Application/Handler/CommandHandler/IdentityIdentityCommandHandlers.cs'
+      - 'BackEnd/Infrastructure/Persistence/DatabaseErrorMapper.cs'
       - 'BackEnd/Application/Common/Interfaces/IUserManagementWriteScope.cs'
       - 'BackEnd/Infrastructure/Persistence/UserManagementWriteScope.cs'
       - 'BackEnd/Infrastructure/DependencyInjection.cs'

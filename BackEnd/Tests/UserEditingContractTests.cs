@@ -17,6 +17,7 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     private readonly InstituteApiFactory _factory;
     private readonly HttpClient _client;
     private const string Password = "Account#12345";
+    private static int _phoneSequence = 100;
 
     public UserEditingContractTests(InstituteApiFactory factory)
     {
@@ -43,13 +44,14 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         return await _client.SendAsync(req);
     }
 
-    private async Task<(int Id,string Email)> Create(string token,string role="Student",string? phone=null)
+    private async Task<(int Id,string Email,string? Phone)> Create(string token,string role="Student",string? phone=null)
     {
         var email=$"edit-{Guid.NewGuid():N}@institute.local";
+        if (phone is not null) phone = $"+1202555{Interlocked.Increment(ref _phoneSequence):D4}";
         using var r=await Send(token,HttpMethod.Post,"/api/Users",new { email, password=Password, fullName="Original", role, phone });
         r.EnsureSuccessStatusCode();
         using var doc=JsonDocument.Parse(await r.Content.ReadAsStringAsync());
-        return (doc.RootElement.GetProperty("data").GetProperty("id").GetInt32(),email);
+        return (doc.RootElement.GetProperty("data").GetProperty("id").GetInt32(),email,phone);
     }
     private async Task<JsonElement> Get(string token,int id)
     {
@@ -86,9 +88,9 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         await Check(director,target.Id,new { fullName="Renamed" },HttpStatusCode.OK);
         var u=await Get(director,target.Id);
         Assert.True(u.GetProperty("isActive").GetBoolean());
-        Assert.Equal("09121234567",u.GetProperty("phone").GetString());
+        Assert.Equal(target.Phone,u.GetProperty("phone").GetString());
         Assert.Equal(target.Email,u.GetProperty("email").GetString());
-        await Check(director,target.Id,new { fullName="Legacy", phone="09121234567", role="Student", isActive=true, newPassword=(string?)null },HttpStatusCode.OK);
+        await Check(director,target.Id,new { fullName="Legacy", phone=target.Phone, role="Student", isActive=true, newPassword=(string?)null },HttpStatusCode.OK);
         await Check(director,target.Id,new { isActive=false },HttpStatusCode.OK);
         await Check(director,target.Id,new { fullName="Inactive remains" },HttpStatusCode.OK);
         Assert.False((await Get(director,target.Id)).GetProperty("isActive").GetBoolean());
@@ -110,7 +112,7 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         Assert.Equal("Original",u.GetProperty("fullName").GetString());
         Assert.Equal("Student",u.GetProperty("role").GetString());
         Assert.True(u.GetProperty("isActive").GetBoolean());
-        Assert.Equal("09121234567",u.GetProperty("phone").GetString());
+        Assert.Equal(target.Phone,u.GetProperty("phone").GetString());
         Assert.Equal(target.Email,u.GetProperty("email").GetString());
     }
 
@@ -186,5 +188,34 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(HttpStatusCode.Conflict,demote.StatusCode);
         using var delete=await client.DeleteAsync($"/api/Users/{id}");
         Assert.Equal(HttpStatusCode.Conflict,delete.StatusCode);
+    }
+
+    [Fact]
+    public async Task Canonical_identity_reserved_across_deleted_and_inactive_accounts()
+    {
+        var director=await Director();
+        var email=$"reserved-{Guid.NewGuid():N}@institute.local";
+        async Task<HttpResponseMessage> Add(string address,string? phone)
+            => await Send(director,HttpMethod.Post,"/api/Users",new { email=address, password=Password, fullName="Reservation fixture", role="Student", phone });
+        using var created=await Add(email,"۰۹۱۲۱۲۳۴۵۶۷");
+        created.EnsureSuccessStatusCode();
+        using var doc=JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var data=doc.RootElement.GetProperty("data");
+        var id=data.GetProperty("id").GetInt32();
+        Assert.Equal("+989121234567",data.GetProperty("phone").GetString());
+        await Check(director,id,new { isActive=false },HttpStatusCode.OK);
+        using var inactive=await Add($"other-{Guid.NewGuid():N}@institute.local","00989121234567");
+        Assert.Equal(HttpStatusCode.Conflict,inactive.StatusCode);
+        using var deleted=await Send(director,HttpMethod.Delete,$"/api/Users/{id}");
+        deleted.EnsureSuccessStatusCode();
+        using var reservedPhone=await Add($"other-{Guid.NewGuid():N}@institute.local","+98 912 123 4567");
+        Assert.Equal(HttpStatusCode.Conflict,reservedPhone.StatusCode);
+        using var reservedEmail=await Add(email.ToUpperInvariant(),null);
+        Assert.Equal(HttpStatusCode.Conflict,reservedEmail.StatusCode);
+        using var publicConflict=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
+            email=$"public-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Fixture",phone="09121234567" });
+        Assert.Equal(HttpStatusCode.BadRequest,publicConflict.StatusCode);
+        using var body=JsonDocument.Parse(await publicConflict.Content.ReadAsStringAsync());
+        Assert.Equal("Registration could not be completed.",body.RootElement.GetProperty("error").GetString());
     }
 }

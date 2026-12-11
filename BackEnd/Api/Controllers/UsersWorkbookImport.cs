@@ -6,6 +6,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using LanguageInstitute.Application.Common;
 using LanguageInstitute.Application.Dtos;
+using LanguageInstitute.Infrastructure.Persistence;
 using LanguageInstitute.Application.Features.Users;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -93,7 +94,8 @@ internal static class UsersWorkbookImport
                 }
                 catch (DbUpdateException ex) when (ex.IsUniqueViolation())
                 {
-                    result = ServiceResult<UserDto>.Conflict("Email is already registered.");
+                    var failure = DatabaseErrorMapper.Map(ex);
+                    result = ServiceResult<UserDto>.Conflict(failure?.Message ?? "This item already exists.");
                 }
             }
 

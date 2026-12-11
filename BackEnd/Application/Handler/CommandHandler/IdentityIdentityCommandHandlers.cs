@@ -1,5 +1,7 @@
 ﻿using Common;
 using FluentValidation;
+using LanguageInstitute.Application.Common;
+using LanguageInstitute.Application.Common.Identity;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Entities;
@@ -23,25 +25,48 @@ public class RegisterStudentCommandHandler(
     IUnitOfWork db,
     IPasswordHasherService passwordHasher,
     IJwtService jwtService,
-    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier) : IRequestHandler<RegisterStudentCommand, ServiceResult<AuthTokensDto>>
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
+    IUserManagementWriteScope writes) : IRequestHandler<RegisterStudentCommand, ServiceResult<AuthTokensDto>>
 {
     public async Task<ServiceResult<AuthTokensDto>> Handle(RegisterStudentCommand request, CancellationToken cancellationToken)
     {
-        var email = request.Email.Trim().ToLowerInvariant();
-        if (await db.Users.AnyAsync(u => u.Email == email, cancellationToken))
-            return ServiceResult<AuthTokensDto>.Failed("Email is already registered.");
+        const string rejected = "Registration could not be completed.";
+        var email = IdentityNormalizer.Email(request.Email);
+        var phone = IdentityNormalizer.Phone(request.Phone);
+        if (email.State != IdentityValueState.Valid || IdentityReservation.IsInternalEmail(email.Canonical!)
+            || phone.State == IdentityValueState.Invalid)
+            return ServiceResult<AuthTokensDto>.Failed(rejected);
+
+        // Serialize with admin creation and management writes before checking all account states.
+        await using var tx = await writes.BeginAsync(cancellationToken);
+        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, phone.Canonical, null, cancellationToken);
+        if (conflict == IdentityConflict.CapacityExceeded)
+            return ServiceResult<AuthTokensDto>.Failed("Registration is temporarily unavailable.", 503);
+        if (conflict != IdentityConflict.None)
+            return ServiceResult<AuthTokensDto>.Failed(rejected);
 
         var studentRole = await db.Roles.FirstOrDefaultAsync(r => r.Name == RoleNames.Student, cancellationToken);
         if (studentRole is null)
             return ServiceResult<AuthTokensDto>.Failed("Student role is not configured.");
 
-        var user = User.Create(email, "temp", request.FullName, studentRole.Id, request.Phone);
+        var user = User.Create(email.Canonical!, "temp", request.FullName, studentRole.Id, phone.Canonical);
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password));
         db.Users.Add(user);
-        await db.SaveChangesAsync(cancellationToken);
+        AuthTokensDto tokens;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            tokens = await TokenHelper.IssueTokensAsync(db, jwtService, user, studentRole.Name, cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+        {
+            // Public response does not name the conflicting field/account. Dispose rolls back.
+            return ServiceResult<AuthTokensDto>.Failed(rejected);
+        }
+        await tx.DisposeAsync();
         await notifier.StudentRegisteredAsync(user);
-
-        return ServiceResult<AuthTokensDto>.Ok(await TokenHelper.IssueTokensAsync(db, jwtService, user, studentRole.Name, cancellationToken));
+        return ServiceResult<AuthTokensDto>.Ok(tokens);
     }
 }
 
