@@ -1,11 +1,11 @@
 # User lifecycle — progress
 Baseline: 9d814c144d5473241a0705a0a3029a9f7b5a7440
 Branch: feature/user-lifecycle-identity-management
-2026-12-11 — T02.1 report design and SQL preflight prepared; GitHub connectivity restored and baseline reread. Isolated PostgreSQL execution and complete migration review outstanding. No application implementation started.
+2026-12-11 — T02.1-R isolated fixture gate passed; T02.2 candidate normalization and report core started. No identity writer or authentication behavior activated.
 | Phase | State |
 |---|---|
 | T01 Architecture audit | Static review documented; runtime/catalog and exhaustive non-FK references remain unverified |
-| T02 Normalization & database | T02.1-R 56 migrations and catalog parity passed; SQL syntax repair pending retest; T02.2–T02.4 not started |
+| T02 Normalization & database | T02.1-R COMPLETE (isolated fixture); T02.2 implementation + tests pending CI; T02.3–T02.4 not started |
 | T03 User editing | Not started |
 | T04 Authentication | Not started |
 | T05 Lifecycle | Not started |
@@ -32,3 +32,7 @@ Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and M
 ### T02.1-R second CI attempt (2026-12-11)
 - Run 48825832613 / job 150126643671 / 0325b25: FAILED, exit 3. SDK 10.0.405 selected, EF runtime conflict resolved. Logs explicitly show MIGRATION_FIXTURE_COMPLETE: 56 migrations and CATALOG_PARITY_COMPLETE: migration IDs, 35 incoming FKs and identity columns/index.
 - SQL aggregate query failed at stdin line 100: corrupted regex string from replacement-string dollar/quote interpolation duplicated SQL suffix. Rebuilt aggregate section from known baseline with literal regex and preserved all hardened guards. Verified one ROLLBACK and one completion marker; three intact phone patterns. Retest required, no gate closure or T02.2 yet.
+
+## T02.1-R final evidence and T02.2 start
+- Run 48826366345 / job 150128554641 / 1dd791ca5e112e561992fa438bb097058503ad7d: SUCCESS. Logs confirm MIGRATION_FIXTURE_COMPLETE: 56 migrations; CATALOG_PARITY_COMPLETE: migration IDs, 35 incoming FKs and identity columns/index; GUARD_REJECTED missing-schema, missing-database, wrong-database, privileged-role and rls; T02.1-R_FIXTURE_VALIDATION_COMPLETE. SQL aggregate and synthetic privacy/count assertions passed (script exit 0). T02.1-R isolated fixture gate closed; no production catalog or real account data scanned. NU1903 for Microsoft.Bcl.Cryptography 10.0.2 remains release blocker.
+- Added candidate pure normalizer and bounded aggregate report to Application/Common/Identity, pinned phone parser 9.0.45, added focused contract and isolated PG streaming assertions to existing branch CI. No writer integration, auth changes, verification flags, schema migration or real data scan. CI for new code pending. Owner confirmation of IR national policy and conservative mailbox syntax before activation. T02.3 blocked on full T02.2 review and canonical report evidence.

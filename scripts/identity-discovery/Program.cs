@@ -9,12 +9,20 @@ if (!int.TryParse(Environment.GetEnvironmentVariable("TOBE_FIXTURE_PG_PORT"), ou
 var password = Environment.GetEnvironmentVariable("TOBE_FIXTURE_PG_PASSWORD");
 if (string.IsNullOrEmpty(password) || password.Length != 48 || !password.All(Uri.IsHexDigit))
     throw new InvalidOperationException("Missing generated fixture password.");
+bool canonical = args.SequenceEqual(new[] { "--canonical-fixture" });
+if (args.Length != 0 && !canonical) throw new InvalidOperationException("Unknown fixture mode.");
 var connection = new NpgsqlConnectionStringBuilder
 {
     Host = "127.0.0.1", Port = port, Database = "tobe_identity_fixture",
-    Username = "postgres", Password = password, SslMode = SslMode.Disable,
+    Username = canonical ? "audit_reader" : "postgres", Password = password, SslMode = SslMode.Disable,
     Timeout = 5, CommandTimeout = 120, IncludeErrorDetail = false
 }.ConnectionString;
+if (canonical)
+{
+    CanonicalFixture.CheckContract();
+    await CanonicalFixture.CheckDatabaseAsync(connection);
+    return;
+}
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 await using (var guard = new NpgsqlConnection(connection))
 {

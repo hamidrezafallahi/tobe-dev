@@ -64,7 +64,8 @@ AND i.indexprs IS NULL AND i.indnkeyatts=1 AND i.indnatts=1 AND a.attname='Email
 WHERE i.indrelid='public.\"Users\"'::regclass AND a.attname='Phone'")" == 0 ]]
 echo 'CATALOG_PARITY_COMPLETE: migration IDs, 35 incoming FKs and identity columns/index'
 
-admin -f - < scripts/identity-discovery/fixture.sql
+reader_password="$(openssl rand -hex 24)"
+admin -v reader_password="$reader_password" -f - < scripts/identity-discovery/fixture.sql
 # Validate exact SQL output; the fixture contains only invented example.invalid identities.
 reader -v target_schema=public -v expected_database=tobe_identity_fixture -f - < "$preflight" > "$tmp/report"
 for line in 'active|3|0|0|0|0|0|2|0|1|0' \
@@ -97,3 +98,11 @@ admin -c 'ALTER TABLE public."Users" DISABLE ROW LEVEL SECURITY'
 # No mutation by preflight: exact row set remains (fixture provisioning is separate).
 [[ "$(admin -c 'SELECT count(*) FROM public."Users"')" == 7 ]]
 echo 'T02.1-R_FIXTURE_VALIDATION_COMPLETE'
+(
+  cd scripts/identity-discovery
+  TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$reader_password" \
+    dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --canonical-fixture
+)
+unset reader_password
+[[ "$(admin -c 'SELECT count(*) FROM public."Users"')" == 7 ]]
+echo 'T02.2_CANONICAL_FIXTURE_VALIDATION_COMPLETE'

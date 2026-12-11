@@ -18,7 +18,7 @@ FROM (VALUES
  ('other@example.invalid',NULL,'Student',true,false)
 ) AS v(email,phone,role,active,deleted)
 JOIN public."Roles" r ON r."Name"=v.role;
-CREATE ROLE audit_reader LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+CREATE ROLE audit_reader LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD :'reader_password';
 GRANT CONNECT ON DATABASE tobe_identity_fixture TO audit_reader;
 GRANT USAGE ON SCHEMA public TO audit_reader;
 GRANT SELECT ("Id","Email","Phone","RoleId","IsActive","IsDeleted","MustChangePassword") ON public."Users" TO audit_reader;

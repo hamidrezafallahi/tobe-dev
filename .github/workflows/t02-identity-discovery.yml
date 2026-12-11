@@ -8,6 +8,8 @@ on:
       - 'scripts/identity-discovery/**'
       - 'docs/architecture/user-lifecycle-identity/T02.1-PG-PREFLIGHT.sql'
       - 'BackEnd/Infrastructure/Persistence/Migrations/**'
+      - 'BackEnd/Application/Common/Identity/**'
+      - 'BackEnd/Application/Application.csproj'
 permissions:
   contents: read
 jobs:
