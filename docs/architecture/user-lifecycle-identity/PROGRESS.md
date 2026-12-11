@@ -5,7 +5,7 @@ Branch: feature/user-lifecycle-identity-management
 | Phase | State |
 |---|---|
 | T01 Architecture audit | Static review documented; runtime/catalog and exhaustive non-FK references remain unverified |
-| T02 Normalization & database | T02.1-R COMPLETE (isolated fixture); T02.2 implementation + tests pending CI; T02.3–T02.4 not started |
+| T02 Normalization & database | T02.1-R COMPLETE; T02.2 candidate fixture gate COMPLETE; T02.3 staged SQL/rollback rehearsal prepared, CI pending; T02.4 not started |
 | T03 User editing | Not started |
 | T04 Authentication | Not started |
 | T05 Lifecycle | Not started |
@@ -36,3 +36,7 @@ Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and M
 ## T02.1-R final evidence and T02.2 start
 - Run 48826366345 / job 150128554641 / 1dd791ca5e112e561992fa438bb097058503ad7d: SUCCESS. Logs confirm MIGRATION_FIXTURE_COMPLETE: 56 migrations; CATALOG_PARITY_COMPLETE: migration IDs, 35 incoming FKs and identity columns/index; GUARD_REJECTED missing-schema, missing-database, wrong-database, privileged-role and rls; T02.1-R_FIXTURE_VALIDATION_COMPLETE. SQL aggregate and synthetic privacy/count assertions passed (script exit 0). T02.1-R isolated fixture gate closed; no production catalog or real account data scanned. NU1903 for Microsoft.Bcl.Cryptography 10.0.2 remains release blocker.
 - Added candidate pure normalizer and bounded aggregate report to Application/Common/Identity, pinned phone parser 9.0.45, added focused contract and isolated PG streaming assertions to existing branch CI. No writer integration, auth changes, verification flags, schema migration or real data scan. CI for new code pending. Owner confirmation of IR national policy and conservative mailbox syntax before activation. T02.3 blocked on full T02.2 review and canonical report evidence.
+
+## T02.2 final fixture evidence / T02.3 start
+- Run 48828063003 / job 150134633482 / 76b6183ca7bf17985afca6557815ac785ad4b85b: SUCCESS. Logs confirm 56 migrations, 35 incoming FKs/catalog parity, all five preflight guard rejections, T02.1-R_FIXTURE_VALIDATION_COMPLETE, CANONICAL_CONTRACT_COMPLETE: 40 assertions, CANONICAL_POSTGRES_FIXTURE_COMPLETE: 7 rows; aggregate-only assertions passed, and T02.2_CANONICAL_FIXTURE_VALIDATION_COMPLETE. T02.2 candidate implementation and synthetic validation accepted; actual account scan, owner policy approval, operator-grade runner and dependency security review remain release gates. NU1903 Microsoft.Bcl.Cryptography 10.0.2 remains unresolved.
+- T02.3: staged non-EF Up/Down scripts plus dedicated disposable rehearsal; no data backfill or active migration registered. Canonical scan under Users lock rejects all unresolved values; backup/restore, constraint/race/rollback/reapply checks authored. CI pending. No rollout until policy, real-data remediation, all-writer normalization/fence, EF migration/snapshot review and startup fail-closed gate.

@@ -27,7 +27,7 @@ port="$(docker port "$cid" 5432/tcp | awk -F: '$1=="127.0.0.1" {print $2}')"
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
     dotnet run --project IdentityFixture.csproj --configuration Release
 )
-unset password
+# Keep generated admin password only for the subsequent disposable migration rehearsal.
 
 admin() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_fixture "$@"; }
 reader() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U audit_reader -d tobe_identity_fixture "$@"; }
@@ -106,3 +106,34 @@ echo 'T02.1-R_FIXTURE_VALIDATION_COMPLETE'
 unset reader_password
 [[ "$(admin -c 'SELECT count(*) FROM public."Users"')" == 7 ]]
 echo 'T02.2_CANONICAL_FIXTURE_VALIDATION_COMPLETE'
+
+# Stage T02.3 only after all previous gates pass. No application migration is activated.
+(
+  cd scripts/identity-discovery
+  TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
+    dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --migration-prepare
+)
+# Full synthetic DB backup before DDL; restore into a NEW database in the same disposable container.
+docker exec "$cid" pg_dump -Fc -U postgres -d tobe_identity_fixture > "$tmp/baseline.dump"
+docker exec "$cid" createdb -U postgres tobe_identity_restore_fixture
+docker exec -i "$cid" pg_restore --exit-on-error -U postgres -d tobe_identity_restore_fixture < "$tmp/baseline.dump"
+# Compare synthetic row data + migration history and FK definitions without exposing values.
+digest_sql="$(cat <<'SQL'
+SELECT md5(coalesce(jsonb_agg(to_jsonb(u) ORDER BY u."Id")::text,'')) FROM public."Users" u;
+SELECT md5(string_agg("MigrationId",'|' ORDER BY "MigrationId")) FROM public."__EFMigrationsHistory";
+SELECT md5(string_agg(t.relname||':'||c.conname||':'||pg_get_constraintdef(c.oid),'|' ORDER BY t.relname,c.conname))
+FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid WHERE c.contype='f' AND (c.confrelid='public."Users"'::regclass OR c.conrelid='public."Users"'::regclass);
+SQL
+)"
+admin -c "$digest_sql" > "$tmp/source.digest"
+docker exec "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_restore_fixture -c "$digest_sql" > "$tmp/restore.digest"
+diff -q "$tmp/source.digest" "$tmp/restore.digest"
+[[ "$(docker exec "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_restore_fixture -c 'SELECT (to_regclass('\''public."IX_Users_Email"'\'') IS NOT NULL AND to_regclass('\''public."IX_Users_Phone"'\'') IS NULL)::int')" == 1 ]]
+echo 'MIGRATION_BACKUP_RESTORE_COMPLETE: synthetic rows, migration history, FK definitions, baseline index presence'
+(
+  cd scripts/identity-discovery
+  TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
+    dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --migration-rehearsal
+)
+unset password
+echo 'T02.3_MIGRATION_REHEARSAL_COMPLETE'

@@ -10,7 +10,10 @@ var password = Environment.GetEnvironmentVariable("TOBE_FIXTURE_PG_PASSWORD");
 if (string.IsNullOrEmpty(password) || password.Length != 48 || !password.All(Uri.IsHexDigit))
     throw new InvalidOperationException("Missing generated fixture password.");
 bool canonical = args.SequenceEqual(new[] { "--canonical-fixture" });
-if (args.Length != 0 && !canonical) throw new InvalidOperationException("Unknown fixture mode.");
+bool prepareMigration = args.SequenceEqual(new[] { "--migration-prepare" });
+bool rehearseMigration = args.SequenceEqual(new[] { "--migration-rehearsal" });
+if (args.Length != 0 && !canonical && !prepareMigration && !rehearseMigration)
+    throw new InvalidOperationException("Unknown fixture mode.");
 var connection = new NpgsqlConnectionStringBuilder
 {
     Host = "127.0.0.1", Port = port, Database = "tobe_identity_fixture",
@@ -21,6 +24,12 @@ if (canonical)
 {
     CanonicalFixture.CheckContract();
     await CanonicalFixture.CheckDatabaseAsync(connection);
+    return;
+}
+if (prepareMigration || rehearseMigration)
+{
+    if (prepareMigration) await MigrationRehearsal.PrepareAsync(connection);
+    else await MigrationRehearsal.RehearseAsync(connection);
     return;
 }
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
