@@ -369,7 +369,7 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
 
         var sent = _factory.SmsSender.Sent.Skip(before).ToList();
         var sms = Assert.Single(sent);
-        Assert.Contains("09121720295", sms.Receptors);
+        Assert.Contains("09121111111", sms.Receptors);
         Assert.Contains("Niloofar Jafari", sms.Text);
         Assert.Contains("27", sms.Text);
         Assert.Contains("English", sms.Text);
