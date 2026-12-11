@@ -135,5 +135,11 @@ echo 'MIGRATION_BACKUP_RESTORE_COMPLETE: synthetic rows, migration history, FK d
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
     dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --migration-rehearsal
 )
-unset password
 echo 'T02.3_MIGRATION_REHEARSAL_COMPLETE'
+# Use the separate restored baseline database, NOT the candidate-DDL database.
+(
+  cd scripts/identity-discovery
+  TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
+    dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --authorization-fixture
+)
+unset password
