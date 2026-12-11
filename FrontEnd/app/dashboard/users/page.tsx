@@ -165,11 +165,11 @@ export default function UsersPage() {
               {
                 header: t("usersAdmin.colUser"),
                 cell: (u) => (
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-2" style={{ minWidth: 0 }}>
                     <Av name={u.fullName} size="s" />
-                    <span className="flex flex-col gap-3" style={{ gap: 0, minWidth: 0 }}>
-                      <b className="sm">{u.fullName}</b>
-                      <span className="xs mut ltr" style={{ textAlign: "start" }}>{u.email}</span>
+                    <span className="flex flex-col" style={{ gap: 0, minWidth: 0, flex: 1, overflow: "hidden" }}>
+                      <b className="sm" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.fullName}</b>
+                      <span className="xs mut ltr" style={{ textAlign: "start", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "block" }}>{u.email}</span>
                     </span>
                   </span>
                 ),
