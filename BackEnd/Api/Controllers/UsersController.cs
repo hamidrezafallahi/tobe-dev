@@ -1,6 +1,7 @@
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Features.Users;
 using MediatR;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -41,7 +42,9 @@ public class UsersController(IMediator mediator, IServiceScopeFactory scopeFacto
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateUserRequest request, CancellationToken ct)
         => (await mediator.Send(new UpdateUserCommand(
-            id, request.FullName, request.Phone, request.Role, request.IsActive, request.NewPassword, User.GetUserId()), ct))
+            id, request.FullName, request.Phone, request.Role, request.IsActive, request.NewPassword, User.GetUserId(),
+            Email: request.Email, EmailSpecified: request.EmailSpecified, PhoneSpecified: request.PhoneSpecified,
+            FullNameSpecified: request.FullNameSpecified, IsActiveSpecified: request.IsActiveSpecified), ct))
             .ToActionResult();
 
     [HttpDelete("{id:int}")]
@@ -61,4 +64,19 @@ public class UsersController(IMediator mediator, IServiceScopeFactory scopeFacto
 public sealed record ImportUsersRequest(IFormFile File);
 
 public record CreateUserRequest(string Email, string Password, string FullName, string Role, string? Phone);
-public record UpdateUserRequest(string FullName, string? Phone, string? Role, bool IsActive, string? NewPassword);
+// Preserve the legacy JSON names, but track explicit null separately from omission.
+public sealed class UpdateUserRequest
+{
+    private string? _fullName, _email, _phone;
+    private bool? _isActive;
+    public string? FullName { get => _fullName; init { _fullName = value; FullNameSpecified = true; } }
+    public string? Email { get => _email; init { _email = value; EmailSpecified = true; } }
+    public string? Phone { get => _phone; init { _phone = value; PhoneSpecified = true; } }
+    public bool? IsActive { get => _isActive; init { _isActive = value; IsActiveSpecified = true; } }
+    public string? Role { get; init; }
+    public string? NewPassword { get; init; }
+    [JsonIgnore] public bool FullNameSpecified { get; private set; }
+    [JsonIgnore] public bool EmailSpecified { get; private set; }
+    [JsonIgnore] public bool PhoneSpecified { get; private set; }
+    [JsonIgnore] public bool IsActiveSpecified { get; private set; }
+}

@@ -118,16 +118,18 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         var staff = await LoginAsync("staff@institute.local", "ChangeMe!123");
         var studentId = await CreateUserAsync(director, "Student");
         var directorId = await CreateUserAsync(director, "Director");
+        var identityTargetId = await CreateUserAsync(director, "Student");
         var email = $"import-{Guid.NewGuid():N}@institute.local";
         var bytes = Workbook(
             ["ID", "FullName", "Email", "Phone", "Role", "Password", "IsActive"],
             [null, "Imported Student", email, "۰۹۱۲۳۴۵۶۷۸۹", "Student", "Account#12345"],
-            [$"{studentId}", "Renamed Student", "ignored@institute.local", null, null, null, "FALSE"],
+            [$"{studentId}", "Renamed Student", null, null, null, null, "FALSE"],
             [$"{directorId}", "Unauthorized name"],
             ["2147483647", "Unknown target"],
             ["invalid", "Invalid target"],
             [null, "Duplicate email", email, null, "Student", "Account#12345"],
-            [null, "New Staff", $"import-{Guid.NewGuid():N}@institute.local", null, "Staff", "Account#12345"]);
+            [null, "New Staff", $"import-{Guid.NewGuid():N}@institute.local", null, "Staff", "Account#12345"],
+            [$"{identityTargetId}", "Must not rename", "unverified@institute.local", "09121234567"]);
 
         using var request = ImportRequest(staff, bytes);
         using var response = await _client.SendAsync(request);
@@ -136,21 +138,24 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         var result = body.RootElement.GetProperty("data");
         Assert.Equal(1, result.GetProperty("created").GetInt32());
         Assert.Equal(1, result.GetProperty("updated").GetInt32());
-        Assert.Equal(new uint[] { 4, 5, 6, 7, 8 }, result.GetProperty("errors").EnumerateArray()
+        Assert.Equal(new uint[] { 4, 5, 6, 7, 8, 9 }, result.GetProperty("errors").EnumerateArray()
             .Select(error => error.GetProperty("row").GetUInt32()));
         Assert.Equal("you_cannot_change_an_account_with_this_role",
             result.GetProperty("errors")[0].GetProperty("code").GetString());
         Assert.Equal("you_cannot_create_an_account_with_this_role",
             result.GetProperty("errors")[4].GetProperty("code").GetString());
 
+        var unchanged = (await GetJsonAsync(staff, $"/api/Users/{identityTargetId}")).GetProperty("data");
+        Assert.NotEqual("Must not rename", unchanged.GetProperty("fullName").GetString());
+        Assert.NotEqual("unverified@institute.local", unchanged.GetProperty("email").GetString());
         var student = (await GetJsonAsync(staff, $"/api/Users/{studentId}")).GetProperty("data");
         Assert.Equal("Renamed Student", student.GetProperty("fullName").GetString());
-        Assert.NotEqual("ignored@institute.local", student.GetProperty("email").GetString());
+        Assert.NotNull(student.GetProperty("email").GetString());
         Assert.Equal("Student", student.GetProperty("role").GetString());
         Assert.False(student.GetProperty("isActive").GetBoolean());
         var users = (await GetJsonAsync(staff, "/api/Users?role=Student")).GetProperty("data");
         var imported = Assert.Single(users.EnumerateArray(), user => user.GetProperty("email").GetString() == email);
-        Assert.Equal("09123456789", imported.GetProperty("phone").GetString());
+        Assert.Equal("+989123456789", imported.GetProperty("phone").GetString());
     }
 
     [Theory]

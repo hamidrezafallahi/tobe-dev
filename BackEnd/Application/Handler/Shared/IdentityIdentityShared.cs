@@ -1,4 +1,5 @@
 ﻿using Common;
+using LanguageInstitute.Application.Common.Identity;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -40,19 +41,20 @@ internal static class TokenHelper
                 claims.Add(new Claim(ClaimTypes.Role, elevated));
         }
 
-        var accessToken = jwtService.GenerateAccessToken(claims);
         var refreshTokenValue = jwtService.GenerateRefreshToken();
         var refresh = RefreshToken.Create(
-            refreshTokenValue,
+            RefreshSecrets.Digest(refreshTokenValue),
             DateTime.UtcNow.AddDays(14),
             user.Id);
 
         if (previous is not null)
-            previous.Revoke(refreshTokenValue, user.Id);
+            previous.Revoke(RefreshSecrets.Digest(refreshTokenValue), user.Id);
 
         db.RefreshTokens.Add(refresh);
         await db.SaveChangesAsync(cancellationToken);
 
+        claims.Add(new Claim("tobe_session_id", refresh.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var accessToken = jwtService.GenerateAccessToken(claims);
         return new AuthTokensDto(accessToken, refreshTokenValue, expiresAt, user.MustChangePassword);
     }
 }

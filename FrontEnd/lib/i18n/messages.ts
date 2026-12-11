@@ -9,6 +9,7 @@ import * as dash2 from "@lib/i18n/dict/dash2";
 import * as media from "@lib/i18n/dict/media";
 import * as surveys from "@lib/i18n/dict/surveys";
 import * as errors from "@lib/i18n/dict/errors";
+import * as identity from "@lib/i18n/dict/identity";
 import type { Locale } from "@lib/i18n/locale";
 import type { Leaves, Shape } from "@lib/i18n/shape";
 
@@ -29,6 +30,7 @@ const faMessages = {
   ...media.fa,
   ...surveys.fa,
   ...errors.fa,
+  ...identity.fa,
 };
 
 const enMessages = {
@@ -42,6 +44,7 @@ const enMessages = {
   ...media.en,
   ...surveys.en,
   ...errors.en,
+  ...identity.en,
 };
 
 export type MessageKey = Leaves<typeof faMessages>;

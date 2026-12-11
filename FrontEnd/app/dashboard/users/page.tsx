@@ -6,17 +6,20 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Seg, Switch, Tabs } from "@components/ui/kit";
 import { Drawer, useToast } from "@components/ui/overlay";
+import { identityRequest } from "@lib/identityClient";
 import { downloadApiFile } from "@lib/download";
 import { errorText, type ApiFailure } from "@lib/errors";
-import { toLatinDigits } from "@lib/fa";
+import { iranMobileForApi, iranMobileInput, toLatinDigits } from "@lib/fa";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
-import { canAssignRole, hasStaffAccess } from "@lib/utils";
+import { canAssignRole, hasDirectorAccess, hasStaffAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
 
-type User = { id: number; email: string; fullName: string; phone?: string | null; role: string; isActive: boolean; mustChangePassword: boolean };
+type User = { id: number; email: string; fullName: string; phone?: string | null; role: string; isActive: boolean; mustChangePassword: boolean; isDeleted?: boolean; deletedAt?: string | null };
 type Form = { id?: number; fullName: string; email: string; phone: string; role: string; password: string; isActive: boolean };
-type Status = "all" | "active" | "inactive" | "must";
+type Status = "all" | "active" | "inactive" | "must" | "deleted";
+type DeletedPage = { items: User[]; total: number; page: number; take: number };
+type SensitiveAction = { user: User; type: "identity" | "permanent" };
 type ImportResult = {
   created: number;
   updated: number;
@@ -44,6 +47,16 @@ export default function UsersPage() {
   const [tab, setTab] = useState("all");
   const [status, setStatus] = useState<Status>("all");
   const [q, setQ] = useState("");
+  const [deletedPage, setDeletedPage] = useState(1);
+  const [sensitive, setSensitive] = useState<SensitiveAction | null>(null);
+  const [kind, setKind] = useState<"email" | "phone">("email");
+  const [secretBusy, setSecretBusy] = useState(false);
+  const [newMobile, setNewMobile] = useState("");
+  const [secretError, setSecretError] = useState("");
+  const deleted = useApi<DeletedPage>(status === "deleted" ? `Users/lifecycle?state=deleted&page=${deletedPage}&take=50` : null, { fresh: true });
+  const deletedData = deleted.currentData;
+  const visibleLoading = status === "deleted" ? deleted.isLoading || (deleted.isFetching && !deletedData) : isLoading;
+  const visibleError = status === "deleted" ? deleted.error : error;
   const [form, setForm] = useState<Form | null>(null);
   const [exporting, setExporting] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -52,7 +65,7 @@ export default function UsersPage() {
 
   const users = useMemo(() => data ?? [], [data]);
   const count = (r: string) => users.filter((u) => u.role === r).length;
-  const rows = users
+  const rows = (status === "deleted" ? deletedData?.items ?? [] : users)
     .filter((u) => tab === "all" || u.role === tab)
     .filter((u) => (status === "active" ? u.isActive : status === "inactive" ? !u.isActive : status === "must" ? u.mustChangePassword : true))
     .filter((u) => {
@@ -63,19 +76,67 @@ export default function UsersPage() {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form) return;
-    const phone = toLatinDigits(form.phone.trim()) || null;
-    const r = form.id
-      ? await run(`Users/${form.id}`, "PUT", { fullName: form.fullName.trim(), phone, role: form.role, isActive: form.isActive, newPassword: form.password.trim() || null }, t("usersAdmin.updated"))
-      : await run("Users", "POST", { fullName: form.fullName.trim(), email: form.email.trim(), password: form.password, role: form.role, phone }, t("usersAdmin.created"));
-    if (r.ok) {
-      setForm(null);
-      void refetch();
+    if(secretBusy) return;
+    const phone = iranMobileForApi(form.phone);
+    if (!form.id && form.phone && !phone) {
+      toast(t("usersAdmin.mobileInvalid"), true);
+      return;
     }
+    setSecretBusy(true);
+    try {
+      const self = form.id === Number(me?.id);
+      const body = form.id
+        ? { fullName:form.fullName.trim(), ...(self ? {} : {role:form.role,isActive:form.isActive,newPassword:form.password || null}) }
+        : { fullName:form.fullName.trim(),email:form.email.trim(),password:form.password,role:form.role,phone };
+      const r=await identityRequest(form.id ? `Users/${form.id}` : "Users",locale,body,form.id?"PUT":"POST");
+      if(r.ok) { toast(form.id?t("usersAdmin.updated"):t("usersAdmin.created"));setForm(null);void refetch(); }
+      else toast(r.error,true);
+    } finally { setSecretBusy(false); }
   }
   async function toggleActive(u: User) {
     if (u.isActive && !window.confirm(t("usersAdmin.confirmDeactivate", { name: u.fullName }))) return;
-    const r = await run(`Users/${u.id}`, "PUT", { fullName: u.fullName, phone: u.phone ?? null, role: u.role, isActive: !u.isActive, newPassword: null }, u.isActive ? t("usersAdmin.deactivated") : t("usersAdmin.activated"));
+    const r = await run(`Users/lifecycle/${u.id}/${u.isActive ? "deactivate" : "activate"}`, "POST", {}, u.isActive ? t("usersAdmin.deactivated") : t("usersAdmin.activated"));
     if (r.ok) void refetch();
+  }
+
+  async function softDelete(u: User) {
+    if(!window.confirm(t("identityAdmin.confirmDelete",{name:u.fullName}))) return;
+    const r=await run(`Users/${u.id}`,"DELETE",undefined,t("identityAdmin.deletedOk"));
+    if(r.ok) void refetch();
+  }
+  async function restore(u: User) {
+    if(!window.confirm(t("identityAdmin.confirmRestore",{name:u.fullName}))) return;
+    const r=await run(`Users/lifecycle/${u.id}/restore`,"POST",{},t("identityAdmin.restored"));
+    if(r.ok) { void refetch(); if(deletedData?.items.length===1 && deletedPage>1) setDeletedPage(p=>p-1); else void deleted.refetch(); }
+  }
+  function openSensitive(u: User,type: SensitiveAction["type"]) {
+    setKind("email");setNewMobile("");setSecretError("");setSensitive({user:u,type});
+  }
+  async function submitSensitive(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if(!sensitive || secretBusy) return;
+    const fields=new FormData(e.currentTarget);
+    const currentPassword=String(fields.get("currentPassword")??"");
+    const value=String(fields.get("value")??"").trim();
+    const phone = iranMobileForApi(iranMobileInput(value));
+    if (sensitive.type === "identity" && kind === "phone" && !phone) {
+      setSecretError(t("usersAdmin.mobileInvalid"));
+      return;
+    }
+    setSecretError("");setSecretBusy(true);
+    try {
+      const hard=sensitive.type==="permanent";
+      const r=await identityRequest(hard?`Users/lifecycle/${sensitive.user.id}/hard-delete`:`Identity/changes/users/${sensitive.user.id}`,
+        locale,hard?{confirmed:fields.get("confirmed")==="on",currentPassword}:{kind,value:kind==="phone"?phone:value,currentPassword});
+      if(!r.ok) {
+        setSecretError(r.status===503?t(hard?"identityAdmin.permanentUnavailable":"identityAdmin.changeUnavailable"):r.error);
+        return;
+      }
+      toast(t(hard?"identityAdmin.permanentOk":"identityAdmin.sent"));
+      setSensitive(null);
+      if(hard) { if(deletedData?.items.length===1 && deletedPage>1) setDeletedPage(p=>p-1); else void deleted.refetch(); }
+      void refetch();
+    } finally {setSecretBusy(false);}
   }
 
   async function exportUsers() {
@@ -132,36 +193,36 @@ export default function UsersPage() {
           </>
         }
       />
-      {isLoading ? (
-        <LoadingCards n={3} />
-      ) : error ? (
-        <ErrorNote text={error} onRetry={() => void refetch()} />
-      ) : (
-        <>
-          <Tabs<string>
+          {status !== "deleted" && <Tabs<string>
             items={[{ value: "all", label: t("usersAdmin.all"), count: users.length }, ...ROLES.map((r) => ({ value: r, label: roleLabel(r), count: count(r) })), ...(count("Developer") ? [{ value: "Developer", label: roleLabel("Developer"), count: count("Developer") }] : [])]}
             value={tab}
             onChange={setTab}
             label={t("usersAdmin.role")}
-          />
+          />}
           <div className="toolbar">
-            <SearchBox value={q} onChange={setQ} placeholder={t("usersAdmin.search")} className="search" />
+            <SearchBox value={q} onChange={setQ} placeholder={t(status === "deleted" ? "identityAdmin.searchPage" : "usersAdmin.search")} className="search" />
             <label className="inpw" style={{ maxWidth: 240 }}>
               <span className="sr-only">{t("usersAdmin.status")}</span>
-              <select className="inp" value={status} onChange={(e) => setStatus(e.target.value as Status)}>
+              <select className="inp" value={status} onChange={(e) => { setStatus(e.target.value as Status); setDeletedPage(1); setTab("all"); setQ(""); }}>
                 <option value="all">{t("usersAdmin.allStatuses")}</option>
                 <option value="active">{t("usersAdmin.active")}</option>
                 <option value="inactive">{t("usersAdmin.inactive")}</option>
                 <option value="must">{t("usersAdmin.mustChange")}</option>
+                <option value="deleted">{t("identityAdmin.deleted")}</option>
               </select>
             </label>
           </div>
+      {visibleLoading ? (
+        <LoadingCards n={3} />
+      ) : visibleError ? (
+        <ErrorNote text={visibleError} onRetry={() => void (status === "deleted" ? deleted.refetch() : refetch())} />
+      ) : (
+        <>
           <DataTable
-            rows={rows} resetKey={JSON.stringify([tab, status, q])}
+            rows={rows} resetKey={JSON.stringify([tab, status, q, deletedPage])}
             rowKey={(u) => u.id}
             empty={<Empty icon="users" title={t("usersAdmin.emptyT")} />}
             columns={[
-              { header: t("usersAdmin.colId"), cell: (u) => <span className="tabular-nums ltr">{u.id}</span> },
               {
                 header: t("usersAdmin.colUser"),
                 cell: (u) => (
@@ -174,12 +235,15 @@ export default function UsersPage() {
                   </span>
                 ),
               },
+              { header: t("usersAdmin.colId"), cell: (u) => <span className="tabular-nums ltr">{u.id}</span> },
               { header: t("usersAdmin.role"), cell: (u) => <Pill tone={ROLE_TONE[u.role] ?? ""}>{roleLabel(u.role) || u.role}</Pill> },
               { header: t("usersAdmin.colPhone"), cell: (u) => <span className="tabular-nums ltr">{u.phone || "—"}</span> },
               {
                 header: t("usersAdmin.status"),
                 cell: (u) =>
-                  !u.isActive ? (
+                  u.isDeleted || status === "deleted" ? (
+                    <Pill tone="out">{t("identityAdmin.deleted")}</Pill>
+                  ) : !u.isActive ? (
                     <Pill tone="out">{t("usersAdmin.inactive")}</Pill>
                   ) : u.mustChangePassword ? (
                     <Pill tone="warn">{t("usersAdmin.mustChange")}</Pill>
@@ -193,21 +257,35 @@ export default function UsersPage() {
                 header: "",
                 end: true,
                 cell: (u) =>
-                  !canAssignRole(myRole, u.role) ? null : (
-                    <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
-                      <button type="button" className="btn ghost xs" onClick={() => setForm({ id: u.id, fullName: u.fullName, email: u.email, phone: u.phone ?? "", role: u.role, password: "", isActive: u.isActive })}>
-                        {t("usersAdmin.edit")}
-                      </button>
-                      {Number(me?.id) !== u.id ? (
-                        <button type="button" className="btn ghost xs" style={u.isActive ? { color: "var(--bad)" } : undefined} disabled={busy} onClick={() => void toggleActive(u)}>
-                          {u.isActive ? t("usersAdmin.inactive") : t("usersAdmin.activate")}
-                        </button>
-                      ) : null}
-                    </span>
+                  !canAssignRole(myRole,u.role) ? null : status==="deleted" ? (
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button type="button" className="btn sec sm" disabled={busy || secretBusy} onClick={()=>void restore(u)}>{t("identityAdmin.restore")}</button>
+                      {hasDirectorAccess(myRole) && Number(me?.id)!==u.id && (
+                        <button type="button" className="btn bad-o sm" disabled={busy || secretBusy} onClick={()=>openSensitive(u,"permanent")}>{t("identityAdmin.permanent")}</button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button type="button" className="btn ghost sm" disabled={busy || secretBusy} onClick={()=>setForm({id:u.id,fullName:u.fullName,email:u.email,phone:iranMobileInput(u.phone??""),role:u.role,password:"",isActive:u.isActive})}>{t("usersAdmin.edit")}</button>
+                      {u.isActive && <button type="button" className="btn sec sm" disabled={busy || secretBusy} onClick={()=>openSensitive(u,"identity")}>{t("identityAdmin.change")}</button>}
+                      {Number(me?.id)!==u.id && <>
+                        <button type="button" className="btn ghost sm" style={u.isActive?{color:"var(--bad)"}:undefined} disabled={busy || secretBusy} onClick={()=>void toggleActive(u)}>{u.isActive?t("usersAdmin.inactive"):t("usersAdmin.activate")}</button>
+                        <button type="button" className="btn bad-o sm ic" disabled={busy || secretBusy} onClick={()=>void softDelete(u)} aria-label={t("identityAdmin.softDelete")} title={t("identityAdmin.softDelete")}><Icon name="trash" size="s" /></button>
+                      </>}
+                    </div>
                   ),
               },
             ]}
           />
+          {status==="deleted" && deletedData && (
+            <div className="flex flex-wrap items-center justify-between gap-2 sm">
+              <span className="mut" role="status">{t("identityAdmin.page",{page:deletedPage,pages:Math.max(1,Math.ceil(deletedData.total/50)),total:deletedData.total})}</span>
+              <div className="flex gap-2">
+                <button type="button" className="btn sec sm" disabled={deletedPage<=1 || deleted.isFetching} onClick={()=>setDeletedPage(p=>p-1)}>{t("identityAdmin.previous")}</button>
+                <button type="button" className="btn sec sm" disabled={deletedPage*50>=deletedData.total || deleted.isFetching} onClick={()=>setDeletedPage(p=>p+1)}>{t("identityAdmin.next")}</button>
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -224,6 +302,7 @@ export default function UsersPage() {
         {importOpen && (
           <form id="users-import" className="flex flex-col gap-4" onSubmit={(e) => void submitImport(e)}>
             <p className="sm mut">{t("usersAdmin.importHint")}</p>
+            <p className="note navy sm">{t("identityAdmin.importIdentity")}</p>
             <a className="btn sec self-start" href="/users-import-template.xlsx" download>
               {t("usersAdmin.downloadTemplate")}
             </a>
@@ -266,43 +345,43 @@ export default function UsersPage() {
 
       <Drawer
         open={form !== null}
-        onClose={() => setForm(null)}
+        onClose={() => { if(!secretBusy) setForm(null); }}
         title={form?.id ? t("usersAdmin.editTitle") : t("usersAdmin.new")}
         footer={
           <>
-            <button type="button" className="btn sec min-w-0 flex-1" onClick={() => setForm(null)}>
+            <button type="button" className="btn sec min-w-0 flex-1" disabled={secretBusy} onClick={() => setForm(null)}>
               {t("common.cancel")}
             </button>
-            <button type="submit" form="user-form" className="btn pri min-w-0 flex-1" disabled={busy}>
+            <button type="submit" form="user-form" className="btn pri min-w-0 flex-1" disabled={busy || secretBusy}>
               {form?.id ? t("common.save") : t("usersAdmin.createUser")}
             </button>
           </>
         }
       >
         {form ? (
-          <form id="user-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
+          <form method="post" id="user-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
             <Field label={t("usersAdmin.fullName")}>
               <input className="inp" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} maxLength={150} required autoFocus />
             </Field>
             <div className="fgrid">
               <Field label={t("usersAdmin.email")} hint={form.id ? t("usersAdmin.emailLocked") : undefined}>
-                <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required disabled={Boolean(form.id)} placeholder="name@example.com" />
+                <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required readOnly={Boolean(form.id)} placeholder="name@example.com" />
               </Field>
-              <Field label={t("usersAdmin.phone")} optional>
-                <input className="inp ltr" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="09…" maxLength={20} />
+              <Field label={t("usersAdmin.phone")} hint={form.id ? t("usersAdmin.emailLocked") : t("usersAdmin.mobileHint")} optional>
+                <input className="inp ltr" dir="ltr" type="tel" inputMode="numeric" autoComplete="tel-national" value={form.phone} onChange={(e) => setForm({ ...form, phone: iranMobileInput(e.target.value) })} placeholder="9121720295" pattern="9[0-9]{9}" title={t("usersAdmin.mobileInvalid")} readOnly={Boolean(form.id)} />
               </Field>
             </div>
-            <div className="flex flex-col gap-2">
+            {Number(me?.id)!==form.id && <div className="flex flex-col gap-2">
               <span className="lbl">{t("usersAdmin.role")}</span>
               <Seg<string>
                 items={ROLES.filter((r) => canAssignRole(myRole, r)).map((r) => ({ value: r, label: roleLabel(r) }))}
                 value={form.role}
-                onChange={(v) => setForm({ ...form, role: v })}
+                onChange={(v) => { if(Number(me?.id)!==form.id) setForm({ ...form, role: v }); }}
                 label={t("usersAdmin.role")}
                 stretch
               />
-            </div>
-            <label className="fld">
+            </div>}
+            {Number(me?.id)!==form.id && <label className="fld">
               <span className="lbl">{form.id ? t("usersAdmin.newPassword") : t("usersAdmin.initialPassword")}</span>
               <span className="inp-act">
                 <span className="inpw">
@@ -314,7 +393,7 @@ export default function UsersPage() {
                 </button>
               </span>
               <span className="hint">{t("usersAdmin.passwordHint")}</span>
-            </label>
+            </label>}
             {form.id ? (
               <div className="flex items-center gap-3 justify-between sm m6">
                 <span>{t("usersAdmin.isActive")}</span>
@@ -323,6 +402,34 @@ export default function UsersPage() {
             ) : null}
           </form>
         ) : null}
+      </Drawer>
+      <Drawer open={sensitive!==null} onClose={()=>{if(!secretBusy)setSensitive(null);}}
+        title={t(sensitive?.type==="permanent"?"identityAdmin.permanent":"identityAdmin.change")}
+        sub={sensitive?.user.fullName}
+        footer={<button type="submit" form="sensitive-user-action" className={sensitive?.type==="permanent"?"btn bad-o flex-1":"btn pri flex-1"} disabled={secretBusy}>
+          {t(sensitive?.type==="permanent"?"identityAdmin.permanent":"identityAdmin.change")}
+        </button>}>
+        {sensitive && <form id="sensitive-user-action" method="post" className="flex flex-col gap-4" onSubmit={submitSensitive}>
+          <div className={sensitive.type==="permanent"?"note warn sm":"note navy sm"}>{t(sensitive.type==="permanent"?"identityAdmin.permanentHint":"identityAdmin.changeHint")}</div>
+          {sensitive.type==="identity" ? <>
+            <Field label={t("identityAdmin.kind")}>
+              <select className="inp" value={kind} disabled={secretBusy} onChange={e=>{setKind(e.target.value as "email"|"phone");setNewMobile("");setSecretError("");}}>
+                <option value="email">{t("usersAdmin.email")}</option><option value="phone">{t("usersAdmin.phone")}</option>
+              </select>
+            </Field>
+            <Field label={t(kind==="email"?"identityAdmin.newEmail":"identityAdmin.newPhone")} hint={kind==="phone"?t("usersAdmin.mobileHint"):undefined}>
+              {kind==="email" ? (
+                <input key="email" className="inp ltr" dir="ltr" name="value" type="email" required maxLength={256} autoComplete="off" disabled={secretBusy}/>
+              ) : (
+                <input key="phone" className="inp ltr" dir="ltr" name="value" type="tel" inputMode="numeric" value={newMobile} onChange={e=>setNewMobile(iranMobileInput(e.target.value))} placeholder="9121720295" pattern="9[0-9]{9}" title={t("usersAdmin.mobileInvalid")} required autoComplete="off" disabled={secretBusy}/>
+              )}
+            </Field>
+          </> : <label className="flex items-start gap-2 sm"><input type="checkbox" name="confirmed" required disabled={secretBusy}/><span>{t("identityAdmin.permanentConfirm")}</span></label>}
+          <Field label={t("identityAdmin.password")}>
+            <input className="inp ltr" type="password" name="currentPassword" autoComplete="current-password" required maxLength={256} disabled={secretBusy}/>
+          </Field>
+          {secretError && <p className="note bad sm" role="alert">{secretError}</p>}
+        </form>}
       </Drawer>
     </DashShell>
   );

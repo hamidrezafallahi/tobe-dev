@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 
 import DashShell from "@components/shell/DashShell";
+import IdentityConfirmation from "@components/account/IdentityConfirmation";
+import { leaveChangedSession } from "@lib/identityClient";
 import { Field, Icon, PageHead, cx } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
 import { errorText, failureOf } from "@lib/errors";
@@ -23,7 +25,6 @@ const STRENGTH: MessageKey[] = ["passwordPage.strength.weak", "passwordPage.stre
 
 function PasswordForm() {
   const { t } = useI18n();
-  const router = useRouter();
   const forced = useSearchParams().get("forced") === "1";
   const toast = useToast();
   const [current, setCurrent] = useState("");
@@ -62,7 +63,7 @@ function PasswordForm() {
         return;
       }
       toast(t("passwordPage.changed"));
-      router.push("/dashboard");
+      await leaveChangedSession();
     } catch {
       setError(t("passwordPage.network"));
     } finally {
@@ -79,7 +80,7 @@ function PasswordForm() {
           <span className="sm">{t("passwordPage.forced")}</span>
         </div>
       ) : null}
-      <form className="card flex flex-col gap-6" style={{ maxWidth: 560 }} onSubmit={onSubmit}>
+      <form method="post" className="card flex flex-col gap-6" style={{ maxWidth: 560 }} onSubmit={onSubmit}>
         <Field label={t("passwordPage.current")}>
           <input className="inp ltr" type={show ? "text" : "password"} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
         </Field>
@@ -140,6 +141,7 @@ function PasswordForm() {
           ) : null}
         </div>
       </form>
+      {!forced && <IdentityConfirmation />}
     </>
   );
 }
@@ -147,7 +149,7 @@ function PasswordForm() {
 export default function ChangePasswordPage() {
   const { t } = useI18n();
   return (
-    <DashShell title={t("passwordPage.shellTitle")} back="/dashboard">
+    <DashShell title={t("identityAdmin.accountSecurity")} back="/dashboard">
       <Suspense fallback={null}>
         <PasswordForm />
       </Suspense>

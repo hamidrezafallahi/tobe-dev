@@ -31,15 +31,8 @@ public static class DatabaseInitializer
         }
         else
         {
-            try
-            {
-                await db.Database.MigrateAsync();
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Migrate failed; falling back to EnsureCreated.");
-                await db.Database.EnsureCreatedAsync();
-            }
+            // Do not start or seed against a partially migrated database.
+            await db.Database.MigrateAsync();
         }
 
         await SeedAsync(db, configuration, passwordHasher, logger, env);
@@ -100,11 +93,7 @@ public static class DatabaseInitializer
             var existingUser = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email == email);
             if (existingUser is not null)
             {
-                if (existingUser.MustChangePassword)
-                {
-                    existingUser.SetMustChangePassword(false);
-                    logger.LogInformation("Updated seeded user {Email} to MustChangePassword=false", email);
-                }
+                // Never undo a password-reset requirement on an existing account at restart.
                 continue;
             }
 

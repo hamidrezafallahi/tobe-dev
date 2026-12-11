@@ -12,10 +12,17 @@ namespace LanguageInstitute.Application.Features.Identity;
 public record RegisterStudentCommand(string Email, string Password, string FullName, string? Phone)
     : IRequest<ServiceResult<AuthTokensDto>>;
 
-public record LoginCommand(string Email, string Password) : IRequest<ServiceResult<AuthTokensDto>>;
+public record LoginCommand(string Identifier, string Password) : IRequest<ServiceResult<AuthTokensDto>>;
 
 public record RefreshTokenCommand(string RefreshToken) : IRequest<ServiceResult<AuthTokensDto>>;
 
 public record ChangePasswordCommand(int UserId, string CurrentPassword, string NewPassword)
     : IRequest<ServiceResult<object>>;
 
+
+public record LogoutCommand(int UserId,int SessionId) : IRequest<ServiceResult<object>>;
+
+public sealed class LogoutRefreshCommand(string refreshToken) : IRequest<ServiceResult<object>>
+{
+    public string RefreshToken { get; }=refreshToken;
+}

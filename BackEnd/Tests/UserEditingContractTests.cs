@@ -1,0 +1,284 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Api.Controllers;
+using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace LanguageInstitute.Tests;
+
+public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
+{
+    private readonly InstituteApiFactory _factory;
+    private readonly HttpClient _client;
+    private const string Password = "Account#12345";
+    private static int _phoneSequence = 100;
+
+    public UserEditingContractTests(InstituteApiFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateClient();
+    }
+
+    private async Task<string> Login(string email, string password = Password)
+    {
+        using var r=await _client.PostAsJsonAsync("/api/Identity/login", new { email, password });
+        r.EnsureSuccessStatusCode();
+        using var doc=JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+        return doc.RootElement.GetProperty("data").GetProperty("accessToken").GetString()!;
+    }
+    private Task<string> Director() => Login("director@institute.local", "ChangeMe!123");
+    private Task<string> Developer() => Login("developer@institute.local", "ChangeMe!123");
+
+    private async Task<HttpResponseMessage> Send(string? token, HttpMethod method, string path, object? body = null)
+    {
+        using var req=new HttpRequestMessage(method,path);
+        if(token is not null) req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
+        if(body is not null) req.Content=body is string json
+            ? new StringContent(json,Encoding.UTF8,"application/json") : JsonContent.Create(body);
+        return await _client.SendAsync(req);
+    }
+
+    private async Task<(int Id,string Email,string? Phone)> Create(string token,string role="Student",string? phone=null)
+    {
+        var email=$"edit-{Guid.NewGuid():N}@institute.local";
+        if (phone is not null) phone = $"+1202555{Interlocked.Increment(ref _phoneSequence):D4}";
+        using var r=await Send(token,HttpMethod.Post,"/api/Users",new { email, password=Password, fullName="Original", role, phone });
+        r.EnsureSuccessStatusCode();
+        using var doc=JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+        return (doc.RootElement.GetProperty("data").GetProperty("id").GetInt32(),email,phone);
+    }
+    private async Task<JsonElement> Get(string token,int id)
+    {
+        using var r=await Send(token,HttpMethod.Get,$"/api/Users/{id}");
+        r.EnsureSuccessStatusCode();
+        using var doc=JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+        return doc.RootElement.GetProperty("data").Clone();
+    }
+    private async Task Check(string? token,int id,object body,HttpStatusCode status)
+    {
+        using var r=await Send(token,HttpMethod.Put,$"/api/Users/{id}",body);
+        Assert.Equal(status,r.StatusCode);
+    }
+
+    [Fact]
+    public void Dto_distinguishes_omission_null_and_false_and_disallows_presence_spoofing()
+    {
+        var options=new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var omitted=JsonSerializer.Deserialize<UpdateUserRequest>("{}",options)!;
+        Assert.False(omitted.PhoneSpecified); Assert.False(omitted.EmailSpecified);
+        Assert.False(omitted.IsActiveSpecified); Assert.False(omitted.FullNameSpecified);
+        var explicitFields=JsonSerializer.Deserialize<UpdateUserRequest>(
+            "{\"phone\":null,\"email\":null,\"fullName\":null,\"isActive\":false,\"phoneSpecified\":false}",options)!;
+        Assert.True(explicitFields.PhoneSpecified); Assert.Null(explicitFields.Phone);
+        Assert.True(explicitFields.EmailSpecified); Assert.Null(explicitFields.Email);
+        Assert.True(explicitFields.FullNameSpecified); Assert.Null(explicitFields.FullName);
+        Assert.True(explicitFields.IsActiveSpecified); Assert.Equal(false,explicitFields.IsActive);
+    }
+
+    [Fact]
+    public async Task Omitted_fields_preserve_state_and_phone_legacy_echo_is_compatible()
+    {
+        var director=await Director(); var target=await Create(director,phone:"09121234567");
+        await Check(director,target.Id,new { fullName="Renamed" },HttpStatusCode.OK);
+        var u=await Get(director,target.Id);
+        Assert.True(u.GetProperty("isActive").GetBoolean());
+        Assert.Equal(target.Phone,u.GetProperty("phone").GetString());
+        Assert.Equal(target.Email,u.GetProperty("email").GetString());
+        await Check(director,target.Id,new { fullName="Legacy", phone=target.Phone, role="Student", isActive=true, newPassword=(string?)null },HttpStatusCode.OK);
+        await Check(director,target.Id,new { isActive=false },HttpStatusCode.OK);
+        await Check(director,target.Id,new { fullName="Inactive remains" },HttpStatusCode.OK);
+        Assert.False((await Get(director,target.Id)).GetProperty("isActive").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("{\"phone\":null,\"fullName\":\"Must not change\"}",HttpStatusCode.Forbidden)]
+    [InlineData("{\"phone\":\"\",\"fullName\":\"Must not change\"}",HttpStatusCode.Forbidden)]
+    [InlineData("{\"phone\":\"09121234568\",\"role\":\"Teacher\"}",HttpStatusCode.Forbidden)]
+    [InlineData("{\"email\":\"different@institute.local\",\"isActive\":false}",HttpStatusCode.Forbidden)]
+    [InlineData("{\"email\":null}",HttpStatusCode.BadRequest)]
+    [InlineData("{\"fullName\":null}",HttpStatusCode.BadRequest)]
+    [InlineData("{\"isActive\":null}",HttpStatusCode.BadRequest)]
+    public async Task Identity_changes_and_invalid_presence_fail_without_partial_edits(string json,HttpStatusCode status)
+    {
+        var director=await Director();var target=await Create(director,phone:"09121234567");
+        await Check(director,target.Id,json,status);
+        var u=await Get(director,target.Id);
+        Assert.Equal("Original",u.GetProperty("fullName").GetString());
+        Assert.Equal("Student",u.GetProperty("role").GetString());
+        Assert.True(u.GetProperty("isActive").GetBoolean());
+        Assert.Equal(target.Phone,u.GetProperty("phone").GetString());
+        Assert.Equal(target.Email,u.GetProperty("email").GetString());
+    }
+
+    [Fact]
+    public async Task No_phone_can_echo_null_but_not_add_unverified_number()
+    {
+        var director=await Director(); var target=await Create(director);
+        await Check(director,target.Id,new { phone=(string?)null, email=target.Email },HttpStatusCode.OK);
+        await Check(director,target.Id,new { phone="09121234567" },HttpStatusCode.Forbidden);
+        Assert.Equal(JsonValueKind.Null,(await Get(director,target.Id)).GetProperty("phone").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("inactive")]
+    [InlineData("deleted")]
+    [InlineData("demoted")]
+    public async Task Stale_staff_token_cannot_manage_users(string state)
+    {
+        var director=await Director(); var actor=await Create(director,"Staff"); var target=await Create(director);
+        var stale=await Login(actor.Email);
+        // Change stored actor state with the authorized admin path; no forged token.
+        if(state=="inactive") await Check(director,actor.Id,new { isActive=false },HttpStatusCode.OK);
+        else if(state=="demoted") await Check(director,actor.Id,new { role="Student" },HttpStatusCode.OK);
+        else { using var del=await Send(director,HttpMethod.Delete,$"/api/Users/{actor.Id}"); del.EnsureSuccessStatusCode(); }
+        await Check(stale,target.Id,new { fullName="Denied" },HttpStatusCode.Unauthorized);
+        using var create=await Send(stale,HttpMethod.Post,"/api/Users",new { email=$"denied-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Denied",role="Student" });
+        Assert.Equal(HttpStatusCode.Unauthorized,create.StatusCode);
+        using var delete=await Send(stale,HttpMethod.Delete,$"/api/Users/{target.Id}");
+        Assert.Equal(HttpStatusCode.Unauthorized,delete.StatusCode);
+        Assert.Equal("Original",(await Get(director,target.Id)).GetProperty("fullName").GetString());
+    }
+
+    [Fact]
+    public async Task Anonymous_staff_and_self_guards_do_not_accept_mixed_payload()
+    {
+        var director=await Director(); var actor=await Create(director,"Staff");
+        var staff=await Login(actor.Email); var target=await Create(director);
+        var higher=await Create(director,"Director");
+        await Check(null,target.Id,new { fullName="Denied" },HttpStatusCode.Unauthorized);
+        await Check(staff,higher.Id,new { role="Student",fullName="Denied" },HttpStatusCode.Forbidden);
+        await Check(staff,target.Id,new { role="Director",fullName="Denied" },HttpStatusCode.Forbidden);
+        await Check(director,higher.Id,new { role="Developer" },HttpStatusCode.Forbidden);
+        Assert.Equal("Original",(await Get(director,target.Id)).GetProperty("fullName").GetString());
+        // Director self-management is tested against a separate Director, not the shared seeded account.
+        var own=await Login(higher.Email);
+        await Check(own,higher.Id,new { role="Student" },HttpStatusCode.Forbidden);
+        await Check(own,higher.Id,new { isActive=false },HttpStatusCode.Forbidden);
+        await Check(own,higher.Id,new { newPassword="Another#12345" },HttpStatusCode.Forbidden);
+        using var del=await Send(own,HttpMethod.Delete,$"/api/Users/{higher.Id}");
+        Assert.Equal(HttpStatusCode.Forbidden,del.StatusCode);
+    }
+
+    [Fact]
+    public async Task Last_active_director_is_reserved()
+    {
+        // Fresh isolated database avoids dependence on other tests' promoted Directors.
+        using var factory=new InstituteApiFactory();
+        using var client=factory.CreateClient();
+        using var login=await client.PostAsJsonAsync("/api/Identity/login",new { email="developer@institute.local",password="ChangeMe!123" });
+        login.EnsureSuccessStatusCode();
+        using var doc=JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",doc.RootElement.GetProperty("data").GetProperty("accessToken").GetString());
+        int id;
+        using(var scope=factory.Services.CreateScope())
+        {
+            var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var directors=await db.Set<User>().Where(u=>u.Role.Name=="Director" && u.IsActive && !u.IsDeleted).ToListAsync();
+            id=Assert.Single(directors).Id;
+        }
+        using var deactivate=await client.PutAsJsonAsync($"/api/Users/{id}",new { isActive=false });
+        Assert.Equal(HttpStatusCode.Conflict,deactivate.StatusCode);
+        using var demote=await client.PutAsJsonAsync($"/api/Users/{id}",new { role="Student" });
+        Assert.Equal(HttpStatusCode.Conflict,demote.StatusCode);
+        using var delete=await client.DeleteAsync($"/api/Users/{id}");
+        Assert.Equal(HttpStatusCode.Conflict,delete.StatusCode);
+    }
+
+    [Fact]
+    public async Task Canonical_identity_reserved_across_deleted_and_inactive_accounts()
+    {
+        var director=await Director();
+        var email=$"reserved-{Guid.NewGuid():N}@institute.local";
+        async Task<HttpResponseMessage> Add(string address,string? phone)
+            => await Send(director,HttpMethod.Post,"/api/Users",new { email=address, password=Password, fullName="Reservation fixture", role="Student", phone });
+        using var created=await Add(email,"۰۹۱۲۱۲۳۴۵۶۷");
+        created.EnsureSuccessStatusCode();
+        using var doc=JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var data=doc.RootElement.GetProperty("data");
+        var id=data.GetProperty("id").GetInt32();
+        Assert.Equal("+989121234567",data.GetProperty("phone").GetString());
+        await Check(director,id,new { isActive=false },HttpStatusCode.OK);
+        using var inactive=await Add($"other-{Guid.NewGuid():N}@institute.local","00989121234567");
+        Assert.Equal(HttpStatusCode.Conflict,inactive.StatusCode);
+        using var deleted=await Send(director,HttpMethod.Delete,$"/api/Users/{id}");
+        deleted.EnsureSuccessStatusCode();
+        using var reservedPhone=await Add($"other-{Guid.NewGuid():N}@institute.local","+98 912 123 4567");
+        Assert.Equal(HttpStatusCode.Conflict,reservedPhone.StatusCode);
+        using var reservedEmail=await Add(email.ToUpperInvariant(),null);
+        Assert.Equal(HttpStatusCode.Conflict,reservedEmail.StatusCode);
+        using var publicConflict=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
+            email=$"public-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Fixture",phone="09121234567" });
+        Assert.Equal(HttpStatusCode.BadRequest,publicConflict.StatusCode);
+        using var body=JsonDocument.Parse(await publicConflict.Content.ReadAsStringAsync());
+        Assert.Equal("Registration could not be completed.",body.RootElement.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task Revoked_session_and_unverified_phone_cannot_authenticate()
+    {
+        var director=await Director();var target=await Create(director,phone:"fixture");
+        var token=await Login(target.Email);
+        using var unverified=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=target.Phone,password=Password });
+        Assert.Equal(HttpStatusCode.Unauthorized,unverified.StatusCode);
+        using var pending=await Send(token,HttpMethod.Get,"/api/Identity/changes/pending");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,pending.StatusCode);
+        using var logout=await Send(token,HttpMethod.Post,"/api/Identity/logout");
+        logout.EnsureSuccessStatusCode();
+        using var me=await Send(token,HttpMethod.Get,"/api/Identity/me");
+        Assert.Equal(HttpStatusCode.Unauthorized,me.StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_rotation_hashes_secrets_and_replay_revokes_successor()
+    {
+        var director=await Director();var target=await Create(director);
+        using var first=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=target.Email,password=Password });
+        first.EnsureSuccessStatusCode();
+        using var data=JsonDocument.Parse(await first.Content.ReadAsStringAsync());
+        var raw=data.RootElement.GetProperty("data").GetProperty("refreshToken").GetString()!;
+        using(var scope=_factory.Services.CreateScope())
+        {
+            var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.False(await db.Set<LanguageInstitute.Domain.Entities.RefreshToken>().AnyAsync(t=>t.Token==raw));
+        }
+        using var rotated=await Send(null,HttpMethod.Post,"/api/Identity/refresh",new { refreshToken=raw });
+        rotated.EnsureSuccessStatusCode();
+        using var newer=JsonDocument.Parse(await rotated.Content.ReadAsStringAsync());
+        var access=newer.RootElement.GetProperty("data").GetProperty("accessToken").GetString()!;
+        using var replay=await Send(null,HttpMethod.Post,"/api/Identity/refresh",new { refreshToken=raw });
+        Assert.Equal(HttpStatusCode.Unauthorized,replay.StatusCode);
+        using var me=await Send(access,HttpMethod.Get,"/api/Identity/me");
+        Assert.Equal(HttpStatusCode.Unauthorized,me.StatusCode);
+    }
+
+    [Fact]
+    public async Task Lifecycle_restore_preserves_id_and_requires_explicit_activation()
+    {
+        var director=await Director();var target=await Create(director,phone:"fixture");
+        var stale=await Login(target.Email);
+        using var del=await Send(director,HttpMethod.Delete,$"/api/Users/{target.Id}");
+        del.EnsureSuccessStatusCode();
+        using var list=await Send(director,HttpMethod.Get,"/api/Users/lifecycle?state=deleted");
+        list.EnsureSuccessStatusCode();
+        using var doc=JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        var item=Assert.Single(doc.RootElement.GetProperty("data").GetProperty("items").EnumerateArray().Where(x=>x.GetProperty("id").GetInt32()==target.Id));
+        Assert.True(item.GetProperty("isDeleted").GetBoolean());Assert.False(item.GetProperty("isActive").GetBoolean());
+        using var disabled=await Send(director,HttpMethod.Post,$"/api/Users/lifecycle/{target.Id}/hard-delete",new { confirmed=true,currentPassword="ChangeMe!123" });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,disabled.StatusCode);
+        using var restore=await Send(director,HttpMethod.Post,$"/api/Users/lifecycle/{target.Id}/restore");
+        restore.EnsureSuccessStatusCode();
+        var row=await Get(director,target.Id);Assert.False(row.GetProperty("isActive").GetBoolean());
+        Assert.Equal(target.Email,row.GetProperty("email").GetString());Assert.Equal(target.Phone,row.GetProperty("phone").GetString());
+        using var activate=await Send(director,HttpMethod.Post,$"/api/Users/lifecycle/{target.Id}/activate");
+        activate.EnsureSuccessStatusCode();
+        using var old=await Send(stale,HttpMethod.Get,"/api/Identity/me");
+        Assert.Equal(HttpStatusCode.Unauthorized,old.StatusCode);
+        Assert.NotEmpty(await Login(target.Email));
+    }
+}

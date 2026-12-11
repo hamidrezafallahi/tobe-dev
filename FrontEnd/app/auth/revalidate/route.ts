@@ -1,24 +1,22 @@
-import { jwtDecode } from "jwt-decode";
+import { serverApiBaseUrl } from "@lib/api";
 import { revalidateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { ACCESS_COOKIE } from "@lib/auth-cookies";
 import { SITE_TAG_LIST } from "@lib/siteTags";
-import type { TokenPayload } from "@models/index";
 
 export const dynamic = "force-dynamic";
 
 const EDITOR_ROLES = new Set(["Director", "Staff", "Developer"]);
 
-function isEditor(token: string | undefined) {
-  if (!token) return false;
+async function editorStatus(token: string): Promise<number> {
   try {
-    const role = jwtDecode<TokenPayload>(token).role;
-    return (Array.isArray(role) ? role : role ? [role] : []).some((r) => EDITOR_ROLES.has(r));
-  } catch {
-    return false;
-  }
+    const res=await fetch(`${serverApiBaseUrl}/Identity/me`,{headers:{Authorization:`Bearer ${token}`},cache:"no-store",signal:AbortSignal.timeout(10000)});
+    if(!res.ok) return res.status===401?401:res.status===403?403:503;
+    const result=await res.json();
+    return result?.isSuccess && EDITOR_ROLES.has(result.data?.role)?200:403;
+  } catch {return 503;}
 }
 
 /**
@@ -31,9 +29,8 @@ export async function POST(req: Request) {
   if (!access) {
     return NextResponse.json({ isSuccess: false, error: "Unauthorized" }, { status: 401 });
   }
-  if (!isEditor(access)) {
-    return NextResponse.json({ isSuccess: false, error: "Forbidden" }, { status: 403 });
-  }
+  const status=await editorStatus(access);
+  if(status!==200) return NextResponse.json({isSuccess:false},{status});
 
   const body = (await req.json().catch(() => null)) as { tags?: unknown } | null;
   const tags = Array.isArray(body?.tags) ? body.tags.filter((t): t is string => typeof t === "string" && SITE_TAG_LIST.includes(t)) : [];
