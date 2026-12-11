@@ -36,7 +36,9 @@ internal static class OperatorAudit
         Require(expectedDatabase is "tobe_identity_audit_copy" or "tobe_identity_fixture");
         // Metadata only; do not invoke application initializer or EF migrations.
         await using var model=new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
-        var expectedMigrations=model.Database.GetMigrations().ToArray();
+        // This operator mode audits the pre-release baseline, not a migrated database.
+        var expectedMigrations=model.Database.GetMigrations()
+            .Where(m=>string.CompareOrdinal(m,"20261209072319_ContentLanguages")<=0).ToArray();
         Require(expectedMigrations.Length==56);
         var expectedFks=await File.ReadAllLinesAsync("expected-user-fks.txt",ct);
         Require(expectedFks.Length==35 && expectedFks.Distinct(StringComparer.Ordinal).Count()==35);

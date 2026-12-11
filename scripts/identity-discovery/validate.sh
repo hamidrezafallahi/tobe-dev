@@ -27,13 +27,19 @@ port="$(docker port "$cid" 5432/tcp | awk -F: '$1=="127.0.0.1" {print $2}')"
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
     dotnet run --project IdentityFixture.csproj --configuration Release
 )
+# Exercise the actual registered migration on the empty baseline, then roll back before legacy fixtures.
+(
+  cd scripts/identity-discovery
+  TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
+    dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --release-migration
+)
 # Keep generated admin password only for the subsequent disposable migration rehearsal.
 
 admin() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_fixture "$@"; }
 reader() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U audit_reader -d tobe_identity_fixture "$@"; }
 preflight=docs/architecture/user-lifecycle-identity/T02.1-PG-PREFLIGHT.sql
 # Compare migration IDs from repository file names against real history.
-find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' \
+find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' ! -name '20261211200000_VerifiedIdentityStorage.cs' \
   | sed 's|.*/||; s/\.cs$//' | sort > "$tmp/migrations.expected"
 admin -c 'SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId"' > "$tmp/migrations.actual"
 diff -u "$tmp/migrations.expected" "$tmp/migrations.actual"
