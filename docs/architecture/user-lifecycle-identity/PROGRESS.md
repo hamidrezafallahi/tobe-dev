@@ -5,7 +5,7 @@ Branch: feature/user-lifecycle-identity-management
 | Phase | State |
 |---|---|
 | T01 Architecture audit | Static review documented; runtime/catalog and exhaustive non-FK references remain unverified |
-| T02 Normalization & database | T02.1 design prepared; discovery evidence pending; T02.2–T02.4 not started |
+| T02 Normalization & database | T02.1-R source review and fixture runner prepared; isolated runtime evidence pending; T02.2–T02.4 not started |
 | T03 User editing | Not started |
 | T04 Authentication | Not started |
 | T05 Lifecycle | Not started |
@@ -18,3 +18,8 @@ Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and M
 - Read T02.1-READ-ONLY-DISCOVERY.md and T02.1-PG-PREFLIGHT.sql.
 - Initial connector failure resolved on retry. HEAD 6c12a608650a1fc80215d84129614acc37bddef7 and six T01 documents verified before preparing this commit; migration tree and five selected source migration files inspected. Full lineage review and isolated catalog parity still pending.
 - PostgreSQL preflight not executed (no authorized isolated database connection); canonical phone/email report requires shared normalizer in T02.2. No measured duplicate counts or schema/catalog parity claims. T02.1 remains OPEN pending isolated execution and targeted migration source review; do not start T02.3 or activate uniqueness until full evidence and remediation decisions exist.
+
+## T02.1-R gate (2026-12-11)
+- Source lineage: all 56 main migration Up sources screened; relevant identity columns/indexes and 35 direct FK tuples compared to snapshot. Existing PendingModelChangesWarning suppression and migration fallback recorded as risks.
+- Preflight hardened; fixture runner and isolated, non-deploying branch workflow added. Local runtime unavailable; actual execution pending. Read T02.1-R-VALIDATION.md for exact commands.
+- T02.1 remains OPEN until successful isolated migration/catalog/SQL validation is recorded. Do not proceed to T02.2 without validation or an explicit documented gate decision. No real account data scan, production change or migration release.

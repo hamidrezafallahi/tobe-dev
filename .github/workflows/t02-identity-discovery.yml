@@ -1,0 +1,26 @@
+name: T02.1-R isolated identity discovery
+on:
+  push:
+    branches:
+      - feature/user-lifecycle-identity-management
+    paths:
+      - '.github/workflows/t02-identity-discovery.yml'
+      - 'scripts/identity-discovery/**'
+      - 'docs/architecture/user-lifecycle-identity/T02.1-PG-PREFLIGHT.sql'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/**'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Validate migration history and read-only report on disposable PostgreSQL 16
+        shell: bash
+        run: bash scripts/identity-discovery/validate.sh
