@@ -168,7 +168,11 @@ public sealed class IdentityChangeService(
             JsonSerializer.Serialize(new { kind=challenge.Kind, initiatorId=actor!.Id })));
         await db.SaveChangesAsync(ct);
         // One-use consumption, user update, verified binding, audit and session revocation commit together.
-        await store.ExecuteAsync("""DELETE FROM public."IdentityChangeRequests" WHERE "Id"=@id""",ct,("id",requestId));
+        int consumed=await store.ExecuteAsync("""
+            DELETE FROM public."IdentityChangeRequests" WHERE "Id"=@id AND "ExpiresAt">clock_timestamp()
+            AND "Delivered" AND "Attempts">0
+            """,ct,("id",requestId));
+        if(consumed!=1) return ServiceResult<object>.Forbidden(Denied); // dispose rolls back identity/audit/session writes
         await tx.CommitAsync(ct);
         return ServiceResult<object>.Ok(new { changed=true, reauthenticate=true });
     }

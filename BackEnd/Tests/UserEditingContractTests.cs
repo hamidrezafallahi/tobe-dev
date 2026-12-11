@@ -137,11 +137,11 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         if(state=="inactive") await Check(director,actor.Id,new { isActive=false },HttpStatusCode.OK);
         else if(state=="demoted") await Check(director,actor.Id,new { role="Student" },HttpStatusCode.OK);
         else { using var del=await Send(director,HttpMethod.Delete,$"/api/Users/{actor.Id}"); del.EnsureSuccessStatusCode(); }
-        await Check(stale,target.Id,new { fullName="Denied" },HttpStatusCode.Forbidden);
+        await Check(stale,target.Id,new { fullName="Denied" },HttpStatusCode.Unauthorized);
         using var create=await Send(stale,HttpMethod.Post,"/api/Users",new { email=$"denied-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Denied",role="Student" });
-        Assert.Equal(HttpStatusCode.Forbidden,create.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,create.StatusCode);
         using var delete=await Send(stale,HttpMethod.Delete,$"/api/Users/{target.Id}");
-        Assert.Equal(HttpStatusCode.Forbidden,delete.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,delete.StatusCode);
         Assert.Equal("Original",(await Get(director,target.Id)).GetProperty("fullName").GetString());
     }
 
