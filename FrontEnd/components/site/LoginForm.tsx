@@ -7,6 +7,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { contactDetails } from "@components/site/contact";
 import { Field, Icon, Logo, cx } from "@components/ui/kit";
 import { errorText, failureOf } from "@lib/errors";
+import { toLatinDigits } from "@lib/fa";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useHydrated } from "@lib/useNow";
 import type { UserRole } from "@models/index";
@@ -35,7 +36,8 @@ export default function LoginForm() {
     e.preventDefault();
     // The fields hold the text: what was typed before hydration is there, but React state never saw it.
     const fields = new FormData(e.currentTarget);
-    const email = String(fields.get("email"));
+    const raw = String(fields.get("identifier") ?? "").trim();
+    const identifier = raw.includes("@") ? raw : toLatinDigits(raw);
     const password = String(fields.get("password"));
     setError("");
     setLoading(true);
@@ -44,11 +46,11 @@ export default function LoginForm() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ identifier, password }),
       });
       const data = await res.json();
       if (!res.ok || !data.isSuccess) {
-        setError(errorText(failureOf(res.status, data)));
+        setError(res.status === 401 ? t("login.wrong") : errorText(failureOf(res.status, data)));
         return;
       }
       const role = (data.data?.role as UserRole) || "Student";
@@ -58,8 +60,8 @@ export default function LoginForm() {
           role,
           user: {
             id: String(data.data?.userId || ""),
-            fullName: String(data.data?.fullName || email.split("@")[0] || t("shell.userFallback")),
-            email: String(data.data?.email || email),
+            fullName: String(data.data?.fullName || (identifier.includes("@") ? identifier.split("@")[0] : t("shell.userFallback"))),
+            email: String(data.data?.email || ""),
             role,
           },
         })
@@ -106,10 +108,14 @@ export default function LoginForm() {
             <Field label={t("login.email")}>
               <input
                 className={cx("inp ltr", error && "err")}
-                type="email"
-                name="email"
+                type="text"
+                name="identifier"
+                dir="ltr"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={256}
                 autoComplete="username"
-                placeholder="name@example.com"
+                placeholder="name@example.com / 09…"
                 required
               />
             </Field>

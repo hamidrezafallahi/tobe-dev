@@ -73,3 +73,6 @@ Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and M
 
 ## Confirmed CI evidence
 Run 48839988475 at 8ae855798c99eebbdfce3f53a39ecf7f08d4c195: both jobs SUCCESS. API 150177014213 42/42; PG 150177014032 T03_VERIFIED_CHANGE_T04_LOGIN_COMPLETE, prior T02 and authorization race markers passed. T03 and T04 staged backend integration validated with synthetic captured delivery; real provider, operational rollout and frontend/media/multi-replica gates remain open. T05 code d1032a968a03bfe01d4e31f5f3fda5ed61c9770f pushed, run 48840794373 in progress. Hard-delete disabled by default and not yet destructively exercised. NU1903 remains.
+
+## T06 development
+- T05 CI 48840794373 both jobs passed, API 43/43, operational hard-delete gate remains open. T06 dashboard/login/account security and BFF integration staged; frontend CI pending. See T06-FRONTEND.md. No deploy or migration activation.
