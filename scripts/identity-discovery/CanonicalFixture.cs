@@ -96,5 +96,10 @@ internal static class CanonicalFixture
         Require(result.RawEmail.Groups==0 && result.RawPhone==new CollisionCounts(1,2,0,1,1,0),"PG raw collisions");
         await tx.RollbackAsync();
         Console.WriteLine("CANONICAL_POSTGRES_FIXTURE_COMPLETE: 7 rows; aggregate-only assertions passed");
+        var operatorReport=await OperatorAudit.ReadAsync(connection,"tobe_identity_fixture",CancellationToken.None);
+        Require(operatorReport.BaselineCatalogMatches && !operatorReport.CanonicalValuesReady
+            && operatorReport.Identity.Scanned==7 && operatorReport.Identity.CanonicalEmail.Groups==1
+            && operatorReport.Identity.CanonicalPhone.Groups==1,"operator aggregate and catalog parity");
+        Console.WriteLine("T08_OPERATOR_AUDIT_FIXTURE_COMPLETE: dirty baseline correctly blocked");
     }
 }

@@ -2,6 +2,13 @@ using LanguageInstitute.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
+// Operator read-only mode is separate from disposable fixture credentials and mutation modes.
+if (args.SequenceEqual(new[] { "--operator-audit" }))
+{
+    try { await OperatorAudit.RunOperatorAsync(); }
+    catch (Exception) { Console.Error.WriteLine("Read-only audit failed; no complete report produced. Check isolated target, grants, schema and limits."); Environment.ExitCode=1; }
+    return;
+}
 // Fixture runner only; never use application config, hosted services or a supplied connection string.
 if (!int.TryParse(Environment.GetEnvironmentVariable("TOBE_FIXTURE_PG_PORT"), out var port)
     || port < 1 || port > 65535)

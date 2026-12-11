@@ -88,3 +88,7 @@ Run 48857401127 at b20984f7927e47d5b47bb54ae22b78de7676d2ac: both jobs SUCCESS. 
 - SDK: mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd
 - Runtime: mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7
 - Do not merge: master push workflow deploys. Remaining release gates: authorized isolated all-state actual data audit, owner confirmation of canonical/retention/read-scope policy, reviewed final EF migration/rollback and writer fence, controlled live OTP test, semantic external dependencies and maintenance fence for hard delete, frontend browser acceptance, deployment topology/session/media decision, independent review and explicit release authorization. No automatic cleanup or actual identity activation. Both operational flags remain disabled by default.
+
+## T08 operator preparation
+T08 preparation: operator-only read-only aggregate and catalog runner + local runbook, same shared normalizer and baseline checks, test reuse on existing seven synthetic rows. Added no-push production Docker build and runtime version assertion to existing CI. No final EF migration or production changes; owner policy, actual isolated data, provider configuration, semantic dependencies, browser and independent review remain open. No live credentials requested or accessed.
+See T08-OPERATOR-RELEASE-RUNBOOK.md.

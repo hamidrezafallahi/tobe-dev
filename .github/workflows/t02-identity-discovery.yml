@@ -55,7 +55,7 @@ jobs:
 
   user-contracts:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,3 +94,11 @@ jobs:
               sys.exit("High/critical vulnerable release package remains")
           print("IDENTITY_RELEASE_PACKAGE_AUDIT_COMPLETE")
           PY
+
+      - name: Build patched backend production image locally (no push)
+        shell: bash
+        run: |
+          docker build --file BackEnd/Dockerfile.prod --tag tobe-identity-release:ci BackEnd
+          docker run --rm --entrypoint dotnet tobe-identity-release:ci --list-runtimes | tee /tmp/tobe-image-runtimes
+          grep -F 'Microsoft.AspNetCore.App 10.0.16 ' /tmp/tobe-image-runtimes
+          echo 'T08_PATCHED_IMAGE_BUILD_COMPLETE'
