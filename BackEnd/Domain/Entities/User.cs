@@ -45,13 +45,12 @@ public class User : BaseEntity
         return user;
     }
 
-    public void UpdateProfile(string fullName, string? phone, int? currentUserId = null)
+    public void Rename(string fullName, int? currentUserId = null)
     {
         if (string.IsNullOrWhiteSpace(fullName))
             throw new DomainException("Full name is required.");
 
         FullName = fullName.Trim();
-        Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
         MarkUpdated(currentUserId);
     }
 

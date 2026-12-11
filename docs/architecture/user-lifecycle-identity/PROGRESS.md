@@ -6,7 +6,7 @@ Branch: feature/user-lifecycle-identity-management
 |---|---|
 | T01 Architecture audit | Static review documented; runtime/catalog and exhaustive non-FK references remain unverified |
 | T02 Normalization & database | T02.1-R/T02.2/T02.3 fixture gates COMPLETE; T02.4 technical PASS / conditional T03 development GO / operational NO-GO |
-| T03 User editing | Design handoff prepared; implementation not started; activation blocked |
+| T03 User editing | T03.1 contracts/authorization implementation prepared; focused CI pending; activation blocked |
 | T04 Authentication | Not started |
 | T05 Lifecycle | Not started |
 | T06 Frontend | Not started |
@@ -44,3 +44,7 @@ Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and M
 ## T02.3 final evidence / T02.4 decision
 - Run 48829047881 / job 150138127211 / 5b6ad56a21da681e4b15ea81558dda5903a42e37: SUCCESS. Logs confirm 56 migrations, 35 incoming FKs/catalog parity, five preflight guard rejections, 40 canonical contract assertions and 7-row PostgreSQL canonical report. MIGRATION_GATE_REJECTED, MIGRATION_CLEAN_SYNTHETIC_FIXTURE_READY, MIGRATION_BACKUP_RESTORE_COMPLETE, six CONSTRAINT_REJECTED markers (phone index twice, phone shape once, email shape once, email index twice), CONCURRENT_PHONE_UNIQUENESS_COMPLETE (one committed, one named 23505), MIGRATION_UP_DOWN_UP_COMPLETE, T02.3_MIGRATION_REHEARSAL_COMPLETE. No fixture gate bypass. NU1903 Microsoft.Bcl.Cryptography 10.0.2 (GHSA-jhxf-6qff-p2jg) persists.
 - Source review of staged candidate and current admin/edit/import/error mapper complete within relevant scope. See T02.4-VALIDATION-GATE.md. Technical validation PASS; operational T02 acceptance remains OPEN; conditional go for T03 non-activating development only. No actual EF migration, real user scan, policy approval or release. T03-USER-EDITING-PLAN.md defines T03.1–T03.4; start T03.1 next. Do not enable direct changes to login identifiers, bypass verification or alter master/Production.
+
+## T03.1 implementation
+- Status: implementation prepared, targeted CI pending. Baseline fa91ddace9020547749cf70bf0b06d3a269747b7. Read T02.4 gate and T03 plan; conditional development only.
+- See T03.1-CONTRACTS-AUTHORIZATION.md. Explicit field presence, identity-change rejection, DB role and state guards, management write transaction and last Director checks implemented in feature branch. Focused API regression job added; no result claimed until logs. T02 operational and T03.3/T04 verification/session gates unchanged. Next verify CI and PG authorization concurrency before T03.2.

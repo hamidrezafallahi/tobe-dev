@@ -82,7 +82,7 @@ internal static class UsersWorkbookImport
             {
                 result = await sender.Send(new UpdateUserCommand(
                     id, row.FullName, row.Phone, row.Role, row.IsActive, row.Password, actorId,
-                    KeepEmptyProfileFields: true), ct);
+                    KeepEmptyProfileFields: true, Email: row.Email), ct);
             }
             else
             {
@@ -231,7 +231,7 @@ internal static class UsersWorkbookImport
                 if (seenIds.Contains(id))
                     return "ID is repeated in the Excel workbook.";
             }
-            if (FullName?.Length > 200 || (Id is null && Email?.Length > 256) || Phone?.Length > 30)
+            if (FullName?.Length > 200 || Email?.Length > 256 || Phone?.Length > 30)
                 return "The name, email or phone is too long.";
             if (Password is { Length: < 8 or > 256 })
                 return "Use a password between 8 and 256 characters.";

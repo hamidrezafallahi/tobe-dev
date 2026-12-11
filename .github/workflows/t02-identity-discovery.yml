@@ -10,6 +10,15 @@ on:
       - 'BackEnd/Infrastructure/Persistence/Migrations/**'
       - 'BackEnd/Application/Common/Identity/**'
       - 'BackEnd/Application/Application.csproj'
+      - 'BackEnd/Application/Commands/UsersUserCommands.cs'
+      - 'BackEnd/Application/Handler/CommandHandler/UsersUserCommandHandlers.cs'
+      - 'BackEnd/Application/Common/Interfaces/IUserManagementWriteScope.cs'
+      - 'BackEnd/Infrastructure/Persistence/UserManagementWriteScope.cs'
+      - 'BackEnd/Infrastructure/DependencyInjection.cs'
+      - 'BackEnd/Domain/Entities/User.cs'
+      - 'BackEnd/Api/Controllers/Users*.cs'
+      - 'BackEnd/Tests/UserEditingContractTests.cs'
+      - 'BackEnd/Tests/UserRoleAssignmentTests.cs'
 permissions:
   contents: read
 jobs:
@@ -26,3 +35,18 @@ jobs:
       - name: Validate migration history and read-only report on disposable PostgreSQL 16
         shell: bash
         run: bash scripts/identity-discovery/validate.sh
+
+  user-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - name: Focused user contract and authorization API tests (SQLite fixture)
+        shell: bash
+        working-directory: scripts/identity-discovery
+        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~UserEditingContractTests|FullyQualifiedName~UserRoleAssignmentTests' --logger 'console;verbosity=normal'

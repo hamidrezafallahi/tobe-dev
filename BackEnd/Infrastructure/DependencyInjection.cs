@@ -28,6 +28,7 @@ public static class DependencyInjection
         });
 
         services.AddScoped<Domain.Interfaces.IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IUserManagementWriteScope, UserManagementWriteScope>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();

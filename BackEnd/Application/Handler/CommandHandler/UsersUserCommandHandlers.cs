@@ -23,7 +23,8 @@ public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
 
 public class CreateUserCommandHandler(
     IUnitOfWork db,
-    IPasswordHasherService passwordHasher) : IRequestHandler<CreateUserCommand, ServiceResult<UserDto>>
+    IPasswordHasherService passwordHasher,
+    IUserManagementWriteScope writes) : IRequestHandler<CreateUserCommand, ServiceResult<UserDto>>
 {
     public async Task<ServiceResult<UserDto>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
@@ -35,6 +36,7 @@ public class CreateUserCommandHandler(
         if (roleName is null)
             return ServiceResult<UserDto>.Failed("Invalid role.");
 
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var callerRole = await UserRoleGuard.CallerRoleAsync(db, request.CurrentUserId, cancellationToken);
         if (!RoleNames.CanAssignRole(callerRole, roleName))
             return ServiceResult<UserDto>.Forbidden("You cannot create an account with this role.");
@@ -51,6 +53,7 @@ public class CreateUserCommandHandler(
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password), request.CurrentUserId);
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
 
         return ServiceResult<UserDto>.Ok(new UserDto(
             user.Id, user.Email, user.FullName, user.Phone, role.Name, user.IsActive, user.MustChangePassword));
@@ -60,23 +63,49 @@ public class CreateUserCommandHandler(
 public class UpdateUserCommandHandler(
     IUnitOfWork db,
     IPasswordHasherService passwordHasher,
-    IAuditLogWriter auditLog) : IRequestHandler<UpdateUserCommand, ServiceResult<UserDto>>
+    IAuditLogWriter auditLog,
+    IUserManagementWriteScope writes) : IRequestHandler<UpdateUserCommand, ServiceResult<UserDto>>
 {
     public async Task<ServiceResult<UserDto>> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
+        var callerRole = await UserRoleGuard.CallerRoleAsync(db, request.CurrentUserId, cancellationToken);
+        if (!RoleNames.HasStaffAccess(callerRole))
+            return ServiceResult<UserDto>.Forbidden("You cannot change an account with this role.");
+
         var user = await db.Users.Include(u => u.Role)
-            .FirstOrDefaultAsync(u => u.Id == request.Id, cancellationToken);
+            .FirstOrDefaultAsync(u => u.Id == request.Id && !u.IsDeleted, cancellationToken);
         if (user is null)
             return ServiceResult<UserDto>.Failed("User not found.");
-
-        // Editing covers password resets, so managing a higher account is as risky as creating one.
-        var callerRole = await UserRoleGuard.CallerRoleAsync(db, request.CurrentUserId, cancellationToken);
         if (!RoleNames.CanAssignRole(callerRole, user.Role.Name))
             return ServiceResult<UserDto>.Forbidden("You cannot change an account with this role.");
 
+        // Validate ALL fields before making tracked mutations. Identity activation is not available.
+        if (request.EmailSpecified || request.Email is not null)
+        {
+            if (string.IsNullOrWhiteSpace(request.Email))
+                return ServiceResult<UserDto>.Failed("Email is required.");
+            if (!string.Equals(request.Email.Trim().ToLowerInvariant(), user.Email, StringComparison.Ordinal))
+                return ServiceResult<UserDto>.Forbidden("Identity changes require ownership verification.");
+        }
+
+        if (request.PhoneSpecified || request.Phone is not null)
+        {
+            // Null/blank echo is compatible for accounts without a number, never clears an existing number.
+            var proposed = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
+            if (!string.Equals(proposed, user.Phone, StringComparison.Ordinal))
+                return ServiceResult<UserDto>.Forbidden("Identity changes require ownership verification.");
+        }
+
+        bool rename = request.FullNameSpecified || request.FullName is not null;
+        if (rename && (string.IsNullOrWhiteSpace(request.FullName) || request.FullName.Trim().Length > 200))
+            return ServiceResult<UserDto>.Failed("Full name is required and must not exceed 200 characters.");
+        if (request.IsActiveSpecified && request.IsActive is null)
+            return ServiceResult<UserDto>.Failed("IsActive must be true or false.");
+
         var beforeRole = user.Role.Name;
-        string roleName = beforeRole;
-        var roleChanged = false;
+        var roleName = beforeRole;
+        Role? proposedRole = null;
         if (!string.IsNullOrWhiteSpace(request.Role))
         {
             var matched = RoleNames.All.FirstOrDefault(r =>
@@ -85,30 +114,39 @@ public class UpdateUserCommandHandler(
                 return ServiceResult<UserDto>.Failed("Invalid role.");
             if (!RoleNames.CanAssignRole(callerRole, matched))
                 return ServiceResult<UserDto>.Forbidden("You cannot assign this role.");
-
-            var role = await db.Roles.FirstAsync(r => r.Name == matched, cancellationToken);
-            if (role.Id != user.RoleId)
-            {
-                user.ChangeRole(role.Id, request.CurrentUserId);
-                roleChanged = true;
-            }
-
-            roleName = role.Name;
+            proposedRole = await db.Roles.FirstOrDefaultAsync(r => r.Name == matched, cancellationToken);
+            if (proposedRole is null)
+                return ServiceResult<UserDto>.Failed("Role not found.");
+            roleName = proposedRole.Name;
         }
 
-        if (!request.KeepEmptyProfileFields || request.FullName is not null || request.Phone is not null)
-            user.UpdateProfile(
-                request.FullName ?? (request.KeepEmptyProfileFields ? user.FullName : string.Empty),
-                request.KeepEmptyProfileFields ? request.Phone ?? user.Phone : request.Phone,
-                request.CurrentUserId);
-        if (request.IsActive is bool isActive)
-            user.SetActive(isActive, request.CurrentUserId);
+        bool roleChanged = proposedRole is not null && proposedRole.Id != user.RoleId;
+        bool stateChanged = request.IsActive is bool state && state != user.IsActive;
+        bool resetPassword = !string.IsNullOrWhiteSpace(request.NewPassword);
+        if (request.Id == request.CurrentUserId &&
+            (roleChanged || request.IsActive == false || resetPassword))
+            return ServiceResult<UserDto>.Forbidden("You cannot change your own role, deactivate or reset your own account here.");
 
-        if (!string.IsNullOrWhiteSpace(request.NewPassword))
-            user.SetPasswordHash(passwordHasher.HashPassword(user, request.NewPassword), request.CurrentUserId);
+        if (resetPassword && (request.NewPassword!.Length < 8 || request.NewPassword.Length > 256))
+            return ServiceResult<UserDto>.Failed("Use a password between 8 and 256 characters.");
+
+        if (user.IsActive && string.Equals(beforeRole, RoleNames.Director, StringComparison.OrdinalIgnoreCase) &&
+            (request.IsActive == false || !string.Equals(roleName, RoleNames.Director, StringComparison.OrdinalIgnoreCase)) &&
+            !await UserRoleGuard.HasOtherActiveDirectorAsync(db, user.Id, cancellationToken))
+            return ServiceResult<UserDto>.Conflict("At least one active Director is required.");
+
+        if (roleChanged) user.ChangeRole(proposedRole!.Id, request.CurrentUserId);
+        if (rename && !string.Equals(request.FullName!.Trim(), user.FullName, StringComparison.Ordinal))
+            user.Rename(request.FullName, request.CurrentUserId);
+        if (stateChanged) user.SetActive(request.IsActive!.Value, request.CurrentUserId);
+        if (resetPassword)
+            user.SetPasswordHash(passwordHasher.HashPassword(user, request.NewPassword!), request.CurrentUserId);
 
         await db.SaveChangesAsync(cancellationToken);
-
+        await tx.CommitAsync(cancellationToken);
+        await tx.DisposeAsync();
+        // Existing role audit remains best-effort, after commit. Identity changes are blocked;
+        // T03.3/T04 must implement atomic audit/session revocation before activation.
         if (roleChanged)
         {
             await auditLog.WriteAsync(
@@ -126,21 +164,30 @@ public class UpdateUserCommandHandler(
     }
 }
 
-public class DeleteUserCommandHandler(IUnitOfWork db) : IRequestHandler<DeleteUserCommand, ServiceResult<object>>
+public class DeleteUserCommandHandler(IUnitOfWork db, IUserManagementWriteScope writes)
+    : IRequestHandler<DeleteUserCommand, ServiceResult<object>>
 {
     public async Task<ServiceResult<object>> Handle(DeleteUserCommand request, CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
+        var callerRole = await UserRoleGuard.CallerRoleAsync(db, request.CurrentUserId, cancellationToken);
+        if (!RoleNames.HasStaffAccess(callerRole))
+            return ServiceResult<object>.Forbidden("You cannot delete an account with this role.");
         var user = await db.Users.Include(u => u.Role)
-            .FirstOrDefaultAsync(u => u.Id == request.Id, cancellationToken);
+            .FirstOrDefaultAsync(u => u.Id == request.Id && !u.IsDeleted, cancellationToken);
         if (user is null)
             return ServiceResult<object>.Failed("User not found.");
-
-        var callerRole = await UserRoleGuard.CallerRoleAsync(db, request.CurrentUserId, cancellationToken);
         if (!RoleNames.CanAssignRole(callerRole, user.Role.Name))
             return ServiceResult<object>.Forbidden("You cannot delete an account with this role.");
+        if (request.Id == request.CurrentUserId)
+            return ServiceResult<object>.Forbidden("You cannot delete your own account.");
+        if (user.IsActive && string.Equals(user.Role.Name, RoleNames.Director, StringComparison.OrdinalIgnoreCase) &&
+            !await UserRoleGuard.HasOtherActiveDirectorAsync(db, user.Id, cancellationToken))
+            return ServiceResult<object>.Conflict("At least one active Director is required.");
 
         user.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
         return ServiceResult<object>.Ok(new { deleted = true });
     }
 }
@@ -149,9 +196,11 @@ internal static class UserRoleGuard
 {
     public static Task<string?> CallerRoleAsync(IUnitOfWork db, int? callerUserId, CancellationToken cancellationToken)
         => db.Users
-            .Where(u => u.Id == callerUserId)
+            .Where(u => u.Id == callerUserId && u.IsActive && !u.IsDeleted && u.Role.IsActive && !u.Role.IsDeleted)
             .Select(u => (string?)u.Role.Name)
             .FirstOrDefaultAsync(cancellationToken);
+
+    public static Task<bool> HasOtherActiveDirectorAsync(IUnitOfWork db, int targetId, CancellationToken cancellationToken)
+        => db.Users.AnyAsync(u => u.Id != targetId && u.IsActive && !u.IsDeleted
+            && u.Role.IsActive && !u.Role.IsDeleted && u.Role.Name == RoleNames.Director, cancellationToken);
 }
-
-
