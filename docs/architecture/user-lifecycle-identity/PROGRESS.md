@@ -1,11 +1,11 @@
 # User lifecycle — progress
 Baseline: 9d814c144d5473241a0705a0a3029a9f7b5a7440
 Branch: feature/user-lifecycle-identity-management
-2026-12-11 — T01 static source audit documented; readiness: conditional / evidence gaps tracked. No implementation phase started.
+2026-12-11 — T02.1 report design and SQL preflight prepared; GitHub connectivity restored and baseline reread. Isolated PostgreSQL execution and complete migration review outstanding. No application implementation started.
 | Phase | State |
 |---|---|
 | T01 Architecture audit | Static review documented; runtime/catalog and exhaustive non-FK references remain unverified |
-| T02 Normalization & database | Next; start read-only discovery, no production apply |
+| T02 Normalization & database | T02.1 design prepared; discovery evidence pending; T02.2–T02.4 not started |
 | T03 User editing | Not started |
 | T04 Authentication | Not started |
 | T05 Lifecycle | Not started |
@@ -13,3 +13,8 @@ Branch: feature/user-lifecycle-identity-management
 | T07 Security review/tests | Not started |
 | T08 Release | Not started |
 Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and MIGRATION-ROLLBACK-PLAN.md. T02 can begin read-only discovery; migration release blocked on data conflicts, migration fail-closed startup, seed policy, normalization writer compatibility and real PostgreSQL proof. T04 phone login blocked on actual ownership verification. T05 hard-delete blocked on exhaustive dependencies and DB protection. Owner to confirm release policy in light of README freeze, national phone default region, read/export scoping and retention decisions before corresponding behavior changes. No test/CI execution or production changes in T01. Update this file and WORK-REPORT.md after every phase; never mark an unrun test as passed.
+
+## T02.1 gate (2026-12-11)
+- Read T02.1-READ-ONLY-DISCOVERY.md and T02.1-PG-PREFLIGHT.sql.
+- Initial connector failure resolved on retry. HEAD 6c12a608650a1fc80215d84129614acc37bddef7 and six T01 documents verified before preparing this commit; migration tree and five selected source migration files inspected. Full lineage review and isolated catalog parity still pending.
+- PostgreSQL preflight not executed (no authorized isolated database connection); canonical phone/email report requires shared normalizer in T02.2. No measured duplicate counts or schema/catalog parity claims. T02.1 remains OPEN pending isolated execution and targeted migration source review; do not start T02.3 or activate uniqueness until full evidence and remediation decisions exist.
