@@ -1,12 +1,12 @@
 # User lifecycle — progress
 Baseline: 9d814c144d5473241a0705a0a3029a9f7b5a7440
 Branch: feature/user-lifecycle-identity-management
-2026-12-11 — T02.1-R isolated fixture gate passed; T02.2 candidate normalization and report core started. No identity writer or authentication behavior activated.
+2026-12-11 — T02.1-R, T02.2 and T02.3 isolated fixture gates passed; T02.4 decision recorded, operational acceptance open. T03 design started only; no identity writer or authentication behavior activated.
 | Phase | State |
 |---|---|
 | T01 Architecture audit | Static review documented; runtime/catalog and exhaustive non-FK references remain unverified |
-| T02 Normalization & database | T02.1-R COMPLETE; T02.2 candidate fixture gate COMPLETE; T02.3 staged SQL/rollback rehearsal prepared, CI pending; T02.4 not started |
-| T03 User editing | Not started |
+| T02 Normalization & database | T02.1-R/T02.2/T02.3 fixture gates COMPLETE; T02.4 technical PASS / conditional T03 development GO / operational NO-GO |
+| T03 User editing | Design handoff prepared; implementation not started; activation blocked |
 | T04 Authentication | Not started |
 | T05 Lifecycle | Not started |
 | T06 Frontend | Not started |
@@ -40,3 +40,7 @@ Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and M
 ## T02.2 final fixture evidence / T02.3 start
 - Run 48828063003 / job 150134633482 / 76b6183ca7bf17985afca6557815ac785ad4b85b: SUCCESS. Logs confirm 56 migrations, 35 incoming FKs/catalog parity, all five preflight guard rejections, T02.1-R_FIXTURE_VALIDATION_COMPLETE, CANONICAL_CONTRACT_COMPLETE: 40 assertions, CANONICAL_POSTGRES_FIXTURE_COMPLETE: 7 rows; aggregate-only assertions passed, and T02.2_CANONICAL_FIXTURE_VALIDATION_COMPLETE. T02.2 candidate implementation and synthetic validation accepted; actual account scan, owner policy approval, operator-grade runner and dependency security review remain release gates. NU1903 Microsoft.Bcl.Cryptography 10.0.2 remains unresolved.
 - T02.3: staged non-EF Up/Down scripts plus dedicated disposable rehearsal; no data backfill or active migration registered. Canonical scan under Users lock rejects all unresolved values; backup/restore, constraint/race/rollback/reapply checks authored. CI pending. No rollout until policy, real-data remediation, all-writer normalization/fence, EF migration/snapshot review and startup fail-closed gate.
+
+## T02.3 final evidence / T02.4 decision
+- Run 48829047881 / job 150138127211 / 5b6ad56a21da681e4b15ea81558dda5903a42e37: SUCCESS. Logs confirm 56 migrations, 35 incoming FKs/catalog parity, five preflight guard rejections, 40 canonical contract assertions and 7-row PostgreSQL canonical report. MIGRATION_GATE_REJECTED, MIGRATION_CLEAN_SYNTHETIC_FIXTURE_READY, MIGRATION_BACKUP_RESTORE_COMPLETE, six CONSTRAINT_REJECTED markers (phone index twice, phone shape once, email shape once, email index twice), CONCURRENT_PHONE_UNIQUENESS_COMPLETE (one committed, one named 23505), MIGRATION_UP_DOWN_UP_COMPLETE, T02.3_MIGRATION_REHEARSAL_COMPLETE. No fixture gate bypass. NU1903 Microsoft.Bcl.Cryptography 10.0.2 (GHSA-jhxf-6qff-p2jg) persists.
+- Source review of staged candidate and current admin/edit/import/error mapper complete within relevant scope. See T02.4-VALIDATION-GATE.md. Technical validation PASS; operational T02 acceptance remains OPEN; conditional go for T03 non-activating development only. No actual EF migration, real user scan, policy approval or release. T03-USER-EDITING-PLAN.md defines T03.1–T03.4; start T03.1 next. Do not enable direct changes to login identifiers, bypass verification or alter master/Production.
