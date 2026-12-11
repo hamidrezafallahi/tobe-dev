@@ -13,6 +13,7 @@ public interface IIdentityChangeService
 {
     Task<ServiceResult<IdentityChangeTicket>> StartAsync(int? actorId, int targetId, string kind,
         string value, string actorPassword, CancellationToken ct);
+    Task<ServiceResult<IdentityChangeTicket>> PendingAsync(int? targetId, CancellationToken ct);
     Task<ServiceResult<object>> ConfirmAsync(int? targetId, Guid requestId, string password,
         string oldCode, string newCode, CancellationToken ct);
 }

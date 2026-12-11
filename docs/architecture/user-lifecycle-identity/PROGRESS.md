@@ -60,3 +60,5 @@ Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and M
 ## T03.2 closure / T03.3–T03.4 and T04 development
 - Run 48832952819 at 5b8b2f8c7283b0846d8214463ad44569f50d2b9f: both jobs SUCCESS; user-contracts 150151982776 40/40 including canonical deleted/inactive reservation; isolated-postgres 150151983599 T03.1_POSTGRES_AUTHORIZATION_COMPLETE and prior gates. T03.2 candidate creation/reservation technical validation complete. NU1903 remains open.
 - Verified dual-channel identity change, pending store, atomic audit/revocation, Excel shared checks and initial verified-phone login/session checks staged. Storage SQL not active; feature off. See T03.3-T03.4-IDENTITY-CHANGE.md. New code CI pending; T03 feature not operationally accepted; T04 begun, remaining security/BFF work listed. No master/Production changes.
+
+- Integrated follow-up: target pending discovery, server logout, revocation for management/password changes; focused end-to-end fixture and existing API/workbook regressions. No additional job. CI pending; T03.3–T03.4 staged, T04 in progress. No live OTP delivery or storage activation.

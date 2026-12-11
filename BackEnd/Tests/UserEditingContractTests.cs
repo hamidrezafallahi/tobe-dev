@@ -218,4 +218,19 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         using var body=JsonDocument.Parse(await publicConflict.Content.ReadAsStringAsync());
         Assert.Equal("Registration could not be completed.",body.RootElement.GetProperty("error").GetString());
     }
+
+    [Fact]
+    public async Task Revoked_session_and_unverified_phone_cannot_authenticate()
+    {
+        var director=await Director();var target=await Create(director,phone:"fixture");
+        var token=await Login(target.Email);
+        using var unverified=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=target.Phone,password=Password });
+        Assert.Equal(HttpStatusCode.Unauthorized,unverified.StatusCode);
+        using var pending=await Send(token,HttpMethod.Get,"/api/Identity/changes/pending");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,pending.StatusCode);
+        using var logout=await Send(token,HttpMethod.Post,"/api/Identity/logout");
+        logout.EnsureSuccessStatusCode();
+        using var me=await Send(token,HttpMethod.Get,"/api/Identity/me");
+        Assert.Equal(HttpStatusCode.Unauthorized,me.StatusCode);
+    }
 }

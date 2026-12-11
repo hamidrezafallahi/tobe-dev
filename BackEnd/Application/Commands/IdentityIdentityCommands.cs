@@ -19,3 +19,5 @@ public record RefreshTokenCommand(string RefreshToken) : IRequest<ServiceResult<
 public record ChangePasswordCommand(int UserId, string CurrentPassword, string NewPassword)
     : IRequest<ServiceResult<object>>;
 
+
+public record LogoutCommand(int UserId,int SessionId) : IRequest<ServiceResult<object>>;

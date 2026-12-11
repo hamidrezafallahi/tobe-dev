@@ -155,11 +155,12 @@ public class UpdateUserCommandHandler(
         if (resetPassword)
             user.SetPasswordHash(passwordHasher.HashPassword(user, request.NewPassword!), request.CurrentUserId);
 
+        if (roleChanged || stateChanged || resetPassword)
+            await IdentitySessions.RevokeAllAsync(db,user.Id,request.CurrentUserId,cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         await tx.DisposeAsync();
-        // Existing role audit remains best-effort, after commit. Identity changes are blocked;
-        // T03.3/T04 must implement atomic audit/session revocation before activation.
+        // Existing role audit remains best-effort after commit; verified identity changes have a separate atomic audit.
         if (roleChanged)
         {
             await auditLog.WriteAsync(
@@ -199,6 +200,7 @@ public class DeleteUserCommandHandler(IUnitOfWork db, IUserManagementWriteScope 
             return ServiceResult<object>.Conflict("At least one active Director is required.");
 
         user.Delete(request.CurrentUserId);
+        await IdentitySessions.RevokeAllAsync(db,user.Id,request.CurrentUserId,cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return ServiceResult<object>.Ok(new { deleted = true });

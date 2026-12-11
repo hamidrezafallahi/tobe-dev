@@ -18,6 +18,10 @@ public sealed class IdentityChangesController(IIdentityChangeService changes) : 
     public async Task<IActionResult> Start(int id,[FromBody] StartIdentityChangeRequest request,CancellationToken ct)
         => (await changes.StartAsync(User.GetUserId(),id,request.Kind,request.Value,request.CurrentPassword,ct)).ToActionResult();
 
+    [HttpGet("pending")]
+    public async Task<IActionResult> Pending(CancellationToken ct)
+        => (await changes.PendingAsync(User.GetUserId(),ct)).ToActionResult();
+
     [HttpPost("{id:guid}/confirm")]
     public async Task<IActionResult> Confirm(Guid id,[FromBody] ConfirmIdentityChangeRequest request,CancellationToken ct)
         => (await changes.ConfirmAsync(User.GetUserId(),id,request.CurrentPassword,request.OldCode,request.NewCode,ct)).ToActionResult();

@@ -30,6 +30,15 @@ public class IdentityController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> Refresh([FromBody] RefreshRequest request, CancellationToken ct)
         => (await mediator.Send(new RefreshTokenCommand(request.RefreshToken), ct)).ToActionResult();
 
+    [HttpPost("logout")]
+    [Authorize]
+    public async Task<IActionResult> Logout(CancellationToken ct)
+    {
+        if(User.GetUserId() is not int id || !int.TryParse(User.FindFirst("tobe_session_id")?.Value,out int sessionId))
+            return Unauthorized();
+        return (await mediator.Send(new LogoutCommand(id,sessionId),ct)).ToActionResult();
+    }
+
     [HttpPost("change-password")]
     [Authorize]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)

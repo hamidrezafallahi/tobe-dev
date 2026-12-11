@@ -113,6 +113,18 @@ public sealed class IdentityChangeService(
         return ServiceResult<IdentityChangeTicket>.Ok(new(id,expires,kind));
     }
 
+    public async Task<ServiceResult<IdentityChangeTicket>> PendingAsync(int? targetId,CancellationToken ct)
+    {
+        if(!store.Enabled || !store.IsPostgres || Key() is null)
+            return ServiceResult<IdentityChangeTicket>.Failed(Unavailable,503);
+        if(targetId is null) return ServiceResult<IdentityChangeTicket>.Forbidden(Denied);
+        await using var tx=await writes.BeginAsync(ct);
+        if(!await store.ReadyAsync(ct)) return ServiceResult<IdentityChangeTicket>.Failed(Unavailable,503);
+        if(await ActiveUser(targetId,ct) is null) return ServiceResult<IdentityChangeTicket>.Forbidden(Denied);
+        var ticket=await store.PendingAsync(targetId.Value,ct);
+        return ticket is null ? ServiceResult<IdentityChangeTicket>.NotFound("No pending identity change.") : ServiceResult<IdentityChangeTicket>.Ok(ticket);
+    }
+
     public async Task<ServiceResult<object>> ConfirmAsync(int? targetId,Guid requestId,string password,string oldCode,string newCode,CancellationToken ct)
     {
         var key=Key();
@@ -151,9 +163,9 @@ public sealed class IdentityChangeService(
                 ON CONFLICT ("UserId") DO UPDATE SET "Phone"=EXCLUDED."Phone","VerifiedAt"=EXCLUDED."VerifiedAt"
                 """,ct,("target",targetId.Value),("phone",challenge.Value));
         }
-        var sessions=await db.RefreshTokens.Where(t=>t.UserId==targetId && !t.IsRevoked).ToListAsync(ct);
-        foreach(var session in sessions) session.Revoke(currentUserId:targetId);
-        db.AuditLogs.Add(AuditLog.Create(Confirmed,AuditEntityTypes.User,targetId.Value,actor!.Id,afterJson:SafeKind(challenge.Kind)));
+        await IdentitySessions.RevokeAllAsync(db,targetId.Value,targetId,ct);
+        db.AuditLogs.Add(AuditLog.Create(Confirmed,AuditEntityTypes.User,targetId.Value,targetId,afterJson:
+            JsonSerializer.Serialize(new { kind=challenge.Kind, initiatorId=actor!.Id })));
         await db.SaveChangesAsync(ct);
         // One-use consumption, user update, verified binding, audit and session revocation commit together.
         await store.ExecuteAsync("""DELETE FROM public."IdentityChangeRequests" WHERE "Id"=@id""",ct,("id",requestId));

@@ -68,6 +68,15 @@ public sealed class IdentityChangeStore(AppDbContext db, IConfiguration config) 
         return await cmd.ExecuteScalarAsync(ct) is true;
     }
 
+    internal async Task<IdentityChangeTicket?> PendingAsync(int target,CancellationToken ct)
+    {
+        await using var cmd=Command("""
+            SELECT "Id","ExpiresAt","Kind" FROM public."IdentityChangeRequests"
+            WHERE "TargetId"=@target AND "Delivered" AND "Attempts">0 AND "ExpiresAt">clock_timestamp()
+            """,("target",target));
+        await using var r=await cmd.ExecuteReaderAsync(ct);
+        return await r.ReadAsync(ct) ? new IdentityChangeTicket(r.GetGuid(0),r.GetFieldValue<DateTimeOffset>(1),r.GetString(2)) : null;
+    }
     internal async Task<Challenge?> FindAsync(Guid id,int target,CancellationToken ct)
     {
         await using var cmd=Command("""

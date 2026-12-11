@@ -13,11 +13,12 @@ bool canonical = args.SequenceEqual(new[] { "--canonical-fixture" });
 bool prepareMigration = args.SequenceEqual(new[] { "--migration-prepare" });
 bool rehearseMigration = args.SequenceEqual(new[] { "--migration-rehearsal" });
 bool authorization = args.SequenceEqual(new[] { "--authorization-fixture" });
-if (args.Length != 0 && !canonical && !prepareMigration && !rehearseMigration && !authorization)
+bool identityChange = args.SequenceEqual(new[] { "--identity-change-fixture" });
+if (args.Length != 0 && !canonical && !prepareMigration && !rehearseMigration && !authorization && !identityChange)
     throw new InvalidOperationException("Unknown fixture mode.");
 var connection = new NpgsqlConnectionStringBuilder
 {
-    Host = "127.0.0.1", Port = port, Database = authorization ? "tobe_identity_restore_fixture" : "tobe_identity_fixture",
+    Host = "127.0.0.1", Port = port, Database = authorization || identityChange ? "tobe_identity_restore_fixture" : "tobe_identity_fixture",
     Username = canonical ? "audit_reader" : "postgres", Password = password, SslMode = SslMode.Disable,
     Timeout = 5, CommandTimeout = 120, IncludeErrorDetail = false
 }.ConnectionString;
@@ -34,6 +35,11 @@ if (prepareMigration || rehearseMigration)
     return;
 }
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+if (identityChange)
+{
+    await IdentityChangeFixture.RunAsync(connection);
+    return;
+}
 if (authorization)
 {
     await AuthorizationFixture.RunAsync(connection);

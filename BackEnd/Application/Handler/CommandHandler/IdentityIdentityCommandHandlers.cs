@@ -153,11 +153,13 @@ public class ChangePasswordCommandValidator : AbstractValidator<ChangePasswordCo
 
 public class ChangePasswordCommandHandler(
     IUnitOfWork db,
-    IPasswordHasherService passwordHasher) : IRequestHandler<ChangePasswordCommand, ServiceResult<object>>
+    IPasswordHasherService passwordHasher,
+    IUserManagementWriteScope writes) : IRequestHandler<ChangePasswordCommand, ServiceResult<object>>
 {
     public async Task<ServiceResult<object>> Handle(ChangePasswordCommand request, CancellationToken cancellationToken)
     {
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == request.UserId, cancellationToken);
+        await using var tx = await writes.BeginAsync(cancellationToken);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == request.UserId && u.IsActive && !u.IsDeleted, cancellationToken);
         if (user is null)
             return ServiceResult<object>.NotFound("User not found.");
 
@@ -168,9 +170,28 @@ public class ChangePasswordCommandHandler(
             return ServiceResult<object>.Failed("New password must be different.");
 
         user.ChangePassword(passwordHasher.HashPassword(user, request.NewPassword), request.UserId);
+        await IdentitySessions.RevokeAllAsync(db,user.Id,user.Id,cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
-        return ServiceResult<object>.Ok(new { changed = true });
+        await tx.CommitAsync(cancellationToken);
+        return ServiceResult<object>.Ok(new { changed = true, reauthenticate = true });
     }
 }
 
 
+
+public class LogoutCommandHandler(IUnitOfWork db,IUserManagementWriteScope writes)
+    : IRequestHandler<LogoutCommand,ServiceResult<object>>
+{
+    public async Task<ServiceResult<object>> Handle(LogoutCommand request,CancellationToken ct)
+    {
+        await using var tx=await writes.BeginAsync(ct);
+        var session=await db.RefreshTokens.FirstOrDefaultAsync(t=>t.Id==request.SessionId && t.UserId==request.UserId,ct);
+        if(session is not null && !session.IsRevoked)
+        {
+            session.Revoke(currentUserId:request.UserId);
+            await db.SaveChangesAsync(ct);
+        }
+        await tx.CommitAsync(ct);
+        return ServiceResult<object>.Ok(new { loggedOut=true });
+    }
+}

@@ -142,4 +142,11 @@ echo 'T02.3_MIGRATION_REHEARSAL_COMPLETE'
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
     dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --authorization-fixture
 )
+# New storage is only installed in this disposable restored fixture.
+docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_restore_fixture < scripts/identity-discovery/migration-candidate/identity-change-storage.sql
+(
+  cd scripts/identity-discovery
+  TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
+    dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --identity-change-fixture
+)
 unset password
