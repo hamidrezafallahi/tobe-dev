@@ -21,3 +21,8 @@ public record ChangePasswordCommand(int UserId, string CurrentPassword, string N
 
 
 public record LogoutCommand(int UserId,int SessionId) : IRequest<ServiceResult<object>>;
+
+public sealed class LogoutRefreshCommand(string refreshToken) : IRequest<ServiceResult<object>>
+{
+    public string RefreshToken { get; }=refreshToken;
+}

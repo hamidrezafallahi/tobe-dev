@@ -62,6 +62,7 @@ public class Program
             builder.Services.AddHostedService<SessionStartReminderHostedService>();
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddHostedService<NotificationSweepHostedService>();
+        builder.Services.AddSingleton<SessionAccessHubFilter>();
         builder.Services.AddSignalR(options => { options.AddFilter<HubErrorFilter>(); options.AddFilter<SessionAccessHubFilter>(); });
         builder.Services.AddHealthChecks();
 

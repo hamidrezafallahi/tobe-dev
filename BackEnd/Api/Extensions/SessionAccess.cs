@@ -13,6 +13,7 @@ internal static class SessionAccess
             return false;
         var role=principal!.GetRole();
         var now=DateTime.UtcNow;
+        if(!long.TryParse(principal.FindFirstValue("exp"),out var exp) || exp<=new DateTimeOffset(now).ToUnixTimeSeconds()) return false;
         return await db.RefreshTokens.AnyAsync(t=>t.Id==sessionId && t.UserId==userId && !t.IsRevoked && !t.IsDeleted
             && t.ExpiryDate>now && t.User.IsActive && !t.User.IsDeleted && t.User.Role.IsActive
             && !t.User.Role.IsDeleted && t.User.Role.Name==role,ct);

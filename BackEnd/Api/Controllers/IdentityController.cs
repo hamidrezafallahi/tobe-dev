@@ -30,6 +30,12 @@ public class IdentityController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> Refresh([FromBody] RefreshRequest request, CancellationToken ct)
         => (await mediator.Send(new RefreshTokenCommand(request.RefreshToken), ct)).ToActionResult();
 
+    [HttpPost("logout-refresh")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> LogoutRefresh([FromBody] LogoutRefreshRequest request,CancellationToken ct)
+        => (await mediator.Send(new LogoutRefreshCommand(request.RefreshToken),ct)).ToActionResult();
+
     [HttpPost("logout")]
     [Authorize]
     public async Task<IActionResult> Logout(CancellationToken ct)
@@ -64,3 +70,8 @@ public record RegisterStudentRequest(string Email, string Password, string FullN
 public record LoginRequest(string? Email, string Password, string? Identifier = null);
 public record RefreshRequest(string RefreshToken);
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+public sealed class LogoutRefreshRequest
+{
+    public string RefreshToken { get; init; }="";
+}

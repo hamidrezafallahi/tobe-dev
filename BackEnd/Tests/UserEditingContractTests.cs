@@ -233,4 +233,27 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         using var me=await Send(token,HttpMethod.Get,"/api/Identity/me");
         Assert.Equal(HttpStatusCode.Unauthorized,me.StatusCode);
     }
+
+    [Fact]
+    public async Task Refresh_rotation_hashes_secrets_and_replay_revokes_successor()
+    {
+        var director=await Director();var target=await Create(director);
+        using var first=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=target.Email,password=Password });
+        first.EnsureSuccessStatusCode();
+        using var data=JsonDocument.Parse(await first.Content.ReadAsStringAsync());
+        var raw=data.RootElement.GetProperty("data").GetProperty("refreshToken").GetString()!;
+        using(var scope=_factory.Services.CreateScope())
+        {
+            var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.False(await db.Set<LanguageInstitute.Domain.Entities.RefreshToken>().AnyAsync(t=>t.Token==raw));
+        }
+        using var rotated=await Send(null,HttpMethod.Post,"/api/Identity/refresh",new { refreshToken=raw });
+        rotated.EnsureSuccessStatusCode();
+        using var newer=JsonDocument.Parse(await rotated.Content.ReadAsStringAsync());
+        var access=newer.RootElement.GetProperty("data").GetProperty("accessToken").GetString()!;
+        using var replay=await Send(null,HttpMethod.Post,"/api/Identity/refresh",new { refreshToken=raw });
+        Assert.Equal(HttpStatusCode.Unauthorized,replay.StatusCode);
+        using var me=await Send(access,HttpMethod.Get,"/api/Identity/me");
+        Assert.Equal(HttpStatusCode.Unauthorized,me.StatusCode);
+    }
 }

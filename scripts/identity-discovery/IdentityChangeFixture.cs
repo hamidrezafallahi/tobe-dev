@@ -50,6 +50,7 @@ internal static class IdentityChangeFixture
         services.AddScoped<IUserManagementWriteScope,UserManagementWriteScope>();
         services.AddScoped<IPasswordHasherService,PasswordHasherService>();
         services.AddScoped<IJwtService,JwtService>();
+        services.AddSingleton<LanguageInstitute.Application.Common.Identity.LoginAttemptGate>();
         services.AddScoped<IdentityChangeStore>();
         services.AddScoped<IIdentityReservationStore>(p=>p.GetRequiredService<IdentityChangeStore>());
         services.AddScoped<IIdentityChangeService,IdentityChangeService>();
@@ -79,7 +80,7 @@ internal static class IdentityChangeFixture
         async Task<ServiceResponse> Login(string id)
             => await Run(async p=> (ServiceResponse)await new LoginCommandHandler(p.GetRequiredService<IUnitOfWork>(),
                 p.GetRequiredService<IPasswordHasherService>(),p.GetRequiredService<IJwtService>(),
-                p.GetRequiredService<IUserManagementWriteScope>(),p.GetRequiredService<IIdentityReservationStore>())
+                p.GetRequiredService<IUserManagementWriteScope>(),p.GetRequiredService<IIdentityReservationStore>(),p.GetRequiredService<LanguageInstitute.Application.Common.Identity.LoginAttemptGate>())
                 .Handle(new LoginCommand(id,Password),default));
         var oldLogin=await Login(original);Require(oldLogin.IsSuccess,"initial email login");
         Require((await Login(phone)).StatusCode==401,"unverified phone rejected");

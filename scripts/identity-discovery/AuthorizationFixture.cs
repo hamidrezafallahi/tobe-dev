@@ -119,6 +119,7 @@ internal static class AuthorizationFixture
         services.AddDbContext<AppDbContext>(o=>o.UseNpgsql(connection));
         services.AddScoped<IUnitOfWork,UnitOfWork>();
         services.AddScoped<IUserRepository,UserRepository>();
+        services.AddScoped<IRefreshTokenRepository,RefreshTokenRepository>();
         services.AddScoped<IRoleRepository,RoleRepository>();
         services.AddScoped<IAuditLogRepository,AuditLogRepository>();
         services.AddScoped<IUserManagementWriteScope,UserManagementWriteScope>();

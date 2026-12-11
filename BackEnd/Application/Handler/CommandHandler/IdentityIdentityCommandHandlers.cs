@@ -87,13 +87,15 @@ public class LoginCommandHandler(
     IPasswordHasherService passwordHasher,
     IJwtService jwtService,
     IUserManagementWriteScope writes,
-    IIdentityReservationStore verified) : IRequestHandler<LoginCommand, ServiceResult<AuthTokensDto>>
+    IIdentityReservationStore verified,
+    LoginAttemptGate attempts) : IRequestHandler<LoginCommand, ServiceResult<AuthTokensDto>>
 {
     public async Task<ServiceResult<AuthTokensDto>> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
         const string invalid = "Invalid email or password.";
         await using var tx = await writes.BeginAsync(cancellationToken);
         var identifier = request.Identifier.Trim();
+        string attemptIdentifier=identifier.ToLowerInvariant();
         User? user = null;
         if (identifier.Contains('@'))
         {
@@ -104,16 +106,22 @@ public class LoginCommandHandler(
         else
         {
             var phone = IdentityNormalizer.Phone(identifier);
+            if(phone.State==IdentityValueState.Valid) attemptIdentifier=phone.Canonical!;
             if (phone.State == IdentityValueState.Valid &&
                 await verified.VerifiedPhoneOwnerAsync(phone.Canonical!, cancellationToken) is int id &&
                 await IdentityReservation.CheckAsync(db, null, phone.Canonical, id, cancellationToken) == IdentityConflict.None)
                 user = await db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
         }
 
-        if (user is null || !passwordHasher.VerifyPassword(user, user.PasswordHash, request.Password)
-            || !user.IsActive || user.IsDeleted || !user.Role.IsActive || user.Role.IsDeleted || RoleNames.IsGuest(user.Role.Name))
+        var attemptKey=attempts.Key(user?.Id,attemptIdentifier);
+        if(!attempts.TryAttempt(attemptKey))
+            return ServiceResult<AuthTokensDto>.Failed("Try again later.",429);
+        var correct=attempts.Verify(passwordHasher,user,request.Password);
+        if (!correct || user is null || !user.IsActive || user.IsDeleted || !user.Role.IsActive
+            || user.Role.IsDeleted || RoleNames.IsGuest(user.Role.Name))
             return ServiceResult<AuthTokensDto>.Failed(invalid, 401);
 
+        attempts.Succeeded(attemptKey);
         var tokens = await TokenHelper.IssueTokensAsync(db, jwtService, user, user.Role.Name, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return ServiceResult<AuthTokensDto>.Ok(tokens);
@@ -128,15 +136,25 @@ public class RefreshTokenCommandHandler(
     public async Task<ServiceResult<AuthTokensDto>> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
     {
         await using var tx = await writes.BeginAsync(cancellationToken);
-        var existing = await db.RefreshTokens
-            .Include(t => t.User).ThenInclude(u => u.Role)
-            .FirstOrDefaultAsync(t => t.Token == request.RefreshToken, cancellationToken);
+        var existing = await RefreshSecrets.FindAsync(db,request.RefreshToken,cancellationToken);
+        if(existing is null || existing.IsDeleted || existing.ExpiryDate<=DateTime.UtcNow)
+            return ServiceResult<AuthTokensDto>.Failed("Invalid refresh token.",401);
+        if(existing.IsRevoked)
+        {
+            // A second use of a rotated token is replay; revoke successors, not unrelated sessions.
+            if(existing.ReplacedByToken is not null)
+            {
+                await RefreshSecrets.RevokeChainAsync(db,existing,cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+            }
+            return ServiceResult<AuthTokensDto>.Failed("Invalid refresh token.",401);
+        }
+        var user=await db.Users.Include(u=>u.Role).FirstOrDefaultAsync(u=>u.Id==existing.UserId,cancellationToken);
+        if(user is null || !user.IsActive || user.IsDeleted || !user.Role.IsActive || user.Role.IsDeleted)
+            return ServiceResult<AuthTokensDto>.Failed("Invalid refresh token.",401);
 
-        if (existing is null || !existing.IsUsable() || !existing.User.IsActive || existing.User.IsDeleted
-            || !existing.User.Role.IsActive || existing.User.Role.IsDeleted)
-            return ServiceResult<AuthTokensDto>.Failed("Invalid refresh token.", 401);
-
-        var tokens = await TokenHelper.IssueTokensAsync(db, jwtService, existing.User, existing.User.Role.Name, cancellationToken, existing);
+        var tokens = await TokenHelper.IssueTokensAsync(db, jwtService, user, user.Role.Name, cancellationToken, existing);
         await tx.CommitAsync(cancellationToken);
         return ServiceResult<AuthTokensDto>.Ok(tokens);
     }
@@ -192,6 +210,24 @@ public class LogoutCommandHandler(IUnitOfWork db,IUserManagementWriteScope write
             await db.SaveChangesAsync(ct);
         }
         await tx.CommitAsync(ct);
+        return ServiceResult<object>.Ok(new { loggedOut=true });
+    }
+}
+
+public class LogoutRefreshCommandHandler(IUnitOfWork db,IUserManagementWriteScope writes)
+    : IRequestHandler<LogoutRefreshCommand,ServiceResult<object>>
+{
+    public async Task<ServiceResult<object>> Handle(LogoutRefreshCommand request,CancellationToken ct)
+    {
+        await using var tx=await writes.BeginAsync(ct);
+        var session=await RefreshSecrets.FindAsync(db,request.RefreshToken,ct);
+        if(session is not null && !session.IsDeleted && session.ExpiryDate>DateTime.UtcNow)
+        {
+            await RefreshSecrets.RevokeChainAsync(db,session,ct);
+            await db.SaveChangesAsync(ct);
+        }
+        await tx.CommitAsync(ct);
+        // Generic response, even for missing/expired credentials.
         return ServiceResult<object>.Ok(new { loggedOut=true });
     }
 }

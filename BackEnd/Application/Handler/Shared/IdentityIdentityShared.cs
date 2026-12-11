@@ -1,4 +1,5 @@
 ﻿using Common;
+using LanguageInstitute.Application.Common.Identity;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -42,12 +43,12 @@ internal static class TokenHelper
 
         var refreshTokenValue = jwtService.GenerateRefreshToken();
         var refresh = RefreshToken.Create(
-            refreshTokenValue,
+            RefreshSecrets.Digest(refreshTokenValue),
             DateTime.UtcNow.AddDays(14),
             user.Id);
 
         if (previous is not null)
-            previous.Revoke(refreshTokenValue, user.Id);
+            previous.Revoke(RefreshSecrets.Digest(refreshTokenValue), user.Id);
 
         db.RefreshTokens.Add(refresh);
         await db.SaveChangesAsync(cancellationToken);

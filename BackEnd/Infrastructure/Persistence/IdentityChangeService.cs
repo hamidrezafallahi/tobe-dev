@@ -32,8 +32,8 @@ public sealed class IdentityChangeService(
         => HMACSHA256.HashData(key,JsonSerializer.SerializeToUtf8Bytes(values));
     private static byte[] Baseline(byte[] key,Guid id,User actor,User target)
         => Digest(key,"identity-baseline-v1",id.ToString("N"),
-            actor.Id.ToString(CultureInfo.InvariantCulture),actor.Role.Name,actor.PasswordHash,
-            target.Id.ToString(CultureInfo.InvariantCulture),target.Role.Name,target.PasswordHash,target.Email,target.Phone??"");
+            actor.Id.ToString(CultureInfo.InvariantCulture),actor.Role.Name,actor.PasswordHash,actor.UpdatedAt?.Ticks.ToString(CultureInfo.InvariantCulture)??"",
+            target.Id.ToString(CultureInfo.InvariantCulture),target.Role.Name,target.PasswordHash,target.Email,target.Phone??"",target.UpdatedAt?.Ticks.ToString(CultureInfo.InvariantCulture)??"");
     private static byte[] CodeDigest(byte[] key,Guid id,int target,string kind,string value,string channel,string code)
         => Digest(key,"identity-code-v1",id.ToString("N"),target.ToString(CultureInfo.InvariantCulture),kind,value,channel,code);
     private static string Code() => RandomNumberGenerator.GetInt32(0,100_000_000).ToString("D8",CultureInfo.InvariantCulture);
