@@ -76,3 +76,5 @@ Run 48839988475 at 8ae855798c99eebbdfce3f53a39ecf7f08d4c195: both jobs SUCCESS. 
 
 ## T06 development
 - T05 CI 48840794373 both jobs passed, API 43/43, operational hard-delete gate remains open. T06 dashboard/login/account security and BFF integration staged; frontend CI pending. See T06-FRONTEND.md. No deploy or migration activation.
+
+- T06 follow-up UX: status/filter controls remain available during failed/slow deleted-list requests; mobile card heading is user identity instead of numeric ID; pagination steps back after removing last item on page; self role edit control hidden; direct credential request uses existing session-ended handling and re-login navigation even if persisted-state purge fails. Frontend-only build pending; no backend rerun.

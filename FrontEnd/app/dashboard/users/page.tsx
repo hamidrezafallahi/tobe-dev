@@ -102,7 +102,7 @@ export default function UsersPage() {
   async function restore(u: User) {
     if(!window.confirm(t("identityAdmin.confirmRestore",{name:u.fullName}))) return;
     const r=await run(`Users/lifecycle/${u.id}/restore`,"POST",{},t("identityAdmin.restored"));
-    if(r.ok) { void refetch(); void deleted.refetch(); }
+    if(r.ok) { void refetch(); if(deletedData?.items.length===1 && deletedPage>1) setDeletedPage(p=>p-1); else void deleted.refetch(); }
   }
   function openSensitive(u: User,type: SensitiveAction["type"]) {
     setKind("email");setSecretError("");setSensitive({user:u,type});
@@ -124,7 +124,7 @@ export default function UsersPage() {
       }
       toast(t(hard?"identityAdmin.permanentOk":"identityAdmin.sent"));
       setSensitive(null);
-      if(hard) void deleted.refetch();
+      if(hard) { if(deletedData?.items.length===1 && deletedPage>1) setDeletedPage(p=>p-1); else void deleted.refetch(); }
       void refetch();
     } finally {setSecretBusy(false);}
   }
@@ -183,12 +183,6 @@ export default function UsersPage() {
           </>
         }
       />
-      {visibleLoading ? (
-        <LoadingCards n={3} />
-      ) : visibleError ? (
-        <ErrorNote text={visibleError} onRetry={() => void (status === "deleted" ? deleted.refetch() : refetch())} />
-      ) : (
-        <>
           {status !== "deleted" && <Tabs<string>
             items={[{ value: "all", label: t("usersAdmin.all"), count: users.length }, ...ROLES.map((r) => ({ value: r, label: roleLabel(r), count: count(r) })), ...(count("Developer") ? [{ value: "Developer", label: roleLabel("Developer"), count: count("Developer") }] : [])]}
             value={tab}
@@ -208,12 +202,17 @@ export default function UsersPage() {
               </select>
             </label>
           </div>
+      {visibleLoading ? (
+        <LoadingCards n={3} />
+      ) : visibleError ? (
+        <ErrorNote text={visibleError} onRetry={() => void (status === "deleted" ? deleted.refetch() : refetch())} />
+      ) : (
+        <>
           <DataTable
             rows={rows} resetKey={JSON.stringify([tab, status, q, deletedPage])}
             rowKey={(u) => u.id}
             empty={<Empty icon="users" title={t("usersAdmin.emptyT")} />}
             columns={[
-              { header: t("usersAdmin.colId"), cell: (u) => <span className="tabular-nums ltr">{u.id}</span> },
               {
                 header: t("usersAdmin.colUser"),
                 cell: (u) => (
@@ -226,6 +225,7 @@ export default function UsersPage() {
                   </span>
                 ),
               },
+              { header: t("usersAdmin.colId"), cell: (u) => <span className="tabular-nums ltr">{u.id}</span> },
               { header: t("usersAdmin.role"), cell: (u) => <Pill tone={ROLE_TONE[u.role] ?? ""}>{roleLabel(u.role) || u.role}</Pill> },
               { header: t("usersAdmin.colPhone"), cell: (u) => <span className="tabular-nums ltr">{u.phone || "—"}</span> },
               {
@@ -361,7 +361,7 @@ export default function UsersPage() {
                 <input className="inp ltr" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="09…" maxLength={30} readOnly={Boolean(form.id)} />
               </Field>
             </div>
-            <div className="flex flex-col gap-2">
+            {Number(me?.id)!==form.id && <div className="flex flex-col gap-2">
               <span className="lbl">{t("usersAdmin.role")}</span>
               <Seg<string>
                 items={ROLES.filter((r) => canAssignRole(myRole, r)).map((r) => ({ value: r, label: roleLabel(r) }))}
@@ -370,7 +370,7 @@ export default function UsersPage() {
                 label={t("usersAdmin.role")}
                 stretch
               />
-            </div>
+            </div>}
             {Number(me?.id)!==form.id && <label className="fld">
               <span className="lbl">{form.id ? t("usersAdmin.newPassword") : t("usersAdmin.initialPassword")}</span>
               <span className="inp-act">
