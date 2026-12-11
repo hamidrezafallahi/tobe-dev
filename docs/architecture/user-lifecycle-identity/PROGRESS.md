@@ -5,7 +5,7 @@ Branch: feature/user-lifecycle-identity-management
 | Phase | State |
 |---|---|
 | T01 Architecture audit | Static review documented; runtime/catalog and exhaustive non-FK references remain unverified |
-| T02 Normalization & database | T02.1-R initial CI failed before migrations; fixture dependency repair committed for retest; T02.2–T02.4 not started |
+| T02 Normalization & database | T02.1-R 56 migrations and catalog parity passed; SQL syntax repair pending retest; T02.2–T02.4 not started |
 | T03 User editing | Not started |
 | T04 Authentication | Not started |
 | T05 Lifecycle | Not started |
@@ -28,3 +28,7 @@ Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and M
 - Run 48824959714 at 47f7ec5: FAILED, exit 134; PostgreSQL 16 started, SDK installed, compilation reached runtime but EF Relational 10.0.4 was selected instead of Infrastructure's 10.0.13. FileNotFoundException in AcademicProgramConfiguration before migrations or SQL. No gate passed.
 - Fixture project now explicitly references EF Relational 10.0.13; scoped global.json pins observed SDK 10.0.405 with latestPatch roll-forward, and runner enters its directory before dotnet. Application dependencies and both model/migration checks remain unchanged. New CI must be observed.
 - Separate NU1903 high severity advisory GHSA-jhxf-6qff-p2jg for transitive Microsoft.Bcl.Cryptography 10.0.2 recorded for dependency security review before release; not suppressed, not fixed here. T02.2 remains blocked pending successful gate.
+
+### T02.1-R second CI attempt (2026-12-11)
+- Run 48825832613 / job 150126643671 / 0325b25: FAILED, exit 3. SDK 10.0.405 selected, EF runtime conflict resolved. Logs explicitly show MIGRATION_FIXTURE_COMPLETE: 56 migrations and CATALOG_PARITY_COMPLETE: migration IDs, 35 incoming FKs and identity columns/index.
+- SQL aggregate query failed at stdin line 100: corrupted regex string from replacement-string dollar/quote interpolation duplicated SQL suffix. Rebuilt aggregate section from known baseline with literal regex and preserved all hardened guards. Verified one ROLLBACK and one completion marker; three intact phone patterns. Retest required, no gate closure or T02.2 yet.

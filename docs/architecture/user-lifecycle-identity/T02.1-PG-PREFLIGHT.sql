@@ -92,11 +92,11 @@ SELECT s.state, count(u.state) AS total,
  count(*) FILTER (WHERE u.state IS NOT NULL AND (u."Email" IS NULL OR btrim(u."Email")='')) AS email_missing_space_trim,
  count(*) FILTER (WHERE u."Email" IS NOT NULL AND u."Email" COLLATE "C" <> lower(btrim(u."Email")) COLLATE "C") AS email_sql_normalization_candidate,
  count(*) FILTER (WHERE char_length(u."Email")>256) AS email_over_length,
- count(*) FILTER (WHERE u."Email" IS NOT NULL AND btrim(u."Email")<>'' AND btrim(u."Email") COLLATE "C" !~ '^[^@[:space:]]+@[^@[:space:]]+
+ count(*) FILTER (WHERE u."Email" IS NOT NULL AND btrim(u."Email")<>'' AND btrim(u."Email") COLLATE "C" !~ '^[^@[:space:]]+@[^@[:space:]]+$') AS email_shape_review_only,
  count(*) FILTER (WHERE u.state IS NOT NULL AND u."Phone" IS NULL) AS phone_null,
  count(*) FILTER (WHERE u."Phone" IS NOT NULL AND btrim(u."Phone")='') AS phone_blank_space_trim,
- count(*) FILTER (WHERE u."Phone" ~ '^[+][1-9][0-9]{1,14}) AS phone_e164_shape_only,
- count(*) FILTER (WHERE u."Phone" IS NOT NULL AND btrim(u."Phone")<>'' AND u."Phone" !~ '^\+[1-9][0-9]{1,14}$') AS phone_requires_parser_review
+ count(*) FILTER (WHERE u."Phone" ~ '^[+][1-9][0-9]{1,14}$') AS phone_e164_shape_only,
+ count(*) FILTER (WHERE u."Phone" IS NOT NULL AND btrim(u."Phone")<>'' AND u."Phone" !~ '^[+][1-9][0-9]{1,14}$') AS phone_requires_parser_review
 FROM states s LEFT JOIN u ON u.state=s.state GROUP BY s.state ORDER BY s.state;
 
 -- Never output grouped identifier keys. Raw values use C collation (ordinal-ish, deterministic);
@@ -108,171 +108,7 @@ WITH u AS (
  SELECT state,'email_raw_exact' AS kind,"Email" COLLATE "C" AS identity_key FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
  UNION ALL SELECT state,'email_sql_lower_trim_approx',lower(btrim("Email")) COLLATE "C" FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
  UNION ALL SELECT state,'phone_raw_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" IS NOT NULL AND btrim("Phone")<>''
- UNION ALL SELECT state,'phone_e164_shape_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" ~ '^\+[1-9][0-9]{1,14}$'
-), duplicates AS (
- SELECT kind,identity_key,count(*) AS n,count(DISTINCT state) AS states,
-        bool_or(state='deleted') AS has_deleted,bool_or(state='inactive') AS has_inactive
- FROM keys GROUP BY kind,identity_key HAVING count(*)>1
-), kinds(kind) AS (VALUES ('email_raw_exact'),('email_sql_lower_trim_approx'),('phone_raw_exact'),('phone_e164_shape_exact'))
-SELECT k.kind,count(d.kind) AS duplicate_groups,coalesce(sum(d.n),0) AS affected_rows,
- count(*) FILTER (WHERE d.has_deleted) AS groups_with_deleted,
- count(*) FILTER (WHERE d.has_inactive) AS groups_with_inactive,
- count(*) FILTER (WHERE d.states>1) AS cross_state_groups
-FROM kinds k LEFT JOIN duplicates d ON d.kind=k.kind GROUP BY k.kind ORDER BY k.kind;
-
-ROLLBACK;
-\echo 'SQL_PREFLIGHT_COMPLETE (not canonical uniqueness proof)'
-) AS phone_e164_shape_only,
- count(*) FILTER (WHERE u."Phone" IS NOT NULL AND btrim(u."Phone")<>'' AND u."Phone" !~ '^[+][1-9][0-9]{1,14}) AS phone_requires_parser_review
-FROM states s LEFT JOIN u ON u.state=s.state GROUP BY s.state ORDER BY s.state;
-
--- Never output grouped identifier keys. Raw values use C collation (ordinal-ish, deterministic);
--- SQL lower/btrim is approximate, not the future .NET canonicalizer. No missing/blank key grouping.
-WITH u AS (
- SELECT CASE WHEN "IsDeleted" THEN 'deleted' WHEN "IsActive" THEN 'active' ELSE 'inactive' END AS state,
-        "Email", "Phone" FROM :"target_schema"."Users"
-), keys AS (
- SELECT state,'email_raw_exact' AS kind,"Email" COLLATE "C" AS identity_key FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
- UNION ALL SELECT state,'email_sql_lower_trim_approx',lower(btrim("Email")) COLLATE "C" FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
- UNION ALL SELECT state,'phone_raw_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" IS NOT NULL AND btrim("Phone")<>''
- UNION ALL SELECT state,'phone_e164_shape_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" ~ '^\+[1-9][0-9]{1,14}$'
-), duplicates AS (
- SELECT kind,identity_key,count(*) AS n,count(DISTINCT state) AS states,
-        bool_or(state='deleted') AS has_deleted,bool_or(state='inactive') AS has_inactive
- FROM keys GROUP BY kind,identity_key HAVING count(*)>1
-), kinds(kind) AS (VALUES ('email_raw_exact'),('email_sql_lower_trim_approx'),('phone_raw_exact'),('phone_e164_shape_exact'))
-SELECT k.kind,count(d.kind) AS duplicate_groups,coalesce(sum(d.n),0) AS affected_rows,
- count(*) FILTER (WHERE d.has_deleted) AS groups_with_deleted,
- count(*) FILTER (WHERE d.has_inactive) AS groups_with_inactive,
- count(*) FILTER (WHERE d.states>1) AS cross_state_groups
-FROM kinds k LEFT JOIN duplicates d ON d.kind=k.kind GROUP BY k.kind ORDER BY k.kind;
-
-ROLLBACK;
-\echo 'SQL_PREFLIGHT_COMPLETE (not canonical uniqueness proof)'
-) AS phone_requires_parser_review
-FROM states s LEFT JOIN u ON u.state=s.state GROUP BY s.state ORDER BY s.state;
-
--- Never output grouped identifier keys. Raw values use C collation (ordinal-ish, deterministic);
--- SQL lower/btrim is approximate, not the future .NET canonicalizer. No missing/blank key grouping.
-WITH u AS (
- SELECT CASE WHEN "IsDeleted" THEN 'deleted' WHEN "IsActive" THEN 'active' ELSE 'inactive' END AS state,
-        "Email", "Phone" FROM :"target_schema"."Users"
-), keys AS (
- SELECT state,'email_raw_exact' AS kind,"Email" COLLATE "C" AS identity_key FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
- UNION ALL SELECT state,'email_sql_lower_trim_approx',lower(btrim("Email")) COLLATE "C" FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
- UNION ALL SELECT state,'phone_raw_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" IS NOT NULL AND btrim("Phone")<>''
- UNION ALL SELECT state,'phone_e164_shape_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" ~ '^[+][1-9][0-9]{1,14}
-), duplicates AS (
- SELECT kind,identity_key,count(*) AS n,count(DISTINCT state) AS states,
-        bool_or(state='deleted') AS has_deleted,bool_or(state='inactive') AS has_inactive
- FROM keys GROUP BY kind,identity_key HAVING count(*)>1
-), kinds(kind) AS (VALUES ('email_raw_exact'),('email_sql_lower_trim_approx'),('phone_raw_exact'),('phone_e164_shape_exact'))
-SELECT k.kind,count(d.kind) AS duplicate_groups,coalesce(sum(d.n),0) AS affected_rows,
- count(*) FILTER (WHERE d.has_deleted) AS groups_with_deleted,
- count(*) FILTER (WHERE d.has_inactive) AS groups_with_inactive,
- count(*) FILTER (WHERE d.states>1) AS cross_state_groups
-FROM kinds k LEFT JOIN duplicates d ON d.kind=k.kind GROUP BY k.kind ORDER BY k.kind;
-
-ROLLBACK;
-\echo 'SQL_PREFLIGHT_COMPLETE (not canonical uniqueness proof)'
-
-), duplicates AS (
- SELECT kind,identity_key,count(*) AS n,count(DISTINCT state) AS states,
-        bool_or(state='deleted') AS has_deleted,bool_or(state='inactive') AS has_inactive
- FROM keys GROUP BY kind,identity_key HAVING count(*)>1
-), kinds(kind) AS (VALUES ('email_raw_exact'),('email_sql_lower_trim_approx'),('phone_raw_exact'),('phone_e164_shape_exact'))
-SELECT k.kind,count(d.kind) AS duplicate_groups,coalesce(sum(d.n),0) AS affected_rows,
- count(*) FILTER (WHERE d.has_deleted) AS groups_with_deleted,
- count(*) FILTER (WHERE d.has_inactive) AS groups_with_inactive,
- count(*) FILTER (WHERE d.states>1) AS cross_state_groups
-FROM kinds k LEFT JOIN duplicates d ON d.kind=k.kind GROUP BY k.kind ORDER BY k.kind;
-
-ROLLBACK;
-\echo 'SQL_PREFLIGHT_COMPLETE (not canonical uniqueness proof)'
-) AS email_shape_review_only,
- count(*) FILTER (WHERE u.state IS NOT NULL AND u."Phone" IS NULL) AS phone_null,
- count(*) FILTER (WHERE u."Phone" IS NOT NULL AND btrim(u."Phone")='') AS phone_blank_space_trim,
- count(*) FILTER (WHERE u."Phone" ~ '^[+][1-9][0-9]{1,14}) AS phone_e164_shape_only,
- count(*) FILTER (WHERE u."Phone" IS NOT NULL AND btrim(u."Phone")<>'' AND u."Phone" !~ '^\+[1-9][0-9]{1,14}$') AS phone_requires_parser_review
-FROM states s LEFT JOIN u ON u.state=s.state GROUP BY s.state ORDER BY s.state;
-
--- Never output grouped identifier keys. Raw values use C collation (ordinal-ish, deterministic);
--- SQL lower/btrim is approximate, not the future .NET canonicalizer. No missing/blank key grouping.
-WITH u AS (
- SELECT CASE WHEN "IsDeleted" THEN 'deleted' WHEN "IsActive" THEN 'active' ELSE 'inactive' END AS state,
-        "Email", "Phone" FROM :"target_schema"."Users"
-), keys AS (
- SELECT state,'email_raw_exact' AS kind,"Email" COLLATE "C" AS identity_key FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
- UNION ALL SELECT state,'email_sql_lower_trim_approx',lower(btrim("Email")) COLLATE "C" FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
- UNION ALL SELECT state,'phone_raw_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" IS NOT NULL AND btrim("Phone")<>''
- UNION ALL SELECT state,'phone_e164_shape_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" ~ '^\+[1-9][0-9]{1,14}$'
-), duplicates AS (
- SELECT kind,identity_key,count(*) AS n,count(DISTINCT state) AS states,
-        bool_or(state='deleted') AS has_deleted,bool_or(state='inactive') AS has_inactive
- FROM keys GROUP BY kind,identity_key HAVING count(*)>1
-), kinds(kind) AS (VALUES ('email_raw_exact'),('email_sql_lower_trim_approx'),('phone_raw_exact'),('phone_e164_shape_exact'))
-SELECT k.kind,count(d.kind) AS duplicate_groups,coalesce(sum(d.n),0) AS affected_rows,
- count(*) FILTER (WHERE d.has_deleted) AS groups_with_deleted,
- count(*) FILTER (WHERE d.has_inactive) AS groups_with_inactive,
- count(*) FILTER (WHERE d.states>1) AS cross_state_groups
-FROM kinds k LEFT JOIN duplicates d ON d.kind=k.kind GROUP BY k.kind ORDER BY k.kind;
-
-ROLLBACK;
-\echo 'SQL_PREFLIGHT_COMPLETE (not canonical uniqueness proof)'
-) AS phone_e164_shape_only,
- count(*) FILTER (WHERE u."Phone" IS NOT NULL AND btrim(u."Phone")<>'' AND u."Phone" !~ '^[+][1-9][0-9]{1,14}) AS phone_requires_parser_review
-FROM states s LEFT JOIN u ON u.state=s.state GROUP BY s.state ORDER BY s.state;
-
--- Never output grouped identifier keys. Raw values use C collation (ordinal-ish, deterministic);
--- SQL lower/btrim is approximate, not the future .NET canonicalizer. No missing/blank key grouping.
-WITH u AS (
- SELECT CASE WHEN "IsDeleted" THEN 'deleted' WHEN "IsActive" THEN 'active' ELSE 'inactive' END AS state,
-        "Email", "Phone" FROM :"target_schema"."Users"
-), keys AS (
- SELECT state,'email_raw_exact' AS kind,"Email" COLLATE "C" AS identity_key FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
- UNION ALL SELECT state,'email_sql_lower_trim_approx',lower(btrim("Email")) COLLATE "C" FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
- UNION ALL SELECT state,'phone_raw_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" IS NOT NULL AND btrim("Phone")<>''
- UNION ALL SELECT state,'phone_e164_shape_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" ~ '^\+[1-9][0-9]{1,14}$'
-), duplicates AS (
- SELECT kind,identity_key,count(*) AS n,count(DISTINCT state) AS states,
-        bool_or(state='deleted') AS has_deleted,bool_or(state='inactive') AS has_inactive
- FROM keys GROUP BY kind,identity_key HAVING count(*)>1
-), kinds(kind) AS (VALUES ('email_raw_exact'),('email_sql_lower_trim_approx'),('phone_raw_exact'),('phone_e164_shape_exact'))
-SELECT k.kind,count(d.kind) AS duplicate_groups,coalesce(sum(d.n),0) AS affected_rows,
- count(*) FILTER (WHERE d.has_deleted) AS groups_with_deleted,
- count(*) FILTER (WHERE d.has_inactive) AS groups_with_inactive,
- count(*) FILTER (WHERE d.states>1) AS cross_state_groups
-FROM kinds k LEFT JOIN duplicates d ON d.kind=k.kind GROUP BY k.kind ORDER BY k.kind;
-
-ROLLBACK;
-\echo 'SQL_PREFLIGHT_COMPLETE (not canonical uniqueness proof)'
-) AS phone_requires_parser_review
-FROM states s LEFT JOIN u ON u.state=s.state GROUP BY s.state ORDER BY s.state;
-
--- Never output grouped identifier keys. Raw values use C collation (ordinal-ish, deterministic);
--- SQL lower/btrim is approximate, not the future .NET canonicalizer. No missing/blank key grouping.
-WITH u AS (
- SELECT CASE WHEN "IsDeleted" THEN 'deleted' WHEN "IsActive" THEN 'active' ELSE 'inactive' END AS state,
-        "Email", "Phone" FROM :"target_schema"."Users"
-), keys AS (
- SELECT state,'email_raw_exact' AS kind,"Email" COLLATE "C" AS identity_key FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
- UNION ALL SELECT state,'email_sql_lower_trim_approx',lower(btrim("Email")) COLLATE "C" FROM u WHERE "Email" IS NOT NULL AND btrim("Email")<>''
- UNION ALL SELECT state,'phone_raw_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" IS NOT NULL AND btrim("Phone")<>''
- UNION ALL SELECT state,'phone_e164_shape_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" ~ '^[+][1-9][0-9]{1,14}
-), duplicates AS (
- SELECT kind,identity_key,count(*) AS n,count(DISTINCT state) AS states,
-        bool_or(state='deleted') AS has_deleted,bool_or(state='inactive') AS has_inactive
- FROM keys GROUP BY kind,identity_key HAVING count(*)>1
-), kinds(kind) AS (VALUES ('email_raw_exact'),('email_sql_lower_trim_approx'),('phone_raw_exact'),('phone_e164_shape_exact'))
-SELECT k.kind,count(d.kind) AS duplicate_groups,coalesce(sum(d.n),0) AS affected_rows,
- count(*) FILTER (WHERE d.has_deleted) AS groups_with_deleted,
- count(*) FILTER (WHERE d.has_inactive) AS groups_with_inactive,
- count(*) FILTER (WHERE d.states>1) AS cross_state_groups
-FROM kinds k LEFT JOIN duplicates d ON d.kind=k.kind GROUP BY k.kind ORDER BY k.kind;
-
-ROLLBACK;
-\echo 'SQL_PREFLIGHT_COMPLETE (not canonical uniqueness proof)'
-
+ UNION ALL SELECT state,'phone_e164_shape_exact',"Phone" COLLATE "C" FROM u WHERE "Phone" ~ '^[+][1-9][0-9]{1,14}$'
 ), duplicates AS (
  SELECT kind,identity_key,count(*) AS n,count(DISTINCT state) AS states,
         bool_or(state='deleted') AS has_deleted,bool_or(state='inactive') AS has_inactive
