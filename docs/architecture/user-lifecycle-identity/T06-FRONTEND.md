@@ -8,3 +8,6 @@ Parent 1b72b18a55cdea4aba85eeaed8ca91ad7b13e5a8. Run 48840794373 at d1032a9: 43/
 
 ## CI evidence
 Run 48856290771 at e55151d3990ea6d49e9d02f7e957abb79ea1871d: SUCCESS; i18n smoke and Next build. Browser acceptance pending.
+
+## Admin mobile UX follow-up
+- Create-user and verified identity-change forms use ten local Iranian mobile digits, accept Persian/Arabic numerals and complete pasted national/international numbers, and send +98-prefixed values to the API. Blank create mobile remains optional. Regular editing keeps identity fields read-only; ownership verification and server validation remain unchanged. The user table uses a labelled trash icon for soft delete without changing its confirmation or authorization behavior. FA/EN labels are updated. Focused regression: `node --experimental-strip-types scripts/users-mobile-unit.mjs` from FrontEnd. No backend or database changes.
