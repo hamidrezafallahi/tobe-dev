@@ -26,7 +26,8 @@ public class RegisterStudentCommandHandler(
     IPasswordHasherService passwordHasher,
     IJwtService jwtService,
     LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
-    IUserManagementWriteScope writes) : IRequestHandler<RegisterStudentCommand, ServiceResult<AuthTokensDto>>
+    IUserManagementWriteScope writes,
+    IIdentityReservationStore pending) : IRequestHandler<RegisterStudentCommand, ServiceResult<AuthTokensDto>>
 {
     public async Task<ServiceResult<AuthTokensDto>> Handle(RegisterStudentCommand request, CancellationToken cancellationToken)
     {
@@ -40,6 +41,8 @@ public class RegisterStudentCommandHandler(
         // Serialize with admin creation and management writes before checking all account states.
         await using var tx = await writes.BeginAsync(cancellationToken);
         var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, phone.Canonical, null, cancellationToken);
+        if (conflict == IdentityConflict.None)
+            conflict = await pending.PendingConflictAsync(email.Canonical, phone.Canonical, cancellationToken);
         if (conflict == IdentityConflict.CapacityExceeded)
             return ServiceResult<AuthTokensDto>.Failed("Registration is temporarily unavailable.", 503);
         if (conflict != IdentityConflict.None)
@@ -74,49 +77,67 @@ public class LoginCommandValidator : AbstractValidator<LoginCommand>
 {
     public LoginCommandValidator()
     {
-        RuleFor(x => x.Email).NotEmpty().EmailAddress();
-        RuleFor(x => x.Password).NotEmpty();
+        RuleFor(x => x.Identifier).NotEmpty().MaximumLength(256);
+        RuleFor(x => x.Password).NotEmpty().MaximumLength(256);
     }
 }
 
 public class LoginCommandHandler(
     IUnitOfWork db,
     IPasswordHasherService passwordHasher,
-    IJwtService jwtService) : IRequestHandler<LoginCommand, ServiceResult<AuthTokensDto>>
+    IJwtService jwtService,
+    IUserManagementWriteScope writes,
+    IIdentityReservationStore verified) : IRequestHandler<LoginCommand, ServiceResult<AuthTokensDto>>
 {
     public async Task<ServiceResult<AuthTokensDto>> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
-        var email = request.Email.Trim().ToLowerInvariant();
-        var user = await db.Users.Include(u => u.Role)
-            .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+        const string invalid = "Invalid email or password.";
+        await using var tx = await writes.BeginAsync(cancellationToken);
+        var identifier = request.Identifier.Trim();
+        User? user = null;
+        if (identifier.Contains('@'))
+        {
+            // Existing email login remains compatible with legacy accounts.
+            var email = identifier.ToLowerInvariant();
+            user = await db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+        }
+        else
+        {
+            var phone = IdentityNormalizer.Phone(identifier);
+            if (phone.State == IdentityValueState.Valid &&
+                await verified.VerifiedPhoneOwnerAsync(phone.Canonical!, cancellationToken) is int id &&
+                await IdentityReservation.CheckAsync(db, null, phone.Canonical, id, cancellationToken) == IdentityConflict.None)
+                user = await db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+        }
 
-        if (user is null || !passwordHasher.VerifyPassword(user, user.PasswordHash, request.Password))
-            return ServiceResult<AuthTokensDto>.Failed("Invalid email or password.", 401);
+        if (user is null || !passwordHasher.VerifyPassword(user, user.PasswordHash, request.Password)
+            || !user.IsActive || user.IsDeleted || !user.Role.IsActive || user.Role.IsDeleted || RoleNames.IsGuest(user.Role.Name))
+            return ServiceResult<AuthTokensDto>.Failed(invalid, 401);
 
-        if (!user.IsActive)
-            return ServiceResult<AuthTokensDto>.Failed("User account is inactive.", 403);
-
-        return ServiceResult<AuthTokensDto>.Ok(
-            await TokenHelper.IssueTokensAsync(db, jwtService, user, user.Role.Name, cancellationToken));
+        var tokens = await TokenHelper.IssueTokensAsync(db, jwtService, user, user.Role.Name, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return ServiceResult<AuthTokensDto>.Ok(tokens);
     }
 }
 
 public class RefreshTokenCommandHandler(
     IUnitOfWork db,
-    IJwtService jwtService) : IRequestHandler<RefreshTokenCommand, ServiceResult<AuthTokensDto>>
+    IJwtService jwtService,
+    IUserManagementWriteScope writes) : IRequestHandler<RefreshTokenCommand, ServiceResult<AuthTokensDto>>
 {
     public async Task<ServiceResult<AuthTokensDto>> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var existing = await db.RefreshTokens
             .Include(t => t.User).ThenInclude(u => u.Role)
             .FirstOrDefaultAsync(t => t.Token == request.RefreshToken, cancellationToken);
 
-        if (existing is null || !existing.IsUsable())
-            return ServiceResult<AuthTokensDto>.Failed("Invalid refresh token.");
+        if (existing is null || !existing.IsUsable() || !existing.User.IsActive || existing.User.IsDeleted
+            || !existing.User.Role.IsActive || existing.User.Role.IsDeleted)
+            return ServiceResult<AuthTokensDto>.Failed("Invalid refresh token.", 401);
 
-        var tokens = await TokenHelper.IssueTokensAsync(
-            db, jwtService, existing.User, existing.User.Role.Name, cancellationToken, existing);
-
+        var tokens = await TokenHelper.IssueTokensAsync(db, jwtService, existing.User, existing.User.Role.Name, cancellationToken, existing);
+        await tx.CommitAsync(cancellationToken);
         return ServiceResult<AuthTokensDto>.Ok(tokens);
     }
 }

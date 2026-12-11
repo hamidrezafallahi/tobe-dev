@@ -22,7 +22,7 @@ public class IdentityController(IMediator mediator) : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken ct)
-        => (await mediator.Send(new LoginCommand(request.Email, request.Password), ct)).ToActionResult();
+        => (await mediator.Send(new LoginCommand(request.Identifier is not null && request.Email is not null ? string.Empty : request.Identifier ?? request.Email ?? string.Empty, request.Password), ct)).ToActionResult();
 
     [HttpPost("refresh")]
     [AllowAnonymous]
@@ -52,6 +52,6 @@ public class IdentityController(IMediator mediator) : ControllerBase
 }
 
 public record RegisterStudentRequest(string Email, string Password, string FullName, string? Phone);
-public record LoginRequest(string Email, string Password);
+public record LoginRequest(string? Email, string Password, string? Identifier = null);
 public record RefreshRequest(string RefreshToken);
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);

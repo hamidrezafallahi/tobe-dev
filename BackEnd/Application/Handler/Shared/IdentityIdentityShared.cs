@@ -40,7 +40,6 @@ internal static class TokenHelper
                 claims.Add(new Claim(ClaimTypes.Role, elevated));
         }
 
-        var accessToken = jwtService.GenerateAccessToken(claims);
         var refreshTokenValue = jwtService.GenerateRefreshToken();
         var refresh = RefreshToken.Create(
             refreshTokenValue,
@@ -53,6 +52,8 @@ internal static class TokenHelper
         db.RefreshTokens.Add(refresh);
         await db.SaveChangesAsync(cancellationToken);
 
+        claims.Add(new Claim("tobe_session_id", refresh.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var accessToken = jwtService.GenerateAccessToken(claims);
         return new AuthTokensDto(accessToken, refreshTokenValue, expiresAt, user.MustChangePassword);
     }
 }

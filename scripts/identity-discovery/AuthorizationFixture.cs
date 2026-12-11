@@ -44,7 +44,7 @@ internal static class AuthorizationFixture
 
     private static Task<ServiceResponse> Create(IServiceProvider services,IUserManagementWriteScope writes,int? actor,CancellationToken ct)
         => AsResponse(new CreateUserCommandHandler(services.GetRequiredService<IUnitOfWork>(),
-            services.GetRequiredService<IPasswordHasherService>(),writes)
+            services.GetRequiredService<IPasswordHasherService>(),writes,services.GetRequiredService<IIdentityReservationStore>())
             .Handle(new CreateUserCommand("denied-fixture@example.invalid","Fixture#12345","Denied","Student",null,actor),ct));
     private static async Task<ServiceResponse> AsResponse<T>(Task<T> task) where T:ServiceResponse => await task;
 
@@ -114,6 +114,8 @@ internal static class AuthorizationFixture
         // Real repository/UoW, EF provider, authorization handlers, transaction service and audit.
         var services=new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        services.AddScoped<IIdentityReservationStore,IdentityChangeStore>();
         services.AddDbContext<AppDbContext>(o=>o.UseNpgsql(connection));
         services.AddScoped<IUnitOfWork,UnitOfWork>();
         services.AddScoped<IUserRepository,UserRepository>();

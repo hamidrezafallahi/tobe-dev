@@ -54,6 +54,21 @@ public class User : BaseEntity
         MarkUpdated(currentUserId);
     }
 
+    // Only the verified identity workflow may call these methods; no generic profile mutation.
+    public void ApplyVerifiedEmail(string email, int actorId)
+    {
+        if (string.IsNullOrWhiteSpace(email)) throw new DomainException("Email is required.");
+        Email = email;
+        MarkUpdated(actorId);
+    }
+
+    public void ApplyVerifiedPhone(string phone, int actorId)
+    {
+        if (string.IsNullOrWhiteSpace(phone)) throw new DomainException("Phone is required.");
+        Phone = phone;
+        MarkUpdated(actorId);
+    }
+
     public void SetPasswordHash(string passwordHash, int? currentUserId = null)
     {
         if (string.IsNullOrWhiteSpace(passwordHash))

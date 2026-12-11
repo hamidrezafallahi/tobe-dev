@@ -25,7 +25,8 @@ public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
 public class CreateUserCommandHandler(
     IUnitOfWork db,
     IPasswordHasherService passwordHasher,
-    IUserManagementWriteScope writes) : IRequestHandler<CreateUserCommand, ServiceResult<UserDto>>
+    IUserManagementWriteScope writes,
+    IIdentityReservationStore pending) : IRequestHandler<CreateUserCommand, ServiceResult<UserDto>>
 {
     public async Task<ServiceResult<UserDto>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
@@ -49,6 +50,8 @@ public class CreateUserCommandHandler(
         if (phone.State == IdentityValueState.Invalid)
             return ServiceResult<UserDto>.Failed("Use a valid phone number.");
         var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, phone.Canonical, null, cancellationToken);
+        if (conflict == IdentityConflict.None)
+            conflict = await pending.PendingConflictAsync(email.Canonical, phone.Canonical, cancellationToken);
         if (conflict == IdentityConflict.Email)
             return ServiceResult<UserDto>.Conflict("Email is already registered.");
         if (conflict == IdentityConflict.Phone)
