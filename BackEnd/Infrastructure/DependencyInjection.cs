@@ -23,11 +23,17 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(options =>
         {
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"));
-            options.ConfigureWarnings(w =>
-                w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
+            // Model drift must fail startup; do not suppress PendingModelChangesWarning.
         });
 
         services.AddScoped<Domain.Interfaces.IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IUserManagementWriteScope, UserManagementWriteScope>();
+        services.AddScoped<IdentityChangeStore>();
+        services.AddScoped<IIdentityReservationStore>(sp => sp.GetRequiredService<IdentityChangeStore>());
+        services.AddScoped<IIdentityChangeService, IdentityChangeService>();
+        services.AddScoped<IUserLifecycleService, UserLifecycleService>();
+        services.AddSingleton<LanguageInstitute.Application.Common.Identity.LoginAttemptGate>();
+        services.AddScoped<IIdentityChallengeDelivery, IdentityChallengeDelivery>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();

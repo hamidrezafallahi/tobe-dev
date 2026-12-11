@@ -48,6 +48,16 @@ public abstract class BaseEntity
         AddDomainEvent(new EntityDeletedEvent(GetType().Name, Id));
     }
 
+    protected void RestoreDeleted(int? userId = null)
+    {
+        if (!IsDeleted) throw new DomainException("This item is not deleted.");
+        IsDeleted = false;
+        DeletedAt = null;
+        DeletedBy = null;
+        IsActive = false;
+        MarkUpdated(userId);
+    }
+
     public void SetActive(bool isActive, int? userId = null)
     {
         IsActive = isActive;

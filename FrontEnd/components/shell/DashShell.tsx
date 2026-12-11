@@ -252,7 +252,8 @@ export default function DashShell({
   async function logout() {
     await releaseDevice();
     setUnreadBadge(0);
-    await fetch("/auth/logout", { method: "POST", credentials: "include" }).catch(() => undefined);
+    const ended = await fetch("/auth/logout", { method: "POST", credentials: "include" }).catch(() => null);
+    if (!ended?.ok) window.alert(t("identityAdmin.logoutWarning"));
     dispatch(clearSession());
     dispatch(apiService.util.resetApiState());
     await persistor?.flush();
@@ -310,7 +311,7 @@ export default function DashShell({
             </b>
             <span className="xs mut">{roleLabel(rawRole)}</span>
           </div>
-          <Link className="btn ghost sm ic max-desktop:hidden!" href="/account/password" aria-label={t("shell.changePassword")}>
+          <Link className="btn ghost sm ic max-desktop:hidden!" href="/account/password" aria-label={t("identityAdmin.accountSecurity")}>
             <Icon name="key" size="s" />
           </Link>
           <button type="button" className="btn ghost sm ic max-desktop:hidden!" onClick={() => void logout()} aria-label={t("shell.logout")}>
@@ -420,7 +421,7 @@ export default function DashShell({
           </div>
           <Link className="btn sec sm" href="/account/password">
             <Icon name="key" size="s" />
-            {t("shell.password")}
+            {t("identityAdmin.accountSecurity")}
           </Link>
           <button type="button" className="btn bad-o sm" onClick={() => void logout()}>
             {t("shell.logout")}

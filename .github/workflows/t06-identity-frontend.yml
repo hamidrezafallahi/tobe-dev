@@ -1,0 +1,33 @@
+name: T06 identity frontend
+on:
+  push:
+    branches:
+      - feature/user-lifecycle-identity-management
+    paths:
+      - 'FrontEnd/**'
+      - '.github/workflows/t06-identity-frontend.yml'
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: FrontEnd
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: FrontEnd/package-lock.json
+      - run: npm ci
+      - name: Locate installed Next documentation
+        run: |
+          test -d node_modules/next/dist/docs
+          find node_modules/next/dist/docs -type f | grep -E '(route-handler|server-and-client|cookies|use-client)' | head -40 || true
+      - run: npm run smoke:i18n
+      - run: npm run build

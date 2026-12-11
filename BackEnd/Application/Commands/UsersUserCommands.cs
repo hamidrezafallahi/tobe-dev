@@ -24,7 +24,12 @@ public record UpdateUserCommand(
     bool? IsActive,
     string? NewPassword,
     int? CurrentUserId,
-    bool KeepEmptyProfileFields = false) : IRequest<ServiceResult<UserDto>>;
+    bool KeepEmptyProfileFields = false,
+    string? Email = null,
+    bool EmailSpecified = false,
+    bool PhoneSpecified = false,
+    bool FullNameSpecified = false,
+    bool IsActiveSpecified = false) : IRequest<ServiceResult<UserDto>>;
 
 public record DeleteUserCommand(int Id, int? CurrentUserId) : IRequest<ServiceResult<object>>;
 

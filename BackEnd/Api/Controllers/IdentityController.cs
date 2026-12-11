@@ -22,13 +22,28 @@ public class IdentityController(IMediator mediator) : ControllerBase
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken ct)
-        => (await mediator.Send(new LoginCommand(request.Email, request.Password), ct)).ToActionResult();
+        => (await mediator.Send(new LoginCommand(request.Identifier is not null && request.Email is not null ? string.Empty : request.Identifier ?? request.Email ?? string.Empty, request.Password), ct)).ToActionResult();
 
     [HttpPost("refresh")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Refresh([FromBody] RefreshRequest request, CancellationToken ct)
         => (await mediator.Send(new RefreshTokenCommand(request.RefreshToken), ct)).ToActionResult();
+
+    [HttpPost("logout-refresh")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> LogoutRefresh([FromBody] LogoutRefreshRequest request,CancellationToken ct)
+        => (await mediator.Send(new LogoutRefreshCommand(request.RefreshToken),ct)).ToActionResult();
+
+    [HttpPost("logout")]
+    [Authorize]
+    public async Task<IActionResult> Logout(CancellationToken ct)
+    {
+        if(User.GetUserId() is not int id || !int.TryParse(User.FindFirst("tobe_session_id")?.Value,out int sessionId))
+            return Unauthorized();
+        return (await mediator.Send(new LogoutCommand(id,sessionId),ct)).ToActionResult();
+    }
 
     [HttpPost("change-password")]
     [Authorize]
@@ -52,6 +67,11 @@ public class IdentityController(IMediator mediator) : ControllerBase
 }
 
 public record RegisterStudentRequest(string Email, string Password, string FullName, string? Phone);
-public record LoginRequest(string Email, string Password);
+public record LoginRequest(string? Email, string Password, string? Identifier = null);
 public record RefreshRequest(string RefreshToken);
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+public sealed class LogoutRefreshRequest
+{
+    public string RefreshToken { get; init; }="";
+}
