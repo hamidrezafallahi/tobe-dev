@@ -9,7 +9,7 @@ import { Drawer, useToast } from "@components/ui/overlay";
 import { identityRequest } from "@lib/identityClient";
 import { downloadApiFile } from "@lib/download";
 import { errorText, type ApiFailure } from "@lib/errors";
-import { toLatinDigits } from "@lib/fa";
+import { iranMobileForApi, iranMobileInput, toLatinDigits } from "@lib/fa";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { canAssignRole, hasDirectorAccess, hasStaffAccess } from "@lib/utils";
@@ -51,6 +51,7 @@ export default function UsersPage() {
   const [sensitive, setSensitive] = useState<SensitiveAction | null>(null);
   const [kind, setKind] = useState<"email" | "phone">("email");
   const [secretBusy, setSecretBusy] = useState(false);
+  const [newMobile, setNewMobile] = useState("");
   const [secretError, setSecretError] = useState("");
   const deleted = useApi<DeletedPage>(status === "deleted" ? `Users/lifecycle?state=deleted&page=${deletedPage}&take=50` : null, { fresh: true });
   const deletedData = deleted.currentData;
@@ -75,8 +76,12 @@ export default function UsersPage() {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form) return;
-    const phone = toLatinDigits(form.phone.trim()) || null;
     if(secretBusy) return;
+    const phone = iranMobileForApi(form.phone);
+    if (!form.id && form.phone && !phone) {
+      toast(t("usersAdmin.mobileInvalid"), true);
+      return;
+    }
     setSecretBusy(true);
     try {
       const self = form.id === Number(me?.id);
@@ -105,7 +110,7 @@ export default function UsersPage() {
     if(r.ok) { void refetch(); if(deletedData?.items.length===1 && deletedPage>1) setDeletedPage(p=>p-1); else void deleted.refetch(); }
   }
   function openSensitive(u: User,type: SensitiveAction["type"]) {
-    setKind("email");setSecretError("");setSensitive({user:u,type});
+    setKind("email");setNewMobile("");setSecretError("");setSensitive({user:u,type});
   }
   async function submitSensitive(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -113,11 +118,16 @@ export default function UsersPage() {
     const fields=new FormData(e.currentTarget);
     const currentPassword=String(fields.get("currentPassword")??"");
     const value=String(fields.get("value")??"").trim();
+    const phone = iranMobileForApi(iranMobileInput(value));
+    if (sensitive.type === "identity" && kind === "phone" && !phone) {
+      setSecretError(t("usersAdmin.mobileInvalid"));
+      return;
+    }
     setSecretError("");setSecretBusy(true);
     try {
       const hard=sensitive.type==="permanent";
       const r=await identityRequest(hard?`Users/lifecycle/${sensitive.user.id}/hard-delete`:`Identity/changes/users/${sensitive.user.id}`,
-        locale,hard?{confirmed:fields.get("confirmed")==="on",currentPassword}:{kind,value:kind==="phone"?toLatinDigits(value):value,currentPassword});
+        locale,hard?{confirmed:fields.get("confirmed")==="on",currentPassword}:{kind,value:kind==="phone"?phone:value,currentPassword});
       if(!r.ok) {
         setSecretError(r.status===503?t(hard?"identityAdmin.permanentUnavailable":"identityAdmin.changeUnavailable"):r.error);
         return;
@@ -256,11 +266,11 @@ export default function UsersPage() {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-end gap-2">
-                      <button type="button" className="btn ghost sm" disabled={busy || secretBusy} onClick={()=>setForm({id:u.id,fullName:u.fullName,email:u.email,phone:u.phone??"",role:u.role,password:"",isActive:u.isActive})}>{t("usersAdmin.edit")}</button>
+                      <button type="button" className="btn ghost sm" disabled={busy || secretBusy} onClick={()=>setForm({id:u.id,fullName:u.fullName,email:u.email,phone:iranMobileInput(u.phone??""),role:u.role,password:"",isActive:u.isActive})}>{t("usersAdmin.edit")}</button>
                       {u.isActive && <button type="button" className="btn sec sm" disabled={busy || secretBusy} onClick={()=>openSensitive(u,"identity")}>{t("identityAdmin.change")}</button>}
                       {Number(me?.id)!==u.id && <>
                         <button type="button" className="btn ghost sm" style={u.isActive?{color:"var(--bad)"}:undefined} disabled={busy || secretBusy} onClick={()=>void toggleActive(u)}>{u.isActive?t("usersAdmin.inactive"):t("usersAdmin.activate")}</button>
-                        <button type="button" className="btn bad-o sm" disabled={busy || secretBusy} onClick={()=>void softDelete(u)}>{t("identityAdmin.softDelete")}</button>
+                        <button type="button" className="btn bad-o sm ic" disabled={busy || secretBusy} onClick={()=>void softDelete(u)} aria-label={t("identityAdmin.softDelete")} title={t("identityAdmin.softDelete")}><Icon name="trash" size="s" /></button>
                       </>}
                     </div>
                   ),
@@ -357,8 +367,8 @@ export default function UsersPage() {
               <Field label={t("usersAdmin.email")} hint={form.id ? t("usersAdmin.emailLocked") : undefined}>
                 <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required readOnly={Boolean(form.id)} placeholder="name@example.com" />
               </Field>
-              <Field label={t("usersAdmin.phone")} hint={form.id ? t("usersAdmin.emailLocked") : undefined} optional>
-                <input className="inp ltr" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="09…" maxLength={30} readOnly={Boolean(form.id)} />
+              <Field label={t("usersAdmin.phone")} hint={form.id ? t("usersAdmin.emailLocked") : t("usersAdmin.mobileHint")} optional>
+                <input className="inp ltr" dir="ltr" type="tel" inputMode="numeric" autoComplete="tel-national" value={form.phone} onChange={(e) => setForm({ ...form, phone: iranMobileInput(e.target.value) })} placeholder="9121720295" pattern="9[0-9]{9}" title={t("usersAdmin.mobileInvalid")} readOnly={Boolean(form.id)} />
               </Field>
             </div>
             {Number(me?.id)!==form.id && <div className="flex flex-col gap-2">
@@ -403,12 +413,16 @@ export default function UsersPage() {
           <div className={sensitive.type==="permanent"?"note warn sm":"note navy sm"}>{t(sensitive.type==="permanent"?"identityAdmin.permanentHint":"identityAdmin.changeHint")}</div>
           {sensitive.type==="identity" ? <>
             <Field label={t("identityAdmin.kind")}>
-              <select className="inp" value={kind} disabled={secretBusy} onChange={e=>setKind(e.target.value as "email"|"phone")}>
+              <select className="inp" value={kind} disabled={secretBusy} onChange={e=>{setKind(e.target.value as "email"|"phone");setNewMobile("");setSecretError("");}}>
                 <option value="email">{t("usersAdmin.email")}</option><option value="phone">{t("usersAdmin.phone")}</option>
               </select>
             </Field>
-            <Field label={t(kind==="email"?"identityAdmin.newEmail":"identityAdmin.newPhone")}>
-              <input key={kind} className="inp ltr" dir="ltr" name="value" type={kind==="email"?"email":"tel"} required maxLength={kind==="email"?256:30} autoComplete="off" disabled={secretBusy}/>
+            <Field label={t(kind==="email"?"identityAdmin.newEmail":"identityAdmin.newPhone")} hint={kind==="phone"?t("usersAdmin.mobileHint"):undefined}>
+              {kind==="email" ? (
+                <input key="email" className="inp ltr" dir="ltr" name="value" type="email" required maxLength={256} autoComplete="off" disabled={secretBusy}/>
+              ) : (
+                <input key="phone" className="inp ltr" dir="ltr" name="value" type="tel" inputMode="numeric" value={newMobile} onChange={e=>setNewMobile(iranMobileInput(e.target.value))} placeholder="9121720295" pattern="9[0-9]{9}" title={t("usersAdmin.mobileInvalid")} required autoComplete="off" disabled={secretBusy}/>
+              )}
             </Field>
           </> : <label className="flex items-start gap-2 sm"><input type="checkbox" name="confirmed" required disabled={secretBusy}/><span>{t("identityAdmin.permanentConfirm")}</span></label>}
           <Field label={t("identityAdmin.password")}>

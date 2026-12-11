@@ -201,6 +201,22 @@ export function toLatinDigits(value: string): string {
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
 }
 
+
+/** Display Iranian mobile numbers without their country/trunk prefix; keep invalid input for validation. */
+export function iranMobileInput(value: string): string {
+  return toLatinDigits(value.trim()).replace(/^(?:\+98|0)(?=9[0-9]{9}$)/, "");
+}
+
+/** Only ten local digits starting with 9 are accepted by the admin mobile form. */
+export function isIranMobile(value: string): boolean {
+  return /^9[0-9]{9}$/.test(value);
+}
+
+/** Convert a validated local mobile number to the API's international format. */
+export function iranMobileForApi(value: string): string | null {
+  return isIranMobile(value) ? "+98" + value : null;
+}
+
 /** "First L." public display name. */
 export function shortName(full: string | null | undefined): string {
   const parts = (full ?? "").trim().split(/\s+/);
