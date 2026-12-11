@@ -256,4 +256,29 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         using var me=await Send(access,HttpMethod.Get,"/api/Identity/me");
         Assert.Equal(HttpStatusCode.Unauthorized,me.StatusCode);
     }
+
+    [Fact]
+    public async Task Lifecycle_restore_preserves_id_and_requires_explicit_activation()
+    {
+        var director=await Director();var target=await Create(director,phone:"fixture");
+        var stale=await Login(target.Email);
+        using var del=await Send(director,HttpMethod.Delete,$"/api/Users/{target.Id}");
+        del.EnsureSuccessStatusCode();
+        using var list=await Send(director,HttpMethod.Get,"/api/Users/lifecycle?state=deleted");
+        list.EnsureSuccessStatusCode();
+        using var doc=JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        var item=Assert.Single(doc.RootElement.GetProperty("data").GetProperty("items").EnumerateArray().Where(x=>x.GetProperty("id").GetInt32()==target.Id));
+        Assert.True(item.GetProperty("isDeleted").GetBoolean());Assert.False(item.GetProperty("isActive").GetBoolean());
+        using var disabled=await Send(director,HttpMethod.Post,$"/api/Users/lifecycle/{target.Id}/hard-delete",new { confirmed=true,currentPassword="ChangeMe!123" });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,disabled.StatusCode);
+        using var restore=await Send(director,HttpMethod.Post,$"/api/Users/lifecycle/{target.Id}/restore");
+        restore.EnsureSuccessStatusCode();
+        var row=await Get(director,target.Id);Assert.False(row.GetProperty("isActive").GetBoolean());
+        Assert.Equal(target.Email,row.GetProperty("email").GetString());Assert.Equal(target.Phone,row.GetProperty("phone").GetString());
+        using var activate=await Send(director,HttpMethod.Post,$"/api/Users/lifecycle/{target.Id}/activate");
+        activate.EnsureSuccessStatusCode();
+        using var old=await Send(stale,HttpMethod.Get,"/api/Identity/me");
+        Assert.Equal(HttpStatusCode.Unauthorized,old.StatusCode);
+        Assert.NotEmpty(await Login(target.Email));
+    }
 }

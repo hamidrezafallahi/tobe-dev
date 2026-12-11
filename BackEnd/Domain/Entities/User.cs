@@ -45,6 +45,14 @@ public class User : BaseEntity
         return user;
     }
 
+    public void SoftDelete(int? actorId)
+    {
+        MarkDeleted(actorId);
+        SetActive(false,actorId);
+    }
+
+    public void RestoreInactive(int? actorId) => RestoreDeleted(actorId);
+
     public void Rename(string fullName, int? currentUserId = null)
     {
         if (string.IsNullOrWhiteSpace(fullName))

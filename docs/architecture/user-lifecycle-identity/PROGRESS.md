@@ -67,3 +67,6 @@ Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and M
 
 ## T04 authentication hardening / T05 handoff
 - Run 48836063887 at 68c9eff: API job 150163037753 SUCCESS 41/41; PostgreSQL job 150163037293 FAILED after all T02 gates and PG_AUTHORIZATION_MATRIX_COMPLETE: missing IRefreshTokenRepository registration in AuthorizationFixture after new revocation code. Registered missing real repository; no guard removed. T03 verified change integration was not reached. T04 additions: bounded per-process 8 attempts/5 min known-account and unknown canonical identifier budget (existing IP limiter unchanged), dummy password verification, digest storage for new refresh credentials, replay chain revocation, refresh-based logout, 5-second passive SignalR session checks and expiry, invalidate challenges after actor/target mutation. Latest CI required. Legacy raw refresh cleanup and multi-replica/distributed limiter, BFF/frontend integration, LiveKit already-issued media grants and operational rollout remain open.
+
+## T05 development
+- T05 staged: lifecycle directory, activate/deactivate, inactive restore, audited soft delete, guarded opt-in hard delete candidate. Added one focused API scenario to existing CI; destructive guard not yet exercised. Operational enablement blocked; T04 CI still pending at time of this commit.

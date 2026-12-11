@@ -14,6 +14,7 @@ on:
       - 'BackEnd/Application/Handler/CommandHandler/UsersUserCommandHandlers.cs'
       - 'BackEnd/Application/Handler/CommandHandler/IdentityIdentityCommandHandlers.cs'
       - 'BackEnd/Api/Controllers/Identity*.cs'
+      - 'BackEnd/Api/Controllers/UserLifecycleController.cs'
       - 'BackEnd/Api/Program.cs'
       - 'BackEnd/Api/Extensions/SessionAccess*.cs'
       - 'BackEnd/Domain/Entities/BaseEntity.cs'

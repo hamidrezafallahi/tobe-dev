@@ -135,6 +135,7 @@ public class UpdateUserCommandHandler(
 
         bool roleChanged = proposedRole is not null && proposedRole.Id != user.RoleId;
         bool stateChanged = request.IsActive is bool state && state != user.IsActive;
+        bool beforeActive = user.IsActive;
         bool resetPassword = !string.IsNullOrWhiteSpace(request.NewPassword);
         if (request.Id == request.CurrentUserId &&
             (roleChanged || request.IsActive == false || resetPassword))
@@ -157,21 +158,18 @@ public class UpdateUserCommandHandler(
 
         if (roleChanged || stateChanged || resetPassword)
             await IdentitySessions.RevokeAllAsync(db,user.Id,request.CurrentUserId,cancellationToken);
+        if(roleChanged)
+            db.AuditLogs.Add(AuditLog.Create(AuditActions.RoleChanged,AuditEntityTypes.User,user.Id,request.CurrentUserId,
+                System.Text.Json.JsonSerializer.Serialize(new { role=beforeRole }),
+                System.Text.Json.JsonSerializer.Serialize(new { role=roleName })));
+        if(stateChanged)
+            db.AuditLogs.Add(AuditLog.Create(user.IsActive?"UserActivated":"UserDeactivated",AuditEntityTypes.User,user.Id,request.CurrentUserId,
+                System.Text.Json.JsonSerializer.Serialize(new { isActive=beforeActive }),
+                System.Text.Json.JsonSerializer.Serialize(new { isActive=user.IsActive })));
+        if(resetPassword)
+            db.AuditLogs.Add(AuditLog.Create("UserPasswordReset",AuditEntityTypes.User,user.Id,request.CurrentUserId));
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        await tx.DisposeAsync();
-        // Existing role audit remains best-effort after commit; verified identity changes have a separate atomic audit.
-        if (roleChanged)
-        {
-            await auditLog.WriteAsync(
-                AuditActions.RoleChanged,
-                AuditEntityTypes.User,
-                user.Id,
-                request.CurrentUserId,
-                before: new { Role = beforeRole },
-                after: new { Role = roleName },
-                cancellationToken);
-        }
 
         return ServiceResult<UserDto>.Ok(new UserDto(
             user.Id, user.Email, user.FullName, user.Phone, roleName, user.IsActive, user.MustChangePassword));
@@ -199,8 +197,12 @@ public class DeleteUserCommandHandler(IUnitOfWork db, IUserManagementWriteScope 
             !await UserRoleGuard.HasOtherActiveDirectorAsync(db, user.Id, cancellationToken))
             return ServiceResult<object>.Conflict("At least one active Director is required.");
 
-        user.Delete(request.CurrentUserId);
+        bool beforeActive = user.IsActive;
+        user.SoftDelete(request.CurrentUserId);
         await IdentitySessions.RevokeAllAsync(db,user.Id,request.CurrentUserId,cancellationToken);
+        db.AuditLogs.Add(AuditLog.Create("UserSoftDeleted",AuditEntityTypes.User,user.Id,request.CurrentUserId,
+            System.Text.Json.JsonSerializer.Serialize(new { isActive=beforeActive,isDeleted=false }),
+            System.Text.Json.JsonSerializer.Serialize(new { isActive=false,isDeleted=true })));
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return ServiceResult<object>.Ok(new { deleted = true });
