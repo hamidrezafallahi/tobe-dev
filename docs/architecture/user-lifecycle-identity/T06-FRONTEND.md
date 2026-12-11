@@ -5,3 +5,6 @@ Parent 1b72b18a55cdea4aba85eeaed8ca91ad7b13e5a8. Run 48840794373 at d1032a9: 43/
 - Local environment cannot resolve npm registry (EAI_AGAIN); installed Next 16.4.1 AGENTS documentation unavailable here. Kept existing project API patterns; frontend-only CI installs pinned lockfile, inventories installed Next docs, runs locale smoke and Next build. No visual browser/runtime claim; verify mobile/desktop in T07. No backend code or schema changed. No live data, SMS, merge or deploy. Remaining operational gates: real provider setup, dependency advisory, reviewed final migrations, hard-delete semantic dependency proof and retention, multi-replica rate limit / LiveKit revocation. 
 
 - T06 follow-up UX: status/filter controls remain available during failed/slow deleted-list requests; mobile card heading is user identity instead of numeric ID; pagination steps back after removing last item on page; self role edit control hidden; direct credential request uses existing session-ended handling and re-login navigation even if persisted-state purge fails. Frontend-only build pending; no backend rerun.
+
+## CI evidence
+Run 48856290771 at e55151d3990ea6d49e9d02f7e957abb79ea1871d: SUCCESS; i18n smoke and Next build. Browser acceptance pending.

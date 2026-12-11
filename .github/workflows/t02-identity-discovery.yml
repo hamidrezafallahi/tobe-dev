@@ -29,6 +29,9 @@ on:
       - 'BackEnd/Application/Common/Interfaces/IUserManagementWriteScope.cs'
       - 'BackEnd/Infrastructure/Persistence/UserManagementWriteScope.cs'
       - 'BackEnd/Infrastructure/DependencyInjection.cs'
+      - 'BackEnd/Infrastructure/Infrastructure.csproj'
+      - 'BackEnd/Infrastructure/Persistence/DatabaseInitializer.cs'
+      - 'BackEnd/Dockerfile.prod'
       - 'BackEnd/Domain/Entities/User.cs'
       - 'BackEnd/Api/Controllers/Users*.cs'
       - 'BackEnd/Tests/UserEditingContractTests.cs'
@@ -60,7 +63,34 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.405'
+      - name: Inspect patched official image manifests (no deploy)
+        shell: bash
+        run: |
+          docker buildx imagetools inspect mcr.microsoft.com/dotnet/sdk:10.0.405
+          docker buildx imagetools inspect mcr.microsoft.com/dotnet/aspnet:10.0.16
       - name: Focused user contract and authorization API tests (SQLite fixture)
         shell: bash
         working-directory: scripts/identity-discovery
         run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~UserEditingContractTests|FullyQualifiedName~UserRoleAssignmentTests' --logger 'console;verbosity=normal'
+
+      - name: Inspect release dependency advisory status
+        shell: bash
+        working-directory: scripts/identity-discovery
+        run: |
+          dotnet --list-runtimes
+          dotnet list ../../BackEnd/Api/Api.csproj package --include-transitive --vulnerable --format json > /tmp/tobe-advisories.json
+          python3 - <<'PY'
+          import json, sys
+          data=json.load(open('/tmp/tobe-advisories.json'))
+          findings=[]
+          for project in data.get("projects",[]):
+              for framework in project.get("frameworks",[]):
+                  for group in ("topLevelPackages","transitivePackages"):
+                      for pkg in framework.get(group,[]):
+                          for v in pkg.get("vulnerabilities",[]):
+                              findings.append((pkg.get("id"),pkg.get("resolvedVersion"),v.get("severity"),v.get("advisoryurl")))
+          for finding in findings: print(*finding)
+          if any(str(f[2]).lower() in ("high","critical") for f in findings):
+              sys.exit("High/critical vulnerable release package remains")
+          print("IDENTITY_RELEASE_PACKAGE_AUDIT_COMPLETE")
+          PY

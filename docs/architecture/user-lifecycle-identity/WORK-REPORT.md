@@ -77,3 +77,23 @@ Parent 1b72b18a55cdea4aba85eeaed8ca91ad7b13e5a8. Run 48840794373 at d1032a9: 43/
 
 
 - T06 follow-up UX: status/filter controls remain available during failed/slow deleted-list requests; mobile card heading is user identity instead of numeric ID; pagination steps back after removing last item on page; self role edit control hidden; direct credential request uses existing session-ended handling and re-login navigation even if persisted-state purge fails. Frontend-only build pending; no backend rerun.
+
+## 2026-12-11 — T07/T08
+# T07/T08 — security and release readiness
+Date 2026-12-11. Review base e55151d3990ea6d49e9d02f7e957abb79ea1871d.
+Decision: implementation review in progress; DRAFT PR only. NO-GO for merge, production, final migration or feature activation. This is developer self-review, not independent security approval.
+
+## Evidence and corrective work
+T06 CI 48856290771 at e55151d: SUCCESS (npm ci, i18n smoke, Next build), no visual/browser acceptance. T05 CI 48840794373 at d1032a9: 43/43 API and PostgreSQL verified-change markers PASS. T07 self-review identified startup migration fallback/suppressed model drift, seed reset of existing MustChangePassword, vulnerable Bcl package and pinned old .NET images. Source fixes: fail startup on migration error, remove suppression, preserve existing MustChangePassword, explicit Bcl 10.0.16. Existing CI extended only for synthetic hard-delete positive/negative, advisory audit and official image manifests. New evidence pending.
+- Microsoft advisory CVE-2026-128145 / GHSA-jhxf-6qff-p2jg (Dec 8, 2026) fixed standalone Bcl and runtime in 10.0.16: https://github.com/dotnet/runtime/security/advisories/GHSA-jhxf-6qff-p2jg . CI SDK 10.0.405 corresponds to patched runtime. Existing production Dockerfile pins SDK 10.0.402 and ASP.NET 10.0.13; must replace both with verified manifest digests, not remove digest pin or pretend package patch updates image. CI prints official manifests for review. Package audit scans resolved release dependency graph for high/critical advisories, not merely warning suppression.
+- Direct code review of identity challenge, session rotation/replay, lifecycle authorization, hard-delete catalog guard, startup and BFF. Identity changes require actor step-up, target password, old/new proof and atomic audit/revocation; disabled until storage/provider setup. Synthetic tests only. No raw production data or secrets accessed. Hard-delete fixture now exercises actual service under disposable database guard; it does not demonstrate external/media/history retention completeness. Any failed assertion is a blocker.
+- Existing broad read/export policy retained as compatibility choice, not a new authorization grant. Owner must confirm scope and retention. Legacy invalid/deleted accounts and duplicate identifiers require explicit data reconciliation; no automatic deletion/merge. Seed/internal account identity change prohibited. Multi-replica rate limiting, LiveKit credential eviction and refresh concurrency across BFF replicas remain release risks. Current lock is coarse and throughput unmeasured. Real SMTP/Kavenegar delivery and old-mailbox recovery not demonstrated. UI browser tests not run. No independent reviewer yet.
+
+## Ordered release gates (not a deployment authorization)
+1. Finish current CI; verify actual resolved package and patched image digest, pin rebuilt images; review warnings. Do not merge to trigger production CI.
+2. Owner supplies authorized isolated representative DB copy (no PII in GitHub/CI), operator runs read-only canonical audit and catalog comparison; explicitly resolve collisions/invalids and approve region/ASCII/retention/read-scope/seed policy.
+3. Prepare reviewed EF migration and rollback/snapshot only after approved data policy; use real maintenance writer fence and backup restore rehearsal. T02 candidate SQL is fixture-only. Current staged identity storage is not registered, no activation.
+4. Configure secret-mounted challenge key, TLS SMTP and Kavenegar in staging, prove both channels with controlled test account; complete old-identity recovery policy. Do not enable phone login for preexisting unverified numbers.
+5. Confirm real semantic hard-delete references, retention and maintenance fence; ensure ordinary protected accounts reject. Keep default flags OFF until authorized. Complete frontend browser check and authentication deployment topology (single instance or distributed budget/refresh coordination), LiveKit revocation decision.
+6. Independent review of pinned head, CI evidence, rollback and explicit owner release authorization. master push workflow deploys automatically; draft PR is not approval.
+

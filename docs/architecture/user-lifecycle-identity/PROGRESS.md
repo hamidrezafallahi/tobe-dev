@@ -78,3 +78,7 @@ Run 48839988475 at 8ae855798c99eebbdfce3f53a39ecf7f08d4c195: both jobs SUCCESS. 
 - T05 CI 48840794373 both jobs passed, API 43/43, operational hard-delete gate remains open. T06 dashboard/login/account security and BFF integration staged; frontend CI pending. See T06-FRONTEND.md. No deploy or migration activation.
 
 - T06 follow-up UX: status/filter controls remain available during failed/slow deleted-list requests; mobile card heading is user identity instead of numeric ID; pagination steps back after removing last item on page; self role edit control hidden; direct credential request uses existing session-ended handling and re-login navigation even if persisted-state purge fails. Frontend-only build pending; no backend rerun.
+
+## T07/T08 release readiness
+- T06 CI 48856290771 at e55151d: SUCCESS (npm ci, i18n smoke, Next build), no visual/browser acceptance. T05 CI 48840794373 at d1032a9: 43/43 API and PostgreSQL verified-change markers PASS. T07 self-review identified startup migration fallback/suppressed model drift, seed reset of existing MustChangePassword, vulnerable Bcl package and pinned old .NET images. Source fixes: fail startup on migration error, remove suppression, preserve existing MustChangePassword, explicit Bcl 10.0.16. Existing CI extended only for synthetic hard-delete positive/negative, advisory audit and official image manifests. New evidence pending.
+- See T07-T08-RELEASE-READINESS.md. Operational release NO-GO; draft PR only.

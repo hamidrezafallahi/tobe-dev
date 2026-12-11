@@ -23,8 +23,7 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(options =>
         {
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"));
-            options.ConfigureWarnings(w =>
-                w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
+            // Model drift must fail startup; do not suppress PendingModelChangesWarning.
         });
 
         services.AddScoped<Domain.Interfaces.IUnitOfWork, UnitOfWork>();

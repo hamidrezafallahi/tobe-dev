@@ -35,6 +35,7 @@ internal static class IdentityChangeFixture
         var capture=new CapturedDelivery();
         var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{
             ["IdentityChange:Enabled"]="true",
+            ["UserLifecycle:HardDeleteEnabled"]="true",
             ["IdentityChange:ChallengeKey"]=Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
             ["Jwt:Key"]=Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
             ["Jwt:Issuer"]="fixture",["Jwt:Audience"]="fixture"
@@ -54,6 +55,7 @@ internal static class IdentityChangeFixture
         services.AddScoped<IdentityChangeStore>();
         services.AddScoped<IIdentityReservationStore>(p=>p.GetRequiredService<IdentityChangeStore>());
         services.AddScoped<IIdentityChangeService,IdentityChangeService>();
+        services.AddScoped<IUserLifecycleService,UserLifecycleService>();
         services.AddSingleton<IIdentityChallengeDelivery>(capture);
         await using var root=services.BuildServiceProvider(true);
         int actor,target,other,emailTarget;
@@ -114,5 +116,31 @@ internal static class IdentityChangeFixture
         Require((await Confirm(emailTarget,capture.Old,capture.New,emailTicket.Data!.RequestId)).IsSuccess,"email change");
         Require((await Login("change-email@example.invalid")).StatusCode==401 && (await Login(newEmail)).IsSuccess,"new email login only");
         Console.WriteLine("T03_VERIFIED_CHANGE_T04_LOGIN_COMPLETE: dual-channel proof, pending conflict, replay, atomic audit/revocation, phone/email login");
+        // Test actual hard-delete service only on synthetic rows in the isolated restored database.
+        // "other" has no protected references. Target has a deliberately added audit actor reference.
+        await Run(async p=>{
+            var db=p.GetRequiredService<AppDbContext>();
+            db.AuditLogs.Add(AuditLog.Create("SyntheticProtectedHistory","User",target,target));
+            await db.SaveChangesAsync();
+            return true;
+        });
+        async Task<ServiceResponse> SoftDelete(int id) => await Run(async p=>(ServiceResponse)
+            await new DeleteUserCommandHandler(p.GetRequiredService<IUnitOfWork>(),p.GetRequiredService<IUserManagementWriteScope>())
+            .Handle(new DeleteUserCommand(id,actor),default));
+        async Task<ServiceResponse> HardDelete(int id,bool confirmed) => await Run(async p=>(ServiceResponse)
+            await p.GetRequiredService<IUserLifecycleService>().HardDeleteAsync(actor,id,confirmed,Password,default));
+        Require((await SoftDelete(other)).IsSuccess,"soft delete disposable account");
+        Require((await SoftDelete(target)).IsSuccess,"soft delete protected account");
+        Require((await HardDelete(other,false)).StatusCode==403,"explicit confirmation");
+        Require((await HardDelete(target,true)).StatusCode==409,"protected audit actor");
+        Require((await HardDelete(other,true)).IsSuccess,"permanent delete without dependencies");
+        await Run(async p=>{
+            var db=p.GetRequiredService<AppDbContext>();
+            Require(!await db.Set<User>().IgnoreQueryFilters().AnyAsync(u=>u.Id==other),"physical row removed");
+            Require(await db.Set<User>().IgnoreQueryFilters().AnyAsync(u=>u.Id==target && u.IsDeleted),"protected row retained");
+            Require(await db.Set<AuditLog>().AnyAsync(a=>a.EntityId==other && a.Action=="UserHardDeleted"),"permanent delete audit");
+            return true;
+        });
+        Console.WriteLine("T05_HARD_DELETE_ISOLATED_COMPLETE: protected row retained; clean row removed; audit committed");
     }
 }
