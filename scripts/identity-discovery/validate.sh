@@ -21,8 +21,12 @@ done
 docker exec "$cid" pg_isready -h 127.0.0.1 -U postgres -d tobe_identity_fixture
 port="$(docker port "$cid" 5432/tcp | awk -F: '$1=="127.0.0.1" {print $2}')"
 [[ "$port" =~ ^[0-9]+$ ]]
-TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
-  dotnet run --project scripts/identity-discovery/IdentityFixture.csproj --configuration Release
+(
+  cd scripts/identity-discovery
+  dotnet --version
+  TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
+    dotnet run --project IdentityFixture.csproj --configuration Release
+)
 unset password
 
 admin() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_fixture "$@"; }

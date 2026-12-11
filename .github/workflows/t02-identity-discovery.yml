@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.405'
       - name: Validate migration history and read-only report on disposable PostgreSQL 16
         shell: bash
         run: bash scripts/identity-discovery/validate.sh

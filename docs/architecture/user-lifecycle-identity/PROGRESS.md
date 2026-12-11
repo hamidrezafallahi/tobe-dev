@@ -5,7 +5,7 @@ Branch: feature/user-lifecycle-identity-management
 | Phase | State |
 |---|---|
 | T01 Architecture audit | Static review documented; runtime/catalog and exhaustive non-FK references remain unverified |
-| T02 Normalization & database | T02.1-R source review and fixture runner prepared; isolated runtime evidence pending; T02.2–T02.4 not started |
+| T02 Normalization & database | T02.1-R initial CI failed before migrations; fixture dependency repair committed for retest; T02.2–T02.4 not started |
 | T03 User editing | Not started |
 | T04 Authentication | Not started |
 | T05 Lifecycle | Not started |
@@ -23,3 +23,8 @@ Read IMPLEMENTATION-PLAN.md, ARCHITECTURE-DECISIONS.md, SECURITY-REVIEW.md and M
 - Source lineage: all 56 main migration Up sources screened; relevant identity columns/indexes and 35 direct FK tuples compared to snapshot. Existing PendingModelChangesWarning suppression and migration fallback recorded as risks.
 - Preflight hardened; fixture runner and isolated, non-deploying branch workflow added. Local runtime unavailable; actual execution pending. Read T02.1-R-VALIDATION.md for exact commands.
 - T02.1 remains OPEN until successful isolated migration/catalog/SQL validation is recorded. Do not proceed to T02.2 without validation or an explicit documented gate decision. No real account data scan, production change or migration release.
+
+### T02.1-R CI repair (2026-12-11)
+- Run 48824959714 at 47f7ec5: FAILED, exit 134; PostgreSQL 16 started, SDK installed, compilation reached runtime but EF Relational 10.0.4 was selected instead of Infrastructure's 10.0.13. FileNotFoundException in AcademicProgramConfiguration before migrations or SQL. No gate passed.
+- Fixture project now explicitly references EF Relational 10.0.13; scoped global.json pins observed SDK 10.0.405 with latestPatch roll-forward, and runner enters its directory before dotnet. Application dependencies and both model/migration checks remain unchanged. New CI must be observed.
+- Separate NU1903 high severity advisory GHSA-jhxf-6qff-p2jg for transitive Microsoft.Bcl.Cryptography 10.0.2 recorded for dependency security review before release; not suppressed, not fixed here. T02.2 remains blocked pending successful gate.
