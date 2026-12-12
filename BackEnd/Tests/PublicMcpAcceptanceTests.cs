@@ -72,10 +72,10 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var authorId = await db.Users.Select(u => u.Id).FirstAsync();
-            var language = ContentLanguage.Create(marker);
-            db.ContentLanguages.Add(language);
+            var seededLanguage = ContentLanguage.Create(marker);
+            db.ContentLanguages.Add(seededLanguage);
             await db.SaveChangesAsync();
-            languageId = language.Id;
+            languageId = seededLanguage.Id;
             Article MakeArticle(string suffix, string text, bool published) => Article.Create(new ArticleContent(
                 "عنوان", "مقدمه", text, "نتیجه", null, "توضیحات", null,
                 "English title", "English intro", "English body", null, null, null, null,
