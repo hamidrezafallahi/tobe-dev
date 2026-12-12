@@ -34,7 +34,7 @@ export default function FeesPage() {
   const [q, setQ] = useState("");
   const [form, setForm] = useState<FeeForm | null>(null);
   const [filter, setFilter] = useState<FeeFilter>("all");
-  const [confirmReplace, setConfirmReplace] = useState(false);
+  const [confirmedVersion, setConfirmedVersion] = useState<string | null>(null);
   const [resolveId, setResolveId] = useState("");
   const resolved = useApi<ResolvedFeePlan>(resolveId ? `FeePlans/resolve?classId=${resolveId}` : null, { id: `fee-resolve-${resolveId}`, fresh: true });
   const effective = resolved.currentData?.classId === Number(resolveId) ? resolved.currentData : undefined;
@@ -56,6 +56,8 @@ export default function FeesPage() {
   const selectedClass = form && (classes.data ?? []).find(p => String(p.id) === form.classId);
   const selectedCourse = form && (courses.data ?? []).find(p => String(p.id) === form.courseId);
   const match = form ? matchingFee(form, allPlans) : undefined;
+  const matchVersion = match ? JSON.stringify([match.id, match.title, match.amount, match.currency]) : null;
+  const confirmReplace = matchVersion !== null && confirmedVersion === matchVersion;
   const payload = form ? feePayload(form) : null;
   const scopeReady = Boolean(form && (form.scope === "program" ? selectedProgram && !programs.error
     : form.scope === "class" ? selectedClass && !classes.error : selectedCourse && !courses.error)
@@ -64,7 +66,7 @@ export default function FeesPage() {
     && (!form?.id || match?.id === form.id) && (!match || match.id === form?.id || confirmReplace));
 
   function changeForm(next: FeeForm | null) {
-    setConfirmReplace(false);
+    setConfirmedVersion(null);
     setForm(next);
   }
   async function save(e: FormEvent) {
@@ -255,7 +257,7 @@ export default function FeesPage() {
             {match && match.id !== form.id ? <div className="note warn flex flex-col gap-2">
               <span>{t("fees.existingPlan", { title: match.title, amount: money(match.amount, match.currency) })}</span>
               <button type="button" className="btn sec xs" onClick={() => edit(match)}>{t("fees.edit")}</button>
-              <label className="flex items-center gap-2"><input data-testid="replace-fee" type="checkbox" checked={confirmReplace} onChange={e => setConfirmReplace(e.target.checked)} />{t("fees.confirmReplace")}</label>
+              <label className="flex items-center gap-2"><input data-testid="replace-fee" type="checkbox" checked={confirmReplace} onChange={e => setConfirmedVersion(e.target.checked ? matchVersion : null)} />{t("fees.confirmReplace")}</label>
             </div> : null}
             {form.id && plans.data && match?.id !== form.id ? <p className="note bad sm">{t("fees.changedScope")}</p> : null}
             <p className="xs mut">{t("fees.replaces")}</p>

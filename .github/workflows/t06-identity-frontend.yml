@@ -49,14 +49,14 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -Eq '^FrontEnd/(app/dashboard/(schedules|calendar)/|lib/schedulingPlan\.ts|scripts/scheduling-browser-smoke\.mjs)|^\.github/workflows/t06-identity-frontend\.yml$'; then
+          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -Eq '^FrontEnd/(app/dashboard/(schedules|calendar|fees)/|lib/(schedulingPlan|feePlanForm)\.ts|scripts/(scheduling|billing)-browser-smoke\.mjs)|^\.github/workflows/t06-identity-frontend\.yml$'; then
             echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-dotnet@v4
         if: steps.scheduling.outputs.needed == 'true'
         with:
           dotnet-version: '10.0.405'
-      - name: Scheduling browser integration against isolated PostgreSQL and API
+      - name: Scheduling and billing browser integration against isolated PostgreSQL and API
         if: steps.scheduling.outputs.needed == 'true'
         shell: bash
         run: |
@@ -94,3 +94,4 @@ jobs:
           curl -fsS http://localhost:13000/login >/dev/null
           npx playwright install --with-deps chromium
           node scripts/scheduling-browser-smoke.mjs
+          node scripts/billing-browser-smoke.mjs

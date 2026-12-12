@@ -28,11 +28,12 @@ export function parseFeeAmount(raw: string): number | null {
   if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(text)) return null;
   const [whole, fraction = ""] = text.replace(/,/g, "").split(".");
   if (whole.length > 16) return null;
-  const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+  const cents = BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, "0"));
   if (cents > BigInt(Number.MAX_SAFE_INTEGER)) return null;
   const amount = Number(cents) / 100;
-  const [w, f] = amount.toFixed(2).split(".");
-  return BigInt(w) * 100n + BigInt(f) === cents ? amount : null;
+  // Check the actual JSON number spelling, not just toFixed (which can hide rounding).
+  const [w, f = ""] = String(amount).split(".");
+  return /^\d+$/.test(w) && /^\d{0,2}$/.test(f) && BigInt(w) * BigInt(100) + BigInt(f.padEnd(2, "0")) === cents ? amount : null;
 }
 export function feePayload(form: FeeForm) {
   const target = positiveId(form.scope === "program" ? form.programId : form.scope === "class" ? form.classId : form.courseId);
