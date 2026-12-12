@@ -110,7 +110,7 @@ public class NotificationEventTests : IClassFixture<WebPushApiFactory>
         var name = $"Newcomer {Guid.NewGuid():N}"[..16];
         DrainQueue();
 
-        var res = await _client.PostAsJsonAsync("/api/Identity/register", new { email, password = StudentPassword, fullName = name });
+        var res = await _client.PostAsJsonAsync("/api/Identity/register", new { email, password = StudentPassword, fullName = name, isForeignNational = true, username = $"public.{Guid.NewGuid():N}" });
         res.EnsureSuccessStatusCode();
 
         var staffId = await UserIdAsync("staff@institute.local");

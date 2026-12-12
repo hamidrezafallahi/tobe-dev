@@ -16,7 +16,7 @@ public class RegisterStudentCommandValidator : AbstractValidator<RegisterStudent
     public RegisterStudentCommandValidator()
     {
         RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(8);
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(256);
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(200);
     }
 }
@@ -39,17 +39,12 @@ public class RegisterStudentCommandHandler(
 
         // Serialize with admin creation and management writes; deleted accounts do not reserve identities.
         await using var tx = await writes.BeginAsync(cancellationToken);
-        string? username = null;
-        if (request.IsForeignNational is not null || request.Username is not null)
-        {
-            if (request.IsForeignNational is not bool foreign) return ServiceResult<AuthTokensDto>.Failed(rejected);
-            var identity = LoginNamePolicy.Username(request.Username, foreign);
-            if (identity.State != IdentityValueState.Valid) return ServiceResult<AuthTokensDto>.Failed(rejected);
-            username = identity.Canonical!;
-            if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
-                return ServiceResult<AuthTokensDto>.Failed(rejected);
-        }
-        if (email.State == IdentityValueState.Missing && username is null)
+        // Public registration no longer permits email-only creation. Existing users retain email login.
+        if (request.IsForeignNational is not bool foreign) return ServiceResult<AuthTokensDto>.Failed(rejected);
+        var identity = LoginNamePolicy.Username(request.Username, foreign);
+        if (identity.State != IdentityValueState.Valid) return ServiceResult<AuthTokensDto>.Failed(rejected);
+        var username = identity.Canonical!;
+        if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
             return ServiceResult<AuthTokensDto>.Failed(rejected);
         var conflict = await IdentityReservation.CheckAsync(db, email.Canonical, null, null, cancellationToken);
         if (conflict == IdentityConflict.CapacityExceeded)

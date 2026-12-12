@@ -158,6 +158,8 @@ export default function LoginForm() {
         </main>
         <p className="xs faint">
           {t("login.noAccount")}{" "}
+          <Link className="lnk" href="/register">{t("login.register")}</Link>
+          {" · "}
           <Link className="lnk" href="/placement-request">
             {t("login.placement")}
           </Link>

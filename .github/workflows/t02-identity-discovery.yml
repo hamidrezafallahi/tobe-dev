@@ -86,7 +86,7 @@ jobs:
       - name: Focused user contract and authorization API tests (SQLite fixture)
         shell: bash
         working-directory: scripts/identity-discovery
-        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~UserEditingContractTests|FullyQualifiedName~UserRoleAssignmentTests' --logger 'console;verbosity=normal'
+        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~UserEditingContractTests|FullyQualifiedName~UserRoleAssignmentTests|FullyQualifiedName~PublicSiteTests|FullyQualifiedName~SiteContentTests|FullyQualifiedName~NotificationEventTests' --logger 'console;verbosity=normal'
 
       - name: Inspect release dependency advisory status
         shell: bash

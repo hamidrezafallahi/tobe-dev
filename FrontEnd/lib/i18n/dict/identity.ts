@@ -1,6 +1,28 @@
 import type { Shape } from "@lib/i18n/shape";
 
-export const fa = { identityAdmin: {
+export const fa = { registration: {
+  title: "ثبت‌نام زبان‌آموز",
+  sub: "برای ساخت حساب مستقل، اطلاعات هویتی و رمز عبور را وارد کنید.",
+  nationality: "تابعیت",
+  iranian: "ایرانی",
+  foreign: "اتباع خارجی",
+  chooseNationality: "تابعیت را انتخاب کنید.",
+  fullName: "نام و نام خانوادگی",
+  email: "ایمیل",
+  phone: "شماره تماس",
+  password: "رمز عبور",
+  confirmPassword: "تکرار رمز عبور",
+  passwordMismatch: "تکرار رمز عبور مطابقت ندارد.",
+  passwordHint: "۸ تا ۲۵۶ کاراکتر",
+  fullNameInvalid: "نام کامل معتبر وارد کنید.",
+  invalidPhone: "شماره تماس معتبر با کد کشور وارد کنید.",
+  privacy: "کد ملی ایرانیان فقط برای شناسه ورود استفاده می‌شود. درستی ساختار کد ملی به معنای تأیید هویت نیست.",
+  submit: "ایجاد حساب",
+  submitting: "در حال ثبت‌نام…",
+  failed: "ثبت‌نام انجام نشد. اطلاعات را بررسی کنید یا با پذیرش تماس بگیرید.",
+  existing: "قبلاً ثبت‌نام کرده‌اید؟",
+  signIn: "ورود به حساب"
+}, identityAdmin: {
   "foreignNational": "اتباع خارجی",
   "completeIdentity": "تکمیل نام کاربری و تابعیت",
   "identityReadFailed": "اطلاعات هویتی کاربر دریافت نشد.",
@@ -33,7 +55,29 @@ export const fa = { identityAdmin: {
   "logoutWarning": "خروج محلی انجام شد، اما ابطال نشست در سرور تأیید نشد.",
 } } as const;
 
-export const en: Shape<typeof fa> = { identityAdmin: {
+export const en: Shape<typeof fa> = { registration: {
+  title: "Student registration",
+  sub: "Enter your identity details and password to create an individual account.",
+  nationality: "Nationality",
+  iranian: "Iranian",
+  foreign: "Foreign national",
+  chooseNationality: "Choose your nationality.",
+  fullName: "Full name",
+  email: "Email",
+  phone: "Phone number",
+  password: "Password",
+  confirmPassword: "Confirm password",
+  passwordMismatch: "The passwords do not match.",
+  passwordHint: "8–256 characters",
+  fullNameInvalid: "Enter a valid full name.",
+  invalidPhone: "Enter a valid phone number with its country code.",
+  privacy: "For Iranian users, the national code is used as the login identifier. Checksum validation is not identity verification.",
+  submit: "Create account",
+  submitting: "Registering…",
+  failed: "Registration could not be completed. Check your details or contact reception.",
+  existing: "Already registered?",
+  signIn: "Sign in"
+}, identityAdmin: {
   "foreignNational": "Foreign national",
   "completeIdentity": "Complete username and nationality",
   "identityReadFailed": "Could not load the user's login identity.",

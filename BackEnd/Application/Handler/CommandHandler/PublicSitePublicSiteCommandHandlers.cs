@@ -207,7 +207,7 @@ public class CreatePlacementRequestCommandHandler(
             var mode = TeachingModeNames.ParseOne(
                 string.Equals(request.PreferredMode, "Any", StringComparison.OrdinalIgnoreCase) ? null : request.PreferredMode);
             entity = PlacementRequest.Create(
-                request.FirstName, request.LastName, request.Phone, request.Age, request.Language,
+                request.FirstName, request.LastName, LanguageInstitute.Application.Common.Identity.PublicContactPhone.Normalize(request.Phone), request.Age, request.Language,
                 request.CurrentLevel, mode, request.PreferredTime, request.Notes, request.Email);
             if (request.RequestedClassId is int requestedClassId)
             {

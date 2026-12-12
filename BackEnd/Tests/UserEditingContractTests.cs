@@ -187,9 +187,39 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         var username=$"public.{Guid.NewGuid():N}";
         using var missing=await Send(null,HttpMethod.Post,"/api/Identity/register",new { password=Password,fullName="Fixture" });
         Assert.Equal(HttpStatusCode.BadRequest,missing.StatusCode);
+        using var legacyEmailOnly=await Send(null,HttpMethod.Post,"/api/Identity/register",new { email=$"legacy-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Fixture" });
+        Assert.Equal(HttpStatusCode.BadRequest,legacyEmailOnly.StatusCode);
         using var registered=await Send(null,HttpMethod.Post,"/api/Identity/register",new { password=Password,fullName="Fixture",isForeignNational=true,username });
         registered.EnsureSuccessStatusCode();
         Assert.NotEmpty(await Login(username));
+    }
+
+    [Fact]
+    public async Task Public_registration_validates_iranian_code_and_accepts_international_phone()
+    {
+        using var bad=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
+            password=Password,fullName="Fixture",isForeignNational=false,username="0234567890",phone="+12025550123" });
+        Assert.Equal(HttpStatusCode.BadRequest,bad.StatusCode);
+        // Synthetic checksum-valid value (distinct from the administrative test).
+        const string nationalCode="0234567891";
+        // Compute check digit independently from the first nine digits for the fixture.
+        var prefix=nationalCode[..9];
+        int sum=prefix.Select((c,i)=>(c-'0')*(10-i)).Sum();
+        int remainder=sum%11;
+        string valid=prefix+(remainder<2?remainder:11-remainder);
+        using var registered=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
+            password=Password,fullName="Fixture",isForeignNational=false,username=valid,phone="+1 (202) 555-0123" });
+        registered.EnsureSuccessStatusCode();
+        Assert.NotEmpty(await Login(valid));
+        using var duplicate=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
+            password=Password,fullName="Another fixture",isForeignNational=false,username=valid });
+        Assert.Equal(HttpStatusCode.BadRequest,duplicate.StatusCode);
+        using var scope=_factory.Services.CreateScope();
+        var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var row=await db.Set<User>().SingleAsync(u=>u.Username==valid);
+        Assert.Equal("+12025550123",row.Phone);
+        Assert.Null(row.Email);
+        Assert.Equal("Student",(await db.Set<Role>().SingleAsync(r=>r.Id==row.RoleId)).Name);
     }
 
     [Fact]
@@ -415,10 +445,10 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         using var blockedRestore=await Send(director,HttpMethod.Post,$"/api/Users/lifecycle/{firstId}/restore");
         Assert.Equal(HttpStatusCode.Conflict,blockedRestore.StatusCode);
         using var publicSibling=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
-            email=$"public-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Fixture",phone="09121234567" });
+            email=$"public-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Fixture",phone="09121234567",isForeignNational=true,username=$"public.{Guid.NewGuid():N}" });
         publicSibling.EnsureSuccessStatusCode();
         using var publicConflict=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
-            email,password=Password,fullName="Fixture",phone="09121234567" });
+            email,password=Password,fullName="Fixture",phone="09121234567",isForeignNational=true,username=$"public.{Guid.NewGuid():N}" });
         Assert.Equal(HttpStatusCode.BadRequest,publicConflict.StatusCode);
         using var oldLogin=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=email,password=Password });
         Assert.Equal(HttpStatusCode.Unauthorized,oldLogin.StatusCode);

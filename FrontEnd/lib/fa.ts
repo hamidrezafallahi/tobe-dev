@@ -232,6 +232,21 @@ export function userPhoneForApi(value: string): string | null {
   return raw;
 }
 
+/** Basic input shape for contact forms; server libphonenumber performs full validation.
+ * Preserve the old local Iranian input option; all other national numbers need a country code.
+ */
+export function publicContactPhoneForApi(value: string): string | null {
+  const raw = userPhoneForApi(value);
+  if (!raw || raw.length > 128 || !/^\+?[0-9 ()-]+$/.test(raw)) return null;
+  let compact = raw.replace(/[ ()-]/g, "");
+  if (/^9[0-9]{9}$/.test(compact)) compact = "+98" + compact;
+  if (/^989[0-9]{9}$/.test(compact)) compact = "+" + compact;
+  if (compact.startsWith("00")) compact = "+" + compact.slice(2);
+  if (/^\+[1-9][0-9]{1,14}$/.test(compact) || /^0[1-9][0-9]{5,13}$/.test(compact))
+    return raw.startsWith("+") || raw.startsWith("00") ? raw : compact;
+  return null;
+}
+
 /** "First L." public display name. */
 export function shortName(full: string | null | undefined): string {
   const parts = (full ?? "").trim().split(/\s+/);

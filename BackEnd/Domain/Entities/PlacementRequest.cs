@@ -23,7 +23,7 @@ public class PlacementRequest : BaseEntity
 
     public string FirstName { get; private set; } = string.Empty;
     public string LastName { get; private set; } = string.Empty;
-    /// <summary>Normalized Iranian mobile, 09xxxxxxxxx.</summary>
+    /// <summary>Iranian mobiles retain the legacy local form; other contacts use E.164.</summary>
     public string Phone { get; private set; } = string.Empty;
     public string? Email { get; private set; }
     public int Age { get; private set; }
@@ -59,7 +59,7 @@ public class PlacementRequest : BaseEntity
         {
             FirstName = Required(firstName, NameMaxLength, "First name"),
             LastName = Required(lastName, NameMaxLength, "Last name"),
-            Phone = NormalizeIranMobile(phone),
+            Phone = NormalizeContactPhone(phone),
             Age = age is >= 4 and <= 100 ? age : throw new DomainException("Age must be between 4 and 100."),
             Language = Required(language, LanguageMaxLength, "Language"),
             CurrentLevel = TeacherProfile.Limit(currentLevel, LevelMaxLength, "Current level"),
@@ -95,6 +95,16 @@ public class PlacementRequest : BaseEntity
         SmsError = string.IsNullOrWhiteSpace(error)
             ? null
             : error.Length > SmsErrorMaxLength ? error[..SmsErrorMaxLength] : error;
+    }
+
+    // Application handlers perform full numbering-plan validation before calling the domain.
+    // Domain accepts only canonical international syntax or the existing Iranian mobile format.
+    public static string NormalizeContactPhone(string? raw)
+    {
+        if (raw is { Length: >= 3 and <= 16 } && raw[0] == '+' &&
+            raw[1] is >= '1' and <= '9' && raw[1..].All(char.IsAsciiDigit))
+            return raw;
+        return NormalizeIranMobile(raw);
     }
 
     /// <summary>Accepts 09xxxxxxxxx, +989xxxxxxxxx, 00989…, 9xxxxxxxxx, with Persian/Arabic digits and separators.</summary>
