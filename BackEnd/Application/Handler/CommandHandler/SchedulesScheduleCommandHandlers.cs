@@ -26,6 +26,9 @@ public class CreateScheduleCommandHandler(IUnitOfWork db, IClassPlanningWriteSco
         if (courseClass is null)
             return ServiceResult<ClassScheduleDto>.Failed("Class not found.");
 
+        if (!await ScheduleWriteAccess.CanManageAsync(db, courseClass, request.CurrentUserId, cancellationToken))
+            return ServiceResult<ClassScheduleDto>.Forbidden("Only the assigned teacher or staff can manage weekly schedules.");
+
         if (courseClass.PlannedSessionCount.HasValue && courseClass.SessionDurationMinutes is int minutes
             && request.EndTime - request.StartTime != TimeSpan.FromMinutes(minutes))
             return ServiceResult<ClassScheduleDto>.Conflict("Weekly schedule duration must match the class session duration.");
@@ -62,6 +65,8 @@ public class UpdateScheduleCommandHandler(IUnitOfWork db, IClassPlanningWriteSco
             return ServiceResult<ClassScheduleDto>.Failed("Schedule not found.");
 
         var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == schedule.ClassId, cancellationToken);
+        if (!await ScheduleWriteAccess.CanManageAsync(db, courseClass, request.CurrentUserId, cancellationToken))
+            return ServiceResult<ClassScheduleDto>.Forbidden("Only the assigned teacher or staff can manage weekly schedules.");
         if (request.EndTime <= request.StartTime)
             return ServiceResult<ClassScheduleDto>.Failed("End time must be after start time.");
         if (courseClass?.PlannedSessionCount.HasValue == true && courseClass.SessionDurationMinutes is int minutes
@@ -96,6 +101,9 @@ public class DeleteScheduleCommandHandler(IUnitOfWork db, IClassPlanningWriteSco
         if (schedule is null)
             return ServiceResult<object>.Failed("Schedule not found.");
 
+        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == schedule.ClassId, cancellationToken);
+        if (!await ScheduleWriteAccess.CanManageAsync(db, courseClass, request.CurrentUserId, cancellationToken))
+            return ServiceResult<object>.Forbidden("Only the assigned teacher or staff can manage weekly schedules.");
         schedule.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
@@ -104,3 +112,15 @@ public class DeleteScheduleCommandHandler(IUnitOfWork db, IClassPlanningWriteSco
 }
 
 
+
+internal static class ScheduleWriteAccess
+{
+    internal static async Task<bool> CanManageAsync(IUnitOfWork db, CourseClass? cls, int? actorId, CancellationToken ct)
+    {
+        if (cls is null || actorId is null) return false;
+        var actor = await db.Users.Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == actorId && u.IsActive && !u.IsDeleted, ct);
+        return actor is not null && (RoleNames.HasStaffAccess(actor.Role.Name)
+            || (actor.Role.Name == RoleNames.Teacher && cls.TeacherUserId == actor.Id));
+    }
+}

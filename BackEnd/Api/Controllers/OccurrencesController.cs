@@ -37,6 +37,16 @@ public class OccurrencesController(IMediator mediator) : ControllerBase
             .ToActionResult();
     }
 
+    [HttpGet("planning-summary")]
+    [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
+    public async Task<IActionResult> PlanningSummary([FromQuery] int classId, CancellationToken ct)
+    {
+        var actor = User.GetUserId();
+        if (actor is null) return Unauthorized();
+        if (classId <= 0) return ServiceResult<object>.Failed("classId is required.").ToActionResult();
+        return (await mediator.Send(new GetClassPlanningSummaryQuery(classId, actor.Value), ct)).ToActionResult();
+    }
+
     [HttpPost("generate")]
     [Authorize(Roles = $"{RoleNames.Director},{RoleNames.Staff},{RoleNames.Developer},{RoleNames.Teacher}")]
     public async Task<IActionResult> Generate([FromBody] GenerateOccurrencesRequest request, CancellationToken ct)

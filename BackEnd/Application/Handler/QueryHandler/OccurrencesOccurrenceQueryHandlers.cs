@@ -107,3 +107,33 @@ public class GetMyOccurrencesQueryHandler(IUnitOfWork db)
 }
 
 
+
+public class GetClassPlanningSummaryQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetClassPlanningSummaryQuery, ServiceResult<ClassPlanningSummaryDto>>
+{
+    public async Task<ServiceResult<ClassPlanningSummaryDto>> Handle(GetClassPlanningSummaryQuery request, CancellationToken ct)
+    {
+        var actor = await db.Users.Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == request.ActorUserId && u.IsActive && !u.IsDeleted, ct);
+        if (actor is null || (!RoleNames.HasStaffAccess(actor.Role.Name) && actor.Role.Name != RoleNames.Teacher))
+            return ServiceResult<ClassPlanningSummaryDto>.Forbidden("Only active staff or the assigned teacher can view the class plan.");
+
+        var staff = RoleNames.HasStaffAccess(actor.Role.Name);
+        var row = await db.CourseClasses.AsNoTracking()
+            .Where(c => c.Id == request.ClassId && (staff || c.TeacherUserId == actor.Id))
+            .Select(c => new
+            {
+                c.Id, c.IsActive, c.PlannedSessionCount, c.SessionDurationMinutes,
+                TermStatus = c.Term.Status, TermStart = c.Term.StartDate, TermEnd = c.Term.EndDate,
+                NonCancelled = db.ClassSessionOccurrences.Count(o => o.ClassId == c.Id && o.Status != OccurrenceStatus.Cancelled),
+                Cancelled = db.ClassSessionOccurrences.Count(o => o.ClassId == c.Id && o.Status == OccurrenceStatus.Cancelled)
+            }).FirstOrDefaultAsync(ct);
+        if (row is null)
+            return ServiceResult<ClassPlanningSummaryDto>.NotFound("Class not found or not assigned to you.");
+
+        return ServiceResult<ClassPlanningSummaryDto>.Ok(new ClassPlanningSummaryDto(
+            row.Id, row.IsActive, row.TermStatus.ToString(), row.TermStart, row.TermEnd,
+            row.PlannedSessionCount, row.SessionDurationMinutes, row.NonCancelled, row.Cancelled,
+            row.PlannedSessionCount is int count ? Math.Max(0, count - row.NonCancelled) : null));
+    }
+}

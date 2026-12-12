@@ -146,6 +146,11 @@ public record ClassSessionOccurrenceDto(
     // In-person only: the room noted on the weekly slot this session came from.
     string? Place = null);
 
+public record ClassPlanningSummaryDto(
+    int ClassId, bool IsActive, string? TermStatus, DateOnly? TermStartDate, DateOnly? TermEndDate,
+    int? PlannedSessionCount, int? SessionDurationMinutes, int NonCancelledSessionCount,
+    int CancelledSessionCount, int? RemainingSessionCount);
+
 public record GenerateOccurrencesResultDto(
     int ClassId,
     int WeeksAhead,

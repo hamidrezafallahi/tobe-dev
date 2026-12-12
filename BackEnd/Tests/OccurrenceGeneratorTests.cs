@@ -199,6 +199,16 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
         using var denied = AuthedJson(teacher, HttpMethod.Post, "/api/Occurrences/generate", new { classId, weeksAhead = 4, fromDateUtc = start });
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(denied)).StatusCode);
 
+        using var deniedSummary = new HttpRequestMessage(HttpMethod.Get, $"/api/Occurrences/planning-summary?classId={classId}");
+        deniedSummary.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacher);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(deniedSummary)).StatusCode);
+        using var deniedSchedule = AuthedJson(teacher, HttpMethod.Post, "/api/Schedules", new
+        { classId, dayOfWeek = dow, startTime = "14:00:00", endTime = "15:30:00" });
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(deniedSchedule)).StatusCode);
+        var initialSummary = (await GetJsonAsync(director, $"/api/Occurrences/planning-summary?classId={classId}")).GetProperty("data");
+        Assert.Equal(2, initialSummary.GetProperty("remainingSessionCount").GetInt32());
+        Assert.Equal(90, initialSummary.GetProperty("sessionDurationMinutes").GetInt32());
+
         var first = await GeneratePlannedAsync(director, classId, start, 4);
         Assert.Equal(2, first.GetProperty("createdCount").GetInt32());
         Assert.Equal(0, first.GetProperty("remainingSessionCount").GetInt32());
@@ -220,6 +230,9 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(HttpStatusCode.Conflict, (await _client.SendAsync(exceeds)).StatusCode);
         using var cancel = AuthedJson(director, HttpMethod.Post, $"/api/Occurrences/{firstId}/cancel", new { });
         (await _client.SendAsync(cancel)).EnsureSuccessStatusCode();
+        var cancelledSummary = (await GetJsonAsync(director, $"/api/Occurrences/planning-summary?classId={classId}")).GetProperty("data");
+        Assert.Equal(1, cancelledSummary.GetProperty("remainingSessionCount").GetInt32());
+        Assert.Equal(1, cancelledSummary.GetProperty("cancelledSessionCount").GetInt32());
         using var makeup = AuthedJson(director, HttpMethod.Post, "/api/Occurrences/makeup", new
         { classId, startsAtUtc = makeupStart, endsAtUtc = makeupStart.AddMinutes(90), title = "Replacement" });
         var makeupResponse = await _client.SendAsync(makeup);
@@ -230,6 +243,9 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
         var after = await GeneratePlannedAsync(director, classId, start, 4);
         Assert.Equal(0, after.GetProperty("createdCount").GetInt32());
         Assert.Equal(2, after.GetProperty("nonCancelledSessionCount").GetInt32());
+        var finalSummary = (await GetJsonAsync(director, $"/api/Occurrences/planning-summary?classId={classId}")).GetProperty("data");
+        Assert.Equal(0, finalSummary.GetProperty("remainingSessionCount").GetInt32());
+        Assert.Equal(2, finalSummary.GetProperty("nonCancelledSessionCount").GetInt32());
         var rows = after.GetProperty("occurrences").EnumerateArray().ToArray();
         Assert.Equal(3, rows.Length);
         Assert.Equal("Cancelled", rows.Single(x => x.GetProperty("id").GetInt32() == firstId).GetProperty("status").GetString());
