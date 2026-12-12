@@ -123,7 +123,7 @@ public class UpdateUserCommandHandler(
 
         bool emailChanged = !string.Equals(email, user.Email, StringComparison.Ordinal);
         bool phoneChanged = !string.Equals(phone, user.Phone, StringComparison.Ordinal);
-        if (emailChanged || phoneChanged)
+        if (emailChanged || (phoneChanged && phone is not null))
         {
             var conflict = await IdentityReservation.CheckAsync(db, emailChanged ? email : null,
                 phoneChanged ? phone : null, user.Id, cancellationToken);
