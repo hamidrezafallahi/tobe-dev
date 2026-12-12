@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/t02-identity-discovery.yml'
       - 'scripts/identity-discovery/**'
+      - 'scripts/legacy-fee-migration/**'
       - 'docs/architecture/user-lifecycle-identity/T02.1-PG-PREFLIGHT.sql'
       - 'BackEnd/Infrastructure/Persistence/Migrations/**'
       - 'BackEnd/Application/Common/Identity/**'
@@ -39,6 +40,7 @@ on:
     paths:
       - '.github/workflows/t02-identity-discovery.yml'
       - 'scripts/identity-discovery/**'
+      - 'scripts/legacy-fee-migration/**'
       - 'BackEnd/Application/Common/Identity/**'
       - 'BackEnd/Application/Handler/CommandHandler/UsersUserCommandHandlers.cs'
       - 'BackEnd/Application/Handler/CommandHandler/IdentityIdentityCommandHandlers.cs'
