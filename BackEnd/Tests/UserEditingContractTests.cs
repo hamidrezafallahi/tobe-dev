@@ -66,6 +66,55 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(status,r.StatusCode);
     }
 
+    [Theory]
+    [InlineData("0123456789", true)]
+    [InlineData("۰۱۲۳۴۵۶۷۸۹", true)]
+    [InlineData("٠١٢٣٤٥٦٧٨٩", true)]
+    [InlineData("0123456780", false)]
+    [InlineData("1111111111", false)]
+    [InlineData("123456789", false)]
+    public void National_code_checksum_contract(string raw, bool valid)
+    {
+        var result = LanguageInstitute.Application.Common.Identity.LoginNamePolicy.Username(raw, false);
+        Assert.Equal(valid, result.State == LanguageInstitute.Application.Common.Identity.IdentityValueState.Valid);
+        if (valid) Assert.Equal("0123456789", result.Canonical);
+    }
+
+    [Fact]
+    public async Task Admin_create_national_code_and_foreign_username_are_persisted_and_authenticate()
+    {
+        var director = await Director();
+        var email = $"national-{Guid.NewGuid():N}@institute.local";
+        async Task<HttpResponseMessage> Add(string address, bool foreign, string username)
+            => await Send(director, HttpMethod.Post, "/api/Users", new {
+                email=address, password=Password, fullName="Synthetic identity fixture", role="Student",
+                isForeignNational=foreign, username });
+        using var invalid = await Add(email, false, "0123456780");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var created = await Add(email, false, "۰۱۲۳۴۵۶۷۸۹");
+        created.EnsureSuccessStatusCode();
+        using var response = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var id = response.RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = await db.Set<User>().SingleAsync(u => u.Id == id);
+            Assert.Equal("0123456789", row.Username);
+            Assert.Equal(false, row.IsForeignNational);
+        }
+        using var login = await Send(null, HttpMethod.Post, "/api/Identity/login", new { identifier="۰۱۲۳۴۵۶۷۸۹", password=Password });
+        login.EnsureSuccessStatusCode();
+        using var duplicate = await Add($"dup-{Guid.NewGuid():N}@institute.local", false, "0123456789");
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        using var invalidForeign = await Add($"foreign-invalid-{Guid.NewGuid():N}@institute.local", true, "0123456789");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidForeign.StatusCode);
+        var foreignName = $"foreign.{Guid.NewGuid():N}";
+        using var foreign = await Add($"foreign-{Guid.NewGuid():N}@institute.local", true, foreignName.ToUpperInvariant());
+        foreign.EnsureSuccessStatusCode();
+        using var foreignLogin = await Send(null, HttpMethod.Post, "/api/Identity/login", new { identifier=foreignName, password=Password });
+        foreignLogin.EnsureSuccessStatusCode();
+    }
+
     [Fact]
     public void Dto_distinguishes_omission_null_and_false_and_disallows_presence_spoofing()
     {

@@ -7,6 +7,9 @@ public class User : BaseEntity
     private User() { }
 
     public string Email { get; private set; } = string.Empty;
+    // Null represents an existing/system account whose identity has not been supplied.
+    public string? Username { get; private set; }
+    public bool? IsForeignNational { get; private set; }
     public string PasswordHash { get; private set; } = string.Empty;
     public string FullName { get; private set; } = string.Empty;
     public string? Phone { get; private set; }
@@ -43,6 +46,16 @@ public class User : BaseEntity
         };
         user.MarkCreated(currentUserId);
         return user;
+    }
+
+    // Call only after application-level username/national-code validation.
+    public void SetLoginIdentity(bool isForeignNational, string username, int? actorId = null)
+    {
+        if (string.IsNullOrWhiteSpace(username) || username.Length > 64)
+            throw new DomainException("Invalid username.");
+        Username = username;
+        IsForeignNational = isForeignNational;
+        MarkUpdated(actorId);
     }
 
     public void SoftDelete(int? actorId)

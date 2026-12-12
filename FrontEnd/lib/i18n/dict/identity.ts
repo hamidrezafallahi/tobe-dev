@@ -1,6 +1,13 @@
 import type { Shape } from "@lib/i18n/shape";
 
 export const fa = { identityAdmin: {
+  "foreignNational": "اتباع خارجی",
+  "username": "نام کاربری",
+  "nationalCode": "کد ملی",
+  "nationalCodeHint": "۱۰ رقم کد ملی؛ همین مقدار نام کاربری خواهد بود.",
+  "nationalCodeInvalid": "کد ملی ۱۰ رقمی معتبر وارد کنید.",
+  "usernameHint": "۳ تا ۶۴ کاراکتر انگلیسی، شامل حداقل یک حرف؛ عدد، نقطه، خط تیره و زیرخط نیز مجاز است.",
+  "usernameInvalid": "نام کاربری معتبر وارد کنید.",
   "deleted": "حذف‌شده",
   "softDelete": "حذف",
   "restore": "بازیابی",
@@ -25,6 +32,13 @@ export const fa = { identityAdmin: {
 } } as const;
 
 export const en: Shape<typeof fa> = { identityAdmin: {
+  "foreignNational": "Foreign national",
+  "username": "Username",
+  "nationalCode": "Iranian national code",
+  "nationalCodeHint": "Enter all 10 digits; this will be the username.",
+  "nationalCodeInvalid": "Enter a valid 10-digit national code.",
+  "usernameHint": "3–64 English letters, digits, dots, hyphens or underscores; include at least one letter.",
+  "usernameInvalid": "Enter a valid username.",
   "deleted": "Deleted",
   "softDelete": "Delete",
   "restore": "Restore",

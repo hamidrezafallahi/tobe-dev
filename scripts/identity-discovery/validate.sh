@@ -39,7 +39,7 @@ admin() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d t
 reader() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U audit_reader -d tobe_identity_fixture "$@"; }
 preflight=docs/architecture/user-lifecycle-identity/T02.1-PG-PREFLIGHT.sql
 # Compare migration IDs from repository file names against real history.
-find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' ! -name '20261211200000_VerifiedIdentityStorage.cs' \
+find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' ! -name '20261211200000_VerifiedIdentityStorage.cs' ! -name '20261212134500_UserLoginIdentity.cs' \
   | sed 's|.*/||; s/\.cs$//' | sort > "$tmp/migrations.expected"
 admin -c 'SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId"' > "$tmp/migrations.actual"
 diff -u "$tmp/migrations.expected" "$tmp/migrations.actual"
@@ -143,6 +143,14 @@ echo 'MIGRATION_BACKUP_RESTORE_COMPLETE: synthetic rows, migration history, FK d
 )
 echo 'T02.3_MIGRATION_REHEARSAL_COMPLETE'
 # Use the separate restored baseline database, NOT the candidate-DDL database.
+# Historical dirty fixtures intentionally remain at 56 migrations. Add only the
+# additive nullable fields required by the current EF model to this disposable copy.
+docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_restore_fixture <<'SQL'
+ALTER TABLE public."Users" ADD COLUMN "IsForeignNational" boolean NULL,
+ ADD COLUMN "Username" varchar(64) NULL;
+CREATE UNIQUE INDEX "IX_Users_Username" ON public."Users" ("Username")
+ WHERE "IsDeleted" = false AND "Username" IS NOT NULL;
+SQL
 (
   cd scripts/identity-discovery
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \

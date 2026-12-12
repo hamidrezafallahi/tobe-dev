@@ -14,7 +14,9 @@ public record CreateUserCommand(
     string FullName,
     string Role,
     string? Phone,
-    int? CurrentUserId) : IRequest<ServiceResult<UserDto>>;
+    int? CurrentUserId,
+    bool? IsForeignNational = null,
+    string? Username = null) : IRequest<ServiceResult<UserDto>>;
 
 public record UpdateUserCommand(
     int Id,

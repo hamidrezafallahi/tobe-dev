@@ -56,7 +56,8 @@ if (authorization)
     return;
 }
 const string baselineMigration = "20261209072319_ContentLanguages";
-const string finalMigration = "20261211200000_VerifiedIdentityStorage";
+const string verifiedMigration = "20261211200000_VerifiedIdentityStorage";
+const string finalMigration = "20261212134500_UserLoginIdentity";
 if (releaseMigration)
 {
     await using var releaseDb = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
@@ -86,6 +87,14 @@ if (releaseMigration)
            AND (SELECT count(*) FROM pg_constraint WHERE contype='f' AND confrelid='public."Users"'::regclass)=38
         """) || (await releaseDb.Database.GetAppliedMigrationsAsync()).Last() != finalMigration)
         throw new InvalidOperationException("Release migration did not install expected storage.");
+    if (!await Check("""
+        SELECT to_regclass('public."IX_Users_Username"') IS NOT NULL
+           AND (SELECT count(*) FROM pg_attribute WHERE attrelid='public."Users"'::regclass
+                AND attname IN ('Username','IsForeignNational') AND NOT attisdropped)=2
+        """)) throw new InvalidOperationException("Login identity schema missing.");
+    await migrator.MigrateAsync(verifiedMigration);
+    if (!await Check("""SELECT to_regclass('public."IX_Users_Username"') IS NULL"""))
+        throw new InvalidOperationException("Login identity rollback failed.");
     await migrator.MigrateAsync(baselineMigration);
     if (!await Check("""
         SELECT to_regclass('public."IdentityChangeRequests"') IS NULL

@@ -42,6 +42,21 @@ public class CreateUserCommandHandler(
         if (!RoleNames.CanAssignRole(callerRole, roleName))
             return ServiceResult<UserDto>.Forbidden("You cannot create an account with this role.");
 
+        // Temporary compatibility for older workbook/API callers that supply neither field.
+        // New dashboard accounts must provide an explicit nationality and login name.
+        string? username = null;
+        if (request.IsForeignNational is not null || request.Username is not null)
+        {
+            if (request.IsForeignNational is not bool foreign)
+                return ServiceResult<UserDto>.Failed("Choose nationality.");
+            var identity = LoginNamePolicy.Username(request.Username, foreign);
+            if (identity.State != IdentityValueState.Valid)
+                return ServiceResult<UserDto>.Failed(foreign ? "Use a valid username." : "Use a valid national code.");
+            username = identity.Canonical!;
+            if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
+                return ServiceResult<UserDto>.Conflict("Username is already registered.");
+        }
+
         var email = IdentityNormalizer.Email(request.Email);
         var phone = IdentityNormalizer.Phone(request.Phone);
         if (email.State != IdentityValueState.Valid || IdentityReservation.IsInternalEmail(email.Canonical!))
@@ -61,6 +76,7 @@ public class CreateUserCommandHandler(
             return ServiceResult<UserDto>.Failed("Role not found.");
 
         var user = User.Create(email.Canonical!, "temp", request.FullName, role.Id, phone.Canonical, request.CurrentUserId);
+        if (username is not null) user.SetLoginIdentity(request.IsForeignNational!.Value, username, request.CurrentUserId);
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password), request.CurrentUserId);
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);

@@ -53,6 +53,7 @@ public static class DatabaseErrorMapper
         ["IX_StudentWords_UserId_LanguageId_NormalizedWord"] = "This word is already in the list.",
         ["IX_TeacherProfiles_UserId"] = "This teacher already has a public profile.",
         ["IX_Users_Email"] = "Email is already registered.",
+        ["IX_Users_Username"] = "Username is already registered.",
         ["IX_Users_Phone"] = "Phone is already registered.",
         ["IX_VocabularyWords_LanguageId_NormalizedWord"] = "This word is already in the list.",
         ["IX_WaitlistEntries_ClassId_StudentUserId"] = "Student is already on the waitlist.",

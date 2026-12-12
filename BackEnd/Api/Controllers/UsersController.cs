@@ -36,7 +36,7 @@ public class UsersController(IMediator mediator, IServiceScopeFactory scopeFacto
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateUserRequest request, CancellationToken ct)
         => (await mediator.Send(new CreateUserCommand(
-            request.Email, request.Password, request.FullName, request.Role, request.Phone, User.GetUserId()), ct))
+            request.Email, request.Password, request.FullName, request.Role, request.Phone, User.GetUserId(), request.IsForeignNational, request.Username), ct))
             .ToActionResult();
 
     [HttpPut("{id:int}")]
@@ -63,7 +63,8 @@ public class UsersController(IMediator mediator, IServiceScopeFactory scopeFacto
 /// <summary>Excel workbook containing the users to create or update.</summary>
 public sealed record ImportUsersRequest(IFormFile File);
 
-public record CreateUserRequest(string Email, string Password, string FullName, string Role, string? Phone);
+public record CreateUserRequest(string Email, string Password, string FullName, string Role, string? Phone,
+    bool? IsForeignNational = null, string? Username = null);
 // Preserve the legacy JSON names, but track explicit null separately from omission.
 public sealed class UpdateUserRequest
 {

@@ -73,6 +73,9 @@ public sealed class UserLifecycleService(AppDbContext context,IUnitOfWork db,IUs
         if(!Allowed(actor,target)) return ServiceResult<object>.Forbidden(Denied);
         if(!target!.IsDeleted) return ServiceResult<object>.Conflict("Account is not deleted.");
         if(target.Role.IsDeleted || !target.Role.IsActive) return ServiceResult<object>.Conflict("Account role is unavailable.");
+        if (target.Username is not null &&
+            await LoginNamePolicy.IsTakenAsync(db,target.Username,targetId,ct))
+            return ServiceResult<object>.Conflict("Username is already registered.");
         var email=IdentityNormalizer.Email(target.Email);var phone=IdentityNormalizer.Phone(target.Phone);
         if(email.State!=IdentityValueState.Valid || phone.State==IdentityValueState.Invalid)
             return ServiceResult<object>.Conflict("Identity requires manual review.");

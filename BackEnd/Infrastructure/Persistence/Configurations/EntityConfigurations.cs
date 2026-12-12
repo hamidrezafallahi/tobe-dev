@@ -33,6 +33,8 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         BaseEntityConfig.ConfigureBase(builder);
         builder.Property(x => x.Email).HasMaxLength(256).IsRequired();
         builder.HasIndex(x => x.Email).IsUnique();
+        builder.Property(x => x.Username).HasMaxLength(64);
+        builder.HasIndex(x => x.Username).IsUnique().HasFilter("\"IsDeleted\" = false AND \"Username\" IS NOT NULL");
         builder.Property(x => x.PasswordHash).IsRequired();
         builder.Property(x => x.FullName).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Phone).HasMaxLength(30);

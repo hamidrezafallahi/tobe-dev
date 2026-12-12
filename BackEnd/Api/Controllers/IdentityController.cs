@@ -16,7 +16,7 @@ public class IdentityController(IMediator mediator) : ControllerBase
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Register([FromBody] RegisterStudentRequest request, CancellationToken ct)
         => (await mediator.Send(new RegisterStudentCommand(
-            request.Email, request.Password, request.FullName, request.Phone), ct)).ToActionResult();
+            request.Email, request.Password, request.FullName, request.Phone, request.IsForeignNational, request.Username), ct)).ToActionResult();
 
     [HttpPost("login")]
     [AllowAnonymous]
@@ -66,7 +66,8 @@ public class IdentityController(IMediator mediator) : ControllerBase
     }
 }
 
-public record RegisterStudentRequest(string Email, string Password, string FullName, string? Phone);
+public record RegisterStudentRequest(string Email, string Password, string FullName, string? Phone,
+    bool? IsForeignNational = null, string? Username = null);
 public record LoginRequest(string? Email, string Password, string? Identifier = null);
 public record RefreshRequest(string RefreshToken);
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);

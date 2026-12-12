@@ -39,6 +39,16 @@ public class RegisterStudentCommandHandler(
 
         // Serialize with admin creation and management writes before checking all account states.
         await using var tx = await writes.BeginAsync(cancellationToken);
+        string? username = null;
+        if (request.IsForeignNational is not null || request.Username is not null)
+        {
+            if (request.IsForeignNational is not bool foreign) return ServiceResult<AuthTokensDto>.Failed(rejected);
+            var identity = LoginNamePolicy.Username(request.Username, foreign);
+            if (identity.State != IdentityValueState.Valid) return ServiceResult<AuthTokensDto>.Failed(rejected);
+            username = identity.Canonical!;
+            if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
+                return ServiceResult<AuthTokensDto>.Failed(rejected);
+        }
         var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, phone.Canonical, null, cancellationToken);
         if (conflict == IdentityConflict.CapacityExceeded)
             return ServiceResult<AuthTokensDto>.Failed("Registration is temporarily unavailable.", 503);
@@ -50,6 +60,7 @@ public class RegisterStudentCommandHandler(
             return ServiceResult<AuthTokensDto>.Failed("Student role is not configured.");
 
         var user = User.Create(email.Canonical!, "temp", request.FullName, studentRole.Id, phone.Canonical);
+        if (username is not null) user.SetLoginIdentity(request.IsForeignNational!.Value, username);
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password));
         db.Users.Add(user);
         AuthTokensDto tokens;
@@ -91,7 +102,7 @@ public class LoginCommandHandler(
         const string invalid = "Invalid email or password.";
         await using var tx = await writes.BeginAsync(cancellationToken);
         var identifier = request.Identifier.Trim();
-        string attemptIdentifier=identifier.ToLowerInvariant();
+        string attemptIdentifier=LoginNamePolicy.Normalize(identifier);
         User? user = null;
         if (identifier.Contains('@'))
         {
@@ -101,17 +112,24 @@ public class LoginCommandHandler(
         }
         else
         {
+            var username = attemptIdentifier;
+            user = await db.Users.Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.Username == username, cancellationToken);
             var phone = IdentityNormalizer.Phone(identifier);
-            if(phone.State==IdentityValueState.Valid) attemptIdentifier=phone.Canonical!;
-            // A phone is a mutable login handle, not proof of ownership. Password authentication
-            // and uniqueness across all accounts remain mandatory; no OTP/recovery claim is made.
             if (phone.State == IdentityValueState.Valid)
             {
                 var candidate = await db.Users.Include(u => u.Role)
                     .FirstOrDefaultAsync(u => u.Phone == phone.Canonical, cancellationToken);
-                if (candidate is not null &&
-                    await IdentityReservation.CheckAsync(db, null, phone.Canonical, candidate.Id, cancellationToken) == IdentityConflict.None)
-                    user = candidate;
+                if (candidate is not null)
+                {
+                    // An identifier that resolves to different accounts must never select either account.
+                    bool uniquePhone = await IdentityReservation.CheckAsync(db, null, phone.Canonical, candidate.Id, cancellationToken) == IdentityConflict.None;
+                    if (!uniquePhone || (user is not null && user.Id != candidate.Id))
+                        user = null;
+                    else
+                        user = candidate;
+                }
+                if (user is null) attemptIdentifier = phone.Canonical!;
             }
         }
 
