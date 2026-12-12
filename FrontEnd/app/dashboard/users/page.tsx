@@ -368,7 +368,7 @@ export default function UsersPage() {
                 <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required readOnly={Boolean(form.id)} placeholder="name@example.com" />
               </Field>
               <Field label={t("usersAdmin.phone")} hint={form.id ? t("usersAdmin.emailLocked") : t("usersAdmin.mobileHint")} optional>
-                <input className="inp ltr" dir="ltr" type="tel" inputMode="numeric" autoComplete="tel-national" value={form.phone} onChange={(e) => setForm({ ...form, phone: iranMobileInput(e.target.value) })} placeholder="9121720295" pattern="9[0-9]{9}" title={t("usersAdmin.mobileInvalid")} readOnly={Boolean(form.id)} />
+                <input className="inp ltr" dir="ltr" type="tel" inputMode="numeric" autoComplete="tel-national" value={form.phone} onChange={(e) => setForm({ ...form, phone: iranMobileInput(e.target.value) })} placeholder="912*******" pattern="9[0-9]{9}" title={t("usersAdmin.mobileInvalid")} readOnly={Boolean(form.id)} />
               </Field>
             </div>
             {Number(me?.id)!==form.id && <div className="flex flex-col gap-2">
@@ -421,7 +421,7 @@ export default function UsersPage() {
               {kind==="email" ? (
                 <input key="email" className="inp ltr" dir="ltr" name="value" type="email" required maxLength={256} autoComplete="off" disabled={secretBusy}/>
               ) : (
-                <input key="phone" className="inp ltr" dir="ltr" name="value" type="tel" inputMode="numeric" value={newMobile} onChange={e=>setNewMobile(iranMobileInput(e.target.value))} placeholder="9121720295" pattern="9[0-9]{9}" title={t("usersAdmin.mobileInvalid")} required autoComplete="off" disabled={secretBusy}/>
+                <input key="phone" className="inp ltr" dir="ltr" name="value" type="tel" inputMode="numeric" value={newMobile} onChange={e=>setNewMobile(iranMobileInput(e.target.value))} placeholder="912*******" pattern="9[0-9]{9}" title={t("usersAdmin.mobileInvalid")} required autoComplete="off" disabled={secretBusy}/>
               )}
             </Field>
           </> : <label className="flex items-start gap-2 sm"><input type="checkbox" name="confirmed" required disabled={secretBusy}/><span>{t("identityAdmin.permanentConfirm")}</span></label>}
