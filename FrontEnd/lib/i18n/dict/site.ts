@@ -54,7 +54,7 @@ export const fa = {
   login: {
     backToSite: "بازگشت به سایت",
     title: "ورود به سامانه",
-    sub: "با ایمیل یا شماره موبایل تأییدشدهٔ حساب وارد شوید.",
+    sub: "با ایمیل یا شماره تماس ثبت‌شده و رمز عبور وارد شوید.",
     expired: "نشست شما به پایان رسیده است؛ برای ادامه دوباره وارد شوید.",
     tooMany: "تعداد تلاش‌ها زیاد است؛ یک دقیقه بعد دوباره تلاش کنید.",
     wrong: "شناسه ورود یا رمز عبور درست نیست. اگر رمز را فراموش کرده‌اید با پذیرش تماس بگیرید.",
@@ -159,7 +159,7 @@ export const en: Shape<typeof fa> = {
   login: {
     backToSite: "Back to site",
     title: "Sign in",
-    sub: "Sign in with your email or verified mobile number.",
+    sub: "Sign in with your registered email or phone number and password.",
     expired: "Your session has ended; sign in again to continue.",
     tooMany: "Too many attempts; try again in a minute.",
     wrong: "The sign-in identifier or password is not correct. If you forgot your password, contact reception.",
