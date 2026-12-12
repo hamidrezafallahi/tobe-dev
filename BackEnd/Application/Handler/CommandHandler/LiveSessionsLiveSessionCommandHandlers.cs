@@ -16,13 +16,14 @@ namespace LanguageInstitute.Application.Features.LiveSessions;
 
 public class OpenLiveSessionCommandHandler(
     IUnitOfWork db,
-    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier) : IRequestHandler<OpenLiveSessionCommand, ServiceResult<LiveSessionDto>>
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier, IClassPlanningWriteScope writes) : IRequestHandler<OpenLiveSessionCommand, ServiceResult<LiveSessionDto>>
 {
     public async Task<ServiceResult<LiveSessionDto>> Handle(OpenLiveSessionCommand request, CancellationToken cancellationToken)
     {
         if (request.OccurrenceId <= 0)
             return ServiceResult<LiveSessionDto>.Failed("Occurrence is required.");
 
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var courseClass = await db.CourseClasses
             .Include(c => c.Teacher)
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
@@ -95,6 +96,8 @@ public class OpenLiveSessionCommandHandler(
         session.SetAgenda(null, steps, request.TeacherUserId);
         await db.SaveChangesAsync(cancellationToken);
 
+        await tx.CommitAsync(cancellationToken);
+        await tx.DisposeAsync();
         await notifier.LiveClassStartedAsync(session, courseClass);
 
         return ServiceResult<LiveSessionDto>.Ok(new LiveSessionDto(

@@ -153,7 +153,10 @@ public record GenerateOccurrencesResultDto(
     DateOnly ToDateExclusiveUtc,
     int CreatedCount,
     int ExistingSkippedCount,
-    List<ClassSessionOccurrenceDto> Occurrences);
+    List<ClassSessionOccurrenceDto> Occurrences,
+    int? PlannedSessionCount = null,
+    int? RemainingSessionCount = null,
+    int NonCancelledSessionCount = 0);
 
 public record GenerateMyOccurrencesResultDto(
     int WeeksAhead,
@@ -161,7 +164,10 @@ public record GenerateMyOccurrencesResultDto(
     int ClassesSkippedNoSchedule,
     int CreatedCount,
     int ExistingSkippedCount,
-    List<string> SkippedClassTitles);
+    List<string> SkippedClassTitles,
+    List<OccurrenceGenerationFailureDto>? Failures = null);
+
+public record OccurrenceGenerationFailureDto(int ClassId, string ClassTitle, int StatusCode, string? Error);
 
 public record AttendanceRecordDto(
     int Id,

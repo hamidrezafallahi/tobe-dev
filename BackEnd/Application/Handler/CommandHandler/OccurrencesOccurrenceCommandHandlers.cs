@@ -1,12 +1,10 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
-using LanguageInstitute.Domain.Common;
 using LanguageInstitute.Domain.Entities;
-using LanguageInstitute.Domain.Enums;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
+using MediatR;
 
 namespace LanguageInstitute.Application.Features.Occurrences;
 
@@ -19,24 +17,30 @@ public class GenerateClassOccurrencesCommandValidator : AbstractValidator<Genera
     }
 }
 
-public class GenerateClassOccurrencesCommandHandler(IUnitOfWork db)
+public class GenerateClassOccurrencesCommandHandler(IUnitOfWork db, IClassPlanningWriteScope writes)
     : IRequestHandler<GenerateClassOccurrencesCommand, ServiceResult<GenerateOccurrencesResultDto>>
 {
     public async Task<ServiceResult<GenerateOccurrencesResultDto>> Handle(
-        GenerateClassOccurrencesCommand request,
-        CancellationToken cancellationToken)
+        GenerateClassOccurrencesCommand request, CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses
+        await using var tx = await writes.BeginAsync(cancellationToken);
+        var actor = await db.Users.Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == request.CurrentUserId && u.IsActive && !u.IsDeleted, cancellationToken);
+        if (actor is null || (!RoleNames.HasStaffAccess(actor.Role.Name) && actor.Role.Name != RoleNames.Teacher))
+            return ServiceResult<GenerateOccurrencesResultDto>.Forbidden("Only active staff or the class teacher can generate sessions.");
+        var courseClass = await db.CourseClasses.Include(c => c.Term)
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<GenerateOccurrencesResultDto>.NotFound("Class not found.");
+        if (!RoleNames.HasStaffAccess(actor.Role.Name) && courseClass.TeacherUserId != actor.Id)
+            return ServiceResult<GenerateOccurrencesResultDto>.Forbidden("Only the assigned teacher can generate this class's sessions.");
 
-        var schedules = await db.ClassSchedules
-            .Where(s => s.ClassId == request.ClassId)
-            .ToListAsync(cancellationToken);
-
-        return await ClassOccurrenceMaterializer.MaterializeAsync(
-            db, courseClass, schedules, request.WeeksAhead, request.CurrentUserId, cancellationToken);
+        var schedules = await db.ClassSchedules.Where(s => s.ClassId == request.ClassId).ToListAsync(cancellationToken);
+        var result = await ClassOccurrenceMaterializer.MaterializeAsync(db, courseClass, schedules,
+            request.WeeksAhead, request.FromDateUtc, actor.Id, cancellationToken);
+        if (result.IsSuccess)
+            await tx.CommitAsync(cancellationToken);
+        return result;
     }
 }
 
@@ -49,49 +53,29 @@ public class GenerateMyOccurrencesCommandValidator : AbstractValidator<GenerateM
     }
 }
 
-public class GenerateMyOccurrencesCommandHandler(IUnitOfWork db)
+public class GenerateMyOccurrencesCommandHandler(IUnitOfWork db, IClassPlanningWriteScope writes)
     : IRequestHandler<GenerateMyOccurrencesCommand, ServiceResult<GenerateMyOccurrencesResultDto>>
 {
     public async Task<ServiceResult<GenerateMyOccurrencesResultDto>> Handle(
-        GenerateMyOccurrencesCommand request,
-        CancellationToken cancellationToken)
+        GenerateMyOccurrencesCommand request, CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var user = await db.Users.Include(u => u.Role)
-            .FirstOrDefaultAsync(u => u.Id == request.UserId, cancellationToken);
-        if (user is null)
-            return ServiceResult<GenerateMyOccurrencesResultDto>.NotFound("User not found.");
+            .FirstOrDefaultAsync(u => u.Id == request.UserId && u.IsActive && !u.IsDeleted, cancellationToken);
+        if (user is null || request.CurrentUserId != user.Id
+            || (!RoleNames.HasStaffAccess(user.Role.Name) && user.Role.Name != RoleNames.Teacher))
+            return ServiceResult<GenerateMyOccurrencesResultDto>.Forbidden("Only active staff or the assigned teacher can generate sessions.");
 
-        var role = user.Role.Name;
-        var query = db.CourseClasses.AsQueryable();
-        if (role.Equals(RoleNames.Student, StringComparison.OrdinalIgnoreCase))
-        {
-            query = query.Where(c => c.Enrollments.Any(e =>
-                e.StudentUserId == request.UserId
-                && (e.Status == EnrollmentStatus.Active
-                    || e.Status == EnrollmentStatus.PendingPayment
-                    || e.Status == EnrollmentStatus.Suspended)));
-        }
-        else if (role.Equals(RoleNames.Teacher, StringComparison.OrdinalIgnoreCase))
-        {
-            query = query.Where(c => c.TeacherUserId == request.UserId);
-        }
+        var query = db.CourseClasses.Include(c => c.Term).AsQueryable();
+        if (!RoleNames.HasStaffAccess(user.Role.Name))
+            query = query.Where(c => c.TeacherUserId == user.Id);
 
-        var classes = await query.OrderBy(c => c.Title).ToListAsync(cancellationToken);
-        if (classes.Count == 0)
-        {
-            return ServiceResult<GenerateMyOccurrencesResultDto>.Ok(new GenerateMyOccurrencesResultDto(
-                request.WeeksAhead, 0, 0, 0, 0, []));
-        }
-
+        var classes = await query.OrderBy(c => c.Id).ToListAsync(cancellationToken);
         var classIds = classes.Select(c => c.Id).ToList();
-        var schedules = await db.ClassSchedules
-            .Where(s => classIds.Contains(s.ClassId))
-            .ToListAsync(cancellationToken);
-        var byClass = schedules
-            .GroupBy(s => s.ClassId)
-            .ToDictionary(g => g.Key, g => g.ToList());
-
+        var schedules = await db.ClassSchedules.Where(s => classIds.Contains(s.ClassId)).ToListAsync(cancellationToken);
+        var byClass = schedules.GroupBy(s => s.ClassId).ToDictionary(g => g.Key, g => g.ToList());
         var skippedTitles = new List<string>();
+        var failures = new List<OccurrenceGenerationFailureDto>();
         var created = 0;
         var existingSkipped = 0;
         var processed = 0;
@@ -106,23 +90,18 @@ public class GenerateMyOccurrencesCommandHandler(IUnitOfWork db)
             }
 
             processed++;
-            var result = await ClassOccurrenceMaterializer.MaterializeAsync(
-                db, courseClass, classSchedules, request.WeeksAhead, request.CurrentUserId, cancellationToken);
+            var result = await ClassOccurrenceMaterializer.MaterializeAsync(db, courseClass, classSchedules,
+                request.WeeksAhead, request.FromDateUtc, user.Id, cancellationToken);
             if (!result.IsSuccess || result.Data is null)
+            {
+                failures.Add(new(courseClass.Id, courseClass.Title, result.StatusCode, result.Error));
                 continue;
-
+            }
             created += result.Data.CreatedCount;
             existingSkipped += result.Data.ExistingSkippedCount;
         }
-
+        await tx.CommitAsync(cancellationToken);
         return ServiceResult<GenerateMyOccurrencesResultDto>.Ok(new GenerateMyOccurrencesResultDto(
-            request.WeeksAhead,
-            processed,
-            skippedTitles.Count,
-            created,
-            existingSkipped,
-            skippedTitles));
+            request.WeeksAhead, processed, skippedTitles.Count, created, existingSkipped, skippedTitles, failures));
     }
 }
-
-

@@ -28,6 +28,7 @@ public static class DependencyInjection
 
         services.AddScoped<Domain.Interfaces.IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserManagementWriteScope, UserManagementWriteScope>();
+        services.AddScoped<IClassPlanningWriteScope, ClassPlanningWriteScope>();
         services.AddScoped<UserLifecycleSql>();
         services.AddScoped<IUserLifecycleService, UserLifecycleService>();
         services.AddSingleton<LanguageInstitute.Application.Common.Identity.LoginAttemptGate>();

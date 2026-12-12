@@ -160,10 +160,11 @@ public class CreateClassFromCourseCommandHandler(
 
 public class UpdateClassCommandHandler(
     IUnitOfWork db,
-    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier) : IRequestHandler<UpdateClassCommand, ServiceResult<CourseClassDto>>
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier, IClassPlanningWriteScope writes) : IRequestHandler<UpdateClassCommand, ServiceResult<CourseClassDto>>
 {
     public async Task<ServiceResult<CourseClassDto>> Handle(UpdateClassCommand request, CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var entity = await db.CourseClasses
             .Include(c => c.Teacher)
             .Include(c => c.Term)
@@ -227,6 +228,8 @@ public class UpdateClassCommandHandler(
             return ServiceResult<CourseClassDto>.Failed(ex.Message);
         }
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        await tx.DisposeAsync();
 
         if (entity.TeacherUserId != previousTeacherId)
             await notifier.ClassAssignedToTeacherAsync(entity.Id, entity.Title, entity.TeacherUserId);
@@ -239,16 +242,18 @@ public class UpdateClassCommandHandler(
     }
 }
 
-public class DeleteClassCommandHandler(IUnitOfWork db) : IRequestHandler<DeleteClassCommand, ServiceResult<object>>
+public class DeleteClassCommandHandler(IUnitOfWork db, IClassPlanningWriteScope writes) : IRequestHandler<DeleteClassCommand, ServiceResult<object>>
 {
     public async Task<ServiceResult<object>> Handle(DeleteClassCommand request, CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var entity = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
         if (entity is null)
             return ServiceResult<object>.Failed("Class not found.");
 
         entity.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
         return ServiceResult<object>.Ok(new { deleted = true });
     }
 }

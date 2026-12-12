@@ -424,12 +424,13 @@ public class SetModuleItemCompletionCommandHandler(IUnitOfWork db)
 
 public class CreateMakeupOccurrenceCommandHandler(
     IUnitOfWork db,
-    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier, IClassPlanningWriteScope writes)
     : IRequestHandler<CreateMakeupOccurrenceCommand, ServiceResult<ClassSessionOccurrenceDto>>
 {
     public async Task<ServiceResult<ClassSessionOccurrenceDto>> Handle(CreateMakeupOccurrenceCommand request, CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
+        await using var tx = await writes.BeginAsync(cancellationToken);
+        var courseClass = await db.CourseClasses.Include(c => c.Term).FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<ClassSessionOccurrenceDto>.NotFound("Class not found.");
         var user = await ClassroomAccess.UserWithRoleAsync(db, request.CurrentUserId, cancellationToken);
@@ -442,6 +443,25 @@ public class CreateMakeupOccurrenceCommandHandler(
         var endsAt = DateTime.SpecifyKind(request.EndsAtUtc, DateTimeKind.Utc);
         if ((endsAt - startsAt).TotalMinutes is < 15 or > 240)
             return ServiceResult<ClassSessionOccurrenceDto>.Failed("A session must last between 15 and 240 minutes.");
+
+        if (courseClass.PlannedSessionCount is int plannedCount)
+        {
+            if (!courseClass.IsActive || courseClass.Term is null || courseClass.Term.Status == AcademicTermStatus.Closed
+                || DateOnly.FromDateTime(startsAt) < courseClass.Term.StartDate
+                || DateOnly.FromDateTime(endsAt.AddTicks(-1)) > courseClass.Term.EndDate)
+                return ServiceResult<ClassSessionOccurrenceDto>.Conflict("Make-up session must be within an active class's open term.");
+            if (courseClass.SessionDurationMinutes is int minutes && endsAt - startsAt != TimeSpan.FromMinutes(minutes))
+                return ServiceResult<ClassSessionOccurrenceDto>.Conflict("Make-up duration must match the class session duration.");
+            if (await db.ClassSessionOccurrences.CountAsync(o => o.ClassId == courseClass.Id
+                && o.Status != OccurrenceStatus.Cancelled, cancellationToken) >= plannedCount)
+                return ServiceResult<ClassSessionOccurrenceDto>.Conflict("The class has reached its planned session count.");
+            if (await db.ClassSessionOccurrences.AnyAsync(o => o.ClassId == courseClass.Id
+                && o.Status != OccurrenceStatus.Cancelled && o.StartsAtUtc < endsAt && startsAt < o.EndsAtUtc, cancellationToken))
+                return ServiceResult<ClassSessionOccurrenceDto>.Conflict("A session already overlaps this time.");
+        }
+        if (await db.ClassSessionOccurrences.IgnoreQueryFilters().AnyAsync(o => o.ClassId == courseClass.Id
+            && o.StartsAtUtc == startsAt, cancellationToken))
+            return ServiceResult<ClassSessionOccurrenceDto>.Conflict("A historical or existing session already uses this start time.");
 
         // Teacher double-booking guard (same rule as weekly schedules, applied to concrete sessions).
         if (courseClass.TeacherUserId is int teacherId)
@@ -456,10 +476,13 @@ public class CreateMakeupOccurrenceCommandHandler(
                 return ServiceResult<ClassSessionOccurrenceDto>.Conflict("The teacher already has a session at this time.");
         }
 
-        var nextSeq = (await db.ClassSessionOccurrences
+        var maxSeq = await db.ClassSessionOccurrences.IgnoreQueryFilters()
             .Where(o => o.ClassId == courseClass.Id)
             .Select(o => (int?)o.SequenceNo)
-            .MaxAsync(cancellationToken) ?? 0) + 1;
+            .MaxAsync(cancellationToken) ?? 0;
+        if (maxSeq == int.MaxValue)
+            return ServiceResult<ClassSessionOccurrenceDto>.Conflict("Session sequence limit reached.");
+        var nextSeq = maxSeq + 1;
 
         ClassSessionOccurrence occurrence;
         try
@@ -474,6 +497,8 @@ public class CreateMakeupOccurrenceCommandHandler(
 
         db.ClassSessionOccurrences.Add(occurrence);
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        await tx.DisposeAsync();
         await notifier.MakeupSessionAddedAsync(occurrence, courseClass, user.Id);
         return ServiceResult<ClassSessionOccurrenceDto>.Ok(new ClassSessionOccurrenceDto(
             occurrence.Id, occurrence.ClassId, courseClass.Title, occurrence.StartsAtUtc, occurrence.EndsAtUtc,
@@ -484,11 +509,12 @@ public class CreateMakeupOccurrenceCommandHandler(
 
 public class CancelOccurrenceCommandHandler(
     IUnitOfWork db,
-    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier, IClassPlanningWriteScope writes)
     : IRequestHandler<CancelOccurrenceCommand, ServiceResult<ClassSessionOccurrenceDto>>
 {
     public async Task<ServiceResult<ClassSessionOccurrenceDto>> Handle(CancelOccurrenceCommand request, CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var occurrence = await db.ClassSessionOccurrences.Include(o => o.Class)
             .FirstOrDefaultAsync(o => o.Id == request.OccurrenceId, cancellationToken);
         if (occurrence is null)
@@ -511,6 +537,8 @@ public class CancelOccurrenceCommandHandler(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        await tx.DisposeAsync();
         await notifier.SessionCancelledAsync(occurrence, user.Id);
         return ServiceResult<ClassSessionOccurrenceDto>.Ok(new ClassSessionOccurrenceDto(
             occurrence.Id, occurrence.ClassId, occurrence.Class.Title, occurrence.StartsAtUtc, occurrence.EndsAtUtc,

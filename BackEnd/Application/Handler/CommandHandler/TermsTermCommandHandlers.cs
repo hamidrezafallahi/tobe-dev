@@ -47,13 +47,14 @@ public class CreateAcademicTermCommandHandler(IUnitOfWork db)
     }
 }
 
-public class UpdateAcademicTermCommandHandler(IUnitOfWork db)
+public class UpdateAcademicTermCommandHandler(IUnitOfWork db, IClassPlanningWriteScope writes)
     : IRequestHandler<UpdateAcademicTermCommand, ServiceResult<AcademicTermDto>>
 {
     public async Task<ServiceResult<AcademicTermDto>> Handle(
         UpdateAcademicTermCommand request,
         CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
         if (term is null)
             return ServiceResult<AcademicTermDto>.NotFound("Term not found.");
@@ -71,17 +72,19 @@ public class UpdateAcademicTermCommandHandler(IUnitOfWork db)
             return ServiceResult<AcademicTermDto>.Conflict("Term code already exists.");
 
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
         return ServiceResult<AcademicTermDto>.Ok(Map.ToDto(term));
     }
 }
 
-public class SetAcademicTermStatusCommandHandler(IUnitOfWork db)
+public class SetAcademicTermStatusCommandHandler(IUnitOfWork db, IClassPlanningWriteScope writes)
     : IRequestHandler<SetAcademicTermStatusCommand, ServiceResult<AcademicTermDto>>
 {
     public async Task<ServiceResult<AcademicTermDto>> Handle(
         SetAcademicTermStatusCommand request,
         CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
         if (term is null)
             return ServiceResult<AcademicTermDto>.NotFound("Term not found.");
@@ -92,6 +95,7 @@ public class SetAcademicTermStatusCommandHandler(IUnitOfWork db)
             term.Close(request.CurrentUserId);
 
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
         return ServiceResult<AcademicTermDto>.Ok(Map.ToDto(term));
     }
 }
