@@ -5255,7 +5255,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("Email")
-                        .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
@@ -5303,7 +5302,7 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique()
-                        .HasFilter("\"IsDeleted\" = false");
+                        .HasFilter("\"IsDeleted\" = false AND \"Email\" IS NOT NULL");
 
                     b.HasIndex("IsDeleted");
 

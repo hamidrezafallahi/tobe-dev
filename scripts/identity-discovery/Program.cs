@@ -58,7 +58,8 @@ if (authorization)
 const string baselineMigration = "20261209072319_ContentLanguages";
 const string verifiedMigration = "20261211200000_VerifiedIdentityStorage";
 const string usernameMigration = "20261212134500_UserLoginIdentity";
-const string finalMigration = "20261212135000_SharedUserContacts";
+const string sharedMigration = "20261212135000_SharedUserContacts";
+const string finalMigration = "20261212140000_OptionalUserEmail";
 if (releaseMigration)
 {
     await using var releaseDb = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
@@ -114,6 +115,22 @@ if (releaseMigration)
             FROM public."Roles" CROSS JOIN (VALUES ('contact@example.invalid',true),('contact@example.invalid',false),('sibling@example.invalid',false)) AS f(email,deleted)
             WHERE "Name"='tiv2-fixture';
             """);
+        await Run("""
+            INSERT INTO public."Users" ("Email","Username","IsForeignNational","FullName","Phone","PasswordHash","RoleId","CreatedAt","IsActive","IsDeleted")
+            SELECT NULL, username,true,'Synthetic fixture','+12025550123','fixture',"Id",now(),true,false
+            FROM public."Roles" CROSS JOIN (VALUES ('fixture.one'),('fixture.two')) AS f(username)
+            WHERE "Name"='tiv2-fixture';
+            """);
+        await Run("SAVEPOINT missing_identity");
+        bool missingIdentityRejected=false;
+        try { await Run("""
+            INSERT INTO public."Users" ("Email","FullName","PasswordHash","RoleId","CreatedAt","IsActive","IsDeleted")
+            SELECT NULL,'Synthetic fixture','fixture',"Id",now(),true,false
+            FROM public."Roles" WHERE "Name"='tiv2-fixture';
+            """); }
+        catch(PostgresException e) when(e.SqlState=="23514" && e.ConstraintName=="CK_Users_LoginIdentityPresent") { missingIdentityRejected=true; }
+        await Run("ROLLBACK TO SAVEPOINT missing_identity");
+        if(!missingIdentityRejected) throw new InvalidOperationException("Missing login identity was not rejected.");
         await Run("SAVEPOINT duplicate_email");
         bool rejected=false;
         try { await Run("""
@@ -126,6 +143,10 @@ if (releaseMigration)
         if(!rejected) throw new InvalidOperationException("Live email duplicate was not rejected.");
         await tx.RollbackAsync();
     }
+    await migrator.MigrateAsync(sharedMigration);
+    if (!await Check("""
+        SELECT attnotnull FROM pg_attribute WHERE attrelid='public."Users"'::regclass AND attname='Email'
+        """)) throw new InvalidOperationException("Optional email rollback did not restore NOT NULL.");
     await migrator.MigrateAsync(usernameMigration);
     if (!await Check("""
         SELECT count(*)=2 FROM pg_index i JOIN pg_class x ON x.oid=i.indexrelid

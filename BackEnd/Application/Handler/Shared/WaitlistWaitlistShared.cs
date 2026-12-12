@@ -175,13 +175,13 @@ internal static class WaitlistMap
         WaitlistEntry w,
         string? classTitle,
         string studentName,
-        string studentEmail) => new(
+        string? studentEmail) => new(
         w.Id,
         w.ClassId,
         classTitle,
         w.StudentUserId,
         studentName,
-        studentEmail,
+        studentEmail ?? "",
         w.Position,
         w.Status.ToString(),
         w.QueuedAt,

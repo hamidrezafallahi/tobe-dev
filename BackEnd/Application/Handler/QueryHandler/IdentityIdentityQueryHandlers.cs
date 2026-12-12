@@ -20,7 +20,7 @@ public class GetMeQueryHandler(IUnitOfWork db) : IRequestHandler<GetMeQuery, Ser
             return ServiceResult<UserDto>.Failed("User not found.");
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email, user.FullName, user.Phone, user.Role.Name, user.IsActive, user.MustChangePassword));
+            user.Id, user.Email ?? "", user.FullName, user.Phone, user.Role.Name, user.IsActive, user.MustChangePassword));
     }
 }
 

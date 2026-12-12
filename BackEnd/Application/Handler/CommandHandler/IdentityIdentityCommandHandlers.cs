@@ -15,7 +15,7 @@ public class RegisterStudentCommandValidator : AbstractValidator<RegisterStudent
 {
     public RegisterStudentCommandValidator()
     {
-        RuleFor(x => x.Email).NotEmpty().EmailAddress();
+        RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
         RuleFor(x => x.Password).NotEmpty().MinimumLength(8);
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(200);
     }
@@ -33,7 +33,7 @@ public class RegisterStudentCommandHandler(
         const string rejected = "Registration could not be completed.";
         var email = IdentityNormalizer.Email(request.Email);
         var phone = IdentityNormalizer.Phone(request.Phone);
-        if (email.State != IdentityValueState.Valid || IdentityReservation.IsInternalEmail(email.Canonical!)
+        if (email.State == IdentityValueState.Invalid || IdentityReservation.IsInternalEmail(email.Canonical)
             || phone.State == IdentityValueState.Invalid)
             return ServiceResult<AuthTokensDto>.Failed(rejected);
 
@@ -49,7 +49,9 @@ public class RegisterStudentCommandHandler(
             if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
                 return ServiceResult<AuthTokensDto>.Failed(rejected);
         }
-        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, null, null, cancellationToken);
+        if (email.State == IdentityValueState.Missing && username is null)
+            return ServiceResult<AuthTokensDto>.Failed(rejected);
+        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical, null, null, cancellationToken);
         if (conflict == IdentityConflict.CapacityExceeded)
             return ServiceResult<AuthTokensDto>.Failed("Registration is temporarily unavailable.", 503);
         if (conflict != IdentityConflict.None)
@@ -59,8 +61,8 @@ public class RegisterStudentCommandHandler(
         if (studentRole is null)
             return ServiceResult<AuthTokensDto>.Failed("Student role is not configured.");
 
-        var user = User.Create(email.Canonical!, "temp", request.FullName, studentRole.Id, phone.Canonical);
-        if (username is not null) user.SetLoginIdentity(request.IsForeignNational!.Value, username);
+        var user = User.Create(email.Canonical, "temp", request.FullName, studentRole.Id, phone.Canonical,
+            username: username, isForeignNational: request.IsForeignNational);
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password));
         db.Users.Add(user);
         AuthTokensDto tokens;

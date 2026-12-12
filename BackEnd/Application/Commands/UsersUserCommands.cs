@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LanguageInstitute.Application.Features.Users;
 
 public record CreateUserCommand(
-    string Email,
+    string? Email,
     string Password,
     string FullName,
     string Role,

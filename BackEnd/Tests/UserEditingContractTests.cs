@@ -141,6 +141,58 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
+    public async Task Email_less_accounts_login_independently_and_legacy_accounts_cannot_lose_last_login()
+    {
+        var director = await Director();
+        var name1 = $"first.{Guid.NewGuid():N}";
+        var name2 = $"second.{Guid.NewGuid():N}";
+        async Task<int> Add(string username)
+        {
+            using var r=await Send(director,HttpMethod.Post,"/api/Users",new {
+                email=(string?)null, password=Password, fullName="Optional email fixture", role="Student",
+                phone="+12025550129", isForeignNational=true, username });
+            r.EnsureSuccessStatusCode();
+            using var doc=JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+            return doc.RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        }
+        var a=await Add(name1); var b=await Add(name2);
+        Assert.NotEqual(a,b);
+        Assert.NotEmpty(await Login(name1)); Assert.NotEmpty(await Login(name2));
+        using var shared=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier="+12025550129",password=Password });
+        Assert.Equal(HttpStatusCode.Unauthorized,shared.StatusCode);
+        var legacy=await Create(director);
+        await Check(director,legacy.Id,new { email=(string?)null },HttpStatusCode.BadRequest);
+        Assert.NotEmpty(await Login(legacy.Email));
+        var newName=$"legacy.{Guid.NewGuid():N}";
+        var stale=await Login(legacy.Email);
+        await Check(director,legacy.Id,new { email=(string?)null,isForeignNational=true,username=newName },HttpStatusCode.OK);
+        using var oldSession=await Send(stale,HttpMethod.Get,"/api/Identity/me");
+        Assert.Equal(HttpStatusCode.Unauthorized,oldSession.StatusCode);
+        using var oldLogin=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=legacy.Email,password=Password });
+        Assert.Equal(HttpStatusCode.Unauthorized,oldLogin.StatusCode);
+        Assert.NotEmpty(await Login(newName));
+        using var scope=_factory.Services.CreateScope();
+        var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal(3,await db.Set<User>().CountAsync(u=>(u.Id==a || u.Id==b || u.Id==legacy.Id) && u.Email==null));
+        Assert.Equal("",(await Get(director,a)).GetProperty("email").GetString());
+        using var deleted=await Send(director,HttpMethod.Delete,$"/api/Users/{a}");
+        deleted.EnsureSuccessStatusCode();
+        using var restore=await Send(director,HttpMethod.Post,$"/api/Users/lifecycle/{a}/restore");
+        restore.EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task Public_registration_with_valid_username_can_omit_email_but_not_both()
+    {
+        var username=$"public.{Guid.NewGuid():N}";
+        using var missing=await Send(null,HttpMethod.Post,"/api/Identity/register",new { password=Password,fullName="Fixture" });
+        Assert.Equal(HttpStatusCode.BadRequest,missing.StatusCode);
+        using var registered=await Send(null,HttpMethod.Post,"/api/Identity/register",new { password=Password,fullName="Fixture",isForeignNational=true,username });
+        registered.EnsureSuccessStatusCode();
+        Assert.NotEmpty(await Login(username));
+    }
+
+    [Fact]
     public void Dto_distinguishes_omission_null_and_false_and_disallows_presence_spoofing()
     {
         var options=new JsonSerializerOptions(JsonSerializerDefaults.Web);

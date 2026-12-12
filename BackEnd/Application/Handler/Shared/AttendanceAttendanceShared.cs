@@ -82,7 +82,7 @@ internal static class LiveAttendanceAssist
             return new AttendanceSuggestionRowDto(
                 e.StudentUserId,
                 e.Student.FullName,
-                e.Student.Email,
+                e.Student.Email ?? "",
                 suggested.ToString(),
                 presentSeconds,
                 threshold,
@@ -189,7 +189,7 @@ public static class ClassAttendanceReportBuilder
                     occ.SequenceNo,
                     student.StudentUserId,
                     student.FullName,
-                    student.Email,
+                    student.Email ?? "",
                     mark?.Status.ToString(),
                     mark?.Source.ToString(),
                     mark?.MarkedAt,

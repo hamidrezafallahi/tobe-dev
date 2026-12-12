@@ -70,7 +70,7 @@ public class UsersController(IMediator mediator, IServiceScopeFactory scopeFacto
 /// <summary>Excel workbook containing the users to create or update.</summary>
 public sealed record ImportUsersRequest(IFormFile File);
 
-public record CreateUserRequest(string Email, string Password, string FullName, string Role, string? Phone,
+public record CreateUserRequest(string? Email, string Password, string FullName, string Role, string? Phone,
     bool? IsForeignNational = null, string? Username = null);
 // Preserve the legacy JSON names, but track explicit null separately from omission.
 public sealed class UpdateUserRequest

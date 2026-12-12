@@ -11,14 +11,15 @@ public static class IdentityReservation
 {
     private const int MaxRows = 100_000;
 
-    public static bool IsInternalEmail(string canonical)
-        => canonical.EndsWith("@guest.invalid", StringComparison.Ordinal)
+    public static bool IsInternalEmail(string? canonical)
+        => canonical?.EndsWith("@guest.invalid", StringComparison.Ordinal) == true
            || canonical is "director@institute.local" or "developer@institute.local"
                or "staff@institute.local" or "teacher@institute.local" or "student@institute.local";
 
     public static async Task<IdentityConflict> CheckAsync(IUnitOfWork db, string? email, string? phone,
         int? excludeUserId, CancellationToken ct)
     {
+        if (email is null && phone is null) return IdentityConflict.None;
         // Inactive accounts still own their login identities; deleted accounts do not.
         // Phone collision checks are now for authentication ambiguity, not account writes.
         var query = db.Users.AsNoTracking()
@@ -31,7 +32,7 @@ public static class IdentityReservation
         await foreach (var row in query.AsAsyncEnumerable().WithCancellation(ct))
         {
             if (++count > MaxRows) return IdentityConflict.CapacityExceeded;
-            if (email is not null && string.Equals(row.Email.Trim().ToLowerInvariant(), email, StringComparison.Ordinal))
+            if (email is not null && string.Equals(row.Email?.Trim().ToLowerInvariant(), email, StringComparison.Ordinal))
                 return IdentityConflict.Email;
             if (phone is not null && string.Equals(IdentityNormalizer.Phone(row.Phone).Canonical, phone, StringComparison.Ordinal))
                 phoneConflict = true;

@@ -24,7 +24,7 @@ public class GetUsersQueryHandler(IUnitOfWork db) : IRequestHandler<GetUsersQuer
             ? query.OrderByDescending(u => u.CreatedAt).ThenByDescending(u => u.Id)
             : query.OrderBy(u => u.FullName).ThenBy(u => u.Id);
         var users = await ordered
-            .Select(u => new UserDto(u.Id, u.Email, u.FullName, u.Phone, u.Role.Name, u.IsActive, u.MustChangePassword))
+            .Select(u => new UserDto(u.Id, u.Email ?? "", u.FullName, u.Phone, u.Role.Name, u.IsActive, u.MustChangePassword))
             .ToListAsync(cancellationToken);
 
         return ServiceResult<List<UserDto>>.Ok(users);
@@ -41,7 +41,7 @@ public class GetUserByIdQueryHandler(IUnitOfWork db) : IRequestHandler<GetUserBy
             return ServiceResult<UserDto>.Failed("User not found.");
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email, user.FullName, user.Phone, user.Role.Name, user.IsActive, user.MustChangePassword));
+            user.Id, user.Email ?? "", user.FullName, user.Phone, user.Role.Name, user.IsActive, user.MustChangePassword));
     }
 }
 

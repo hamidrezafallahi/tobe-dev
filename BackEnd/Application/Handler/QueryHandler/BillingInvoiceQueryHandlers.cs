@@ -99,7 +99,7 @@ public class GetInvoicesQueryHandler(IUnitOfWork db)
             var term = request.Q.Trim().ToLower();
             query = query.Where(i =>
                 i.Student.FullName.ToLower().Contains(term)
-                || i.Student.Email.ToLower().Contains(term)
+                || (i.Student.Email != null && i.Student.Email.ToLower().Contains(term))
                 || (i.Enrollment != null && i.Enrollment.Class.Title.ToLower().Contains(term)));
         }
 

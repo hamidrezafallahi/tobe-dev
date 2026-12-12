@@ -9,7 +9,7 @@ using System.Security.Claims;
 
 namespace LanguageInstitute.Application.Features.Identity;
 
-public record RegisterStudentCommand(string Email, string Password, string FullName, string? Phone,
+public record RegisterStudentCommand(string? Email, string Password, string FullName, string? Phone,
     bool? IsForeignNational = null, string? Username = null)
     : IRequest<ServiceResult<AuthTokensDto>>;
 

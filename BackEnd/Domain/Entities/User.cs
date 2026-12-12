@@ -6,7 +6,7 @@ public class User : BaseEntity
 {
     private User() { }
 
-    public string Email { get; private set; } = string.Empty;
+    public string? Email { get; private set; }
     // Null represents an existing/system account whose identity has not been supplied.
     public string? Username { get; private set; }
     public bool? IsForeignNational { get; private set; }
@@ -20,15 +20,19 @@ public class User : BaseEntity
     public ICollection<RefreshToken> RefreshTokens { get; private set; } = new List<RefreshToken>();
 
     public static User Create(
-        string email,
+        string? email,
         string passwordHash,
         string fullName,
         int roleId,
         string? phone = null,
-        int? currentUserId = null)
+        int? currentUserId = null,
+        string? username = null,
+        bool? isForeignNational = null)
     {
-        if (string.IsNullOrWhiteSpace(email))
-            throw new DomainException("Email is required.");
+        if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(username))
+            throw new DomainException("Email or username is required.");
+        if ((username is null) != (isForeignNational is null))
+            throw new DomainException("Choose nationality.");
         if (string.IsNullOrWhiteSpace(passwordHash))
             throw new DomainException("Password hash is required.");
         if (string.IsNullOrWhiteSpace(fullName))
@@ -38,13 +42,14 @@ public class User : BaseEntity
 
         var user = new User
         {
-            Email = email.Trim().ToLowerInvariant(),
+            Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant(),
             PasswordHash = passwordHash,
             FullName = fullName.Trim(),
             Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim(),
             RoleId = roleId
         };
         user.MarkCreated(currentUserId);
+        if (username is not null) user.SetLoginIdentity(isForeignNational!.Value, username, currentUserId);
         return user;
     }
 
@@ -76,10 +81,11 @@ public class User : BaseEntity
     }
 
     // Called by authorized account-management application commands after validation.
-    public void ChangeEmail(string email, int? actorId = null)
+    public void ChangeEmail(string? email, int? actorId = null)
     {
-        if (string.IsNullOrWhiteSpace(email)) throw new DomainException("Email is required.");
-        Email = email;
+        if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(Username))
+            throw new DomainException("Email or username is required.");
+        Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
         MarkUpdated(actorId);
     }
 

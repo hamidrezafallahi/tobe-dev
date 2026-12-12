@@ -148,7 +148,7 @@ public class GetPlacementAdmissionQueryHandler(IUnitOfWork db)
         return ServiceResult<PlacementAdmissionDto>.Ok(new PlacementAdmissionDto(
             student.Id,
             student.FullName,
-            student.Email,
+            student.Email ?? "",
             latest,
             suggestions));
     }

@@ -100,6 +100,10 @@ export default function UsersPage() {
       toast(t(form.isForeignNational ? "identityAdmin.usernameInvalid" : "identityAdmin.nationalCodeInvalid"), true);
       return;
     }
+    if (!form.email.trim() && form.id && !form.identityEnabled) {
+      toast(t("errors.email_or_username_is_required"), true);
+      return;
+    }
     if (form.password && (form.password.trim().length === 0 || form.password.length < 8 || form.password.length > 256)) {
       toast(t("identityAdmin.resetPasswordInvalid"), true);
       return;
@@ -418,8 +422,8 @@ export default function UsersPage() {
               </Field>
             </>}
             <div className="fgrid">
-              <Field label={t("usersAdmin.email")}>
-                <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required maxLength={256} placeholder="name@example.com" />
+              <Field label={t("usersAdmin.email")} optional>
+                <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} maxLength={256} placeholder="name@example.com" />
               </Field>
               <Field label={t("usersAdmin.phone")} hint={t("usersAdmin.mobileHint")} optional>
                 <input className="inp ltr" dir="ltr" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: userPhoneInput(e.target.value) })} placeholder="+98 912 *** ****" maxLength={128} />
