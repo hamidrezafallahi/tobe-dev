@@ -111,7 +111,7 @@ export default function SchedulesPage() {
     if (r.ok) void schedules.refetch();
   }
   async function generate() {
-    if (!classId || !plan || !preview?.valid || preview.upperBound === 0 || mismatch || summary.isFetching) return;
+    if (!classId || !plan || !preview?.valid || preview.upperBound === 0 || mismatch || summary.isFetching || summary.error) return;
     setResult(null);
     const r = await run<GenerationResult>("Occurrences/generate", "POST", { classId: Number(classId), weeksAhead: weeks, fromDateUtc: fromDate });
     if (r.ok && r.data) setResult(r.data);
@@ -126,7 +126,7 @@ export default function SchedulesPage() {
         actions={
           <label className="inpw" style={{ minWidth: 240 }}>
             <span className="sr-only">{t("schedAdmin.class")}</span>
-            <select className="inp" value={classId} disabled={busy} onChange={(e) => setClassId(e.target.value)}>
+            <select data-testid="schedule-class" className="inp" value={classId} disabled={busy} onChange={(e) => setClassId(e.target.value)}>
               {classList.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.title}
@@ -182,7 +182,7 @@ export default function SchedulesPage() {
                     cell: (s) => (
                       <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                         {conflictIds.has(s.id) ? <Pill tone="bad">{t("schedAdmin.conflictPill")}</Pill> : null}
-                        <button type="button" className="btn ghost xs ic" aria-label={t("schedAdmin.edit")} disabled={busy || !plan} onClick={() => setEditing({ id: s.id, day: String(jsDay(s.dayOfWeek)), start: hm(s.startTime), end: hm(s.endTime), note: s.roomOrOnlineNote ?? "" })}>
+                        <button type="button" className="btn ghost xs ic" aria-label={t("schedAdmin.edit")} disabled={busy || !plan} onClick={() => setEditing({ id: s.id, day: String(jsDay(s.dayOfWeek)), start: hm(s.startTime), end: duration == null ? hm(s.endTime) : endForDuration(hm(s.startTime), duration), note: s.roomOrOnlineNote ?? "" })}>
                           <Icon name="edit" size="s" />
                         </button>
                         <button type="button" className="btn ghost xs ic" aria-label={t("schedAdmin.delete")} disabled={busy || !plan} onClick={() => void remove(s)}>
@@ -260,7 +260,7 @@ export default function SchedulesPage() {
               <div className="well sm">
                 {!mine.length ? t("schedAdmin.addFirst") : preview?.valid ? t("schedAdmin.previewBound", { count: preview.upperBound }) : t("schedAdmin.previewUnavailable")}
               </div>
-              <button type="button" className="btn pri block" data-testid="generate-sessions" disabled={busy || summary.isFetching || !plan || !mine.length || !preview?.valid || preview.upperBound === 0 || mismatch} onClick={() => void generate()}>
+              <button type="button" className="btn pri block" data-testid="generate-sessions" disabled={busy || summary.isFetching || !!summary.error || !plan || !mine.length || !preview?.valid || preview.upperBound === 0 || mismatch} onClick={() => void generate()}>
                 {t("schedAdmin.generate")}
               </button>
               {result?.classId === Number(classId) ? <div role="status" data-testid="generation-result" className="well sm">{t("schedAdmin.result", { created: result.createdCount, skipped: result.existingSkippedCount })}</div> : null}
