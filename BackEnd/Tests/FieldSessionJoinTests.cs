@@ -150,6 +150,7 @@ public class FieldSessionJoinTests : IClassFixture<InstituteApiFactory>
         var email = $"f83{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Field P083 Student",
             password = "Student#12345",

@@ -10,7 +10,7 @@ import { errorText, failureFromRtk } from "@lib/errors";
 import { toLatinDigits } from "@lib/fa";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
-import { normalizeIranMobile } from "@lib/publicSite";
+import { publicContactPhoneForApi } from "@lib/fa";
 import { useCUDDataMutation } from "@services/apiService";
 
 /* Values sent to the API stay Persian (reception reads them); only their labels follow the UI language. */
@@ -103,7 +103,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
       if (!f.firstName.trim()) next.firstName = "placementForm.errFirst";
       if (!f.lastName.trim()) next.lastName = "placementForm.errLast";
       if (!f.phone.trim()) next.phone = "placementForm.errPhoneRequired";
-      else if (!normalizeIranMobile(f.phone)) next.phone = "placementForm.errPhone";
+      else if (!publicContactPhoneForApi(f.phone)) next.phone = "placementForm.errPhone";
       const age = Number(toLatinDigits(f.age.trim()));
       if (!f.age.trim()) next.age = "placementForm.errAgeRequired";
       else if (!Number.isInteger(age) || age < 4 || age > 100) next.age = "placementForm.errAge";
@@ -120,7 +120,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
       setStep(1);
       return;
     }
-    const phone = normalizeIranMobile(f.phone)!;
+    const phone = publicContactPhoneForApi(f.phone)!;
     const result = await cud({
       url: "PlacementRequests",
       method: "POST",
@@ -225,7 +225,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
             <input className={cx("inp", errors.lastName && "err")} value={f.lastName} onChange={(e) => set("lastName", e.target.value)} autoComplete="family-name" name="lastName" />
           </Field>
           <Field label={t("placementForm.mobile")} hint={t("placementForm.mobileHint")} error={err("phone")}>
-            <input className={cx("inp ltr", errors.phone && "err")} type="tel" inputMode="tel" placeholder={t("placementForm.mobilePlaceholder")} value={f.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel" name="phone" />
+            <input className={cx("inp ltr", errors.phone && "err")} type="tel" inputMode="tel" placeholder={t("placementForm.mobilePlaceholder")} value={f.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel" name="phone" maxLength={128} />
           </Field>
           <Field label={t("placementForm.age")} error={err("age")}>
             <input className={cx("inp", errors.age && "err")} inputMode="numeric" placeholder={t("placementForm.agePlaceholder")} value={f.age} onChange={(e) => set("age", e.target.value)} name="age" />

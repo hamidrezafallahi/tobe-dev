@@ -163,6 +163,7 @@ public class ChatModerationTests : IClassFixture<InstituteApiFactory>
         var email = $"cm{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Chat Mod Student",
             password = "Student#12345",

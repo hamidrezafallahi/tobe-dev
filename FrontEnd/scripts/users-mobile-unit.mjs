@@ -1,17 +1,23 @@
 import assert from "node:assert/strict";
-import { iranMobileForApi, iranMobileInput, isIranMobile } from "../lib/fa.ts";
+import { readFileSync } from "node:fs";
+import { userPhoneForApi, userPhoneInput } from "../lib/fa.ts";
 
-for (const raw of ["9121234567", "۹۱۲۱۲۳۴۵۶۷", "٩١٢١٢٣٤٥٦٧", "09121234567", "+989121234567", " +۹۸۹۱۲۱۲۳۴۵۶۷ "]) {
-  const local = iranMobileInput(raw);
-  assert.equal(local, "9121234567");
-  assert.equal(isIranMobile(local), true);
-  assert.equal(iranMobileForApi(local), "+989121234567");
-}
-for (const raw of ["", "912", "8121234567", "91212345670", "912123456x", "+449121234567", "0912123456", "912 1234567"]) {
-  const local = iranMobileInput(raw);
-  assert.equal(isIranMobile(local), false);
-  assert.equal(iranMobileForApi(local), null);
-}
-assert.equal(iranMobileForApi("+989121234567"), null);
-assert.equal(iranMobileInput(""), "");
-console.log("USERS_MOBILE_UNIT_OK");
+for (const [raw, expected] of [
+  ["9121234567", "+989121234567"],
+  ["۹۱۲۱۲۳۴۵۶۷", "+989121234567"],
+  ["09121234567", "09121234567"],
+  ["+989121234567", "+989121234567"],
+  ["+374 77 123456", "+374 77 123456"],
+  ["+1 (202) 555-0123", "+1 (202) 555-0123"],
+  ["۰۰۴۹ ۱۵۱ ۲۳۴۵۶۷۸۹", "0049 151 23456789"],
+  [" +۴۴ ۷۹۱۱ ۱۲۳۴۵۶ ", "+44 7911 123456"],
+  ["", null],
+  ["   ", null],
+  ["invalid", "invalid"], // server rejects invalid numbers; never silently replace with null
+]) assert.equal(userPhoneForApi(raw), expected);
+assert.equal(userPhoneInput("+۳۷۴ ۷۷ "), "+374 77 ");
+const page = readFileSync(new URL("../app/dashboard/users/page.tsx", import.meta.url), "utf8");
+assert.ok(!page.includes("iranMobileInput"));
+assert.ok(!page.includes('pattern={form.id'));
+assert.ok(page.includes('autoComplete="tel"'));
+console.log("USERS_INTERNATIONAL_PHONE_UNIT_OK");

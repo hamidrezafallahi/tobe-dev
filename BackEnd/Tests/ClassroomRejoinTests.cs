@@ -87,6 +87,7 @@ public class ClassroomRejoinTests : IClassFixture<InstituteApiFactory>
         var email = $"rj{Guid.NewGuid():N}"[..12] + "@institute.local";
         var studentId = await PostForIdAsync(director, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Rejoin Student",
             password = "Student#12345",

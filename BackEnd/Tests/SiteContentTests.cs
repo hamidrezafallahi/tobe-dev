@@ -115,6 +115,19 @@ public class SiteContentTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(staff, HttpMethod.Get, $"/api/ContactRequests/{id}")).StatusCode);
     }
 
+    [Theory]
+    [InlineData("+1 (202) 555-0123", "+12025550123")]
+    [InlineData("۰۰۳۷۴ ۷۷ ۱۲۳۴۵۶", "+37477123456")]
+    public async Task Contact_request_accepts_international_contact_numbers(string input,string canonical)
+    {
+        var created=await DataAsync(await _client.PostAsJsonAsync("/api/ContactRequests",new {
+            firstName="Global",lastName="Fixture",phoneNumber=input }));
+        var id=created.GetProperty("id").GetInt32();
+        var staff=await LoginAsync("staff@institute.local");
+        var row=await GetOkAsync(staff,$"/api/ContactRequests/{id}");
+        Assert.Equal(canonical,row.GetProperty("phoneNumber").GetString());
+    }
+
     [Fact]
     public async Task Contact_request_honeypot_validation_and_privacy()
     {

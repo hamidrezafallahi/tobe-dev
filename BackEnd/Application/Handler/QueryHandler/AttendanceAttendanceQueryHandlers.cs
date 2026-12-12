@@ -45,7 +45,7 @@ public class GetOccurrenceAttendanceQueryHandler(IUnitOfWork db)
             return new AttendanceRosterRowDto(
                 e.StudentUserId,
                 e.Student.FullName,
-                e.Student.Email,
+                e.Student.Email ?? "",
                 mark?.Id,
                 mark?.Status.ToString(),
                 mark?.Source.ToString(),

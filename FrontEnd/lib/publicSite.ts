@@ -44,22 +44,3 @@ export function formatDate(iso: string, locale: Locale): string {
     return iso;
   }
 }
-
-/** Mirrors backend PlacementRequest.NormalizeIranMobile (client-side hint only). */
-export function normalizeIranMobile(raw: string): string | null {
-  const digits = Array.from(raw.trim())
-    .map((ch) => {
-      const code = ch.charCodeAt(0);
-      if (code >= 0x06f0 && code <= 0x06f9) return String(code - 0x06f0);
-      if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660);
-      return ch;
-    })
-    .join("")
-    .replace(/[\s\-()+‌]/g, "");
-  if (!/^\d+$/.test(digits)) return null;
-  let value = digits;
-  if (value.startsWith("0098")) value = `0${value.slice(4)}`;
-  else if (value.startsWith("98") && value.length === 12) value = `0${value.slice(2)}`;
-  else if (value.startsWith("9") && value.length === 10) value = `0${value}`;
-  return /^09\d{9}$/.test(value) ? value : null;
-}

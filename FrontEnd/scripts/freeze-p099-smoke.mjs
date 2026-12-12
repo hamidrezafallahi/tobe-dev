@@ -15,7 +15,9 @@ const dictionary = readFileSync(join(root, "lib/i18n/dict/dash2.ts"), "utf8");
 assert.doesNotMatch(users, /sampleUsers/);
 assert.match(users, /password/);
 // Create sends the initial password with the account fields.
-assert.match(users, /run\("Users", "POST", \{[^}]*email:[^}]*password: form\.password,[^}]*role: form\.role/);
+// The current create/edit path builds one payload and chooses its verb explicitly.
+assert.match(users, /:\s*\{\s*fullName:\s*form\.fullName\.trim\(\),\s*email:\s*form\.email\.trim\(\),\s*password:\s*form\.password,\s*role:\s*form\.role,\s*phone,\s*isForeignNational:[^}]*username:\s*normalizeLoginName/);
+assert.match(users, /identityRequest\(form\.id\s*\?\s*`Users\/\$\{form\.id\}`\s*:\s*"Users",\s*locale,\s*body,\s*form\.id\s*\?\s*"PUT"\s*:\s*"POST"\)/);
 assert.match(users, /minLength=\{[^}]*8\}/);
 assert.match(users, /required=\{!form\.id\}/);
 // Success and failure are reported to staff (useAction toasts).

@@ -180,6 +180,7 @@ public class WaitingRoomTests : IClassFixture<InstituteApiFactory>
         var email = $"wr{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Waiting Student",
             password = "Student#12345",
