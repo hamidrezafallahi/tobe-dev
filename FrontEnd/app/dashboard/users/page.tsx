@@ -9,7 +9,7 @@ import { Drawer, useToast } from "@components/ui/overlay";
 import { identityRequest, leaveChangedSession } from "@lib/identityClient";
 import { downloadApiFile } from "@lib/download";
 import { errorText, type ApiFailure } from "@lib/errors";
-import { iranMobileForApi, iranMobileInput, toLatinDigits } from "@lib/fa";
+import { userPhoneForApi, userPhoneInput, toLatinDigits } from "@lib/fa";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import { canAssignRole, hasDirectorAccess, hasStaffAccess } from "@lib/utils";
@@ -77,12 +77,7 @@ export default function UsersPage() {
     e.preventDefault();
     if (!form) return;
     if(secretBusy) return;
-    const localPhone = iranMobileForApi(form.phone);
-    const phone = localPhone ?? (form.id ? form.phone.trim() || null : null);
-    if (!form.id && form.phone && !localPhone) {
-      toast(t("usersAdmin.mobileInvalid"), true);
-      return;
-    }
+    const phone = userPhoneForApi(form.phone);
     if (form.password && (form.password.trim().length === 0 || form.password.length < 8 || form.password.length > 256)) {
       toast(t("identityAdmin.resetPasswordInvalid"), true);
       return;
@@ -91,7 +86,7 @@ export default function UsersPage() {
     try {
       const self = form.id === Number(me?.id);
       const emailChanged = Boolean(editingUser && form.email.trim().toLowerCase() !== editingUser.email.trim().toLowerCase());
-      const phoneChanged = Boolean(editingUser && form.phone !== iranMobileInput(editingUser.phone ?? ""));
+      const phoneChanged = Boolean(editingUser && form.phone !== userPhoneInput(editingUser.phone ?? ""));
       const body = form.id
         ? { fullName:form.fullName.trim(), ...(emailChanged ? { email:form.email.trim() } : {}),
             ...(phoneChanged ? { phone } : {}), ...(self ? {} : {role:form.role,isActive:form.isActive,
@@ -277,7 +272,7 @@ export default function UsersPage() {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-end gap-2">
-                      <button type="button" className="btn ghost sm" disabled={busy || secretBusy} onClick={()=>setForm({id:u.id,fullName:u.fullName,email:u.email,phone:iranMobileInput(u.phone??""),role:u.role,password:"",isActive:u.isActive})}>{t("usersAdmin.edit")}</button>
+                      <button type="button" className="btn ghost sm" disabled={busy || secretBusy} onClick={()=>setForm({id:u.id,fullName:u.fullName,email:u.email,phone:userPhoneInput(u.phone??""),role:u.role,password:"",isActive:u.isActive})}>{t("usersAdmin.edit")}</button>
                       {Number(me?.id)!==u.id && <>
                         <button type="button" className="btn ghost sm" style={u.isActive?{color:"var(--bad)"}:undefined} disabled={busy || secretBusy} onClick={()=>void toggleActive(u)}>{u.isActive?t("usersAdmin.inactive"):t("usersAdmin.activate")}</button>
                         <button type="button" className="btn bad-o sm ic" disabled={busy || secretBusy} onClick={()=>void softDelete(u)} aria-label={t("identityAdmin.softDelete")} title={t("identityAdmin.softDelete")}><Icon name="trash" size="s" /></button>
@@ -378,8 +373,8 @@ export default function UsersPage() {
               <Field label={t("usersAdmin.email")}>
                 <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required maxLength={256} placeholder="name@example.com" />
               </Field>
-              <Field label={t("usersAdmin.phone")} hint={form.id ? undefined : t("usersAdmin.mobileHint")} optional>
-                <input className="inp ltr" dir="ltr" type="tel" inputMode="tel" autoComplete="tel-national" value={form.phone} onChange={(e) => setForm({ ...form, phone: iranMobileInput(e.target.value) })} placeholder="912*******" pattern={form.id ? undefined : "9[0-9]{9}"} maxLength={30} />
+              <Field label={t("usersAdmin.phone")} hint={t("usersAdmin.mobileHint")} optional>
+                <input className="inp ltr" dir="ltr" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: userPhoneInput(e.target.value) })} placeholder="+98 912 *** ****" maxLength={128} />
               </Field>
             </div>
             {Number(me?.id)!==form.id && <div className="flex flex-col gap-2">

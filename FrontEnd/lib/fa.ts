@@ -217,6 +217,21 @@ export function iranMobileForApi(value: string): string | null {
   return isIranMobile(value) ? "+98" + value : null;
 }
 
+/** Free-form international telephone input. Preserve the country code and separators.
+ * Only the legacy bare Iranian mobile form is expanded for compatibility.
+ * The API's libphonenumber normalizer remains authoritative for country-specific validation.
+ */
+export function userPhoneInput(value: string): string {
+  return toLatinDigits(value);
+}
+
+export function userPhoneForApi(value: string): string | null {
+  const raw = userPhoneInput(value).trim();
+  if (!raw) return null;
+  if (/^9[0-9]{9}$/.test(raw)) return "+98" + raw;
+  return raw;
+}
+
 /** "First L." public display name. */
 export function shortName(full: string | null | undefined): string {
   const parts = (full ?? "").trim().split(/\s+/);
