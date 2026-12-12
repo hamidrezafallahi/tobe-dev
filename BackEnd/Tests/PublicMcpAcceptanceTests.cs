@@ -1,4 +1,5 @@
 using Api.AgentInterface;
+using LanguageInstitute.Application.Capabilities.PublicContent;
 using LanguageInstitute.Application.Features.Articles;
 using LanguageInstitute.Application.Features.ContentLanguages;
 using LanguageInstitute.Application.Features.Vocabulary;
@@ -57,7 +58,7 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
     }
 
     [Fact]
-    public async Task Official_client_reads_all_three_tools_through_real_handlers_and_hides_nonpublic_rows()
+    public async Task Official_client_reads_public_tools_through_real_handlers_and_hides_nonpublic_rows()
     {
         // Start the existing test-only application, seed synthetic rows in its private database.
         using var rest = _factory.CreateClient();
@@ -83,7 +84,19 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
             var article = MakeArticle("-published", body, true);
             var draft = MakeArticle("-draft", "private-article-fixture", false);
             var deleted = MakeArticle("-deleted", "deleted-article-fixture", true);
-            db.Articles.AddRange(article, draft, deleted);
+            var secondArticle = MakeArticle("-second", "second-public-article", true);
+            db.Articles.AddRange(article, draft, deleted, secondArticle);
+            var publicLesson = GrammarLesson.Create(marker + " public", marker + "-grammar", "public summary", "A1",
+                contentMd: body, pdfPath: "/private/never-return.pdf", isPublished: true, languageId: languageId);
+            var secondLesson = GrammarLesson.Create(marker + " second", marker + "-grammar-second", "another summary", "A1",
+                contentHtml: "<p>Public HTML</p>", isPublished: true, languageId: languageId);
+            var draftLesson = GrammarLesson.Create(marker + " draft", marker + "-grammar-draft", "private-grammar-fixture", "A1",
+                isPublished: false, languageId: languageId);
+            var deletedLesson = GrammarLesson.Create(marker + " deleted", marker + "-grammar-deleted", "deleted-grammar-fixture", "A1",
+                isPublished: true, languageId: languageId);
+            var otherLesson = GrammarLesson.Create(marker + " other", marker + "-grammar-other", "other level", "B2",
+                isPublished: true, languageId: languageId);
+            db.GrammarLessons.AddRange(publicLesson, secondLesson, draftLesson, deletedLesson, otherLesson);
             var publicWord = VocabularyWord.Create(marker + "-word", "public-word-fixture", null, null, "A1", languageId: languageId);
             var draftWord = VocabularyWord.Create(marker + "-draft", "private-word-fixture", null, null, "A1",
                 isPublished: false, languageId: languageId);
@@ -96,6 +109,7 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
             deletedWordId = deletedWord.Id;
             deleted.Retire();
             deletedWord.Delete();
+            deletedLesson.Delete();
             await db.SaveChangesAsync();
         }
 
@@ -113,7 +127,9 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         builder.Services.AddMediatR(o =>
         {
             o.TypeEvaluator = type => type == typeof(GetArticleBySlugQueryHandler) ||
-                type == typeof(GetVocabularyWordsQueryHandler) || type == typeof(GetContentLanguageQueryHandler);
+                type == typeof(GetVocabularyWordsQueryHandler) || type == typeof(GetContentLanguageQueryHandler) ||
+                type == typeof(SearchPublicArticlesHandler) || type == typeof(ListPublicGrammarHandler) ||
+                type == typeof(GetPublicGrammarHandler) || type == typeof(ListPublicContentLanguagesHandler);
             o.RegisterServicesFromAssemblyContaining<GetArticleBySlugQueryHandler>();
         });
         Assert.True(AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment));
@@ -134,7 +150,7 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         var transport = new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), Name = "Tobe-acceptance" }, http);
         await using var client = await McpClient.CreateAsync(transport);
         var tools = await client.ListToolsAsync();
-        Assert.Equal(new[] { "get_article", "get_content_language", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
+        Assert.Equal(new[] { "get_article", "get_content_language", "get_grammar_lesson", "list_content_languages", "list_grammar_lessons", "search_articles", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
         Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint == true));
 
         async Task<JsonElement> Call(string name, Dictionary<string, object?> args)
@@ -183,6 +199,56 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         vocabArgs["page"] = 2;
         Assert.Equal(0, Property(Data(await Call("search_vocabulary", vocabArgs)), "records").GetArrayLength());
         Assert.Equal("invalid", Error(await Call("search_vocabulary", new() { ["level"] = "Z9" })));
+
+        // New public discovery: DB cursor pages, locale and filters, no full body or private fields in list results.
+        var articleArgs = new Dictionary<string, object?> { ["query"] = marker, ["limit"] = 1, ["locale"] = "en" };
+        var articlesPage = Data(await Call("search_articles", articleArgs));
+        var articleRows = Property(articlesPage, "records");
+        Assert.Equal(1, articleRows.GetArrayLength());
+        Assert.Equal(slug, Property(articleRows[0], "slug").GetString());
+        Assert.Equal("English title", Property(articleRows[0], "title").GetString());
+        Assert.False(TryProperty(articleRows[0], "body", out _));
+        Assert.False(TryProperty(articleRows[0], "authorId", out _));
+        articleArgs["afterId"] = Property(articlesPage, "nextAfterId").GetInt32();
+        var articlePageTwo = Data(await Call("search_articles", articleArgs));
+        Assert.Equal(marker + "-second", Property(Property(articlePageTwo, "records")[0], "slug").GetString());
+        Assert.True(!TryProperty(articlePageTwo, "nextAfterId", out var articleEnd) || articleEnd.ValueKind == JsonValueKind.Null);
+        Assert.Equal("invalid", Error(await Call("search_articles", new() { ["limit"] = 21 })));
+        Assert.Equal("invalid", Error(await Call("search_articles", new() { ["locale"] = "de" })));
+
+        var grammarArgs = new Dictionary<string, object?> { ["query"] = marker, ["languageId"] = languageId, ["level"] = "a1", ["limit"] = 1 };
+        var grammarPage = Data(await Call("list_grammar_lessons", grammarArgs));
+        var grammarRows = Property(grammarPage, "records");
+        Assert.Equal(1, grammarRows.GetArrayLength());
+        Assert.Equal(marker + "-grammar", Property(grammarRows[0], "slug").GetString());
+        Assert.False(TryProperty(grammarRows[0], "body", out _));
+        Assert.False(TryProperty(grammarRows[0], "pdfPath", out _));
+        grammarArgs["afterId"] = Property(grammarPage, "nextAfterId").GetInt32();
+        var grammarPageTwo = Data(await Call("list_grammar_lessons", grammarArgs));
+        Assert.Equal(marker + "-grammar-second", Property(Property(grammarPageTwo, "records")[0], "slug").GetString());
+        Assert.True(!TryProperty(grammarPageTwo, "nextAfterId", out var grammarEnd) || grammarEnd.ValueKind == JsonValueKind.Null);
+
+        async Task<JsonElement> GrammarAt(string lessonSlug, int offset = 0) =>
+            await Call("get_grammar_lesson", new() { ["slug"] = lessonSlug, ["offset"] = offset });
+        var grammarFirst = Data(await GrammarAt(marker + "-grammar"));
+        Assert.Equal("markdown", Property(grammarFirst, "format").GetString());
+        Assert.Equal(body[..3999], Property(grammarFirst, "body").GetString());
+        var grammarNext = Property(grammarFirst, "nextOffset").GetInt32();
+        Assert.Equal(3999, grammarNext);
+        var grammarLast = Data(await GrammarAt(marker + "-grammar", grammarNext));
+        Assert.Equal(body, Property(grammarFirst, "body").GetString() + Property(grammarLast, "body").GetString());
+        Assert.False(TryProperty(grammarFirst, "pdfPath", out _));
+        Assert.False(TryProperty(grammarFirst, "practiceQuestions", out _));
+        Assert.Equal("html", Property(Data(await GrammarAt(marker + "-grammar-second")), "format").GetString());
+        Assert.Equal("not_found", Error(await GrammarAt(marker + "-grammar-draft")));
+        Assert.Equal("not_found", Error(await GrammarAt(marker + "-grammar-deleted")));
+        Assert.Equal("invalid", Error(await GrammarAt("../admin")));
+        Assert.Equal("invalid", Error(await GrammarAt(marker + "-grammar", 4000)));
+        Assert.Equal("invalid", Error(await Call("list_grammar_lessons", new() { ["languageId"] = 0 })));
+
+        var languagesPage = Data(await Call("list_content_languages", new() { ["afterId"] = languageId - 1, ["limit"] = 1 }));
+        Assert.Equal(languageId, Property(Property(languagesPage, "records")[0], "id").GetInt32());
+        Assert.Equal("invalid", Error(await Call("list_content_languages", new() { ["afterId"] = -1 })));
 
         // Compare with the existing REST handler and verify no read operation changed publication state.
         using var restResult = await rest.GetAsync("/api/Articles/" + slug);

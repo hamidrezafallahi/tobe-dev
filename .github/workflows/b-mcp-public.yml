@@ -4,6 +4,7 @@ on:
     branches: [master]
     paths:
       - 'BackEnd/Api/AgentInterface/**'
+      - 'BackEnd/Application/Capabilities/PublicContent/**'
       - 'BackEnd/Api/Program.cs'
       - 'BackEnd/Api/Api.csproj'
       - 'BackEnd/Tests/PublicMcpTests.cs'

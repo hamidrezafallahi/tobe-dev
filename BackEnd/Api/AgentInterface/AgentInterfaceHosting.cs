@@ -40,6 +40,11 @@ public static class AgentInterfaceHosting
                         nameof(PublicContentTools.GetContentLanguage), nameof(PublicContentTools.GetArticle) })
                         tools.Add(McpServerTool.Create(typeof(PublicContentTools).GetMethod(name)!,
                             target: null, options: new() { Services = http.RequestServices }));
+                    foreach (var name in new[] { nameof(PublicDiscoveryTools.SearchArticles),
+                        nameof(PublicDiscoveryTools.ListGrammarLessons), nameof(PublicDiscoveryTools.GetGrammarLesson),
+                        nameof(PublicDiscoveryTools.ListContentLanguages) })
+                        tools.Add(McpServerTool.Create(typeof(PublicDiscoveryTools).GetMethod(name)!,
+                            target: null, options: new() { Services = http.RequestServices }));
                 }
                 options.ToolCollection = tools;
                 await Task.CompletedTask;
