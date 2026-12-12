@@ -1,0 +1,228 @@
+using Api.AgentInterface;
+using LanguageInstitute.Application.Features.Articles;
+using LanguageInstitute.Application.Features.ContentLanguages;
+using LanguageInstitute.Application.Features.Vocabulary;
+using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Interfaces;
+using LanguageInstitute.Infrastructure.Persistence;
+using MediatR;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.Client;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using Xunit;
+
+namespace LanguageInstitute.Tests;
+
+// Real production MediatR queries/repositories and disposable SQLite via the existing factory.
+// The MCP host is isolated from background jobs, real credentials, production and public traffic.
+public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory>
+{
+    private readonly InstituteApiFactory _factory;
+    public PublicMcpAcceptanceTests(InstituteApiFactory factory) => _factory = factory;
+
+    [Fact]
+    public async Task Default_application_has_no_mcp_endpoint_and_rest_still_works()
+    {
+        using var http = _factory.CreateClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await http.PostAsync("/mcp", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.PostAsync("/mcp/service", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/api/ContentLanguages/1")).StatusCode);
+    }
+
+    [Fact]
+    public void Production_opt_in_alone_does_not_enable_mcp_and_invalid_origin_is_denied()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        var services = new ServiceCollection();
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AgentInterface:ProductionEnabled"] = "true"
+        }).Build();
+        Assert.False(AgentInterfaceHosting.AddPublic(services, config, builder.Environment));
+        Assert.Empty(services);
+        config["AgentInterface:Enabled"] = "true";
+        foreach (var origin in new[] { "http://localhost/", "https://localhost/path", "https://user@localhost/", "https://localhost/?q=1" })
+        {
+            config["AgentInterface:PublicOrigin"] = origin;
+            Assert.Throws<InvalidOperationException>(() => AgentInterfaceHosting.AddPublic(services, config, builder.Environment));
+            Assert.Empty(services);
+        }
+    }
+
+    [Fact]
+    public async Task Official_client_reads_all_three_tools_through_real_handlers_and_hides_nonpublic_rows()
+    {
+        // Start the existing test-only application, seed synthetic rows in its private database.
+        using var rest = _factory.CreateClient();
+        var marker = "mcpfixture" + Guid.NewGuid().ToString("N");
+        var slug = marker + "-published";
+        var body = new string('a', 3999) + "🙂" + "پایان";
+        int languageId;
+        int articleId;
+        int draftId;
+        int deletedWordId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var authorId = await db.Users.Select(u => u.Id).FirstAsync();
+            var language = ContentLanguage.Create(marker);
+            db.ContentLanguages.Add(language);
+            await db.SaveChangesAsync();
+            languageId = language.Id;
+            Article MakeArticle(string suffix, string text, bool published) => Article.Create(new ArticleContent(
+                "عنوان", "مقدمه", text, "نتیجه", null, "توضیحات", null,
+                "English title", "English intro", "English body", null, null, null, null,
+                marker + suffix, null, authorId, published));
+            var article = MakeArticle("-published", body, true);
+            var draft = MakeArticle("-draft", "private-article-fixture", false);
+            var deleted = MakeArticle("-deleted", "deleted-article-fixture", true);
+            db.Articles.AddRange(article, draft, deleted);
+            var publicWord = VocabularyWord.Create(marker + "-word", "public-word-fixture", null, null, "A1", languageId: languageId);
+            var draftWord = VocabularyWord.Create(marker + "-draft", "private-word-fixture", null, null, "A1",
+                isPublished: false, languageId: languageId);
+            var deletedWord = VocabularyWord.Create(marker + "-deleted", "deleted-word-fixture", null, null, "A1", languageId: languageId);
+            var otherLevel = VocabularyWord.Create(marker + "-other", "other-level-fixture", null, null, "B2", languageId: languageId);
+            db.VocabularyWords.AddRange(publicWord, draftWord, deletedWord, otherLevel);
+            await db.SaveChangesAsync();
+            articleId = article.Id;
+            draftId = draft.Id;
+            deletedWordId = deletedWord.Id;
+            deleted.Retire();
+            deletedWord.Delete();
+            await db.SaveChangesAsync();
+        }
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AgentInterface:Enabled"] = "true",
+            ["AgentInterface:PublicOrigin"] = "https://localhost/"
+        });
+        // Use the real factory's scoped repository registration, not a fake ISender or fake query.
+        builder.Services.AddScoped<IServiceScope>(_ => _factory.Services.CreateScope());
+        builder.Services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<IServiceScope>()
+            .ServiceProvider.GetRequiredService<IUnitOfWork>());
+        builder.Services.AddMediatR(o =>
+        {
+            o.TypeEvaluator = type => type == typeof(GetArticleBySlugQueryHandler) ||
+                type == typeof(GetVocabularyWordsQueryHandler) || type == typeof(GetContentLanguageQueryHandler);
+            o.RegisterServicesFromAssemblyContaining<GetArticleBySlugQueryHandler>();
+        });
+        Assert.True(AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment));
+        await using var app = builder.Build();
+        AgentInterfaceHosting.UseTransportGuard(app);
+        app.UseRateLimiter();
+        AgentInterfaceHosting.MapPublic(app);
+        await app.StartAsync();
+        using var http = app.GetTestClient();
+        http.BaseAddress = new Uri("https://localhost/");
+
+        using var bearer = new HttpRequestMessage(HttpMethod.Post, "/mcp");
+        bearer.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "synthetic-not-a-token");
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.SendAsync(bearer)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await http.PostAsync("https://localhost:444/mcp", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.PostAsync("/mcp/user", null)).StatusCode);
+
+        var transport = new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), Name = "Tobe-acceptance" }, http);
+        await using var client = await McpClient.CreateAsync(transport);
+        var tools = await client.ListToolsAsync();
+        Assert.Equal(new[] { "get_article", "get_content_language", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
+        Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint == true));
+
+        async Task<JsonElement> Call(string name, Dictionary<string, object?> args)
+        {
+            var result = await client.CallToolAsync(name, args);
+            Assert.NotEqual(true, result.IsError);
+            var wire = JsonSerializer.SerializeToElement(result);
+            if (TryProperty(wire, "structuredContent", out var structured) && structured.ValueKind == JsonValueKind.Object)
+                return structured.Clone();
+            var text = Property(Property(wire, "content")[0], "text").GetString();
+            using var doc = JsonDocument.Parse(text!);
+            return doc.RootElement.Clone();
+        }
+        async Task<JsonElement> ArticleAt(string articleSlug, string locale = "fa", int offset = 0) =>
+            await Call("get_article", new() { ["slug"] = articleSlug, ["locale"] = locale, ["offset"] = offset });
+
+        var first = Data(await ArticleAt(slug));
+        Assert.Equal(body[..3999], Property(first, "body").GetString());
+        var next = Property(first, "nextOffset").GetInt32();
+        Assert.Equal(3999, next);
+        var last = Data(await ArticleAt(slug, offset: next));
+        Assert.Equal(body, Property(first, "body").GetString() + Property(last, "body").GetString());
+        Assert.True(!TryProperty(last, "nextOffset", out var end) || end.ValueKind == JsonValueKind.Null);
+        Assert.Equal("English body", Property(Data(await ArticleAt(slug, "en")), "body").GetString());
+        Assert.Equal("invalid", Error(await ArticleAt(slug, offset: 4000)));
+        Assert.Equal("invalid", Error(await ArticleAt(slug, offset: body.Length + 1)));
+        Assert.Equal("invalid", Error(await ArticleAt("../admin")));
+        Assert.Equal("not_found", Error(await ArticleAt(marker + "-draft")));
+        Assert.Equal("not_found", Error(await ArticleAt(marker + "-deleted")));
+        Assert.Equal("not_found", Error(await ArticleAt(marker + "-missing")));
+        Assert.False(TryProperty(first, "authorId", out _));
+        Assert.False(TryProperty(first, "thumbnailFile", out _));
+
+        var language = Data(await Call("get_content_language", new() { ["languageId"] = languageId }));
+        Assert.Equal(marker, Property(language, "name").GetString());
+        Assert.Equal("not_found", Error(await Call("get_content_language", new() { ["languageId"] = int.MaxValue })));
+        Assert.Equal("invalid", Error(await Call("get_content_language", new() { ["languageId"] = 0 })));
+
+        var vocabArgs = new Dictionary<string, object?> { ["query"] = marker, ["languageId"] = languageId, ["level"] = "A1", ["limit"] = 1 };
+        var vocabulary = Data(await Call("search_vocabulary", vocabArgs));
+        Assert.Equal(1, Property(vocabulary, "totalCount").GetInt32());
+        var records = Property(vocabulary, "records");
+        Assert.Equal(1, records.GetArrayLength());
+        Assert.Equal(marker + "-word", Property(records[0], "word").GetString());
+        Assert.False(TryProperty(records[0], "canEdit", out _));
+        vocabArgs["page"] = 2;
+        Assert.Equal(0, Property(Data(await Call("search_vocabulary", vocabArgs)), "records").GetArrayLength());
+        Assert.Equal("invalid", Error(await Call("search_vocabulary", new() { ["level"] = "Z9" })));
+
+        // Compare with the existing REST handler and verify no read operation changed publication state.
+        using var restResult = await rest.GetAsync("/api/Articles/" + slug);
+        Assert.Equal(HttpStatusCode.OK, restResult.StatusCode);
+        using var restJson = JsonDocument.Parse(await restResult.Content.ReadAsStringAsync());
+        Assert.Equal(body, Property(Property(restJson.RootElement, "data"), "contentFa").GetString());
+        using var verify = _factory.Services.CreateScope();
+        var persisted = verify.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.True((await persisted.Articles.SingleAsync(a => a.Id == articleId)).IsPublished);
+        Assert.False((await persisted.Articles.SingleAsync(a => a.Id == draftId)).IsPublished);
+        Assert.True((await persisted.VocabularyWords.IgnoreQueryFilters().SingleAsync(w => w.Id == deletedWordId)).IsDeleted);
+    }
+
+    private static JsonElement Data(JsonElement result)
+    {
+        Assert.True(Property(result, "ok").GetBoolean(), result.ToString());
+        return Property(result, "data");
+    }
+
+    private static string? Error(JsonElement result)
+    {
+        Assert.False(Property(result, "ok").GetBoolean(), result.ToString());
+        Assert.True(!TryProperty(result, "data", out var data) || data.ValueKind == JsonValueKind.Null);
+        return Property(result, "error").GetString();
+    }
+
+    private static JsonElement Property(JsonElement obj, string name) =>
+        TryProperty(obj, name, out var value) ? value : throw new InvalidOperationException("Missing MCP result field: " + name);
+
+    private static bool TryProperty(JsonElement obj, string name, out JsonElement value)
+    {
+        foreach (var p in obj.EnumerateObject())
+        {
+            if (string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                value = p.Value;
+                return true;
+            }
+        }
+        value = default;
+        return false;
+    }
+}
