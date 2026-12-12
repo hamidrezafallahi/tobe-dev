@@ -106,9 +106,6 @@ public class UpdateUserCommandHandler(
                     var normalized = IdentityNormalizer.Email(request.Email);
                     if (normalized.State != IdentityValueState.Valid || IdentityReservation.IsInternalEmail(normalized.Canonical!))
                         return ServiceResult<UserDto>.Failed("Use a valid email address.");
-                    // Bootstrap accounts are still located by their fixed seed emails at startup.
-                    if (IdentityReservation.IsInternalEmail(user.Email))
-                        return ServiceResult<UserDto>.Conflict("A protected internal account cannot change its email.");
                     email = normalized.Canonical;
                 }
             }
