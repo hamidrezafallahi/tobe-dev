@@ -7,9 +7,10 @@ import DataTable from "@components/ui/DataTable";
 import WeekGrid, { levelTone, type WeekEvent } from "@components/ui/WeekGrid";
 import { Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill } from "@components/ui/kit";
 import { Modal } from "@components/ui/overlay";
-import { TimeField } from "@components/ui/DateTime";
+import { DateField, TimeField } from "@components/ui/DateTime";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
+import { boundedDuration, endForDuration, generationPreview, utcToday, validSlot, type PlanningSummary, type GenerationResult } from "@lib/schedulingPlan";
 import { hasStaffAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
 
@@ -40,6 +41,13 @@ export default function SchedulesPage() {
   const [slot, setSlot] = useState<Slot>({ day: "6", start: "18:00", end: "19:30", note: "" });
   const [editing, setEditing] = useState<Slot | null>(null);
   const [weeks, setWeeks] = useState(8);
+  const [fromDate, setFromDate] = useState(utcToday);
+  const [result, setResult] = useState<GenerationResult | null>(null);
+  const summary = useApi<PlanningSummary>(classId ? `Occurrences/planning-summary?classId=${classId}` : null, { id: `planning-${classId}`, fresh: true });
+  const plan = summary.currentData?.classId === Number(classId) ? summary.currentData : undefined;
+  const duration = boundedDuration(plan);
+  useEffect(() => { setEditing(null); setResult(null); setFromDate(utcToday()); }, [classId]);
+  useEffect(() => { if (duration != null) setSlot(s => ({ ...s, end: endForDuration(s.start, duration) })); }, [duration]);
 
   const classList = useMemo(() => [...(classes.data ?? [])].sort((a, b) => a.title.localeCompare(b.title)), [classes.data]);
   useEffect(() => {
@@ -62,6 +70,9 @@ export default function SchedulesPage() {
     return out;
   }, [all, mine, cls, classOf]);
   const conflictIds = new Set(conflicts.map((c) => c.a.id));
+  const preview = plan ? generationPreview(plan, fromDate, weeks, mine.map(s => jsDay(s.dayOfWeek))) : null;
+  const mismatch = duration != null && mine.some(s => !validSlot(hm(s.startTime), hm(s.endTime), duration));
+  const slotValid = validSlot(slot.start, slot.end, duration);
 
   const teacherWeek: WeekEvent[] = cls?.teacherUserId
     ? all
@@ -81,13 +92,13 @@ export default function SchedulesPage() {
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    if (!classId || slot.end <= slot.start) return;
+    if (!classId || !plan || !slotValid) return;
     const r = await run("Schedules", "POST", { classId: Number(classId), dayOfWeek: Number(slot.day), startTime: `${slot.start}:00`, endTime: `${slot.end}:00`, roomOrOnlineNote: inPerson ? slot.note.trim() || null : null, recurringDescription: null }, t("schedAdmin.added"));
     if (r.ok) void schedules.refetch();
   }
   async function saveEdit(e: FormEvent) {
     e.preventDefault();
-    if (!editing?.id || editing.end <= editing.start) return;
+    if (!editing?.id || !plan || !validSlot(editing.start, editing.end, duration)) return;
     const r = await run(`Schedules/${editing.id}`, "PUT", { dayOfWeek: Number(editing.day), startTime: `${editing.start}:00`, endTime: `${editing.end}:00`, roomOrOnlineNote: editing.note.trim() || null, recurringDescription: null }, t("schedAdmin.updated"));
     if (r.ok) {
       setEditing(null);
@@ -100,12 +111,11 @@ export default function SchedulesPage() {
     if (r.ok) void schedules.refetch();
   }
   async function generate() {
-    if (!classId) return;
-    const r = await run<{ createdCount?: number }>("Occurrences/generate", "POST", { classId: Number(classId), weeksAhead: weeks });
-    if (r.ok) {
-      const n = Number(r.data?.createdCount ?? 0);
-      window.alert(n ? t("schedAdmin.generated", { count: n }) : t("schedAdmin.upToDate"));
-    }
+    if (!classId || !plan || !preview?.valid || preview.upperBound === 0 || mismatch || summary.isFetching) return;
+    setResult(null);
+    const r = await run<GenerationResult>("Occurrences/generate", "POST", { classId: Number(classId), weeksAhead: weeks, fromDateUtc: fromDate });
+    if (r.ok && r.data) setResult(r.data);
+    void summary.refetch();
   }
 
   return (
@@ -116,7 +126,7 @@ export default function SchedulesPage() {
         actions={
           <label className="inpw" style={{ minWidth: 240 }}>
             <span className="sr-only">{t("schedAdmin.class")}</span>
-            <select className="inp" value={classId} onChange={(e) => setClassId(e.target.value)}>
+            <select className="inp" value={classId} disabled={busy} onChange={(e) => setClassId(e.target.value)}>
               {classList.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.title}
@@ -131,10 +141,13 @@ export default function SchedulesPage() {
         <LoadingCards n={2} />
       ) : schedules.error ? (
         <ErrorNote text={schedules.error} onRetry={() => void schedules.refetch()} />
+      ) : classes.error ? (
+        <ErrorNote text={classes.error} onRetry={() => void classes.refetch()} />
       ) : !cls ? (
         <Empty icon="grid" title={t("schedAdmin.noClass")} />
       ) : (
         <>
+          {summary.error ? <ErrorNote text={summary.error} onRetry={() => void summary.refetch()} /> : null}
           {conflicts.map(({ a, b }) => (
             <div key={`${a.id}-${b.id}`} className="note bad">
               <Icon name="alert" />
@@ -169,10 +182,10 @@ export default function SchedulesPage() {
                     cell: (s) => (
                       <span className="flex items-center gap-1" style={{ justifyContent: "flex-end" }}>
                         {conflictIds.has(s.id) ? <Pill tone="bad">{t("schedAdmin.conflictPill")}</Pill> : null}
-                        <button type="button" className="btn ghost xs ic" aria-label={t("schedAdmin.edit")} onClick={() => setEditing({ id: s.id, day: String(jsDay(s.dayOfWeek)), start: hm(s.startTime), end: hm(s.endTime), note: s.roomOrOnlineNote ?? "" })}>
+                        <button type="button" className="btn ghost xs ic" aria-label={t("schedAdmin.edit")} disabled={busy || !plan} onClick={() => setEditing({ id: s.id, day: String(jsDay(s.dayOfWeek)), start: hm(s.startTime), end: hm(s.endTime), note: s.roomOrOnlineNote ?? "" })}>
                           <Icon name="edit" size="s" />
                         </button>
-                        <button type="button" className="btn ghost xs ic" aria-label={t("schedAdmin.delete")} onClick={() => void remove(s)}>
+                        <button type="button" className="btn ghost xs ic" aria-label={t("schedAdmin.delete")} disabled={busy || !plan} onClick={() => void remove(s)}>
                           <Icon name="trash" size="s" />
                         </button>
                       </span>
@@ -194,12 +207,12 @@ export default function SchedulesPage() {
                 </div>
                 <div style={{ flex: "1 1 100px" }}>
                   <Field label={t("schedAdmin.start")}>
-                    <TimeField value={slot.start} onChange={(v) => setSlot({ ...slot, start: v })} required />
+                    <TimeField value={slot.start} onChange={(v) => setSlot({ ...slot, start: v, end: duration == null ? slot.end : endForDuration(v, duration) })} required />
                   </Field>
                 </div>
                 <div style={{ flex: "1 1 100px" }}>
                   <Field label={t("schedAdmin.end")}>
-                    <TimeField value={slot.end} onChange={(v) => setSlot({ ...slot, end: v })} required />
+                    <TimeField value={slot.end} onChange={(v) => setSlot({ ...slot, end: v })} disabled={duration != null} required />
                   </Field>
                 </div>
                 {inPerson ? (
@@ -209,7 +222,7 @@ export default function SchedulesPage() {
                     </Field>
                   </div>
                 ) : null}
-                <button type="submit" className="btn soft" style={{ height: 46 }} disabled={busy || slot.end <= slot.start}>
+                <button type="submit" className="btn soft" style={{ height: 46 }} disabled={busy || !plan || !slotValid}>
                   <Icon name="plus" size="s" />
                   {t("schedAdmin.add")}
                 </button>
@@ -218,6 +231,21 @@ export default function SchedulesPage() {
             <section className="card flex flex-col gap-4">
               <b className="h3">{t("schedAdmin.generateH")}</b>
               <span className="sm mut">{t("schedAdmin.generateS")}</span>
+              {plan ? (
+                <div data-testid="planning-summary" className="well flex flex-col gap-2 sm">
+                  <div className="flex justify-between gap-2"><span>{t("schedAdmin.planned")}</span><b data-testid="planned-count">{plan.plannedSessionCount == null ? t("schedAdmin.unbounded") : digits(String(plan.plannedSessionCount))}</b></div>
+                  <div className="flex justify-between gap-2"><span>{t("schedAdmin.existing")}</span><b data-testid="existing-count">{digits(String(plan.nonCancelledSessionCount))}</b></div>
+                  <div className="flex justify-between gap-2"><span>{t("schedAdmin.cancelledCount")}</span><b>{digits(String(plan.cancelledSessionCount))}</b></div>
+                  <div className="flex justify-between gap-2"><span>{t("schedAdmin.remaining")}</span><b data-testid="remaining-count">{plan.remainingSessionCount == null ? "—" : digits(String(plan.remainingSessionCount))}</b></div>
+                  {duration != null ? <span>{t("schedAdmin.durationHint", { minutes: duration })}</span> : null}
+                  {plan.plannedSessionCount != null ? <span>{t("schedAdmin.termRange", { from: plan.termStartDate ?? "—", to: plan.termEndDate ?? "—" })}</span> : null}
+                </div>
+              ) : summary.isFetching ? <LoadingCards n={1} /> : null}
+              <Field label={t("schedAdmin.fromDate")} hint={t("schedAdmin.utcHint")}>
+                <DateField value={fromDate} onChange={setFromDate} required />
+              </Field>
+              {mismatch ? <div className="note bad sm">{t("schedAdmin.durationMismatch")}</div> : null}
+              {preview && !preview.valid ? <div className="note bad sm">{t("schedAdmin.invalidWindow")}</div> : null}
               <div className="flex items-center gap-2">
                 <button type="button" className="btn sec ic" onClick={() => setWeeks((w) => Math.max(1, w - 1))} aria-label={t("schedAdmin.fewer")}>
                   <Icon name="chevR" size="s" />
@@ -230,11 +258,12 @@ export default function SchedulesPage() {
                 </button>
               </div>
               <div className="well sm">
-                {mine.length ? t("schedAdmin.willCreate", { count: mine.length * weeks, weeks }) : t("schedAdmin.addFirst")}
+                {!mine.length ? t("schedAdmin.addFirst") : preview?.valid ? t("schedAdmin.previewBound", { count: preview.upperBound }) : t("schedAdmin.previewUnavailable")}
               </div>
-              <button type="button" className="btn pri block" disabled={busy || !mine.length} onClick={() => void generate()}>
+              <button type="button" className="btn pri block" data-testid="generate-sessions" disabled={busy || summary.isFetching || !plan || !mine.length || !preview?.valid || preview.upperBound === 0 || mismatch} onClick={() => void generate()}>
                 {t("schedAdmin.generate")}
               </button>
+              {result?.classId === Number(classId) ? <div role="status" data-testid="generation-result" className="well sm">{t("schedAdmin.result", { created: result.createdCount, skipped: result.existingSkippedCount })}</div> : null}
             </section>
           </div>
           {teacherWeek.length ? (
@@ -255,7 +284,7 @@ export default function SchedulesPage() {
             <button type="button" className="btn ghost" onClick={() => setEditing(null)}>
               {t("common.cancel")}
             </button>
-            <button type="submit" form="slot-form" className="btn pri" disabled={busy}>
+            <button type="submit" form="slot-form" className="btn pri" disabled={busy || !plan || !editing || !validSlot(editing.start, editing.end, duration)}>
               {t("common.save")}
             </button>
           </>
@@ -276,7 +305,7 @@ export default function SchedulesPage() {
               <input className="inp" value={editing.note} onChange={(e) => setEditing({ ...editing, note: e.target.value })} maxLength={120} />
             </Field>
             <Field label={t("schedAdmin.start")}>
-              <TimeField value={editing.start} onChange={(v) => setEditing({ ...editing, start: v })} required />
+              <TimeField value={editing.start} onChange={(v) => setEditing({ ...editing, start: v, end: duration == null ? editing.end : endForDuration(v, duration) })} required />
             </Field>
             <Field label={t("schedAdmin.end")} error={editing.end <= editing.start ? t("schedAdmin.endAfterStart") : undefined}>
               <TimeField value={editing.end} onChange={(v) => setEditing({ ...editing, end: v })} required />

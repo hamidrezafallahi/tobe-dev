@@ -14,6 +14,7 @@ import { useI18n } from "@lib/i18n/useI18n";
 import { useOpenLiveSession } from "@lib/liveSession";
 import { isOccurrenceJoinDay } from "@lib/occurrenceJoin";
 import { useAction, useApi } from "@lib/useApi";
+import { boundedDuration, validMakeup, type PlanningSummary } from "@lib/schedulingPlan";
 import { canOpenLiveSession, hasStaffAccess } from "@lib/utils";
 import type { OccurrenceItem } from "@models/index";
 import { useAppSelector } from "@store/index";
@@ -43,6 +44,12 @@ export default function DashboardCalendarPage() {
   const classes = useApi<MyClass[]>(teaching ? "Classes/mine" : null, { id: "mine" });
   const { open, busy: opening } = useOpenLiveSession();
   const { run, busy } = useAction();
+  const [bulkResult, setBulkResult] = useState<{ createdCount: number; failures?: { classId: number; classTitle: string; statusCode: number }[] } | null>(null);
+  const summary = useApi<PlanningSummary>(teaching && makeup?.classId ? `Occurrences/planning-summary?classId=${makeup.classId}` : null, { id: `planning-${makeup?.classId ?? ""}`, fresh: true });
+  const plan = summary.currentData?.classId === Number(makeup?.classId) ? summary.currentData : undefined;
+  const duration = boundedDuration(plan);
+  const makeupMinutes = duration ?? Number(makeup?.minutes);
+  const makeupValid = Boolean(makeup && plan && validMakeup(plan, makeup.start, makeupMinutes));
 
   const rows = useMemo(() => [...(occ.data ?? [])].sort((a, b) => a.startsAtUtc.localeCompare(b.startsAtUtc)), [occ.data]);
   const classIds = useMemo(() => [...new Set(rows.map((r) => r.classId))], [rows]);
@@ -75,17 +82,20 @@ export default function DashboardCalendarPage() {
   });
 
   async function generate() {
-    const r = await run<{ createdCount?: number; classesSkippedNoSchedule?: number; skippedClassTitles?: string[] }>("Occurrences/generate-mine", "POST", { weeksAhead: 4 });
+    setBulkResult(null);
+    const r = await run<{ createdCount: number; failures?: { classId: number; classTitle: string; statusCode: number }[] }>("Occurrences/generate-mine", "POST", { weeksAhead: 4 });
     if (!r.ok) return;
+    setBulkResult(r.data ?? null);
     void occ.refetch();
   }
   async function createMakeup(e: FormEvent) {
     e.preventDefault();
-    if (!makeup?.classId || !makeup.start) return;
+    if (!makeup?.classId || !makeupValid || summary.isFetching) return;
     const s = new Date(makeup.start);
-    const en = new Date(s.getTime() + Number(makeup.minutes || 90) * 60_000);
+    const en = new Date(s.getTime() + makeupMinutes * 60_000);
     const r = await run("Occurrences/makeup", "POST", { classId: Number(makeup.classId), startsAtUtc: s.toISOString(), endsAtUtc: en.toISOString(), title: makeup.title.trim() || null }, t("cal.makeupCreated"));
     if (r.ok) {
+      void summary.refetch();
       setMakeup(null);
       setStart(weekStart(s));
       void occ.refetch();
@@ -223,6 +233,7 @@ export default function DashboardCalendarPage() {
         </div>
       ) : null}
 
+      {bulkResult ? <div role="status" className="well sm">{t("schedAdmin.generated", { count: bulkResult.createdCount })}{bulkResult.failures?.length ? <div className="note bad"><span>{t("cal.bulkFailed")}</span><ul>{bulkResult.failures.map(f => <li key={f.classId}>{f.classTitle} ({f.statusCode})</li>)}</ul></div> : null}</div> : null}
       {occ.isLoading ? (
         <LoadingCards n={2} h={240} />
       ) : occ.error ? (
@@ -307,7 +318,7 @@ export default function DashboardCalendarPage() {
             <button type="button" className="btn ghost" onClick={() => setMakeup(null)}>
               {t("common.cancel")}
             </button>
-            <button type="submit" form="makeup-form" className="btn pri" disabled={busy}>
+            <button type="submit" form="makeup-form" className="btn pri" disabled={busy || summary.isFetching || !makeupValid}>
               {t("cal.createSession")}
             </button>
           </>
@@ -324,12 +335,15 @@ export default function DashboardCalendarPage() {
                 ))}
               </select>
             </Field>
+            {summary.error ? <ErrorNote text={summary.error} onRetry={() => void summary.refetch()} /> : null}
+            {plan?.remainingSessionCount != null ? <p className="well sm">{t("cal.makeupRemaining", { count: plan.remainingSessionCount })}</p> : null}
+            {plan && !makeupValid ? <p className="note bad sm">{t("cal.makeupInvalid")}</p> : null}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label={t("cal.startLabel")}>
                 <DateTimeField value={makeup.start} onChange={(v) => setMakeup({ ...makeup, start: v })} required />
               </Field>
               <Field label={t("cal.minutes")}>
-                <input className="inp tabular-nums" type="number" min={15} max={240} step={15} value={makeup.minutes} onChange={(e) => setMakeup({ ...makeup, minutes: e.target.value })} required />
+                <input className="inp tabular-nums" type="number" min={15} max={240} step={1} disabled={duration != null} value={duration ?? makeup.minutes} onChange={(e) => setMakeup({ ...makeup, minutes: e.target.value })} required />
               </Field>
             </div>
             <Field label={t("cal.titleLabel")} optional hint={t("cal.titleHint")}>

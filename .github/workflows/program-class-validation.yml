@@ -27,6 +27,11 @@ on:
       - 'FrontEnd/lib/classPlan.ts'
       - 'FrontEnd/lib/i18n/dict/dash2.ts'
       - 'FrontEnd/scripts/class-plan-unit.mjs'
+      - 'FrontEnd/app/dashboard/schedules/page.tsx'
+      - 'FrontEnd/app/dashboard/calendar/page.tsx'
+      - 'FrontEnd/lib/schedulingPlan.ts'
+      - 'FrontEnd/scripts/scheduling-plan-unit.mjs'
+      - 'BackEnd/Application/Queries/OccurrencesOccurrenceQueries.cs'
       - 'BackEnd/Infrastructure/Persistence/Configurations/EntityConfigurations.cs'
       - 'BackEnd/Tests/DirectProgramClassTests.cs'
       - 'BackEnd/Tests/CatalogTests.cs'
@@ -59,4 +64,6 @@ jobs:
           node-version: '22'
       - name: Validate direct and legacy class payloads
         working-directory: FrontEnd
-        run: node --experimental-strip-types scripts/class-plan-unit.mjs
+        run: |
+          node --experimental-strip-types scripts/class-plan-unit.mjs
+          node --experimental-strip-types scripts/scheduling-plan-unit.mjs
