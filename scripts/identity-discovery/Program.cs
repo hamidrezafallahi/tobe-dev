@@ -78,7 +78,52 @@ if (releaseMigration)
     if (!await Check("""SELECT current_database()='tobe_identity_fixture' AND NOT EXISTS (SELECT 1 FROM public."Users")"""))
         throw new InvalidOperationException("Release migration must use the empty disposable fixture.");
     var migrator = releaseDb.GetService<IMigrator>();
+    async Task Execute(string sql)
+    {
+        await using var cmd = new NpgsqlCommand(sql,checkDb);
+        await cmd.ExecuteNonQueryAsync();
+    }
+    // Real registered migrations on populated baseline, including active, inactive and deleted users
+    // and a dependent refresh-session row. Never use live credentials/data.
+    await Execute("""
+        INSERT INTO public."Roles" ("Name","CreatedAt","IsActive","IsDeleted") VALUES ('tiv2-legacy',now(),true,false);
+        INSERT INTO public."Users" ("Email","FullName","Phone","PasswordHash","RoleId","CreatedAt","IsActive","IsDeleted")
+        SELECT email,'Legacy fixture',phone,'synthetic-hash',"Id",now(),active,deleted
+        FROM public."Roles" CROSS JOIN (VALUES
+          ('legacy-active@example.invalid','+12025550124',true,false),
+          ('legacy-inactive@example.invalid',NULL,false,false),
+          ('legacy-deleted@example.invalid','+12025550125',false,true)
+        ) AS f(email,phone,active,deleted) WHERE "Name"='tiv2-legacy';
+        INSERT INTO public."RefreshTokens" ("UserId","Token","ExpiryDate","CreatedAt","IsActive","IsDeleted","IsRevoked")
+        SELECT "Id",'synthetic-session-digest',now()+interval '1 day',now(),true,false,false
+        FROM public."Users" WHERE "Email"='legacy-active@example.invalid';
+        INSERT INTO public."Users" ("Email","FullName","PasswordHash","RoleId","CreatedAt","IsActive","IsDeleted")
+        SELECT 'NONCANONICAL@example.invalid','Dirty legacy fixture','synthetic-hash',"Id",now(),true,false
+        FROM public."Roles" WHERE "Name"='tiv2-legacy';
+        """);
+    bool dirtyRejected=false;
+    try { await migrator.MigrateAsync(verifiedMigration); }
+    catch (PostgresException ex) when (ex.SqlState=="23514") { dirtyRejected=true; }
+    if (!dirtyRejected || !await Check("""SELECT to_regclass('public."IX_Users_Phone"') IS NULL AND (SELECT count(*) FROM public."Users")=4"""))
+        throw new InvalidOperationException("Dirty baseline did not fail safely without partial changes.");
+    // Only the synthetic invalid fixture is removed. Operators must review and resolve dirty real data separately.
+    await Execute("""DELETE FROM public."Users" WHERE "Email"='NONCANONICAL@example.invalid'""");
+    async Task<string> LegacyDigest()
+    {
+        await using var cmd=new NpgsqlCommand("""
+            SELECT md5(coalesce((SELECT string_agg(row_to_json(u)::text,'|' ORDER BY u."Id") FROM
+                (SELECT "Id","Email","FullName","Phone","PasswordHash","RoleId","IsActive","IsDeleted" FROM public."Users") u),'')) ||
+                md5(coalesce((SELECT string_agg(row_to_json(t)::text,'|' ORDER BY t."Id") FROM public."RefreshTokens" t),''))
+            """,checkDb);
+        return (string)(await cmd.ExecuteScalarAsync())!;
+    }
+    var before=await LegacyDigest();
     await migrator.MigrateAsync(finalMigration);
+    if (before!=await LegacyDigest() || !await Check("""
+        SELECT count(*)=3 AND bool_and("Username" IS NULL AND "IsForeignNational" IS NULL) FROM public."Users"
+        """))
+        throw new InvalidOperationException("Populated migration changed legacy identities or sessions.");
+    Console.WriteLine("TIV2_POPULATED_MIGRATION_PRESERVES_LEGACY_ROWS");
     if (!await Check("""
         SELECT to_regclass('public."IdentityChangeRequests"') IS NOT NULL
            AND to_regclass('public."VerifiedUserPhones"') IS NOT NULL
@@ -164,6 +209,14 @@ if (releaseMigration)
            AND (SELECT count(*) FROM pg_constraint WHERE contype='f' AND confrelid='public."Users"'::regclass)=35
         """) || !(await releaseDb.Database.GetAppliedMigrationsAsync()).SequenceEqual(baselineApplied))
         throw new InvalidOperationException("Release migration rollback changed baseline.");
+    if (before != await LegacyDigest())
+        throw new InvalidOperationException("Rollback changed legacy data or sessions.");
+    // Restore the empty baseline for the subsequent historical dirty-data rehearsal.
+    await Execute("""
+        DELETE FROM public."RefreshTokens" WHERE "Token"='synthetic-session-digest';
+        DELETE FROM public."Users" WHERE "RoleId" IN (SELECT "Id" FROM public."Roles" WHERE "Name"='tiv2-legacy');
+        DELETE FROM public."Roles" WHERE "Name"='tiv2-legacy';
+        """);
     Console.WriteLine("T08_REGISTERED_MIGRATION_UP_DOWN_COMPLETE");
     return;
 }

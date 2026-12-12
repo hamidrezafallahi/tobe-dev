@@ -246,6 +246,30 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
+    public async Task Public_registration_disabled_does_not_reserve_identity_or_issue_tokens()
+    {
+        using var closed = new RegistrationClosedFactory();
+        using var client = closed.CreateClient();
+        using var status = await client.GetAsync("/api/Identity/registration-status");
+        status.EnsureSuccessStatusCode();
+        Assert.False(JsonDocument.Parse(await status.Content.ReadAsStringAsync()).RootElement.GetProperty("enabled").GetBoolean());
+        var name=$"closed.{Guid.NewGuid():N}";
+        using var response=await client.PostAsJsonAsync("/api/Identity/register",new {
+            fullName="Fixture", password=Password, isForeignNational=true, username=name });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable,response.StatusCode);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        using var scope=closed.Services.CreateScope();
+        var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.Set<User>().AnyAsync(u=>u.Username==name));
+    }
+
+    private sealed class RegistrationClosedFactory : InstituteApiFactory
+    {
+        protected override IReadOnlyDictionary<string,string?> ExtraConfig =>
+            new Dictionary<string,string?> { ["Identity:AllowUnverifiedPublicRegistration"]="false" };
+    }
+
+    [Fact]
     public void Dto_distinguishes_omission_null_and_false_and_disallows_presence_spoofing()
     {
         var options=new JsonSerializerOptions(JsonSerializerDefaults.Web);

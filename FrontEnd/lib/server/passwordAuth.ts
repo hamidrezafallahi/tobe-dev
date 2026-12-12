@@ -103,6 +103,8 @@ export async function passwordAuth(req: Request, endpoint: "login" | "register")
 
     return res;
   } catch (cause) {
-    return routeFailure(endpoint === "login" ? "Login" : "Register", 502, "service_unavailable", cause);
+    // Never log arbitrary parser/upstream exception content from credential requests.
+    return routeFailure(endpoint === "login" ? "Login" : "Register", 502, "service_unavailable",
+      cause instanceof Error ? cause.name : "Request failed");
   }
 }

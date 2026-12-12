@@ -16,7 +16,7 @@ import { clearSession, setSession } from "@store/authSlice";
 import { persistor, useAppDispatch } from "@store/index";
 
 /** Sign-in with a calm brand panel on desktop; form only on tablet/phone. */
-export default function LoginForm() {
+export default function LoginForm({ registrationEnabled = false }: { registrationEnabled?: boolean }) {
   const { t } = useI18n();
   const sp = useSearchParams();
   const dispatch = useAppDispatch();
@@ -158,8 +158,7 @@ export default function LoginForm() {
         </main>
         <p className="xs faint">
           {t("login.noAccount")}{" "}
-          <Link className="lnk" href="/register">{t("login.register")}</Link>
-          {" · "}
+          {registrationEnabled && <><Link className="lnk" href="/register">{t("login.register")}</Link>{" · "}</>}
           <Link className="lnk" href="/placement-request">
             {t("login.placement")}
           </Link>

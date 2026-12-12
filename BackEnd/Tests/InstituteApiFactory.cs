@@ -34,6 +34,7 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
             var values = new Dictionary<string, string?>
             {
                 ["Smtp:Enabled"] = "true",
+                ["Identity:AllowUnverifiedPublicRegistration"] = "true", // exercise explicit opt-in in disposable tests
                 ["Smtp:SiteUrl"] = "http://localhost:8088",
                 ["Billing:ActivateOnPay"] = "false",
                 ["Recordings:Directory"] = Path.Combine(Path.GetTempPath(), $"li-rec-{Guid.NewGuid():N}"),
