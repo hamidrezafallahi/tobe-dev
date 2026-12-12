@@ -1,0 +1,25 @@
+name: B-MCP public foundation
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'BackEnd/Api/AgentInterface/**'
+      - 'BackEnd/Api/Program.cs'
+      - 'BackEnd/Api/Api.csproj'
+      - 'BackEnd/Tests/PublicMcpTests.cs'
+      - '.github/workflows/b-mcp-public.yml'
+permissions:
+  contents: read
+jobs:
+  public-mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - name: SDK protocol and published vocabulary boundary
+        run: dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~PublicMcpTests|FullyQualifiedName~VocabularyTests.Teachers_add_drafts_that_stay_off_the_public_list_until_staff_publish' --logger 'console;verbosity=normal'
