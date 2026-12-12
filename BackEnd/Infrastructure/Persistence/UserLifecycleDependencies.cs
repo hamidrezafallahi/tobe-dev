@@ -6,7 +6,7 @@ internal enum HardDeleteDecision { Clear, Protected, Unavailable }
 
 /// <summary>Conservative, opt-in guard for reviewed PostgreSQL schema under an approved maintenance fence.
 /// Never silently cascade protected history; unknown schema fails closed.</summary>
-internal sealed class UserLifecycleDependencies(AppDbContext db, IdentityChangeStore store)
+internal sealed class UserLifecycleDependencies(AppDbContext db, UserLifecycleSql store)
 {
     private static readonly HashSet<string> BaselineFks=new(StringComparer.Ordinal)
     {
