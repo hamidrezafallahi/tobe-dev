@@ -121,6 +121,7 @@ export default function ProgramsPage() {
                 </button>
                 <span className="ms-auto xs mut">{t("programs.classCount", { count: directClasses.length })}</span>
                 <Link className="btn sec xs" href={`/dashboard/classes?programId=${p.id}`}>{t("programs.manageClasses")}</Link>
+                <Link className="btn ghost xs" href={`/dashboard/fees?programId=${p.id}`}>{t("fees.manageFees")}</Link>
               </div>
               {p.description ? <p className="sm mut">{p.description}</p> : null}
               <DataTable

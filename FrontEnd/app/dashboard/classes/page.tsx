@@ -276,6 +276,7 @@ export default function DashboardClassesPage() {
                 end: true,
                 cell: (c) => (
                   <span className="flex flex-wrap justify-end gap-1">
+                    {staff ? <Link className="btn ghost xs" href={`/dashboard/fees?classId=${c.id}`}>{t("fees.manageFees")}</Link> : null}
                     {staff ? <Link className="btn sec xs" href={`/dashboard/classes/${c.id}/survey`}>{t("surveys.title")}</Link> : null}
                     <Link className="btn sec xs" href={`/dashboard/classes/${c.id}/enrollments`}>
                       {t("classesAdmin.enrollments")}

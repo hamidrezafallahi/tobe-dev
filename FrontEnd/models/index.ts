@@ -834,11 +834,13 @@ export interface WaitlistEntryItem {
   expiresAt?: string | null;
 }
 
-export type FeePlanScope = "Course" | "Class";
-export type FeePlanSource = "None" | "Class" | "CourseTerm" | "Course";
+export type FeePlanScope = "Program" | "Course" | "Class";
+export type FeePlanSource = "None" | "Class" | "ProgramTerm" | "Program" | "CourseTerm" | "Course";
 
 export interface FeePlanItem {
   id: number;
+  programId?: number | null;
+  programName?: string | null;
   courseId?: number | null;
   courseName?: string | null;
   classId?: number | null;
