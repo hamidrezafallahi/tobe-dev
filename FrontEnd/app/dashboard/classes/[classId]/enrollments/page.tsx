@@ -99,7 +99,7 @@ export default function ClassEnrollmentsPage() {
     void enrollments.refetch();
     void waitlist.refetch();
     void invoices.refetch();
-    void audit.refetch();
+    if (selected && staff) void audit.refetch();
   };
 
   async function enroll(toWaitlist: boolean) {
