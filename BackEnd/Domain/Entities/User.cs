@@ -62,18 +62,17 @@ public class User : BaseEntity
         MarkUpdated(currentUserId);
     }
 
-    // Only the verified identity workflow may call these methods; no generic profile mutation.
-    public void ApplyVerifiedEmail(string email, int actorId)
+    // Called by authorized account-management application commands after validation.
+    public void ChangeEmail(string email, int? actorId = null)
     {
         if (string.IsNullOrWhiteSpace(email)) throw new DomainException("Email is required.");
         Email = email;
         MarkUpdated(actorId);
     }
 
-    public void ApplyVerifiedPhone(string phone, int actorId)
+    public void ChangePhone(string? phone, int? actorId = null)
     {
-        if (string.IsNullOrWhiteSpace(phone)) throw new DomainException("Phone is required.");
-        Phone = phone;
+        Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
         MarkUpdated(actorId);
     }
 
