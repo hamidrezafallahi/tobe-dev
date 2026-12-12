@@ -25,8 +25,7 @@ public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
 public class CreateUserCommandHandler(
     IUnitOfWork db,
     IPasswordHasherService passwordHasher,
-    IUserManagementWriteScope writes,
-    IIdentityReservationStore pending) : IRequestHandler<CreateUserCommand, ServiceResult<UserDto>>
+    IUserManagementWriteScope writes) : IRequestHandler<CreateUserCommand, ServiceResult<UserDto>>
 {
     public async Task<ServiceResult<UserDto>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
@@ -50,8 +49,6 @@ public class CreateUserCommandHandler(
         if (phone.State == IdentityValueState.Invalid)
             return ServiceResult<UserDto>.Failed("Use a valid phone number.");
         var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, phone.Canonical, null, cancellationToken);
-        if (conflict == IdentityConflict.None)
-            conflict = await pending.PendingConflictAsync(email.Canonical, phone.Canonical, cancellationToken);
         if (conflict == IdentityConflict.Email)
             return ServiceResult<UserDto>.Conflict("Email is already registered.");
         if (conflict == IdentityConflict.Phone)
@@ -94,20 +91,51 @@ public class UpdateUserCommandHandler(
         if (!RoleNames.CanAssignRole(callerRole, user.Role.Name))
             return ServiceResult<UserDto>.Forbidden("You cannot change an account with this role.");
 
-        // Validate ALL fields before making tracked mutations. Identity activation is not available.
+        // User.Id is immutable. Authorized operators can edit contact details directly.
+        // Validate all input and check uniqueness before mutating any tracked entity.
+        string? email = user.Email;
+        string? phone = user.Phone;
         if (request.EmailSpecified || request.Email is not null)
         {
-            if (string.IsNullOrWhiteSpace(request.Email))
-                return ServiceResult<UserDto>.Failed("Email is required.");
-            if (!string.Equals(request.Email.Trim().ToLowerInvariant(), user.Email, StringComparison.Ordinal))
-                return ServiceResult<UserDto>.Forbidden("Identity changes require ownership verification.");
+            if (!(request.KeepEmptyProfileFields && string.IsNullOrWhiteSpace(request.Email)))
+            {
+                if (string.IsNullOrWhiteSpace(request.Email))
+                    return ServiceResult<UserDto>.Failed("Email is required.");
+                if (!string.Equals(request.Email.Trim().ToLowerInvariant(), user.Email, StringComparison.Ordinal))
+                {
+                    var normalized = IdentityNormalizer.Email(request.Email);
+                    if (normalized.State != IdentityValueState.Valid || IdentityReservation.IsInternalEmail(normalized.Canonical!))
+                        return ServiceResult<UserDto>.Failed("Use a valid email address.");
+                    // Bootstrap accounts are still located by their fixed seed emails at startup.
+                    if (IdentityReservation.IsInternalEmail(user.Email))
+                        return ServiceResult<UserDto>.Conflict("A protected internal account cannot change its email.");
+                    email = normalized.Canonical;
+                }
+            }
         }
 
-        if (request.PhoneSpecified || request.Phone is not null)
+        if ((request.PhoneSpecified || request.Phone is not null) &&
+            !(request.KeepEmptyProfileFields && string.IsNullOrWhiteSpace(request.Phone)) &&
+            !IdentityReservation.IsSamePhone(user.Phone, request.Phone))
         {
-            // Null/blank echo is compatible for accounts without a number, never clears an existing number.
-            if (!IdentityReservation.IsSamePhone(user.Phone, request.Phone))
-                return ServiceResult<UserDto>.Forbidden("Identity changes require ownership verification.");
+            var normalized = IdentityNormalizer.Phone(request.Phone);
+            if (normalized.State == IdentityValueState.Invalid)
+                return ServiceResult<UserDto>.Failed("Use a valid phone number.");
+            phone = normalized.Canonical;
+        }
+
+        bool emailChanged = !string.Equals(email, user.Email, StringComparison.Ordinal);
+        bool phoneChanged = !string.Equals(phone, user.Phone, StringComparison.Ordinal);
+        if (emailChanged || phoneChanged)
+        {
+            var conflict = await IdentityReservation.CheckAsync(db, emailChanged ? email : null,
+                phoneChanged ? phone : null, user.Id, cancellationToken);
+            if (conflict == IdentityConflict.Email)
+                return ServiceResult<UserDto>.Conflict("Email is already registered.");
+            if (conflict == IdentityConflict.Phone)
+                return ServiceResult<UserDto>.Conflict("Phone is already registered.");
+            if (conflict == IdentityConflict.CapacityExceeded)
+                return ServiceResult<UserDto>.Failed("Identity check is temporarily unavailable.", 503);
         }
 
         bool rename = request.FullNameSpecified || request.FullName is not null;
@@ -153,10 +181,12 @@ public class UpdateUserCommandHandler(
         if (rename && !string.Equals(request.FullName!.Trim(), user.FullName, StringComparison.Ordinal))
             user.Rename(request.FullName, request.CurrentUserId);
         if (stateChanged) user.SetActive(request.IsActive!.Value, request.CurrentUserId);
+        if (emailChanged) user.ChangeEmail(email!, request.CurrentUserId);
+        if (phoneChanged) user.ChangePhone(phone, request.CurrentUserId);
         if (resetPassword)
             user.SetPasswordHash(passwordHasher.HashPassword(user, request.NewPassword!), request.CurrentUserId);
 
-        if (roleChanged || stateChanged || resetPassword)
+        if (roleChanged || stateChanged || resetPassword || emailChanged || phoneChanged)
             await IdentitySessions.RevokeAllAsync(db,user.Id,request.CurrentUserId,cancellationToken);
         if(roleChanged)
             db.AuditLogs.Add(AuditLog.Create(AuditActions.RoleChanged,AuditEntityTypes.User,user.Id,request.CurrentUserId,
@@ -166,6 +196,9 @@ public class UpdateUserCommandHandler(
             db.AuditLogs.Add(AuditLog.Create(user.IsActive?"UserActivated":"UserDeactivated",AuditEntityTypes.User,user.Id,request.CurrentUserId,
                 System.Text.Json.JsonSerializer.Serialize(new { isActive=beforeActive }),
                 System.Text.Json.JsonSerializer.Serialize(new { isActive=user.IsActive })));
+        if (emailChanged || phoneChanged)
+            db.AuditLogs.Add(AuditLog.Create("UserContactChanged", AuditEntityTypes.User, user.Id, request.CurrentUserId,
+                afterJson: System.Text.Json.JsonSerializer.Serialize(new { emailChanged, phoneChanged })));
         if(resetPassword)
             db.AuditLogs.Add(AuditLog.Create("UserPasswordReset",AuditEntityTypes.User,user.Id,request.CurrentUserId));
         await db.SaveChangesAsync(cancellationToken);
