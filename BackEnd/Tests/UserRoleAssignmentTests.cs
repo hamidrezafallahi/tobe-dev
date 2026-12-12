@@ -206,6 +206,8 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         var director=await LoginAsync("director@institute.local","ChangeMe!123");
         var first=$"fixture.{Guid.NewGuid():N}";
         var second=$"fixture.{Guid.NewGuid():N}";
+        using var anonymousTemplate=await _client.GetAsync("/api/Users/template.xlsx");
+        Assert.Equal(HttpStatusCode.Unauthorized,anonymousTemplate.StatusCode);
         using var templateReq=new HttpRequestMessage(HttpMethod.Get,"/api/Users/template.xlsx");
         templateReq.Headers.Authorization=new AuthenticationHeaderValue("Bearer",director);
         using var templateRes=await _client.SendAsync(templateReq);
@@ -242,6 +244,17 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(1,legacyResult.GetProperty("updated").GetInt32());
         Assert.Equal(0,legacyResult.GetProperty("created").GetInt32());
         Assert.Single(legacyResult.GetProperty("errors").EnumerateArray());
+
+        // A safe directory-export row can be imported without clearing private identity fields.
+        var exportRow=Workbook(
+            ["ID","FullName","Email","Phone","Role","Password","IsActive","IsForeignNational","Username","MustChangePassword"],
+            [$"{id}","Safe roundtrip",null,null,"Student",null,"TRUE",null,null,"TRUE"]);
+        using var roundtripReq=ImportRequest(director,exportRow);
+        using var roundtripRes=await _client.SendAsync(roundtripReq);
+        roundtripRes.EnsureSuccessStatusCode();
+        var roundtrip=JsonDocument.Parse(await roundtripRes.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        Assert.Equal(1,roundtrip.GetProperty("updated").GetInt32());
+        Assert.Empty(roundtrip.GetProperty("errors").EnumerateArray());
     }
 
     [Fact]
