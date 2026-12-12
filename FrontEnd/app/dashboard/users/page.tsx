@@ -6,7 +6,7 @@ import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Seg, Switch, Tabs } from "@components/ui/kit";
 import { Drawer, useToast } from "@components/ui/overlay";
-import { identityRequest } from "@lib/identityClient";
+import { identityRequest, leaveChangedSession } from "@lib/identityClient";
 import { downloadApiFile } from "@lib/download";
 import { errorText, type ApiFailure } from "@lib/errors";
 import { iranMobileForApi, iranMobileInput, toLatinDigits } from "@lib/fa";
@@ -19,7 +19,7 @@ type User = { id: number; email: string; fullName: string; phone?: string | null
 type Form = { id?: number; fullName: string; email: string; phone: string; role: string; password: string; isActive: boolean };
 type Status = "all" | "active" | "inactive" | "must" | "deleted";
 type DeletedPage = { items: User[]; total: number; page: number; take: number };
-type SensitiveAction = { user: User; type: "identity" | "permanent" | "password" };
+type SensitiveAction = { user: User; type: "permanent" };
 type ImportResult = {
   created: number;
   updated: number;
@@ -49,13 +49,8 @@ export default function UsersPage() {
   const [q, setQ] = useState("");
   const [deletedPage, setDeletedPage] = useState(1);
   const [sensitive, setSensitive] = useState<SensitiveAction | null>(null);
-  const [kind, setKind] = useState<"email" | "phone">("email");
   const [secretBusy, setSecretBusy] = useState(false);
-  const [newMobile, setNewMobile] = useState("");
   const [secretError, setSecretError] = useState("");
-  const [contactSent, setContactSent] = useState(false);
-  const [resetPassword, setResetPassword] = useState("");
-  const [passwordResetDone, setPasswordResetDone] = useState(false);
   const deleted = useApi<DeletedPage>(status === "deleted" ? `Users/lifecycle?state=deleted&page=${deletedPage}&take=50` : null, { fresh: true });
   const deletedData = deleted.currentData;
   const visibleLoading = status === "deleted" ? deleted.isLoading || (deleted.isFetching && !deletedData) : isLoading;
@@ -68,13 +63,8 @@ export default function UsersPage() {
 
   const users = useMemo(() => data ?? [], [data]);
   const editingUser = form?.id ? users.find((u) => u.id === form.id) : undefined;
-  const editDirty = Boolean(form && editingUser && (
-    form.fullName !== editingUser.fullName || form.role !== editingUser.role ||
-    form.isActive !== editingUser.isActive
-  ));
-  const canChangeContact = Boolean(editingUser?.isActive && !editingUser.isDeleted && canAssignRole(myRole, editingUser.role));
   const canResetPassword = Boolean(editingUser && !editingUser.isDeleted && Number(me?.id) !== editingUser.id && canAssignRole(myRole, editingUser.role));
-  const contactTitle = t(kind === "email" ? "identityAdmin.editEmail" : "identityAdmin.editPhone");
+  const protectedSeedEmail = Boolean(editingUser && /^(director|developer|staff|teacher|student)@institute\.local$/i.test(editingUser.email));
   const count = (r: string) => users.filter((u) => u.role === r).length;
   const rows = (status === "deleted" ? deletedData?.items ?? [] : users)
     .filter((u) => tab === "all" || u.role === tab)
@@ -88,19 +78,33 @@ export default function UsersPage() {
     e.preventDefault();
     if (!form) return;
     if(secretBusy) return;
-    const phone = iranMobileForApi(form.phone);
-    if (!form.id && form.phone && !phone) {
+    const localPhone = iranMobileForApi(form.phone);
+    const phone = localPhone ?? (form.id ? form.phone.trim() || null : null);
+    if (!form.id && form.phone && !localPhone) {
       toast(t("usersAdmin.mobileInvalid"), true);
+      return;
+    }
+    if (form.password && (form.password.trim().length === 0 || form.password.length < 8 || form.password.length > 256)) {
+      toast(t("identityAdmin.resetPasswordInvalid"), true);
       return;
     }
     setSecretBusy(true);
     try {
       const self = form.id === Number(me?.id);
+      const emailChanged = Boolean(editingUser && form.email.trim().toLowerCase() !== editingUser.email.trim().toLowerCase());
+      const phoneChanged = Boolean(editingUser && form.phone !== iranMobileInput(editingUser.phone ?? ""));
       const body = form.id
-        ? { fullName:form.fullName.trim(), ...(self ? {} : {role:form.role,isActive:form.isActive}) }
+        ? { fullName:form.fullName.trim(), ...(emailChanged ? { email:form.email.trim() } : {}),
+            ...(phoneChanged ? { phone } : {}), ...(self ? {} : {role:form.role,isActive:form.isActive,
+            ...(form.password ? { newPassword:form.password } : {})}) }
         : { fullName:form.fullName.trim(),email:form.email.trim(),password:form.password,role:form.role,phone };
       const r=await identityRequest(form.id ? `Users/${form.id}` : "Users",locale,body,form.id?"PUT":"POST");
-      if(r.ok) { toast(form.id?t("usersAdmin.updated"):t("usersAdmin.created"));setForm(null);void refetch(); }
+      if(r.ok) {
+        toast(form.id?t("usersAdmin.updated"):t("usersAdmin.created"));
+        setForm(null);
+        if (self && (emailChanged || phoneChanged)) { await leaveChangedSession(); return; }
+        void refetch();
+      }
       else toast(r.error,true);
     } finally { setSecretBusy(false); }
   }
@@ -120,78 +124,29 @@ export default function UsersPage() {
     const r=await run(`Users/lifecycle/${u.id}/restore`,"POST",{},t("identityAdmin.restored"));
     if(r.ok) { void refetch(); if(deletedData?.items.length===1 && deletedPage>1) setDeletedPage(p=>p-1); else void deleted.refetch(); }
   }
-  function openSensitive(u: User,type: SensitiveAction["type"], selectedKind: "email" | "phone" = "email") {
-    setKind(selectedKind);setNewMobile("");setSecretError("");setContactSent(false);
-    setPasswordResetDone(false);setResetPassword(type === "password" ? genPassword() : "");
+  function openSensitive(u: User, type: SensitiveAction["type"]) {
+    setSecretError("");
     setSensitive({user:u,type});
-  }
-  function openContact(selectedKind: "email" | "phone") {
-    if (!editingUser || !canChangeContact || editDirty || busy || secretBusy) return;
-    openSensitive(editingUser, "identity", selectedKind);
-  }
-  function openPasswordReset() {
-    if (!editingUser || !canResetPassword || editDirty || busy || secretBusy) return;
-    openSensitive(editingUser, "password");
-  }
-  async function submitPasswordReset(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (sensitive?.type !== "password" || secretBusy || passwordResetDone) return;
-    if (resetPassword.trim().length === 0 || resetPassword.length < 8 || resetPassword.length > 256) {
-      setSecretError(t("identityAdmin.resetPasswordInvalid"));
-      return;
-    }
-    setSecretError("");setSecretBusy(true);
-    try {
-      // Only the password is written. The existing server authorization, audit and session revocation apply.
-      const r = await identityRequest(`Users/${sensitive.user.id}`, locale, { newPassword: resetPassword }, "PUT");
-      if (!r.ok) { setSecretError(r.error); return; }
-      setForm(null);
-      setPasswordResetDone(true);
-      void refetch();
-    } finally { setSecretBusy(false); }
   }
   function closeSensitive() {
     if (secretBusy) return;
-    setSensitive(null);setSecretError("");setNewMobile("");setContactSent(false);
-    setResetPassword("");setPasswordResetDone(false);
+    setSensitive(null);setSecretError("");
   }
   async function submitSensitive(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if(!sensitive || sensitive.type === "password" || secretBusy) return;
-    if (contactSent) return;
+    if(!sensitive || secretBusy) return;
     const fields=new FormData(e.currentTarget);
-    const currentPassword=String(fields.get("currentPassword")??"");
-    const value=String(fields.get("value")??"").trim();
-    const phone = iranMobileForApi(iranMobileInput(value));
-    if (sensitive.type === "identity" && kind === "phone" && !phone) {
-      setSecretError(t("usersAdmin.mobileInvalid"));
-      return;
-    }
-    if (sensitive.type === "identity" && (kind === "email"
-      ? value.toLowerCase() === sensitive.user.email.trim().toLowerCase()
-      : phone === iranMobileForApi(iranMobileInput(sensitive.user.phone ?? "")))) {
-      setSecretError(t("identityAdmin.sameContact"));
-      return;
-    }
     setSecretError("");setSecretBusy(true);
     try {
-      const hard=sensitive.type==="permanent";
-      const r=await identityRequest(hard?`Users/lifecycle/${sensitive.user.id}/hard-delete`:`Identity/changes/users/${sensitive.user.id}`,
-        locale,hard?{confirmed:fields.get("confirmed")==="on",currentPassword}:{kind,value:kind==="phone"?phone:value,currentPassword});
+      const r=await identityRequest(`Users/lifecycle/${sensitive.user.id}/hard-delete`,
+        locale,{confirmed:fields.get("confirmed")==="on",currentPassword:String(fields.get("currentPassword")??"")});
       if(!r.ok) {
-        setSecretError(r.status===503?t(hard?"identityAdmin.permanentUnavailable":"identityAdmin.changeUnavailable"):r.error);
+        setSecretError(r.status===503?t("identityAdmin.permanentUnavailable"):r.error);
         return;
       }
-      if (hard) {
-        toast(t("identityAdmin.permanentOk"));
-        setSensitive(null);
-        if(deletedData?.items.length===1 && deletedPage>1) setDeletedPage(p=>p-1); else void deleted.refetch();
-      } else {
-        // A subsequent profile save can invalidate the server's verification baseline.
-        setForm(null);
-        setContactSent(true);
-        setNewMobile("");
-      }
+      toast(t("identityAdmin.permanentOk"));
+      setSensitive(null);
+      if(deletedData?.items.length===1 && deletedPage>1) setDeletedPage(p=>p-1); else void deleted.refetch();
       void refetch();
     } finally {setSecretBusy(false);}
   }
@@ -286,7 +241,7 @@ export default function UsersPage() {
                   <span className="flex items-center gap-2" style={{ minWidth: 0 }}>
                     <Av name={u.fullName} size="s" />
                     <span className="flex flex-col" style={{ gap: 0, minWidth: 0, flex: 1, overflow: "hidden" }}>
-                      <b className="sm" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{u.fullName}</b>
+                      <b className="sm" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><bdi>{u.fullName}</bdi> <bdi dir="ltr">#{u.id}</bdi></b>
                       <span className="xs mut ltr" style={{ textAlign: "start", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "block" }}>{u.email}</span>
                     </span>
                   </span>
@@ -403,7 +358,7 @@ export default function UsersPage() {
         open={form !== null && sensitive === null}
         onClose={() => { if(!secretBusy) setForm(null); }}
         title={form?.id ? t("usersAdmin.editTitle") : t("usersAdmin.new")}
-        sub={editingUser?.fullName}
+        sub={editingUser ? `${editingUser.fullName} (#${editingUser.id})` : undefined}
         footer={
           <>
             <button type="button" className="btn sec min-w-0 flex-1" disabled={secretBusy} onClick={() => setForm(null)}>
@@ -420,33 +375,14 @@ export default function UsersPage() {
             <Field label={t("usersAdmin.fullName")}>
               <input className="inp" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} maxLength={150} required autoFocus />
             </Field>
-            {form.id ? (
-              <section className="flex flex-col gap-3" aria-labelledby="user-contact-heading">
-                <h3 id="user-contact-heading" className="lbl">{t("identityAdmin.contactDetails")}</h3>
-                <div className="flex flex-col gap-2">
-                  <Field label={t("usersAdmin.email")}>
-                    <input className="inp ltr" type="email" value={form.email} readOnly />
-                  </Field>
-                  {canChangeContact && <button type="button" className="btn sec sm self-start" disabled={editDirty || busy || secretBusy} onClick={() => openContact("email")}>{t("identityAdmin.editEmail")}</button>}
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Field label={t("usersAdmin.phone")}>
-                    <input className="inp ltr" dir="ltr" type="tel" value={editingUser?.phone ?? form.phone} readOnly placeholder="912*******" />
-                  </Field>
-                  {canChangeContact && <button type="button" className="btn sec sm self-start" disabled={editDirty || busy || secretBusy} onClick={() => openContact("phone")}>{t(editingUser?.phone ? "identityAdmin.editPhone" : "identityAdmin.addPhone")}</button>}
-                </div>
-                <p className="note navy sm">{!canChangeContact ? t("identityAdmin.contactInactive") : editDirty ? t("identityAdmin.saveProfileFirst") : t("identityAdmin.contactHint")}</p>
-              </section>
-            ) : (
-              <div className="fgrid">
-                <Field label={t("usersAdmin.email")}>
-                  <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required placeholder="name@example.com" />
-                </Field>
-                <Field label={t("usersAdmin.phone")} hint={t("usersAdmin.mobileHint")} optional>
-                  <input className="inp ltr" dir="ltr" type="tel" inputMode="numeric" autoComplete="tel-national" value={form.phone} onChange={(e) => setForm({ ...form, phone: iranMobileInput(e.target.value) })} placeholder="912*******" pattern="9[0-9]{9}" title={t("usersAdmin.mobileInvalid")} />
-                </Field>
-              </div>
-            )}
+            <div className="fgrid">
+              <Field label={t("usersAdmin.email")}>
+                <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required maxLength={256} placeholder="name@example.com" readOnly={protectedSeedEmail} />
+              </Field>
+              <Field label={t("usersAdmin.phone")} hint={form.id ? undefined : t("usersAdmin.mobileHint")} optional>
+                <input className="inp ltr" dir="ltr" type="tel" inputMode="tel" autoComplete="tel-national" value={form.phone} onChange={(e) => setForm({ ...form, phone: iranMobileInput(e.target.value) })} placeholder="912*******" pattern={form.id ? undefined : "9[0-9]{9}"} maxLength={30} />
+              </Field>
+            </div>
             {Number(me?.id)!==form.id && <div className="flex flex-col gap-2">
               <span className="lbl">{t("usersAdmin.role")}</span>
               <Seg<string>
@@ -457,26 +393,18 @@ export default function UsersPage() {
                 stretch
               />
             </div>}
-            {form.id && canResetPassword && <section className="flex flex-col gap-2" aria-labelledby="user-password-heading">
-              <h3 id="user-password-heading" className="lbl">{t("identityAdmin.passwordSection")}</h3>
-              <p className="sm mut">{t("identityAdmin.resetPasswordSummary")}</p>
-              <button type="button" className="btn sec sm self-start" onClick={openPasswordReset} disabled={editDirty || busy || secretBusy}>
-                <Icon name="key" size="s" />{t("identityAdmin.resetPassword")}
-              </button>
-              {editDirty && <p className="hint">{t("identityAdmin.saveProfileFirst")}</p>}
-            </section>}
-            {!form.id && <label className="fld">
-              <span className="lbl">{t("usersAdmin.initialPassword")}</span>
+            {(!form.id || canResetPassword) && <label className="fld">
+              <span className="lbl">{t(form.id ? "usersAdmin.newPassword" : "usersAdmin.initialPassword")}</span>
               <span className="inp-act">
                 <span className="inpw">
                   <Icon name="key" size="s" />
-                  <input className="inp ltr" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} minLength={8} maxLength={256} required autoComplete="new-password" />
+                  <input className="inp ltr" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} minLength={8} maxLength={256} required={!form.id} autoComplete="new-password" />
                 </span>
                 <button type="button" className="btn sec" onClick={() => setForm({ ...form, password: genPassword() })}>
                   {t("usersAdmin.makePassword")}
                 </button>
               </span>
-              <span className="hint">{t("usersAdmin.passwordHint")}</span>
+              <span className="hint">{t(form.id ? "identityAdmin.resetPasswordRules" : "usersAdmin.passwordHint")}</span>
             </label>}
             {form.id ? (
               <div className="flex items-center gap-3 justify-between sm m6">
@@ -487,71 +415,20 @@ export default function UsersPage() {
           </form>
         ) : null}
       </Drawer>
-      <Drawer open={sensitive?.type === "password"} onClose={closeSensitive}
-        title={t(passwordResetDone ? "identityAdmin.resetPasswordDone" : "identityAdmin.resetPassword")}
-        sub={sensitive?.user.fullName}
-        footer={passwordResetDone ? (
-          <button type="button" className="btn pri flex-1" onClick={closeSensitive} disabled={secretBusy}>{t("common.close")}</button>
-        ) : <>
-          <button type="button" className="btn sec min-w-0 flex-1" disabled={secretBusy} onClick={closeSensitive}>{t("identityAdmin.backToEdit")}</button>
-          <button type="submit" form="reset-user-password" className="btn pri min-w-0 flex-1" disabled={secretBusy}>{t(secretBusy ? "identityAdmin.resettingPassword" : "identityAdmin.resetPassword")}</button>
+      <Drawer open={sensitive!==null} onClose={closeSensitive}
+        title={t("identityAdmin.permanent")} sub={sensitive?.user.fullName}
+        footer={<>
+          <button type="button" className="btn sec min-w-0 flex-1" disabled={secretBusy} onClick={closeSensitive}>{t("common.cancel")}</button>
+          <button type="submit" form="sensitive-user-action" className="btn bad-o min-w-0 flex-1" disabled={secretBusy}>{t("identityAdmin.permanent")}</button>
         </>}>
-        {sensitive?.type === "password" && (passwordResetDone ? (
-          <div className="flex flex-col gap-3">
-            <p className="note navy sm" role="status">{t("identityAdmin.resetPasswordSuccess")}</p>
-            <Field label={t("usersAdmin.newPassword")} hint={t("identityAdmin.resetPasswordHandoff")}>
-              <input className="inp ltr" dir="ltr" type="text" value={resetPassword} readOnly autoComplete="off" />
-            </Field>
-          </div>
-        ) : (
-          <form id="reset-user-password" method="post" className="flex flex-col gap-4" onSubmit={submitPasswordReset}>
-            <p className="note warn sm">{t("identityAdmin.resetPasswordWarning")}</p>
-            <Field label={t("usersAdmin.newPassword")} hint={t("identityAdmin.resetPasswordRules")}>
-              <input className="inp ltr" dir="ltr" type="text" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} minLength={8} maxLength={256} required autoComplete="new-password" disabled={secretBusy} />
-            </Field>
-            <button type="button" className="btn sec self-start" disabled={secretBusy} onClick={() => setResetPassword(genPassword())}>{t("usersAdmin.makePassword")}</button>
-            {secretError && <p className="note bad sm" role="alert">{secretError}</p>}
-          </form>
-        ))}
-      </Drawer>
-      <Drawer open={sensitive!==null && sensitive.type !== "password"} onClose={closeSensitive}
-        title={sensitive?.type === "permanent" ? t("identityAdmin.permanent") : contactSent ? t("identityAdmin.requestSentTitle") : contactTitle}
-        sub={sensitive?.user.fullName}
-        footer={contactSent ? (
-          <button type="button" className="btn pri flex-1" onClick={closeSensitive} disabled={secretBusy}>{t("common.close")}</button>
-        ) : <>
-          <button type="button" className="btn sec min-w-0 flex-1" disabled={secretBusy} onClick={closeSensitive}>{t(sensitive?.type === "identity" ? "identityAdmin.backToEdit" : "common.cancel")}</button>
-          <button type="submit" form="sensitive-user-action" className={sensitive?.type === "permanent" ? "btn bad-o min-w-0 flex-1" : "btn pri min-w-0 flex-1"} disabled={secretBusy}>
-            {t(sensitive?.type === "permanent" ? "identityAdmin.permanent" : secretBusy ? "identityAdmin.sendingCodes" : "identityAdmin.sendCodes")}
-          </button>
-        </>}>
-        {sensitive && (contactSent ? (
-          <div className="flex flex-col gap-3" role="status">
-            <p className="note navy sm">{t("identityAdmin.requestSentBody")}</p>
-            <p className="sm mut">{t("identityAdmin.waitForConfirmation")}</p>
-          </div>
-        ) : <form key={`${sensitive.user.id}-${sensitive.type}-${kind}`} id="sensitive-user-action" method="post" className="flex flex-col gap-4" onSubmit={submitSensitive}>
-          {sensitive.type === "identity" ? <>
-            <Field label={t(kind === "email" ? "identityAdmin.currentEmail" : "identityAdmin.currentPhone")}>
-              <input className="inp ltr" dir="ltr" value={(kind === "email" ? sensitive.user.email : sensitive.user.phone) || "—"} readOnly />
-            </Field>
-            <Field label={t(kind === "email" ? "identityAdmin.newEmail" : "identityAdmin.newPhone")} hint={kind === "phone" ? t("usersAdmin.mobileHint") : undefined}>
-              {kind === "email" ? (
-                <input className="inp ltr" dir="ltr" name="value" type="email" required maxLength={256} placeholder="name@example.com" autoComplete="off" disabled={secretBusy}/>
-              ) : (
-                <input className="inp ltr" dir="ltr" name="value" type="tel" inputMode="numeric" value={newMobile} onChange={e=>setNewMobile(iranMobileInput(e.target.value))} placeholder="912*******" pattern="9[0-9]{9}" title={t("usersAdmin.mobileInvalid")} required autoComplete="off" disabled={secretBusy}/>
-              )}
-            </Field>
-            <p className="note navy sm">{t(kind === "email" ? "identityAdmin.emailSteps" : "identityAdmin.phoneSteps")}</p>
-          </> : <>
-            <div className="note warn sm">{t("identityAdmin.permanentHint")}</div>
-            <label className="flex items-start gap-2 sm"><input type="checkbox" name="confirmed" required disabled={secretBusy}/><span>{t("identityAdmin.permanentConfirm")}</span></label>
-          </>}
-          <Field label={t("identityAdmin.password")} hint={sensitive.type === "identity" ? t("identityAdmin.operatorPasswordHint") : undefined}>
+        {sensitive && <form key={sensitive.user.id} id="sensitive-user-action" method="post" className="flex flex-col gap-4" onSubmit={submitSensitive}>
+          <div className="note warn sm">{t("identityAdmin.permanentHint")}</div>
+          <label className="flex items-start gap-2 sm"><input type="checkbox" name="confirmed" required disabled={secretBusy}/><span>{t("identityAdmin.permanentConfirm")}</span></label>
+          <Field label={t("identityAdmin.password")}>
             <input className="inp ltr" type="password" name="currentPassword" autoComplete="current-password" required maxLength={256} disabled={secretBusy}/>
           </Field>
           {secretError && <p className="note bad sm" role="alert">{secretError}</p>}
-        </form>)}
+        </form>}
       </Drawer>
     </DashShell>
   );
