@@ -365,14 +365,14 @@ export default function ClassEnrollmentsPage() {
               {students.isLoading ? <p className="sm mut">{t("common.loading")}</p> : students.error ? (
                 <ErrorNote text={students.error} onRetry={() => void students.refetch()} />
               ) : pickStudents.map((s) => (
-                <label key={s.id} className={cx("opt-c", chosenIds.has(Number(s.id)) && "on")} style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 2, minHeight: 0, padding: "7px 10px" }}>
-                  <span style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 }}>
-                    <input type="checkbox" style={{ width: 16, height: 16, margin: 0, flexShrink: 0, accentColor: "var(--teal)" }} checked={chosenIds.has(Number(s.id))} disabled={submitting} onChange={() => toggleStudent(s)} />
-                    <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.5, minWidth: 0, overflowWrap: "anywhere" }}>{s.fullName} <span className="mut" style={{ fontSize: 10, fontWeight: 400 }}>#{s.id}</span></span>
-                  </span>
-                  <span style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 1, paddingInlineStart: 24, minWidth: 0, color: "var(--navy-2)", fontSize: 10, lineHeight: 1.5 }}>
-                    {s.email ? <span dir="ltr" style={{ overflowWrap: "anywhere", minWidth: 0 }}>{s.email}</span> : null}
-                    {s.phone ? <span dir="ltr" style={{ whiteSpace: "nowrap" }}>{s.phone}</span> : null}
+                <label key={s.id} className={cx("opt-c", chosenIds.has(Number(s.id)) && "on")} style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, padding: "12px 14px", borderRadius: 6 }}>
+                  <input type="checkbox" style={{ width: 18, height: 18, margin: 0, flexShrink: 0, accentColor: "var(--teal)" }} checked={chosenIds.has(Number(s.id))} disabled={submitting} onChange={() => toggleStudent(s)} />
+                  <span style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 4, flex: "1 1 0%", minWidth: 0 }}>
+                    <span style={{ fontSize: "calc(14px * var(--text-scale, 1))", fontWeight: 500, lineHeight: 1.5, overflowWrap: "anywhere" }}>{s.fullName} <span className="mut" style={{ fontSize: "calc(11px * var(--text-scale, 1))", fontWeight: 400 }}>#{s.id}</span></span>
+                    <span style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", alignItems: "start", gap: 8, fontSize: "calc(12px * var(--text-scale, 1))", lineHeight: 1.5 }}>
+                      <span style={{ color: "var(--teal-7)", minWidth: 0, overflowWrap: "anywhere", textAlign: "start" }}><bdi dir="ltr">{s.phone ?? ""}</bdi></span>
+                      <span style={{ color: "var(--navy-2)", minWidth: 0, overflowWrap: "anywhere", textAlign: "end" }}><bdi dir="ltr">{s.email ?? ""}</bdi></span>
+                    </span>
                   </span>
                 </label>
               ))}
