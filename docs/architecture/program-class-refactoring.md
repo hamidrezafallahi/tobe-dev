@@ -19,3 +19,6 @@ Target: AcademicProgram → CourseClass → ClassSessionOccurrence. Course is le
 3. PC-04: move public metadata to programs, preserve per-level SEO content/URLs or deliberate redirects, adapt public catalog, search, placement and structured data.
 4. PC-05: inventory and map all legacy classes (including free classes), courses without classes, distinct content and fee plans. Review collisions and establish mapping with backups. No silent loss or guessed mapping.
 5. PC-06: remove legacy Course APIs, model and references only after verified migration, authorization, compatibility and rollback gates. Audit reports and user stories; verify fresh DB and upgraded DB. No merge/deploy until all gates pass.
+
+## PC-01 migration validation correction
+The identity release fixture was pinned to VerifiedIdentityStorage as the last registered migration. Preserve the exact 56-migration baseline, verify the explicit subsequent sequence (identity then direct class), and retain the EF pending-model guard. Exercise DirectProgramClass on synthetic legacy rows in the disposable PostgreSQL fixture, including nullable defaults, free classes, original-column digest, FK/index, rejection of lossy rollback and successful safe rollback before continuing existing identity checks. CI success is required; this change does not constitute a production rehearsal.

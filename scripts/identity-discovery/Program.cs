@@ -56,15 +56,21 @@ if (authorization)
     return;
 }
 const string baselineMigration = "20261209072319_ContentLanguages";
-const string finalMigration = "20261211200000_VerifiedIdentityStorage";
+const string identityMigration = "20261211200000_VerifiedIdentityStorage";
+const string directClassMigration = "20261212120000_DirectProgramClass";
 if (releaseMigration)
 {
     await using var releaseDb = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
     var baselineApplied = (await releaseDb.Database.GetAppliedMigrationsAsync()).ToArray();
+    var registered = releaseDb.Database.GetMigrations().ToArray();
+    var expectedBaseline = registered.Where(m => string.CompareOrdinal(m, baselineMigration) <= 0).ToArray();
     if (baselineApplied.Length != 56 || baselineApplied[^1] != baselineMigration
-        || releaseDb.Database.GetMigrations().Last() != finalMigration
-        || releaseDb.Database.HasPendingModelChanges())
-        throw new InvalidOperationException("Unexpected release migration baseline or model drift.");
+        || !baselineApplied.SequenceEqual(expectedBaseline))
+        throw new InvalidOperationException("Unexpected identity fixture baseline migration sequence.");
+    if (!registered.SequenceEqual(baselineApplied.Concat(new[] { identityMigration, directClassMigration })))
+        throw new InvalidOperationException("Unexpected registered migrations after identity baseline; review the migration validation inventory.");
+    if (releaseDb.Database.HasPendingModelChanges())
+        throw new InvalidOperationException("EF model differs from snapshot; migration validation cannot proceed.");
     await using var checkDb = new NpgsqlConnection(connection);
     await checkDb.OpenAsync();
     async Task<bool> Check(string sql)
@@ -75,7 +81,7 @@ if (releaseMigration)
     if (!await Check("""SELECT current_database()='tobe_identity_fixture' AND NOT EXISTS (SELECT 1 FROM public."Users")"""))
         throw new InvalidOperationException("Release migration must use the empty disposable fixture.");
     var migrator = releaseDb.GetService<IMigrator>();
-    await migrator.MigrateAsync(finalMigration);
+    await migrator.MigrateAsync(identityMigration);
     if (!await Check("""
         SELECT to_regclass('public."IdentityChangeRequests"') IS NOT NULL
            AND to_regclass('public."VerifiedUserPhones"') IS NOT NULL
@@ -84,8 +90,11 @@ if (releaseMigration)
            AND (SELECT count(*) FROM pg_constraint WHERE conrelid='public."Users"'::regclass
                 AND conname IN ('CK_Users_Email_CanonicalShape','CK_Users_Phone_E164Shape') AND convalidated)=2
            AND (SELECT count(*) FROM pg_constraint WHERE contype='f' AND confrelid='public."Users"'::regclass)=38
-        """) || (await releaseDb.Database.GetAppliedMigrationsAsync()).Last() != finalMigration)
+        """) || (await releaseDb.Database.GetAppliedMigrationsAsync()).Last() != identityMigration)
         throw new InvalidOperationException("Release migration did not install expected storage.");
+    // Exercise the new registered migration separately, with populated legacy data.
+    // The helper rolls back only the direct-class migration and cleans its fixture rows.
+    await DirectProgramClassFixture.RunAsync(releaseDb, checkDb, identityMigration, directClassMigration);
     await migrator.MigrateAsync(baselineMigration);
     if (!await Check("""
         SELECT to_regclass('public."IdentityChangeRequests"') IS NULL
