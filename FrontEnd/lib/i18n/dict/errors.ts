@@ -10,6 +10,7 @@ export const fa = {
     at_least_one_active_director_is_required: "حداقل یک مدیر فعال باید باقی بماند.",
     phone_is_already_registered: "این شماره قبلاً ثبت شده است.",
     email_or_username_is_required: "ایمیل یا نام کاربری معتبر لازم است.",
+    use_true_or_false_for_isforeignnational: "برای تابعیت TRUE یا FALSE وارد کنید.",
     choose_nationality: "تابعیت را مشخص کنید.",
     use_a_valid_username: "نام کاربری معتبر وارد کنید.",
     use_a_valid_national_code: "کد ملی معتبر وارد کنید.",
@@ -823,6 +824,7 @@ export const en: Shape<typeof fa> = {
   errors: {
     at_least_one_active_director_is_required: "At least one active Director must remain.",
     email_or_username_is_required: "Email or username is required.",
+    use_true_or_false_for_isforeignnational: "Use TRUE or FALSE for IsForeignNational.",
     choose_nationality: "Choose nationality.",
     use_a_valid_username: "Enter a valid username.",
     use_a_valid_national_code: "Enter a valid national code.",

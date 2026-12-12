@@ -45,7 +45,7 @@ internal static class AuthorizationFixture
     private static Task<ServiceResponse> Create(IServiceProvider services,IUserManagementWriteScope writes,int? actor,CancellationToken ct)
         => AsResponse(new CreateUserCommandHandler(services.GetRequiredService<IUnitOfWork>(),
             services.GetRequiredService<IPasswordHasherService>(),writes)
-            .Handle(new CreateUserCommand("denied-fixture@example.invalid","Fixture#12345","Denied","Student",null,actor),ct));
+            .Handle(new CreateUserCommand("denied-fixture@example.invalid","Fixture#12345","Denied","Student",null,actor,true,"fixture.denied"),ct));
     private static async Task<ServiceResponse> AsResponse<T>(Task<T> task) where T:ServiceResponse => await task;
 
     private static async Task<(ServiceResponse First,ServiceResponse Second)> Race(

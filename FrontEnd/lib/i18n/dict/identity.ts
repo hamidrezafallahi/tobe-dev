@@ -51,7 +51,7 @@ export const fa = { registration: {
   "page": "صفحه {page} از {pages} · {total} حساب",
   "previous": "قبلی",
   "next": "بعدی",
-  "importIdentity": "برای حساب موجود، شناسه ID را وارد کنید. ایمیل، شماره تماس و رمز جدید را می‌توانید تغییر دهید؛ فیلد خالی اطلاعات فعلی را حفظ می‌کند.",
+  "importIdentity": "برای ایجاد حساب، تابعیت (TRUE برای اتباع، FALSE برای ایرانی) و Username (کد ملی ایرانیان) الزامی است. شماره و Username را به‌صورت متن وارد کنید. برای ویرایش ID و فقط فیلدهای موردنظر را وارد کنید؛ برای تغییر هویت هر دو ستون را پر کنید. خروجی اکسل عمداً شامل کد ملی و رمز عبور نیست.",
   "logoutWarning": "خروج محلی انجام شد، اما ابطال نشست در سرور تأیید نشد.",
 } } as const;
 
@@ -106,6 +106,6 @@ export const en: Shape<typeof fa> = { registration: {
   "page": "Page {page} of {pages} · {total} accounts",
   "previous": "Previous",
   "next": "Next",
-  "importIdentity": "For an existing account, enter its ID. Email, phone and password can be updated; blank fields retain current values.",
+  "importIdentity": "New accounts require IsForeignNational (TRUE for foreign, FALSE for Iranian) and Username (national code for Iranian users). Enter phone and username as text. For edits supply ID; blank fields preserve values. Change identity by filling both columns. Export intentionally omits national codes and passwords.",
   "logoutWarning": "Local sign-out completed, but server session revocation was not confirmed.",
 } };

@@ -340,9 +340,12 @@ export default function UsersPage() {
           <form id="users-import" className="flex flex-col gap-4" onSubmit={(e) => void submitImport(e)}>
             <p className="sm mut">{t("usersAdmin.importHint")}</p>
             <p className="note navy sm">{t("identityAdmin.importIdentity")}</p>
-            <a className="btn sec self-start" href="/users-import-template.xlsx" download>
+            <button type="button" className="btn sec self-start" onClick={async () => {
+              const failure = await downloadApiFile("Users/template.xlsx", "users-import-template.xlsx");
+              if (failure) toast(errorText(failure), true);
+            }}>
               {t("usersAdmin.downloadTemplate")}
-            </a>
+            </button>
             <Field label={t("usersAdmin.importFile")} hint={t("usersAdmin.importLimit")}>
               <input
                 className="inp"

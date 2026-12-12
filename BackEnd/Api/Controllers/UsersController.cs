@@ -29,6 +29,11 @@ public class UsersController(IMediator mediator, IServiceScopeFactory scopeFacto
         return File(UsersWorkbookExport.Write(result.Data, ct), UsersWorkbookExport.ContentType, "users.xlsx");
     }
 
+    [HttpGet("template.xlsx")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Template()
+        => File(UsersWorkbookExport.Template(), UsersWorkbookExport.ContentType, "users-import-template.xlsx");
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id, CancellationToken ct)
         => (await mediator.Send(new GetUserByIdQuery(id), ct)).ToActionResult();

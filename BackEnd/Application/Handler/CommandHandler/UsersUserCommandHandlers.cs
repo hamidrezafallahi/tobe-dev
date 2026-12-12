@@ -14,7 +14,7 @@ public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
     public CreateUserCommandValidator()
     {
         RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(8);
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(256);
         RuleFor(x => x.FullName).NotEmpty();
         RuleFor(x => x.Role).NotEmpty()
             .Must(r => RoleNames.All.Contains(r, StringComparer.OrdinalIgnoreCase))
@@ -29,7 +29,7 @@ public class CreateUserCommandHandler(
 {
     public async Task<ServiceResult<UserDto>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 8)
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 8 || request.Password.Length > 256)
             return ServiceResult<UserDto>.Failed("Password is required (minimum 8 characters).");
 
         var roleName = RoleNames.All.FirstOrDefault(r =>
@@ -42,27 +42,21 @@ public class CreateUserCommandHandler(
         if (!RoleNames.CanAssignRole(callerRole, roleName))
             return ServiceResult<UserDto>.Forbidden("You cannot create an account with this role.");
 
-        // Temporary compatibility for older workbook/API callers that supply neither field.
-        // New dashboard accounts must provide an explicit nationality and login name.
-        string? username = null;
-        if (request.IsForeignNational is not null || request.Username is not null)
-        {
-            if (request.IsForeignNational is not bool foreign)
-                return ServiceResult<UserDto>.Failed("Choose nationality.");
-            var identity = LoginNamePolicy.Username(request.Username, foreign);
-            if (identity.State != IdentityValueState.Valid)
-                return ServiceResult<UserDto>.Failed(foreign ? "Use a valid username." : "Use a valid national code.");
-            username = identity.Canonical!;
-            if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
-                return ServiceResult<UserDto>.Conflict("Username is already registered.");
-        }
+        // All ordinary administrative creation paths, including workbook import, require identity.
+        // Internal seed/guest creation is separate and existing users are not retroactively required to supply it.
+        if (request.IsForeignNational is not bool foreign)
+            return ServiceResult<UserDto>.Failed("Choose nationality.");
+        var identity = LoginNamePolicy.Username(request.Username, foreign);
+        if (identity.State != IdentityValueState.Valid)
+            return ServiceResult<UserDto>.Failed(foreign ? "Use a valid username." : "Use a valid national code.");
+        var username = identity.Canonical!;
+        if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
+            return ServiceResult<UserDto>.Conflict("Username is already registered.");
 
         var email = IdentityNormalizer.Email(request.Email);
         var phone = IdentityNormalizer.Phone(request.Phone);
         if (email.State == IdentityValueState.Invalid || IdentityReservation.IsInternalEmail(email.Canonical))
             return ServiceResult<UserDto>.Failed("Use a valid email address.");
-        if (email.State == IdentityValueState.Missing && username is null)
-            return ServiceResult<UserDto>.Failed("Email or username is required.");
         if (phone.State == IdentityValueState.Invalid)
             return ServiceResult<UserDto>.Failed("Use a valid phone number.");
         var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, null, null, cancellationToken);
