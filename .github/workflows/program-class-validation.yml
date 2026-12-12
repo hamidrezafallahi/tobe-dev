@@ -1,0 +1,32 @@
+name: Program-class refactoring validation
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'BackEnd/Domain/Entities/CourseClass.cs'
+      - 'BackEnd/Domain/Entities/AcademicProgram.cs'
+      - 'BackEnd/Application/Commands/ClassesClassCommands.cs'
+      - 'BackEnd/Application/Handler/**/ClassesClass*.cs'
+      - 'BackEnd/Application/Handler/**/CatalogCatalog*.cs'
+      - 'BackEnd/Api/Controllers/ClassesController.cs'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/*DirectProgramClass*.cs'
+      - 'BackEnd/Infrastructure/Persistence/Configurations/EntityConfigurations.cs'
+      - 'BackEnd/Tests/DirectProgramClassTests.cs'
+      - 'BackEnd/Tests/CatalogTests.cs'
+      - '.github/workflows/program-class-validation.yml'
+permissions:
+  contents: read
+jobs:
+  focused-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - name: Domain and API catalog regressions (no deploy)
+        working-directory: scripts/identity-discovery
+        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests' --logger 'console;verbosity=normal'

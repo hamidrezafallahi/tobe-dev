@@ -35,6 +35,12 @@ public class DirectProgramClassTests
     }
 
     [Fact]
+    public void Direct_class_requires_an_explicit_plan()
+    {
+        Assert.Throws<DomainException>(() => CourseClass.Create("Teen", "A2", 1, programId: 7));
+    }
+
+    [Fact]
     public void Legacy_free_class_remains_compatible()
     {
         var cls = CourseClass.Create("Legacy", "B1", 1);

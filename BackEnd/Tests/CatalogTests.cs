@@ -237,6 +237,43 @@ public class CatalogTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
     }
 
+    [Fact]
+    public async Task Direct_program_classes_have_independent_levels_and_plans()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var code = $"PC{Guid.NewGuid():N}"[..10];
+        using var programRequest = AuthedJson(director, HttpMethod.Post, "/api/Programs", new { name = $"Teen {code}", code });
+        var programResponse = await _client.SendAsync(programRequest);
+        programResponse.EnsureSuccessStatusCode();
+        var programId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var termId = await FirstOpenTermIdAsync(director);
+        foreach (var (level, count, duration) in new[] { ("A1", 24, 90), ("A2", 30, 60) })
+        {
+            using var request = AuthedJson(director, HttpMethod.Post, "/api/Classes", new
+            {
+                title = $"{code} {level}", level, termId, programId, capacity = 8,
+                plannedSessionCount = count, sessionDurationMinutes = duration
+            });
+            var response = await _client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var created = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+            var detail = (await GetJsonAsync(director, $"/api/Classes/{created.GetProperty("id").GetInt32()}")).GetProperty("data");
+            Assert.Equal(programId, detail.GetProperty("programId").GetInt32());
+            Assert.Equal(level, detail.GetProperty("level").GetString());
+            Assert.Equal(count, detail.GetProperty("plannedSessionCount").GetInt32());
+            Assert.Equal(duration, detail.GetProperty("sessionDurationMinutes").GetInt32());
+        }
+        using var missing = AuthedJson(director, HttpMethod.Post, "/api/Classes", new
+        {
+            title = "Missing program", level = "A1", termId, programId = int.MaxValue,
+            plannedSessionCount = 24, sessionDurationMinutes = 90
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(missing)).StatusCode);
+        using var delete = new HttpRequestMessage(HttpMethod.Delete, $"/api/Programs/{programId}");
+        delete.Headers.Authorization = new AuthenticationHeaderValue("Bearer", director);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(delete)).StatusCode);
+    }
+
     private async Task<int> FirstOpenTermIdAsync(string token)
     {
         var json = await GetJsonAsync(token, "/api/Terms");

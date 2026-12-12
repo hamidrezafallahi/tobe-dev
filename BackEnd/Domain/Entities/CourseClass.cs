@@ -68,6 +68,8 @@ public class CourseClass : BaseEntity
             throw new DomainException("Course is invalid.");
         if (programId is <= 0)
             throw new DomainException("Program is invalid.");
+        if (programId.HasValue && !courseId.HasValue && (!plannedSessionCount.HasValue || !sessionDurationMinutes.HasValue))
+            throw new DomainException("Direct program classes require a planned session count and duration.");
         ValidateSessionPlan(plannedSessionCount, sessionDurationMinutes);
 
         var courseClass = new CourseClass
