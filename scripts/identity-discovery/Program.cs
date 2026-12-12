@@ -68,9 +68,9 @@ if (identityChange)
         if (await check.ExecuteScalarAsync() is not true)
             throw new InvalidOperationException("Expected restored authorization fixture before registered migrations.");
         var registered = restored.Database.GetMigrations().ToArray();
-        var applied = (await restored.Database.GetAppliedMigrationsAsync()).ToArray();
-        if (applied.Length != 56 || applied[^1] != baselineMigration
-            || !registered.SequenceEqual(applied.Concat(new[] { identityMigration, directClassMigration })))
+        var restoredApplied = (await restored.Database.GetAppliedMigrationsAsync()).ToArray();
+        if (restoredApplied.Length != 56 || restoredApplied[^1] != baselineMigration
+            || !registered.SequenceEqual(restoredApplied.Concat(new[] { identityMigration, directClassMigration })))
             throw new InvalidOperationException("Unexpected restored fixture migration inventory.");
         if (restored.Database.HasPendingModelChanges())
             throw new InvalidOperationException("Restored fixture current EF model differs from snapshot.");
