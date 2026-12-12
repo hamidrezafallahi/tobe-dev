@@ -2,7 +2,6 @@ import { errorText, failureOf } from "@lib/errors";
 import type { Locale } from "@lib/i18n/locale";
 import { endSession, hasSessionFlag, isTokenRejected } from "@lib/session";
 
-export type IdentityTicket = { requestId: string; expiresAt: string; kind: "email" | "phone" };
 export type IdentityResult<T> = { ok: true; data?: T } | { ok: false; status?: number; error: string };
 
 export async function identityRequest<T>(path: string,locale: Locale,body?: object,method?: "POST" | "PUT"): Promise<IdentityResult<T>> {

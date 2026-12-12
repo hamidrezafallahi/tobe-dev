@@ -97,16 +97,14 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     }
 
     [Theory]
-    [InlineData("{\"phone\":null,\"fullName\":\"Must not change\"}",HttpStatusCode.Forbidden)]
-    [InlineData("{\"phone\":\"\",\"fullName\":\"Must not change\"}",HttpStatusCode.Forbidden)]
-    [InlineData("{\"phone\":\"09121234568\",\"role\":\"Teacher\"}",HttpStatusCode.Forbidden)]
-    [InlineData("{\"email\":\"different@institute.local\",\"isActive\":false}",HttpStatusCode.Forbidden)]
+    [InlineData("{\"phone\":\"invalid\",\"fullName\":\"Must not change\"}",HttpStatusCode.BadRequest)]
+    [InlineData("{\"email\":\"invalid\",\"isActive\":false}",HttpStatusCode.BadRequest)]
     [InlineData("{\"email\":null}",HttpStatusCode.BadRequest)]
     [InlineData("{\"fullName\":null}",HttpStatusCode.BadRequest)]
     [InlineData("{\"isActive\":null}",HttpStatusCode.BadRequest)]
-    public async Task Identity_changes_and_invalid_presence_fail_without_partial_edits(string json,HttpStatusCode status)
+    public async Task Invalid_fields_fail_without_partial_edits(string json,HttpStatusCode status)
     {
-        var director=await Director();var target=await Create(director,phone:"09121234567");
+        var director=await Director();var target=await Create(director,phone:"fixture");
         await Check(director,target.Id,json,status);
         var u=await Get(director,target.Id);
         Assert.Equal("Original",u.GetProperty("fullName").GetString());
@@ -117,12 +115,76 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task No_phone_can_echo_null_but_not_add_unverified_number()
+    public async Task Staff_edits_contacts_and_password_together_without_otp()
     {
-        var director=await Director(); var target=await Create(director);
-        await Check(director,target.Id,new { phone=(string?)null, email=target.Email },HttpStatusCode.OK);
-        await Check(director,target.Id,new { phone="09121234567" },HttpStatusCode.Forbidden);
-        Assert.Equal(JsonValueKind.Null,(await Get(director,target.Id)).GetProperty("phone").ValueKind);
+        var director=await Director();
+        var staff=await Create(director,"Staff");
+        var actor=await Login(staff.Email);
+        var target=await Create(director,phone:"fixture");
+        var oldToken=await Login(target.Email);
+        var email=$"updated-{Guid.NewGuid():N}@institute.local";
+        var phone=$"+1202555{Interlocked.Increment(ref _phoneSequence):D4}";
+        const string password="Replacement#12345";
+        await Check(actor,target.Id,new { fullName="Changed",email,phone,newPassword=password },HttpStatusCode.OK);
+        var changed=await Get(actor,target.Id);
+        Assert.Equal(target.Id,changed.GetProperty("id").GetInt32());
+        Assert.Equal(email,changed.GetProperty("email").GetString());
+        Assert.Equal(phone,changed.GetProperty("phone").GetString());
+        Assert.Equal("Changed",changed.GetProperty("fullName").GetString());
+        using var stale=await Send(oldToken,HttpMethod.Get,"/api/Identity/me");
+        Assert.Equal(HttpStatusCode.Unauthorized,stale.StatusCode);
+        using var oldEmail=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=target.Email,password });
+        Assert.Equal(HttpStatusCode.Unauthorized,oldEmail.StatusCode);
+        using var oldPassword=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=email,password=Password });
+        Assert.Equal(HttpStatusCode.Unauthorized,oldPassword.StatusCode);
+        Assert.NotEmpty(await Login(email,password));
+        using var phoneLogin=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=phone,password });
+        phoneLogin.EnsureSuccessStatusCode();
+        await Check(actor,target.Id,new { phone=(string?)null },HttpStatusCode.OK);
+        Assert.Equal(JsonValueKind.Null,(await Get(actor,target.Id)).GetProperty("phone").ValueKind);
+    }
+
+    [Fact]
+    public async Task Duplicate_contact_rejects_entire_update()
+    {
+        var director=await Director();
+        var target=await Create(director,phone:"fixture");
+        var other=await Create(director,phone:"fixture");
+        await Check(director,target.Id,new { email=other.Email,fullName="Denied",newPassword="Replacement#12345" },HttpStatusCode.Conflict);
+        await Check(director,target.Id,new { phone=other.Phone,fullName="Denied" },HttpStatusCode.Conflict);
+        var row=await Get(director,target.Id);
+        Assert.Equal(target.Email,row.GetProperty("email").GetString());
+        Assert.Equal(target.Phone,row.GetProperty("phone").GetString());
+        Assert.Equal("Original",row.GetProperty("fullName").GetString());
+        Assert.NotEmpty(await Login(target.Email));
+    }
+
+    [Fact]
+    public async Task Renamed_bootstrap_user_is_not_recreated_at_startup()
+    {
+        using var factory=new InstituteApiFactory();
+        using var client=factory.CreateClient();
+        using var login=await client.PostAsJsonAsync("/api/Identity/login",new { email="director@institute.local",password="ChangeMe!123" });
+        login.EnsureSuccessStatusCode();
+        using var doc=JsonDocument.Parse(await login.Content.ReadAsStringAsync());
+        client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",doc.RootElement.GetProperty("data").GetProperty("accessToken").GetString());
+        int id,count;
+        using(var scope=factory.Services.CreateScope())
+        {
+            var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            id=await db.Set<User>().Where(u=>u.Email=="staff@institute.local").Select(u=>u.Id).SingleAsync();
+            count=await db.Set<User>().IgnoreQueryFilters().CountAsync();
+        }
+        using var update=await client.PutAsJsonAsync($"/api/Users/{id}",new { email="renamed-staff@example.invalid" });
+        update.EnsureSuccessStatusCode();
+        await DatabaseInitializer.InitializeAsync(factory.Services);
+        using(var scope=factory.Services.CreateScope())
+        {
+            var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(count,await db.Set<User>().IgnoreQueryFilters().CountAsync());
+            Assert.False(await db.Set<User>().IgnoreQueryFilters().AnyAsync(u=>u.Email=="staff@institute.local"));
+            Assert.True(await db.Set<User>().AnyAsync(u=>u.Id==id && u.Email=="renamed-staff@example.invalid"));
+        }
     }
 
     [Theory]
@@ -220,14 +282,15 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task Revoked_session_and_unverified_phone_cannot_authenticate()
+    public async Task Password_authenticated_phone_login_and_logout_without_verification_endpoint()
     {
         var director=await Director();var target=await Create(director,phone:"fixture");
-        var token=await Login(target.Email);
-        using var unverified=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=target.Phone,password=Password });
-        Assert.Equal(HttpStatusCode.Unauthorized,unverified.StatusCode);
+        using var phoneLogin=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=target.Phone,password=Password });
+        phoneLogin.EnsureSuccessStatusCode();
+        using var body=JsonDocument.Parse(await phoneLogin.Content.ReadAsStringAsync());
+        var token=body.RootElement.GetProperty("data").GetProperty("accessToken").GetString()!;
         using var pending=await Send(token,HttpMethod.Get,"/api/Identity/changes/pending");
-        Assert.Equal(HttpStatusCode.ServiceUnavailable,pending.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,pending.StatusCode);
         using var logout=await Send(token,HttpMethod.Post,"/api/Identity/logout");
         logout.EnsureSuccessStatusCode();
         using var me=await Send(token,HttpMethod.Get,"/api/Identity/me");

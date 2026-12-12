@@ -26,8 +26,7 @@ public class RegisterStudentCommandHandler(
     IPasswordHasherService passwordHasher,
     IJwtService jwtService,
     LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
-    IUserManagementWriteScope writes,
-    IIdentityReservationStore pending) : IRequestHandler<RegisterStudentCommand, ServiceResult<AuthTokensDto>>
+    IUserManagementWriteScope writes) : IRequestHandler<RegisterStudentCommand, ServiceResult<AuthTokensDto>>
 {
     public async Task<ServiceResult<AuthTokensDto>> Handle(RegisterStudentCommand request, CancellationToken cancellationToken)
     {
@@ -41,8 +40,6 @@ public class RegisterStudentCommandHandler(
         // Serialize with admin creation and management writes before checking all account states.
         await using var tx = await writes.BeginAsync(cancellationToken);
         var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, phone.Canonical, null, cancellationToken);
-        if (conflict == IdentityConflict.None)
-            conflict = await pending.PendingConflictAsync(email.Canonical, phone.Canonical, cancellationToken);
         if (conflict == IdentityConflict.CapacityExceeded)
             return ServiceResult<AuthTokensDto>.Failed("Registration is temporarily unavailable.", 503);
         if (conflict != IdentityConflict.None)
@@ -87,7 +84,6 @@ public class LoginCommandHandler(
     IPasswordHasherService passwordHasher,
     IJwtService jwtService,
     IUserManagementWriteScope writes,
-    IIdentityReservationStore verified,
     LoginAttemptGate attempts) : IRequestHandler<LoginCommand, ServiceResult<AuthTokensDto>>
 {
     public async Task<ServiceResult<AuthTokensDto>> Handle(LoginCommand request, CancellationToken cancellationToken)
@@ -107,10 +103,16 @@ public class LoginCommandHandler(
         {
             var phone = IdentityNormalizer.Phone(identifier);
             if(phone.State==IdentityValueState.Valid) attemptIdentifier=phone.Canonical!;
-            if (phone.State == IdentityValueState.Valid &&
-                await verified.VerifiedPhoneOwnerAsync(phone.Canonical!, cancellationToken) is int id &&
-                await IdentityReservation.CheckAsync(db, null, phone.Canonical, id, cancellationToken) == IdentityConflict.None)
-                user = await db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+            // A phone is a mutable login handle, not proof of ownership. Password authentication
+            // and uniqueness across all accounts remain mandatory; no OTP/recovery claim is made.
+            if (phone.State == IdentityValueState.Valid)
+            {
+                var candidate = await db.Users.Include(u => u.Role)
+                    .FirstOrDefaultAsync(u => u.Phone == phone.Canonical, cancellationToken);
+                if (candidate is not null &&
+                    await IdentityReservation.CheckAsync(db, null, phone.Canonical, candidate.Id, cancellationToken) == IdentityConflict.None)
+                    user = candidate;
+            }
         }
 
         var attemptKey=attempts.Key(user?.Id,attemptIdentifier);

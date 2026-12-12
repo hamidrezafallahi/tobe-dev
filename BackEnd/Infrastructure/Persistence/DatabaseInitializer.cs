@@ -88,29 +88,25 @@ public static class DatabaseInitializer
             ("developer@institute.local", "System Developer", RoleNames.Developer)
         };
 
-        foreach (var (email, fullName, roleName) in seedUsers)
+        // Bootstrap users only when the directory is empty. Their emails are mutable login
+        // handles, never persistent seed identities. Do not recreate an account after a rename.
+        User? teacher = null;
+        User? student = null;
+        if (!await db.Users.IgnoreQueryFilters().AnyAsync())
         {
-            var existingUser = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email == email);
-            if (existingUser is not null)
+            foreach (var (email, fullName, roleName) in seedUsers)
             {
-                // Never undo a password-reset requirement on an existing account at restart.
-                continue;
+                var role = await db.Roles.FirstAsync(r => r.Name == roleName);
+                var user = User.Create(email, "temp", fullName, role.Id);
+                user.SetPasswordHash(passwordHasher.HashPassword(user, password));
+                user.SetMustChangePassword(false);
+                db.Users.Add(user);
+                if (roleName == RoleNames.Teacher) teacher = user;
+                if (roleName == RoleNames.Student) student = user;
+                logger.LogInformation("Bootstrapped user role {Role}", roleName);
             }
-
-            var role = await db.Roles.FirstAsync(r => r.Name == roleName);
-            var user = User.Create(email, "temp", fullName, role.Id);
-            user.SetPasswordHash(passwordHasher.HashPassword(user, password));
-            user.SetMustChangePassword(false);
-            db.Users.Add(user);
-            logger.LogInformation("Seeded user {Email} with role {Role} (MustChangePassword=false)", email, roleName);
+            await db.SaveChangesAsync();
         }
-
-        await db.SaveChangesAsync();
-
-        var teacher = await db.Users.FirstOrDefaultAsync(u => u.Email == "teacher@institute.local");
-        var student = await db.Users.FirstOrDefaultAsync(u => u.Email == "student@institute.local");
-        if (teacher is null || student is null)
-            return;
 
         if (!await db.AcademicTerms.AnyAsync())
         {
@@ -140,7 +136,7 @@ public static class DatabaseInitializer
             logger.LogInformation("Seeded catalog Program {Code}", program.Code);
         }
 
-        if (!await db.CourseClasses.AnyAsync())
+        if (teacher is not null && !await db.CourseClasses.AnyAsync())
         {
             var courseClass = CourseClass.Create("Conversation Club", "B1", legacyTerm.Id, teacher.Id, 10);
             db.CourseClasses.Add(courseClass);
@@ -196,17 +192,21 @@ public static class DatabaseInitializer
             logger.LogInformation("Normalized {Count} Course/Class levels to CEFR codes", levelFixed);
         }
 
-        var demoClass = await db.CourseClasses
-            .Include(c => c.Enrollments)
-            .FirstOrDefaultAsync(c => c.TeacherUserId == teacher.Id)
-            ?? await db.CourseClasses.Include(c => c.Enrollments).FirstOrDefaultAsync();
-
-        if (demoClass is not null
-            && !await db.ClassEnrollments.AnyAsync(e => e.StudentUserId == student.Id))
+        // Demo enrollments are initial-bootstrap data, not a recurring email-based lookup.
+        if (teacher is not null && student is not null)
         {
-            db.ClassEnrollments.Add(ClassEnrollment.Create(demoClass.Id, student.Id));
-            await db.SaveChangesAsync();
-            logger.LogInformation("Seeded enrollment of default student into class {ClassId}", demoClass.Id);
+            var demoClass = await db.CourseClasses
+                .Include(c => c.Enrollments)
+                .FirstOrDefaultAsync(c => c.TeacherUserId == teacher.Id)
+                ?? await db.CourseClasses.Include(c => c.Enrollments).FirstOrDefaultAsync();
+
+            if (demoClass is not null
+                && !await db.ClassEnrollments.AnyAsync(e => e.StudentUserId == student.Id))
+            {
+                db.ClassEnrollments.Add(ClassEnrollment.Create(demoClass.Id, student.Id));
+                await db.SaveChangesAsync();
+                logger.LogInformation("Seeded enrollment of default student into class {ClassId}", demoClass.Id);
+            }
         }
 
         if (!await db.PlacementTests.AnyAsync())

@@ -44,7 +44,7 @@ internal static class AuthorizationFixture
 
     private static Task<ServiceResponse> Create(IServiceProvider services,IUserManagementWriteScope writes,int? actor,CancellationToken ct)
         => AsResponse(new CreateUserCommandHandler(services.GetRequiredService<IUnitOfWork>(),
-            services.GetRequiredService<IPasswordHasherService>(),writes,services.GetRequiredService<IIdentityReservationStore>())
+            services.GetRequiredService<IPasswordHasherService>(),writes)
             .Handle(new CreateUserCommand("denied-fixture@example.invalid","Fixture#12345","Denied","Student",null,actor),ct));
     private static async Task<ServiceResponse> AsResponse<T>(Task<T> task) where T:ServiceResponse => await task;
 
@@ -115,7 +115,6 @@ internal static class AuthorizationFixture
         var services=new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
-        services.AddScoped<IIdentityReservationStore,IdentityChangeStore>();
         services.AddDbContext<AppDbContext>(o=>o.UseNpgsql(connection));
         services.AddScoped<IUnitOfWork,UnitOfWork>();
         services.AddScoped<IUserRepository,UserRepository>();
@@ -170,7 +169,7 @@ internal static class AuthorizationFixture
         Require((await Run((s,w,c)=>Update(s,w,staff,student,role:"Director",name:"Denied",ct:c))).StatusCode==403,"staff proposed role");
         Require((await Run((s,w,c)=>Update(s,w,firstDirector,developer,name:"Denied",ct:c))).StatusCode==403,"developer target");
         Require((await Run((s,w,c)=>Update(s,w,developer,guest,name:"Denied",ct:c))).StatusCode==403,"guest target");
-        Require((await Run((s,w,c)=>Update(s,w,staff,teacher,phone:"+12025550129",name:"Denied",ct:c))).StatusCode==403,"unverified phone change");
+        Require((await Run((s,w,c)=>Update(s,w,staff,teacher,phone:"invalid",name:"Denied",ct:c))).StatusCode==400,"invalid phone change");
         Require((await Run((s,w,c)=>Delete(s,w,firstDirector,firstDirector,c))).StatusCode==403,"self delete");
         await CheckState(student,true,false,studentRole,"Student"); await CheckState(teacher,true,false,teacherRole,"Teacher");
         Require((await Run((s,w,c)=>Update(s,w,staff,student,name:"Allowed",ct:c))).IsSuccess,"staff legitimate edit");
