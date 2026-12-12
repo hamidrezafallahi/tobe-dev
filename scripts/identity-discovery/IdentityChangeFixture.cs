@@ -108,8 +108,31 @@ internal static class IdentityChangeFixture
         Require((await SoftDelete(other)).IsSuccess,"soft delete disposable account");
         Require((await SoftDelete(target)).IsSuccess,"soft delete protected account");
         Require((await HardDelete(other,false)).StatusCode==403,"explicit confirmation");
-        Require((await HardDelete(target,true)).StatusCode==409,"protected audit actor");
-        Require((await HardDelete(other,true)).IsSuccess,"permanent delete without dependencies");
+        // Unknown schema must still fail closed, even for an otherwise clean user.
+        await using (var drift = new NpgsqlConnection(connection))
+        {
+            await drift.OpenAsync();
+            async Task Execute(string statement)
+            {
+                await using var cmd = new NpgsqlCommand(statement,drift);
+                await cmd.ExecuteNonQueryAsync();
+            }
+            await Execute("""ALTER TABLE public."CourseClasses" ADD COLUMN "SyntheticUnknownColumn" integer""");
+            try
+            {
+                var denied = await HardDelete(other,true);
+                Require(denied.StatusCode==503,$"unknown schema fails closed (actual {denied.StatusCode})");
+            }
+            finally
+            {
+                await Execute("""ALTER TABLE public."CourseClasses" DROP COLUMN "SyntheticUnknownColumn" """);
+            }
+        }
+        Console.WriteLine("PG_HARD_DELETE_UNKNOWN_SCHEMA_REJECTED");
+        var protectedResult = await HardDelete(target,true);
+        Require(protectedResult.StatusCode==409,$"protected audit actor (actual {protectedResult.StatusCode})");
+        var cleanResult = await HardDelete(other,true);
+        Require(cleanResult.IsSuccess,$"permanent delete without dependencies (actual {cleanResult.StatusCode})");
         await Run(async p=>{
             var db=p.GetRequiredService<AppDbContext>();
             Require(!await db.Set<User>().IgnoreQueryFilters().AnyAsync(u=>u.Id==other),"physical row removed");

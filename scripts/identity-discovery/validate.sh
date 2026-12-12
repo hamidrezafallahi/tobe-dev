@@ -148,8 +148,9 @@ echo 'T02.3_MIGRATION_REHEARSAL_COMPLETE'
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
     dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --authorization-fixture
 )
-# New storage is only installed in this disposable restored fixture.
-docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_restore_fixture < scripts/identity-discovery/migration-candidate/identity-change-storage.sql
+# The identity-change runner upgrades only the disposable restored database
+# using the registered EF migrations, not the historical staged SQL candidate.
+# The current model must match the schema for the fail-closed hard-delete guard.
 (
   cd scripts/identity-discovery
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \

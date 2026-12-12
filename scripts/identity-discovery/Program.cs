@@ -45,8 +45,41 @@ if (prepareMigration || rehearseMigration)
     return;
 }
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+const string baselineMigration = "20261209072319_ContentLanguages";
+const string identityMigration = "20261211200000_VerifiedIdentityStorage";
+const string directClassMigration = "20261212120000_DirectProgramClass";
 if (identityChange)
 {
+    // The historical authorization tests intentionally run at the 56-migration
+    // baseline. Hard-delete validates the current relational model, so upgrade
+    // only this restored synthetic database before exercising it.
+    await using (var restored = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options))
+    {
+        await using var guard = new NpgsqlConnection(connection);
+        await guard.OpenAsync();
+        await using var check = new NpgsqlCommand("""
+            SELECT current_database()='tobe_identity_restore_fixture'
+                AND current_user='postgres'
+                AND (SELECT count(*) FROM public."Users")=14
+                AND to_regclass('public."IdentityChangeRequests"') IS NULL
+                AND to_regclass('public."VerifiedUserPhones"') IS NULL
+                AND to_regclass('public."IX_Users_Phone"') IS NULL
+            """, guard);
+        if (await check.ExecuteScalarAsync() is not true)
+            throw new InvalidOperationException("Expected restored authorization fixture before registered migrations.");
+        var registered = restored.Database.GetMigrations().ToArray();
+        var applied = (await restored.Database.GetAppliedMigrationsAsync()).ToArray();
+        if (applied.Length != 56 || applied[^1] != baselineMigration
+            || !registered.SequenceEqual(applied.Concat(new[] { identityMigration, directClassMigration })))
+            throw new InvalidOperationException("Unexpected restored fixture migration inventory.");
+        if (restored.Database.HasPendingModelChanges())
+            throw new InvalidOperationException("Restored fixture current EF model differs from snapshot.");
+
+        await restored.GetService<IMigrator>().MigrateAsync(directClassMigration);
+        if (!(await restored.Database.GetAppliedMigrationsAsync()).SequenceEqual(registered))
+            throw new InvalidOperationException("Restored fixture did not reach current registered migration head.");
+        Console.WriteLine("RESTORED_FIXTURE_CURRENT_SCHEMA_COMPLETE");
+    }
     await IdentityChangeFixture.RunAsync(connection);
     return;
 }
@@ -55,9 +88,6 @@ if (authorization)
     await AuthorizationFixture.RunAsync(connection);
     return;
 }
-const string baselineMigration = "20261209072319_ContentLanguages";
-const string identityMigration = "20261211200000_VerifiedIdentityStorage";
-const string directClassMigration = "20261212120000_DirectProgramClass";
 if (releaseMigration)
 {
     await using var releaseDb = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
