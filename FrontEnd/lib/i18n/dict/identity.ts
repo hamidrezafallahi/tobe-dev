@@ -2,7 +2,6 @@ import type { Shape } from "@lib/i18n/shape";
 
 export const fa = { registration: {
   title: "ثبت‌نام زبان‌آموز",
-  closed: "ثبت‌نام مستقیم در حال حاضر فعال نیست. برای ساخت حساب با پذیرش هماهنگ کنید.",
   sub: "برای ساخت حساب مستقل، اطلاعات هویتی و رمز عبور را وارد کنید.",
   nationality: "تابعیت",
   iranian: "ایرانی",
@@ -58,7 +57,6 @@ export const fa = { registration: {
 
 export const en: Shape<typeof fa> = { registration: {
   title: "Student registration",
-  closed: "Direct registration is currently unavailable. Please contact reception to create an account.",
   sub: "Enter your identity details and password to create an individual account.",
   nationality: "Nationality",
   iranian: "Iranian",

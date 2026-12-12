@@ -9,27 +9,14 @@ namespace Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class IdentityController(IMediator mediator, IConfiguration configuration) : ControllerBase
+public class IdentityController(IMediator mediator) : ControllerBase
 {
-    // A checksum cannot prove control of a national code, email or phone. Require an explicit
-    // operational opt-in until an ownership-verification or reception approval flow is approved.
-    private bool PublicRegistrationEnabled => configuration.GetValue("Identity:AllowUnverifiedPublicRegistration", false);
-
-    [HttpGet("registration-status")]
-    [AllowAnonymous]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public IActionResult RegistrationStatus() => Ok(new { enabled = PublicRegistrationEnabled });
-
     [HttpPost("register")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Register([FromBody] RegisterStudentRequest request, CancellationToken ct)
-    {
-        if (!PublicRegistrationEnabled)
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { isSuccess = false, error = "Registration is temporarily unavailable." });
-        return (await mediator.Send(new RegisterStudentCommand(
+        => (await mediator.Send(new RegisterStudentCommand(
             request.Email, request.Password, request.FullName, request.Phone, request.IsForeignNational, request.Username), ct)).ToActionResult();
-    }
 
     [HttpPost("login")]
     [AllowAnonymous]

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import LoginForm from "@components/site/LoginForm";
-import { publicRegistrationEnabled } from "@lib/server/publicRegistration";
 import { getI18n } from "@lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,11 +13,10 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function LoginPage() {
-  const registrationEnabled = await publicRegistrationEnabled();
+export default function LoginPage() {
   return (
     <Suspense fallback={<div className="login" />}>
-      <LoginForm registrationEnabled={registrationEnabled} />
+      <LoginForm />
     </Suspense>
   );
 }

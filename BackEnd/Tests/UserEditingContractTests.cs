@@ -246,27 +246,21 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task Public_registration_disabled_does_not_reserve_identity_or_issue_tokens()
+    public async Task Public_registration_is_open_without_configuration_and_cannot_assign_privileged_role()
     {
-        using var closed = new RegistrationClosedFactory();
-        using var client = closed.CreateClient();
-        using var status = await client.GetAsync("/api/Identity/registration-status");
-        status.EnsureSuccessStatusCode();
-        Assert.False(JsonDocument.Parse(await status.Content.ReadAsStringAsync()).RootElement.GetProperty("enabled").GetBoolean());
-        var name=$"closed.{Guid.NewGuid():N}";
-        using var response=await client.PostAsJsonAsync("/api/Identity/register",new {
-            fullName="Fixture", password=Password, isForeignNational=true, username=name });
-        Assert.Equal(HttpStatusCode.ServiceUnavailable,response.StatusCode);
-        Assert.False(response.Headers.Contains("Set-Cookie"));
-        using var scope=closed.Services.CreateScope();
+        // Standard fixture has no registration feature flag.
+        var name=$"public.{Guid.NewGuid():N}";
+        using var response=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
+            fullName="Fixture", password=Password, isForeignNational=true, username=name,
+            role="Director", isActive=true });
+        response.EnsureSuccessStatusCode();
+        using var payload=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.False(string.IsNullOrEmpty(payload.RootElement.GetProperty("data").GetProperty("accessToken").GetString()));
+        using var scope=_factory.Services.CreateScope();
         var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.False(await db.Set<User>().AnyAsync(u=>u.Username==name));
-    }
-
-    private sealed class RegistrationClosedFactory : InstituteApiFactory
-    {
-        protected override IReadOnlyDictionary<string,string?> ExtraConfig =>
-            new Dictionary<string,string?> { ["Identity:AllowUnverifiedPublicRegistration"]="false" };
+        var user=await db.Set<User>().Include(u=>u.Role).SingleAsync(u=>u.Username==name);
+        Assert.Equal("Student",user.Role.Name);
+        Assert.Null(user.Email);
     }
 
     [Fact]
