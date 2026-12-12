@@ -342,29 +342,37 @@ export default function ClassEnrollmentsPage() {
               <b className="sm">{t("enrollPage.selectedStudents", { count: adding.students.length })}</b>
               {submitting ? <span className="xs mut" role="status">{t("enrollPage.batchSubmitting")}</span> : null}
               {adding.students.length ? (
-                <ul className="flex flex-col gap-1" style={{ maxHeight: 180, overflow: "auto" }}>
-                  {adding.students.map((s) => (
-                    <li key={s.id} className="card s flex items-center gap-2">
-                      <span className="flex flex-col min-w-0 flex-1">
-                        <b className="sm">{s.fullName} <span className="mut">#{s.id}</span></b>
-                        {batchErrors[String(s.id)] ? <span className="xs" role="alert" style={{ color: "var(--bad)" }}>{batchErrors[String(s.id)]}</span> : null}
-                      </span>
-                      <button type="button" className="btn ghost ic" disabled={submitting} aria-label={t("enrollPage.removeSelected", { name: s.fullName })} onClick={() => toggleStudent(s)}><Icon name="x" /></button>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="flex flex-wrap items-center gap-1" style={{ maxHeight: 112, overflowY: "auto", alignContent: "flex-start" }}>
+                    {adding.students.map((s) => (
+                      <li key={s.id} style={{ display: "inline-flex", alignItems: "center", gap: 4, maxWidth: "100%", padding: "2px 6px", borderRadius: 999, background: batchErrors[String(s.id)] ? "var(--bad-1)" : "var(--navy-1)", color: batchErrors[String(s.id)] ? "var(--bad)" : "var(--navy)", fontSize: 11, lineHeight: 1.4 }}>
+                        <span style={{ minWidth: 0, overflowWrap: "anywhere", fontWeight: 600 }} title={s.fullName}>{s.fullName}</span>
+                        <button type="button" className="rounded-full hover:opacity-70 focus-visible:outline focus-visible:outline-2 disabled:opacity-50" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 22, height: 22, flexShrink: 0, color: "inherit" }} disabled={submitting} aria-label={t("enrollPage.removeSelected", { name: s.fullName })} onClick={() => toggleStudent(s)}><Icon name="x" size="s" /></button>
+                      </li>
+                    ))}
+                  </ul>
+                  {adding.students.some((s) => batchErrors[String(s.id)]) ? (
+                    <ul className="flex flex-col gap-1" style={{ maxHeight: 96, overflowY: "auto", color: "var(--bad)", fontSize: 11 }} role="alert">
+                      {adding.students.filter((s) => batchErrors[String(s.id)]).map((s) => (
+                        <li key={s.id}>{s.fullName}: {batchErrors[String(s.id)]}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </>
               ) : null}
             </div>
             <div className="flex flex-col gap-1" style={{ maxHeight: 280, overflow: "auto" }} role="group" aria-label={t("enrollPage.student")}>
               {students.isLoading ? <p className="sm mut">{t("common.loading")}</p> : students.error ? (
                 <ErrorNote text={students.error} onRetry={() => void students.refetch()} />
               ) : pickStudents.map((s) => (
-                <label key={s.id} className={cx("opt-c", chosenIds.has(Number(s.id)) && "on")} style={{ minHeight: 48 }}>
-                  <input type="checkbox" checked={chosenIds.has(Number(s.id))} disabled={submitting} onChange={() => toggleStudent(s)} />
-                  <span className="flex flex-col min-w-0 flex-1">
-                    <span className="sm">{s.fullName} <span className="mut">#{s.id}</span></span>
-                    <span className="xs mut ltr" style={{ textAlign: "start" }}>{s.email}</span>
-                    {s.phone ? <span className="xs mut ltr" style={{ textAlign: "start" }}>{s.phone}</span> : null}
+                <label key={s.id} className={cx("opt-c", chosenIds.has(Number(s.id)) && "on")} style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 2, minHeight: 0, padding: "7px 10px" }}>
+                  <span style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 }}>
+                    <input type="checkbox" style={{ width: 16, height: 16, margin: 0, flexShrink: 0, accentColor: "var(--teal)" }} checked={chosenIds.has(Number(s.id))} disabled={submitting} onChange={() => toggleStudent(s)} />
+                    <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.5, minWidth: 0, overflowWrap: "anywhere" }}>{s.fullName} <span className="mut" style={{ fontSize: 10, fontWeight: 400 }}>#{s.id}</span></span>
+                  </span>
+                  <span style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 1, paddingInlineStart: 24, minWidth: 0, color: "var(--navy-2)", fontSize: 10, lineHeight: 1.5 }}>
+                    {s.email ? <span dir="ltr" style={{ overflowWrap: "anywhere", minWidth: 0 }}>{s.email}</span> : null}
+                    {s.phone ? <span dir="ltr" style={{ whiteSpace: "nowrap" }}>{s.phone}</span> : null}
                   </span>
                 </label>
               ))}
