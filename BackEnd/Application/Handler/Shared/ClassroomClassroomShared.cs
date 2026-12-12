@@ -115,7 +115,7 @@ internal static class ClassroomMaps
             .FirstOrDefaultAsync(o => o.LiveSessionId == session.Id, ct);
         var total = await db.ClassSessionOccurrences
             .CountAsync(o => o.ClassId == session.ClassId && o.Status != OccurrenceStatus.Cancelled, ct);
-        var fallbackTotal = session.Class?.Course?.DefaultSessionCount;
+        var fallbackTotal = session.Class?.PlannedSessionCount ?? session.Class?.Course?.DefaultSessionCount;
         return (occurrence?.SequenceNo, total > 0 ? Math.Max(total, fallbackTotal ?? 0) : fallbackTotal);
     }
 }

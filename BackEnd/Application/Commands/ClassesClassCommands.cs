@@ -46,7 +46,10 @@ public record UpdateClassCommand(
     bool IsActive,
     int? CurrentUserId,
     string? DeliveryMode = null,
-    string? Format = null) : IRequest<ServiceResult<CourseClassDto>>;
+    string? Format = null,
+    int? ProgramId = null,
+    int? PlannedSessionCount = null,
+    int? SessionDurationMinutes = null) : IRequest<ServiceResult<CourseClassDto>>;
 
 public record DeleteClassCommand(int Id, int? CurrentUserId) : IRequest<ServiceResult<object>>;
 

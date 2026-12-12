@@ -41,6 +41,34 @@ public class DirectProgramClassTests
     }
 
     [Fact]
+    public void Edit_plan_preserves_program_and_omitted_values()
+    {
+        var cls = CourseClass.Create("Teen", "A2", 1, programId: 7,
+            plannedSessionCount: 24, sessionDurationMinutes: 90);
+        cls.UpdateSessionPlan(null, 30, null);
+        Assert.Equal(7, cls.ProgramId);
+        Assert.Equal(30, cls.PlannedSessionCount);
+        Assert.Equal(90, cls.SessionDurationMinutes);
+        Assert.Throws<DomainException>(() => cls.UpdateSessionPlan(8, 30, 60));
+        Assert.Throws<DomainException>(() => cls.UpdateSessionPlan(null, 0, 60));
+        Assert.Throws<DomainException>(() => cls.UpdateSessionPlan(null, 30, 241));
+        Assert.Equal(7, cls.ProgramId);
+        Assert.Equal(30, cls.PlannedSessionCount);
+        Assert.Equal(90, cls.SessionDurationMinutes);
+    }
+
+    [Fact]
+    public void Assign_free_class_requires_complete_plan()
+    {
+        var cls = CourseClass.Create("Legacy", "B1", 1);
+        Assert.Throws<DomainException>(() => cls.UpdateSessionPlan(7, 24, null));
+        Assert.Null(cls.ProgramId);
+        cls.UpdateSessionPlan(7, 24, 90);
+        Assert.Equal(7, cls.ProgramId);
+        Assert.Null(cls.CourseId);
+    }
+
+    [Fact]
     public void Legacy_free_class_remains_compatible()
     {
         var cls = CourseClass.Create("Legacy", "B1", 1);

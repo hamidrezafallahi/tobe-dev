@@ -274,6 +274,48 @@ public class CatalogTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(delete)).StatusCode);
     }
 
+    [Fact]
+    public async Task Direct_class_plan_can_be_updated_without_losing_legacy_compatibility()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var code = $"PE{Guid.NewGuid():N}"[..10];
+        using var programRequest = AuthedJson(director, HttpMethod.Post, "/api/Programs", new { name = $"Plan {code}", code });
+        var programResponse = await _client.SendAsync(programRequest);
+        programResponse.EnsureSuccessStatusCode();
+        var programId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var termId = await FirstOpenTermIdAsync(director);
+        using var create = AuthedJson(director, HttpMethod.Post, "/api/Classes", new
+        {
+            title = code, level = "A1", termId, programId, capacity = 8,
+            plannedSessionCount = 24, sessionDurationMinutes = 90
+        });
+        var created = await _client.SendAsync(create);
+        created.EnsureSuccessStatusCode();
+        var id = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        using var update = AuthedJson(director, HttpMethod.Put, $"/api/Classes/{id}", new
+        {
+            title = code, level = "A2", termId, capacity = 8, isActive = true,
+            programId, plannedSessionCount = 30, sessionDurationMinutes = 60
+        });
+        (await _client.SendAsync(update)).EnsureSuccessStatusCode();
+        using var oldClient = AuthedJson(director, HttpMethod.Put, $"/api/Classes/{id}", new
+        {
+            title = code, level = "B1", termId, capacity = 8, isActive = true
+        });
+        (await _client.SendAsync(oldClient)).EnsureSuccessStatusCode();
+        using var invalid = AuthedJson(director, HttpMethod.Put, $"/api/Classes/{id}", new
+        {
+            title = code, level = "B2", termId, capacity = 8, isActive = true,
+            plannedSessionCount = 0
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(invalid)).StatusCode);
+        var detail = (await GetJsonAsync(director, $"/api/Classes/{id}")).GetProperty("data");
+        Assert.Equal("B1", detail.GetProperty("level").GetString());
+        Assert.Equal(programId, detail.GetProperty("programId").GetInt32());
+        Assert.Equal(30, detail.GetProperty("plannedSessionCount").GetInt32());
+        Assert.Equal(60, detail.GetProperty("sessionDurationMinutes").GetInt32());
+    }
+
     private async Task<int> FirstOpenTermIdAsync(string token)
     {
         var json = await GetJsonAsync(token, "/api/Terms");

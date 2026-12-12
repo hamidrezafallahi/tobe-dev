@@ -8,6 +8,7 @@ on:
       - 'BackEnd/Application/Commands/ClassesClassCommands.cs'
       - 'BackEnd/Application/Handler/**/ClassesClass*.cs'
       - 'BackEnd/Application/Handler/**/CatalogCatalog*.cs'
+      - 'BackEnd/Application/Handler/**/ClassroomClassroom*.cs'
       - 'BackEnd/Api/Controllers/ClassesController.cs'
       - 'BackEnd/Infrastructure/Persistence/Migrations/*DirectProgramClass*.cs'
       - 'BackEnd/Infrastructure/Persistence/Configurations/EntityConfigurations.cs'

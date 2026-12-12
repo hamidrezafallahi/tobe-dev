@@ -171,6 +171,18 @@ public class UpdateClassCommandHandler(
         if (term is null)
             return ServiceResult<CourseClassDto>.Failed("Term not found.");
 
+        var changesPlan = request.ProgramId.HasValue || request.PlannedSessionCount.HasValue || request.SessionDurationMinutes.HasValue;
+        if (changesPlan)
+        {
+            if (request.ProgramId is int programId && programId != entity.ProgramId
+                && !await db.AcademicPrograms.AnyAsync(p => p.Id == programId && p.IsActive && !p.IsDeleted, cancellationToken))
+                return ServiceResult<CourseClassDto>.Failed("Active program not found.");
+            if (request.PlannedSessionCount is int count && count != entity.PlannedSessionCount && count > 0
+                && await db.ClassSessionOccurrences.CountAsync(o => o.ClassId == entity.Id
+                    && o.Status != OccurrenceStatus.Cancelled, cancellationToken) > count)
+                return ServiceResult<CourseClassDto>.Conflict("Planned sessions cannot be fewer than existing non-cancelled sessions.");
+        }
+
         var previousTeacherId = entity.TeacherUserId;
         try
         {
@@ -183,6 +195,10 @@ public class UpdateClassCommandHandler(
             entity.Update(
                 request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, request.IsActive, request.CurrentUserId,
                 deliveryMode, ClassOptions.ParseFormat(request.Format));
+
+            if (changesPlan)
+                entity.UpdateSessionPlan(request.ProgramId, request.PlannedSessionCount,
+                    request.SessionDurationMinutes, request.CurrentUserId);
 
             if (becomesInPerson)
             {

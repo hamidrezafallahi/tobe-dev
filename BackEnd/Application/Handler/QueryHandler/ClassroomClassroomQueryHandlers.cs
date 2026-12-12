@@ -624,7 +624,7 @@ public class GetTeacherDashboardQueryHandler(IUnitOfWork db)
                 c.Format,
                 Active = c.Enrollments.Count(e => e.Status == EnrollmentStatus.Active),
                 Waitlist = c.WaitlistEntries.Count(w => w.Status == WaitlistStatus.Waiting || w.Status == WaitlistStatus.Offered),
-                CourseSessions = c.Course != null ? c.Course.DefaultSessionCount : null
+                CourseSessions = c.PlannedSessionCount ?? (c.Course != null ? c.Course.DefaultSessionCount : null)
             })
             .ToListAsync(cancellationToken);
         var classIds = classes.Select(c => c.Id).ToList();

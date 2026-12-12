@@ -159,6 +159,30 @@ public class CourseClass : BaseEntity
         MarkUpdated(currentUserId);
     }
 
+    /// <summary>
+    /// Omitted values retain the existing plan. Existing catalog ownership is immutable
+    /// until billing and public-catalog cutover; previously unassigned classes may be assigned.
+    /// </summary>
+    public void UpdateSessionPlan(int? programId, int? plannedSessionCount, int? sessionDurationMinutes,
+        int? currentUserId = null)
+    {
+        if (programId is <= 0)
+            throw new DomainException("Program is invalid.");
+        if (programId.HasValue && programId != ProgramId && (ProgramId.HasValue || CourseId.HasValue))
+            throw new DomainException("Cannot change an existing class program before catalog migration.");
+        var nextProgram = programId ?? ProgramId;
+        var nextCount = plannedSessionCount ?? PlannedSessionCount;
+        var nextDuration = sessionDurationMinutes ?? SessionDurationMinutes;
+        ValidateSessionPlan(nextCount, nextDuration);
+        if (nextProgram.HasValue && !CourseId.HasValue && (!nextCount.HasValue || !nextDuration.HasValue))
+            throw new DomainException("Direct program classes require a planned session count and duration.");
+
+        ProgramId = nextProgram;
+        PlannedSessionCount = nextCount;
+        SessionDurationMinutes = nextDuration;
+        MarkUpdated(currentUserId);
+    }
+
     private static void ValidateSessionPlan(int? plannedSessionCount, int? sessionDurationMinutes)
     {
         if (plannedSessionCount is < 1)
