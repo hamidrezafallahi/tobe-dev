@@ -10,6 +10,16 @@ on:
       - 'BackEnd/Application/Handler/**/CatalogCatalog*.cs'
       - 'BackEnd/Application/Handler/**/ClassroomClassroom*.cs'
       - 'BackEnd/Api/Controllers/ClassesController.cs'
+      - 'BackEnd/Api/Controllers/OccurrencesController.cs'
+      - 'BackEnd/Application/Commands/OccurrencesOccurrenceCommands.cs'
+      - 'BackEnd/Application/Handler/**/OccurrencesOccurrence*.cs'
+      - 'BackEnd/Application/Handler/**/SchedulesSchedule*.cs'
+      - 'BackEnd/Application/Handler/**/TermsTerm*.cs'
+      - 'BackEnd/Application/Handler/**/LiveSessionsLiveSession*.cs'
+      - 'BackEnd/Application/Common/Interfaces/IClassPlanningWriteScope.cs'
+      - 'BackEnd/Infrastructure/Persistence/ClassPlanningWriteScope.cs'
+      - 'BackEnd/Tests/OccurrenceGeneratorTests.cs'
+      - 'BackEnd/Tests/TeacherScheduleConflictApiTests.cs'
       - 'BackEnd/Infrastructure/Persistence/Migrations/*DirectProgramClass*.cs'
       - 'BackEnd/Infrastructure/Persistence/Migrations/*ClassOwnedSyllabus*.cs'
       - 'FrontEnd/app/dashboard/classes/page.tsx'
@@ -36,7 +46,7 @@ jobs:
           dotnet-version: '10.0.405'
       - name: Domain and API catalog regressions (no deploy)
         working-directory: scripts/identity-discovery
-        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests' --logger 'console;verbosity=normal'
+        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests' --logger 'console;verbosity=normal'
   class-form-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 5

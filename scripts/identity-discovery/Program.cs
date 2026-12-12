@@ -82,6 +82,7 @@ if (identityChange)
         Console.WriteLine("RESTORED_FIXTURE_CURRENT_SCHEMA_COMPLETE");
     }
     await IdentityChangeFixture.RunAsync(connection);
+    await ClassPlanningFixture.RunAsync(connection, syllabusMigration);
     return;
 }
 if (authorization)
