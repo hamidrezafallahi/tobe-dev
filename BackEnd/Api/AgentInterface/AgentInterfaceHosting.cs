@@ -21,6 +21,7 @@ public static class AgentInterfaceHosting
         // Independent, bounded endpoint budget even when the ordinary REST limiter is disabled.
         services.AddRateLimiter(options =>
         {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(Policy, _ => RateLimitPartition.GetFixedWindowLimiter("public-mcp",
                 _ => new FixedWindowRateLimiterOptions
                 {
@@ -30,7 +31,7 @@ public static class AgentInterfaceHosting
         services.AddMcpServer().WithHttpTransport(o =>
         {
             o.SessionMode = HttpServerSessionMode.Stateless;
-            o.ConfigureSessionOptions = (http, options, ct) =>
+            o.ConfigureSessionOptions = async (http, options, ct) =>
             {
                 var tools = new McpServerPrimitiveCollection<McpServerTool>();
                 if (http.Request.Path.Value == Path)
@@ -41,7 +42,7 @@ public static class AgentInterfaceHosting
                             target: null, options: new() { Services = http.RequestServices }));
                 }
                 options.ToolCollection = tools;
-                return ValueTask.CompletedTask;
+                await Task.CompletedTask;
             };
         });
         return true;
