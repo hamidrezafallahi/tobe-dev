@@ -20,9 +20,6 @@ on:
       - 'BackEnd/Domain/Entities/BaseEntity.cs'
       - 'BackEnd/Infrastructure/Persistence/UserLifecycle*.cs'
       - 'BackEnd/Application/Common/Interfaces/IUserLifecycleService.cs'
-      - 'BackEnd/Infrastructure/Persistence/IdentityChange*.cs'
-      - 'BackEnd/Infrastructure/Services/IdentityChallengeDelivery.cs'
-      - 'BackEnd/Application/Common/Interfaces/IIdentityChangeService.cs'
       - 'BackEnd/Application/Handler/Shared/IdentityIdentityShared.cs'
       - 'BackEnd/Application/Commands/IdentityIdentityCommands.cs'
       - 'BackEnd/Infrastructure/Persistence/DatabaseErrorMapper.cs'
@@ -34,6 +31,24 @@ on:
       - 'BackEnd/Dockerfile.prod'
       - 'BackEnd/Domain/Entities/User.cs'
       - 'BackEnd/Api/Controllers/Users*.cs'
+      - 'BackEnd/Tests/UserEditingContractTests.cs'
+      - 'BackEnd/Tests/UserRoleAssignmentTests.cs'
+  pull_request:
+    branches:
+      - master
+    paths:
+      - '.github/workflows/t02-identity-discovery.yml'
+      - 'scripts/identity-discovery/**'
+      - 'BackEnd/Application/Common/Identity/**'
+      - 'BackEnd/Application/Handler/CommandHandler/UsersUserCommandHandlers.cs'
+      - 'BackEnd/Application/Handler/CommandHandler/IdentityIdentityCommandHandlers.cs'
+      - 'BackEnd/Api/Controllers/Identity*.cs'
+      - 'BackEnd/Api/Controllers/Users*.cs'
+      - 'BackEnd/Domain/Entities/User.cs'
+      - 'BackEnd/Infrastructure/Persistence/UserLifecycle*.cs'
+      - 'BackEnd/Infrastructure/Persistence/DatabaseInitializer.cs'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/**'
+      - 'BackEnd/Infrastructure/DependencyInjection.cs'
       - 'BackEnd/Tests/UserEditingContractTests.cs'
       - 'BackEnd/Tests/UserRoleAssignmentTests.cs'
 permissions:
