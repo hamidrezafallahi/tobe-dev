@@ -35,6 +35,14 @@ on:
       - 'BackEnd/Infrastructure/Persistence/Configurations/EntityConfigurations.cs'
       - 'BackEnd/Tests/DirectProgramClassTests.cs'
       - 'BackEnd/Tests/CatalogTests.cs'
+      - 'BackEnd/Domain/Entities/FeePlan.cs'
+      - 'BackEnd/Application/Commands/BillingFeePlanCommands.cs'
+      - 'BackEnd/Application/Queries/BillingFeePlanQueries.cs'
+      - 'BackEnd/Application/Handler/**/BillingFeePlan*.cs'
+      - 'BackEnd/Api/Controllers/FeePlansController.cs'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/*ProgramFeePlans*.cs'
+      - 'BackEnd/Tests/FeePlan*Tests.cs'
+      - 'BackEnd/Tests/InvoiceTests.cs'
       - '.github/workflows/program-class-validation.yml'
 permissions:
   contents: read
@@ -51,7 +59,7 @@ jobs:
           dotnet-version: '10.0.405'
       - name: Domain and API catalog regressions (no deploy)
         working-directory: scripts/identity-discovery
-        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests' --logger 'console;verbosity=normal'
+        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests|FullyQualifiedName~FeePlanTests|FullyQualifiedName~FeePlanDomainTests|FullyQualifiedName~InvoiceTests' --logger 'console;verbosity=normal'
   class-form-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 5
