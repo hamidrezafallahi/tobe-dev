@@ -2,6 +2,8 @@ import type { Shape } from "@lib/i18n/shape";
 
 export const fa = { identityAdmin: {
   "foreignNational": "اتباع خارجی",
+  "completeIdentity": "تکمیل نام کاربری و تابعیت",
+  "identityReadFailed": "اطلاعات هویتی کاربر دریافت نشد.",
   "username": "نام کاربری",
   "nationalCode": "کد ملی",
   "nationalCodeHint": "۱۰ رقم کد ملی؛ همین مقدار نام کاربری خواهد بود.",
@@ -33,6 +35,8 @@ export const fa = { identityAdmin: {
 
 export const en: Shape<typeof fa> = { identityAdmin: {
   "foreignNational": "Foreign national",
+  "completeIdentity": "Complete username and nationality",
+  "identityReadFailed": "Could not load the user's login identity.",
   "username": "Username",
   "nationalCode": "Iranian national code",
   "nationalCodeHint": "Enter all 10 digits; this will be the username.",

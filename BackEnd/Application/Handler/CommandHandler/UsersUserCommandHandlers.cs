@@ -151,6 +151,24 @@ public class UpdateUserCommandHandler(
                 return ServiceResult<UserDto>.Failed("Identity check is temporarily unavailable.", 503);
         }
 
+        string? username = user.Username;
+        bool? nationality = user.IsForeignNational;
+        if (request.LoginIdentitySpecified || request.IsForeignNational is not null || request.Username is not null)
+        {
+            // Require both values together. Explicit null cannot remove an established login identity.
+            if (request.IsForeignNational is not bool foreign)
+                return ServiceResult<UserDto>.Failed("Choose nationality.");
+            var identity = LoginNamePolicy.Username(request.Username, foreign);
+            if (identity.State != IdentityValueState.Valid)
+                return ServiceResult<UserDto>.Failed(foreign ? "Use a valid username." : "Use a valid national code.");
+            username = identity.Canonical!;
+            nationality = foreign;
+            if (await LoginNamePolicy.IsTakenAsync(db, username, user.Id, cancellationToken))
+                return ServiceResult<UserDto>.Conflict("Username is already registered.");
+        }
+        bool loginIdentityChanged = nationality != user.IsForeignNational ||
+            !string.Equals(username, user.Username, StringComparison.Ordinal);
+
         bool rename = request.FullNameSpecified || request.FullName is not null;
         if (rename && (string.IsNullOrWhiteSpace(request.FullName) || request.FullName.Trim().Length > 200))
             return ServiceResult<UserDto>.Failed("Full name is required and must not exceed 200 characters.");
@@ -196,10 +214,11 @@ public class UpdateUserCommandHandler(
         if (stateChanged) user.SetActive(request.IsActive!.Value, request.CurrentUserId);
         if (emailChanged) user.ChangeEmail(email!, request.CurrentUserId);
         if (phoneChanged) user.ChangePhone(phone, request.CurrentUserId);
+        if (loginIdentityChanged) user.SetLoginIdentity(nationality!.Value, username!, request.CurrentUserId);
         if (resetPassword)
             user.SetPasswordHash(passwordHasher.HashPassword(user, request.NewPassword!), request.CurrentUserId);
 
-        if (roleChanged || stateChanged || resetPassword || emailChanged || phoneChanged)
+        if (roleChanged || stateChanged || resetPassword || emailChanged || phoneChanged || loginIdentityChanged)
             await IdentitySessions.RevokeAllAsync(db,user.Id,request.CurrentUserId,cancellationToken);
         if(roleChanged)
             db.AuditLogs.Add(AuditLog.Create(AuditActions.RoleChanged,AuditEntityTypes.User,user.Id,request.CurrentUserId,
@@ -212,6 +231,8 @@ public class UpdateUserCommandHandler(
         if (emailChanged || phoneChanged)
             db.AuditLogs.Add(AuditLog.Create("UserContactChanged", AuditEntityTypes.User, user.Id, request.CurrentUserId,
                 afterJson: System.Text.Json.JsonSerializer.Serialize(new { emailChanged, phoneChanged })));
+        if (loginIdentityChanged)
+            db.AuditLogs.Add(AuditLog.Create("UserLoginIdentityChanged", AuditEntityTypes.User, user.Id, request.CurrentUserId));
         if(resetPassword)
             db.AuditLogs.Add(AuditLog.Create("UserPasswordReset",AuditEntityTypes.User,user.Id,request.CurrentUserId));
         await db.SaveChangesAsync(cancellationToken);

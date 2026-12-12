@@ -17,7 +17,7 @@ import { canAssignRole, hasDirectorAccess, hasStaffAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
 
 type User = { id: number; email: string; fullName: string; phone?: string | null; role: string; isActive: boolean; mustChangePassword: boolean; isDeleted?: boolean; deletedAt?: string | null };
-type Form = { id?: number; fullName: string; email: string; phone: string; role: string; password: string; isActive: boolean; isForeignNational?: boolean; username?: string };
+type Form = { id?: number; fullName: string; email: string; phone: string; role: string; password: string; isActive: boolean; isForeignNational?: boolean; username?: string; identityEnabled?: boolean; originalUsername?: string | null; originalNationality?: boolean | null };
 type Status = "all" | "active" | "inactive" | "must" | "deleted";
 type DeletedPage = { items: User[]; total: number; page: number; take: number };
 type SensitiveAction = { user: User; type: "permanent" };
@@ -74,12 +74,28 @@ export default function UsersPage() {
       return !term || String(u.id) === term || u.fullName.toLowerCase().includes(term) || u.email.toLowerCase().includes(term) || (u.phone ?? "").includes(term);
     });
 
+  async function openEdit(u: User) {
+    if (secretBusy || !canAssignRole(myRole, u.role)) return;
+    setSecretBusy(true);
+    try {
+      const r = await identityRequest<{ isForeignNational: boolean | null; username: string | null }>(`Users/${u.id}/login-identity`, locale);
+      if (!r.ok || !r.data) {
+        toast(r.ok ? t("identityAdmin.identityReadFailed") : r.error, true);
+        return;
+      }
+      setForm({ id:u.id, fullName:u.fullName, email:u.email, phone:userPhoneInput(u.phone??""), role:u.role, password:"", isActive:u.isActive,
+        identityEnabled: r.data.isForeignNational !== null && r.data.username !== null,
+        isForeignNational: r.data.isForeignNational ?? false, username:r.data.username ?? "",
+        originalUsername:r.data.username, originalNationality:r.data.isForeignNational });
+    } finally { setSecretBusy(false); }
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form) return;
     if(secretBusy) return;
     const phone = userPhoneForApi(form.phone);
-    if (!form.id && !(form.isForeignNational
+    if ((!form.id || form.identityEnabled) && !(form.isForeignNational
       ? isForeignUsername(form.username ?? "") : isIranianNationalCode(form.username ?? ""))) {
       toast(t(form.isForeignNational ? "identityAdmin.usernameInvalid" : "identityAdmin.nationalCodeInvalid"), true);
       return;
@@ -93,9 +109,14 @@ export default function UsersPage() {
       const self = form.id === Number(me?.id);
       const emailChanged = Boolean(editingUser && form.email.trim().toLowerCase() !== editingUser.email.trim().toLowerCase());
       const phoneChanged = Boolean(editingUser && form.phone !== userPhoneInput(editingUser.phone ?? ""));
+      const username = normalizeLoginName(form.username ?? "");
+      const loginIdentityChanged = Boolean(form.id && form.identityEnabled &&
+        (username !== form.originalUsername || (form.isForeignNational ?? false) !== form.originalNationality));
       const body = form.id
         ? { fullName:form.fullName.trim(), ...(emailChanged ? { email:form.email.trim() } : {}),
-            ...(phoneChanged ? { phone } : {}), ...(self ? {} : {role:form.role,isActive:form.isActive,
+            ...(phoneChanged ? { phone } : {}),
+            ...(loginIdentityChanged ? { username, isForeignNational: form.isForeignNational ?? false } : {}),
+            ...(self ? {} : {role:form.role,isActive:form.isActive,
             ...(form.password ? { newPassword:form.password } : {})}) }
         : { fullName:form.fullName.trim(),email:form.email.trim(),password:form.password,role:form.role,phone,
             isForeignNational: form.isForeignNational ?? false, username: normalizeLoginName(form.username ?? "") };
@@ -103,7 +124,7 @@ export default function UsersPage() {
       if(r.ok) {
         toast(form.id?t("usersAdmin.updated"):t("usersAdmin.created"));
         setForm(null);
-        if (self && (emailChanged || phoneChanged)) { await leaveChangedSession(); return; }
+        if (self && (emailChanged || phoneChanged || loginIdentityChanged)) { await leaveChangedSession(); return; }
         void refetch();
       }
       else toast(r.error,true);
@@ -279,7 +300,7 @@ export default function UsersPage() {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-end gap-2">
-                      <button type="button" className="btn ghost sm" disabled={busy || secretBusy} onClick={()=>setForm({id:u.id,fullName:u.fullName,email:u.email,phone:userPhoneInput(u.phone??""),role:u.role,password:"",isActive:u.isActive})}>{t("usersAdmin.edit")}</button>
+                      <button type="button" className="btn ghost sm" disabled={busy || secretBusy} onClick={()=>void openEdit(u)}>{t("usersAdmin.edit")}</button>
                       {Number(me?.id)!==u.id && <>
                         <button type="button" className="btn ghost sm" style={u.isActive?{color:"var(--bad)"}:undefined} disabled={busy || secretBusy} onClick={()=>void toggleActive(u)}>{u.isActive?t("usersAdmin.inactive"):t("usersAdmin.activate")}</button>
                         <button type="button" className="btn bad-o sm ic" disabled={busy || secretBusy} onClick={()=>void softDelete(u)} aria-label={t("identityAdmin.softDelete")} title={t("identityAdmin.softDelete")}><Icon name="trash" size="s" /></button>
@@ -376,7 +397,12 @@ export default function UsersPage() {
             <Field label={t("usersAdmin.fullName")}>
               <input className="inp" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} maxLength={150} required autoFocus />
             </Field>
-            {!form.id && <>
+            {form.id && form.originalNationality == null && <label className="flex items-center gap-2 sm">
+              <input type="checkbox" checked={form.identityEnabled ?? false}
+                onChange={e => setForm({ ...form, identityEnabled:e.target.checked, username:"", isForeignNational:false })} />
+              {t("identityAdmin.completeIdentity")}
+            </label>}
+            {(!form.id || form.identityEnabled) && <>
               <label className="flex items-center gap-2 sm">
                 <input type="checkbox" checked={form.isForeignNational ?? false}
                   onChange={e => setForm({ ...form, isForeignNational: e.target.checked, username: "" })} />

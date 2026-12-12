@@ -31,7 +31,10 @@ public record UpdateUserCommand(
     bool EmailSpecified = false,
     bool PhoneSpecified = false,
     bool FullNameSpecified = false,
-    bool IsActiveSpecified = false) : IRequest<ServiceResult<UserDto>>;
+    bool IsActiveSpecified = false,
+    bool? IsForeignNational = null,
+    string? Username = null,
+    bool LoginIdentitySpecified = false) : IRequest<ServiceResult<UserDto>>;
 
 public record DeleteUserCommand(int Id, int? CurrentUserId) : IRequest<ServiceResult<object>>;
 

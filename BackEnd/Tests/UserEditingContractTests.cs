@@ -116,6 +116,31 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
+    public async Task Login_identity_edit_requires_role_and_revokes_sessions_without_directory_exposure()
+    {
+        var director = await Director();
+        var target = await Create(director);
+        var oldName = $"first.{Guid.NewGuid():N}";
+        var newName = $"next.{Guid.NewGuid():N}";
+        await Check(director, target.Id, new { isForeignNational=true, username=oldName }, HttpStatusCode.OK);
+        var stale = await Login(oldName);
+        using var denied = await Send(stale, HttpMethod.Get, $"/api/Users/{target.Id}/login-identity");
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var read = await Send(director, HttpMethod.Get, $"/api/Users/{target.Id}/login-identity");
+        read.EnsureSuccessStatusCode();
+        using var body = JsonDocument.Parse(await read.Content.ReadAsStringAsync());
+        Assert.Equal(oldName, body.RootElement.GetProperty("data").GetProperty("username").GetString());
+        Assert.False((await Get(director, target.Id)).TryGetProperty("username", out _));
+        await Check(director, target.Id, new { isForeignNational=true, username=newName }, HttpStatusCode.OK);
+        using var me = await Send(stale, HttpMethod.Get, "/api/Identity/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
+        using var oldLogin = await Send(null, HttpMethod.Post, "/api/Identity/login", new { identifier=oldName, password=Password });
+        Assert.Equal(HttpStatusCode.Unauthorized, oldLogin.StatusCode);
+        Assert.NotEmpty(await Login(newName));
+        await Check(director, target.Id, new { username=(string?)null }, HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public void Dto_distinguishes_omission_null_and_false_and_disallows_presence_spoofing()
     {
         var options=new JsonSerializerOptions(JsonSerializerDefaults.Web);
