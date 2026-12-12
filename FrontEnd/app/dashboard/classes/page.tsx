@@ -11,6 +11,7 @@ import { Bar, Chips, Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead,
 import { Drawer } from "@components/ui/overlay";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
+import { classPlanPayload, requiresClassPlan } from "@lib/classPlan";
 import { hasStaffAccess } from "@lib/utils";
 import { CEFR_LEVELS, CLASS_CAPACITY, CLASS_DELIVERY_MODES, CLASS_FORMATS, type ClassDeliveryMode, type ClassFormat } from "@models/index";
 import { useAppSelector } from "@store/index";
@@ -30,25 +31,30 @@ type ClassRow = {
   termName?: string | null;
   courseId?: number | null;
   courseName?: string | null;
+  programId?: number | null;
+  programName?: string | null;
+  plannedSessionCount?: number | null;
+  sessionDurationMinutes?: number | null;
+  syllabusSummary?: string | null;
   waitlistCount: number;
   pendingPaymentCount: number;
   nextSessionAtUtc?: string | null;
 };
 type Term = { id: number; name: string; code: string; status: string; startDate: string; endDate: string };
-type Course = { id: number; name: string; levelCode: string; defaultCapacity: number; programName: string; isActive: boolean };
+type Program = { id: number; name: string; isActive: boolean };
 type Teacher = { id: number; fullName: string; isActive: boolean };
 type Schedule = { id: number; classId: number; dayOfWeek: number | string; startTime: string; endTime: string };
 type Live = { id: number; classId: number };
-type Form = { id?: number; source: "course" | "blank"; courseId: string; title: string; level: string; termId: string; teacherUserId: string; capacity: string; deliveryMode: ClassDeliveryMode; format: ClassFormat; isActive: boolean };
+type Form = { id?: number; programId: string; plannedSessionCount: string; sessionDurationMinutes: string; syllabusSummary: string; title: string; level: string; termId: string; teacherUserId: string; capacity: string; deliveryMode: ClassDeliveryMode; format: ClassFormat; isActive: boolean };
 
-/** Every class at a glance: fill, waitlist, next session — and create from a catalog course. */
+/** Every class at a glance; new classes belong directly to an academic program. */
 export default function DashboardClassesPage() {
   const { t, num, relDay, fmtTime, fmtSlots } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const classes = useApi<ClassRow[]>("Classes", { id: "classes-all" });
   const terms = useApi<Term[]>("Terms", { id: "terms" });
-  const courses = useApi<Course[]>(staff ? "Courses" : null, { id: "courses" });
+  const programs = useApi<Program[]>(staff ? "Programs" : null, { id: "programs" });
   const teachers = useApi<Teacher[]>(staff ? "Users?role=Teacher" : null, { id: "teachers" });
   const schedules = useApi<Schedule[]>("Schedules", { id: "schedules-all" });
   const lives = useApi<Live[]>("LiveSessions/active", { id: "lives-active" });
@@ -56,6 +62,11 @@ export default function DashboardClassesPage() {
   const [q, setQ] = useState("");
   const [termId, setTermId] = useState("");
   const [band, setBand] = useState("all");
+  const [programFilter, setProgramFilter] = useState("");
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("programId");
+    if (requested && /^[1-9]\d*$/.test(requested)) setProgramFilter(requested);
+  }, []);
   const [form, setForm] = useState<Form | null>(null);
 
   const termList = useMemo(() => [...(terms.data ?? [])].sort((a, b) => b.startDate.localeCompare(a.startDate)), [terms.data]);
@@ -75,13 +86,18 @@ export default function DashboardClassesPage() {
   const all = classes.data ?? [];
   const inTerm = all.filter((c) => !termId || String(c.termId) === termId);
   const rows = inTerm
+    .filter((c) => !programFilter || String(c.programId) === programFilter)
     .filter((c) => band === "all" || c.level.startsWith(band))
-    .filter((c) => !q.trim() || c.title.toLowerCase().includes(q.trim().toLowerCase()) || (c.courseName ?? "").includes(q.trim()) || (c.teacherName ?? "").includes(q.trim()));
+    .filter((c) => !q.trim() || c.title.toLowerCase().includes(q.trim().toLowerCase()) || (c.programName ?? "").toLowerCase().includes(q.trim().toLowerCase()) || (c.courseName ?? "").includes(q.trim()) || (c.teacherName ?? "").includes(q.trim()));
   const term = termList.find((x) => String(x.id) === termId);
-  const course = (courses.data ?? []).find((c) => String(c.id) === form?.courseId);
+  const activePrograms = (programs.data ?? []).filter((p) => p.isActive);
   // Only active teachers can be assigned; an inactive one already on the class stays visible so editing doesn't silently drop them.
   const teacherOptions = (teachers.data ?? []).filter((x) => x.isActive || String(x.id) === form?.teacherUserId);
   const editing = all.find((c) => c.id === form?.id);
+  const programLocked = Boolean(editing?.programId || editing?.courseId);
+  const planRequired = form ? requiresClassPlan(form, editing?.courseId) : false;
+  const programOptions = (programs.data ?? []).filter((p) => p.isActive || String(p.id) === form?.programId);
+  const canCreate = activePrograms.length > 0 && !programs.error;
   const seats = CLASS_CAPACITY[form?.format ?? "Group"];
   // The API refuses to drop a class's capacity below the students already in it.
   const overbooked = editing != null && Number(form?.capacity) < Math.min(editing.capacity, editing.enrollmentCount);
@@ -95,19 +111,22 @@ export default function DashboardClassesPage() {
           : t("classesAdmin.capacityHint");
   /** Seats to suggest when the format changes: what the class already had, the course's default, or the format's most. */
   const seatsFor = (format: ClassFormat) =>
-    format === editing?.format ? editing.capacity : format === "Group" ? course?.defaultCapacity ?? CLASS_CAPACITY.Group.max : CLASS_CAPACITY[format].max;
+    format === editing?.format ? editing.capacity : CLASS_CAPACITY[format].max;
 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form) return;
-    if (!form.teacherUserId) return;
-    const teacher = Number(form.teacherUserId);
-    const how = { deliveryMode: form.deliveryMode, format: form.format };
+    if (!form.id && (!form.teacherUserId || !activePrograms.some((p) => String(p.id) === form.programId))) return;
+    if (planRequired && (!form.plannedSessionCount || !form.sessionDurationMinutes)) return;
+    const body = {
+      title: form.title.trim(), level: form.level, termId: Number(form.termId),
+      teacherUserId: form.teacherUserId ? Number(form.teacherUserId) : null,
+      capacity: Number(form.capacity), deliveryMode: form.deliveryMode, format: form.format,
+      ...classPlanPayload(form),
+    };
     const r = form.id
-      ? await run(`Classes/${form.id}`, "PUT", { title: form.title.trim(), level: form.level, termId: Number(form.termId), teacherUserId: teacher, capacity: Number(form.capacity), isActive: form.isActive, ...how }, t("classesAdmin.updated"))
-      : form.source === "course" && course
-        ? await run(`Courses/${course.id}/classes`, "POST", { termId: Number(form.termId), teacherUserId: teacher, title: form.title.trim() || null, capacity: Number(form.capacity) || course.defaultCapacity, ...how }, t("classesAdmin.fromCourse"))
-        : await run("Classes", "POST", { title: form.title.trim(), level: form.level, termId: Number(form.termId), teacherUserId: teacher, capacity: Number(form.capacity) || 10, ...how }, t("classesAdmin.created"));
+      ? await run(`Classes/${form.id}`, "PUT", { ...body, isActive: form.isActive }, t("classesAdmin.updated"))
+      : await run("Classes", "POST", body, t("classesAdmin.created"));
     if (r.ok) {
       setForm(null);
       void classes.refetch();
@@ -121,7 +140,11 @@ export default function DashboardClassesPage() {
       void classes.refetch();
     }
   }
-  const newForm = (source: Form["source"]): Form => ({ source, courseId: "", title: "", level: "B1", termId, teacherUserId: "", capacity: "10", deliveryMode: "Online", format: "Group", isActive: true });
+  const newForm = (): Form => ({
+    programId: activePrograms.some((p) => String(p.id) === programFilter) ? programFilter : activePrograms.length === 1 ? String(activePrograms[0].id) : "",
+    plannedSessionCount: "24", sessionDurationMinutes: "90", syllabusSummary: "",
+    title: "", level: "B1", termId, teacherUserId: "", capacity: "10", deliveryMode: "Online", format: "Group", isActive: true,
+  });
 
   return (
     <DashShell title={t("classesAdmin.title")}>
@@ -131,11 +154,7 @@ export default function DashboardClassesPage() {
         actions={
           staff ? (
             <>
-              <button type="button" className="btn sec" onClick={() => setForm(newForm("course"))}>
-                <Icon name="layers" size="s" />
-                {t("classesAdmin.byCourse")}
-              </button>
-              <button type="button" className="btn pri" onClick={() => setForm(newForm("blank"))}>
+              <button type="button" className="btn pri" disabled={!canCreate} onClick={() => setForm(newForm())}>
                 <Icon name="plus" size="s" />
                 {t("classesAdmin.new")}
               </button>
@@ -143,6 +162,10 @@ export default function DashboardClassesPage() {
           ) : undefined
         }
       />
+      {staff && programs.error ? <ErrorNote text={programs.error} onRetry={() => void programs.refetch()} /> : null}
+      {staff && !programs.isLoading && !programs.error && !activePrograms.length ? (
+        <div className="note sm">{t("classesAdmin.noActivePrograms")} <Link href="/dashboard/programs" className="btn ghost xs">{t("classesAdmin.managePrograms")}</Link></div>
+      ) : null}
       {classes.isLoading ? (
         <LoadingCards n={3} />
       ) : classes.error ? (
@@ -162,6 +185,17 @@ export default function DashboardClassesPage() {
                 ))}
               </select>
             </label>
+            {staff ? (
+              <label className="inpw" style={{ maxWidth: 220 }}>
+                <span className="sr-only">{t("classesAdmin.program")}</span>
+                <select className="inp" value={programFilter} onChange={(e) => setProgramFilter(e.target.value)}>
+                  <option value="">{t("classesAdmin.allPrograms")}</option>
+                  {(programs.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  {programFilter && !(programs.data ?? []).some((p) => String(p.id) === programFilter)
+                    ? <option value={programFilter}>{t("classesAdmin.programUnavailable")}</option> : null}
+                </select>
+              </label>
+            ) : null}
             <Chips<string>
               items={[
                 { value: "all", label: t("classesAdmin.all") },
@@ -178,7 +212,7 @@ export default function DashboardClassesPage() {
           <DataTable
             rows={rows}
             rowKey={(c) => c.id}
-            empty={<Empty icon="grid" title={t("classesAdmin.emptyT")} action={staff ? <button type="button" className="btn pri" onClick={() => setForm(newForm("course"))}>{t("classesAdmin.new")}</button> : undefined} />}
+            empty={<Empty icon="grid" title={t("classesAdmin.emptyT")} action={staff ? <button type="button" className="btn pri" disabled={!canCreate} onClick={() => setForm(newForm())}>{t("classesAdmin.new")}</button> : undefined} />}
             columns={[
               {
                 header: t("classesAdmin.colClass"),
@@ -188,9 +222,10 @@ export default function DashboardClassesPage() {
                     <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                       <b className="sm">{c.title}</b>
                       <span className="xs mut">
-                        {[c.courseName ?? t("classesAdmin.noCourse"), ...classModeKeys(c).map((k) => t(k))].join(" · ")}
+                        {[c.programName ?? c.courseName ?? t("classesAdmin.noProgram"), ...classModeKeys(c).map((k) => t(k))].join(" · ")}
                         {c.isActive ? "" : t("classesAdmin.inactive")}
                       </span>
+                      {c.plannedSessionCount != null && c.sessionDurationMinutes != null ? <span className="xs mut">{t("classesAdmin.planSummary", { count: c.plannedSessionCount, minutes: c.sessionDurationMinutes })}</span> : null}
                     </span>
                   </span>
                 ),
@@ -246,7 +281,7 @@ export default function DashboardClassesPage() {
                       {t("classesAdmin.enrollments")}
                     </Link>
                     {staff ? (
-                      <button type="button" className="btn ghost xs" onClick={() => setForm({ id: c.id, source: "blank", courseId: c.courseId ? String(c.courseId) : "", title: c.title, level: c.level, termId: String(c.termId), teacherUserId: c.teacherUserId ? String(c.teacherUserId) : "", capacity: String(c.capacity), deliveryMode: c.deliveryMode, format: c.format, isActive: c.isActive })}>
+                      <button type="button" className="btn ghost xs" onClick={() => setForm({ id: c.id, programId: c.programId ? String(c.programId) : "", plannedSessionCount: c.plannedSessionCount == null ? "" : String(c.plannedSessionCount), sessionDurationMinutes: c.sessionDurationMinutes == null ? "" : String(c.sessionDurationMinutes), syllabusSummary: c.syllabusSummary ?? "", title: c.title, level: c.level, termId: String(c.termId), teacherUserId: c.teacherUserId ? String(c.teacherUserId) : "", capacity: String(c.capacity), deliveryMode: c.deliveryMode, format: c.format, isActive: c.isActive })}>
                         {t("classesAdmin.edit")}
                       </button>
                     ) : null}
@@ -277,42 +312,19 @@ export default function DashboardClassesPage() {
       >
         {form ? (
           <form id="class-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
-            {!form.id ? (
-              <Seg<Form["source"]>
-                items={[
-                  { value: "course", label: t("classesAdmin.byCourse") },
-                  { value: "blank", label: t("classesAdmin.free") },
-                ]}
-                value={form.source}
-                onChange={(v) => setForm({ ...form, source: v })}
-                label={t("classesAdmin.source")}
-                stretch
-              />
-            ) : null}
-            {form.source === "course" && !form.id ? (
-              <Field label={t("classesAdmin.course")} hint={t("classesAdmin.courseHint")}>
-                <select
-                  className="inp"
-                  value={form.courseId}
-                  onChange={(e) => {
-                    const c = (courses.data ?? []).find((x) => String(x.id) === e.target.value);
-                    setForm({ ...form, courseId: e.target.value, level: c?.levelCode ?? form.level, capacity: form.format === "Group" ? String(c?.defaultCapacity ?? form.capacity) : form.capacity });
-                  }}
-                  required
-                >
-                  <option value="">{t("classesAdmin.pickCourse")}</option>
-                  {(courses.data ?? [])
-                    .filter((c) => c.isActive)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} · {c.levelCode} · {c.programName}
-                      </option>
-                    ))}
-                </select>
-              </Field>
-            ) : null}
-            <Field label={t("classesAdmin.titleLabel")} optional={form.source === "course" && !form.id} hint={form.source === "course" && !form.id ? t("classesAdmin.titleAuto") : t("classesAdmin.titleExample")}>
-              <input className="inp" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={150} required={!(form.source === "course" && !form.id)} />
+            <Field label={t("classesAdmin.program")} optional={Boolean(form.id && !form.programId)} hint={programLocked ? t("classesAdmin.programLocked") : t("classesAdmin.programHint")}>
+              <select className="inp" value={form.programId} disabled={programLocked || Boolean(programs.error)} required={!form.id}
+                onChange={(e) => setForm({ ...form, programId: e.target.value })}>
+                <option value="">{t("classesAdmin.pickProgram")}</option>
+                {programOptions.map((p) => <option key={p.id} value={p.id}>{p.name}{p.isActive ? "" : t("classesAdmin.inactiveParen")}</option>)}
+                {form.programId && !programOptions.some((p) => String(p.id) === form.programId)
+                  ? <option value={form.programId}>{editing?.programName ?? t("classesAdmin.programUnavailable")}</option> : null}
+              </select>
+            </Field>
+            {editing?.courseId ? <p className="xs mut">{t("classesAdmin.legacyLink", { name: editing.courseName ?? String(editing.courseId) })}</p> : null}
+            {!form.id ? <p className="xs mut">{t("classesAdmin.transitionNote")}</p> : null}
+            <Field label={t("classesAdmin.titleLabel")} hint={t("classesAdmin.titleExample")}>
+              <input className="inp" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={200} required />
             </Field>
             <div className="flex flex-col gap-2">
               <span className="lbl">{t("classesAdmin.delivery")}</span>
@@ -346,7 +358,7 @@ export default function DashboardClassesPage() {
                 </select>
               </Field>
               <Field label={t("classesAdmin.level")}>
-                <select className="inp" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} disabled={form.source === "course" && !form.id}>
+                <select className="inp" value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
                   {CEFR_LEVELS.map((l) => (
                     <option key={l} value={l}>
                       {l}
@@ -354,8 +366,8 @@ export default function DashboardClassesPage() {
                   ))}
                 </select>
               </Field>
-              <Field label={t("classesAdmin.teacher")}>
-                <select className="inp" value={form.teacherUserId} onChange={(e) => setForm({ ...form, teacherUserId: e.target.value })} required>
+              <Field label={t("classesAdmin.teacher")} optional={Boolean(form.id)}>
+                <select className="inp" value={form.teacherUserId} onChange={(e) => setForm({ ...form, teacherUserId: e.target.value })} required={!form.id}>
                   <option value="">{t("classesAdmin.pickTeacher")}</option>
                   {teacherOptions.map((x) => (
                     <option key={x.id} value={x.id}>
@@ -369,6 +381,20 @@ export default function DashboardClassesPage() {
                 <input className="inp tabular-nums" type="number" min={seats.min} max={seats.max} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} disabled={seats.min === seats.max} required />
               </Field>
             </div>
+            <div className="fgrid">
+              <Field label={t("classesAdmin.plannedSessions")} optional={!planRequired}>
+                <input className="inp tabular-nums" type="number" min={1} max={2147483647} step={1} value={form.plannedSessionCount}
+                  onChange={(e) => setForm({ ...form, plannedSessionCount: e.target.value })} required={planRequired} />
+              </Field>
+              <Field label={t("classesAdmin.sessionDuration")} optional={!planRequired}>
+                <input className="inp tabular-nums" type="number" min={15} max={240} step={1} value={form.sessionDurationMinutes}
+                  onChange={(e) => setForm({ ...form, sessionDurationMinutes: e.target.value })} required={planRequired} />
+              </Field>
+            </div>
+            <Field label={t("classesAdmin.syllabus")} optional>
+              <textarea className="inp" rows={4} maxLength={2000} value={form.syllabusSummary}
+                onChange={(e) => setForm({ ...form, syllabusSummary: e.target.value })} />
+            </Field>
             {form.id ? (
               <div className="flex items-center gap-3 justify-between sm m6">
                 <span>{t("classesAdmin.isActive")}</span>

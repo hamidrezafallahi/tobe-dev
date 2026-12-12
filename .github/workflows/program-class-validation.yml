@@ -11,6 +11,12 @@ on:
       - 'BackEnd/Application/Handler/**/ClassroomClassroom*.cs'
       - 'BackEnd/Api/Controllers/ClassesController.cs'
       - 'BackEnd/Infrastructure/Persistence/Migrations/*DirectProgramClass*.cs'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/*ClassOwnedSyllabus*.cs'
+      - 'FrontEnd/app/dashboard/classes/page.tsx'
+      - 'FrontEnd/app/dashboard/programs/page.tsx'
+      - 'FrontEnd/lib/classPlan.ts'
+      - 'FrontEnd/lib/i18n/dict/dash2.ts'
+      - 'FrontEnd/scripts/class-plan-unit.mjs'
       - 'BackEnd/Infrastructure/Persistence/Configurations/EntityConfigurations.cs'
       - 'BackEnd/Tests/DirectProgramClassTests.cs'
       - 'BackEnd/Tests/CatalogTests.cs'
@@ -31,3 +37,16 @@ jobs:
       - name: Domain and API catalog regressions (no deploy)
         working-directory: scripts/identity-discovery
         run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests' --logger 'console;verbosity=normal'
+  class-form-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate direct and legacy class payloads
+        working-directory: FrontEnd
+        run: node --experimental-strip-types scripts/class-plan-unit.mjs

@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { classPlanPayload, requiresClassPlan } from "../lib/classPlan.ts";
+const direct = { programId: "7", plannedSessionCount: "24", sessionDurationMinutes: "90", syllabusSummary: " Unit 1 " };
+assert.equal(requiresClassPlan(direct), true);
+assert.deepEqual(classPlanPayload(direct), { programId: 7, plannedSessionCount: 24, sessionDurationMinutes: 90, syllabusSummary: "Unit 1" });
+const legacy = { id: 8, programId: "", plannedSessionCount: "", sessionDurationMinutes: "", syllabusSummary: "" };
+assert.equal(requiresClassPlan(legacy), false);
+assert.deepEqual(classPlanPayload(legacy), { syllabusSummary: "" });
+assert.equal(requiresClassPlan({ ...legacy, programId: "7" }), true);
+assert.equal(requiresClassPlan({ ...legacy, programId: "7" }, 9), false);
+assert.equal(requiresClassPlan({ ...direct, id: 10 }), true);
+console.log("PC02B_CLASS_FORM_CONTRACT_COMPLETE");
