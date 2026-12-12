@@ -248,6 +248,7 @@ export default function DashShell({
   const groups = useMemo(() => (role ? navFor(role, badges) : []), [role, badges]);
   const allHrefs = useMemo(() => groups.flatMap((g) => g.items.map((i) => i.href)), [groups]);
   const name = user?.fullName || roleLabel(rawRole) || t("shell.userFallback");
+  const displayName = <><bdi>{name}</bdi>{user?.id ? <> <bdi dir="ltr">#{user.id}</bdi></> : null}</>;
 
   async function logout() {
     await releaseDevice();
@@ -307,11 +308,11 @@ export default function DashShell({
           <Av name={name} />
           <div className="hidden min-w-0 flex-1 flex-col desktop:flex">
             <b className="sm" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {name}
+              {displayName}
             </b>
             <span className="xs mut">{roleLabel(rawRole)}</span>
           </div>
-          <Link className="btn ghost sm ic max-desktop:hidden!" href="/account/password" aria-label={t("identityAdmin.accountSecurity")}>
+          <Link className="btn ghost sm ic max-desktop:hidden!" href="/account/password" aria-label={t("shell.changePassword")}>
             <Icon name="key" size="s" />
           </Link>
           <button type="button" className="btn ghost sm ic max-desktop:hidden!" onClick={() => void logout()} aria-label={t("shell.logout")}>
@@ -339,7 +340,7 @@ export default function DashShell({
             <NotificationsMenu />
             <span className="d-only flex items-center gap-2 ps-2">
               <Av name={name} size="s" />
-              <span className="sm m6">{name}</span>
+              <span className="sm m6">{displayName}</span>
             </span>
             <button type="button" className="tm-only" onClick={() => setMore(true)} aria-label={t("shell.account")}>
               <Av name={name} size="s" />
@@ -416,12 +417,12 @@ export default function DashShell({
         <div className="flex items-center gap-3" style={{ marginTop: 16, padding: 12, borderRadius: 14, background: "var(--paper)" }}>
           <Av name={name} />
           <div className="min-w-0 flex-1">
-            <div className="m6 sm">{name}</div>
+            <div className="m6 sm">{displayName}</div>
             <div className="xs mut">{roleLabel(rawRole)}</div>
           </div>
           <Link className="btn sec sm" href="/account/password">
             <Icon name="key" size="s" />
-            {t("identityAdmin.accountSecurity")}
+            {t("shell.changePassword")}
           </Link>
           <button type="button" className="btn bad-o sm" onClick={() => void logout()}>
             {t("shell.logout")}
