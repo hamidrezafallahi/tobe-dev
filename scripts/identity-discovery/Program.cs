@@ -84,6 +84,7 @@ if (identityChange)
     }
     await IdentityChangeFixture.RunAsync(connection);
     await ClassPlanningFixture.RunAsync(connection, programFeesMigration);
+    await LegacyFeeCutoverFixture.RunAsync(connection);
     return;
 }
 if (authorization)

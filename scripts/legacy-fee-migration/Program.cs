@@ -1,4 +1,3 @@
-using System.Data;
 using System.Text.Json;
 using LanguageInstitute.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -22,21 +21,8 @@ try
     using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
     var ct = deadline.Token;
     await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
-    await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-    await db.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", ct);
-    await db.Database.ExecuteSqlRawAsync("SET LOCAL search_path = pg_catalog, public", ct);
-    await db.Database.ExecuteSqlRawAsync("SET LOCAL row_security = off", ct);
-    await db.Database.ExecuteSqlRawAsync("SET LOCAL statement_timeout = '60s'", ct);
-    var actual = await db.Database.SqlQueryRaw<string>("SELECT current_database() AS \"Value\"").SingleAsync(ct);
-    if (!string.Equals(actual, expected, StringComparison.Ordinal))
-        throw new InvalidOperationException("Database identity mismatch.");
-    var registered = db.Database.GetMigrations().ToArray();
-    var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).ToArray();
-    if (!registered.SequenceEqual(applied) || applied.LastOrDefault() != "20261212140000_ProgramFeePlans")
-        throw new InvalidOperationException("Expected reviewed PC03A schema; report refuses schema drift.");
-    var report = FeeMigrationPlanner.Analyze(await FeeSnapshotReader.ReadAsync(db, ct));
-    await tx.RollbackAsync(ct);
-    Console.WriteLine(JsonSerializer.Serialize(new { database = actual, fingerprint = FeeMigrationPlanner.Fingerprint(report), report },
+    var report = await FeeReportReader.ReadAsync(db, expected, ct);
+    Console.WriteLine(JsonSerializer.Serialize(new { database = expected, fingerprint = FeeMigrationPlanner.Fingerprint(report), report },
         new JsonSerializerOptions { WriteIndented = true }));
     return report.CanPrepare ? 0 : 3;
 }
