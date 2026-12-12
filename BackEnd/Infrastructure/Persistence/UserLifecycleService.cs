@@ -9,7 +9,7 @@ using Microsoft.Extensions.Configuration;
 namespace LanguageInstitute.Infrastructure.Persistence;
 
 public sealed class UserLifecycleService(AppDbContext context,IUnitOfWork db,IUserManagementWriteScope writes,
-    IdentityChangeStore store,IPasswordHasherService hasher,IConfiguration config) : IUserLifecycleService
+    UserLifecycleSql store,IPasswordHasherService hasher,IConfiguration config) : IUserLifecycleService
 {
     private const string Denied="You cannot manage this account.";
     private const string LastDirector="At least one active Director is required.";
