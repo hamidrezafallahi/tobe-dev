@@ -39,7 +39,7 @@ internal static class IdentityChangeFixture
         services.AddScoped<IPasswordHasherService,PasswordHasherService>();
         services.AddScoped<IJwtService,JwtService>();
         services.AddSingleton<LanguageInstitute.Application.Common.Identity.LoginAttemptGate>();
-        services.AddScoped<IdentityChangeStore>();
+        services.AddScoped<UserLifecycleSql>();
         services.AddScoped<IUserLifecycleService,UserLifecycleService>();
         services.AddScoped<IAuditLogWriter,AuditLogWriter>();
         await using var root=services.BuildServiceProvider(true);
