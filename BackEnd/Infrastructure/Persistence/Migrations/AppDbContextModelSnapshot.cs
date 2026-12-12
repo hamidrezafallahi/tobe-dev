@@ -1654,6 +1654,15 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<int?>("PlannedSessionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ProgramId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SessionDurationMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("TeacherUserId")
                         .HasColumnType("integer");
 
@@ -1676,6 +1685,8 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.HasIndex("CourseId");
 
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("ProgramId");
 
                     b.HasIndex("TeacherUserId");
 
@@ -5838,6 +5849,11 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("LanguageInstitute.Domain.Entities.AcademicProgram", "Program")
+                        .WithMany("Classes")
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LanguageInstitute.Domain.Entities.User", "Teacher")
                         .WithMany()
                         .HasForeignKey("TeacherUserId")
@@ -5850,6 +5866,8 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Course");
+
+                    b.Navigation("Program");
 
                     b.Navigation("Teacher");
 
@@ -6540,6 +6558,8 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.AcademicProgram", b =>
                 {
+                    b.Navigation("Classes");
+
                     b.Navigation("Courses");
                 });
 

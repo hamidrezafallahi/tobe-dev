@@ -1,0 +1,21 @@
+# Program → Class simplification
+Status: Phase PC-01 candidate, not approved for deployment.
+Base: afee71d669709128f4f5bde44da8032df6767e68
+
+Target: AcademicProgram → CourseClass → ClassSessionOccurrence. Course is legacy only until final cutover.
+
+## PC-01 — expand
+- Direct nullable ProgramId FK and class-specific planned count/duration. Existing Course FK and APIs remain intact.
+- Backfill nominal defaults from Course, not actual occurrence count. Legacy free classes are not silently assigned.
+- Staff create API accepts explicit ProgramId, level, planned count and duration. Legacy callers remain supported. New direct classes require a class-specific FeePlan until program fees are implemented; they are not yet listed through the public catalog.
+- No changes to registration, invoices, schedules or public URLs. No scheduler cap enforced at this stage.
+- Down refuses PostgreSQL rollback if class fields differ from their legacy source. Backup/forward recovery required in that case.
+- Identity discovery inventory stays pinned to its original baseline; explicitly excludes this later migration.
+- Build, focused tests and disposable PostgreSQL rehearsal required before release.
+
+## Remaining gates
+1. PC-02: add program/class editing UX, independent level selection, plan update and schedule generation with explicit start, term boundary, cancellation/makeup and concurrency rules. Preserve existing occurrence identities.
+2. PC-03: program/term and class fee resolution; migrate old per-course prices to class overrides when necessary. Detect conflicts and preserve existing issued invoice amounts and references.
+3. PC-04: move public metadata to programs, preserve per-level SEO content/URLs or deliberate redirects, adapt public catalog, search, placement and structured data.
+4. PC-05: inventory and map all legacy classes (including free classes), courses without classes, distinct content and fee plans. Review collisions and establish mapping with backups. No silent loss or guessed mapping.
+5. PC-06: remove legacy Course APIs, model and references only after verified migration, authorization, compatibility and rollback gates. Audit reports and user stories; verify fresh DB and upgraded DB. No merge/deploy until all gates pass.

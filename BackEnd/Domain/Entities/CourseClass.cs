@@ -18,6 +18,11 @@ public class CourseClass : BaseEntity
     public User? Teacher { get; private set; }
     public int TermId { get; private set; }
     public AcademicTerm Term { get; private set; } = null!;
+    // Transitional direct association; nullable for pre-catalog free classes.
+    public int? ProgramId { get; private set; }
+    public AcademicProgram? Program { get; private set; }
+    public int? PlannedSessionCount { get; private set; }
+    public int? SessionDurationMinutes { get; private set; }
     public int? CourseId { get; private set; }
     public Course? Course { get; private set; }
 
@@ -49,7 +54,10 @@ public class CourseClass : BaseEntity
         int? currentUserId = null,
         int? courseId = null,
         ClassDeliveryMode deliveryMode = ClassDeliveryMode.Online,
-        ClassFormat format = ClassFormat.Group)
+        ClassFormat format = ClassFormat.Group,
+        int? programId = null,
+        int? plannedSessionCount = null,
+        int? sessionDurationMinutes = null)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new DomainException("Class title is required.");
@@ -58,6 +66,9 @@ public class CourseClass : BaseEntity
         EnsureCapacity(format, capacity);
         if (courseId is <= 0)
             throw new DomainException("Course is invalid.");
+        if (programId is <= 0)
+            throw new DomainException("Program is invalid.");
+        ValidateSessionPlan(plannedSessionCount, sessionDurationMinutes);
 
         var courseClass = new CourseClass
         {
@@ -68,7 +79,10 @@ public class CourseClass : BaseEntity
             DeliveryMode = deliveryMode,
             Format = format,
             TeacherUserId = teacherUserId,
-            CourseId = courseId
+            CourseId = courseId,
+            ProgramId = programId,
+            PlannedSessionCount = plannedSessionCount,
+            SessionDurationMinutes = sessionDurationMinutes
         };
         courseClass.MarkCreated(currentUserId);
         return courseClass;
@@ -101,7 +115,10 @@ public class CourseClass : BaseEntity
             currentUserId,
             course.Id,
             deliveryMode,
-            format);
+            format,
+            course.ProgramId,
+            course.DefaultSessionCount,
+            course.DefaultDurationMinutes);
     }
 
     /// <summary>A null delivery mode or format keeps the current one. Lowering the capacity needs Enrollments loaded.</summary>
@@ -138,6 +155,14 @@ public class CourseClass : BaseEntity
         Format = newFormat;
         SetActive(isActive, currentUserId);
         MarkUpdated(currentUserId);
+    }
+
+    private static void ValidateSessionPlan(int? plannedSessionCount, int? sessionDurationMinutes)
+    {
+        if (plannedSessionCount is < 1)
+            throw new DomainException("Planned session count must be at least 1.");
+        if (sessionDurationMinutes is < 15 or > 240)
+            throw new DomainException("Session duration must be between 15 and 240 minutes.");
     }
 
     private static void EnsureCapacity(ClassFormat format, int capacity)

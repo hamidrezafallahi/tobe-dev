@@ -24,6 +24,11 @@ public class CreateClassCommandValidator : AbstractValidator<CreateClassCommand>
             .WithMessage($"Level must be one of: {string.Join(", ", CefrLevels.Codes)}.");
         RuleFor(x => x.TermId).GreaterThan(0);
         RuleFor(x => x.Capacity).InclusiveBetween(1, 10);
+        RuleFor(x => x.ProgramId).GreaterThan(0).When(x => x.ProgramId.HasValue);
+        RuleFor(x => x.PlannedSessionCount).GreaterThan(0).When(x => x.PlannedSessionCount.HasValue);
+        RuleFor(x => x.SessionDurationMinutes).InclusiveBetween(15, 240).When(x => x.SessionDurationMinutes.HasValue);
+        RuleFor(x => x.PlannedSessionCount).NotNull().When(x => x.ProgramId.HasValue);
+        RuleFor(x => x.SessionDurationMinutes).NotNull().When(x => x.ProgramId.HasValue);
     }
 }
 
@@ -36,6 +41,9 @@ public class CreateClassCommandHandler(
         var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == request.TermId, cancellationToken);
         if (term is null)
             return ServiceResult<CourseClassDto>.Failed("Term not found.");
+
+        if (request.ProgramId is int programId && !await db.AcademicPrograms.AnyAsync(p => p.Id == programId && p.IsActive && !p.IsDeleted, cancellationToken))
+            return ServiceResult<CourseClassDto>.Failed("Active program not found.");
 
         if (request.TeacherUserId is int teacherId)
         {
@@ -51,7 +59,9 @@ public class CreateClassCommandHandler(
             entity = CourseClass.Create(
                 request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, request.CurrentUserId,
                 deliveryMode: ClassOptions.ParseDelivery(request.DeliveryMode) ?? ClassDeliveryMode.Online,
-                format: ClassOptions.ParseFormat(request.Format) ?? ClassFormat.Group);
+                format: ClassOptions.ParseFormat(request.Format) ?? ClassFormat.Group,
+                programId: request.ProgramId, plannedSessionCount: request.PlannedSessionCount,
+                sessionDurationMinutes: request.SessionDurationMinutes);
         }
         catch (DomainException ex)
         {
@@ -64,7 +74,9 @@ public class CreateClassCommandHandler(
         return ServiceResult<CourseClassDto>.Ok(new CourseClassDto(
             entity.Id, entity.Title, entity.Level, entity.Capacity, entity.TeacherUserId,
             null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, null,
-            DeliveryMode: entity.DeliveryMode.ToString(), Format: entity.Format.ToString()));
+            DeliveryMode: entity.DeliveryMode.ToString(), Format: entity.Format.ToString(),
+            ProgramId: entity.ProgramId, PlannedSessionCount: entity.PlannedSessionCount,
+            SessionDurationMinutes: entity.SessionDurationMinutes));
     }
 }
 
@@ -134,7 +146,9 @@ public class CreateClassFromCourseCommandHandler(
         return ServiceResult<CourseClassDto>.Ok(new CourseClassDto(
             entity.Id, entity.Title, entity.Level, entity.Capacity, entity.TeacherUserId,
             null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, course.Name,
-            DeliveryMode: entity.DeliveryMode.ToString(), Format: entity.Format.ToString()));
+            DeliveryMode: entity.DeliveryMode.ToString(), Format: entity.Format.ToString(),
+            ProgramId: entity.ProgramId, PlannedSessionCount: entity.PlannedSessionCount,
+            SessionDurationMinutes: entity.SessionDurationMinutes));
     }
 }
 

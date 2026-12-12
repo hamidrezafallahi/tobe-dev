@@ -71,7 +71,10 @@ public record CourseClassDto(
     int PendingPaymentCount = 0,
     DateTime? NextSessionAtUtc = null,
     string DeliveryMode = "Online",
-    string Format = "Group");
+    string Format = "Group",
+    int? ProgramId = null,
+    int? PlannedSessionCount = null,
+    int? SessionDurationMinutes = null);
 
 public record MyClassDto(
     int Id,

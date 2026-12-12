@@ -41,7 +41,10 @@ public class GetClassesQueryHandler(IUnitOfWork db) : IRequestHandler<GetClasses
                 0,
                 null,
                 c.DeliveryMode.ToString(),
-                c.Format.ToString()))
+                c.Format.ToString(),
+                c.ProgramId,
+                c.PlannedSessionCount,
+                c.SessionDurationMinutes))
             .ToListAsync(cancellationToken);
 
         // Redesign: waitlist, unpaid seats and next session on every class row.

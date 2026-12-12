@@ -95,6 +95,8 @@ public class DeleteProgramCommandHandler(IUnitOfWork db)
             return ServiceResult<object>.NotFound("Program not found.");
         if (program.Courses.Any(c => !c.IsDeleted))
             return ServiceResult<object>.Failed("Cannot delete a program that has courses. Delete its courses first.");
+        if (await db.CourseClasses.AnyAsync(c => c.ProgramId == program.Id && !c.IsDeleted, cancellationToken))
+            return ServiceResult<object>.Failed("Cannot delete a program that has classes.");
 
         program.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);

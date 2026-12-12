@@ -75,6 +75,9 @@ public class CourseClassConfiguration : IEntityTypeConfiguration<CourseClass>
         builder.HasOne(x => x.Course).WithMany().HasForeignKey(x => x.CourseId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.CourseId);
+        builder.HasOne(x => x.Program).WithMany(p => p.Classes).HasForeignKey(x => x.ProgramId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ProgramId);
     }
 }
 

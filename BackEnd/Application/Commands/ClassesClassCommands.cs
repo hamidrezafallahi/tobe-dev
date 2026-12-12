@@ -21,7 +21,10 @@ public record CreateClassCommand(
     int Capacity,
     int? CurrentUserId,
     string? DeliveryMode = null,
-    string? Format = null) : IRequest<ServiceResult<CourseClassDto>>;
+    string? Format = null,
+    int? ProgramId = null,
+    int? PlannedSessionCount = null,
+    int? SessionDurationMinutes = null) : IRequest<ServiceResult<CourseClassDto>>;
 
 public record CreateClassFromCourseCommand(
     int CourseId,

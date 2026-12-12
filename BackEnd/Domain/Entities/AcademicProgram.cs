@@ -11,6 +11,7 @@ public class AcademicProgram : BaseEntity
     public string Code { get; private set; } = string.Empty;
     public string? Description { get; private set; }
 
+    public ICollection<CourseClass> Classes { get; private set; } = new List<CourseClass>();
     public ICollection<Course> Courses { get; private set; } = new List<Course>();
 
     public static AcademicProgram Create(
