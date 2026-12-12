@@ -18,25 +18,12 @@ internal static class IdentityChangeFixture
     private static void Require(bool ok,string name)
     { if(!ok) throw new InvalidOperationException("Identity change fixture failed: "+name); }
 
-    // ONLY fixture delivery: captures codes in memory, never sends or prints them.
-    private sealed class CapturedDelivery : IIdentityChallengeDelivery
-    {
-        public string Old {get;private set;}="";
-        public string New {get;private set;}="";
-        public bool CanSend(string kind,string destination)=>true;
-        public Task<bool> SendAsync(string kind,string destination,string code,bool oldChannel,CancellationToken ct)
-        { if(oldChannel) Old=code; else New=code; return Task.FromResult(true); }
-    }
-
     public static async Task RunAsync(string connection)
     {
         var cs=new NpgsqlConnectionStringBuilder(connection);
         Require(cs.Host=="127.0.0.1" && cs.Database=="tobe_identity_restore_fixture" && cs.Username=="postgres","isolated target");
-        var capture=new CapturedDelivery();
         var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{
-            ["IdentityChange:Enabled"]="true",
             ["UserLifecycle:HardDeleteEnabled"]="true",
-            ["IdentityChange:ChallengeKey"]=Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
             ["Jwt:Key"]=Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
             ["Jwt:Issuer"]="fixture",["Jwt:Audience"]="fixture"
         }).Build();
@@ -53,10 +40,8 @@ internal static class IdentityChangeFixture
         services.AddScoped<IJwtService,JwtService>();
         services.AddSingleton<LanguageInstitute.Application.Common.Identity.LoginAttemptGate>();
         services.AddScoped<IdentityChangeStore>();
-        services.AddScoped<IIdentityReservationStore>(p=>p.GetRequiredService<IdentityChangeStore>());
-        services.AddScoped<IIdentityChangeService,IdentityChangeService>();
         services.AddScoped<IUserLifecycleService,UserLifecycleService>();
-        services.AddSingleton<IIdentityChallengeDelivery>(capture);
+        services.AddScoped<IAuditLogWriter,AuditLogWriter>();
         await using var root=services.BuildServiceProvider(true);
         int actor,target,other,emailTarget;
         const string original="change-target@example.invalid",newEmail="changed-email@example.invalid",phone="+989121234569";
@@ -68,7 +53,7 @@ internal static class IdentityChangeFixture
             var hash=p.GetRequiredService<IPasswordHasherService>();
             User Add(string email,string role)
             {
-                var u=User.Create(email,"temp","Synthetic challenge user",roles[role]);
+                var u=User.Create(email,"temp","Synthetic admin-edit user",roles[role]);
                 u.SetPasswordHash(hash.HashPassword(u,Password));db.Set<User>().Add(u);return u;
             }
             var a=Add("change-actor@example.invalid","Developer");
@@ -79,43 +64,34 @@ internal static class IdentityChangeFixture
         }
         async Task<T> Run<T>(Func<IServiceProvider,Task<T>> action)
         { await using var scope=root.CreateAsyncScope();return await action(scope.ServiceProvider); }
-        async Task<ServiceResponse> Login(string id)
+        async Task<ServiceResponse> Login(string id,string password=Password)
             => await Run(async p=> (ServiceResponse)await new LoginCommandHandler(p.GetRequiredService<IUnitOfWork>(),
                 p.GetRequiredService<IPasswordHasherService>(),p.GetRequiredService<IJwtService>(),
-                p.GetRequiredService<IUserManagementWriteScope>(),p.GetRequiredService<IIdentityReservationStore>(),p.GetRequiredService<LanguageInstitute.Application.Common.Identity.LoginAttemptGate>())
-                .Handle(new LoginCommand(id,Password),default));
-        var oldLogin=await Login(original);Require(oldLogin.IsSuccess,"initial email login");
-        Require((await Login(phone)).StatusCode==401,"unverified phone rejected");
-        var ticket=await Run(p=>p.GetRequiredService<IIdentityChangeService>().StartAsync(actor,target,"phone","۰۹۱۲۱۲۳۴۵۶۹",Password,default));
-        Require(ticket.IsSuccess && ticket.Data is not null && capture.Old.Length==8 && capture.New.Length==8,"dual delivery");
-        var request=ticket.Data!.RequestId;
-        var pending=await Run(p=>p.GetRequiredService<IIdentityChangeService>().PendingAsync(target,default));
-        Require(pending.IsSuccess && pending.Data?.RequestId==request,"target pending discovery");
-        var duplicate=await Run(p=>new CreateUserCommandHandler(p.GetRequiredService<IUnitOfWork>(),p.GetRequiredService<IPasswordHasherService>(),
-            p.GetRequiredService<IUserManagementWriteScope>(),p.GetRequiredService<IIdentityReservationStore>())
-            .Handle(new CreateUserCommand("change-duplicate@example.invalid",Password,"Denied","Student",phone,actor),default));
-        Require(duplicate.StatusCode==409,"pending reservation blocks create");
-        async Task<ServiceResponse> Confirm(int who,string oldCode,string newCode,Guid id)
-            => await Run(async p=>(ServiceResponse)await p.GetRequiredService<IIdentityChangeService>().ConfirmAsync(who,id,Password,oldCode,newCode,default));
-        Require((await Confirm(other,capture.Old,capture.New,request)).StatusCode==403,"wrong target");
-        Require((await Confirm(target,capture.New,capture.New,request)).StatusCode==403,"wrong old proof");
-        Require((await Login(phone)).StatusCode==401,"no change before verification");
-        Require((await Confirm(target,capture.Old,capture.New,request)).IsSuccess,"confirmed phone change");
-        Require((await Confirm(target,capture.Old,capture.New,request)).StatusCode==403,"one-use");
+                p.GetRequiredService<IUserManagementWriteScope>(),p.GetRequiredService<LanguageInstitute.Application.Common.Identity.LoginAttemptGate>())
+                .Handle(new LoginCommand(id,password),default));
+        async Task<ServiceResponse> Edit(int id,string? email,string? mobile,string? password=null)
+            => await Run(async p=>(ServiceResponse)await new UpdateUserCommandHandler(p.GetRequiredService<IUnitOfWork>(),
+                p.GetRequiredService<IPasswordHasherService>(),p.GetRequiredService<IAuditLogWriter>(),p.GetRequiredService<IUserManagementWriteScope>())
+                .Handle(new UpdateUserCommand(id,null,mobile,null,null,password,actor,Email:email),default));
+        const string replacement="Replacement#12345";
+        Require((await Login(original)).IsSuccess,"initial email login");
+        Require((await Login(phone)).StatusCode==401,"unknown phone rejected");
+        Require((await Edit(target,newEmail,phone,replacement)).IsSuccess,"direct combined edit without provider configuration");
         await Run(async p=>{
             var db=p.GetRequiredService<AppDbContext>();
-            Require(await db.Set<User>().AnyAsync(u=>u.Id==target && u.Phone==phone),"phone persisted");
+            Require(await db.Set<User>().AnyAsync(u=>u.Id==target && u.Phone==phone && u.Email==newEmail),"same user id and new contacts");
             Require(await db.Set<RefreshToken>().AnyAsync(t=>t.UserId==target && t.IsRevoked)
                 && !await db.Set<RefreshToken>().AnyAsync(t=>t.UserId==target && !t.IsRevoked),"old refresh revoked");
-            Require(await db.Set<AuditLog>().AnyAsync(a=>a.EntityId==target && a.Action=="IdentityChangeConfirmed"),"atomic audit");
+            Require(await db.Set<AuditLog>().AnyAsync(a=>a.EntityId==target && a.Action=="UserContactChanged"),"atomic audit");
             return true;
         });
-        Require((await Login("09121234569")).IsSuccess,"verified phone login");
-        var emailTicket=await Run(p=>p.GetRequiredService<IIdentityChangeService>().StartAsync(actor,emailTarget,"email",newEmail,Password,default));
-        Require(emailTicket.IsSuccess && emailTicket.Data is not null,"email challenge");
-        Require((await Confirm(emailTarget,capture.Old,capture.New,emailTicket.Data!.RequestId)).IsSuccess,"email change");
-        Require((await Login("change-email@example.invalid")).StatusCode==401 && (await Login(newEmail)).IsSuccess,"new email login only");
-        Console.WriteLine("T03_VERIFIED_CHANGE_T04_LOGIN_COMPLETE: dual-channel proof, pending conflict, replay, atomic audit/revocation, phone/email login");
+        Require((await Edit(emailTarget,newEmail,null)).StatusCode==409,"duplicate email rejected");
+        Require((await Edit(emailTarget,null,phone)).StatusCode==409,"duplicate phone rejected");
+        Require((await Login(original,replacement)).StatusCode==401,"old email rejected");
+        Require((await Login(newEmail)).StatusCode==401,"old password rejected");
+        Require((await Login(newEmail,replacement)).IsSuccess,"new email and password login");
+        Require((await Login("09121234569",replacement)).IsSuccess,"canonical phone and password login");
+        Console.WriteLine("T03_DIRECT_ADMIN_EDIT_T04_LOGIN_COMPLETE: stable ID, duplicate conflict, atomic audit/revocation, phone/email login");
         // Test actual hard-delete service only on synthetic rows in the isolated restored database.
         // "other" has no protected references. Target has a deliberately added audit actor reference.
         await Run(async p=>{
