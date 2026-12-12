@@ -1,4 +1,8 @@
 # Architecture decisions — T01
+
+## Superseding decision — direct authorized account editing (2026-12-12)
+The owner requested a single administrative edit form. Immutable `User.Id` remains the identity and foreign-key anchor. Authorized Staff/Director/Developer operators may directly change permitted target accounts' email, phone and optional new password in the existing Users PUT, without OTP, provider configuration, the prior password or a pending confirmation. Preserve the existing role matrix, self-role/state/password reset restrictions, canonical uniqueness, password hashing, atomic session revocation and non-PII audit. Empty optional phone explicitly clears it; omitted fields and blank Excel values retain existing data. The old verification endpoints and dedicated delivery implementation are retired. Phone/password login uses the unique canonical recorded phone as a mutable sign-in handle, not evidence of ownership and not authorization for recovery. General SMTP/SMS notifications are independent and retained. Existing migration history and dormant verification tables are not destructively rewritten; hard-delete compatibility checks remain. Bootstrap accounts are created only when the user directory is empty, not recreated when an existing user changes email. Fresh databases require correct initial admin provisioning before opening registration; subsequent starts do not auto-create missing privileged users. The prior OTP-specific decisions and operational activation instructions below and in historical stage reports are superseded for account editing.
+
 Status: proposed implementation decisions, subject to phase tests and owner release approval. Existing role/business constraints supplied by owner are mandatory.
 
 ## ADR-UL-01 Stable identity
