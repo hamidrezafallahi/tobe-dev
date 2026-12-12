@@ -5302,9 +5302,13 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("Phone")
+                        .HasFilter("\"IsDeleted\" = false AND \"Phone\" IS NOT NULL");
 
                     b.HasIndex("RoleId");
 

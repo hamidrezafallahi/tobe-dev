@@ -37,7 +37,7 @@ public class RegisterStudentCommandHandler(
             || phone.State == IdentityValueState.Invalid)
             return ServiceResult<AuthTokensDto>.Failed(rejected);
 
-        // Serialize with admin creation and management writes before checking all account states.
+        // Serialize with admin creation and management writes; deleted accounts do not reserve identities.
         await using var tx = await writes.BeginAsync(cancellationToken);
         string? username = null;
         if (request.IsForeignNational is not null || request.Username is not null)
@@ -49,7 +49,7 @@ public class RegisterStudentCommandHandler(
             if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
                 return ServiceResult<AuthTokensDto>.Failed(rejected);
         }
-        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, phone.Canonical, null, cancellationToken);
+        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, null, null, cancellationToken);
         if (conflict == IdentityConflict.CapacityExceeded)
             return ServiceResult<AuthTokensDto>.Failed("Registration is temporarily unavailable.", 503);
         if (conflict != IdentityConflict.None)

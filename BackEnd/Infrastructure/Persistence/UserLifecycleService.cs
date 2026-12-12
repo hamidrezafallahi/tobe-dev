@@ -79,7 +79,7 @@ public sealed class UserLifecycleService(AppDbContext context,IUnitOfWork db,IUs
         var email=IdentityNormalizer.Email(target.Email);var phone=IdentityNormalizer.Phone(target.Phone);
         if(email.State!=IdentityValueState.Valid || phone.State==IdentityValueState.Invalid)
             return ServiceResult<object>.Conflict("Identity requires manual review.");
-        var conflict=await IdentityReservation.CheckAsync(db,email.Canonical,phone.Canonical,targetId,ct);
+        var conflict=await IdentityReservation.CheckAsync(db,email.Canonical,null,targetId,ct);
         if(conflict!=IdentityConflict.None) return ServiceResult<object>.Failed("Identity requires manual review.",conflict==IdentityConflict.CapacityExceeded?503:409);
         bool before=target.IsActive;
         target.RestoreInactive(actor!.Id);

@@ -32,12 +32,13 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
     {
         BaseEntityConfig.ConfigureBase(builder);
         builder.Property(x => x.Email).HasMaxLength(256).IsRequired();
-        builder.HasIndex(x => x.Email).IsUnique();
+        builder.HasIndex(x => x.Email).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.Property(x => x.Username).HasMaxLength(64);
         builder.HasIndex(x => x.Username).IsUnique().HasFilter("\"IsDeleted\" = false AND \"Username\" IS NOT NULL");
         builder.Property(x => x.PasswordHash).IsRequired();
         builder.Property(x => x.FullName).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Phone).HasMaxLength(30);
+        builder.HasIndex(x => x.Phone).HasFilter("\"IsDeleted\" = false AND \"Phone\" IS NOT NULL");
         builder.Property(x => x.MustChangePassword).HasDefaultValue(false);
         builder.HasOne(x => x.Role).WithMany(r => r.Users).HasForeignKey(x => x.RoleId)
             .OnDelete(DeleteBehavior.Restrict);

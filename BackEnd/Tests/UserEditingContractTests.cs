@@ -219,18 +219,21 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task Duplicate_contact_rejects_entire_update()
+    public async Task Duplicate_email_rejects_entire_update_but_shared_phone_is_allowed()
     {
         var director=await Director();
         var target=await Create(director,phone:"fixture");
         var other=await Create(director,phone:"fixture");
         await Check(director,target.Id,new { email=other.Email,fullName="Denied",newPassword="Replacement#12345" },HttpStatusCode.Conflict);
-        await Check(director,target.Id,new { phone=other.Phone,fullName="Denied" },HttpStatusCode.Conflict);
         var row=await Get(director,target.Id);
         Assert.Equal(target.Email,row.GetProperty("email").GetString());
         Assert.Equal(target.Phone,row.GetProperty("phone").GetString());
         Assert.Equal("Original",row.GetProperty("fullName").GetString());
         Assert.NotEmpty(await Login(target.Email));
+        await Check(director,target.Id,new { phone=other.Phone },HttpStatusCode.OK);
+        Assert.Equal(other.Phone,(await Get(director,target.Id)).GetProperty("phone").GetString());
+        using var shared=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=other.Phone,password=Password });
+        Assert.Equal(HttpStatusCode.Unauthorized,shared.StatusCode);
     }
 
     [Fact]
@@ -327,32 +330,53 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task Canonical_identity_reserved_across_deleted_and_inactive_accounts()
+    public async Task Soft_deleted_email_can_be_reused_and_shared_phone_never_selects_an_account()
     {
         var director=await Director();
         var email=$"reserved-{Guid.NewGuid():N}@institute.local";
-        async Task<HttpResponseMessage> Add(string address,string? phone)
-            => await Send(director,HttpMethod.Post,"/api/Users",new { email=address, password=Password, fullName="Reservation fixture", role="Student", phone });
-        using var created=await Add(email,"۰۹۱۲۱۲۳۴۵۶۷");
-        created.EnsureSuccessStatusCode();
-        using var doc=JsonDocument.Parse(await created.Content.ReadAsStringAsync());
-        var data=doc.RootElement.GetProperty("data");
-        var id=data.GetProperty("id").GetInt32();
-        Assert.Equal("+989121234567",data.GetProperty("phone").GetString());
-        await Check(director,id,new { isActive=false },HttpStatusCode.OK);
-        using var inactive=await Add($"other-{Guid.NewGuid():N}@institute.local","00989121234567");
-        Assert.Equal(HttpStatusCode.Conflict,inactive.StatusCode);
-        using var deleted=await Send(director,HttpMethod.Delete,$"/api/Users/{id}");
+        var secondEmail=$"sibling-{Guid.NewGuid():N}@institute.local";
+        const string phone="+989121234567";
+        async Task<HttpResponseMessage> Add(string address,string? number,string password=Password)
+            => await Send(director,HttpMethod.Post,"/api/Users",new { email=address, password, fullName="Shared contact fixture", role="Student", phone=number });
+        async Task<int> Id(HttpResponseMessage response)
+        {
+            response.EnsureSuccessStatusCode();
+            using var json=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return json.RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        }
+        using var first=await Add(email,"۰۹۱۲۱۲۳۴۵۶۷");
+        var firstId=await Id(first);
+        await Check(director,firstId,new { isActive=false },HttpStatusCode.OK);
+        using var inactiveEmail=await Add(email.ToUpperInvariant(),null);
+        Assert.Equal(HttpStatusCode.Conflict,inactiveEmail.StatusCode);
+        using var sibling=await Add(secondEmail,"00989121234567","Sibling#12345");
+        var secondId=await Id(sibling);
+        using var ambiguous=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=phone,password="Sibling#12345" });
+        Assert.Equal(HttpStatusCode.Unauthorized,ambiguous.StatusCode);
+        using var deleted=await Send(director,HttpMethod.Delete,$"/api/Users/{firstId}");
         deleted.EnsureSuccessStatusCode();
-        using var reservedPhone=await Add($"other-{Guid.NewGuid():N}@institute.local","+98 912 123 4567");
-        Assert.Equal(HttpStatusCode.Conflict,reservedPhone.StatusCode);
-        using var reservedEmail=await Add(email.ToUpperInvariant(),null);
-        Assert.Equal(HttpStatusCode.Conflict,reservedEmail.StatusCode);
-        using var publicConflict=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
+        using var sole=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=phone,password="Sibling#12345" });
+        sole.EnsureSuccessStatusCode();
+        using var replacement=await Add(email.ToUpperInvariant(),phone,"Replacement#12345");
+        var replacementId=await Id(replacement);
+        Assert.NotEqual(firstId,replacementId);
+        using var blockedRestore=await Send(director,HttpMethod.Post,$"/api/Users/lifecycle/{firstId}/restore");
+        Assert.Equal(HttpStatusCode.Conflict,blockedRestore.StatusCode);
+        using var publicSibling=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
             email=$"public-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Fixture",phone="09121234567" });
+        publicSibling.EnsureSuccessStatusCode();
+        using var publicConflict=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
+            email,password=Password,fullName="Fixture",phone="09121234567" });
         Assert.Equal(HttpStatusCode.BadRequest,publicConflict.StatusCode);
-        using var body=JsonDocument.Parse(await publicConflict.Content.ReadAsStringAsync());
-        Assert.Equal("Registration could not be completed.",body.RootElement.GetProperty("error").GetString());
+        using var oldLogin=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=email,password=Password });
+        Assert.Equal(HttpStatusCode.Unauthorized,oldLogin.StatusCode);
+        Assert.NotEmpty(await Login(email,"Replacement#12345"));
+        using var stillAmbiguous=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=phone,password="Replacement#12345" });
+        Assert.Equal(HttpStatusCode.Unauthorized,stillAmbiguous.StatusCode);
+        using var scope=_factory.Services.CreateScope();
+        var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.True(await db.Set<User>().IgnoreQueryFilters().AnyAsync(u=>u.Id==firstId && u.IsDeleted));
+        Assert.True(await db.Set<User>().AnyAsync(u=>u.Id==secondId && u.Phone==phone));
     }
 
     [Fact]

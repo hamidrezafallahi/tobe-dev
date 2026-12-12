@@ -63,11 +63,9 @@ public class CreateUserCommandHandler(
             return ServiceResult<UserDto>.Failed("Use a valid email address.");
         if (phone.State == IdentityValueState.Invalid)
             return ServiceResult<UserDto>.Failed("Use a valid phone number.");
-        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, phone.Canonical, null, cancellationToken);
+        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, null, null, cancellationToken);
         if (conflict == IdentityConflict.Email)
             return ServiceResult<UserDto>.Conflict("Email is already registered.");
-        if (conflict == IdentityConflict.Phone)
-            return ServiceResult<UserDto>.Conflict("Phone is already registered.");
         if (conflict == IdentityConflict.CapacityExceeded)
             return ServiceResult<UserDto>.Failed("Identity check is temporarily unavailable.", 503);
 
@@ -139,14 +137,11 @@ public class UpdateUserCommandHandler(
 
         bool emailChanged = !string.Equals(email, user.Email, StringComparison.Ordinal);
         bool phoneChanged = !string.Equals(phone, user.Phone, StringComparison.Ordinal);
-        if (emailChanged || (phoneChanged && phone is not null))
+        if (emailChanged)
         {
-            var conflict = await IdentityReservation.CheckAsync(db, emailChanged ? email : null,
-                phoneChanged ? phone : null, user.Id, cancellationToken);
+            var conflict = await IdentityReservation.CheckAsync(db, email, null, user.Id, cancellationToken);
             if (conflict == IdentityConflict.Email)
                 return ServiceResult<UserDto>.Conflict("Email is already registered.");
-            if (conflict == IdentityConflict.Phone)
-                return ServiceResult<UserDto>.Conflict("Phone is already registered.");
             if (conflict == IdentityConflict.CapacityExceeded)
                 return ServiceResult<UserDto>.Failed("Identity check is temporarily unavailable.", 503);
         }

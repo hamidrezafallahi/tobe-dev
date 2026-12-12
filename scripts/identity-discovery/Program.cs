@@ -57,7 +57,8 @@ if (authorization)
 }
 const string baselineMigration = "20261209072319_ContentLanguages";
 const string verifiedMigration = "20261211200000_VerifiedIdentityStorage";
-const string finalMigration = "20261212134500_UserLoginIdentity";
+const string usernameMigration = "20261212134500_UserLoginIdentity";
+const string finalMigration = "20261212135000_SharedUserContacts";
 if (releaseMigration)
 {
     await using var releaseDb = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
@@ -92,6 +93,44 @@ if (releaseMigration)
            AND (SELECT count(*) FROM pg_attribute WHERE attrelid='public."Users"'::regclass
                 AND attname IN ('Username','IsForeignNational') AND NOT attisdropped)=2
         """)) throw new InvalidOperationException("Login identity schema missing.");
+    if (!await Check("""
+        SELECT EXISTS (SELECT 1 FROM pg_index i JOIN pg_class x ON x.oid=i.indexrelid
+                WHERE x.relname='IX_Users_Email' AND i.indisunique AND i.indpred IS NOT NULL)
+           AND EXISTS (SELECT 1 FROM pg_index i JOIN pg_class x ON x.oid=i.indexrelid
+                WHERE x.relname='IX_Users_Phone' AND NOT i.indisunique AND i.indpred IS NOT NULL)
+        """)) throw new InvalidOperationException("Shared contact indexes not installed.");
+    // Test the actual registered migration on disposable rows, then roll them back.
+    await using (var tx=await checkDb.BeginTransactionAsync())
+    {
+        async Task Run(string sql)
+        {
+            await using var cmd=new NpgsqlCommand(sql,checkDb,tx);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        await Run("""
+            INSERT INTO public."Roles" ("Name","CreatedAt","IsActive","IsDeleted") VALUES ('tiv2-fixture',now(),true,false);
+            INSERT INTO public."Users" ("Email","FullName","Phone","PasswordHash","RoleId","CreatedAt","IsActive","IsDeleted")
+            SELECT email,'Synthetic fixture','+12025550123','fixture',"Id",now(),NOT deleted,deleted
+            FROM public."Roles" CROSS JOIN (VALUES ('contact@example.invalid',true),('contact@example.invalid',false),('sibling@example.invalid',false)) AS f(email,deleted)
+            WHERE "Name"='tiv2-fixture';
+            """);
+        await Run("SAVEPOINT duplicate_email");
+        bool rejected=false;
+        try { await Run("""
+            INSERT INTO public."Users" ("Email","FullName","PasswordHash","RoleId","CreatedAt","IsActive","IsDeleted")
+            SELECT 'contact@example.invalid','Synthetic fixture','fixture',"Id",now(),false,false
+            FROM public."Roles" WHERE "Name"='tiv2-fixture';
+            """); }
+        catch(PostgresException e) when(e.SqlState=="23505" && e.ConstraintName=="IX_Users_Email") { rejected=true; }
+        await Run("ROLLBACK TO SAVEPOINT duplicate_email");
+        if(!rejected) throw new InvalidOperationException("Live email duplicate was not rejected.");
+        await tx.RollbackAsync();
+    }
+    await migrator.MigrateAsync(usernameMigration);
+    if (!await Check("""
+        SELECT count(*)=2 FROM pg_index i JOIN pg_class x ON x.oid=i.indexrelid
+        WHERE x.relname IN ('IX_Users_Email','IX_Users_Phone') AND i.indisunique
+        """)) throw new InvalidOperationException("Shared contact rollback did not restore old unique indexes.");
     await migrator.MigrateAsync(verifiedMigration);
     if (!await Check("""SELECT to_regclass('public."IX_Users_Username"') IS NULL"""))
         throw new InvalidOperationException("Login identity rollback failed.");

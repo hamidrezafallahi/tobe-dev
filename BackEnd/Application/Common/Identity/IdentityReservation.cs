@@ -19,12 +19,12 @@ public static class IdentityReservation
     public static async Task<IdentityConflict> CheckAsync(IUnitOfWork db, string? email, string? phone,
         int? excludeUserId, CancellationToken ct)
     {
-        // IUserRepository implements IQueryable directly over DbSet. Do not use Query(),
-        // which appends an explicit IsDeleted filter even when IgnoreQueryFilters is called.
-        var query = db.Users.IgnoreQueryFilters().AsNoTracking()
-            .Where(u => excludeUserId == null || u.Id != excludeUserId)
+        // Inactive accounts still own their login identities; deleted accounts do not.
+        // Phone collision checks are now for authentication ambiguity, not account writes.
+        var query = db.Users.AsNoTracking()
+            .Where(u => !u.IsDeleted && (excludeUserId == null || u.Id != excludeUserId))
             .Select(u => new { u.Email, u.Phone }).Take(MaxRows + 1);
-        // Temporary bounded legacy scan: canonical comparisons also reserve pre-migration variants.
+        // Temporary bounded legacy scan: canonical comparisons also catch pre-migration variants.
         // Replace with indexed canonical lookups after reviewed migration; never log row values.
         int count = 0;
         bool phoneConflict = false;
