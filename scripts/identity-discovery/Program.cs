@@ -188,15 +188,50 @@ if (releaseMigration)
         if(!rejected) throw new InvalidOperationException("Live email duplicate was not rejected.");
         await tx.RollbackAsync();
     }
+    async Task RequireRollbackGuard(string target,string expectedCurrent,string check)
+    {
+        bool blocked=false;
+        try { await migrator.MigrateAsync(target); }
+        catch(PostgresException e) when(e.SqlState=="P0001") { blocked=true; }
+        if(!blocked || (await releaseDb.Database.GetAppliedMigrationsAsync()).Last()!=expectedCurrent || !await Check(check))
+            throw new InvalidOperationException("Rollback guard failed or changed persisted synthetic data.");
+    }
+    await Execute("""
+        INSERT INTO public."Users" ("Email","Username","IsForeignNational","FullName","PasswordHash","RoleId","CreatedAt","IsActive","IsDeleted")
+        SELECT NULL,'rollback.fixture',true,'Synthetic guard','fixture',"Id",now(),true,false
+        FROM public."Roles" WHERE "Name"='tiv2-legacy';
+        """);
+    await RequireRollbackGuard(sharedMigration,finalMigration,
+        """SELECT EXISTS(SELECT 1 FROM public."Users" WHERE "Username"='rollback.fixture' AND "Email" IS NULL)""");
+    await Execute("""DELETE FROM public."Users" WHERE "Username"='rollback.fixture'""");
     await migrator.MigrateAsync(sharedMigration);
     if (!await Check("""
         SELECT attnotnull FROM pg_attribute WHERE attrelid='public."Users"'::regclass AND attname='Email'
         """)) throw new InvalidOperationException("Optional email rollback did not restore NOT NULL.");
+    await Execute("""
+        INSERT INTO public."Users" ("Email","FullName","Phone","PasswordHash","RoleId","CreatedAt","IsActive","IsDeleted")
+        SELECT 'rollback-shared@example.invalid','Synthetic guard','+12025550124','fixture',"Id",now(),true,false
+        FROM public."Roles" WHERE "Name"='tiv2-legacy';
+        """);
+    await RequireRollbackGuard(usernameMigration,sharedMigration,
+        """SELECT count(*)=2 FROM public."Users" WHERE "Phone"='+12025550124'""");
+    await Execute("""DELETE FROM public."Users" WHERE "Email"='rollback-shared@example.invalid'""");
     await migrator.MigrateAsync(usernameMigration);
     if (!await Check("""
         SELECT count(*)=2 FROM pg_index i JOIN pg_class x ON x.oid=i.indexrelid
         WHERE x.relname IN ('IX_Users_Email','IX_Users_Phone') AND i.indisunique
         """)) throw new InvalidOperationException("Shared contact rollback did not restore old unique indexes.");
+    await Execute("""
+        UPDATE public."Users" SET "Username"='rollback.fixture',"IsForeignNational"=true
+        WHERE "Email"='legacy-active@example.invalid';
+        """);
+    await RequireRollbackGuard(verifiedMigration,usernameMigration,
+        """SELECT EXISTS(SELECT 1 FROM public."Users" WHERE "Username"='rollback.fixture' AND "IsForeignNational"=true)""");
+    await Execute("""
+        UPDATE public."Users" SET "Username"=NULL,"IsForeignNational"=NULL
+        WHERE "Email"='legacy-active@example.invalid';
+        """);
+    Console.WriteLine("TIV2_DESTRUCTIVE_ROLLBACK_GUARDS_COMPLETE");
     await migrator.MigrateAsync(verifiedMigration);
     if (!await Check("""SELECT to_regclass('public."IX_Users_Username"') IS NULL"""))
         throw new InvalidOperationException("Login identity rollback failed.");
