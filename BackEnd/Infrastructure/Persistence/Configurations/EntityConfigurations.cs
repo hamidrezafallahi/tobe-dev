@@ -740,10 +740,13 @@ public class FeePlanConfiguration : IEntityTypeConfiguration<FeePlan>
     public void Configure(EntityTypeBuilder<FeePlan> builder)
     {
         BaseEntityConfig.ConfigureBase(builder);
-        builder.ToTable("FeePlans");
+        builder.ToTable("FeePlans", table => table.HasCheckConstraint(
+            "CK_FeePlans_ProgramScope", "\"ProgramId\" IS NULL OR (\"ProgramId\" > 0 AND \"CourseId\" IS NULL AND \"ClassId\" IS NULL)"));
         builder.Property(x => x.Title).HasMaxLength(FeePlan.TitleMaxLength).IsRequired();
         builder.Property(x => x.Amount).HasPrecision(18, 2).IsRequired();
         builder.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+        builder.HasOne(x => x.Program).WithMany().HasForeignKey(x => x.ProgramId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.Course).WithMany().HasForeignKey(x => x.CourseId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.Class).WithMany().HasForeignKey(x => x.ClassId)
@@ -752,6 +755,10 @@ public class FeePlanConfiguration : IEntityTypeConfiguration<FeePlan>
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.ClassId);
         builder.HasIndex(x => new { x.CourseId, x.TermId });
+        builder.HasIndex(x => x.ProgramId).IsUnique()
+            .HasFilter("\"ProgramId\" IS NOT NULL AND \"TermId\" IS NULL AND \"IsDeleted\" = false");
+        builder.HasIndex(x => new { x.ProgramId, x.TermId }).IsUnique()
+            .HasFilter("\"ProgramId\" IS NOT NULL AND \"TermId\" IS NOT NULL AND \"IsDeleted\" = false");
     }
 }
 

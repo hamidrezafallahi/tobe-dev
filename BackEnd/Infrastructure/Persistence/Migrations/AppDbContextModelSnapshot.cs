@@ -2131,6 +2131,9 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("ProgramId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("TermId")
                         .HasColumnType("integer");
 
@@ -2151,11 +2154,22 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("IsDeleted");
 
+                    b.HasIndex("ProgramId")
+                        .IsUnique()
+                        .HasFilter("\"ProgramId\" IS NOT NULL AND \"TermId\" IS NULL AND \"IsDeleted\" = false");
+
                     b.HasIndex("TermId");
 
                     b.HasIndex("CourseId", "TermId");
 
-                    b.ToTable("FeePlans", (string)null);
+                    b.HasIndex("ProgramId", "TermId")
+                        .IsUnique()
+                        .HasFilter("\"ProgramId\" IS NOT NULL AND \"TermId\" IS NOT NULL AND \"IsDeleted\" = false");
+
+                    b.ToTable("FeePlans", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FeePlans_ProgramScope", "\"ProgramId\" IS NULL OR (\"ProgramId\" > 0 AND \"CourseId\" IS NULL AND \"ClassId\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.GradebookWeightPolicy", b =>
@@ -5934,6 +5948,11 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("LanguageInstitute.Domain.Entities.AcademicProgram", "Program")
+                        .WithMany()
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LanguageInstitute.Domain.Entities.AcademicTerm", "Term")
                         .WithMany()
                         .HasForeignKey("TermId")
@@ -5942,6 +5961,8 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Navigation("Class");
 
                     b.Navigation("Course");
+
+                    b.Navigation("Program");
 
                     b.Navigation("Term");
                 });

@@ -8,7 +8,7 @@ internal static class DirectProgramClassFixture
 {
     // Fixed synthetic IDs are only used in the guarded disposable database.
     public static async Task RunAsync(AppDbContext db, NpgsqlConnection sql,
-        string identityMigration, string directMigration, string syllabusMigration)
+        string identityMigration, string directMigration, string syllabusMigration, string programFeesMigration)
     {
         async Task Execute(string statement)
         {
@@ -101,6 +101,14 @@ internal static class DirectProgramClassFixture
               AND (SELECT count(*) FROM public."CourseClasses" WHERE "Id" IN (910002,910003) AND "SyllabusSummary" IS NULL)=2
               AND EXISTS (SELECT 1 FROM public."Courses" WHERE "Id"=910001 AND "SyllabusSummary"='Synthetic syllabus A1')
             """, "class syllabus copy, nullable legacy rows and original syllabus");
+        await Execute("""
+            INSERT INTO public."FeePlans" ("Id","CourseId","Title","Amount","Currency","CreatedAt","IsActive","IsDeleted")
+            VALUES (910011,910001,'Legacy A1 tariff',1000,'IRR',now() AT TIME ZONE 'UTC',true,false),
+                   (910012,910002,'Legacy A2 tariff',2000,'IRR',now() AT TIME ZONE 'UTC',true,false);
+            """);
+        await ProgramFeeMigrationFixture.RunAsync(db, sql, syllabusMigration, programFeesMigration);
+        await Execute("""DELETE FROM public."FeePlans" WHERE "Id" IN (910011,910012)""");
+
         await Execute("""UPDATE public."CourseClasses" SET "SyllabusSummary"='Independent class syllabus' WHERE "Id"=910001""");
         try
         {

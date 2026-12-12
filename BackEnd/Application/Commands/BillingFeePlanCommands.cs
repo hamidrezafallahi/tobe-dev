@@ -15,6 +15,7 @@ public record UpsertFeePlanCommand(
     string Title,
     decimal Amount,
     string? Currency,
-    int CurrentUserId)
+    int CurrentUserId,
+    int? ProgramId = null)
     : IRequest<ServiceResult<FeePlanDto>>;
 

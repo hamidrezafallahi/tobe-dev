@@ -81,13 +81,14 @@ public class UpdateProgramCommandHandler(IUnitOfWork db)
     }
 }
 
-public class DeleteProgramCommandHandler(IUnitOfWork db)
+public class DeleteProgramCommandHandler(IUnitOfWork db, IClassPlanningWriteScope writes)
     : IRequestHandler<DeleteProgramCommand, ServiceResult<object>>
 {
     public async Task<ServiceResult<object>> Handle(
         DeleteProgramCommand request,
         CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var program = await db.AcademicPrograms
             .Include(p => p.Courses)
             .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
@@ -98,8 +99,11 @@ public class DeleteProgramCommandHandler(IUnitOfWork db)
         if (await db.CourseClasses.AnyAsync(c => c.ProgramId == program.Id && !c.IsDeleted, cancellationToken))
             return ServiceResult<object>.Failed("Cannot delete a program that has classes.");
 
+        if (await db.FeePlans.AnyAsync(p => p.ProgramId == program.Id, cancellationToken))
+            return ServiceResult<object>.Conflict("Cannot delete a program that has fee plans.");
         program.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
         return ServiceResult<object>.Ok(new { deleted = true });
     }
 }

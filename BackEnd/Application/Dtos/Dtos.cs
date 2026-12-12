@@ -708,7 +708,9 @@ public record FeePlanDto(
     string Title,
     decimal Amount,
     string Currency,
-    string Scope);
+    string Scope,
+    int? ProgramId = null,
+    string? ProgramName = null);
 
 public record ResolvedFeePlanDto(
     int ClassId,
@@ -725,7 +727,8 @@ public record UpsertFeePlanRequest(
     int? TermId,
     string Title,
     decimal Amount,
-    string? Currency);
+    string? Currency,
+    int? ProgramId = null);
 
 public record InvoiceLineItemDto(
     int Id,

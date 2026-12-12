@@ -39,7 +39,7 @@ admin() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d t
 reader() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U audit_reader -d tobe_identity_fixture "$@"; }
 preflight=docs/architecture/user-lifecycle-identity/T02.1-PG-PREFLIGHT.sql
 # Compare migration IDs from repository file names against real history.
-find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' ! -name '20261211200000_VerifiedIdentityStorage.cs' ! -name '20261212120000_DirectProgramClass.cs' ! -name '20261212130000_ClassOwnedSyllabus.cs' \
+find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' ! -name '20261211200000_VerifiedIdentityStorage.cs' ! -name '20261212120000_DirectProgramClass.cs' ! -name '20261212130000_ClassOwnedSyllabus.cs' ! -name '20261212140000_ProgramFeePlans.cs' \
   | sed 's|.*/||; s/\.cs$//' | sort > "$tmp/migrations.expected"
 admin -c 'SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId"' > "$tmp/migrations.actual"
 diff -u "$tmp/migrations.expected" "$tmp/migrations.actual"

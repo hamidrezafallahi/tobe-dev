@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Application.Features.Billing;
 
-public class UpsertFeePlanCommandHandler(IUnitOfWork db)
+public class UpsertFeePlanCommandHandler(IUnitOfWork db, IClassPlanningWriteScope writes)
     : IRequestHandler<UpsertFeePlanCommand, ServiceResult<FeePlanDto>>
 {
     public async Task<ServiceResult<FeePlanDto>> Handle(
@@ -17,8 +17,50 @@ public class UpsertFeePlanCommandHandler(IUnitOfWork db)
     {
         var hasClass = request.ClassId is > 0;
         var hasCourse = request.CourseId is > 0;
-        if (hasClass == hasCourse)
-            return ServiceResult<FeePlanDto>.Failed("Provide either classId or courseId.");
+        var hasProgram = request.ProgramId is > 0;
+        if ((hasClass ? 1 : 0) + (hasCourse ? 1 : 0) + (hasProgram ? 1 : 0) != 1
+            || request.ClassId is <= 0 || request.CourseId is <= 0 || request.ProgramId is <= 0)
+            return ServiceResult<FeePlanDto>.Failed("Provide exactly one classId, courseId or programId.");
+        if (request.TermId is <= 0)
+            return ServiceResult<FeePlanDto>.Failed("Term is invalid.");
+
+        // Serialize catalog/plan writes and the read-before-insert upsert, also across API processes.
+        await using var tx = await writes.BeginAsync(cancellationToken);
+        var actor = await db.Users.Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == request.CurrentUserId && u.IsActive && !u.IsDeleted, cancellationToken);
+        if (actor is null || !RoleNames.HasStaffAccess(actor.Role.Name))
+            return ServiceResult<FeePlanDto>.Forbidden("Only active staff can manage fee plans.");
+
+        if (hasProgram)
+        {
+            if (!await db.AcademicPrograms.AnyAsync(p => p.Id == request.ProgramId, cancellationToken))
+                return ServiceResult<FeePlanDto>.NotFound("Program not found.");
+            if (request.TermId.HasValue && !await db.AcademicTerms.AnyAsync(t => t.Id == request.TermId, cancellationToken))
+                return ServiceResult<FeePlanDto>.NotFound("Term not found.");
+
+            var plan = await db.FeePlans.FirstOrDefaultAsync(
+                p => p.ProgramId == request.ProgramId && p.TermId == request.TermId, cancellationToken);
+            try
+            {
+                if (plan is null)
+                {
+                    plan = FeePlan.ForProgram(request.ProgramId!.Value, request.Title, request.Amount,
+                        request.TermId, request.Currency, request.CurrentUserId);
+                    db.FeePlans.Add(plan);
+                }
+                else
+                    plan.Update(request.Title, request.Amount, request.Currency, request.CurrentUserId);
+            }
+            catch (DomainException ex)
+            {
+                return ServiceResult<FeePlanDto>.Failed(ex.Message);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            var result = await FeePlanMapper.LoadAsync(db, plan.Id, cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            return ServiceResult<FeePlanDto>.Ok(result);
+        }
 
         if (hasClass)
         {
@@ -56,7 +98,9 @@ public class UpsertFeePlanCommandHandler(IUnitOfWork db)
             }
 
             await db.SaveChangesAsync(cancellationToken);
-            return ServiceResult<FeePlanDto>.Ok(await FeePlanMapper.LoadAsync(db, existing.Id, cancellationToken));
+            var result = await FeePlanMapper.LoadAsync(db, existing.Id, cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+            return ServiceResult<FeePlanDto>.Ok(result);
         }
 
         if (request.TermId is > 0)
@@ -103,7 +147,9 @@ public class UpsertFeePlanCommandHandler(IUnitOfWork db)
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return ServiceResult<FeePlanDto>.Ok(await FeePlanMapper.LoadAsync(db, courseRow.Id, cancellationToken));
+        var courseResult = await FeePlanMapper.LoadAsync(db, courseRow.Id, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return ServiceResult<FeePlanDto>.Ok(courseResult);
     }
 }
 
