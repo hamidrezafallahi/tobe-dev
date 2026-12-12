@@ -2,7 +2,9 @@
 
 import ResponsiveList from "@components/ui/ResponsiveList";
 import { useParams, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useDebouncedValue } from "@hooks/useDebouncedValue";
+import { matchesEnrollmentStudent, submitEnrollmentSelection, type EnrollmentStudent as Student } from "@lib/enrollmentSelection";
 
 import ClassHead from "@components/shell/ClassHead";
 import DashShell from "@components/shell/DashShell";
@@ -20,7 +22,6 @@ import { useAppSelector } from "@store/index";
 
 type ClassInfo = { id: number; title: string; capacity: number; enrollmentCount: number; level?: string };
 type ClassLite = { id: number; title: string; level?: string; capacity?: number; enrollmentCount?: number };
-type Student = { id: number | string; fullName: string; email: string };
 type Change = { id: number; fromStatus?: string | null; toStatus: string; note?: string | null; changedAt: string };
 type Tab = "en" | "wl";
 
@@ -55,7 +56,11 @@ export default function ClassEnrollmentsPage() {
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<EnrollmentItem | null>(null);
-  const [adding, setAdding] = useState<{ q: string; studentId: string; pending: boolean } | null>(null);
+  const [adding, setAdding] = useState<{ q: string; students: Student[]; pending: boolean } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [batchErrors, setBatchErrors] = useState<Record<string, string>>({});
+  const studentQuery = useDebouncedValue(adding?.q ?? "", 300);
   const [transfer, setTransfer] = useState("");
   const [pay, setPay] = useState<{ amount: string; method: string; ref: string } | null>(null);
   const [discount, setDiscount] = useState<{ amount: string; reason: string } | null>(null);
@@ -74,9 +79,20 @@ export default function ClassEnrollmentsPage() {
   const count = (s: string) => rows.filter((r) => r.status === s).length;
   const wl = (waitlist.data ?? []).filter((w) => w.status === "Waiting" || w.status === "Offered");
   const shown = rows.filter((r) => (filter === "all" || r.status === filter) && (!q.trim() || r.studentName.includes(q.trim()) || r.studentEmail.toLowerCase().includes(q.trim().toLowerCase())));
-  const full = cls ? count("Active") + count("PendingPayment") >= cls.capacity : false;
-  const enrolledIds = new Set(rows.filter((r) => ["Active", "PendingPayment", "Suspended"].includes(String(r.status))).map((r) => r.studentUserId));
-  const pickStudents = (students.data ?? []).filter((s) => !enrolledIds.has(Number(s.id)) && (!adding?.q.trim() || s.fullName.includes(adding.q.trim()) || s.email.toLowerCase().includes(adding.q.trim().toLowerCase()))).slice(0, 30);
+  const full = cls ? count("Active") >= cls.capacity : false;
+  const pickStudents = useMemo(() => {
+    const enrolledIds = new Set(rows.map((r) => Number(r.studentUserId)));
+    return (students.data ?? []).filter((s) => !enrolledIds.has(Number(s.id)) && matchesEnrollmentStudent(s, studentQuery));
+  }, [rows, students.data, studentQuery]);
+  const chosenIds = new Set(adding?.students.map((s) => Number(s.id)) ?? []);
+  const toggleStudent = (student: Student) => {
+    if (submittingRef.current) return;
+    setAdding((current) => current && ({ ...current, students: current.students.some((s) => Number(s.id) === Number(student.id))
+      ? current.students.filter((s) => Number(s.id) !== Number(student.id))
+      : [...current.students, student] }));
+    setBatchErrors((current) => { const next = { ...current }; delete next[String(student.id)]; return next; });
+  };
+  const closeAdding = () => { if (!submittingRef.current) setAdding(null); };
   const inv = selected ? invoiceOf.get(selected.id) : undefined;
 
   const refreshAll = () => {
@@ -87,12 +103,28 @@ export default function ClassEnrollmentsPage() {
   };
 
   async function enroll(toWaitlist: boolean) {
-    if (!adding?.studentId) return;
-    const r = toWaitlist
-      ? await run(`Classes/${classId}/waitlist`, "POST", { studentUserId: Number(adding.studentId) }, t("enrollPage.addedWaitlist"))
-      : await run(`Classes/${classId}/enroll`, "POST", { studentUserId: Number(adding.studentId), asPendingPayment: Boolean(policy.data?.activateOnPay) || adding.pending }, t("enrollPage.enrolled"));
-    if (r.ok) {
-      setAdding(null);
+    if (!adding?.students.length || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setBatchErrors({});
+    try {
+      const result = await submitEnrollmentSelection(adding.students, (student) =>
+        run(`Classes/${classId}/${toWaitlist ? "waitlist" : "enroll"}`, "POST",
+          toWaitlist ? { studentUserId: Number(student.id) }
+            : { studentUserId: Number(student.id), asPendingPayment: Boolean(policy.data?.activateOnPay) || adding.pending },
+          undefined, { silent: true }));
+      const errors = Object.fromEntries(result.failed.map(({ student, error }) => [String(student.id), error || t("enrollPage.batchUnknownError")]));
+      setBatchErrors(errors);
+      if (result.succeeded.length) toast(t(toWaitlist ? "enrollPage.batchWaitlisted" : "enrollPage.batchEnrolled", { count: result.succeeded.length }));
+      if (result.failed.length) {
+        setAdding((current) => current && ({ ...current, students: result.failed.map((item) => item.student) }));
+        toast(t("enrollPage.batchFailed", { count: result.failed.length }), true);
+      } else {
+        setAdding(null);
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
       refreshAll();
     }
   }
@@ -187,7 +219,7 @@ export default function ClassEnrollmentsPage() {
               label={t("enrollPage.tabLabel")}
             />
             {staff ? (
-              <button type="button" className="btn pri" onClick={() => setAdding({ q: "", studentId: "", pending: false })}>
+              <button type="button" className="btn pri" onClick={() => { setBatchErrors({}); setAdding({ q: "", students: [], pending: false }); }}>
                 <Icon name="plus" size="s" />
                 {t("enrollPage.enrollStudent")}
               </button>
@@ -281,17 +313,17 @@ export default function ClassEnrollmentsPage() {
 
       <Modal
         open={adding !== null}
-        onClose={() => setAdding(null)}
+        onClose={closeAdding}
         title={t("enrollPage.enrollIn", { name: cls?.title ?? t("enrollPage.classFallback") })}
         footer={
           <>
-            <button type="button" className="btn ghost" onClick={() => setAdding(null)}>
+            <button type="button" className="btn ghost" disabled={submitting} onClick={closeAdding}>
               {t("common.cancel")}
             </button>
-            <button type="button" className="btn sec" disabled={busy || !adding?.studentId} onClick={() => void enroll(true)}>
+            <button type="button" className="btn sec" disabled={busy || submitting || !adding?.students.length} onClick={() => void enroll(true)}>
               {t("enrollPage.addWaitlist")}
             </button>
-            <button type="button" className="btn pri" disabled={busy || !adding?.studentId || (full && !adding?.pending && !policy.data?.activateOnPay)} onClick={() => void enroll(false)}>
+            <button type="button" className="btn pri" disabled={busy || submitting || !adding?.students.length || (full && !adding?.pending && !policy.data?.activateOnPay)} onClick={() => void enroll(false)}>
               {t("enrollPage.enroll")}
             </button>
           </>
@@ -305,22 +337,42 @@ export default function ClassEnrollmentsPage() {
                 <span className="sm">{t("enrollPage.fullNote")}</span>
               </div>
             ) : null}
-            <SearchBox value={adding.q} onChange={(v) => setAdding({ ...adding, q: v })} placeholder={t("enrollPage.searchStudent")} autoFocus />
-            <div className="flex flex-col gap-1" style={{ maxHeight: 280, overflow: "auto" }} role="radiogroup" aria-label={t("enrollPage.student")}>
-              {pickStudents.map((s) => (
-                <button key={s.id} type="button" role="radio" aria-checked={adding.studentId === String(s.id)} className={cx("opt-c", adding.studentId === String(s.id) && "on")} style={{ minHeight: 48 }} onClick={() => setAdding({ ...adding, studentId: String(s.id) })}>
-                  <span className="rad" />
-                  <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 0 }}>
-                    <span className="sm">{s.fullName}</span>
+            <SearchBox value={adding.q} onChange={(v) => { if (!submittingRef.current) setAdding((current) => current && ({ ...current, q: v })); }} placeholder={t("enrollPage.searchStudent")} autoFocus />
+            <div className="flex flex-col gap-2" aria-live="polite">
+              <b className="sm">{t("enrollPage.selectedStudents", { count: adding.students.length })}</b>
+              {submitting ? <span className="xs mut" role="status">{t("enrollPage.batchSubmitting")}</span> : null}
+              {adding.students.length ? (
+                <ul className="flex flex-col gap-1" style={{ maxHeight: 180, overflow: "auto" }}>
+                  {adding.students.map((s) => (
+                    <li key={s.id} className="card s flex items-center gap-2">
+                      <span className="flex flex-col min-w-0 flex-1">
+                        <b className="sm">{s.fullName} <span className="mut">#{s.id}</span></b>
+                        {batchErrors[String(s.id)] ? <span className="xs" role="alert" style={{ color: "var(--bad)" }}>{batchErrors[String(s.id)]}</span> : null}
+                      </span>
+                      <button type="button" className="btn ghost ic" disabled={submitting} aria-label={t("enrollPage.removeSelected", { name: s.fullName })} onClick={() => toggleStudent(s)}><Icon name="x" /></button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-1" style={{ maxHeight: 280, overflow: "auto" }} role="group" aria-label={t("enrollPage.student")}>
+              {students.isLoading ? <p className="sm mut">{t("common.loading")}</p> : students.error ? (
+                <ErrorNote text={students.error} onRetry={() => void students.refetch()} />
+              ) : pickStudents.map((s) => (
+                <label key={s.id} className={cx("opt-c", chosenIds.has(Number(s.id)) && "on")} style={{ minHeight: 48 }}>
+                  <input type="checkbox" checked={chosenIds.has(Number(s.id))} disabled={submitting} onChange={() => toggleStudent(s)} />
+                  <span className="flex flex-col min-w-0 flex-1">
+                    <span className="sm">{s.fullName} <span className="mut">#{s.id}</span></span>
                     <span className="xs mut ltr" style={{ textAlign: "start" }}>{s.email}</span>
+                    {s.phone ? <span className="xs mut ltr" style={{ textAlign: "start" }}>{s.phone}</span> : null}
                   </span>
-                </button>
+                </label>
               ))}
-              {pickStudents.length === 0 ? <p className="sm mut">{t("enrollPage.noStudent")}</p> : null}
+              {!students.isLoading && !students.error && pickStudents.length === 0 ? <p className="sm mut">{t("enrollPage.noStudent")}</p> : null}
             </div>
             {!policy.data?.activateOnPay ? (
               <label className="check sm">
-                <input type="checkbox" checked={adding.pending} onChange={(e) => setAdding({ ...adding, pending: e.target.checked })} />
+                <input type="checkbox" checked={adding.pending} disabled={submitting} onChange={(e) => setAdding({ ...adding, pending: e.target.checked })} />
                 {t("enrollPage.pendingFirst")}
               </label>
             ) : (
