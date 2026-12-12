@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 
 import DashShell from "@components/shell/DashShell";
-import IdentityConfirmation from "@components/account/IdentityConfirmation";
 import { leaveChangedSession } from "@lib/identityClient";
 import { Field, Icon, PageHead, cx } from "@components/ui/kit";
 import { useToast } from "@components/ui/overlay";
@@ -141,7 +140,6 @@ function PasswordForm() {
           ) : null}
         </div>
       </form>
-      {!forced && <IdentityConfirmation />}
     </>
   );
 }
@@ -149,7 +147,7 @@ function PasswordForm() {
 export default function ChangePasswordPage() {
   const { t } = useI18n();
   return (
-    <DashShell title={t("identityAdmin.accountSecurity")} back="/dashboard">
+    <DashShell title={t("shell.changePassword")} back="/dashboard">
       <Suspense fallback={null}>
         <PasswordForm />
       </Suspense>
