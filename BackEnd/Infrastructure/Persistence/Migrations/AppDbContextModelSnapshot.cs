@@ -1663,6 +1663,10 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<int?>("SessionDurationMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<string>("SyllabusSummary")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<int?>("TeacherUserId")
                         .HasColumnType("integer");
 

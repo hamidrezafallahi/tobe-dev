@@ -74,7 +74,9 @@ public record CourseClassDto(
     string Format = "Group",
     int? ProgramId = null,
     int? PlannedSessionCount = null,
-    int? SessionDurationMinutes = null);
+    int? SessionDurationMinutes = null,
+    string? SyllabusSummary = null,
+    string? ProgramName = null);
 
 public record MyClassDto(
     int Id,

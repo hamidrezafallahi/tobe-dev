@@ -8,7 +8,7 @@ internal static class DirectProgramClassFixture
 {
     // Fixed synthetic IDs are only used in the guarded disposable database.
     public static async Task RunAsync(AppDbContext db, NpgsqlConnection sql,
-        string identityMigration, string directMigration)
+        string identityMigration, string directMigration, string syllabusMigration)
     {
         async Task Execute(string statement)
         {
@@ -56,6 +56,7 @@ internal static class DirectProgramClassFixture
             VALUES
               (910001,910001,'Synthetic A1','A1',8,24,90,now() AT TIME ZONE 'UTC',true,false),
               (910002,910001,'Synthetic A2','A2',6,NULL,60,now() AT TIME ZONE 'UTC',true,false);
+            UPDATE public."Courses" SET "SyllabusSummary"='Synthetic syllabus A1' WHERE "Id"=910001;
             INSERT INTO public."CourseClasses"
               ("Id","Title","Level","Capacity","TermId","CourseId","DeliveryMode","Format","CreatedAt","IsActive","IsDeleted")
             VALUES
@@ -89,6 +90,41 @@ internal static class DirectProgramClassFixture
             """, "backfill, legacy free class, FK, index or identity storage mismatch.");
         if (await LegacyDigest(true) != before)
             throw new InvalidOperationException("Direct-class migration changed legacy class columns.");
+
+        // Exercise the new class-owned syllabus on the same legacy rows before PC-01 rollback.
+        await migrator.MigrateAsync(syllabusMigration);
+        if (!(await db.Database.GetAppliedMigrationsAsync()).SequenceEqual(priorHistory.Append(directMigration).Append(syllabusMigration)))
+            throw new InvalidOperationException("Unexpected syllabus migration history.");
+        await Check("""
+            SELECT (SELECT count(*) FROM public."CourseClasses")=3
+              AND EXISTS (SELECT 1 FROM public."CourseClasses" WHERE "Id"=910001 AND "SyllabusSummary"='Synthetic syllabus A1')
+              AND (SELECT count(*) FROM public."CourseClasses" WHERE "Id" IN (910002,910003) AND "SyllabusSummary" IS NULL)=2
+              AND EXISTS (SELECT 1 FROM public."Courses" WHERE "Id"=910001 AND "SyllabusSummary"='Synthetic syllabus A1')
+            """, "class syllabus copy, nullable legacy rows and original syllabus");
+        await Execute("""UPDATE public."CourseClasses" SET "SyllabusSummary"='Independent class syllabus' WHERE "Id"=910001""");
+        try
+        {
+            await migrator.MigrateAsync(directMigration);
+            throw new InvalidOperationException("Unsafe syllabus rollback unexpectedly succeeded.");
+        }
+        catch (PostgresException ex) when (ex.SqlState == "P0001"
+            && ex.MessageText.Contains("Class-specific syllabus exists", StringComparison.Ordinal))
+        {
+            Console.WriteLine("PC02B_SYLLABUS_ROLLBACK_GUARD_REJECTED");
+        }
+        await Check("""
+            SELECT EXISTS (SELECT 1 FROM public."CourseClasses" WHERE "Id"=910001 AND "SyllabusSummary"='Independent class syllabus')
+            """, "rejected rollback preserved independent syllabus");
+        await Execute("""UPDATE public."CourseClasses" SET "SyllabusSummary"='Synthetic syllabus A1' WHERE "Id"=910001""");
+        await migrator.MigrateAsync(directMigration);
+        await Check("""
+            SELECT NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
+                AND table_name='CourseClasses' AND column_name='SyllabusSummary')
+            """, "safe syllabus rollback removed only its column");
+        if (await LegacyDigest(true) != before
+            || !(await db.Database.GetAppliedMigrationsAsync()).SequenceEqual(priorHistory.Append(directMigration)))
+            throw new InvalidOperationException("Syllabus rollback changed legacy data/history.");
+        Console.WriteLine("PC02B_SYLLABUS_MIGRATION_UP_DOWN_COMPLETE");
 
         // Prove the existing rollback guard refuses to lose independently entered class data.
         await Execute("""UPDATE public."CourseClasses" SET "PlannedSessionCount"=25 WHERE "Id"=910001""");

@@ -67,6 +67,8 @@ internal static class ClassMap
         Format: c.Format.ToString(),
         ProgramId: c.ProgramId,
         PlannedSessionCount: c.PlannedSessionCount,
-        SessionDurationMinutes: c.SessionDurationMinutes);
+        SessionDurationMinutes: c.SessionDurationMinutes,
+        SyllabusSummary: c.SyllabusSummary,
+        ProgramName: c.Program?.Name);
 }
 

@@ -29,6 +29,7 @@ public class CreateClassCommandValidator : AbstractValidator<CreateClassCommand>
         RuleFor(x => x.SessionDurationMinutes).InclusiveBetween(15, 240).When(x => x.SessionDurationMinutes.HasValue);
         RuleFor(x => x.PlannedSessionCount).NotNull().When(x => x.ProgramId.HasValue);
         RuleFor(x => x.SessionDurationMinutes).NotNull().When(x => x.ProgramId.HasValue);
+        RuleFor(x => x.SyllabusSummary).MaximumLength(2000);
     }
 }
 
@@ -42,7 +43,10 @@ public class CreateClassCommandHandler(
         if (term is null)
             return ServiceResult<CourseClassDto>.Failed("Term not found.");
 
-        if (request.ProgramId is int programId && !await db.AcademicPrograms.AnyAsync(p => p.Id == programId && p.IsActive && !p.IsDeleted, cancellationToken))
+        var program = request.ProgramId is int programId
+            ? await db.AcademicPrograms.FirstOrDefaultAsync(p => p.Id == programId && p.IsActive && !p.IsDeleted, cancellationToken)
+            : null;
+        if (request.ProgramId.HasValue && program is null)
             return ServiceResult<CourseClassDto>.Failed("Active program not found.");
 
         if (request.TeacherUserId is int teacherId)
@@ -61,7 +65,7 @@ public class CreateClassCommandHandler(
                 deliveryMode: ClassOptions.ParseDelivery(request.DeliveryMode) ?? ClassDeliveryMode.Online,
                 format: ClassOptions.ParseFormat(request.Format) ?? ClassFormat.Group,
                 programId: request.ProgramId, plannedSessionCount: request.PlannedSessionCount,
-                sessionDurationMinutes: request.SessionDurationMinutes);
+                sessionDurationMinutes: request.SessionDurationMinutes, syllabusSummary: request.SyllabusSummary);
         }
         catch (DomainException ex)
         {
@@ -76,7 +80,8 @@ public class CreateClassCommandHandler(
             null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, null,
             DeliveryMode: entity.DeliveryMode.ToString(), Format: entity.Format.ToString(),
             ProgramId: entity.ProgramId, PlannedSessionCount: entity.PlannedSessionCount,
-            SessionDurationMinutes: entity.SessionDurationMinutes));
+            SessionDurationMinutes: entity.SessionDurationMinutes,
+            SyllabusSummary: entity.SyllabusSummary, ProgramName: program?.Name));
     }
 }
 
@@ -148,7 +153,8 @@ public class CreateClassFromCourseCommandHandler(
             null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, course.Name,
             DeliveryMode: entity.DeliveryMode.ToString(), Format: entity.Format.ToString(),
             ProgramId: entity.ProgramId, PlannedSessionCount: entity.PlannedSessionCount,
-            SessionDurationMinutes: entity.SessionDurationMinutes));
+            SessionDurationMinutes: entity.SessionDurationMinutes,
+            SyllabusSummary: entity.SyllabusSummary, ProgramName: course.Program?.Name));
     }
 }
 
@@ -162,6 +168,7 @@ public class UpdateClassCommandHandler(
             .Include(c => c.Teacher)
             .Include(c => c.Term)
             .Include(c => c.Course)
+            .Include(c => c.Program)
             .Include(c => c.Enrollments)
             .FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
         if (entity is null)
@@ -170,6 +177,9 @@ public class UpdateClassCommandHandler(
         var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == request.TermId, cancellationToken);
         if (term is null)
             return ServiceResult<CourseClassDto>.Failed("Term not found.");
+
+        if (request.SyllabusSummary is { Length: > 2000 })
+            return ServiceResult<CourseClassDto>.Failed("Class syllabus cannot exceed 2000 characters.");
 
         var changesPlan = request.ProgramId.HasValue || request.PlannedSessionCount.HasValue || request.SessionDurationMinutes.HasValue;
         if (changesPlan)
@@ -200,6 +210,8 @@ public class UpdateClassCommandHandler(
                 entity.UpdateSessionPlan(request.ProgramId, request.PlannedSessionCount,
                     request.SessionDurationMinutes, request.CurrentUserId);
 
+            entity.UpdateSyllabus(request.SyllabusSummary, request.CurrentUserId);
+
             if (becomesInPerson)
             {
                 // The schedule form used to save the word "online" as every slot's place.
@@ -219,7 +231,11 @@ public class UpdateClassCommandHandler(
         if (entity.TeacherUserId != previousTeacherId)
             await notifier.ClassAssignedToTeacherAsync(entity.Id, entity.Title, entity.TeacherUserId);
 
-        return ServiceResult<CourseClassDto>.Ok(ClassMap.MapClass(entity, term.Name, term.Code));
+        // A newly assigned program need not have been loaded by the original include.
+        var programName = entity.ProgramId is int assignedProgramId
+            ? await db.AcademicPrograms.Where(p => p.Id == assignedProgramId).Select(p => p.Name).FirstOrDefaultAsync(cancellationToken)
+            : null;
+        return ServiceResult<CourseClassDto>.Ok(ClassMap.MapClass(entity, term.Name, term.Code) with { ProgramName = programName });
     }
 }
 

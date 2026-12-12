@@ -24,7 +24,8 @@ public record CreateClassCommand(
     string? Format = null,
     int? ProgramId = null,
     int? PlannedSessionCount = null,
-    int? SessionDurationMinutes = null) : IRequest<ServiceResult<CourseClassDto>>;
+    int? SessionDurationMinutes = null,
+    string? SyllabusSummary = null) : IRequest<ServiceResult<CourseClassDto>>;
 
 public record CreateClassFromCourseCommand(
     int CourseId,
@@ -49,7 +50,8 @@ public record UpdateClassCommand(
     string? Format = null,
     int? ProgramId = null,
     int? PlannedSessionCount = null,
-    int? SessionDurationMinutes = null) : IRequest<ServiceResult<CourseClassDto>>;
+    int? SessionDurationMinutes = null,
+    string? SyllabusSummary = null) : IRequest<ServiceResult<CourseClassDto>>;
 
 public record DeleteClassCommand(int Id, int? CurrentUserId) : IRequest<ServiceResult<object>>;
 

@@ -62,6 +62,7 @@ public class CourseClassConfiguration : IEntityTypeConfiguration<CourseClass>
         builder.ToTable("CourseClasses");
         builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Level).HasMaxLength(50).IsRequired();
+        builder.Property(x => x.SyllabusSummary).HasMaxLength(2000);
         builder.Property(x => x.Capacity).HasDefaultValue(10);
         builder.Property(x => x.DeliveryMode).HasConversion<string>().HasMaxLength(20)
             .HasDefaultValue(ClassDeliveryMode.Online).IsRequired();

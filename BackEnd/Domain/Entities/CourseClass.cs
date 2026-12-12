@@ -23,6 +23,7 @@ public class CourseClass : BaseEntity
     public AcademicProgram? Program { get; private set; }
     public int? PlannedSessionCount { get; private set; }
     public int? SessionDurationMinutes { get; private set; }
+    public string? SyllabusSummary { get; private set; }
     public int? CourseId { get; private set; }
     public Course? Course { get; private set; }
 
@@ -57,7 +58,8 @@ public class CourseClass : BaseEntity
         ClassFormat format = ClassFormat.Group,
         int? programId = null,
         int? plannedSessionCount = null,
-        int? sessionDurationMinutes = null)
+        int? sessionDurationMinutes = null,
+        string? syllabusSummary = null)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new DomainException("Class title is required.");
@@ -84,7 +86,8 @@ public class CourseClass : BaseEntity
             CourseId = courseId,
             ProgramId = programId,
             PlannedSessionCount = plannedSessionCount,
-            SessionDurationMinutes = sessionDurationMinutes
+            SessionDurationMinutes = sessionDurationMinutes,
+            SyllabusSummary = NormalizeSyllabus(syllabusSummary)
         };
         courseClass.MarkCreated(currentUserId);
         return courseClass;
@@ -120,7 +123,8 @@ public class CourseClass : BaseEntity
             format,
             course.ProgramId,
             course.DefaultSessionCount,
-            course.DefaultDurationMinutes);
+            course.DefaultDurationMinutes,
+            course.SyllabusSummary);
     }
 
     /// <summary>A null delivery mode or format keeps the current one. Lowering the capacity needs Enrollments loaded.</summary>
@@ -181,6 +185,24 @@ public class CourseClass : BaseEntity
         PlannedSessionCount = nextCount;
         SessionDurationMinutes = nextDuration;
         MarkUpdated(currentUserId);
+    }
+
+    /// <summary>Null is an omitted update; a blank string explicitly clears the class syllabus.</summary>
+    public void UpdateSyllabus(string? syllabusSummary, int? currentUserId = null)
+    {
+        if (syllabusSummary is null)
+            return;
+        SyllabusSummary = NormalizeSyllabus(syllabusSummary);
+        MarkUpdated(currentUserId);
+    }
+
+    private static string? NormalizeSyllabus(string? value)
+    {
+        if (value is null)
+            return null;
+        if (value.Length > 2000)
+            throw new DomainException("Class syllabus cannot exceed 2000 characters.");
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
     private static void ValidateSessionPlan(int? plannedSessionCount, int? sessionDurationMinutes)

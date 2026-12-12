@@ -287,7 +287,7 @@ public class CatalogTests : IClassFixture<InstituteApiFactory>
         using var create = AuthedJson(director, HttpMethod.Post, "/api/Classes", new
         {
             title = code, level = "A1", termId, programId, capacity = 8,
-            plannedSessionCount = 24, sessionDurationMinutes = 90
+            plannedSessionCount = 24, sessionDurationMinutes = 90, syllabusSummary = "Unit 1"
         });
         var created = await _client.SendAsync(create);
         created.EnsureSuccessStatusCode();
@@ -295,7 +295,7 @@ public class CatalogTests : IClassFixture<InstituteApiFactory>
         using var update = AuthedJson(director, HttpMethod.Put, $"/api/Classes/{id}", new
         {
             title = code, level = "A2", termId, capacity = 8, isActive = true,
-            programId, plannedSessionCount = 30, sessionDurationMinutes = 60
+            programId, plannedSessionCount = 30, sessionDurationMinutes = 60, syllabusSummary = "Unit 2"
         });
         (await _client.SendAsync(update)).EnsureSuccessStatusCode();
         using var oldClient = AuthedJson(director, HttpMethod.Put, $"/api/Classes/{id}", new
@@ -314,6 +314,22 @@ public class CatalogTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(programId, detail.GetProperty("programId").GetInt32());
         Assert.Equal(30, detail.GetProperty("plannedSessionCount").GetInt32());
         Assert.Equal(60, detail.GetProperty("sessionDurationMinutes").GetInt32());
+        Assert.Equal("Unit 2", detail.GetProperty("syllabusSummary").GetString());
+        Assert.Equal($"Plan {code}", detail.GetProperty("programName").GetString());
+        using var tooLong = AuthedJson(director, HttpMethod.Put, $"/api/Classes/{id}", new
+        {
+            title = code, level = "B2", termId, capacity = 8, isActive = true,
+            syllabusSummary = new string('x', 2001)
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(tooLong)).StatusCode);
+        using var clear = AuthedJson(director, HttpMethod.Put, $"/api/Classes/{id}", new
+        {
+            title = code, level = "B1", termId, capacity = 8, isActive = true,
+            syllabusSummary = ""
+        });
+        (await _client.SendAsync(clear)).EnsureSuccessStatusCode();
+        var cleared = (await GetJsonAsync(director, $"/api/Classes/{id}")).GetProperty("data");
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("syllabusSummary").ValueKind);
     }
 
     private async Task<int> FirstOpenTermIdAsync(string token)

@@ -69,6 +69,22 @@ public class DirectProgramClassTests
     }
 
     [Fact]
+    public void Class_syllabus_is_independent_and_can_be_explicitly_cleared()
+    {
+        var cls = CourseClass.Create("Teen", "A2", 1, programId: 7,
+            plannedSessionCount: 24, sessionDurationMinutes: 90, syllabusSummary: "  Unit 1  ");
+        Assert.Equal("Unit 1", cls.SyllabusSummary);
+        cls.UpdateSyllabus(null);
+        Assert.Equal("Unit 1", cls.SyllabusSummary);
+        Assert.Throws<DomainException>(() => cls.UpdateSyllabus(new string('x', 2001)));
+        Assert.Equal("Unit 1", cls.SyllabusSummary);
+        cls.UpdateSyllabus("Unit 2");
+        Assert.Equal("Unit 2", cls.SyllabusSummary);
+        cls.UpdateSyllabus("");
+        Assert.Null(cls.SyllabusSummary);
+    }
+
+    [Fact]
     public void Legacy_free_class_remains_compatible()
     {
         var cls = CourseClass.Create("Legacy", "B1", 1);
