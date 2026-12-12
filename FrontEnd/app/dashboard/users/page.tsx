@@ -64,7 +64,6 @@ export default function UsersPage() {
   const users = useMemo(() => data ?? [], [data]);
   const editingUser = form?.id ? users.find((u) => u.id === form.id) : undefined;
   const canResetPassword = Boolean(editingUser && !editingUser.isDeleted && Number(me?.id) !== editingUser.id && canAssignRole(myRole, editingUser.role));
-  const protectedSeedEmail = Boolean(editingUser && /^(director|developer|staff|teacher|student)@institute\.local$/i.test(editingUser.email));
   const count = (r: string) => users.filter((u) => u.role === r).length;
   const rows = (status === "deleted" ? deletedData?.items ?? [] : users)
     .filter((u) => tab === "all" || u.role === tab)
@@ -377,7 +376,7 @@ export default function UsersPage() {
             </Field>
             <div className="fgrid">
               <Field label={t("usersAdmin.email")}>
-                <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required maxLength={256} placeholder="name@example.com" readOnly={protectedSeedEmail} />
+                <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required maxLength={256} placeholder="name@example.com" />
               </Field>
               <Field label={t("usersAdmin.phone")} hint={form.id ? undefined : t("usersAdmin.mobileHint")} optional>
                 <input className="inp ltr" dir="ltr" type="tel" inputMode="tel" autoComplete="tel-national" value={form.phone} onChange={(e) => setForm({ ...form, phone: iranMobileInput(e.target.value) })} placeholder="912*******" pattern={form.id ? undefined : "9[0-9]{9}"} maxLength={30} />
