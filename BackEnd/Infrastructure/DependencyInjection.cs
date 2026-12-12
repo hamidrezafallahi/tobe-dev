@@ -29,11 +29,8 @@ public static class DependencyInjection
         services.AddScoped<Domain.Interfaces.IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserManagementWriteScope, UserManagementWriteScope>();
         services.AddScoped<IdentityChangeStore>();
-        services.AddScoped<IIdentityReservationStore>(sp => sp.GetRequiredService<IdentityChangeStore>());
-        services.AddScoped<IIdentityChangeService, IdentityChangeService>();
         services.AddScoped<IUserLifecycleService, UserLifecycleService>();
         services.AddSingleton<LanguageInstitute.Application.Common.Identity.LoginAttemptGate>();
-        services.AddScoped<IIdentityChallengeDelivery, IdentityChallengeDelivery>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
