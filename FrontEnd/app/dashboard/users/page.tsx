@@ -19,7 +19,7 @@ type User = { id: number; email: string; fullName: string; phone?: string | null
 type Form = { id?: number; fullName: string; email: string; phone: string; role: string; password: string; isActive: boolean };
 type Status = "all" | "active" | "inactive" | "must" | "deleted";
 type DeletedPage = { items: User[]; total: number; page: number; take: number };
-type SensitiveAction = { user: User; type: "identity" | "permanent" };
+type SensitiveAction = { user: User; type: "identity" | "permanent" | "password" };
 type ImportResult = {
   created: number;
   updated: number;
@@ -54,6 +54,8 @@ export default function UsersPage() {
   const [newMobile, setNewMobile] = useState("");
   const [secretError, setSecretError] = useState("");
   const [contactSent, setContactSent] = useState(false);
+  const [resetPassword, setResetPassword] = useState("");
+  const [passwordResetDone, setPasswordResetDone] = useState(false);
   const deleted = useApi<DeletedPage>(status === "deleted" ? `Users/lifecycle?state=deleted&page=${deletedPage}&take=50` : null, { fresh: true });
   const deletedData = deleted.currentData;
   const visibleLoading = status === "deleted" ? deleted.isLoading || (deleted.isFetching && !deletedData) : isLoading;
@@ -68,9 +70,10 @@ export default function UsersPage() {
   const editingUser = form?.id ? users.find((u) => u.id === form.id) : undefined;
   const editDirty = Boolean(form && editingUser && (
     form.fullName !== editingUser.fullName || form.role !== editingUser.role ||
-    form.isActive !== editingUser.isActive || form.password !== ""
+    form.isActive !== editingUser.isActive
   ));
   const canChangeContact = Boolean(editingUser?.isActive && !editingUser.isDeleted && canAssignRole(myRole, editingUser.role));
+  const canResetPassword = Boolean(editingUser && !editingUser.isDeleted && Number(me?.id) !== editingUser.id && canAssignRole(myRole, editingUser.role));
   const contactTitle = t(kind === "email" ? "identityAdmin.editEmail" : "identityAdmin.editPhone");
   const count = (r: string) => users.filter((u) => u.role === r).length;
   const rows = (status === "deleted" ? deletedData?.items ?? [] : users)
@@ -94,7 +97,7 @@ export default function UsersPage() {
     try {
       const self = form.id === Number(me?.id);
       const body = form.id
-        ? { fullName:form.fullName.trim(), ...(self ? {} : {role:form.role,isActive:form.isActive,newPassword:form.password || null}) }
+        ? { fullName:form.fullName.trim(), ...(self ? {} : {role:form.role,isActive:form.isActive}) }
         : { fullName:form.fullName.trim(),email:form.email.trim(),password:form.password,role:form.role,phone };
       const r=await identityRequest(form.id ? `Users/${form.id}` : "Users",locale,body,form.id?"PUT":"POST");
       if(r.ok) { toast(form.id?t("usersAdmin.updated"):t("usersAdmin.created"));setForm(null);void refetch(); }
@@ -118,19 +121,43 @@ export default function UsersPage() {
     if(r.ok) { void refetch(); if(deletedData?.items.length===1 && deletedPage>1) setDeletedPage(p=>p-1); else void deleted.refetch(); }
   }
   function openSensitive(u: User,type: SensitiveAction["type"], selectedKind: "email" | "phone" = "email") {
-    setKind(selectedKind);setNewMobile("");setSecretError("");setContactSent(false);setSensitive({user:u,type});
+    setKind(selectedKind);setNewMobile("");setSecretError("");setContactSent(false);
+    setPasswordResetDone(false);setResetPassword(type === "password" ? genPassword() : "");
+    setSensitive({user:u,type});
   }
   function openContact(selectedKind: "email" | "phone") {
     if (!editingUser || !canChangeContact || editDirty || busy || secretBusy) return;
     openSensitive(editingUser, "identity", selectedKind);
   }
+  function openPasswordReset() {
+    if (!editingUser || !canResetPassword || editDirty || busy || secretBusy) return;
+    openSensitive(editingUser, "password");
+  }
+  async function submitPasswordReset(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (sensitive?.type !== "password" || secretBusy || passwordResetDone) return;
+    if (resetPassword.trim().length === 0 || resetPassword.length < 8 || resetPassword.length > 256) {
+      setSecretError(t("identityAdmin.resetPasswordInvalid"));
+      return;
+    }
+    setSecretError("");setSecretBusy(true);
+    try {
+      // Only the password is written. The existing server authorization, audit and session revocation apply.
+      const r = await identityRequest(`Users/${sensitive.user.id}`, locale, { newPassword: resetPassword }, "PUT");
+      if (!r.ok) { setSecretError(r.error); return; }
+      setForm(null);
+      setPasswordResetDone(true);
+      void refetch();
+    } finally { setSecretBusy(false); }
+  }
   function closeSensitive() {
     if (secretBusy) return;
     setSensitive(null);setSecretError("");setNewMobile("");setContactSent(false);
+    setResetPassword("");setPasswordResetDone(false);
   }
   async function submitSensitive(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if(!sensitive || secretBusy) return;
+    if(!sensitive || sensitive.type === "password" || secretBusy) return;
     if (contactSent) return;
     const fields=new FormData(e.currentTarget);
     const currentPassword=String(fields.get("currentPassword")??"");
@@ -430,12 +457,20 @@ export default function UsersPage() {
                 stretch
               />
             </div>}
-            {Number(me?.id)!==form.id && <label className="fld">
-              <span className="lbl">{form.id ? t("usersAdmin.newPassword") : t("usersAdmin.initialPassword")}</span>
+            {form.id && canResetPassword && <section className="flex flex-col gap-2" aria-labelledby="user-password-heading">
+              <h3 id="user-password-heading" className="lbl">{t("identityAdmin.passwordSection")}</h3>
+              <p className="sm mut">{t("identityAdmin.resetPasswordSummary")}</p>
+              <button type="button" className="btn sec sm self-start" onClick={openPasswordReset} disabled={editDirty || busy || secretBusy}>
+                <Icon name="key" size="s" />{t("identityAdmin.resetPassword")}
+              </button>
+              {editDirty && <p className="hint">{t("identityAdmin.saveProfileFirst")}</p>}
+            </section>}
+            {!form.id && <label className="fld">
+              <span className="lbl">{t("usersAdmin.initialPassword")}</span>
               <span className="inp-act">
                 <span className="inpw">
                   <Icon name="key" size="s" />
-                  <input className="inp ltr" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} minLength={form.id && !form.password ? 0 : 8} required={!form.id} autoComplete="new-password" />
+                  <input className="inp ltr" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} minLength={8} maxLength={256} required autoComplete="new-password" />
                 </span>
                 <button type="button" className="btn sec" onClick={() => setForm({ ...form, password: genPassword() })}>
                   {t("usersAdmin.makePassword")}
@@ -452,7 +487,34 @@ export default function UsersPage() {
           </form>
         ) : null}
       </Drawer>
-      <Drawer open={sensitive!==null} onClose={closeSensitive}
+      <Drawer open={sensitive?.type === "password"} onClose={closeSensitive}
+        title={t(passwordResetDone ? "identityAdmin.resetPasswordDone" : "identityAdmin.resetPassword")}
+        sub={sensitive?.user.fullName}
+        footer={passwordResetDone ? (
+          <button type="button" className="btn pri flex-1" onClick={closeSensitive} disabled={secretBusy}>{t("common.close")}</button>
+        ) : <>
+          <button type="button" className="btn sec min-w-0 flex-1" disabled={secretBusy} onClick={closeSensitive}>{t("identityAdmin.backToEdit")}</button>
+          <button type="submit" form="reset-user-password" className="btn pri min-w-0 flex-1" disabled={secretBusy}>{t(secretBusy ? "identityAdmin.resettingPassword" : "identityAdmin.resetPassword")}</button>
+        </>}>
+        {sensitive?.type === "password" && (passwordResetDone ? (
+          <div className="flex flex-col gap-3">
+            <p className="note navy sm" role="status">{t("identityAdmin.resetPasswordSuccess")}</p>
+            <Field label={t("usersAdmin.newPassword")} hint={t("identityAdmin.resetPasswordHandoff")}>
+              <input className="inp ltr" dir="ltr" type="text" value={resetPassword} readOnly autoComplete="off" />
+            </Field>
+          </div>
+        ) : (
+          <form id="reset-user-password" method="post" className="flex flex-col gap-4" onSubmit={submitPasswordReset}>
+            <p className="note warn sm">{t("identityAdmin.resetPasswordWarning")}</p>
+            <Field label={t("usersAdmin.newPassword")} hint={t("identityAdmin.resetPasswordRules")}>
+              <input className="inp ltr" dir="ltr" type="text" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} minLength={8} maxLength={256} required autoComplete="new-password" disabled={secretBusy} />
+            </Field>
+            <button type="button" className="btn sec self-start" disabled={secretBusy} onClick={() => setResetPassword(genPassword())}>{t("usersAdmin.makePassword")}</button>
+            {secretError && <p className="note bad sm" role="alert">{secretError}</p>}
+          </form>
+        ))}
+      </Drawer>
+      <Drawer open={sensitive!==null && sensitive.type !== "password"} onClose={closeSensitive}
         title={sensitive?.type === "permanent" ? t("identityAdmin.permanent") : contactSent ? t("identityAdmin.requestSentTitle") : contactTitle}
         sub={sensitive?.user.fullName}
         footer={contactSent ? (
