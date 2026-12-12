@@ -48,7 +48,7 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     {
         var email=$"edit-{Guid.NewGuid():N}@institute.local";
         if (phone is not null) phone = $"+1202555{Interlocked.Increment(ref _phoneSequence):D4}";
-        using var r=await Send(token,HttpMethod.Post,"/api/Users",new { email, password=Password, fullName="Original", role, phone });
+        using var r=await Send(token,HttpMethod.Post,"/api/Users",new { email, password=Password, fullName="Original", role, phone, isForeignNational=true,username=$"fixture.{Guid.NewGuid():N}" });
         r.EnsureSuccessStatusCode();
         using var doc=JsonDocument.Parse(await r.Content.ReadAsStringAsync());
         return (doc.RootElement.GetProperty("data").GetProperty("id").GetInt32(),email,phone);
@@ -160,7 +160,21 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         Assert.NotEmpty(await Login(name1)); Assert.NotEmpty(await Login(name2));
         using var shared=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier="+12025550129",password=Password });
         Assert.Equal(HttpStatusCode.Unauthorized,shared.StatusCode);
-        var legacy=await Create(director);
+        // Explicitly seed a historical account; the production creation API now requires identity.
+        var legacyEmail=$"legacy-{Guid.NewGuid():N}@institute.local";
+        int legacyId;
+        using (var seedScope=_factory.Services.CreateScope())
+        {
+            var seedDb=seedScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var roleId=await seedDb.Set<Role>().Where(r=>r.Name=="Student").Select(r=>r.Id).SingleAsync();
+            var legacyUser=User.Create(legacyEmail,"temp","Legacy fixture",roleId);
+            var hasher=seedScope.ServiceProvider.GetRequiredService<LanguageInstitute.Application.Common.Interfaces.IPasswordHasherService>();
+            legacyUser.SetPasswordHash(hasher.HashPassword(legacyUser,Password));
+            seedDb.Set<User>().Add(legacyUser);
+            await seedDb.SaveChangesAsync();
+            legacyId=legacyUser.Id;
+        }
+        var legacy=(Id:legacyId,Email:legacyEmail);
         await Check(director,legacy.Id,new { email=(string?)null },HttpStatusCode.BadRequest);
         Assert.NotEmpty(await Login(legacy.Email));
         var newName=$"legacy.{Guid.NewGuid():N}";
@@ -223,6 +237,15 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
+    public async Task Admin_create_requires_identity_even_with_email()
+    {
+        var director=await Director();
+        using var rejected=await Send(director,HttpMethod.Post,"/api/Users",new {
+            email=$"missing-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Fixture",role="Student" });
+        Assert.Equal(HttpStatusCode.BadRequest,rejected.StatusCode);
+    }
+
+    [Fact]
     public void Dto_distinguishes_omission_null_and_false_and_disallows_presence_spoofing()
     {
         var options=new JsonSerializerOptions(JsonSerializerDefaults.Web);
@@ -255,7 +278,6 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     [Theory]
     [InlineData("{\"phone\":\"invalid\",\"fullName\":\"Must not change\"}",HttpStatusCode.BadRequest)]
     [InlineData("{\"email\":\"invalid\",\"isActive\":false}",HttpStatusCode.BadRequest)]
-    [InlineData("{\"email\":null}",HttpStatusCode.BadRequest)]
     [InlineData("{\"fullName\":null}",HttpStatusCode.BadRequest)]
     [InlineData("{\"isActive\":null}",HttpStatusCode.BadRequest)]
     public async Task Invalid_fields_fail_without_partial_edits(string json,HttpStatusCode status)
@@ -419,7 +441,7 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         var secondEmail=$"sibling-{Guid.NewGuid():N}@institute.local";
         const string phone="+989121234567";
         async Task<HttpResponseMessage> Add(string address,string? number,string password=Password)
-            => await Send(director,HttpMethod.Post,"/api/Users",new { email=address, password, fullName="Shared contact fixture", role="Student", phone=number });
+            => await Send(director,HttpMethod.Post,"/api/Users",new { email=address, password, fullName="Shared contact fixture", role="Student", phone=number, isForeignNational=true,username=$"fixture.{Guid.NewGuid():N}" });
         async Task<int> Id(HttpResponseMessage response)
         {
             response.EnsureSuccessStatusCode();

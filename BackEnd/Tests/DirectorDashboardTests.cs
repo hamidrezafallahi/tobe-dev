@@ -159,6 +159,7 @@ public class DirectorDashboardTests : IClassFixture<InstituteApiFactory>
         var email = $"dsh{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = name,
             password = "Student#12345",

@@ -488,7 +488,7 @@ public class NotificationEventTests : IClassFixture<WebPushApiFactory>
     {
         var email = $"evt{Guid.NewGuid():N}"[..12] + "@institute.local";
         var name = $"Learner {Guid.NewGuid():N}"[..16];
-        var res = await PostAsync(token, "/api/Users", new { email, fullName = name, password = StudentPassword, role = "Student" });
+        var res = await PostAsync(token, "/api/Users", new { isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}", email, fullName = name, password = StudentPassword, role = "Student" });
         res.EnsureSuccessStatusCode();
         return (IdOf(await res.Content.ReadAsStringAsync()), email, name);
     }

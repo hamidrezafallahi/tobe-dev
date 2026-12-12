@@ -192,6 +192,7 @@ public class EnrollmentStatusTests : IClassFixture<InstituteApiFactory>
         var email = $"stu{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Status Student",
             password = "Student#12345",

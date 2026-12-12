@@ -122,6 +122,7 @@ public class DebtorTests : IClassFixture<InstituteApiFactory>
         var email = $"dbt{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName,
             password = "Student#12345",

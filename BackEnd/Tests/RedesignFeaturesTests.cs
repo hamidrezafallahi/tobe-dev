@@ -548,6 +548,7 @@ public class RedesignFeaturesTests : IClassFixture<InstituteApiFactory>
         var email = $"rd{Guid.NewGuid():N}"[..12] + "@institute.local";
         var json = await SendAsync(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Redesign Student",
             password = StudentPw,

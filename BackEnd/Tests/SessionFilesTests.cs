@@ -184,6 +184,7 @@ public class SessionFilesTests : IClassFixture<InstituteApiFactory>
         var email = $"sf{Guid.NewGuid():N}"[..12] + "@institute.local";
         var id = await PostForIdAsync(director, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Files Student",
             password = "Student#12345",
