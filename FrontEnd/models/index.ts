@@ -984,7 +984,9 @@ export interface TermRevenueReport {
   overdueTotal?: number;
   discountTotal?: number;
   discountCount?: number;
+  /** Temporary legacy compatibility until PC-06. */
   byCourse?: Array<{ courseName: string; invoiced: number; collected: number; outstanding: number; invoiceCount: number }> | null;
+  byProgram?: Array<{ programId: number | null; programName: string | null; invoiced: number; collected: number; outstanding: number; invoiceCount: number }> | null;
 }
 
 // ─── Public site: courses, teachers, reviews, placement requests ────────────

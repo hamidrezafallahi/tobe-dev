@@ -827,7 +827,12 @@ public record TermRevenueReportDto(
     decimal OverdueTotal = 0,
     decimal DiscountTotal = 0,
     int DiscountCount = 0,
-    List<TermRevenueCourseDto>? ByCourse = null);
+    List<TermRevenueCourseDto>? ByCourse = null,
+    List<TermRevenueProgramDto>? ByProgram = null);
+
+/// <summary>Term invoice totals grouped by current program ID; null is the unmapped legacy group.</summary>
+public record TermRevenueProgramDto(int? ProgramId, string? ProgramName, decimal Invoiced,
+    decimal Collected, decimal Outstanding, int InvoiceCount);
 
 public record TermRevenueMethodBreakdownDto(string Method, decimal Amount, int Count);
 
