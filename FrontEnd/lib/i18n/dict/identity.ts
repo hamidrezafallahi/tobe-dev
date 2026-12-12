@@ -2,7 +2,7 @@ import type { Shape } from "@lib/i18n/shape";
 
 export const fa = { identityAdmin: {
   "deleted": "حذف‌شده",
-  "softDelete": "حذف نرم",
+  "softDelete": "حذف",
   "restore": "بازیابی",
   "restored": "حساب بازیابی شد؛ برای ورود باید فعال شود.",
   "deletedOk": "حساب حذف نرم شد",
@@ -43,7 +43,7 @@ export const fa = { identityAdmin: {
 
 export const en: Shape<typeof fa> = { identityAdmin: {
   "deleted": "Deleted",
-  "softDelete": "Soft delete",
+  "softDelete": "Delete",
   "restore": "Restore",
   "restored": "Account restored. Activate it before signing in.",
   "deletedOk": "Account soft-deleted",
