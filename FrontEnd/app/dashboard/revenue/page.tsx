@@ -68,7 +68,7 @@ export default function DashboardRevenuePage() {
           <>
             <label className="inpw" style={{ minWidth: 200 }}>
               <span className="sr-only">{t("revenue.term")}</span>
-              <select className="inp" value={termId} onChange={(e) => pickTerm(e.target.value)}>
+              <select data-testid="revenue-term" className="inp" value={termId} onChange={(e) => pickTerm(e.target.value)}>
                 {termList.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
@@ -76,7 +76,7 @@ export default function DashboardRevenuePage() {
                 ))}
               </select>
             </label>
-            <button type="button" className="btn sec" disabled={isFetching || Boolean(error) || !programs.length} onClick={exportCsv}>
+            <button type="button" data-testid="revenue-export" className="btn sec" disabled={isFetching || Boolean(error) || !programs.length} onClick={exportCsv}>
               <Icon name="download" size="s" />
               CSV
             </button>
@@ -142,7 +142,7 @@ export default function DashboardRevenuePage() {
                 rowKey={(c) => c.programId ?? "unassigned"}
                 empty={<p className="sm mut">{t("revenue.noInvoices")}</p>}
                 columns={[
-                  { header: t("revenue.colProgram"), cell: (c) => <b className="sm">{label(c)}</b> },
+                  { header: t("revenue.colProgram"), cell: (c) => <b data-testid={`revenue-program-${c.programId ?? "unassigned"}`} className="sm">{label(c)}</b> },
                   { header: t("revenue.invoiced"), end: true, cell: (c) => <span className="tabular-nums">{M(c.invoiced)}</span> },
                   { header: t("revenue.collected"), end: true, cell: (c) => <span className="tabular-nums">{M(c.collected)}</span> },
                   { header: t("revenue.remaining"), end: true, cell: (c) => <span className="tabular-nums">{M(c.outstanding)}</span> },

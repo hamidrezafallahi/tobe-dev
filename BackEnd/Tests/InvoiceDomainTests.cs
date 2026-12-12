@@ -33,6 +33,20 @@ public class InvoiceDomainTests
     }
 
     [Fact]
+    public void Zero_tariff_is_settled_without_receipt_or_overdue_debt()
+    {
+        var date = new DateOnly(2026, 8, 14);
+        var invoice = Invoice.IssueFromEnrollment(1, 1, "IRR", date, date,
+            [new InvoiceLineDraft("Free tuition", 0m, FeePlanId: 7)]);
+        Assert.Equal(InvoiceStatus.Paid, invoice.Status);
+        Assert.Equal(0m, invoice.RemainingAmount);
+        Assert.Equal(0m, invoice.PaidAmount);
+        Assert.Empty(invoice.Payments);
+        Assert.Equal(7, Assert.Single(invoice.LineItems).FeePlanId);
+        Assert.False(invoice.MarkOverdueIfPastDue(date.AddDays(1)));
+    }
+
+    [Fact]
     public void P054_Due_before_issue_is_rejected()
     {
         var issue = new DateOnly(2026, 8, 14);

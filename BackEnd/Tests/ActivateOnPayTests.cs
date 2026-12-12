@@ -97,6 +97,109 @@ public class ActivateOnPayTests : IClassFixture<ActivateOnPayApiFactory>
         Assert.Equal("PendingPayment", await EnrollmentStatusAsync(director, classId, secondEnrollmentId));
     }
 
+    [Fact]
+    public async Task Program_tuition_settles_pending_enrollment_without_changing_issued_price()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var teacherId = await FindUserIdAsync(director, "Teacher");
+        var (programId, classId, termId) = await CreateProgramClassAsync(director, teacherId);
+        var studentId = await CreateStudentAsync(director);
+        var enrollmentId = await EnrollAsync(director, classId, studentId);
+        Assert.Equal("PendingPayment", await EnrollmentStatusAsync(director, classId, enrollmentId));
+        using var missing = AuthedJson(director, HttpMethod.Post, "/api/Invoices", new { enrollmentId });
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(missing)).StatusCode);
+
+        using var defaultFee = AuthedJson(director, HttpMethod.Put, "/api/FeePlans",
+            new { programId, title = "Program default", amount = 500000m });
+        (await _client.SendAsync(defaultFee)).EnsureSuccessStatusCode();
+        using var termFee = AuthedJson(director, HttpMethod.Put, "/api/FeePlans",
+            new { programId, termId, title = "Program term", amount = 600000m });
+        var feeResponse = await _client.SendAsync(termFee);
+        feeResponse.EnsureSuccessStatusCode();
+        var feeId = JsonDocument.Parse(await feeResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var invoiceId = await IssueInvoiceAsync(director, enrollmentId);
+        var invoice = (await GetJsonAsync(director, $"/api/Invoices/{invoiceId}")).GetProperty("data");
+        Assert.Equal(600000m, invoice.GetProperty("totalAmount").GetDecimal());
+        Assert.Equal(feeId, invoice.GetProperty("lineItems")[0].GetProperty("feePlanId").GetInt32());
+        using var revise = AuthedJson(director, HttpMethod.Put, "/api/FeePlans",
+            new { programId, termId, title = "Revised term", amount = 900000m });
+        (await _client.SendAsync(revise)).EnsureSuccessStatusCode();
+        using var disc = AuthedJson(director, HttpMethod.Put, $"/api/Invoices/{invoiceId}/discount",
+            new { discountAmount = 100000m, reason = "Reviewed discount" });
+        (await _client.SendAsync(disc)).EnsureSuccessStatusCode();
+        using var partial = AuthedJson(director, HttpMethod.Post, $"/api/Invoices/{invoiceId}/payments",
+            new { amount = 200000m, method = "Cash" });
+        (await _client.SendAsync(partial)).EnsureSuccessStatusCode();
+        Assert.Equal("PendingPayment", await EnrollmentStatusAsync(director, classId, enrollmentId));
+        using var rest = AuthedJson(director, HttpMethod.Post, $"/api/Invoices/{invoiceId}/payments",
+            new { amount = 300000m, method = "Transfer" });
+        (await _client.SendAsync(rest)).EnsureSuccessStatusCode();
+        Assert.Equal("Active", await EnrollmentStatusAsync(director, classId, enrollmentId));
+        var paid = (await GetJsonAsync(director, $"/api/Invoices/{invoiceId}")).GetProperty("data");
+        Assert.Equal("Paid", paid.GetProperty("status").GetString());
+        Assert.Equal(600000m, paid.GetProperty("totalAmount").GetDecimal());
+        Assert.Equal(500000m, paid.GetProperty("netAmount").GetDecimal());
+        Assert.Equal(500000m, paid.GetProperty("paidAmount").GetDecimal());
+        Assert.Equal(0m, paid.GetProperty("remainingAmount").GetDecimal());
+        Assert.Equal("Program term", paid.GetProperty("lineItems")[0].GetProperty("description").GetString());
+        Assert.Equal(2, paid.GetProperty("payments").GetArrayLength());
+        var nextEnrollment = await EnrollAsync(director, classId, await CreateStudentAsync(director));
+        var nextId = await IssueInvoiceAsync(director, nextEnrollment);
+        var next = (await GetJsonAsync(director, $"/api/Invoices/{nextId}")).GetProperty("data");
+        Assert.Equal(900000m, next.GetProperty("totalAmount").GetDecimal());
+        Assert.Equal(feeId, next.GetProperty("lineItems")[0].GetProperty("feePlanId").GetInt32());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Free_or_fully_discounted_program_tuition_settles_without_receipt(bool free)
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var teacherId = await FindUserIdAsync(director, "Teacher");
+        var (programId, classId, _) = await CreateProgramClassAsync(director, teacherId, capacity: 1);
+        using var tariff = AuthedJson(director, HttpMethod.Put, "/api/FeePlans",
+            new { programId, title = "Program tuition", amount = free ? 0m : 100000m });
+        (await _client.SendAsync(tariff)).EnsureSuccessStatusCode();
+
+        var first = await EnrollAsync(director, classId, await CreateStudentAsync(director));
+        var second = await EnrollAsync(director, classId, await CreateStudentAsync(director));
+        foreach (var enrollmentId in new[] { first, second })
+        {
+            var invoiceId = await IssueInvoiceAsync(director, enrollmentId);
+            if (!free)
+            {
+                Assert.Equal("PendingPayment", await EnrollmentStatusAsync(director, classId, enrollmentId));
+                using var discount = AuthedJson(director, HttpMethod.Put, $"/api/Invoices/{invoiceId}/discount",
+                    new { discountAmount = 100000m, reason = "Full scholarship" });
+                (await _client.SendAsync(discount)).EnsureSuccessStatusCode();
+            }
+            var invoice = (await GetJsonAsync(director, $"/api/Invoices/{invoiceId}")).GetProperty("data");
+            Assert.Equal("Paid", invoice.GetProperty("status").GetString());
+            Assert.Equal(0m, invoice.GetProperty("remainingAmount").GetDecimal());
+            Assert.Equal(0m, invoice.GetProperty("paidAmount").GetDecimal());
+            Assert.Empty(invoice.GetProperty("payments").EnumerateArray());
+        }
+        Assert.Equal("Active", await EnrollmentStatusAsync(director, classId, first));
+        Assert.Equal("PendingPayment", await EnrollmentStatusAsync(director, classId, second));
+    }
+
+    private async Task<(int ProgramId, int ClassId, int TermId)> CreateProgramClassAsync(string token, int teacherId, int capacity = 8)
+    {
+        var code = $"PD{Guid.NewGuid():N}"[..12];
+        using var program = AuthedJson(token, HttpMethod.Post, "/api/Programs", new { name = code, code });
+        var programResponse = await _client.SendAsync(program);
+        programResponse.EnsureSuccessStatusCode();
+        var programId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var terms = await GetJsonAsync(token, "/api/Terms");
+        var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
+        using var cls = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
+        { title = code, level = "A2", termId, programId, teacherUserId = teacherId, capacity, plannedSessionCount = 24, sessionDurationMinutes = 90 });
+        var classResponse = await _client.SendAsync(cls);
+        classResponse.EnsureSuccessStatusCode();
+        return (programId, JsonDocument.Parse(await classResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32(), termId);
+    }
+
     private async Task<int> EnrollAsync(string token, int classId, int studentUserId)
     {
         using var enroll = AuthedJson(token, HttpMethod.Post, $"/api/Classes/{classId}/enroll", new { studentUserId });

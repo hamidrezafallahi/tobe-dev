@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { readFile } from "node:fs/promises";
 
 // Same isolated host and fixture credentials as the scheduling browser test.
 const API = "http://127.0.0.1:18080/api";
@@ -88,4 +89,27 @@ try {
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
   assert.ok(overflow<=1,"mobile horizontal overflow: "+overflow);
   console.log("PC03B_BROWSER_REAL_API_COMPLETE: program, term, class and legacy fee management");
+
+  // Extend the same disposable browser/API/PG session; no additional build or gateway.
+  const student = await api("/Users","POST",{email:"pc03d-browser-student@example.invalid",fullName:"PC03D Synthetic Student",password:"Fixture#12345",role:"Student"},token);
+  const enrollment = await api("/Classes/"+cls.id+"/enroll","POST",{studentUserId:student.id},token);
+  const invoice = await api("/Invoices","POST",{enrollmentId:enrollment.id},token);
+  assert.equal(invoice.totalAmount,1700000);
+  await api("/Invoices/"+invoice.id+"/discount","PUT",{discountAmount:200000,reason:"Synthetic discount"},token);
+  await api("/Invoices/"+invoice.id+"/payments","POST",{amount:500000,method:"Cash"},token);
+  const report=await api("/Invoices/revenue?termId="+term.id,"GET",undefined,token);
+  const group=report.byProgram.find(p=>p.programId===program.id);
+  assert.deepEqual(group,{programId:program.id,programName:program.name,invoiced:1500000,collected:500000,outstanding:1000000,invoiceCount:1});
+  await page.goto(SITE+"/dashboard/revenue");
+  await page.locator('[data-testid="revenue-term"] option[value="'+term.id+'"]').waitFor({state:"attached"});
+  await page.getByTestId("revenue-term").selectOption(String(term.id));
+  await page.locator('[data-testid="revenue-program-'+program.id+'"]:visible').waitFor();
+  const downloadPromise=page.waitForEvent("download");
+  await page.getByTestId("revenue-export").click();
+  const csv=await readFile(await (await downloadPromise).path(),"utf8");
+  assert.ok(csv.includes("Program ID,Program,Invoiced,Collected,Outstanding,Invoices"));
+  assert.ok(csv.includes(program.id+","+program.name+",1500000,500000,1000000,1"));
+  const revenueOverflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+  assert.ok(revenueOverflow<=1,"mobile revenue overflow: "+revenueOverflow);
+  console.log("PC03D_BROWSER_PROGRAM_REVENUE_COMPLETE: real API, mobile report and CSV");
 } finally { await browser.close(); }

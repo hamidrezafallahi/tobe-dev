@@ -47,6 +47,15 @@ on:
       - 'BackEnd/Infrastructure/Persistence/Migrations/*ProgramFeePlans*.cs'
       - 'BackEnd/Tests/FeePlan*Tests.cs'
       - 'BackEnd/Tests/InvoiceTests.cs'
+      - 'BackEnd/Domain/Entities/Invoice.cs'
+      - 'BackEnd/Application/Handler/**/BillingInvoice*.cs'
+      - 'BackEnd/Tests/Invoice*Tests.cs'
+      - 'BackEnd/Tests/ActivateOnPayTests.cs'
+      - 'BackEnd/Tests/PaymentTests.cs'
+      - 'BackEnd/Tests/OnlineGatewayTests.cs'
+      - 'BackEnd/Tests/TermRevenueTests.cs'
+      - 'BackEnd/Tests/StudentInvoiceTests.cs'
+      - 'FrontEnd/app/dashboard/revenue/page.tsx'
       - '.github/workflows/program-class-validation.yml'
 permissions:
   contents: read
@@ -63,7 +72,7 @@ jobs:
           dotnet-version: '10.0.405'
       - name: Domain and API catalog regressions (no deploy)
         working-directory: scripts/identity-discovery
-        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests|FullyQualifiedName~FeePlanTests|FullyQualifiedName~FeePlanDomainTests|FullyQualifiedName~InvoiceTests' --logger 'console;verbosity=normal'
+        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests|FullyQualifiedName~FeePlanTests|FullyQualifiedName~FeePlanDomainTests|FullyQualifiedName~InvoiceTests|FullyQualifiedName~InvoiceDomainTests|FullyQualifiedName~InvoiceDiscountTests|FullyQualifiedName~InvoiceVoidTests|FullyQualifiedName~InvoiceOverdueTests|FullyQualifiedName~InvoicePdfTests|FullyQualifiedName~InvoiceDebtReminderTests|FullyQualifiedName~PaymentTests|FullyQualifiedName~OnlineGatewayTests|FullyQualifiedName~ActivateOnPayTests|FullyQualifiedName~ActivateOnPayOffTests|FullyQualifiedName~StudentInvoiceTests|FullyQualifiedName~TermRevenueTests|FullyQualifiedName~EnrollmentTransferTests|FullyQualifiedName~DirectorDashboardTests' --logger 'console;verbosity=normal'
   class-form-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -28,7 +28,7 @@ public class OnlineGatewayTests : IClassFixture<OnlineGatewayApiFactory>
         var policy = await GetJsonAsync(director, "/api/Invoices/billing-policy");
         Assert.True(policy.GetProperty("data").GetProperty("onlineGatewayEnabled").GetBoolean());
 
-        var invoiceId = await IssueInvoiceAsync(director, 250_000);
+        var invoiceId = await IssueInvoiceAsync(director, 250_000, fromProgram: true);
         using var start = AuthedJson(director, HttpMethod.Post, $"/api/Invoices/{invoiceId}/gateway/start", new { });
         var startRes = await _client.SendAsync(start);
         startRes.EnsureSuccessStatusCode();
@@ -87,15 +87,25 @@ public class OnlineGatewayTests : IClassFixture<OnlineGatewayApiFactory>
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(start)).StatusCode);
     }
 
-    private async Task<int> IssueInvoiceAsync(string token, decimal amount)
+    private async Task<int> IssueInvoiceAsync(string token, decimal amount, bool fromProgram = false)
     {
         var teacherId = await FindUserIdAsync(token, "Teacher");
-        var classId = await CreateClassAsync(token, teacherId);
+        int? programId = null;
+        if (fromProgram)
+        {
+            var code = $"PG{Guid.NewGuid():N}"[..12];
+            using var program = AuthedJson(token, HttpMethod.Post, "/api/Programs", new { name = code, code });
+            var created = await _client.SendAsync(program);
+            created.EnsureSuccessStatusCode();
+            programId = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        }
+        var classId = await CreateClassAsync(token, teacherId, programId);
         var student = await CreateStudentAsync(token);
         await EnrollAsync(token, classId, student);
         using var fee = AuthedJson(token, HttpMethod.Put, "/api/FeePlans", new
         {
-            classId,
+            classId = fromProgram ? (int?)null : classId,
+            programId,
             title = "Gw fee",
             amount
         });
@@ -131,7 +141,7 @@ public class OnlineGatewayTests : IClassFixture<OnlineGatewayApiFactory>
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
     }
 
-    private async Task<int> CreateClassAsync(string token, int teacherUserId)
+    private async Task<int> CreateClassAsync(string token, int teacherUserId, int? programId = null)
     {
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
@@ -141,6 +151,9 @@ public class OnlineGatewayTests : IClassFixture<OnlineGatewayApiFactory>
             level = "B1",
             termId,
             teacherUserId,
+            programId,
+            plannedSessionCount = programId.HasValue ? (int?)24 : null,
+            sessionDurationMinutes = programId.HasValue ? (int?)90 : null,
             capacity = 10
         });
         var res = await _client.SendAsync(req);
