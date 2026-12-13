@@ -8,7 +8,7 @@ internal static class DirectProgramClassFixture
 {
     // Fixed synthetic IDs are only used in the guarded disposable database.
     public static async Task RunAsync(AppDbContext db, NpgsqlConnection sql,
-        string identityMigration, string directMigration, string syllabusMigration, string programFeesMigration)
+        string identityMigration, string directMigration, string syllabusMigration, string programFeesMigration, string publicCatalogMigration)
     {
         async Task Execute(string statement)
         {
@@ -108,6 +108,9 @@ internal static class DirectProgramClassFixture
             """);
         await ProgramFeeMigrationFixture.RunAsync(db, sql, syllabusMigration, programFeesMigration);
         await Execute("""DELETE FROM public."FeePlans" WHERE "Id" IN (910011,910012)""");
+        await migrator.MigrateAsync(programFeesMigration);
+        await ProgramPublicCatalogFixture.RunAsync(db, sql, programFeesMigration, publicCatalogMigration);
+        await migrator.MigrateAsync(syllabusMigration);
 
         await Execute("""UPDATE public."CourseClasses" SET "SyllabusSummary"='Independent class syllabus' WHERE "Id"=910001""");
         try

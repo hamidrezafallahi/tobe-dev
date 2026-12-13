@@ -50,6 +50,7 @@ const string identityMigration = "20261211200000_VerifiedIdentityStorage";
 const string directClassMigration = "20261212120000_DirectProgramClass";
 const string syllabusMigration = "20261212130000_ClassOwnedSyllabus";
 const string programFeesMigration = "20261212140000_ProgramFeePlans";
+const string publicCatalogMigration = "20261212150000_ProgramPublicCatalog";
 if (identityChange)
 {
     // The historical authorization tests intentionally run at the 56-migration
@@ -72,18 +73,18 @@ if (identityChange)
         var registered = restored.Database.GetMigrations().ToArray();
         var restoredApplied = (await restored.Database.GetAppliedMigrationsAsync()).ToArray();
         if (restoredApplied.Length != 56 || restoredApplied[^1] != baselineMigration
-            || !registered.SequenceEqual(restoredApplied.Concat(new[] { identityMigration, directClassMigration, syllabusMigration, programFeesMigration })))
+            || !registered.SequenceEqual(restoredApplied.Concat(new[] { identityMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration })))
             throw new InvalidOperationException("Unexpected restored fixture migration inventory.");
         if (restored.Database.HasPendingModelChanges())
             throw new InvalidOperationException("Restored fixture current EF model differs from snapshot.");
 
-        await restored.GetService<IMigrator>().MigrateAsync(programFeesMigration);
+        await restored.GetService<IMigrator>().MigrateAsync(publicCatalogMigration);
         if (!(await restored.Database.GetAppliedMigrationsAsync()).SequenceEqual(registered))
             throw new InvalidOperationException("Restored fixture did not reach current registered migration head.");
         Console.WriteLine("RESTORED_FIXTURE_CURRENT_SCHEMA_COMPLETE");
     }
     await IdentityChangeFixture.RunAsync(connection);
-    await ClassPlanningFixture.RunAsync(connection, programFeesMigration);
+    await ClassPlanningFixture.RunAsync(connection, publicCatalogMigration);
     await LegacyFeeCutoverFixture.RunAsync(connection);
     return;
 }
@@ -101,7 +102,7 @@ if (releaseMigration)
     if (baselineApplied.Length != 56 || baselineApplied[^1] != baselineMigration
         || !baselineApplied.SequenceEqual(expectedBaseline))
         throw new InvalidOperationException("Unexpected identity fixture baseline migration sequence.");
-    if (!registered.SequenceEqual(baselineApplied.Concat(new[] { identityMigration, directClassMigration, syllabusMigration, programFeesMigration })))
+    if (!registered.SequenceEqual(baselineApplied.Concat(new[] { identityMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration })))
         throw new InvalidOperationException("Unexpected registered migrations after identity baseline; review the migration validation inventory.");
     if (releaseDb.Database.HasPendingModelChanges())
         throw new InvalidOperationException("EF model differs from snapshot; migration validation cannot proceed.");
@@ -128,7 +129,7 @@ if (releaseMigration)
         throw new InvalidOperationException("Release migration did not install expected storage.");
     // Exercise the new registered migration separately, with populated legacy data.
     // The helper rolls back only the direct-class migration and cleans its fixture rows.
-    await DirectProgramClassFixture.RunAsync(releaseDb, checkDb, identityMigration, directClassMigration, syllabusMigration, programFeesMigration);
+    await DirectProgramClassFixture.RunAsync(releaseDb, checkDb, identityMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration);
     await migrator.MigrateAsync(baselineMigration);
     if (!await Check("""
         SELECT to_regclass('public."IdentityChangeRequests"') IS NULL

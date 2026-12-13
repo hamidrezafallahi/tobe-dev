@@ -425,6 +425,12 @@ public class AcademicProgramConfiguration : IEntityTypeConfiguration<AcademicPro
         builder.Property(x => x.Code).HasMaxLength(40).IsRequired();
         builder.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.Property(x => x.Description).HasMaxLength(1000);
+        builder.Property(x => x.PublicAudience).HasMaxLength(1000);
+        builder.Property(x => x.PublicDescription).HasMaxLength(8000);
+        builder.Property(x => x.PublicHighlights).HasMaxLength(2000);
+        builder.Property(x => x.PublicImageUrl).HasMaxLength(500);
+        builder.Property(x => x.PublicLanguage).HasMaxLength(60);
+        builder.Property(x => x.PublicShortDescription).HasMaxLength(500);
     }
 }
 
