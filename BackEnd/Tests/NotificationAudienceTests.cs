@@ -53,13 +53,23 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
     }
 
     [Theory]
-    [InlineData("Class", true, false, false)]
-    [InlineData("Course", true, true, false)]
-    [InlineData("Program", true, true, false)]
-    public async Task Broadcast_reaches_only_the_chosen_group(string audience, bool a, bool b, bool outsider)
+    [InlineData("Class", true, false, false, false)]
+    [InlineData("Course", true, true, false, false)]
+    [InlineData("Program", true, true, false, false)]
+    [InlineData("Course", true, true, false, true)]
+    [InlineData("Program", true, true, true, true)]
+    public async Task Broadcast_reaches_only_the_chosen_group(string audience, bool a, bool b, bool outsider, bool includeDirectClass)
     {
         var f = await ArrangeAsync();
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        (int Id, string Email)? unrelated = null;
+        if (includeDirectClass)
+        {
+            var teacherId = (await GetDataAsync(director, "/api/Users?role=Teacher"))[0].GetProperty("id").GetInt32();
+            var classId = await CreateClassAsync(director, teacherId, null, f.ProgramId);
+            (await PostAsync(director, $"/api/Classes/{classId}/enroll", new { studentUserId = f.Outsider.Id })).EnsureSuccessStatusCode();
+            unrelated = await CreateStudentAsync(director);
+        }
         var targetId = audience switch { "Class" => f.ClassA, "Course" => f.CourseId, _ => f.ProgramId };
         var marker = Marker();
 
@@ -76,6 +86,8 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(a, await HasNotificationAsync(f.StudentA.Email, marker));
         Assert.Equal(b, await HasNotificationAsync(f.StudentB.Email, marker));
         Assert.Equal(outsider, await HasNotificationAsync(f.Outsider.Email, marker));
+        if (unrelated is { } other)
+            Assert.False(await HasNotificationAsync(other.Email, marker));
     }
 
     [Fact]
@@ -230,11 +242,13 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
     private static int Id(string json) =>
         JsonDocument.Parse(json).RootElement.GetProperty("data").GetProperty("id").GetInt32();
 
-    private async Task<int> CreateClassAsync(string token, int teacherUserId, int? courseId)
+    private async Task<int> CreateClassAsync(string token, int teacherUserId, int? courseId, int? programId = null)
     {
         var termId = (await GetDataAsync(token, "/api/Terms"))[0].GetProperty("id").GetInt32();
         var title = $"Aud {Guid.NewGuid():N}"[..14];
-        var res = courseId is null
+        var res = programId is int directProgramId
+            ? await PostAsync(token, "/api/Classes", new { title, level = "B1", termId, teacherUserId, capacity = 10, programId = directProgramId, plannedSessionCount = 12, sessionDurationMinutes = 90 })
+            : courseId is null
             ? await PostAsync(token, "/api/Classes", new { title, level = "B1", termId, teacherUserId, capacity = 10 })
             : await PostAsync(token, $"/api/Courses/{courseId}/classes", new { termId, teacherUserId, title, capacity = 10 });
         res.EnsureSuccessStatusCode();
