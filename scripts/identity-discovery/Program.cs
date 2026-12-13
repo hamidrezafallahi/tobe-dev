@@ -58,7 +58,7 @@ if (freshFinal)
 
     var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
     {
-        EnvironmentName = Environments.Development, Args = []
+        EnvironmentName = Environments.Staging, Args = []
     });
     builder.Configuration["ConnectionStrings:DefaultConnection"] = connection;
     builder.Services.AddApplication();
