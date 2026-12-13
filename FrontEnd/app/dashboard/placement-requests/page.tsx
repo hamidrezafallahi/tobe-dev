@@ -373,9 +373,10 @@ export default function PlacementRequestsDashboardPage() {
               {selected.requestedClassTitle ? (
                 <>
                   <dt>{t("preq.requestedClass")}</dt>
-                  <dd>{selected.requestedClassTitle}</dd>
+                  <dd>{selected.requestedProgramName ? `${selected.requestedProgramName} · ` : ""}{selected.requestedClassTitle}</dd>
                 </>
               ) : null}
+              {selected.requestedClassId ? <><dt>{t("programPublic.admission")}</dt><dd><Link className="lnk" href={`/dashboard/placement/admit?requestedClassId=${selected.requestedClassId}`}>{t("programPublic.reviewAdmission")}</Link></dd></> : null}
               <dt>{t("preq.created")}</dt>
               <dd>
                 {fmtDayDate(selected.createdAt)} {fmtTime(selected.createdAt)}

@@ -13,3 +13,5 @@ public record GetProgramPublicProfilesAdminQuery
 public record UpsertProgramPublicProfileCommand(int ProgramId, string? Language, string? ShortDescription,
     string? Description, string? Highlights, string? Audience, string? ImageUrl, bool IsPublished,
     int SortOrder, int ActorUserId) : IRequest<ServiceResult<ProgramPublicProfileAdminDto>>;
+
+public record GetPublicPlacementClassQuery(int ClassId) : IRequest<ServiceResult<PublicPlacementClassDto>>;

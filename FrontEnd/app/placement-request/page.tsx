@@ -5,8 +5,9 @@ import PublicShell from "@components/shell/PublicShell";
 import { Crumbs, Icon } from "@components/ui/kit";
 import type { MessageKey } from "@lib/i18n/messages";
 import { getI18n } from "@lib/i18n/server";
-import { serverGet } from "@lib/serverApi";
+import { serverGet, serverGetRecord } from "@lib/serverApi";
 import type { PublicCourseCard } from "@models/index";
+import { parsePublicClassId, type ProgramCard, type PlacementClass } from "@lib/programPublic";
 
 import PlacementRequestClient from "./PlacementRequestClient";
 
@@ -21,11 +22,17 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const revalidate = 600;
 
-export default async function PlacementRequestPage() {
-  const courses = (await serverGet<PublicCourseCard[]>("PublicCourses")) ?? [];
+export default async function PlacementRequestPage({searchParams}:{searchParams:Promise<{classId?:string}>}) {
+  const sp=await searchParams;
+  const classId=parsePublicClassId(sp.classId);
+  const [courses,programs,selection]=await Promise.all([
+    serverGet<PublicCourseCard[]>("PublicCourses"),
+    serverGet<ProgramCard[]>("PublicPrograms",0),
+    classId===null?Promise.resolve(null):serverGetRecord<PlacementClass>(`PublicPrograms/classes/${classId}/placement`,0)
+  ]);
   const { t, num } = await getI18n();
   const languages = Object.entries(
-    courses.reduce<Record<string, number>>((acc, c) => {
+    [...(programs??[]),...(courses??[])].reduce<Record<string, number>>((acc, c) => {
       if (c.language) acc[c.language] = (acc[c.language] ?? 0) + 1;
       return acc;
     }, {})
@@ -43,7 +50,7 @@ export default async function PlacementRequestPage() {
       <section className="py-8 sm:py-12">
         <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] sm:grid-cols-[minmax(0,1fr)_var(--aside-t,300px)]" style={{ ["--aside" as string]: "340px", ["--aside-t" as string]: "280px" }}>
           <Suspense fallback={<div className="card raise" style={{ minHeight: 360 }} />}>
-            <PlacementRequestClient languages={languages} />
+            <PlacementRequestClient key={String(classId??sp.classId??"general")} languages={languages} selection={selection} invalidSelection={sp.classId!==undefined&&!selection} />
           </Suspense>
           <aside className="flex flex-col gap-4">
             <div className="card flat flex flex-col gap-4">

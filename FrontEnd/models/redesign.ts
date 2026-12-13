@@ -357,6 +357,8 @@ export interface PublicCourseClassFull {
   slots?: ClassSlot[] | null;
   courseId?: number | null;
   courseName?: string | null;
+  programId?: number | null;
+  programName?: string | null;
   deliveryMode?: string;
   format?: string;
 }

@@ -143,7 +143,7 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         var director = await LoginAsync("director@institute.local", Pw);
         var student = await LoginAsync("student@institute.local", Pw);
         var (teacherId, _) = await CreateUserAsync(director, "Teacher", "Public Program Teacher");
-        await PublishTeacherAsync(director, teacherId, true);
+        var teacherProfileId = await PublishTeacherAsync(director, teacherId, true);
         var code = $"PP{Guid.NewGuid():N}"[..12];
         async Task<JsonElement> Send(HttpMethod method, string url, object body)
         {
@@ -164,16 +164,20 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
             })).GetProperty("id").GetInt32();
         var a = await Class("A1");
         var b = await Class("A2");
-        await Class("B1", "Private", 1);
+        var privateClass = await Class("B1", "Private", 1);
         var full = await Class("B2", capacity: 1);
         var (studentId, _) = await CreateUserAsync(director, "Student", "Full Class Student");
         await Send(HttpMethod.Post, $"/api/Classes/{full}/enroll", new { studentUserId = studentId });
         var legacyCourse = (await Send(HttpMethod.Post, "/api/Courses", new { programId = pid, name = code + " legacy", levelCode = "C1", defaultCapacity = 8, defaultDurationMinutes = 90 })).GetProperty("id").GetInt32();
-        await Send(HttpMethod.Post, $"/api/Courses/{legacyCourse}/classes", new { termId, teacherUserId = teacherId });
+        var legacyClass = (await Send(HttpMethod.Post, $"/api/Courses/{legacyCourse}/classes", new { termId, teacherUserId = teacherId })).GetProperty("id").GetInt32();
         await Send(HttpMethod.Put, "/api/FeePlans", new { programId = pid, title = "Default", amount = 1000000m });
         await Send(HttpMethod.Put, "/api/FeePlans", new { programId = pid, termId, title = "Term", amount = 1200000m });
         await Send(HttpMethod.Put, "/api/FeePlans", new { classId = b, title = "Free override", amount = 0m });
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicPrograms/{pid}")).StatusCode);
+        async Task<HttpResponseMessage> Request(int? classId, string language = "English") => await _client.PostAsJsonAsync("/api/PlacementRequests", new
+        { firstName = "Program", lastName = "Applicant", phone = "09123456789", age = 20, language, currentLevel = "A1", preferredMode = "Group", requestedClassId = classId });
+        Assert.Equal(HttpStatusCode.Conflict, (await Request(a)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicPrograms/classes/{a}/placement")).StatusCode);
         var profile = new { language = "English", description = "Public only", highlights = "One\nTwo", imageUrl = "/uploads/program.jpg", isPublished = true };
         using var denied = AuthedJson(student, HttpMethod.Put, $"/api/PublicPrograms/{pid}/profile", profile);
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(denied)).StatusCode);
@@ -201,9 +205,38 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(1200000m, first.GetProperty("feeAmount").GetDecimal());
         Assert.Equal(0m, second.GetProperty("feeAmount").GetDecimal());
         Assert.Equal("Public Program Teacher", first.GetProperty("teacherName").GetString());
+        Assert.Equal(teacherProfileId, first.GetProperty("teacherProfileId").GetInt32());
+        var choice = (await GetAnonAsync($"/api/PublicPrograms/classes/{a}/placement")).GetProperty("data");
+        Assert.Equal(pid, choice.GetProperty("programId").GetInt32());
+        Assert.Equal("English", choice.GetProperty("language").GetString());
+        Assert.Equal("A1", choice.GetProperty("level").GetString());
+        foreach (var unavailable in new[] { privateClass, full, legacyClass, int.MaxValue, 0 })
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicPrograms/classes/{unavailable}/placement")).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await Request(unavailable)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await Request(a, "German")).StatusCode);
+        var sent = await Request(a);
+        sent.EnsureSuccessStatusCode();
+        var requestId = Data(await sent.Content.ReadAsStringAsync()).GetProperty("id").GetInt32();
+        var requestRow = (await GetAuthedAsync(director, $"/api/PlacementRequests?id={requestId}")).GetProperty("data").GetProperty("items")[0];
+        Assert.Equal(a, requestRow.GetProperty("requestedClassId").GetInt32());
+        Assert.Equal(pid, requestRow.GetProperty("requestedProgramId").GetInt32());
+        Assert.Equal(code, requestRow.GetProperty("requestedProgramName").GetString());
+        Assert.Equal("A1", requestRow.GetProperty("currentLevel").GetString());
+        var after = (await GetAnonAsync($"/api/PublicPrograms/classes/{a}/placement")).GetProperty("data");
+        Assert.Equal(choice.GetProperty("seatsLeft").GetInt32(), after.GetProperty("seatsLeft").GetInt32());
+        var teacherDetail = (await GetAnonAsync($"/api/Teachers/{teacherProfileId}")).GetProperty("data");
+        var teacherClasses = teacherDetail.GetProperty("openClasses").EnumerateArray().ToArray();
+        Assert.Contains(teacherClasses, c => c.GetProperty("id").GetInt32() == a && c.GetProperty("programId").GetInt32() == pid);
+        Assert.DoesNotContain(teacherClasses, c => new[] { privateClass, full, legacyClass }.Contains(c.GetProperty("id").GetInt32()));
+        (await Request(null)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicCourses/{legacyCourse}")).StatusCode);
         await Send(HttpMethod.Put, $"/api/PublicPrograms/{pid}/profile", new { language = "English", isPublished = false });
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicPrograms/{pid}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Request(a)).StatusCode);
+        var hiddenTeacher = (await GetAnonAsync($"/api/Teachers/{teacherProfileId}")).GetProperty("data");
+        Assert.DoesNotContain(hiddenTeacher.GetProperty("openClasses").EnumerateArray(), c => c.GetProperty("id").GetInt32() == a);
     }
 
     // ───────────────────────────── Teachers ─────────────────────────────

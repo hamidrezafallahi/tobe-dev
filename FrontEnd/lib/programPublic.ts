@@ -4,7 +4,7 @@ export type ProgramCard = {
 };
 export type ProgramClass = {
   id: number; title: string; level: string; termName: string; termStartDate: string; termEndDate: string;
-  teacherName: string | null; capacity: number; seatsLeft: number; deliveryMode: string; format: string;
+  teacherName: string | null; teacherProfileId?: number | null; capacity: number; seatsLeft: number; deliveryMode: string; format: string;
   sessionCount: number | null; durationMinutes: number | null; syllabusSummary: string | null;
   feeAmount: number | null; feeCurrency: string | null; slots: { dayOfWeek: number; start: string; end: string }[];
 };
@@ -51,3 +51,7 @@ export function filterPrograms(items: ProgramCard[], language: string, level: st
     (!openOnly || p.openClassCount > 0) && (!q || [p.name,p.language,p.shortDescription,...p.levels].join(" ").toLowerCase().includes(q)))
     .sort((a,b)=>a.sortOrder-b.sortOrder || a.id-b.id);
 }
+
+export type PlacementClass = { classId:number; title:string; level:string; language:string; termName:string; programId:number|null; programName:string|null; courseId:number|null; deliveryMode:string; format:string; seatsLeft:number };
+export function parsePublicClassId(value:unknown):number|null { return typeof value==="string"&&/^[1-9]\d{0,9}$/.test(value)&&Number(value)<=2147483647?Number(value):null; }
+export function placementClassHref(id:number){return `/placement-request?classId=${id}`;}

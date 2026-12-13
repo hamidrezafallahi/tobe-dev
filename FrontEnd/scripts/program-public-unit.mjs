@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { profileForm, profilePayload, safeProgramImage, filterPrograms } from "../lib/programPublic.ts";
+import { profileForm, profilePayload, safeProgramImage, filterPrograms, parsePublicClassId, placementClassHref } from "../lib/programPublic.ts";
 const p={programId:7,programName:"Teens",programIsActive:true,language:null,shortDescription:null,description:null,highlights:null,audience:null,imageUrl:null,isPublished:false,sortOrder:0};
 const blank=profileForm(p);
 assert.deepEqual(profilePayload(blank,true),{language:null,shortDescription:null,description:null,highlights:null,audience:null,imageUrl:null,isPublished:false,sortOrder:0});
@@ -19,3 +19,8 @@ assert.deepEqual(filterPrograms(items,"German","A2","",false),[]);
 assert.deepEqual(filterPrograms(items,"","","",true).map(x=>x.id),[2]);
 assert.deepEqual(items.map(x=>x.id),[2,1]);
 console.log("PC04B_PUBLIC_PROGRAM_CONTRACT_COMPLETE");
+
+for (const value of ["0","-1","1.5","1e3","2147483648","01",["1","2"],undefined]) assert.equal(parsePublicClassId(value),null);
+assert.equal(parsePublicClassId("123"),123);
+assert.equal(placementClassHref(123),"/placement-request?classId=123");
+console.log("PC04C_CLASS_SELECTION_CONTRACT_COMPLETE");

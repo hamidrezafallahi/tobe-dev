@@ -285,10 +285,14 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
 
         var classes = await db.CourseClasses
             .AsNoTracking()
-            .Where(c => c.TeacherUserId == profile.UserId && c.IsActive)
+            .Where(c => c.TeacherUserId == profile.UserId && c.IsActive && c.Format != ClassFormat.Private
+                && ((c.CourseId != null && db.CoursePublicProfiles.Any(p => p.CourseId == c.CourseId && p.IsPublished && !p.IsDeleted && p.Course.IsActive && !p.Course.IsDeleted))
+                || (c.CourseId == null && c.Program != null && c.Program.IsActive && !c.Program.IsDeleted && c.Program.PublicIsPublished)))
             .Select(c => new
             {
                 c.CourseId,
+                c.ProgramId,
+                ProgramName = c.CourseId == null && c.Program != null ? c.Program.Name : null,
                 CourseName = c.Course != null ? c.Course.Name : null,
                 CourseLevel = c.Course != null ? c.Course.LevelCode : null,
                 c.Title,
@@ -302,14 +306,14 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
             .Select(p => p.CourseId)
             .ToListAsync(cancellationToken);
 
-        // One row per catalog course; classes without a course are listed by their own title.
+        // Published legacy courses or published programs, grouped by program and class level.
         var courses = classes
-            .GroupBy(c => c.CourseId is null ? $"class:{c.Title}" : $"course:{c.CourseId}")
+            .GroupBy(c => c.CourseId is null ? $"program:{c.ProgramId}:{c.Level}" : $"course:{c.CourseId}")
             .Select(g =>
             {
                 var first = g.First();
                 return first.CourseId is null
-                    ? new TeacherCourseDto(null, first.Title, first.Level, false)
+                    ? new TeacherCourseDto(null, first.ProgramName ?? first.Title, first.Level, false, first.ProgramId)
                     : new TeacherCourseDto(
                         first.CourseId,
                         first.CourseName ?? first.Title,
@@ -329,13 +333,10 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
             .ToListAsync(cancellationToken);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var open = await db.CourseClasses
-            .AsNoTracking()
-            .Where(c => c.TeacherUserId == profile.UserId
-                && c.IsActive
-                && c.Format != ClassFormat.Private
-                && c.Term.Status == AcademicTermStatus.Open
-                && c.Term.EndDate >= today)
+        var directIds = PublicProgramCatalog.OpenClasses(db, today).Select(c => c.Id);
+        var legacyIds = PublicProgramCatalog.LegacyOpenClasses(db, today).Select(c => c.Id);
+        var open = await db.CourseClasses.AsNoTracking()
+            .Where(c => c.TeacherUserId == profile.UserId && (directIds.Contains(c.Id) || legacyIds.Contains(c.Id)))
             .Select(c => new
             {
                 c.Id,
@@ -346,6 +347,8 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
                 c.DeliveryMode,
                 c.Format,
                 c.CourseId,
+                c.ProgramId,
+                ProgramName = c.CourseId == null && c.Program != null ? c.Program.Name : null,
                 CourseName = c.Course != null ? c.Course.Name : null,
                 Active = c.Enrollments.Count(e => e.Status == EnrollmentStatus.Active)
             })
@@ -356,7 +359,7 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
             .Select(c => new PublicCourseClassDto(
                 c.Id, c.Title, c.Level, c.TermName, profile.User.FullName, c.Capacity,
                 Math.Max(0, c.Capacity - c.Active), openSlots.GetValueOrDefault(c.Id) ?? [], c.CourseId, c.CourseName,
-                c.DeliveryMode.ToString(), c.Format.ToString()))
+                c.DeliveryMode.ToString(), c.Format.ToString(), c.CourseId == null ? c.ProgramId : null, c.ProgramName))
             .ToList();
         var ratingValues = reviews.Select(r => r.Rating).ToList();
 
@@ -596,15 +599,17 @@ public class GetPlacementRequestsQueryHandler(IUnitOfWork db)
             .ToListAsync(cancellationToken);
 
         var classIds = items.Where(p => p.RequestedClassId != null).Select(p => p.RequestedClassId!.Value).Distinct().ToList();
-        var classTitles = classIds.Count == 0
-            ? new Dictionary<int, string>()
-            : await db.CourseClasses.AsNoTracking()
-                .Where(c => classIds.Contains(c.Id))
-                .ToDictionaryAsync(c => c.Id, c => c.Title, cancellationToken);
+        var classTitles = await db.CourseClasses.AsNoTracking()
+            .Where(c => classIds.Contains(c.Id))
+            .Select(c => new { c.Id, c.Title, c.ProgramId, ProgramName = c.Program != null ? c.Program.Name : null })
+            .ToDictionaryAsync(c => c.Id, cancellationToken);
 
         return ServiceResult<PlacementRequestListDto>.Ok(new PlacementRequestListDto(
-            total, newCount, items.Select(p => PublicSiteMap.ToDto(p,
-                p.RequestedClassId is int cid ? classTitles.GetValueOrDefault(cid) : null)).ToList(),
+            total, newCount, items.Select(p =>
+            {
+                var cls = p.RequestedClassId is int cid ? classTitles.GetValueOrDefault(cid) : null;
+                return PublicSiteMap.ToDto(p, cls?.Title, cls?.ProgramId, cls?.ProgramName);
+            }).ToList(),
             page, page.HasValue ? size : null, counts));
     }
 }

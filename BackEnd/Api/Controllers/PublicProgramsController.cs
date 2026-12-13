@@ -20,6 +20,11 @@ public class PublicProgramsController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> Get(int programId, CancellationToken ct)
         => (await mediator.Send(new GetPublicProgramQuery(programId), ct)).ToActionResult();
 
+    [HttpGet("classes/{classId:int}/placement")]
+    [AllowAnonymous]
+    public async Task<IActionResult> PlacementClass(int classId, CancellationToken ct)
+        => (await mediator.Send(new GetPublicPlacementClassQuery(classId), ct)).ToActionResult();
+
     [HttpGet("admin")]
     [Authorize(Roles = PublicSiteRoles.Staff)]
     public async Task<IActionResult> Admin(CancellationToken ct)
