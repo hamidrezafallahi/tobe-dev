@@ -7,6 +7,7 @@ on:
       - 'BackEnd/Application/Capabilities/PublicContent/**'
       - 'BackEnd/Application/Capabilities/AgentIdentity/**'
       - 'BackEnd/Application/Capabilities/StudioArticles/**'
+      - 'BackEnd/Application/Application.csproj'
       - 'BackEnd/Application/Features/Articles/**'
       - 'BackEnd/Domain/Entities/Article.cs'
       - 'BackEnd/Infrastructure/Persistence/Configurations/EntityConfigurations.cs'

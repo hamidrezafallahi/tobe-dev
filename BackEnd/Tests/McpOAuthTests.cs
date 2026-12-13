@@ -192,6 +192,12 @@ public sealed class McpOAuthTests
             new() { Endpoint = new Uri(resource), Name = "workload-foundation" }, sdkHttp));
         // No content or educational business capability is exposed yet.
         Assert.Empty(await client.ListToolsAsync());
+        // Feature activation changes only scope-authorized discovery; read-only token never discovers writes.
+        builder.Configuration["AgentInterface:StudioArticlesEnabled"] = "true";
+        Assert.Equal(new[] { "content_health", "get_operation_status" },
+            (await client.ListToolsAsync()).Select(t => t.Name).Order().ToArray());
+        builder.Configuration["AgentInterface:StudioArticlesEnabled"] = "false";
+        Assert.Empty(await client.ListToolsAsync());
 
         builder.Configuration[$"McpIdentity:WorkloadClients:{id}"] = "false";
         using var markerDenied = await Raw("/mcp/service", token);

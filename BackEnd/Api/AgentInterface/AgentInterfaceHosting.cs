@@ -44,6 +44,8 @@ public static class AgentInterfaceHosting
             o.ConfigureSessionOptions = async (http, options, ct) =>
             {
                 var tools = new McpServerPrimitiveCollection<McpServerTool>();
+                if (workloadReady && http.Request.Path.Value == McpResourceBoundary.WorkloadPath)
+                    await StudioArticleTools.AddAuthorizedTools(http, tools);
                 if (http.Request.Path.Value == Path && config.GetValue<bool>("AgentInterface:Enabled"))
                 {
                     foreach (var name in new[] { nameof(PublicContentTools.SearchVocabulary),
@@ -99,8 +101,6 @@ public static class AgentInterfaceHosting
                     AddPortal(nameof(StudentPortalTools.ListLiveSessions), AgentScopes.StudentClassesRead);
                     AddPortal(nameof(StudentPortalTools.ListNotifications), AgentScopes.StudentNotificationsRead);
                 }
-                if (workloadReady && http.Request.Path.Value == McpResourceBoundary.WorkloadPath)
-                    await StudioArticleTools.AddAuthorizedTools(http, tools);
                 options.ToolCollection = tools;
                 await Task.CompletedTask;
             };

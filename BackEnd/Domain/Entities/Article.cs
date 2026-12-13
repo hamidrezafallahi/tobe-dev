@@ -122,6 +122,7 @@ public class Article : BaseEntity
     /// <summary>Replaces the article's tags (duplicates are ignored).</summary>
     public void SetTags(IEnumerable<Tag> tags)
     {
+        if (IntegrationClient != null) throw new DomainException("Use the approved integration lifecycle.");
         var wanted = tags.DistinctBy(t => t.Slug).ToList();
         if (wanted.Count > MaxTags)
             throw new DomainException($"An article can have at most {MaxTags} tags.");

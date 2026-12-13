@@ -17,14 +17,16 @@ public sealed class StudioArticleHandler(IUnitOfWork db, IConfiguration config) 
     IRequestHandler<GetStudioArticleOperation, ArticleOutcome>
 {
     public const string Feature = "AgentInterface:StudioArticlesEnabled";
-    private bool Enabled => config.GetValue<bool>(Feature);
-    private bool PublishEnabled => Enabled && config.GetValue<bool>("StudioArticles:PublishEnabled");
-    private int Author(string client) => config.GetValue<int>($"StudioArticles:Authors:{client}");
+    private bool Flag(string name) => bool.TryParse(config[name], out var enabled) && enabled;
+    private bool Enabled => Flag(Feature);
+    private bool PublishEnabled => Enabled && Flag("StudioArticles:PublishEnabled");
+    private int Author(string client) => int.TryParse(config[$"StudioArticles:Authors:{client}"], NumberStyles.None,
+        CultureInfo.InvariantCulture, out var author) ? author : 0;
     private static readonly string[] AuthorRoles = ["Director", "Staff", "Teacher", "Developer"];
     private Task<bool> IsAuthor(int id, CancellationToken ct) => db.Users.AnyAsync(u => u.Id == id && u.IsActive &&
         !u.IsDeleted && !u.MustChangePassword && u.Role.IsActive && !u.Role.IsDeleted && AuthorRoles.Contains(u.Role.Name), ct);
     private IQueryable<Article> Owned(string client) => db.Articles.IgnoreQueryFilters()
-        .Where(a => a.IntegrationClient == client);
+        .Include(a => a.ArticleTags).Where(a => a.IntegrationClient == client);
     private static ArticleOutcome Error(int status, string code) => ArticleOutcome.Error(status, code);
     private static string N(long value) => value.ToString(CultureInfo.InvariantCulture);
     private string? Url(Article article)
@@ -36,7 +38,7 @@ public sealed class StudioArticleHandler(IUnitOfWork db, IConfiguration config) 
     }
     private static ArticleOutcome Receipt(Article a, int statusCode = 200)
     {
-        var unchanged = !a.IsDeleted && a.IsActive && Snapshot(a) == a.IntegrationSnapshotHash &&
+        var unchanged = !a.IsDeleted && a.IsActive && a.ArticleTags.Count == 0 && Snapshot(a) == a.IntegrationSnapshotHash &&
             (a.IsPublished == (a.IntegrationPublishKey != null));
         return new(statusCode, new {
             id = N(a.Id), protocol = Protocol, status = !unchanged ? "changed" : a.IsPublished ? "published" : "draft",
@@ -112,7 +114,7 @@ public sealed class StudioArticleHandler(IUnitOfWork db, IConfiguration config) 
             await db.Articles.IgnoreQueryFilters().AnyAsync(a => a.Slug == input.Slug, ct)) return Error(409, "revision_or_slug_exists");
         Article article;
         try { article = ToArticle(input, author); }
-        catch (DomainException) { return Error(422, "invalid_article_content"); }
+        catch (Exception ex) when (ex is DomainException or ArgumentException) { return Error(422, "invalid_article_content"); }
         if (article.Slug != input.Slug) return Error(422, "invalid_slug");
         article.BindIntegration(r.ClientId, r.Key, input.ContentId!, input.Revision, input.IntentId!,
             input.ContentHash!, hash, Snapshot(article), DateTime.UtcNow.Ticks);
@@ -125,25 +127,28 @@ public sealed class StudioArticleHandler(IUnitOfWork db, IConfiguration config) 
     public async Task<ArticleOutcome> Handle(PublishStudioDraft r, CancellationToken ct)
     {
         if (!Enabled || !Identifier(r.ClientId)) return Error(403, "scope_denied");
-        if (r.ArticleId <= 0 || !Key(r.Key, "publish-") || r.Input.ClientId != r.ClientId) return Error(422, "invalid_publish");
+        if (r.ArticleId <= 0 || !Key(r.Key, "publish-") || r.Input.ClientId != r.ClientId ||
+            !Uri.TryCreate(config["AgentInterface:PublicOrigin"], UriKind.Absolute, out var resourceOrigin) ||
+            resourceOrigin.Scheme != "https" || resourceOrigin.AbsolutePath != "/" ||
+            r.Resource != new Uri(resourceOrigin, "/mcp/service").AbsoluteUri) return Error(422, "invalid_publish");
         var a = await Owned(r.ClientId).SingleOrDefaultAsync(a => a.Id == r.ArticleId, ct);
         if (a == null || a.IsDeleted) return Error(404, "not_found");
         if (a.IntegrationRevision != r.Input.Revision || a.IntegrationContentHash != r.Input.ContentHash ||
             a.IntegrationSnapshotHash != r.Input.SnapshotHash || a.IntegrationIntentId != r.Input.IntentId ||
-            Snapshot(a) != a.IntegrationSnapshotHash || !a.IsActive) return Error(409, "draft_changed");
+            Snapshot(a) != a.IntegrationSnapshotHash || !a.IsActive || a.ArticleTags.Count != 0) return Error(409, "draft_changed");
         var requestHash = Digest(r.Input);
         if (a.IntegrationPublishKey != null)
             return a.IntegrationPublishKey == r.Key && a.IntegrationPublishHash == requestHash
                 ? Receipt(a) : Error(409, "already_published");
         if (!PublishEnabled) return Error(403, "publication_disabled");
-        if (a.IsPublished || !await IsAuthor(a.AuthorId ?? 0, ct)) return Error(409, "draft_changed");
+        if (a.IsPublished || a.AuthorId != Author(r.ClientId) || !await IsAuthor(a.AuthorId ?? 0, ct)) return Error(409, "draft_changed");
         var url = Url(a);
         if (url == null) return Error(503, "public_url_not_configured");
         if (!Verify(a, r, url)) return Error(403, "signed_approval_required");
         if (await Owned(r.ClientId).AnyAsync(x => x.IntegrationPublishKey == r.Key ||
             x.IntegrationApprovalId == r.Input.Approval!.ApprovalId, ct)) return Error(409, "approval_or_key_reused");
         // Verify current key, clock and destination immediately before mutation.
-        if (!PublishEnabled || Url(a) != url || !Verify(a, r, url)) return Error(403, "signed_approval_required");
+        if (!PublishEnabled || a.AuthorId != Author(r.ClientId) || Url(a) != url || !Verify(a, r, url)) return Error(403, "signed_approval_required");
         a.PublishIntegration(r.Key, r.Input.Approval!.ApprovalId!, requestHash, url);
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException) { return Error(409, "write_conflict_reconcile"); }
