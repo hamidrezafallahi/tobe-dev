@@ -156,13 +156,30 @@ internal static class LegacyFeeCutoverFixture
             Require(cutover.CanPrepare, "complete cutover fixture has no unresolved blockers: " +
                 string.Join(",", cutover.Blockers.Select(x => x.Code)));
             var cutoverFingerprint = LegacyCutover.Fingerprint(cutover);
+            await tx.CreateSavepointAsync("schema_drift", ct);
+            await db.Database.ExecuteSqlRawAsync("""
+                CREATE TABLE public."Pc05bUnexpectedFixture" (
+                    "CourseId" integer REFERENCES public."Courses"("Id"))
+                """, ct);
+            var drifted = await LegacyCutover.ReadAsync(db, ct);
+            Require(drifted.Blockers.Any(x => x.Code == "UnexpectedCourseForeignKeys"),
+                "unreviewed actual foreign key blocks preparation");
+            await tx.RollbackToSavepointAsync("schema_drift", ct);
             await tx.CreateSavepointAsync("profile_review", ct);
             db.CoursePublicProfiles.Add(CoursePublicProfile.Create(courses[0].Id, "English",
                 "Synthetic profile", null, null, null, null, TeachingModes.Online, false));
+            var lesson = GrammarLesson.Create("Synthetic PC05B", "synthetic-pc05b", "Fixture only", "A1");
+            lesson.SetRelatedCourse(courses[0].Id);
+            db.GrammarLessons.Add(lesson);
+            db.NotificationBroadcasts.Add(NotificationBroadcast.Publish(BroadcastAudience.Course,
+                courses[0].Id, "Legacy A1", actor, "Fixture", "Synthetic history", 0));
             await db.SaveChangesAsync(ct);
             var profileBlocked = await LegacyCutover.ReadAsync(db, ct);
             Require(profileBlocked.Blockers.Any(x => x.Code == "PublicProfileArchiveAndMappingReview"),
                 "profile cannot be silently merged or published");
+            Require(profileBlocked.Blockers.Any(x => x.Code == "GrammarProgramMappingReview")
+                && profileBlocked.Blockers.Any(x => x.Code == "HistoricalCourseAudienceArchiveReview"),
+                "grammar links and original audience IDs require explicit review");
             Reject(() => LegacyCutover.Prepare(profileBlocked, cutoverFingerprint), "review is stale");
             Reject(() => LegacyCutover.Prepare(profileBlocked, LegacyCutover.Fingerprint(profileBlocked)), "unresolved blockers");
             await tx.RollbackToSavepointAsync("profile_review", ct);
