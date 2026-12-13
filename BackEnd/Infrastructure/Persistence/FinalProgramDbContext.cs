@@ -4,9 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Infrastructure.Persistence;
 
-/// <summary>Final physical Program/Class model used by the rollback-only verifier.
-/// Not registered with the application host while legacy consumers remain.
-/// The old context is retained solely for the legacy-compatible host and migration tooling.</summary>
+/// <summary>Canonical API Program/Class model. The inherited legacy mapping is
+/// retained for explicit pre-cutover migration tooling and historical fixtures only.</summary>
 public sealed class FinalProgramDbContext(DbContextOptions<FinalProgramDbContext> options)
     : AppDbContext(options)
 {
