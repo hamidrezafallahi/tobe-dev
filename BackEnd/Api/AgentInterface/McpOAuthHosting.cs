@@ -30,11 +30,11 @@ public static class McpOAuthHosting
     {
         var enabled = config.GetValue<bool>("McpIdentity:Enabled");
         var workload = config.GetValue<bool>("AgentInterface:ServiceEnabled");
-        if (config.GetValue<bool>("AgentInterface:UserEnabled"))
-            throw new InvalidOperationException("Delegated user OAuth is not implemented yet.");
-        if (!enabled && !workload) return false;
+        var delegated = config.GetValue<bool>("AgentInterface:UserEnabled");
+        if (!enabled && !workload && !delegated) return false;
         if (!enabled || !workload)
-            throw new InvalidOperationException("MCP identity and workload must both be explicitly enabled.");
+            throw new InvalidOperationException("Staged MCP identity requires explicit workload activation.");
+        if (delegated) _ = DelegatedOAuth.ConsentOrigin(config);
         // This is a staged foundation, not a production release; even ProductionEnabled cannot override.
         if (!env.IsDevelopment() && !env.IsStaging())
             throw new InvalidOperationException("Workload OAuth is limited to Development/Staging.");
@@ -68,6 +68,16 @@ public static class McpOAuthHosting
                     new Uri(issuer.GetLeftPart(UriPartial.Authority) + AuthorizationServerMetadataPath));
                 o.SetJsonWebKeySetEndpointUris(new Uri(issuer, "jwks"));
                 o.AllowClientCredentialsFlow();
+                if (delegated)
+                {
+                    o.SetAuthorizationEndpointUris(new Uri(issuer, "authorize"));
+                    o.AllowAuthorizationCodeFlow();
+                    o.RequireProofKeyForCodeExchange();
+                    o.SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(2));
+                    o.RegisterResources(DelegatedOAuth.Resource(config));
+                    o.RegisterScopes(DelegatedOAuth.Scopes);
+                    o.UseAspNetCore().EnableAuthorizationEndpointPassthrough();
+                }
                 o.RegisterResources(resource);
                 o.RegisterScopes(AgentScopes.ArticlesRead, AgentScopes.ArticlesDraftWrite, AgentScopes.ArticlesPublish);
                 o.SetAccessTokenLifetime(TimeSpan.FromMinutes(5));
@@ -79,6 +89,7 @@ public static class McpOAuthHosting
             {
                 o.UseLocalServer();
                 o.AddAudiences(resource);
+                if (delegated) o.AddAudiences(DelegatedOAuth.Resource(config));
                 o.EnableTokenEntryValidation();
                 o.UseAspNetCore();
             });
@@ -91,6 +102,7 @@ public static class McpOAuthHosting
             p.RequireAuthenticatedUser();
             p.AddRequirements(new WorkloadRequirement());
         }));
+        if (delegated) DelegatedOAuth.AddAuthorization(services);
         return true;
     }
 
@@ -126,12 +138,26 @@ public static class McpOAuthHosting
             if (http.Request.Path.StartsWithSegments("/api/mcp-identity", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(path, AuthorizationServerMetadataPath, StringComparison.OrdinalIgnoreCase))
             {
-                if (path is not (TokenPath or DiscoveryPath or AuthorizationServerMetadataPath or JwksPath))
+                var consent = DelegatedOAuth.Enabled(app.Configuration) && path is (DelegatedOAuth.AuthorizePath or DelegatedOAuth.SessionPath);
+                if (!consent && path is not (TokenPath or DiscoveryPath or AuthorizationServerMetadataPath or JwksPath))
                 { http.Response.StatusCode = 404; return; }
                 if (!http.Request.IsHttps || !string.Equals(http.Request.Host.Host, expected.Host, StringComparison.OrdinalIgnoreCase) ||
                     (http.Request.Host.Port ?? 443) != expected.Port || http.Request.Headers.ContainsKey("Origin"))
                 { http.Response.StatusCode = 403; return; }
                 http.Response.Headers.CacheControl = "no-store";
+                http.Response.Headers["Referrer-Policy"] = "no-referrer";
+                if (consent)
+                {
+                    var size = http.Features.Get<IHttpMaxRequestBodySizeFeature>();
+                    if (size is { IsReadOnly: false }) size.MaxRequestBodySize = 8192;
+                    if (http.Request.ContentLength > 8192 || http.Request.QueryString.Value?.Length > 4096)
+                    { http.Response.StatusCode = 413; return; }
+                    if ((path == DelegatedOAuth.SessionPath && !HttpMethods.IsGet(http.Request.Method)) ||
+                        (HttpMethods.IsPost(http.Request.Method) && http.Request.QueryString.HasValue))
+                    { http.Response.StatusCode = 400; return; }
+                    using var lease = limiter.AttemptAcquire(1);
+                    if (!lease.IsAcquired) { http.Response.StatusCode = 429; return; }
+                }
                 if (path == TokenPath)
                 {
                     if (http.Request.QueryString.HasValue || !HttpMethods.IsPost(http.Request.Method))
@@ -151,6 +177,7 @@ public static class McpOAuthHosting
     public static void MapEndpoints(WebApplication app)
     {
         app.MapPost(TokenPath, IssueToken).AllowAnonymous();
+        if (DelegatedOAuth.Enabled(app.Configuration)) DelegatedOAuth.MapEndpoints(app);
         app.MapGet(McpResourceBoundary.WorkloadMetadataPath, () => Results.Json(new
         {
             resource = McpResourceBoundary.Resource(app.Configuration, McpResourceKind.Workload),
@@ -169,6 +196,7 @@ public static class McpOAuthHosting
     {
         var request = http.GetOpenIddictServerRequest();
         if (request is null) return Results.NotFound();
+        if (request.IsAuthorizationCodeGrantType()) return await DelegatedOAuth.ExchangeCode(http, request, config);
         var scopes = request.GetScopes();
         var resource = McpResourceBoundary.Resource(config, McpResourceKind.Workload);
         if (!request.IsClientCredentialsGrantType() || !WorkloadClients.IsValidId(request.ClientId) ||

@@ -61,3 +61,25 @@ public sealed class ResolveAgentUserHandler(IUnitOfWork db) : IRequestHandler<Re
             .SingleOrDefaultAsync(ct);
     }
 }
+
+// The session ID is taken only from a validated human JWT / persisted OAuth grant.
+// A refresh, logout, role change, disablement or forced password reset invalidates delegation.
+public sealed record ResolveAgentSession(int UserId, int SessionId) : IRequest<AgentUserIdentity?>;
+
+public sealed class ResolveAgentSessionHandler(IUnitOfWork db) : IRequestHandler<ResolveAgentSession, AgentUserIdentity?>
+{
+    public async Task<AgentUserIdentity?> Handle(ResolveAgentSession request, CancellationToken ct)
+    {
+        if (request.UserId <= 0 || request.SessionId <= 0) return null;
+        var now = DateTime.UtcNow;
+        return await db.RefreshTokens.AsNoTracking()
+            .Where(t => t.Id == request.SessionId && t.UserId == request.UserId &&
+                !t.IsDeleted && !t.IsRevoked && t.ExpiryDate > now &&
+                t.User.IsActive && !t.User.IsDeleted && !t.User.MustChangePassword &&
+                t.User.Role.IsActive && !t.User.Role.IsDeleted &&
+                (t.User.Role.Name == "Student" || t.User.Role.Name == "Teacher" ||
+                 t.User.Role.Name == "Director" || t.User.Role.Name == "Staff" || t.User.Role.Name == "Developer"))
+            .Select(t => new AgentUserIdentity(t.UserId, t.User.Role.Name))
+            .SingleOrDefaultAsync(ct);
+    }
+}
