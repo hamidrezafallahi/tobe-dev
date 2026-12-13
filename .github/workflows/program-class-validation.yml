@@ -27,6 +27,10 @@ on:
       - 'FrontEnd/lib/classPlan.ts'
       - 'FrontEnd/lib/i18n/dict/dash2.ts'
       - 'FrontEnd/scripts/class-plan-unit.mjs'
+      - 'FrontEnd/app/programs/**'
+      - 'FrontEnd/app/dashboard/program-pages/**'
+      - 'FrontEnd/lib/programPublic.ts'
+      - 'FrontEnd/scripts/program-public-unit.mjs'
       - 'FrontEnd/app/dashboard/fees/page.tsx'
       - 'FrontEnd/lib/feePlanForm.ts'
       - 'FrontEnd/models/index.ts'
@@ -93,3 +97,4 @@ jobs:
           node --experimental-strip-types scripts/class-plan-unit.mjs
           node --experimental-strip-types scripts/scheduling-plan-unit.mjs
           node --experimental-strip-types scripts/fee-plan-unit.mjs
+          node --experimental-strip-types scripts/program-public-unit.mjs

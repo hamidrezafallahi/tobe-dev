@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import DashShell from "@components/shell/DashShell";
-import { Empty, ErrorNote, Field, LoadingCards, PageHead, Pill, SearchBox, Switch } from "@components/ui/kit";
+import { Empty, ErrorNote, Field, LoadingCards, PageHead, Pill, SearchBox } from "@components/ui/kit";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useApi, useAction } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
