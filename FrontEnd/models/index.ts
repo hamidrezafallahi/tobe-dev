@@ -1074,24 +1074,6 @@ export interface PublicCourseDetail {
   openClasses: PublicCourseClass[];
 }
 
-export interface CoursePublicProfileAdmin {
-  courseId: number;
-  courseName: string;
-  programName: string;
-  levelCode: string;
-  courseIsActive: boolean;
-  hasProfile: boolean;
-  language?: string | null;
-  shortDescription?: string | null;
-  description?: string | null;
-  highlights?: string | null;
-  audience?: string | null;
-  imageUrl?: string | null;
-  teachingModes: TeachingMode[];
-  isPublished: boolean;
-  sortOrder: number;
-}
-
 export interface TeacherLanguage {
   language: string;
   levels: string[];
