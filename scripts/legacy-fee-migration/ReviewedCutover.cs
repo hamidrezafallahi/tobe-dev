@@ -19,12 +19,25 @@ public sealed record StagedCutover(string ReviewFingerprint, int ArchivedRows, i
 // Callers must roll back. The next cutover phase must authorize any persistent transfer separately.
 public static class ReviewedCutover
 {
+    private const string DisposableDatabase = "tobe_identity_restore_fixture";
+
+    // NpgsqlConnection.Host may expose the endpoint including its port. Validate
+    // the parsed connection settings instead, both before and inside the transaction.
+    private static bool IsDisposableTarget(AppDbContext db, string expected)
+    {
+        if (!string.Equals(expected, DisposableDatabase, StringComparison.Ordinal) ||
+            db.Database.ProviderName != "Npgsql.EntityFrameworkCore.PostgreSQL" ||
+            db.Database.GetDbConnection() is not Npgsql.NpgsqlConnection connection)
+            return false;
+        var settings = new Npgsql.NpgsqlConnectionStringBuilder(connection.ConnectionString);
+        return string.Equals(settings.Host, "127.0.0.1", StringComparison.Ordinal)
+            && string.Equals(settings.Database, DisposableDatabase, StringComparison.Ordinal);
+    }
+
     public static async Task<StagedCutover> RehearseAsync(AppDbContext db, string expected, CutoverReview review,
         CancellationToken ct = default)
     {
-        if (expected != "tobe_identity_restore_fixture" ||
-            db.Database.GetDbConnection() is not Npgsql.NpgsqlConnection connection ||
-            connection.Host != "127.0.0.1" || connection.Database != expected)
+        if (!IsDisposableTarget(db, expected))
             throw new InvalidOperationException("Rehearsal requires the fixed disposable restore database.");
         var before = LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, expected, ct));
         StagedCutover result;
@@ -47,9 +60,7 @@ public static class ReviewedCutover
     {
         if (db.Database.CurrentTransaction is null ||
             db.Database.CurrentTransaction.GetDbTransaction().IsolationLevel != IsolationLevel.RepeatableRead ||
-            db.Database.ProviderName != "Npgsql.EntityFrameworkCore.PostgreSQL" ||
-            db.Database.GetDbConnection() is not Npgsql.NpgsqlConnection connection ||
-            connection.Host != "127.0.0.1" || connection.Database != "tobe_identity_restore_fixture")
+            !IsDisposableTarget(db, DisposableDatabase))
             throw new InvalidOperationException("Staging requires the fixed disposable restore fixture transaction.");
         if (review.Profiles is null || review.Grammar is null || review.ArchivedAudienceIds is null)
             throw new InvalidOperationException("Explicit review arrays required.");
@@ -64,7 +75,7 @@ public static class ReviewedCutover
                 public."Invoices", public."InvoiceLineItems", public."PaymentRecords", public."LegacyCourseCutoverArchive"
             IN SHARE ROW EXCLUSIVE MODE
             """, ct);
-        await FeeReportReader.ValidateTargetAsync(db, "tobe_identity_restore_fixture", ct);
+        await FeeReportReader.ValidateTargetAsync(db, DisposableDatabase, ct);
         var fresh = await LegacyCutover.ReadAsync(db, ct);
         if (!string.Equals(LegacyCutover.Fingerprint(fresh), review.SourceFingerprint, StringComparison.Ordinal))
             throw new InvalidOperationException("Cutover review is stale.");
