@@ -12,6 +12,7 @@ assert.equal(legacyTarget(c,[{...p,levels:[]}],map),null);
 assert.equal(catalogClassHref({classId:5,programId:2,seatsLeft:1}),"/programs/2#class-5");
 assert.equal(catalogClassHref({classId:5,programId:2,seatsLeft:0}),"/programs/2");
 assert.equal(catalogClassHref({classId:5,courseId:9,seatsLeft:1}),"/courses/9");
+assert.equal(catalogClassHref({classId:5,courseId:9,programId:2,seatsLeft:1}),"/courses/9");
 const cls={id:5,title:"A1",level:"A1",deliveryMode:"Online",sessionCount:16,durationMinutes:60,feeAmount:0,feeCurrency:"IRR"};
 const structured=programStructuredData({...p,description:"Reviewed",openClasses:[cls,{...cls,id:6,feeAmount:null,feeCurrency:null}]},"https://example.invalid","Institute",{home:"Home",programs:"Programs"});
 const instances=structured["@graph"][1].hasCourseInstance;

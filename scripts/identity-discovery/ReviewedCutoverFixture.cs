@@ -93,6 +93,9 @@ internal static class ReviewedCutoverFixture
         var baselineReport = await LegacyCutover.ReportAsync(db, settings.Database, ct);
         var baseline = LegacyCutover.Fingerprint(baselineReport);
         Require(baselineReport.CanPrepare, "clean disposable baseline");
+        var baselineReadiness = await CutoverReadiness.ReportAsync(db, settings.Database, ct);
+        Require(baselineReadiness.SourceFingerprint == baseline && !baselineReadiness.PhysicalRemovalAuthorized,
+            "read-only readiness is bound to source and cannot authorize removal");
         await ReviewedCutover.RehearseAsync(db, settings.Database, new CutoverReview(baseline, [], [], []), ct);
         Require(LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, settings.Database, ct)) == baseline,
             "rollback-only entry point retains baseline");
@@ -123,7 +126,9 @@ internal static class ReviewedCutoverFixture
             var other = Course.Create(program.Id, "Legacy A2 review", "A2", defaultSessionCount: 24);
             db.Courses.AddRange(course, other);
             await db.SaveChangesAsync(ct);
-            var cls = CourseClass.CreateFromCourse(course, term.Id);
+            var teacher = await db.Users.Where(u => u.IsActive && !u.IsDeleted && u.Role.Name == "Teacher")
+                .Select(u => u.Id).FirstAsync(ct);
+            var cls = CourseClass.CreateFromCourse(course, term.Id, teacherUserId: teacher);
             db.CourseClasses.Add(cls);
             await db.SaveChangesAsync(ct);
             var student = await db.Users.Where(u => u.IsActive && !u.IsDeleted && u.Role.Name == "Student")
@@ -200,6 +205,10 @@ internal static class ReviewedCutoverFixture
                 reconciled.Integrity.RuntimeFeeParity && reconciled.Integrity.RuntimeGradeWeightParity &&
                 reconciled.Integrity.PublicDraftAndGrammarParity && reconciled.Integrity.RelationshipsAndDuplicatesValid,
                 "full simulated detachment reconciliation");
+            Require(!reconciled.Readiness.PublicParity &&
+                reconciled.Readiness.LostPlacementClasses.Contains(cls.Id) &&
+                reconciled.Readiness.Routes.Any(x => x.CourseId == course.Id && !x.CompatibleCandidate &&
+                    x.Reason == "PublishedProgramMissing"), "draft-only target blocks loss of public offering");
             Require(reconciled.Integrity.FinancialTotals.Any(t => t.Kind == "InvoiceGross" && t.Currency == "IRR" &&
                     !t.Deleted && t.Amount >= fee.Amount) &&
                 reconciled.Integrity.FinancialTotals.Any(t => t.Kind == "Payment" && t.Currency == "IRR" &&
@@ -213,6 +222,34 @@ internal static class ReviewedCutoverFixture
             Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&
                 await ArchiveCount() == 0, "simulated detachment rolled back exactly");
             Console.WriteLine("PC05C_DATA_RECONCILIATION_COMPLETE: protected rows, source archive, runtime fees and grades, draft and grammar, rollback");
+
+            // A separately published compatible target preserves the existing placement, while the
+            // old URL still requires human approval. Test actual REST + MCP application handlers.
+            await tx.CreateSavepointAsync("pc05d_published_target", ct);
+            var publishedProgram = await db.AcademicPrograms.SingleAsync(x => x.Id == program.Id, ct);
+            publishedProgram.UpdatePublicProfile("English", "Reviewed summary", "Reviewed detail", null,
+                null, null, true, 0, actor);
+            await db.SaveChangesAsync(ct);
+            db.ChangeTracker.Clear();
+            var publishedReview = review with
+            {
+                SourceFingerprint = LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)),
+                Profiles = [new(profile.Id, program.Id, false), new(otherProfile.Id, program.Id, false)]
+            };
+            var publishedResult = await CutoverReconciliation.RunAsync(db, publishedReview, ct);
+            Require(!publishedResult.Readiness.LostPlacementClasses.Contains(cls.Id) &&
+                !publishedResult.Readiness.NewlyVisibleClasses.Contains(cls.Id) &&
+                !publishedResult.Readiness.ChangedPlacementClasses.Contains(cls.Id) &&
+                publishedResult.Readiness.RestMcpMismatchClasses.Length == 0 &&
+                publishedResult.Readiness.RestMcpMismatchPrograms.Length == 0 &&
+                publishedResult.Readiness.Routes.Any(x => x.CourseId == course.Id && x.CompatibleCandidate &&
+                    x.Reason == "ExplicitRouteReviewRequired") &&
+                !publishedResult.Readiness.PublicParity, "published target preserves placement and MCP; route approval still required");
+            await tx.RollbackToSavepointAsync("pc05d_published_target", ct);
+            db.ChangeTracker.Clear();
+            Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&
+                await ArchiveCount() == 0, "public rehearsal rolled back exactly");
+            Console.WriteLine("PC05D_PUBLIC_READINESS_COMPLETE: loss detected, compatible target parity, route approval gate, rollback");
 
             var staged = await ReviewedCutover.StageAsync(db, review, ct);
             Require(staged.FeeCopies == 1 && staged.WeightCopies == 1 && staged.DraftProfiles == 1 &&

@@ -35,5 +35,6 @@ export function programStructuredData(p:ProgramDetail,base:string,provider:strin
   ]};
 }
 export function catalogClassHref(c:{classId:number;programId?:number|null;courseId?:number|null;seatsLeft:number}):string|undefined {
-  return c.programId ? `/programs/${c.programId}${c.seatsLeft>0?"#class-"+c.classId:""}` : c.courseId ? `/courses/${c.courseId}` : undefined;
+  // A mapped legacy class is still offered on its course page until actual detachment.
+  return c.courseId ? `/courses/${c.courseId}` : c.programId ? `/programs/${c.programId}${c.seatsLeft>0?"#class-"+c.classId:""}` : undefined;
 }

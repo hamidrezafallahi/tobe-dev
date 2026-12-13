@@ -3,11 +3,11 @@ using LanguageInstitute.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Tobe.LegacyFees;
 
-var readOnly = args.Length == 1 && (args[0] == "--report" || args[0] == "--cutover-report");
+var readOnly = args.Length == 1 && (args[0] == "--report" || args[0] == "--cutover-report" || args[0] == "--readiness-report");
 var rehearsal = args.Length == 2 && args[0] == "--rehearse-reviewed";
 if (!readOnly && !rehearsal)
 {
-    Console.Error.WriteLine("Use --report, --cutover-report, or --rehearse-reviewed <review.json> (disposable rollback only). No operational apply command exists.");
+    Console.Error.WriteLine("Use --report, --cutover-report, --readiness-report, or --rehearse-reviewed <review.json> (disposable rollback only). No operational apply command exists.");
     return 2;
 }
 var connection = Environment.GetEnvironmentVariable("TOBE_FEE_REPORT_CONNECTION");
@@ -36,7 +36,15 @@ try
         var result = await ReviewedCutover.RehearseAsync(db, expected, review, ct);
         Console.WriteLine(JsonSerializer.Serialize(new { database = expected, rolledBack = true, result },
             new JsonSerializerOptions { WriteIndented = true }));
-        return 0;
+        return result.Readiness.PublicParity ? 0 : 3;
+    }
+    if (args[0] == "--readiness-report")
+    {
+        var readiness = await CutoverReadiness.ReportAsync(db, expected, ct);
+        Console.WriteLine(JsonSerializer.Serialize(new { database = expected, readiness },
+            new JsonSerializerOptions { WriteIndented = true }));
+        // Inventory is never authorization for removal, even when data blockers are empty.
+        return 3;
     }
     if (args[0] == "--cutover-report")
     {
