@@ -17,6 +17,8 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
         GetPublicCoursesQuery request,
         CancellationToken cancellationToken)
     {
+        if (!db.CourseClasses.HasLegacyCourseLink)
+            return ServiceResult<List<PublicCourseCardDto>>.Ok([]);
         var query = db.CoursePublicProfiles
             .AsNoTracking()
             .Include(p => p.Course).ThenInclude(c => c.Program)
@@ -104,6 +106,8 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
         GetPublicCourseQuery request,
         CancellationToken cancellationToken)
     {
+        if (!db.CourseClasses.HasLegacyCourseLink)
+            return ServiceResult<PublicCourseDetailDto>.NotFound("Course not found.");
         var profile = await db.CoursePublicProfiles
             .AsNoTracking()
             .Include(p => p.Course).ThenInclude(c => c.Program)
@@ -198,6 +202,8 @@ public class GetCoursePublicProfilesAdminQueryHandler(IUnitOfWork db)
         GetCoursePublicProfilesAdminQuery request,
         CancellationToken cancellationToken)
     {
+        if (!db.CourseClasses.HasLegacyCourseLink)
+            return ServiceResult<List<CoursePublicProfileAdminDto>>.Ok([]);
         var courses = await db.Courses.AsNoTracking()
             .Include(c => c.Program)
             .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)

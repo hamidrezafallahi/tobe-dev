@@ -10,7 +10,16 @@ public sealed class SurveySubmissionRepository(AppDbContext context) : Repositor
 public sealed class RoleRepository(AppDbContext context) : Repository<Role>(context), IRoleRepository { }
 public sealed class UserRepository(AppDbContext context) : Repository<User>(context), IUserRepository { }
 public sealed class RefreshTokenRepository(AppDbContext context) : Repository<RefreshToken>(context), IRefreshTokenRepository { }
-public sealed class CourseClassRepository(AppDbContext context) : Repository<CourseClass>(context), ICourseClassRepository { }
+public sealed class CourseClassRepository(AppDbContext context) : Repository<CourseClass>(context), ICourseClassRepository
+{
+    public bool HasLegacyCourseLink => Context.Model.FindEntityType(typeof(CourseClass))!
+        .FindProperty(nameof(CourseClass.CourseId)) is not null;
+    public IQueryable<CourseClass> DirectProgramClasses()
+    {
+        var query = Query(c => c.ProgramId != null);
+        return HasLegacyCourseLink ? query.Where(c => c.CourseId == null) : query;
+    }
+}
 public sealed class ClassEnrollmentRepository(AppDbContext context) : Repository<ClassEnrollment>(context), IClassEnrollmentRepository { }
 public sealed class EnrollmentStatusChangeRepository(AppDbContext context) : Repository<EnrollmentStatusChange>(context), IEnrollmentStatusChangeRepository { }
 public sealed class ClassScheduleRepository(AppDbContext context) : Repository<ClassSchedule>(context), IClassScheduleRepository { }

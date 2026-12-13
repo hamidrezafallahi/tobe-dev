@@ -5,16 +5,17 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
 using LanguageInstitute.Domain.Entities;
+using System.Text.Json;
 
 namespace Tobe.LegacyFees;
 
 public sealed record FinalSchemaEvidence(int ArchivedFeeRows, int ArchivedWeightRows, int HistoricalInvoiceReferences,
     int RemovedCourseRows, int RemovedProfileRows, int PreservedTables, bool ForeignKeysPreserved,
     bool HistoricalRowsImmutable, bool SourceAndFinancialParity, string[] RuntimeModelBlockers,
-    string[] FinalModelBlockers, string[] FinalSnapshotDifferences, bool FinalModelReadParity)
+    string[] FinalModelBlockers, string[] FinalSnapshotDifferences, bool FinalModelReadParity, bool FinalPublicReadParity)
 {
     public bool RuntimeModelCompatible => RuntimeModelBlockers.Length == 0;
-    public bool FinalModelCompatible => FinalModelBlockers.Length == 0 && FinalSnapshotDifferences.Length == 0 && FinalModelReadParity;
+    public bool FinalModelCompatible => FinalModelBlockers.Length == 0 && FinalSnapshotDifferences.Length == 0 && FinalModelReadParity && FinalPublicReadParity;
 }
 public sealed record FinalSchemaResult(ReconciledCutover Reconciliation, FinalSchemaEvidence Schema)
 {
@@ -116,8 +117,8 @@ public static class FinalSchemaRehearsal
 
     // The final model uses the existing PostgreSQL connection/transaction so it
     // sees the transactional DDL and all staged rows, never another database.
-    private static async Task<(string[] Blockers, string[] SnapshotDifferences, bool ReadParity)> VerifyFinalModelAsync(
-        AppDbContext db, int historicalFees, int historicalWeights, int invoiceReferences, CancellationToken ct)
+    private static async Task<(string[] Blockers, string[] SnapshotDifferences, bool ReadParity, bool PublicReadParity)> VerifyFinalModelAsync(
+        AppDbContext db, int historicalFees, int historicalWeights, int invoiceReferences, CutoverReadiness.Snapshot expectedPublic, CancellationToken ct)
     {
         var connection = (Npgsql.NpgsqlConnection)db.Database.GetDbConnection();
         await using var final = new FinalProgramDbContext(new DbContextOptionsBuilder<FinalProgramDbContext>()
@@ -125,7 +126,7 @@ public static class FinalSchemaRehearsal
         await final.Database.UseTransactionAsync(db.Database.CurrentTransaction!.GetDbTransaction(), ct);
         var blockers = await RuntimeModelBlockersAsync(final, ct);
         if (blockers.Length != 0)
-            return (blockers, [], false);
+            return (blockers, [], false, false);
 
         var snapshot = final.GetService<IMigrationsAssembly>().ModelSnapshot
             ?? throw new InvalidOperationException("PC06E final model snapshot missing.");
@@ -156,7 +157,15 @@ public static class FinalSchemaRehearsal
             fees.Count(f => f.ArchivedCourseId.HasValue) == historicalFees &&
             weights.Count(g => g.ArchivedCourseId.HasValue) == historicalWeights &&
             historicalReferences == invoiceReferences;
-        return (blockers, differences, parity);
+        // Invoke existing REST/MCP handlers over the final context. The legacy list
+        // is the intentionally empty compatibility contract; Program and placement
+        // data must match the staged post-detachment catalog exactly.
+        var finalPublic = await CutoverReadiness.CaptureAsync(final, ct);
+        var publicParity = finalPublic.Courses.Length == 0 &&
+            finalPublic.RestMcpMismatchClasses.Length == 0 && finalPublic.RestMcpMismatchPrograms.Length == 0 &&
+            JsonSerializer.Serialize(finalPublic.Programs) == JsonSerializer.Serialize(expectedPublic.Programs) &&
+            JsonSerializer.Serialize(finalPublic.Placement) == JsonSerializer.Serialize(expectedPublic.Placement);
+        return (blockers, differences, parity, publicParity);
     }
 
     // A strict SQL candidate, never an EF startup migration. RESTRICT is deliberate:
@@ -258,6 +267,7 @@ public static class FinalSchemaRehearsal
             WHERE s.payload IS DISTINCT FROM a."Payload"
             """, ct);
         Require(sourceMismatch == 0, "missing or altered archive source");
+        var expectedPublic = await CutoverReadiness.CaptureAsync(db, ct);
         var before = await EvidenceAsync(db, false, ct);
         var fks = await ForeignKeysAsync(db, ct);
         // Match exact expected retired FK names, not a substring that could hide drift.
@@ -299,12 +309,13 @@ public static class FinalSchemaRehearsal
             """, ct) == 0, "operational legacy schema remains");
         await CheckImmutableAsync(db, fees, weights, archiveCount, references, ct);
         var runtimeBlockers = await RuntimeModelBlockersAsync(db, ct);
-        var finalModel = await VerifyFinalModelAsync(db, fees, weights, references, ct);
+        var finalModel = await VerifyFinalModelAsync(db, fees, weights, references, expectedPublic, ct);
         Require(finalModel.Blockers.Length == 0, "final EF mappings: " + string.Join(", ", finalModel.Blockers));
         Require(finalModel.SnapshotDifferences.Length == 0, "final EF snapshot drift: " + string.Join(", ", finalModel.SnapshotDifferences));
         Require(finalModel.ReadParity, "final EF materialization changed historical references");
+        Require(finalModel.PublicReadParity, "final REST/MCP/placement handler parity failed");
         return new(reconciliation, new(fees, weights, references, courses, profiles, before.Length, true, true, true,
-            runtimeBlockers, finalModel.Blockers, finalModel.SnapshotDifferences, finalModel.ReadParity));
+            runtimeBlockers, finalModel.Blockers, finalModel.SnapshotDifferences, finalModel.ReadParity, finalModel.PublicReadParity));
     }
 
     private static async Task CheckImmutableAsync(AppDbContext db, int fees, int weights, int archiveRows, int references, CancellationToken ct)

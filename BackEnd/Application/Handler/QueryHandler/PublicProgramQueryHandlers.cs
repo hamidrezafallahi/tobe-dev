@@ -19,8 +19,7 @@ internal static class PublicProgramCatalog
     // Keep legacy classes on their existing course pages until reviewed cutover.
     // These are discoverable offerings, not guaranteed reservations.
     internal static IQueryable<CourseClass> VisibleClasses(IUnitOfWork db, DateOnly today) =>
-        db.CourseClasses.AsNoTracking().Where(c => c.ProgramId != null && c.CourseId == null
-            && c.IsActive && !c.IsDeleted && c.Program != null && c.Program.IsActive
+        db.CourseClasses.DirectProgramClasses().AsNoTracking().Where(c => c.IsActive && !c.IsDeleted && c.Program != null && c.Program.IsActive
             && !c.Program.IsDeleted && c.Program.PublicIsPublished && c.Program.PublicLanguage != null
             && c.Format != ClassFormat.Private && c.Teacher != null && c.Teacher.IsActive && !c.Teacher.IsDeleted
             && c.Term.Status == AcademicTermStatus.Open && !c.Term.IsDeleted && c.Term.EndDate >= today);
@@ -47,7 +46,7 @@ internal static class PublicProgramCatalog
             .Select(c => new PublicPlacementClassDto(c.Id, c.Title, c.Level, c.Program!.PublicLanguage!, c.Term.Name,
                 c.ProgramId, c.Program.Name, null, c.DeliveryMode.ToString(), c.Format.ToString(),
                 c.Capacity - c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active))).FirstOrDefaultAsync(ct);
-        if (direct is not null) return direct;
+        if (direct is not null || !db.CourseClasses.HasLegacyCourseLink) return direct;
         var legacy = await LegacyOpenClasses(db, today).Where(c => c.Id == classId)
             .Select(c => new { c.Id, c.Title, c.Level, TermName = c.Term.Name, c.ProgramId, c.CourseId,
                 c.DeliveryMode, c.Format, Seats = c.Capacity - c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active) })

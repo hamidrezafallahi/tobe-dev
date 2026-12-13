@@ -99,7 +99,7 @@ internal static class ReviewedCutoverFixture
         await ReviewedCutover.RehearseAsync(db, settings.Database, new CutoverReview(baseline, [], [], []), ct);
         var baselineSchema = await ReviewedCutover.RehearseFinalSchemaAsync(db, settings.Database, new CutoverReview(baseline, [], [], []), ct);
         Require(!baselineSchema.PhysicalRemovalAuthorized && baselineSchema.Schema.SourceAndFinancialParity &&
-            !baselineSchema.Schema.RuntimeModelCompatible,
+            !baselineSchema.Schema.RuntimeModelCompatible && baselineSchema.Schema.FinalModelCompatible,
             "empty final-schema rehearsal is not release authorization");
         Require(LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, settings.Database, ct)) == baseline,
             "rollback-only entry point retains baseline");
@@ -305,7 +305,8 @@ internal static class ReviewedCutoverFixture
                 finalSchema.Schema.ArchivedWeightRows == 1 && finalSchema.Schema.HistoricalInvoiceReferences == 1 &&
                 finalSchema.Schema.RemovedCourseRows == 2 && finalSchema.Schema.RemovedProfileRows == 2 &&
                 finalSchema.Schema.ForeignKeysPreserved && finalSchema.Schema.HistoricalRowsImmutable &&
-                finalSchema.Schema.SourceAndFinancialParity && !finalSchema.Reconciliation.Readiness.PublicParity,
+                finalSchema.Schema.SourceAndFinancialParity && finalSchema.Schema.FinalModelCompatible &&
+                !finalSchema.Reconciliation.Readiness.PublicParity,
                 "physical schema evidence preserves financial references and retains public blockers");
             Require(await db.Database.SqlQueryRaw<int>("""
                 SELECT count(*)::int AS "Value" FROM public."InvoiceLineItems" l JOIN public."FeePlans" f ON f."Id"=l."FeePlanId"
