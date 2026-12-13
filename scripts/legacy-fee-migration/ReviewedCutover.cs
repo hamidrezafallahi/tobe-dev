@@ -53,6 +53,9 @@ public static class ReviewedCutover
             throw new InvalidOperationException("Staging requires the fixed disposable restore fixture transaction.");
         if (review.Profiles is null || review.Grammar is null || review.ArchivedAudienceIds is null)
             throw new InvalidOperationException("Explicit review arrays required.");
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL search_path = pg_catalog, public", ct);
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL row_security = off", ct);
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL statement_timeout = '60s'", ct);
         await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '5s'", ct);
         await db.Database.ExecuteSqlRawAsync("""
             LOCK TABLE public."AcademicTerms", public."ContentLanguages", public."Courses",
@@ -94,7 +97,7 @@ public static class ReviewedCutover
                 throw new InvalidOperationException("Profile target must be its owning program.");
             if (!decision.CopyAsDraft) continue; // full source is archived, never merged automatically
             var target = programs[decision.ProgramId];
-            if (profile.IsDeleted || !profile.IsActive || course.IsDeleted || target.IsDeleted || !target.IsActive ||
+            if (profile.IsDeleted || !profile.IsActive || course.IsDeleted || !course.IsActive || profile.SortOrder < 0 || target.IsDeleted || !target.IsActive ||
                 target.PublicIsPublished || target.PublicSortOrder != 0 || target.PublicLanguage is not null ||
                 target.PublicShortDescription is not null || target.PublicDescription is not null ||
                 target.PublicHighlights is not null || target.PublicAudience is not null || target.PublicImageUrl is not null ||
@@ -141,7 +144,7 @@ public static class ReviewedCutover
         {
             var program = await db.AcademicPrograms.SingleAsync(x => x.Id == programId, ct);
             program.UpdatePublicProfile(profile.Language, profile.ShortDescription, profile.Description,
-                profile.Highlights, profile.Audience, profile.ImageUrl, false, 0);
+                profile.Highlights, profile.Audience, profile.ImageUrl, false, profile.SortOrder);
         }
         db.FeePlans.AddRange(fees);
         db.GradebookWeightPolicies.AddRange(weights);
