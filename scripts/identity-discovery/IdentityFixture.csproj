@@ -7,7 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Align the runner runtime with Infrastructure (Design is PrivateAssets=all). -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.13" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
     <ProjectReference Include="../../BackEnd/Infrastructure/Infrastructure.csproj" />
     <ProjectReference Include="../legacy-fee-migration/LegacyFeeMigration.csproj" />
   </ItemGroup>
