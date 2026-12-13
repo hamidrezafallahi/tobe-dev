@@ -99,6 +99,24 @@ public static class AgentInterfaceHosting
                     AddPortal(nameof(StudentPortalTools.ListLiveSessions), AgentScopes.StudentClassesRead);
                     AddPortal(nameof(StudentPortalTools.ListNotifications), AgentScopes.StudentNotificationsRead);
                 }
+                if (delegatedReady && config.GetValue<bool>(TeacherPortalTools.Feature))
+                {
+                    void AddTeacher(string name, string scope)
+                    {
+                        if (PlacementEnrollmentTools.CanDiscover(http, scope, "Teacher"))
+                            tools.Add(McpServerTool.Create(typeof(TeacherPortalTools).GetMethod(name)!, target: null,
+                                options: new() { Services = http.RequestServices }));
+                    }
+                    AddTeacher(nameof(TeacherPortalTools.GetProfile), AgentScopes.ProfileRead);
+                    AddTeacher(nameof(TeacherPortalTools.ListClasses), AgentScopes.TeacherClassesRead);
+                    AddTeacher(nameof(TeacherPortalTools.ListRoster), AgentScopes.TeacherClassesRead);
+                    AddTeacher(nameof(TeacherPortalTools.ListSchedule), AgentScopes.TeacherClassesRead);
+                    AddTeacher(nameof(TeacherPortalTools.ListLiveSessions), AgentScopes.TeacherClassesRead);
+                    AddTeacher(nameof(TeacherPortalTools.ListAttendance), AgentScopes.TeacherAttendanceRead);
+                    AddTeacher(nameof(TeacherPortalTools.ListAssignments), AgentScopes.TeacherAssignmentsRead);
+                    AddTeacher(nameof(TeacherPortalTools.ListSubmissions), AgentScopes.TeacherAssignmentsRead);
+                    AddTeacher(nameof(TeacherPortalTools.ListGradebook), AgentScopes.TeacherGradebookRead);
+                }
                 options.ToolCollection = tools;
                 await Task.CompletedTask;
             };

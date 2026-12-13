@@ -18,6 +18,7 @@ const labels: Record<string, string> = {
   "teacher.classes.read": "مشاهده کلاس‌های تدریس / Read assigned classes",
   "teacher.attendance.read": "مشاهده حضور و غیاب کلاس‌های خود / Read assigned attendance",
   "teacher.assignments.read": "مشاهده تکالیف کلاس‌های خود / Read assigned assignments",
+  "teacher.gradebook.read": "مشاهده کارنامه زبان‌آموزان کلاس‌های خود / Read assigned class gradebook",
 };
 const security = {
   "Cache-Control": "private, no-store",
