@@ -148,7 +148,7 @@ public class GetSessionLobbyQueryHandler(IUnitOfWork db)
             session.ClassId,
             session.Class.Title,
             session.Class.Level,
-            session.Class.Course?.Name,
+            session.Class.Course?.Name ?? session.Class.Program?.Name,
             session.TeacherUserId,
             session.Teacher.FullName,
             session.Status.ToString(),

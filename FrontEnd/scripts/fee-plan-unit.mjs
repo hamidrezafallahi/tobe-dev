@@ -23,3 +23,6 @@ assert.equal(feeFormFromQuery("?courseId=9"),null);
 assert.equal(feeFormFromQuery("?programId=7&classId=8"),null);
 assert.equal(feeFormFromQuery("?programId=-1"),null);
 console.log("PC03B_FEE_FORM_CONTRACT_COMPLETE");
+
+// Archived course provenance is never an editable fee scope.
+assert.equal(editFeeForm({id:99,scope:"ArchivedCourse",archivedCourseId:7,title:"Archived",amount:100,currency:"IRR"}),null);
