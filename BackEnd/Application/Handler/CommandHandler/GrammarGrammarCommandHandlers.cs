@@ -49,11 +49,11 @@ public class CreateGrammarLessonCommandHandler(IUnitOfWork db)
         if (linkError is not null)
             return ServiceResult<GrammarLessonDto>.Failed(linkError);
 
-        db.GrammarLessons.Add(lesson);
-        await db.SaveChangesAsync(cancellationToken);
+        // EF persists the lesson and its new practice collection as a single graph.
         var extrasError = GrammarExtras.ApplyPractice(lesson, request.Practice, request.CurrentUserId);
         if (extrasError is not null)
             return ServiceResult<GrammarLessonDto>.Failed(extrasError);
+        db.GrammarLessons.Add(lesson);
         await db.SaveChangesAsync(cancellationToken);
         return ServiceResult<GrammarLessonDto>.Ok(await GrammarExtras.LoadMapAsync(db, lesson.Id, cancellationToken));
     }
@@ -179,7 +179,8 @@ internal static class GrammarExtras
     {
         var row = await db.GrammarLessons.AsNoTracking().Include(l => l.PracticeQuestions)
             .Include(l => l.RelatedCourse).Include(l => l.RelatedProgram).SingleAsync(l => l.Id == id, ct);
-        return GetGrammarLessonBySlugQueryHandler.Map(row);
+        var language = await db.ContentLanguages.Where(l => l.Id == row.LanguageId).Select(l => l.Name).FirstOrDefaultAsync(ct);
+        return GetGrammarLessonBySlugQueryHandler.Map(row, languageName: language);
     }
 }
 
