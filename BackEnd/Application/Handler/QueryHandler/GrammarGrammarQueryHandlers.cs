@@ -30,12 +30,10 @@ public class GetGrammarLessonBySlugQueryHandler(IUnitOfWork db)
 {
     public async Task<ServiceResult<GrammarLessonDto>> Handle(GetGrammarLessonBySlugQuery request, CancellationToken cancellationToken)
     {
-        var lesson = await db.GrammarLessons
-            .AsNoTracking()
-            .Include(l => l.PracticeQuestions)
-            .Include(l => l.RelatedCourse)
-            .Include(l => l.RelatedProgram)
-            .FirstOrDefaultAsync(l => l.Slug == request.Slug && l.IsPublished, cancellationToken);
+        var query = db.GrammarLessons.AsNoTracking()
+            .Include(l => l.PracticeQuestions).Include(l => l.RelatedProgram).AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(l => l.RelatedCourse);
+        var lesson = await query.FirstOrDefaultAsync(l => l.Slug == request.Slug && l.IsPublished, cancellationToken);
         if (lesson is null)
             return ServiceResult<GrammarLessonDto>.Failed("Lesson not found.");
 
@@ -104,12 +102,10 @@ public class GetGrammarLessonForEditQueryHandler(IUnitOfWork db)
         if (access.Error is not null)
             return ServiceResult<GrammarLessonDto>.Failed(access.Error.Error!, access.Error.StatusCode);
 
-        var lesson = await db.GrammarLessons
-            .AsNoTracking()
-            .Include(l => l.PracticeQuestions)
-            .Include(l => l.RelatedCourse)
-            .Include(l => l.RelatedProgram)
-            .FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
+        var query = db.GrammarLessons.AsNoTracking()
+            .Include(l => l.PracticeQuestions).Include(l => l.RelatedProgram).AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(l => l.RelatedCourse);
+        var lesson = await query.FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
         if (lesson is null)
             return ServiceResult<GrammarLessonDto>.NotFound("Lesson not found.");
         if (access.IsTeacher && !lesson.IsPublished && lesson.CreatedBy != request.CurrentUserId)

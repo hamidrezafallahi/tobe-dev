@@ -15,6 +15,8 @@ public class UpsertFeePlanCommandHandler(IUnitOfWork db, IClassPlanningWriteScop
         UpsertFeePlanCommand request,
         CancellationToken cancellationToken)
     {
+        if (!db.CourseClasses.HasLegacyCourseLink && request.CourseId.HasValue)
+            return ServiceResult<FeePlanDto>.Conflict("Historical course fees are immutable. Use a Program or Class.");
         var hasClass = request.ClassId is > 0;
         var hasCourse = request.CourseId is > 0;
         var hasProgram = request.ProgramId is > 0;

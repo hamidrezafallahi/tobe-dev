@@ -46,7 +46,7 @@ public class CreateClassCommandHandler(
         var program = request.ProgramId is int programId
             ? await db.AcademicPrograms.FirstOrDefaultAsync(p => p.Id == programId && p.IsActive && !p.IsDeleted, cancellationToken)
             : null;
-        if (request.ProgramId.HasValue && program is null)
+        if ((!db.CourseClasses.HasLegacyCourseLink || request.ProgramId.HasValue) && program is null)
             return ServiceResult<CourseClassDto>.Failed("Active program not found.");
 
         if (request.TeacherUserId is int teacherId)
@@ -117,6 +117,8 @@ public class CreateClassFromCourseCommandHandler(
         CreateClassFromCourseCommand request,
         CancellationToken cancellationToken)
     {
+        if (!db.CourseClasses.HasLegacyCourseLink)
+            return ServiceResult<CourseClassDto>.Conflict("Course class creation is retired. Use a Program.");
         var course = await db.Courses.Include(c => c.Program)
             .FirstOrDefaultAsync(c => c.Id == request.CourseId, cancellationToken);
         if (course is null)
@@ -177,13 +179,11 @@ public class UpdateClassCommandHandler(
     public async Task<ServiceResult<CourseClassDto>> Handle(UpdateClassCommand request, CancellationToken cancellationToken)
     {
         await using var tx = await writes.BeginAsync(cancellationToken);
-        var entity = await db.CourseClasses
-            .Include(c => c.Teacher)
-            .Include(c => c.Term)
-            .Include(c => c.Course)
-            .Include(c => c.Program)
-            .Include(c => c.Enrollments)
-            .FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
+        var query = db.CourseClasses
+            .Include(c => c.Teacher).Include(c => c.Term).Include(c => c.Program)
+            .Include(c => c.Enrollments).AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(c => c.Course);
+        var entity = await query.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
         if (entity is null)
             return ServiceResult<CourseClassDto>.NotFound("Class not found.");
 

@@ -56,9 +56,9 @@ public class UpdateProgramCommandHandler(IUnitOfWork db)
         UpdateProgramCommand request,
         CancellationToken cancellationToken)
     {
-        var program = await db.AcademicPrograms
-            .Include(p => p.Courses)
-            .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
+        var query = db.AcademicPrograms.AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(p => p.Courses);
+        var program = await query.FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
         if (program is null)
             return ServiceResult<ProgramDto>.NotFound("Program not found.");
 
@@ -89,9 +89,9 @@ public class DeleteProgramCommandHandler(IUnitOfWork db, IClassPlanningWriteScop
         CancellationToken cancellationToken)
     {
         await using var tx = await writes.BeginAsync(cancellationToken);
-        var program = await db.AcademicPrograms
-            .Include(p => p.Courses)
-            .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
+        var query = db.AcademicPrograms.AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(p => p.Courses);
+        var program = await query.FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
         if (program is null)
             return ServiceResult<object>.NotFound("Program not found.");
         if (program.Courses.Any(c => !c.IsDeleted))
@@ -133,6 +133,7 @@ public class CreateCourseCommandHandler(IUnitOfWork db)
         CreateCourseCommand request,
         CancellationToken cancellationToken)
     {
+        if (!db.CourseClasses.HasLegacyCourseLink) return ServiceResult<CourseDto>.Conflict("Course catalog is retired.");
         var program = await db.AcademicPrograms.FirstOrDefaultAsync(p => p.Id == request.ProgramId, cancellationToken);
         if (program is null)
             return ServiceResult<CourseDto>.Failed("Program not found.");
@@ -185,6 +186,7 @@ public class UpdateCourseCommandHandler(IUnitOfWork db)
         UpdateCourseCommand request,
         CancellationToken cancellationToken)
     {
+        if (!db.CourseClasses.HasLegacyCourseLink) return ServiceResult<CourseDto>.Conflict("Course catalog is retired.");
         var course = await db.Courses.Include(c => c.Program)
             .FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
         if (course is null)
@@ -224,6 +226,7 @@ public class DeleteCourseCommandHandler(IUnitOfWork db)
         DeleteCourseCommand request,
         CancellationToken cancellationToken)
     {
+        if (!db.CourseClasses.HasLegacyCourseLink) return ServiceResult<object>.Conflict("Course catalog is retired.");
         var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
         if (course is null)
             return ServiceResult<object>.NotFound("Course not found.");
