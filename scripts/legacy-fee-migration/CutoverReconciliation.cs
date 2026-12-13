@@ -11,9 +11,11 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Tobe.LegacyFees;
 
 public sealed record TableEvidence(string Table, long Rows, string Sha256);
-public sealed record IntegrityEvidence(TableEvidence[] ProtectedTables, int VerifiedClasses,
+public sealed record FinancialTotal(string Kind, string Currency, bool Deleted, long Rows, decimal Amount);
+public sealed record IntegrityEvidence(TableEvidence[] ProtectedTables, FinancialTotal[] FinancialTotals,
+    long ProgramRows, long ClassRows, int VerifiedClasses,
     int DetachedClasses, int ArchivedSourceRows, int VerifiedCopies, bool RuntimeFeeParity,
-    bool RuntimeGradeWeightParity, bool PublicDraftAndGrammarParity);
+    bool RuntimeGradeWeightParity, bool PublicDraftAndGrammarParity, bool RelationshipsAndDuplicatesValid);
 public sealed record ReconciledCutover(StagedCutover Staging, IntegrityEvidence Integrity);
 
 public static class CutoverReconciliation
@@ -35,7 +37,8 @@ public static class CutoverReconciliation
         "PlacementAttemptAnswers", "PlacementRequests", "GrammarPracticeQuestions", "Articles",
         "ArticleTags", "Tags", "VocabularyWords", "NotificationBroadcasts", "InAppNotifications",
         "Invoices", "InvoiceLineItems", "PaymentRecords", "InvoiceDiscountChanges", "InvoiceVoidChanges",
-        "CreditNotes", "OnlinePaymentIntents", "AuditLogs"
+        "CreditNotes", "OnlinePaymentIntents", "AuditLogs", "Users", "Roles",
+        "TeacherProfiles", "TeacherProfileLanguages", "Reviews"
     ];
 
     private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
@@ -128,6 +131,91 @@ public static class CutoverReconciliation
             $"SELECT jsonb_build_array(kind,id,payload) AS payload FROM ({rows}) a") }, ct)).Single();
     }
 
+    private static async Task<FinancialTotal[]> ReadFinancialTotalsAsync(AppDbContext db, CancellationToken ct)
+    {
+        // Compare historical snapshots, not recomputed fees. Separate soft-deleted rows and currencies.
+        var rows = await db.Database.SqlQueryRaw<string>("""
+            SELECT jsonb_build_object('Kind',kind,'Currency',currency,'Deleted',deleted,'Rows',n,'Amount',amount)::text AS "Value"
+            FROM (
+                SELECT 'InvoiceGross' AS kind,"Currency" AS currency,"IsDeleted" AS deleted,count(*) AS n,sum("TotalAmount") AS amount
+                    FROM public."Invoices" GROUP BY "Currency","IsDeleted"
+                UNION ALL SELECT 'InvoiceDiscount',"Currency","IsDeleted",count(*),sum("DiscountAmount")
+                    FROM public."Invoices" GROUP BY "Currency","IsDeleted"
+                UNION ALL SELECT 'InvoiceNet',"Currency","IsDeleted",count(*),sum("TotalAmount"-"DiscountAmount")
+                    FROM public."Invoices" GROUP BY "Currency","IsDeleted"
+                UNION ALL SELECT 'LineSnapshot',i."Currency",l."IsDeleted",count(*),sum(l."LineTotal")
+                    FROM public."InvoiceLineItems" l JOIN public."Invoices" i ON i."Id"=l."InvoiceId"
+                    GROUP BY i."Currency",l."IsDeleted"
+                UNION ALL SELECT 'Payment',i."Currency",p."IsDeleted",count(*),sum(p."Amount")
+                    FROM public."PaymentRecords" p JOIN public."Invoices" i ON i."Id"=p."InvoiceId"
+                    GROUP BY i."Currency",p."IsDeleted"
+                UNION ALL SELECT 'CreditNote',i."Currency",p."IsDeleted",count(*),sum(p."Amount")
+                    FROM public."CreditNotes" p JOIN public."Invoices" i ON i."Id"=p."InvoiceId"
+                    GROUP BY i."Currency",p."IsDeleted"
+            ) totals
+            """).ToArrayAsync(ct);
+        return rows.Select(x => JsonSerializer.Deserialize<FinancialTotal>(x)!)
+            .OrderBy(x => x.Kind, StringComparer.Ordinal).ThenBy(x => x.Currency, StringComparer.Ordinal)
+            .ThenBy(x => x.Deleted).ToArray();
+    }
+
+    private static Task<TableEvidence[]> ReadStagedFullAsync(AppDbContext db, CancellationToken ct) =>
+        EvidenceAsync(db, new[] { "Programs", "GrammarLessons", "FeePlans", "GradebookWeightPolicies", "LegacyCourseCutoverArchive" }
+            .Select(t => (t, $"SELECT to_jsonb(t) AS payload FROM {Table(t)} t")), ct);
+
+    private static async Task VerifyRelationshipsAsync(AppDbContext db, CancellationToken ct)
+    {
+        // Explicit logical keys and cross-parent references not necessarily covered by a single FK.
+        var issues = await db.Database.SqlQueryRaw<string>("""
+            SELECT 'duplicate-enrollment' AS "Value" WHERE EXISTS (
+                SELECT 1 FROM public."ClassEnrollments" GROUP BY "ClassId","StudentUserId" HAVING count(*)>1)
+            UNION ALL SELECT 'duplicate-session-start' WHERE EXISTS (
+                SELECT 1 FROM public."ClassSessionOccurrences" GROUP BY "ClassId","StartsAtUtc" HAVING count(*)>1)
+            UNION ALL SELECT 'duplicate-attendance' WHERE EXISTS (
+                SELECT 1 FROM public."AttendanceRecords" GROUP BY "OccurrenceId","StudentUserId" HAVING count(*)>1)
+            UNION ALL SELECT 'duplicate-present-participant' WHERE EXISTS (
+                SELECT 1 FROM public."LiveSessionParticipants" WHERE "LeftAt" IS NULL AND NOT "IsDeleted"
+                GROUP BY "LiveSessionId","UserId" HAVING count(*)>1)
+            UNION ALL SELECT 'occurrence-schedule-class-mismatch' WHERE EXISTS (
+                SELECT 1 FROM public."ClassSessionOccurrences" o JOIN public."ClassSchedules" s ON s."Id"=o."SourceScheduleId"
+                WHERE o."ClassId"<>s."ClassId")
+            UNION ALL SELECT 'invoice-enrollment-student-mismatch' WHERE EXISTS (
+                SELECT 1 FROM public."Invoices" i JOIN public."ClassEnrollments" e ON e."Id"=i."EnrollmentId"
+                WHERE i."StudentUserId"<>e."StudentUserId")
+            UNION ALL SELECT 'missing-historical-fee' WHERE EXISTS (
+                SELECT 1 FROM public."InvoiceLineItems" l WHERE l."FeePlanId" IS NOT NULL AND NOT EXISTS
+                (SELECT 1 FROM public."FeePlans" f WHERE f."Id"=l."FeePlanId"))
+            UNION ALL SELECT 'unvalidated-fk:'||c.conname FROM pg_catalog.pg_constraint c
+                JOIN pg_catalog.pg_namespace n ON n.oid=c.connamespace
+                WHERE n.nspname='public' AND c.contype='f' AND NOT c.convalidated
+            """).ToArrayAsync(ct);
+        Require(issues.Length == 0, "relational/duplicate checks: " + string.Join(",", issues));
+
+        // Use the physical FK catalog to check every existing public FK, including optional and
+        // composite keys, rather than assuming that a row count proves referential integrity.
+        // PostgreSQL format(%I/%L) quotes catalog identifiers and labels; no review input is SQL.
+        var checks = await db.Database.SqlQueryRaw<string>("""
+            SELECT format('SELECT %L AS "Value" WHERE EXISTS (SELECT 1 FROM %I.%I x WHERE (%s) AND NOT EXISTS (SELECT 1 FROM %I.%I y WHERE %s))',
+                c.conname,ns.nspname,t.relname,
+                string_agg(format('x.%I IS NOT NULL',a.attname),
+                    CASE WHEN c.confmatchtype='f' THEN ' OR ' ELSE ' AND ' END ORDER BY k.ord),
+                pn.nspname,p.relname,string_agg(format('x.%I = y.%I',a.attname,b.attname),' AND ' ORDER BY k.ord)) AS "Value"
+            FROM pg_catalog.pg_constraint c
+            JOIN pg_catalog.pg_class t ON t.oid=c.conrelid
+            JOIN pg_catalog.pg_namespace ns ON ns.oid=t.relnamespace
+            JOIN pg_catalog.pg_class p ON p.oid=c.confrelid
+            JOIN pg_catalog.pg_namespace pn ON pn.oid=p.relnamespace
+            CROSS JOIN LATERAL unnest(c.conkey,c.confkey) WITH ORDINALITY AS k(ca,pa,ord)
+            JOIN pg_catalog.pg_attribute a ON a.attrelid=t.oid AND a.attnum=k.ca
+            JOIN pg_catalog.pg_attribute b ON b.attrelid=p.oid AND b.attnum=k.pa
+            WHERE c.contype='f' AND ns.nspname='public'
+            GROUP BY c.oid,c.conname,c.confmatchtype,ns.nspname,t.relname,pn.nspname,p.relname
+            """).ToArrayAsync(ct);
+        Require(checks.Length > 0, "physical FK inventory unavailable");
+        var orphans = await db.Database.SqlQueryRaw<string>(string.Join(" UNION ALL ",checks)).ToArrayAsync(ct);
+        Require(orphans.Length == 0, "orphan foreign keys: " + string.Join(",",orphans));
+    }
+
     private sealed record RuntimeClass(int Id, ResolvedFeePlanDto Fee, ResolvedWeights Weight);
 
     private static async Task<RuntimeClass[]> ReadRuntimeAsync(AppDbContext db, CancellationToken ct)
@@ -209,7 +297,9 @@ public static class CutoverReconciliation
         var manifest = await LegacyCutover.ReadAsync(db, ct);
         Require(string.Equals(LegacyCutover.Fingerprint(manifest), review.SourceFingerprint, StringComparison.Ordinal),
             "review is stale");
+        await VerifyRelationshipsAsync(db, ct);
         var before = await ReadProtectedAsync(db, ct);
+        var totals = await ReadFinancialTotalsAsync(db, ct);
         var mutable = await ReadMutableAsync(db, review, ct);
         var sources = await ReadArchiveSourcesAsync(db, false, ct);
         var runtime = await ReadRuntimeAsync(db, ct);
@@ -274,6 +364,9 @@ public static class CutoverReconciliation
                 copy.QuizzesPercent == expected.Quizzes, "exact weight copy");
         }
         VerifyRuntime(runtime, await ReadRuntimeAsync(db, ct), decisions);
+        await VerifyRelationshipsAsync(db, ct);
+        Require(totals.SequenceEqual(await ReadFinancialTotalsAsync(db, ct)), "financial totals changed during staging");
+        var stagedFull = await ReadStagedFullAsync(db, ct);
         // Detachment is simulated only, after proving original source/archival parity.
         // No other class field or consumer is altered, and the caller always rolls back.
         var expectedDetached = manifest.Classes.Count(x => !x.Deleted && x.CourseId.HasValue);
@@ -286,7 +379,11 @@ public static class CutoverReconciliation
         Require(mutable.Where(x => x.Table != "ClassFull").SequenceEqual(
             (await ReadMutableAsync(db, review, ct)).Where(x => x.Table != "ClassFull")), "class identity/core or original row changed");
         VerifyRuntime(runtime, await ReadRuntimeAsync(db, ct), decisions);
-        return new(stage, new(before, runtime.Length, detached, checked((int)sources.Rows),
-            feeCopies.Length + weightCopies.Length, true, true, true));
+        await VerifyRelationshipsAsync(db, ct);
+        Require(totals.SequenceEqual(await ReadFinancialTotalsAsync(db, ct)), "financial totals changed on detachment");
+        Require(stagedFull.SequenceEqual(await ReadStagedFullAsync(db, ct)), "staged content or archive changed on detachment");
+        return new(stage, new(before, totals, mutable.Single(x => x.Table == "ProgramCore").Rows,
+            mutable.Single(x => x.Table == "ClassFull").Rows, runtime.Length, detached, checked((int)sources.Rows),
+            feeCopies.Length + weightCopies.Length, true, true, true, true));
     }
 }
