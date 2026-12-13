@@ -1,0 +1,146 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Tobe.LegacyFees;
+
+public sealed record ProfileDecision(int ProfileId, int ProgramId, bool CopyAsDraft);
+public sealed record GrammarDecision(int LessonId, int? ProgramId);
+public sealed record CutoverReview(string SourceFingerprint, ProfileDecision[] Profiles,
+    GrammarDecision[] Grammar, int[] ArchivedAudienceIds);
+public sealed record StagedCutover(string ReviewFingerprint, int ArchivedRows, int FeeCopies,
+    int WeightCopies, int DraftProfiles, int GrammarLinks);
+
+// No operational apply command. Only the isolated restore fixture may stage this transaction.
+// Callers must roll back. The next cutover phase must authorize any persistent transfer separately.
+public static class ReviewedCutover
+{
+    public static async Task<StagedCutover> StageAsync(AppDbContext db, CutoverReview review, CancellationToken ct = default)
+    {
+        if (db.Database.CurrentTransaction is null ||
+            db.Database.ProviderName != "Npgsql.EntityFrameworkCore.PostgreSQL" ||
+            db.Database.GetDbConnection() is not Npgsql.NpgsqlConnection connection ||
+            connection.Host != "127.0.0.1" || connection.Database != "tobe_identity_restore_fixture")
+            throw new InvalidOperationException("Staging requires the fixed disposable restore fixture transaction.");
+        await FeeReportReader.ValidateTargetAsync(db, "tobe_identity_restore_fixture", ct);
+        var fresh = await LegacyCutover.ReadAsync(db, ct);
+        if (!string.Equals(LegacyCutover.Fingerprint(fresh), review.SourceFingerprint, StringComparison.Ordinal))
+            throw new InvalidOperationException("Cutover review is stale.");
+        if (!fresh.Fees.CanPrepare || fresh.Blockers.Any(x => x.Code is not
+            ("PublicProfileArchiveAndMappingReview" or "GrammarProgramMappingReview" or "HistoricalCourseAudienceArchiveReview")))
+            throw new InvalidOperationException("Cutover has unresolved structural blockers.");
+        static bool Exact(IEnumerable<int> actual, IEnumerable<int> expected) => actual.Order().SequenceEqual(expected.Order());
+        if (!Exact(review.Profiles.Select(x => x.ProfileId), fresh.Profiles.Select(x => x.Id))
+            || !Exact(review.Grammar.Select(x => x.LessonId), fresh.Grammar.Select(x => x.Id))
+            || !Exact(review.ArchivedAudienceIds, fresh.Audiences.Select(x => x.Id)))
+            throw new InvalidOperationException("Review must cover each source exactly once.");
+        if (await db.Database.SqlQueryRaw<int>("""
+            SELECT count(*)::integer AS "Value" FROM public."LegacyCourseCutoverArchive"
+            """).SingleAsync(ct) != 0)
+            throw new InvalidOperationException("Existing archive requires reconciliation; never overwrite it.");
+        var courses = await db.Courses.IgnoreQueryFilters().AsNoTracking().ToDictionaryAsync(x => x.Id, ct);
+        var programs = await db.AcademicPrograms.IgnoreQueryFilters().AsNoTracking().ToDictionaryAsync(x => x.Id, ct);
+        var profiles = await db.CoursePublicProfiles.IgnoreQueryFilters().AsNoTracking().ToDictionaryAsync(x => x.Id, ct);
+        var lessons = await db.GrammarLessons.IgnoreQueryFilters().AsNoTracking().Where(x => x.RelatedCourseId.HasValue)
+            .ToDictionaryAsync(x => x.Id, ct);
+        var languages = await db.ContentLanguages.AsNoTracking().ToDictionaryAsync(x => x.Id, ct);
+        var draftByProgram = new Dictionary<int, CoursePublicProfile>();
+        foreach (var decision in review.Profiles)
+        {
+            var profile = profiles[decision.ProfileId];
+            var course = courses[profile.CourseId];
+            if (course.ProgramId != decision.ProgramId || !programs.ContainsKey(decision.ProgramId))
+                throw new InvalidOperationException("Profile target must be its owning program.");
+            if (!decision.CopyAsDraft) continue; // full source is archived, never merged automatically
+            var target = programs[decision.ProgramId];
+            if (profile.IsDeleted || !profile.IsActive || course.IsDeleted || target.IsDeleted || !target.IsActive ||
+                target.PublicIsPublished || target.PublicSortOrder != 0 || target.PublicLanguage is not null ||
+                target.PublicShortDescription is not null || target.PublicDescription is not null ||
+                target.PublicHighlights is not null || target.PublicAudience is not null || target.PublicImageUrl is not null ||
+                !draftByProgram.TryAdd(target.Id, profile))
+                throw new InvalidOperationException("Profile copy would overwrite existing, ambiguous or unavailable content.");
+        }
+        foreach (var decision in review.Grammar)
+        {
+            var lesson = lessons[decision.LessonId];
+            if (decision.ProgramId is null && lesson.IsDeleted) continue; // explicit archive-only for deleted lesson
+            if (decision.ProgramId is not int p || !programs.TryGetValue(p, out var program) ||
+                lesson.IsDeleted || program.IsDeleted || !program.IsActive ||
+                !courses.TryGetValue(lesson.RelatedCourseId!.Value, out var course) || course.IsDeleted || course.ProgramId != p ||
+                (lesson.RelatedProgramId.HasValue && lesson.RelatedProgramId != p) ||
+                !languages.TryGetValue(lesson.LanguageId, out var language) ||
+                !string.Equals(lesson.Level.Trim(), course.LevelCode.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(language.Name.Trim(), (draftByProgram.GetValueOrDefault(p)?.Language ?? program.PublicLanguage)?.Trim(),
+                    StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Grammar mapping requires the owning program and compatible reviewed language and level.");
+        }
+
+        // All review choices are validated before the first write. The source fingerprint and ordered
+        // choices together identify the archive. Original rows are never removed or overwritten.
+        var canonical = review with { Profiles = review.Profiles.OrderBy(x => x.ProfileId).ToArray(),
+            Grammar = review.Grammar.OrderBy(x => x.LessonId).ToArray(), ArchivedAudienceIds = review.ArchivedAudienceIds.Order().ToArray() };
+        var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonical))).ToLowerInvariant();
+        var prepared = fresh with { Blockers = [] };
+        var (fees, weights) = LegacyCutover.Prepare(prepared, LegacyCutover.Fingerprint(prepared));
+        var archived = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO public."LegacyCourseCutoverArchive" ("SourceKind","SourceId","ReviewFingerprint","Payload")
+            SELECT 'Course', t."Id", {fingerprint}, to_jsonb(t) FROM public."Courses" t
+            UNION ALL SELECT 'Class', t."Id", {fingerprint}, to_jsonb(t) FROM public."CourseClasses" t WHERE t."CourseId" IS NOT NULL
+            UNION ALL SELECT 'FeePlan', t."Id", {fingerprint}, to_jsonb(t) FROM public."FeePlans" t WHERE t."CourseId" IS NOT NULL
+            UNION ALL SELECT 'WeightPolicy', t."Id", {fingerprint}, to_jsonb(t) FROM public."GradebookWeightPolicies" t WHERE t."CourseId" IS NOT NULL
+            UNION ALL SELECT 'PublicProfile', t."Id", {fingerprint}, to_jsonb(t) FROM public."CoursePublicProfiles" t
+            UNION ALL SELECT 'GrammarLink', t."Id", {fingerprint},
+                jsonb_build_object('CourseId',t."RelatedCourseId",'ProgramId',t."RelatedProgramId",'Slug',t."Slug",'LanguageId',t."LanguageId",'Level',t."Level",'Deleted',t."IsDeleted")
+                FROM public."GrammarLessons" t WHERE t."RelatedCourseId" IS NOT NULL
+            UNION ALL SELECT 'Audience', t."Id", {fingerprint},
+                jsonb_build_object('Audience',t."Audience",'TargetId',t."TargetId",'TargetName',t."TargetName",'Deleted',t."IsDeleted")
+                FROM public."NotificationBroadcasts" t WHERE t."Audience"='Course'
+            """, ct);
+        foreach (var (programId, profile) in draftByProgram.OrderBy(x => x.Key))
+        {
+            var program = await db.AcademicPrograms.SingleAsync(x => x.Id == programId, ct);
+            program.UpdatePublicProfile(profile.Language, profile.ShortDescription, profile.Description,
+                profile.Highlights, profile.Audience, profile.ImageUrl, false, 0);
+        }
+        db.FeePlans.AddRange(fees);
+        db.GradebookWeightPolicies.AddRange(weights);
+        await db.SaveChangesAsync(ct);
+        foreach (var decision in review.Grammar.Where(x => x.ProgramId.HasValue))
+            if (await db.GrammarLessons.Where(x => x.Id == decision.LessonId)
+                .ExecuteUpdateAsync(set => set.SetProperty(x => x.RelatedProgramId, decision.ProgramId), ct) != 1)
+                throw new InvalidOperationException("Grammar source changed during staging.");
+        // Persist approved decisions and exact original-to-copy identifiers separately from source rows.
+        foreach (var decision in review.Profiles)
+            archived += await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO public."LegacyCourseCutoverArchive" ("SourceKind","SourceId","ReviewFingerprint","Payload")
+                VALUES ('ProfileDecision',{decision.ProfileId},{fingerprint},jsonb_build_object('ProgramId',{decision.ProgramId},'CopyAsDraft',{decision.CopyAsDraft}))
+                """, ct);
+        foreach (var decision in review.Grammar)
+            archived += await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO public."LegacyCourseCutoverArchive" ("SourceKind","SourceId","ReviewFingerprint","Payload")
+                VALUES ('GrammarDecision',{decision.LessonId},{fingerprint},jsonb_build_object('ProgramId',CAST({decision.ProgramId} AS integer)))
+                """, ct);
+        foreach (var fee in fees)
+        {
+            var source = fresh.Fees.Classes.Single(x => x.ClassId == fee.ClassId);
+            archived += await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO public."LegacyCourseCutoverArchive" ("SourceKind","SourceId","ReviewFingerprint","Payload")
+                VALUES ('FeeCopy',{source.ClassId},{fingerprint},jsonb_build_object('SourceId',CAST({source.LegacyFeeId} AS integer),'CopyId',{fee.Id}))
+                """, ct);
+        }
+        foreach (var weight in weights)
+        {
+            var source = fresh.Weights.Single(x => x.ClassId == weight.ClassId);
+            archived += await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO public."LegacyCourseCutoverArchive" ("SourceKind","SourceId","ReviewFingerprint","Payload")
+                VALUES ('WeightCopy',{source.ClassId},{fingerprint},jsonb_build_object('SourceId',CAST({source.SourcePolicyId} AS integer),'CopyId',{weight.Id}))
+                """, ct);
+        }
+        // Detachment, removal, redirects and activation are not part of staging. Existing consumers
+        // still need legacy links until reconciliation and the coordinated cutover.
+        return new(fingerprint, archived, fees.Length, weights.Length, draftByProgram.Count,
+            review.Grammar.Count(x => x.ProgramId.HasValue));
+    }
+}
