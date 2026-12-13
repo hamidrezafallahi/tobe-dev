@@ -14,8 +14,10 @@ public static class DependencyInjection
         services.AddMediatR(cfg =>
         {
             cfg.RegisterServicesFromAssembly(assembly);
+            cfg.AddOpenBehavior(typeof(ProgramCutoverBehavior<,>));
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
         });
+        services.AddOptions<LanguageInstitute.Application.Common.Settings.ProgramCutoverOptions>();
         services.AddValidatorsFromAssembly(assembly);
         services.AddSingleton<ISessionQualityStore, SessionQualityStore>();
         services.AddScoped<LanguageInstitute.Application.Features.Notifications.UserNotifier>();
