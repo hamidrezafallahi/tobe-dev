@@ -20,6 +20,19 @@ public class ProgramCutoverTests(ProgramOnlyApiFactory factory) : IClassFixture<
 {
     private readonly HttpClient client = factory.CreateClient();
 
+    [Fact]
+    public async Task Program_only_bootstrap_never_creates_unassigned_demo_class_or_legacy_catalog()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var seeded = await db.CourseClasses.SingleAsync(c => c.Title == "Conversation Club");
+        Assert.NotNull(seeded.ProgramId);
+        Assert.Null(seeded.CourseId);
+        Assert.Equal(20, seeded.PlannedSessionCount);
+        Assert.Equal(90, seeded.SessionDurationMinutes);
+        Assert.False(await db.Courses.AnyAsync(c => c.Name == "General English B1"));
+    }
+
     private async Task<string> LoginAsync()
     {
         using var res = await client.PostAsJsonAsync("/api/Identity/login",
