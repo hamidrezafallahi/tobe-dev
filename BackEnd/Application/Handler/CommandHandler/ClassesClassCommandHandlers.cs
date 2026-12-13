@@ -60,12 +60,24 @@ public class CreateClassCommandHandler(
         CourseClass entity;
         try
         {
-            entity = CourseClass.Create(
-                request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, request.CurrentUserId,
-                deliveryMode: ClassOptions.ParseDelivery(request.DeliveryMode) ?? ClassDeliveryMode.Online,
-                format: ClassOptions.ParseFormat(request.Format) ?? ClassFormat.Group,
-                programId: request.ProgramId, plannedSessionCount: request.PlannedSessionCount,
-                sessionDurationMinutes: request.SessionDurationMinutes, syllabusSummary: request.SyllabusSummary);
+            var delivery = ClassOptions.ParseDelivery(request.DeliveryMode) ?? ClassDeliveryMode.Online;
+            var format = ClassOptions.ParseFormat(request.Format) ?? ClassFormat.Group;
+            if (program is not null)
+            {
+                if (request.PlannedSessionCount is not int count || request.SessionDurationMinutes is not int duration)
+                    throw new DomainException("Direct program classes require a planned session count and duration.");
+                entity = CourseClass.CreateForProgram(program, request.Title, request.Level, request.TermId,
+                    count, duration, request.TeacherUserId, request.Capacity, request.CurrentUserId,
+                    delivery, format, request.SyllabusSummary);
+            }
+            else
+            {
+                // Transitional compatibility only; the candidate write boundary rejects this branch.
+                entity = CourseClass.Create(request.Title, request.Level, request.TermId, request.TeacherUserId,
+                    request.Capacity, request.CurrentUserId, deliveryMode: delivery, format: format,
+                    plannedSessionCount: request.PlannedSessionCount, sessionDurationMinutes: request.SessionDurationMinutes,
+                    syllabusSummary: request.SyllabusSummary);
+            }
         }
         catch (DomainException ex)
         {
