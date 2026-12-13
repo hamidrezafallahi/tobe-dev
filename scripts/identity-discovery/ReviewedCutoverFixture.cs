@@ -1,4 +1,7 @@
 using System.Data;
+using LanguageInstitute.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
 using LanguageInstitute.Infrastructure.Persistence;
@@ -324,8 +327,31 @@ internal static class ReviewedCutoverFixture
                 throw new InvalidOperationException("PC06E legacy startup accepted final schema.");
             }
             catch (InvalidOperationException ex) when (ex.Message.Contains("legacy startup refused", StringComparison.Ordinal)) { }
+            // Resolve the actual application registration rather than constructing a candidate
+            // context manually. The fixture shares the old connection only for the SQL gate.
+            var runtimeServices = new ServiceCollection();
+            var runtimeConfiguration = new ConfigurationBuilder().AddInMemoryCollection(
+                new Dictionary<string, string?> { ["ConnectionStrings:DefaultConnection"] = db.Database.GetDbConnection().ConnectionString }).Build();
+            runtimeServices.AddInfrastructure(runtimeConfiguration);
+            await using (var runtimeProvider = runtimeServices.BuildServiceProvider())
+            await using (var runtimeScope = runtimeProvider.CreateAsyncScope())
+            {
+                var runtime = runtimeScope.ServiceProvider.GetRequiredService<AppDbContext>();
+                Require(runtime is FinalProgramDbContext &&
+                    runtime.Model.FindEntityType(typeof(Course)) is null &&
+                    runtime.Model.FindEntityType(typeof(CoursePublicProfile)) is null &&
+                    !runtime.Database.HasPendingModelChanges(),
+                    "normal API DI resolves final model with no Course mapping or snapshot drift");
+            }
+            await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(db, ct);
             await tx.RollbackToSavepointAsync("pc06c_final_schema", ct);
             await ProgramSchemaCompatibility.RequireLegacyCompatibleAsync(db, ct);
+            try
+            {
+                await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(db, ct);
+                throw new InvalidOperationException("PC06E final startup accepted legacy schema.");
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("final startup refused", StringComparison.Ordinal)) { }
             Console.WriteLine("PC06E_RUNTIME_SCHEMA_GATE_COMPLETE: incompatible legacy binary rejected; restored schema accepted");
             db.ChangeTracker.Clear();
             Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&

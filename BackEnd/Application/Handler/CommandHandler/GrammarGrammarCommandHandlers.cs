@@ -5,8 +5,6 @@ using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using LanguageInstitute.Application.Common.Settings;
 
 namespace LanguageInstitute.Application.Features.Grammar;
 
@@ -59,7 +57,7 @@ public class CreateGrammarLessonCommandHandler(IUnitOfWork db)
     }
 }
 
-public class UpdateGrammarLessonCommandHandler(IUnitOfWork db, IOptions<ProgramCutoverOptions> cutover)
+public class UpdateGrammarLessonCommandHandler(IUnitOfWork db)
     : IRequestHandler<UpdateGrammarLessonCommand, ServiceResult<GrammarLessonDto>>
 {
     public async Task<ServiceResult<GrammarLessonDto>> Handle(UpdateGrammarLessonCommand request, CancellationToken cancellationToken)
@@ -90,7 +88,7 @@ public class UpdateGrammarLessonCommandHandler(IUnitOfWork db, IOptions<ProgramC
             return ServiceResult<GrammarLessonDto>.Failed("Slug already exists.");
 
         var linkError = await GrammarExtras.ApplyLinkAsync(db, lesson, request.RelatedCourseId,
-            request.RelatedProgramId, cutover.Value.ProgramOnlyWrites, request.CurrentUserId, cancellationToken);
+            request.RelatedProgramId, preserveLegacy: false, request.CurrentUserId, cancellationToken);
         if (linkError is not null)
             return ServiceResult<GrammarLessonDto>.Failed(linkError);
         var extrasError = GrammarExtras.ApplyPractice(lesson, request.Practice, request.CurrentUserId);

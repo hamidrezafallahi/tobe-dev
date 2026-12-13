@@ -20,7 +20,7 @@ public static class DependencyInjection
         services.AddScoped<ISurveySubmissionRepository, SurveySubmissionRepository>();
         AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
-        services.AddDbContext<AppDbContext>(options =>
+        services.AddDbContext<AppDbContext, FinalProgramDbContext>(options =>
         {
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"));
             // Model drift must fail startup; do not suppress PendingModelChangesWarning.
@@ -49,7 +49,6 @@ public static class DependencyInjection
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<ITeacherProfileRepository, TeacherProfileRepository>();
         services.AddScoped<ITeacherProfileLanguageRepository, TeacherProfileLanguageRepository>();
-        services.AddScoped<ICoursePublicProfileRepository, CoursePublicProfileRepository>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<IPlacementRequestRepository, PlacementRequestRepository>();
         services.AddScoped<ILiveSessionAgendaItemRepository, LiveSessionAgendaItemRepository>();
@@ -84,7 +83,6 @@ public static class DependencyInjection
         services.AddScoped<IQuestionBankChoiceRepository, QuestionBankChoiceRepository>();
         services.AddScoped<IAcademicTermRepository, AcademicTermRepository>();
         services.AddScoped<IAcademicProgramRepository, AcademicProgramRepository>();
-        services.AddScoped<ICourseRepository, CourseRepository>();
         services.AddScoped<IPlacementTestRepository, PlacementTestRepository>();
         services.AddScoped<IPlacementQuestionRepository, PlacementQuestionRepository>();
         services.AddScoped<IPlacementChoiceRepository, PlacementChoiceRepository>();

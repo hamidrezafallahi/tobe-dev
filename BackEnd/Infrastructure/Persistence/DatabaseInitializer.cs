@@ -25,19 +25,22 @@ public static class DatabaseInitializer
         var passwordHasher = sp.GetRequiredService<IPasswordHasherService>();
         var env = sp.GetRequiredService<IHostEnvironment>();
 
-        // This binary still contains legacy EF mappings. Never run Migrate/Seed
-        // against the final physical schema (including an interrupted cutover).
-        if (db.Database.IsNpgsql() && await db.Database.CanConnectAsync())
-            await ProgramSchemaCompatibility.RequireLegacyCompatibleAsync(db);
-
-        if (env.IsEnvironment("Testing"))
+        // The application uses the final model. Reviewed data transfer and DDL are
+        // an explicit operator migration, never an automatic startup operation.
+        if (db is FinalProgramDbContext && db.Database.IsNpgsql())
         {
+            await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(db);
+            if (db.Database.HasPendingModelChanges())
+                throw new InvalidOperationException("Final Program model and snapshot differ.");
+        }
+        else if (env.IsEnvironment("Testing") && !db.Database.IsNpgsql())
+        {
+            // Existing pre-cutover regression fixtures are isolated from the real host.
             await db.Database.EnsureCreatedAsync();
         }
         else
         {
-            // Do not start or seed against a partially migrated database.
-            await db.Database.MigrateAsync();
+            throw new InvalidOperationException("Normal API startup requires the final PostgreSQL Program model.");
         }
 
         await SeedAsync(db, configuration, passwordHasher, logger, env);

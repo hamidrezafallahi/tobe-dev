@@ -1,5 +1,4 @@
 using Common;
-using LanguageInstitute.Application.Common.Settings;
 using LanguageInstitute.Application.Features.Billing;
 using LanguageInstitute.Application.Features.Catalog;
 using LanguageInstitute.Application.Features.Classes;
@@ -10,13 +9,13 @@ using LanguageInstitute.Application.Features.PublicSite;
 using LanguageInstitute.Domain.Common;
 using LanguageInstitute.Domain.Enums;
 using MediatR;
-using Microsoft.Extensions.Options;
+using LanguageInstitute.Domain.Interfaces;
 
 namespace LanguageInstitute.Application.Common;
 
 /// <summary>One application boundary for retired write contracts, including non-HTTP MediatR callers.
 /// No read, historical row, or existing class/enrollment operation is disabled by this boundary.</summary>
-public sealed class ProgramCutoverBehavior<TRequest, TResponse>(IOptions<ProgramCutoverOptions> options)
+public sealed class ProgramCutoverBehavior<TRequest, TResponse>(IUnitOfWork db)
     : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
 {
     internal static string? BlockReason(object request) => request switch
@@ -43,8 +42,10 @@ public sealed class ProgramCutoverBehavior<TRequest, TResponse>(IOptions<Program
 
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
-        var reason = options.Value.ProgramOnlyWrites ? BlockReason(request) : null;
-        if (reason is null)
+        // The real API has one final model. Legacy migration fixtures may still
+        // exercise the pre-cutover model, but there is no runtime feature switch.
+        var reason = BlockReason(request);
+        if (reason is null || db.CourseClasses.HasLegacyCourseLink)
             return await next(cancellationToken);
         if (!typeof(ServiceResponse).IsAssignableFrom(typeof(TResponse)))
             throw new DomainException(reason);

@@ -8,8 +8,8 @@ public class AppDbContext : DbContext
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
     protected AppDbContext(DbContextOptions options) : base(options) { }
 
-    // Only the explicit cutover verifier uses the final model until the operational
-    // consumers have been ported. The ordinary runtime remains on the legacy model.
+    // The host resolves FinalProgramDbContext. The base mapping remains for explicit
+    // pre-cutover migration tooling and isolated legacy regression fixtures.
     protected virtual bool FinalProgramModel => false;
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<User> Users => Set<User>();
