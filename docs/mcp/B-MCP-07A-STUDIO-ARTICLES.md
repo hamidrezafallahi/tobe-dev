@@ -17,3 +17,6 @@ Editing imported drafts or replacing published revisions requires separate immut
 
 ## Tests
 Focused SQLite real school handlers and RSA signing test, draft invisibility, replay, foreign lookup, wrong URL, REST bypass and publication receipt; existing real OAuth PostgreSQL SDK test adds read-only tool inventory with feature toggle. New CI pending.
+
+## CI follow-up — release migration inventory
+Keep the historical 56-migration fixture unchanged. The exact release tail now includes StudioArticleIntegration, restored identity fixtures upgrade to the new head, and the isolated PostgreSQL release rehearsal checks legacy article preservation, all 13 nullable receipt columns, four unique indexes, rollback rejection with a synthetic receipt, safe rollback after removing only fixture rows, and original identity history. Model drift remains a separate fatal gate. CI pending.
