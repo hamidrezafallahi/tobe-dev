@@ -232,6 +232,8 @@ public class GrammarLessonConfiguration : IEntityTypeConfiguration<GrammarLesson
         builder.Property(x => x.PdfPath).HasMaxLength(500);
         builder.HasOne(x => x.RelatedCourse).WithMany().HasForeignKey(x => x.RelatedCourseId)
             .OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne(x => x.RelatedProgram).WithMany().HasForeignKey(x => x.RelatedProgramId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
