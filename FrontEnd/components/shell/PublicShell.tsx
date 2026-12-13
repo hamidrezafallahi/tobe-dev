@@ -12,8 +12,8 @@ import { useI18n } from "@lib/i18n/useI18n";
 
 const FOOT_NAV: Array<[MessageKey, string]> = [
   ["pub.nav.home", "/"],
-  ["pub.nav.courses", "/courses"],
   ["programPublic.title", "/programs"],
+  ["programPublic.legacy", "/courses"],
   ["pub.nav.grammar", "/grammar"],
   ["pub.nav.vocabulary", "/vocabulary"],
   ["pub.nav.articles", "/articles"],

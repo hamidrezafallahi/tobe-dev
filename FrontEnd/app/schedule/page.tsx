@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SchedulePage() {
-  const initial = await serverGet<PublicSchedule>("PublicSchedule");
+  const initial = await serverGet<PublicSchedule>("PublicSchedule",0);
   const { t } = await getI18n();
   return (
     <PublicShell active="schedule">

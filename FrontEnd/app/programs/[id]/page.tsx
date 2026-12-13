@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { JsonLd } from "@components/site/blocks";
+import { siteBaseUrl, siteName } from "@lib/api";
+import { programStructuredData } from "@lib/programSeo";
 import PublicShell from "@components/shell/PublicShell";
 import { Crumbs, Lvl } from "@components/ui/kit";
 import { getI18n } from "@lib/i18n/server";
@@ -18,7 +21,7 @@ export async function generateMetadata({params}:{params:Promise<{id:string}>}):P
 export default async function ProgramDetailPage({params}:{params:Promise<{id:string}>}){
   const {id}=await params;const [p,{t,locale,fmtDate}]=await Promise.all([load(id),getI18n()]);if(!p)notFound();
   const weekdays=locale==="fa"?["یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه"]:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-  return <PublicShell active="programs"><section className="border-b border-(--line) bg-(--card) py-8"><div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-3">
+  return <PublicShell active="programs"><JsonLd data={programStructuredData(p,siteBaseUrl,siteName,{home:t("crumbs.home"),programs:t("programPublic.title")})}/><section className="border-b border-(--line) bg-(--card) py-8"><div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-3">
     <Crumbs items={[[t("crumbs.home"),"/"],[t("programPublic.title"),"/programs"],[p.name]]}/><span className="sm mut">{p.language}</span><h1 className="h1 break-words">{p.name}</h1>{p.shortDescription?<p className="lead break-words">{p.shortDescription}</p>:null}
   </div></section>
   <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 py-8 flex flex-col gap-6">

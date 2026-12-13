@@ -17,7 +17,7 @@ export type PublicNavKey = "home" | "courses" | "programs" | "teachers" | "sched
 
 const NAV: Array<{ key: PublicNavKey; href: string; label: MessageKey }> = [
   { key: "home", href: "/", label: "pub.nav.home" },
-  { key: "courses", href: "/courses", label: "pub.nav.courses" },
+  { key: "programs", href: "/programs", label: "programPublic.title" },
   { key: "grammar", href: "/grammar", label: "pub.nav.grammar" },
   { key: "vocabulary", href: "/vocabulary", label: "pub.nav.vocabulary" },
   { key: "articles", href: "/articles", label: "pub.nav.articles" },
@@ -28,8 +28,8 @@ const NAV: Array<{ key: PublicNavKey; href: string; label: MessageKey }> = [
 
 const MENU: Array<{ href: string; label: MessageKey; icon: Parameters<typeof Icon>[0]["name"] }> = [
   { href: "/", label: "pub.nav.home", icon: "home" },
-  { href: "/courses", label: "pub.nav.courses", icon: "book" },
   { href: "/programs", label: "programPublic.title", icon: "layers" },
+  { href: "/courses", label: "programPublic.legacy", icon: "book" },
   { href: "/grammar", label: "pub.nav.grammar", icon: "note" },
   { href: "/vocabulary", label: "pub.nav.vocabulary", icon: "book" },
   { href: "/vocabulary/practice", label: "pub.nav.vocabPractice", icon: "target" },

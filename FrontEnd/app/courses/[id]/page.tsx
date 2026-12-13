@@ -1,7 +1,9 @@
 import ResponsiveList from "@components/ui/ResponsiveList";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { legacyRedirectFor } from "@lib/legacyCourseRedirects";
+import { parsePublicClassId } from "@lib/programPublic";
 
 import PublicShell from "@components/shell/PublicShell";
 import { JsonLd, MODE_KEY, ReviewCard, canDo } from "@components/site/blocks";
@@ -26,15 +28,15 @@ type CourseFull = Omit<PublicCourseDetail, "openClasses"> & {
 };
 
 async function load(id: string) {
-  if (!/^\d+$/.test(id)) return null;
-  return serverGetRecord<CourseFull>(`PublicCourses/${id}`);
+  if (parsePublicClassId(id)===null) return null;
+  return serverGetRecord<CourseFull>(`PublicCourses/${id}`,0);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const c = await load(id);
   const { t } = await getI18n();
-  if (!c) return { title: t("coursePage.notFound") };
+  if (!c) return { title: t("coursePage.notFound"), robots:{index:false,follow:true} };
   // The description stays Persian: it is for search engines, which always get the Persian page.
   const description =
     c.shortDescription ||
@@ -62,6 +64,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
   const { id } = await params;
   const c = await load(id);
   if (!c) notFound();
+  const target=await legacyRedirectFor(c.id);
+  if(target!==null)redirect(`/programs/${target}`);
 
   const units = syllabusUnits(c.syllabusSummary);
   const open = c.openClasses.filter((k) => k.seatsLeft > 0);
