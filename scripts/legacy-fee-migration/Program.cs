@@ -9,9 +9,10 @@ var routeReview = args.Length == 3 && args[0] == "--review-redirects";
 var applyDisposable = args.Length == 3 && args[0] == "--apply-final-schema-to-disposable-restore";
 var applyReviewed = args.Length == 7 && args[0] == "--apply-reviewed-final-schema"
     && args[6] == "--confirm-backup-and-restore-reviewed";
-if (!readOnly && !rehearsal && !routeReview && !applyDisposable && !applyReviewed)
+var initializeEmpty = args.Length == 5 && args[0] == "--initialize-empty-final-schema" && args[4] == "--confirm-empty-database";
+if (!readOnly && !rehearsal && !routeReview && !applyDisposable && !applyReviewed && !initializeEmpty)
 {
-    Console.Error.WriteLine("Use --report, --cutover-report, --readiness-report, or --rehearse-reviewed / --rehearse-final-schema <review.json> (disposable rollback only). Use --review-redirects <review.json> <routes.json> to export a reviewed route manifest. Use --apply-final-schema-to-disposable-restore <review.json> <routes.json> only on the fixed isolated restore. For an explicitly approved release use --apply-reviewed-final-schema <review.json> <routes.json> <host> <port> <database> --confirm-backup-and-restore-reviewed.");
+    Console.Error.WriteLine("Use --report, --cutover-report, --readiness-report, or --rehearse-reviewed / --rehearse-final-schema <review.json> (disposable rollback only). Use --review-redirects <review.json> <routes.json> to export a reviewed route manifest. Use --apply-final-schema-to-disposable-restore <review.json> <routes.json> only on the fixed isolated restore. For an explicitly approved release use --apply-reviewed-final-schema <review.json> <routes.json> <host> <port> <database> --confirm-backup-and-restore-reviewed. Fresh database: --initialize-empty-final-schema <host> <port> <database> --confirm-empty-database.");
     return 2;
 }
 var connection = Environment.GetEnvironmentVariable("TOBE_FEE_REPORT_CONNECTION");
@@ -27,6 +28,14 @@ try
     using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
     var ct = deadline.Token;
     await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
+    if (initializeEmpty)
+    {
+        if (!int.TryParse(args[2], out var port) || !string.Equals(args[3], expected, StringComparison.Ordinal))
+            throw new InvalidOperationException("Explicit fresh database or port does not match the configured target.");
+        await ReviewedCutover.InitializeEmptyFinalSchemaAsync(db, args[1], port, expected, ct);
+        Console.WriteLine(JsonSerializer.Serialize(new { database = expected, finalSchemaInitialized = true, deploymentAuthorized = false }));
+        return 0;
+    }
     if (rehearsal || routeReview || applyDisposable || applyReviewed)
     {
         await using var reviewFile = File.OpenRead(args[1]);
