@@ -56,6 +56,28 @@ public static class ReviewedCutover
         return result;
     }
 
+    public static async Task<FinalSchemaResult> RehearseFinalSchemaAsync(AppDbContext db, string expected,
+        CutoverReview review, CancellationToken ct = default)
+    {
+        if (!IsDisposableTarget(db, expected))
+            throw new InvalidOperationException("Rehearsal requires the fixed disposable restore database.");
+        var before = LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, expected, ct));
+        FinalSchemaResult result;
+        await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
+        {
+            try { result = await FinalSchemaRehearsal.RunAsync(db, review, ct); }
+            finally
+            {
+                await tx.RollbackAsync(CancellationToken.None);
+                db.ChangeTracker.Clear();
+            }
+        }
+        // Verify old model and source are usable again after transactional DDL rollback.
+        if (LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, expected, ct)) != before)
+            throw new InvalidOperationException("Final schema rollback reconciliation failed.");
+        return result;
+    }
+
     internal static async Task LockReconciliationAsync(AppDbContext db, CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is null ||
