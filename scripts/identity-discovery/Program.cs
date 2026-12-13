@@ -54,6 +54,7 @@ const string directClassMigration = "20261213100000_DirectProgramClass";
 const string syllabusMigration = "20261213110000_ClassOwnedSyllabus";
 const string programFeesMigration = "20261213120000_ProgramFeePlans";
 const string publicCatalogMigration = "20261213130000_ProgramPublicCatalog";
+const string archiveMigration = "20261213140000_LegacyCourseArchive";
 if (identityChange)
 {
     // The historical authorization tests intentionally run at the 56-migration
@@ -76,19 +77,20 @@ if (identityChange)
         var registered = restored.Database.GetMigrations().ToArray();
         var restoredApplied = (await restored.Database.GetAppliedMigrationsAsync()).ToArray();
         if (restoredApplied.Length != 56 || restoredApplied[^1] != baselineMigration
-            || !registered.SequenceEqual(restoredApplied.Concat(new[] { verifiedMigration, usernameMigration, sharedMigration, finalMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration })))
+            || !registered.SequenceEqual(restoredApplied.Concat(new[] { verifiedMigration, usernameMigration, sharedMigration, finalMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration, archiveMigration })))
             throw new InvalidOperationException("Unexpected restored fixture migration inventory.");
         if (restored.Database.HasPendingModelChanges())
             throw new InvalidOperationException("Restored fixture current EF model differs from snapshot.");
 
-        await restored.GetService<IMigrator>().MigrateAsync(publicCatalogMigration);
+        await restored.GetService<IMigrator>().MigrateAsync(archiveMigration);
         if (!(await restored.Database.GetAppliedMigrationsAsync()).SequenceEqual(registered))
             throw new InvalidOperationException("Restored fixture did not reach current registered migration head.");
         Console.WriteLine("RESTORED_FIXTURE_CURRENT_SCHEMA_COMPLETE");
     }
     await IdentityChangeFixture.RunAsync(connection);
-    await ClassPlanningFixture.RunAsync(connection, publicCatalogMigration);
+    await ClassPlanningFixture.RunAsync(connection, archiveMigration);
     await LegacyFeeCutoverFixture.RunAsync(connection);
+    await ReviewedCutoverFixture.RunAsync(connection);
     return;
 }
 if (authorization)
@@ -101,7 +103,7 @@ if (releaseMigration)
     await using var releaseDb = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
     var baselineApplied = (await releaseDb.Database.GetAppliedMigrationsAsync()).ToArray();
     if (baselineApplied.Length != 56 || baselineApplied[^1] != baselineMigration
-        || !releaseDb.Database.GetMigrations().SequenceEqual(baselineApplied.Concat(new[] { verifiedMigration, usernameMigration, sharedMigration, finalMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration }))
+        || !releaseDb.Database.GetMigrations().SequenceEqual(baselineApplied.Concat(new[] { verifiedMigration, usernameMigration, sharedMigration, finalMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration, archiveMigration }))
         || releaseDb.Database.HasPendingModelChanges())
         throw new InvalidOperationException("Unexpected release migration baseline or model drift.");
     await using var checkDb = new NpgsqlConnection(connection);
@@ -225,7 +227,7 @@ if (releaseMigration)
         await tx.RollbackAsync();
     }
     // Test PC migrations starting from the exact published TIV2 schema, then return to it.
-    await DirectProgramClassFixture.RunAsync(releaseDb, checkDb, finalMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration);
+    await DirectProgramClassFixture.RunAsync(releaseDb, checkDb, finalMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration, archiveMigration);
     if (before != await LegacyDigest() || (await releaseDb.Database.GetAppliedMigrationsAsync()).Last() != finalMigration)
         throw new InvalidOperationException("PC migration rehearsal changed TIV2 identity data or migration head.");
     Console.WriteLine("PC04AR_TIV2_AND_PC_MIGRATION_PARITY_COMPLETE");
