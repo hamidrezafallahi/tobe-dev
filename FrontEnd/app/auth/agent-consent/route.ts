@@ -81,6 +81,7 @@ export async function GET(req: Request) {
   if (!cfg) return html("این قابلیت هنوز فعال نیست. / Not enabled.", 404);
   const params = new URL(req.url).searchParams;
   const values = requestFields(params, cfg);
+  if (!values && params.size === 0) return manageGrants(cfg);
   if (!values) return html("درخواست نامعتبر است. / Invalid request.", 400);
   const access = (await cookies()).get(ACCESS_COOKIE)?.value;
   const signIn = '<p>در تب جداگانه وارد حساب شوید و سپس همین صفحه را دوباره بارگذاری کنید.</p><a href="/login" target="_blank" rel="noopener noreferrer">ورود / Sign in</a>';
@@ -114,6 +115,7 @@ export async function POST(req: Request) {
   if (Buffer.byteLength(raw)>8192) return html("Request too large.",413);
   const params = new URLSearchParams(raw);
   if ([...params.keys()].some(k=>params.getAll(k).length!==1)) return html("Invalid request.",400);
+  if (params.get("action") === "revoke") return revokeGrant(cfg,access,params);
   const values = requestFields(params,cfg);
   const expires=Number(params.get("expires")), provided=params.get("ticket")??"", decision=params.get("decision")??"";
   if (!values || !["approve","deny"].includes(decision) || !Number.isSafeInteger(expires) ||
@@ -132,4 +134,42 @@ export async function POST(req: Request) {
       (decision==="deny"&&target.searchParams.has("code"))) return html("Invalid authorization response.",502);
     return new Response(null,{status:303,headers:{...security,Location:target.href}});
   } catch { return html("Authorization service unavailable.",503); }
+}
+
+function grantTicket(cfg: Config, access: string, id: string, expires: number) {
+  return ticket(cfg, access, ["revoke-grant", id], expires);
+}
+const grantIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+async function manageGrants(cfg: Config) {
+  const access = (await cookies()).get(ACCESS_COOKIE)?.value;
+  if (!access) return html('<p>ابتدا وارد حساب شوید.</p><a href="/login">ورود</a>',401);
+  try {
+    const res = await upstream(cfg,access,"consent-grants");
+    if (!res.ok) return html("دریافت مجوزها ممکن نیست.",res.status === 401 ? 401 : 503);
+    const data = await res.json() as {grants: {id:string;clientId:string;scopes:string[]}[];truncated:boolean};
+    if (!Array.isArray(data.grants)) return html("Invalid grant response.",502);
+    const expires = Date.now()+300000;
+    const entries = data.grants.map(g => {
+      if (!grantIdPattern.test(g.id) || !Array.isArray(g.scopes)) return "";
+      return '<li><code>'+escape(g.clientId)+'</code><ul>'+g.scopes.map(s=>'<li>'+escape(labels[s]??s)+'</li>').join("")+'</ul>'+
+        '<form method="post" action="/auth/agent-consent">'+hidden("action","revoke")+hidden("grant_id",g.id)+
+        hidden("expires",String(expires))+hidden("ticket",grantTicket(cfg,access,g.id,expires))+
+        '<button type="submit">لغو این مجوز / Revoke</button></form></li>';
+    });
+    return html("<p>مجوزهای ثبت‌شده حساب شما؛ ممکن است برخی با تغییر نشست دیگر قابل استفاده نباشند.</p>"+
+      (entries.length ? "<ul>"+entries.join("")+"</ul>" : "<p>مجوزی یافت نشد.</p>")+
+      (data.truncated ? "<p>فهرست محدود است؛ برای مجوزهای دیگر با پشتیبانی تماس بگیرید.</p>" : ""));
+  } catch { return html("سرویس مجوز در دسترس نیست.",503); }
+}
+async function revokeGrant(cfg: Config, access: string, params: URLSearchParams) {
+  const id=params.get("grant_id")??"", provided=params.get("ticket")??"", expires=Number(params.get("expires"));
+  if ([...params.keys()].some(k=>!["action","grant_id","ticket","expires"].includes(k)) ||
+    !grantIdPattern.test(id) || !Number.isSafeInteger(expires) || expires<Date.now() || expires>Date.now()+300000 ||
+    !/^[a-f0-9]{64}$/.test(provided) ||
+    !timingSafeEqual(Buffer.from(provided,"hex"),Buffer.from(grantTicket(cfg,access,id,expires),"hex"))) return html("Invalid revocation session.",403);
+  try {
+    const res=await upstream(cfg,access,"consent-grants",new URLSearchParams({grant_id:id}));
+    if (res.status!==204) return html("لغو مجوز تأیید نشد.",res.status===404?404:409);
+    return new Response(null,{status:303,headers:{...security,Location:"/auth/agent-consent"}});
+  } catch { return html("سرویس مجوز در دسترس نیست.",503); }
 }
