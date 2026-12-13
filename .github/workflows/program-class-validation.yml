@@ -29,6 +29,8 @@ on:
       - 'BackEnd/Application/Handler/**/LiveSessionsLiveSession*.cs'
       - 'BackEnd/Application/Common/Interfaces/IClassPlanningWriteScope.cs'
       - 'BackEnd/Infrastructure/Persistence/ClassPlanningWriteScope.cs'
+      - 'BackEnd/Infrastructure/Persistence/DatabaseInitializer.cs'
+      - 'BackEnd/Infrastructure/Persistence/ProgramSchemaCompatibility.cs'
       - 'BackEnd/Tests/OccurrenceGeneratorTests.cs'
       - 'BackEnd/Tests/TeacherScheduleConflictApiTests.cs'
       - 'BackEnd/Infrastructure/Persistence/Migrations/*DirectProgramClass*.cs'
