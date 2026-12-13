@@ -11,10 +11,10 @@ public static class AgentInterfaceHosting
     private const string Path = McpResourceBoundary.PublicPath;
     private const string Policy = "public-mcp";
 
-    public static bool AddPublic(IServiceCollection services, IConfiguration config, IWebHostEnvironment env)
+    public static bool AddPublic(IServiceCollection services, IConfiguration config, IWebHostEnvironment env, bool workloadReady = false)
     {
-        McpResourceBoundary.RequireProtectedResourcesDisabled(config);
-        if (!config.GetValue<bool>("AgentInterface:Enabled")) return false;
+        McpResourceBoundary.RequireProtectedResourcesDisabled(config, workloadReady);
+        if (!config.GetValue<bool>("AgentInterface:Enabled") && !workloadReady) return false;
         if (!env.IsDevelopment() && !env.IsStaging() &&
             !(env.IsProduction() && config.GetValue<bool>("AgentInterface:ProductionEnabled")))
             throw new InvalidOperationException("MCP requires Development/Staging or explicit Production opt-in.");
@@ -28,6 +28,10 @@ public static class AgentInterfaceHosting
                 {
                     PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
                 }));
+            if (workloadReady)
+                options.AddPolicy("workload-mcp", _ => RateLimitPartition.GetFixedWindowLimiter("workload-mcp",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0, AutoReplenishment = true }));
         });
         services.AddMcpServer().WithHttpTransport(o =>
         {
@@ -35,7 +39,7 @@ public static class AgentInterfaceHosting
             o.ConfigureSessionOptions = async (http, options, ct) =>
             {
                 var tools = new McpServerPrimitiveCollection<McpServerTool>();
-                if (http.Request.Path.Value == Path)
+                if (http.Request.Path.Value == Path && config.GetValue<bool>("AgentInterface:Enabled"))
                 {
                     foreach (var name in new[] { nameof(PublicContentTools.SearchVocabulary),
                         nameof(PublicContentTools.GetContentLanguage), nameof(PublicContentTools.GetArticle) })
@@ -58,19 +62,26 @@ public static class AgentInterfaceHosting
         return true;
     }
 
-    public static void UseTransportGuard(WebApplication app)
+    public static void UseTransportGuard(WebApplication app, bool workloadReady = false)
     {
         var expected = McpResourceBoundary.RequireHttpsOrigin(app.Configuration);
+        var publicEnabled = app.Configuration.GetValue<bool>("AgentInterface:Enabled");
         app.Use(async (http, next) =>
         {
-            if (http.Request.Path.StartsWithSegments(Path, StringComparison.OrdinalIgnoreCase))
+            var path = http.Request.Path.Value;
+            var service = workloadReady && path == McpResourceBoundary.WorkloadPath;
+            var metadata = workloadReady && path == McpResourceBoundary.WorkloadMetadataPath;
+            var isPublic = publicEnabled && path == Path;
+            if (http.Request.Path.StartsWithSegments(Path, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(path, McpResourceBoundary.WorkloadMetadataPath, StringComparison.OrdinalIgnoreCase))
             {
-                // No protected resource, alternate path, browser-origin or bearer-auth transport in this slice.
-                if (http.Request.Path.Value != Path) { http.Response.StatusCode = 404; return; }
+                if (!service && !metadata && !isPublic) { http.Response.StatusCode = 404; return; }
                 if (!http.Request.IsHttps ||
                     !string.Equals(http.Request.Host.Host, expected.Host, StringComparison.OrdinalIgnoreCase) ||
                     (http.Request.Host.Port ?? 443) != expected.Port ||
-                    http.Request.Headers.ContainsKey("Origin") || http.Request.Headers.ContainsKey("Authorization"))
+                    http.Request.Headers.ContainsKey("Origin") ||
+                    (!service && http.Request.Headers.ContainsKey("Authorization")) ||
+                    http.Request.Query.ContainsKey("access_token"))
                 {
                     http.Response.StatusCode = 403;
                     return;
@@ -84,10 +95,23 @@ public static class AgentInterfaceHosting
                     return;
                 }
                 http.Response.Headers.CacheControl = "no-store";
+                if (service)
+                    http.Response.OnStarting(() =>
+                    {
+                        if (http.Response.StatusCode == 401)
+                            http.Response.Headers.Append("WWW-Authenticate",
+                                $"Bearer resource_metadata=\"{new Uri(expected, McpResourceBoundary.WorkloadMetadataPath).AbsoluteUri}\"");
+                        return Task.CompletedTask;
+                    });
             }
             await next(http);
         });
     }
+
+    // No workload business tools in this foundation. The collection for this resource is deliberately empty.
+    public static void MapWorkload(WebApplication app) =>
+        app.MapMcp(McpResourceBoundary.WorkloadPath).RequireAuthorization(McpResourceBoundary.WorkloadPolicy)
+            .RequireRateLimiting("workload-mcp");
 
     public static void MapPublic(WebApplication app) =>
         app.MapMcp(Path).AllowAnonymous().RequireRateLimiting(Policy);

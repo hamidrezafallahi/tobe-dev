@@ -140,9 +140,16 @@ public class Program
             });
         });
 
-        var publicMcpEnabled = AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment);
+        var workloadMcpEnabled = McpOAuthHosting.AddWorkload(builder.Services, builder.Configuration, builder.Environment);
+        var mcpTransportEnabled = AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment, workloadMcpEnabled);
         var app = builder.Build();
-        if (publicMcpEnabled) AgentInterfaceHosting.UseTransportGuard(app);
+        if (await WorkloadClients.TryRunOperatorAsync(app, workloadMcpEnabled)) return;
+        if (workloadMcpEnabled)
+        {
+            await McpOAuthHosting.RequireMigratedAsync(app);
+            McpOAuthHosting.UseIssuerGuard(app);
+        }
+        if (mcpTransportEnabled) AgentInterfaceHosting.UseTransportGuard(app, workloadMcpEnabled);
 
         app.UseExceptionHandler();
         app.UseEnvelopeForEmptyErrors();
@@ -158,11 +165,17 @@ public class Program
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseGuestAccessFence();
-        if (publicMcpEnabled || RateLimitingSetup.IsEnabled(app.Configuration, app.Environment))
+        if (mcpTransportEnabled || RateLimitingSetup.IsEnabled(app.Configuration, app.Environment))
             app.UseRateLimiter();
 
         app.MapControllers();
-        if (publicMcpEnabled) AgentInterfaceHosting.MapPublic(app);
+        if (mcpTransportEnabled && app.Configuration.GetValue<bool>("AgentInterface:Enabled"))
+            AgentInterfaceHosting.MapPublic(app);
+        if (workloadMcpEnabled)
+        {
+            McpOAuthHosting.MapEndpoints(app);
+            AgentInterfaceHosting.MapWorkload(app);
+        }
         app.MapHub<ClassroomHub>("/hubs/classroom").WithMetadata(new GuestAccessAttribute());
         app.MapHub<NotificationsHub>("/hubs/notifications");
         app.MapHealthChecks("/health");

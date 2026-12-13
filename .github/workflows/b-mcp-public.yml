@@ -8,6 +8,10 @@ on:
       - 'BackEnd/Application/Capabilities/AgentIdentity/**'
       - 'BackEnd/Api/Program.cs'
       - 'BackEnd/Api/Api.csproj'
+      - 'BackEnd/Infrastructure/Infrastructure.csproj'
+      - 'BackEnd/Infrastructure/Persistence/McpIdentityDbContext.cs'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/McpIdentity/**'
+      - 'BackEnd/Tests/McpOAuthTests.cs'
       - 'BackEnd/Tests/PublicMcpTests.cs'
       - 'BackEnd/Tests/PublicMcpAcceptanceTests.cs'
       - 'BackEnd/Tests/AgentIdentityBoundaryTests.cs'
@@ -18,6 +22,22 @@ jobs:
   public-mcp:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: tobe_mcp_identity_ci
+          POSTGRES_USER: mcp_ci
+          POSTGRES_PASSWORD: local_ci_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mcp_ci -d tobe_mcp_identity_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      B_MCP_OAUTH_TEST_CONNECTION: "Host=127.0.0.1;Port=5432;Database=tobe_mcp_identity_ci;Username=mcp_ci;Password=local_ci_only_password"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,4 +46,4 @@ jobs:
         with:
           dotnet-version: '10.0.405'
       - name: SDK protocol, real public handlers and publication boundaries
-        run: dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~PublicMcpTests|FullyQualifiedName~PublicMcpAcceptanceTests|FullyQualifiedName~AgentIdentityBoundaryTests|FullyQualifiedName~VocabularyTests.Teachers_add_drafts_that_stay_off_the_public_list_until_staff_publish' --logger 'console;verbosity=normal'
+        run: dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~PublicMcpTests|FullyQualifiedName~PublicMcpAcceptanceTests|FullyQualifiedName~AgentIdentityBoundaryTests|FullyQualifiedName~McpOAuthTests|FullyQualifiedName~VocabularyTests.Teachers_add_drafts_that_stay_off_the_public_list_until_staff_publish' --logger 'console;verbosity=normal'
