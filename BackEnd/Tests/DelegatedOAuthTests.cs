@@ -129,9 +129,14 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
             ["scope"] = scope, ["state"] = state, ["code_challenge"] = challenge, ["code_challenge_method"] = "S256",
             ["resource"] = resource, ["response_mode"] = "query"
         };
-        async Task<HttpResponseMessage> Approve(string scope = AgentScopes.ProfileRead, string decision = "approve", bool proof = true)
+        string NewTicket() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+        async Task<HttpResponseMessage> Approve(string scope = AgentScopes.ProfileRead, string decision = "approve", bool proof = true,
+            string? ticket = null, long? expires = null)
         {
             var fields = Fields(scope); fields["decision"] = decision;
+            fields["consent_ticket"] = ticket ?? NewTicket();
+            fields["consent_expires"] = (expires ?? DateTimeOffset.UtcNow.AddMinutes(2).ToUnixTimeMilliseconds())
+                .ToString(System.Globalization.CultureInfo.InvariantCulture);
             using var req = new HttpRequestMessage(HttpMethod.Post, DelegatedOAuth.AuthorizePath);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", human);
             if (proof) req.Headers.Add("X-Tobe-Consent-Bridge", bridge);
@@ -180,9 +185,17 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         Assert.False(noBridge.Headers.Location?.Query.Contains("code=") == true);
         using var wrongRole = await Approve(AgentScopes.TeacherClassesRead);
         Assert.False(wrongRole.Headers.Location?.Query.Contains("code=") == true);
-        using var denied = await Approve(decision: "deny");
+        var deniedTicket = NewTicket();
+        using var denied = await Approve(decision: "deny", ticket: deniedTicket);
         Assert.False(denied.Headers.Location?.Query.Contains("code=") == true);
-        using var approved = await Approve();
+        using var deniedReplay = await Approve(ticket: deniedTicket);
+        Assert.False(deniedReplay.Headers.Location?.Query.Contains("code=") == true);
+        using var expired = await Approve(expires: DateTimeOffset.UtcNow.AddSeconds(-1).ToUnixTimeMilliseconds());
+        Assert.False(expired.Headers.Location?.Query.Contains("code=") == true);
+        var sharedTicket = NewTicket();
+        var concurrent = await Task.WhenAll(Approve(ticket: sharedTicket), Approve(ticket: sharedTicket));
+        using var approved = Assert.Single(concurrent.Where(r => r.Headers.Location?.Query.Contains("code=") == true));
+        using var duplicate = Assert.Single(concurrent.Where(r => r.Headers.Location?.Query.Contains("code=") != true));
         Assert.Equal(HttpStatusCode.Redirect, approved.StatusCode);
         Assert.Equal(callback, approved.Headers.Location!.GetLeftPart(UriPartial.Path));
         var response = QueryHelpers.ParseQuery(approved.Headers.Location.Query);
