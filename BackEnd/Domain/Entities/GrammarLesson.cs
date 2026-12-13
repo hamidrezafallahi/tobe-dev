@@ -105,15 +105,15 @@ public class GrammarLesson : BaseEntity
 
     /// <summary>Assign the explicitly reviewed Program. Existing legacy associations are retained
     /// until coordinated data cutover. The application validates ownership and language.</summary>
-    public void SetRelatedProgram(int? programId, int? currentUserId = null)
+    public void SetRelatedProgram(AcademicProgram? program, int? currentUserId = null)
     {
-        if (programId is <= 0)
+        if (program is not null && (program.Id <= 0 || !program.IsActive || program.IsDeleted))
             throw new DomainException("Related program is invalid.");
-        if (programId is null && RelatedCourseId.HasValue)
+        if (program is null && RelatedCourseId.HasValue)
             throw new DomainException("Review the legacy course association before clearing its program.");
-        if (RelatedProgramId == programId) return;
-        RelatedProgramId = programId;
-        RelatedProgram = null;
+        if (RelatedProgramId == program?.Id) return;
+        RelatedProgramId = program?.Id;
+        RelatedProgram = program;
         MarkUpdated(currentUserId);
     }
 
