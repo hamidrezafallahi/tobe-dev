@@ -307,7 +307,7 @@ export default function GrammarAdminPage() {
               <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-3 justify-between">
                   <b className="sm">{t("gadmin.practiceH")}</b>
-                  <button type="button" className="btn ghost sm" onClick={() => setForm({ ...form, practice: [...form.practice, { prompt: "", options: ["", "", ""], correctIndex: 0, explanation: "" }] })} disabled={form.practice.length >= 12}>
+                  <button type="button" className="btn ghost sm" onClick={() => setForm({ ...form, practice: [...form.practice, { prompt: "", options: ["", "", ""], correctIndex: 0, explanation: "" }] })} disabled={form.practice.length >= 10}>
                     <Icon name="plus" size="s" />
                     {t("gadmin.practice")}
                   </button>
@@ -344,7 +344,7 @@ export default function GrammarAdminPage() {
 
               <div className="fgrid">
                 <Field label={t("gadmin.related")} hint={t("gadmin.relatedHint")} optional>
-                  <select className="inp" value={form.relatedProgramId} disabled={busy || form.legacyCourseId !== null || programQuery.isLoading || Boolean(programQuery.error)}
+                  <select data-testid="grammar-program" className="inp" value={form.relatedProgramId} disabled={busy || form.legacyCourseId !== null || programQuery.isLoading || Boolean(programQuery.error)}
                     onChange={(e) => setForm({ ...form, relatedProgramId: e.target.value })}>
                     <option value="">{t("gadmin.noLink")}</option>
                     {form.relatedProgramId && !programOptions.some(p => String(p.id) === form.relatedProgramId) ? <option value={form.relatedProgramId}>#{form.relatedProgramId}</option> : null}
