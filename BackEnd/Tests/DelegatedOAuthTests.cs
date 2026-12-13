@@ -52,7 +52,7 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         Assert.Contains(parsed.Host, new[] { "127.0.0.1", "localhost" });
         Assert.Equal("tobe_mcp_identity_ci", parsed.Database);
         using var rest = _factory.CreateClient();
-        int userId, sessionId;
+        int userId, sessionId, ownAttemptId, foreignAttemptId;
         await using (var seed = _factory.Services.CreateAsyncScope())
         {
             var db = seed.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -65,6 +65,17 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
             db.RefreshTokens.Add(session);
             await db.SaveChangesAsync();
             userId = actor.Id; sessionId = session.Id;
+            var other = User.Create(null, "synthetic-hash", "MCP foreign student fixture", roleId,
+                username: "mcp." + Guid.NewGuid().ToString("N"), isForeignNational: true);
+            var test = PlacementTest.Create("MCP admission fixture", true);
+            db.Users.Add(other); db.PlacementTests.Add(test);
+            await db.SaveChangesAsync();
+            var own = PlacementAttempt.Start(userId, test.Id);
+            var foreign = PlacementAttempt.Start(other.Id, test.Id);
+            own.Complete(1, 2); foreign.Complete(2, 2);
+            db.PlacementAttempts.AddRange(own, foreign);
+            await db.SaveChangesAsync();
+            ownAttemptId = own.Id; foreignAttemptId = foreign.Id;
         }
         var id = "delegated-" + Guid.NewGuid().ToString("N");
         var bridge = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -78,7 +89,8 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["McpIdentity:Enabled"] = "true", ["AgentInterface:ServiceEnabled"] = "true",
-            ["AgentInterface:UserEnabled"] = "true", ["AgentInterface:PublicOrigin"] = "https://localhost/",
+            ["AgentInterface:UserEnabled"] = "true",
+            ["AgentInterface:PlacementEnrollmentEnabled"] = "true", ["AgentInterface:PublicOrigin"] = "https://localhost/",
             ["McpIdentity:Issuer"] = "https://localhost/api/mcp-identity/",
             ["McpIdentity:ConsentOrigin"] = "https://localhost/",
             ["McpIdentity:ConsentBridgeSecret"] = bridge,
@@ -90,7 +102,9 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         builder.Services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<IServiceScope>().ServiceProvider.GetRequiredService<IUnitOfWork>());
         builder.Services.AddMediatR(o =>
         {
-            o.TypeEvaluator = t => t == typeof(ResolveAgentSessionHandler);
+            o.TypeEvaluator = t => t == typeof(ResolveAgentSessionHandler) ||
+                t == typeof(ListAgentPlacementOptionsHandler) || t == typeof(ListOwnAgentPlacementAttemptsHandler) ||
+                t == typeof(ListOwnAgentEnrollmentsHandler) || t == typeof(ListOwnAgentWaitlistHandler);
             o.RegisterServicesFromAssemblyContaining<ResolveAgentSessionHandler>();
         });
         var humanKey = new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(64));
@@ -118,7 +132,7 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
             Assert.False(db.Database.HasPendingModelChanges());
             await db.Database.MigrateAsync();
             var apps = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
-            await apps.CreateAsync(DelegatedOAuth.Descriptor(id, callback, [AgentScopes.ProfileRead, AgentScopes.TeacherClassesRead], resource));
+            await apps.CreateAsync(DelegatedOAuth.Descriptor(id, callback, [AgentScopes.ProfileRead, AgentScopes.TeacherClassesRead, AgentScopes.StudentPlacementRead, AgentScopes.StudentClassesRead], resource));
         }
         await app.StartAsync();
         using var http = app.GetTestClient();
@@ -220,6 +234,35 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         await using var client = await McpClient.CreateAsync(new HttpClientTransport(
             new() { Endpoint = new Uri(resource), Name = "delegated-consent-test" }, sdk));
         Assert.Empty(await client.ListToolsAsync());
+        using var admissionApproval = await Approve(AgentScopes.StudentPlacementRead + " " + AgentScopes.StudentClassesRead);
+        var admissionCode = Assert.Single(QueryHelpers.ParseQuery(admissionApproval.Headers.Location!.Query)["code"])!;
+        using var admissionExchange = await Exchange(admissionCode, verifier);
+        Assert.Equal(HttpStatusCode.OK, admissionExchange.StatusCode);
+        using var admissionJson = JsonDocument.Parse(await admissionExchange.Content.ReadAsStringAsync());
+        var admissionToken = admissionJson.RootElement.GetProperty("access_token").GetString()!;
+        using var admissionHttp = app.GetTestClient();
+        admissionHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", admissionToken);
+        await using var admission = await McpClient.CreateAsync(new HttpClientTransport(
+            new() { Endpoint = new Uri(resource), Name = "student-admission-test" }, admissionHttp));
+        var admissionTools = await admission.ListToolsAsync();
+        Assert.Equal(new[] { "list_my_enrollments", "list_my_placement_attempts", "list_my_waitlist", "list_placement_options" },
+            admissionTools.Select(t => t.Name).Order().ToArray());
+        var toolSchema = JsonSerializer.Serialize(admissionTools.Single(t => t.Name == "list_my_placement_attempts").ProtocolTool);
+        Assert.DoesNotContain("userId", toolSchema, StringComparison.OrdinalIgnoreCase);
+        var result = await admission.CallToolAsync("list_my_placement_attempts",
+            new Dictionary<string, object?> { ["limit"] = 20 });
+        Assert.NotEqual(true, result.IsError);
+        var wire = JsonSerializer.SerializeToElement(result);
+        static JsonElement Prop(JsonElement value, string name) =>
+            value.EnumerateObject().Single(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
+        var structured = wire.EnumerateObject().FirstOrDefault(p => p.Name.Equals("structuredContent", StringComparison.OrdinalIgnoreCase)).Value;
+        var payload = structured.ValueKind == JsonValueKind.Object ? structured :
+            JsonDocument.Parse(Prop(Prop(wire, "content")[0], "text").GetString()!).RootElement;
+        var records = Prop(Prop(payload, "data"), "records").EnumerateArray().ToArray();
+        Assert.Contains(records, a => Prop(a, "id").GetInt32() == ownAttemptId);
+        Assert.DoesNotContain(records, a => Prop(a, "id").GetInt32() == foreignAttemptId);
+        Assert.DoesNotContain("answers", payload.GetRawText(), StringComparison.OrdinalIgnoreCase);
+
         using var machineDenied = await Raw("/mcp/service", token);
         Assert.Equal(HttpStatusCode.Forbidden, machineDenied.StatusCode);
         using var withoutBridge = await GrantRequest(proof: false);

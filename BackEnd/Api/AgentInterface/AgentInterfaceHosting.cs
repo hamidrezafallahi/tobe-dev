@@ -1,3 +1,4 @@
+using LanguageInstitute.Application.Capabilities.AgentIdentity;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.RateLimiting;
 using ModelContextProtocol.AspNetCore;
@@ -36,6 +37,7 @@ public static class AgentInterfaceHosting
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0, AutoReplenishment = true }));
         });
+        services.AddHttpContextAccessor();
         services.AddMcpServer().WithHttpTransport(o =>
         {
             o.SessionMode = HttpServerSessionMode.Stateless;
@@ -57,6 +59,27 @@ public static class AgentInterfaceHosting
                         nameof(PublicSiteTools.ListTeachers), nameof(PublicSiteTools.GetTeacher), nameof(PublicSiteTools.ListPrograms), nameof(PublicSiteTools.ListProgramClasses), nameof(PublicSiteTools.ListLibrary) })
                         tools.Add(McpServerTool.Create(typeof(PublicSiteTools).GetMethod(name)!,
                             target: null, options: new() { Services = http.RequestServices }));
+                }
+                if (config.GetValue<bool>(PlacementEnrollmentTools.Feature))
+                {
+                    void AddPlacement(string name) => tools.Add(McpServerTool.Create(
+                        typeof(PlacementEnrollmentTools).GetMethod(name)!, target: null,
+                        options: new() { Services = http.RequestServices }));
+                    if (http.Request.Path.Value == Path && config.GetValue<bool>("AgentInterface:Enabled"))
+                    {
+                        AddPlacement(nameof(PlacementEnrollmentTools.GetPlacementRequestHandoff));
+                        AddPlacement(nameof(PlacementEnrollmentTools.PreviewEnrollment));
+                    }
+                    if (delegatedReady && PlacementEnrollmentTools.CanDiscover(http, AgentScopes.StudentPlacementRead))
+                    {
+                        AddPlacement(nameof(PlacementEnrollmentTools.ListPlacementOptions));
+                        AddPlacement(nameof(PlacementEnrollmentTools.ListMyPlacementAttempts));
+                    }
+                    if (delegatedReady && PlacementEnrollmentTools.CanDiscover(http, AgentScopes.StudentClassesRead))
+                    {
+                        AddPlacement(nameof(PlacementEnrollmentTools.ListMyEnrollments));
+                        AddPlacement(nameof(PlacementEnrollmentTools.ListMyWaitlist));
+                    }
                 }
                 options.ToolCollection = tools;
                 await Task.CompletedTask;
