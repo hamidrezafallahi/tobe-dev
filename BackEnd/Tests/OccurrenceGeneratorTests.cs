@@ -159,7 +159,21 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
     public async Task P021_List_occurrences_by_class()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
-        var teacherId = await FindUserIdAsync(director, "Teacher");
+        // Use an isolated teacher so this fixed slot cannot collide with other fixture classes.
+        var suffix = Guid.NewGuid().ToString("N");
+        using var teacher = AuthedJson(director, HttpMethod.Post, "/api/Users", new
+        {
+            isForeignNational = true,
+            username = $"fixture.{suffix}",
+            email = $"occ{suffix}@institute.local",
+            fullName = "Occurrence List Teacher",
+            password = "Teacher#12345",
+            role = "Teacher"
+        });
+        using var teacherResponse = await _client.SendAsync(teacher);
+        Assert.True(teacherResponse.IsSuccessStatusCode, await teacherResponse.Content.ReadAsStringAsync());
+        var teacherId = JsonDocument.Parse(await teacherResponse.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("data").GetProperty("id").GetInt32();
         var classId = await CreateClassAsync(director, teacherId);
         using var sched = AuthedJson(director, HttpMethod.Post, "/api/Schedules", new
         {
@@ -168,9 +182,11 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
             startTime = "14:00:00",
             endTime = "15:00:00"
         });
-        (await _client.SendAsync(sched)).EnsureSuccessStatusCode();
+        using var scheduleResponse = await _client.SendAsync(sched);
+        Assert.True(scheduleResponse.IsSuccessStatusCode, await scheduleResponse.Content.ReadAsStringAsync());
         using var gen = AuthedJson(director, HttpMethod.Post, "/api/Occurrences/generate", new { classId, weeksAhead = 4 });
-        (await _client.SendAsync(gen)).EnsureSuccessStatusCode();
+        using var generateResponse = await _client.SendAsync(gen);
+        Assert.True(generateResponse.IsSuccessStatusCode, await generateResponse.Content.ReadAsStringAsync());
 
         var list = await GetJsonAsync(director, $"/api/Occurrences?classId={classId}");
         Assert.True(list.GetProperty("data").GetArrayLength() >= 4);
