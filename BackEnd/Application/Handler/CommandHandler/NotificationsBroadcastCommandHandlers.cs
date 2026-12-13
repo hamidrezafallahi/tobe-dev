@@ -5,6 +5,7 @@ using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Common;
 using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,6 +31,8 @@ public class SendNotificationBroadcastCommandHandler(IUnitOfWork db, INotificati
         if (!BroadcastAudienceResolver.TryParse(request.Audience, out var audience))
             return ServiceResult<NotificationBroadcastDto>.Failed(BroadcastAudienceResolver.InvalidAudience);
 
+        if (!db.CourseClasses.HasLegacyCourseLink && audience == BroadcastAudience.Course)
+            return ServiceResult<NotificationBroadcastDto>.Conflict("Course broadcasts are retired. Select Program or Class.");
         var recipients = await BroadcastAudienceResolver.ResolveAsync(
             db, audience, request.TargetId, request.CurrentUserId, cancellationToken);
         if (!recipients.TargetFound)
