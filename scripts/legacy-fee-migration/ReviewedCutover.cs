@@ -17,8 +17,34 @@ public sealed record CutoverReview(string SourceFingerprint, ProfileDecision[] P
 public sealed record StagedCutover(string ReviewFingerprint, int ArchivedRows, int FeeCopies,
     int WeightCopies, int DraftProfiles, int GrammarLinks);
 
-// Only the fixed isolated restore may stage or persist reviewed transfer.
-// Persistent rehearsal requires the complete route review and final integrity gate.
+// Default rehearsals accept only the fixed isolated restore. A separate explicitly
+// confirmed operator entry point can commit the same reviewed transaction on an
+// identified database; no application startup calls this code.
+public sealed record ReviewedCutoverTarget
+{
+    internal ReviewedCutoverTarget(string host, int port, string database)
+    {
+        if (string.IsNullOrWhiteSpace(host) || host.Contains(',') || port is < 1 or > 65535 ||
+            string.IsNullOrWhiteSpace(database))
+            throw new InvalidOperationException("An exact single PostgreSQL endpoint and database are required.");
+        Host = host;
+        Port = port;
+        Database = database;
+    }
+    public string Host { get; }
+    public int Port { get; }
+    public string Database { get; }
+
+    internal bool Matches(AppDbContext db)
+    {
+        if (!db.Database.IsNpgsql() || db.Database.GetDbConnection() is not Npgsql.NpgsqlConnection connection)
+            return false;
+        var settings = new Npgsql.NpgsqlConnectionStringBuilder(connection.ConnectionString);
+        return string.Equals(settings.Host, Host, StringComparison.Ordinal) &&
+            settings.Port == Port && string.Equals(settings.Database, Database, StringComparison.Ordinal);
+    }
+}
+
 public static class ReviewedCutover
 {
     private const string DisposableDatabase = "tobe_identity_restore_fixture";
@@ -88,10 +114,29 @@ public static class ReviewedCutover
         if (!IsDisposableTarget(db, expected))
             throw new InvalidOperationException("Persistent rehearsal requires the fixed disposable restore database.");
 
+        return await ApplyFinalSchemaAsync(db, review, routeReview, null, ct);
+    }
+
+    /// <summary>Explicit operator-only release path. The caller must have verified the
+    /// backup/restore and approved both reviews; this method revalidates the live source,
+    /// exact endpoint, migration inventory and all integrity gates before commit.</summary>
+    public static Task<(FinalSchemaResult Result, LegacyRouteManifest Routes)> ApplyReviewedFinalSchemaAsync(
+        AppDbContext db, string expectedHost, int expectedPort, string expectedDatabase,
+        CutoverReview review, RouteReview routeReview, CancellationToken ct = default)
+    {
+        var target = new ReviewedCutoverTarget(expectedHost, expectedPort, expectedDatabase);
+        if (!target.Matches(db))
+            throw new InvalidOperationException("Explicit reviewed cutover target does not match the connection.");
+        return ApplyFinalSchemaAsync(db, review, routeReview, target, ct);
+    }
+
+    private static async Task<(FinalSchemaResult Result, LegacyRouteManifest Routes)> ApplyFinalSchemaAsync(
+        AppDbContext db, CutoverReview review, RouteReview routeReview, ReviewedCutoverTarget? target, CancellationToken ct)
+    {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         try
         {
-            var result = await FinalSchemaRehearsal.RunAsync(db, review, ct);
+            var result = await FinalSchemaRehearsal.RunAsync(db, review, ct, target);
             var routes = ReviewedRouteManifest.Build(review, result.Reconciliation, routeReview);
             if (!result.Schema.FinalModelCompatible || !result.Schema.SourceAndFinancialParity ||
                 !result.Schema.ForeignKeysPreserved || !result.Schema.HistoricalRowsImmutable)
@@ -114,12 +159,12 @@ public static class ReviewedCutover
         }
     }
 
-    internal static async Task LockReconciliationAsync(AppDbContext db, CancellationToken ct)
+    internal static async Task LockReconciliationAsync(AppDbContext db, CancellationToken ct, ReviewedCutoverTarget? target = null)
     {
         if (db.Database.CurrentTransaction is null ||
             db.Database.CurrentTransaction.GetDbTransaction().IsolationLevel != IsolationLevel.RepeatableRead ||
-            !IsDisposableTarget(db, DisposableDatabase))
-            throw new InvalidOperationException("Staging requires the fixed disposable restore fixture transaction.");
+            !(target?.Matches(db) ?? IsDisposableTarget(db, DisposableDatabase)))
+            throw new InvalidOperationException("Staging requires an approved target and a repeatable-read transaction.");
         await db.Database.ExecuteSqlRawAsync("SET LOCAL search_path = pg_catalog, public", ct);
         await db.Database.ExecuteSqlRawAsync("SET LOCAL row_security = off", ct);
         await db.Database.ExecuteSqlRawAsync("SET LOCAL statement_timeout = '60s'", ct);
@@ -133,14 +178,14 @@ public static class ReviewedCutover
         await db.Database.ExecuteSqlRawAsync("LOCK TABLE " +
             string.Join(", ", tables.Select(t => "public.\"" + t + "\"")) +
             " IN SHARE ROW EXCLUSIVE MODE", ct);
-        await FeeReportReader.ValidateTargetAsync(db, DisposableDatabase, ct);
+        await FeeReportReader.ValidateTargetAsync(db, target?.Database ?? DisposableDatabase, ct);
     }
 
-    public static async Task<StagedCutover> StageAsync(AppDbContext db, CutoverReview review, CancellationToken ct = default)
+    public static async Task<StagedCutover> StageAsync(AppDbContext db, CutoverReview review, CancellationToken ct = default, ReviewedCutoverTarget? target = null)
     {
         if (review.Profiles is null || review.Grammar is null || review.ArchivedAudienceIds is null)
             throw new InvalidOperationException("Explicit review arrays required.");
-        await LockReconciliationAsync(db, ct);
+        await LockReconciliationAsync(db, ct, target);
         var fresh = await LegacyCutover.ReadAsync(db, ct);
         if (!string.Equals(LegacyCutover.Fingerprint(fresh), review.SourceFingerprint, StringComparison.Ordinal))
             throw new InvalidOperationException("Cutover review is stale.");
