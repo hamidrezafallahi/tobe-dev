@@ -81,6 +81,24 @@ public static class AgentInterfaceHosting
                         AddPlacement(nameof(PlacementEnrollmentTools.ListMyWaitlist));
                     }
                 }
+                if (delegatedReady && config.GetValue<bool>(StudentPortalTools.Feature))
+                {
+                    void AddPortal(string name, string scope)
+                    {
+                        if (PlacementEnrollmentTools.CanDiscover(http, scope))
+                            tools.Add(McpServerTool.Create(typeof(StudentPortalTools).GetMethod(name)!,
+                                target: null, options: new() { Services = http.RequestServices }));
+                    }
+                    AddPortal(nameof(StudentPortalTools.GetProfile), AgentScopes.ProfileRead);
+                    AddPortal(nameof(StudentPortalTools.ListSchedule), AgentScopes.StudentClassesRead);
+                    AddPortal(nameof(StudentPortalTools.ListAssignments), AgentScopes.StudentAssignmentsRead);
+                    AddPortal(nameof(StudentPortalTools.ListAttendance), AgentScopes.StudentProgressRead);
+                    AddPortal(nameof(StudentPortalTools.GetProgress), AgentScopes.StudentProgressRead);
+                    AddPortal(nameof(StudentPortalTools.ListInvoices), AgentScopes.StudentInvoicesRead);
+                    AddPortal(nameof(StudentPortalTools.ListLibrary), AgentScopes.StudentClassesRead);
+                    AddPortal(nameof(StudentPortalTools.ListLiveSessions), AgentScopes.StudentClassesRead);
+                    AddPortal(nameof(StudentPortalTools.ListNotifications), AgentScopes.StudentNotificationsRead);
+                }
                 options.ToolCollection = tools;
                 await Task.CompletedTask;
             };

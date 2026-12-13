@@ -9,6 +9,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Application.Features.Progress;
 
-public record GetMyProgressQuery(int CurrentUserId)
+public record GetMyProgressQuery(int CurrentUserId, int? ClassId = null)
     : IRequest<ServiceResult<List<StudentProgressDto>>>;
 

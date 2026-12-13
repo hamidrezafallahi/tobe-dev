@@ -18,7 +18,8 @@ public class GetMyProgressQueryHandler(IUnitOfWork db)
     {
         var enrollments = await db.ClassEnrollments
             .Include(e => e.Class)
-            .Where(e => e.StudentUserId == request.CurrentUserId && e.Status == EnrollmentStatus.Active)
+            .Where(e => e.StudentUserId == request.CurrentUserId && e.Status == EnrollmentStatus.Active &&
+                (request.ClassId == null || e.ClassId == request.ClassId))
             .OrderByDescending(e => e.EnrolledAt).ThenByDescending(e => e.Id)
             .ToListAsync(cancellationToken);
 
