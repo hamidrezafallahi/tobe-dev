@@ -51,3 +51,11 @@ public sealed record CreateStudioDraft(string ClientId, string Key, ArticleDraft
 public sealed record PublishStudioDraft(string ClientId, string Key, int ArticleId, ArticleRevisionInput Input, string Resource) : IRequest<ArticleOutcome>;
 public sealed record GetStudioArticleHealth(string ClientId, string[] Scopes) : IRequest<ArticleOutcome>;
 public sealed record GetStudioArticleOperation(string ClientId, string Key) : IRequest<ArticleOutcome>;
+
+public sealed record GetOwnedStudioArticle(string ClientId, int ArticleId) : IRequest<ArticleOutcome>;
+public sealed record CreateOwnedStudioRevision(string ClientId, string Key, int BaseArticleId, int BaseRevision,
+    string BaseSnapshotHash, ArticleDraftInput Input) : IRequest<ArticleOutcome>;
+public sealed record PreviewOwnedStudioPublication(string ClientId, int ArticleId) : IRequest<ArticleOutcome>;
+public sealed record PublishOwnedStudioRevision(string ClientId, string Key, int ArticleId, ArticleRevisionInput Input,
+    string Resource, int? ReplacedArticleId, string? LiveSnapshotHash, string? LiveVersion) : IRequest<ArticleOutcome>;
+public sealed record EmergencyUnpublishStudioArticle(int ArticleId, int? DirectorId) : IRequest<ArticleOutcome>;

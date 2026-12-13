@@ -366,6 +366,22 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<long?>("IntegrationDraftVersion")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("IntegrationImportedSlug")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("IntegrationReplacesArticleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("IntegrationSupersededByArticleId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("IntegrationUnpublishedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int?>("IntegrationUnpublishedBy")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 

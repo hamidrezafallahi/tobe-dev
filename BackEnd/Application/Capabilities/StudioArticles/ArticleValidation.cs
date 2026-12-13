@@ -135,6 +135,6 @@ public static partial class ArticleValidation
     public static string Snapshot(Article a) => Digest(new {
         a.TitleFa, a.IntroFa, a.ContentFa, a.ConclusionFa, a.ExcerptFa, a.MetaDescriptionFa, a.MetaKeywordsFa,
         a.TitleEn, a.IntroEn, a.ContentEn, a.ConclusionEn, a.ExcerptEn, a.MetaDescriptionEn, a.MetaKeywordsEn,
-        a.Slug, a.AuthorId, a.ThumbnailFile
+        Slug = a.IntegrationImportedSlug ?? a.Slug, a.AuthorId, a.ThumbnailFile
     });
 }
