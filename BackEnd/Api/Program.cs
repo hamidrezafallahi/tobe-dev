@@ -1,5 +1,6 @@
 using System.Text;
 using Api.Hubs;
+using Api.AgentInterface;
 using LanguageInstitute.Application;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Infrastructure;
@@ -139,7 +140,9 @@ public class Program
             });
         });
 
+        var publicMcpEnabled = AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment);
         var app = builder.Build();
+        if (publicMcpEnabled) AgentInterfaceHosting.UseTransportGuard(app);
 
         app.UseExceptionHandler();
         app.UseEnvelopeForEmptyErrors();
@@ -155,10 +158,11 @@ public class Program
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseGuestAccessFence();
-        if (RateLimitingSetup.IsEnabled(app.Configuration, app.Environment))
+        if (publicMcpEnabled || RateLimitingSetup.IsEnabled(app.Configuration, app.Environment))
             app.UseRateLimiter();
 
         app.MapControllers();
+        if (publicMcpEnabled) AgentInterfaceHosting.MapPublic(app);
         app.MapHub<ClassroomHub>("/hubs/classroom").WithMetadata(new GuestAccessAttribute());
         app.MapHub<NotificationsHub>("/hubs/notifications");
         app.MapHealthChecks("/health");
