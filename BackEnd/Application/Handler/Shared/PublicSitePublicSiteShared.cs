@@ -110,7 +110,7 @@ internal static class PublicSiteMap
         r.CreatedAt,
         r.ModeratedAt);
 
-    public static PlacementRequestDto ToDto(PlacementRequest p, string? requestedClassTitle = null) => new(
+    public static PlacementRequestDto ToDto(PlacementRequest p, string? requestedClassTitle = null, int? requestedProgramId = null, string? requestedProgramName = null) => new(
         p.Id,
         p.FirstName,
         p.LastName,
@@ -129,7 +129,7 @@ internal static class PublicSiteMap
         p.CreatedAt,
         p.UpdatedAt,
         p.RequestedClassId,
-        requestedClassTitle);
+        requestedClassTitle, requestedProgramId, requestedProgramName);
 
     /// <summary>Weekly slots of classes, keyed by class id, ordered Saturday-first (Iranian week).</summary>
     public static async Task<Dictionary<int, List<ClassSlotDto>>> SlotsAsync(

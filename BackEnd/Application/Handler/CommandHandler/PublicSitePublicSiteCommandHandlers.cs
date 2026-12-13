@@ -206,15 +206,19 @@ public class CreatePlacementRequestCommandHandler(
         {
             var mode = TeachingModeNames.ParseOne(
                 string.Equals(request.PreferredMode, "Any", StringComparison.OrdinalIgnoreCase) ? null : request.PreferredMode);
-            entity = PlacementRequest.Create(
-                request.FirstName, request.LastName, LanguageInstitute.Application.Common.Identity.PublicContactPhone.Normalize(request.Phone), request.Age, request.Language,
-                request.CurrentLevel, mode, request.PreferredTime, request.Notes, request.Email);
+            PublicPlacementClassDto? selected = null;
             if (request.RequestedClassId is int requestedClassId)
             {
-                var classExists = await db.CourseClasses.AnyAsync(
-                    c => c.Id == requestedClassId && c.IsActive, cancellationToken);
-                entity.SetRequestedClass(classExists ? requestedClassId : null);
+                selected = await PublicProgramCatalog.FindPlacementClassAsync(db, requestedClassId, cancellationToken);
+                if (selected is null)
+                    return ServiceResult<PlacementRequestCreatedDto>.Conflict("Class is no longer available for public placement.");
+                if (!string.Equals(selected.Language, request.Language?.Trim(), StringComparison.OrdinalIgnoreCase))
+                    return ServiceResult<PlacementRequestCreatedDto>.Failed("Requested class language does not match.");
             }
+            entity = PlacementRequest.Create(
+                request.FirstName, request.LastName, LanguageInstitute.Application.Common.Identity.PublicContactPhone.Normalize(request.Phone), request.Age, selected?.Language ?? request.Language,
+                request.CurrentLevel, mode, request.PreferredTime, request.Notes, request.Email);
+            if (selected is not null) entity.SetRequestedClass(selected.ClassId);
         }
         catch (DomainException ex)
         {

@@ -120,6 +120,7 @@ public class GetPlacementAdmissionQueryHandler(IUnitOfWork db)
             var level = latest.RecommendedLevel;
             var classes = await db.CourseClasses
                 .Include(c => c.Term)
+                .Include(c => c.Program)
                 .Include(c => c.Enrollments)
                 .Where(c => c.IsActive && c.Level == level)
                 .OrderBy(c => c.Title)
@@ -138,10 +139,10 @@ public class GetPlacementAdmissionQueryHandler(IUnitOfWork db)
                     active,
                     Math.Max(0, c.Capacity - active),
                     enrolled,
-                    c.Term.Status == AcademicTermStatus.Closed,
+                    c.Term.Status == AcademicTermStatus.Closed || c.Term.EndDate < DateOnly.FromDateTime(DateTime.UtcNow),
                     c.Term.Name,
                     c.DeliveryMode.ToString(),
-                    c.Format.ToString());
+                    c.Format.ToString(), c.ProgramId, c.Program?.Name);
             }).ToList();
         }
 

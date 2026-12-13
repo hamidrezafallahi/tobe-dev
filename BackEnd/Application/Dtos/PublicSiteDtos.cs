@@ -34,7 +34,7 @@ public record PublicCourseClassDto(
     int? CourseId = null,
     string? CourseName = null,
     string DeliveryMode = "Online",
-    string Format = "Group");
+    string Format = "Group", int? ProgramId = null, string? ProgramName = null);
 
 /// <summary>Weekly slot of a class (DayOfWeek: 0 = Sunday … 6 = Saturday; times HH:mm, Tehran local).</summary>
 public record ClassSlotDto(int DayOfWeek, string Start, string End);
@@ -98,7 +98,7 @@ public record PublicTeacherCardDto(
     RatingSummaryDto Rating,
     int SortOrder = 0);
 
-public record TeacherCourseDto(int? CourseId, string Name, string Level, bool IsPublicCourse);
+public record TeacherCourseDto(int? CourseId, string Name, string Level, bool IsPublicCourse, int? ProgramId = null);
 
 public record PublicReviewDto(
     int Id,
@@ -198,7 +198,8 @@ public record PlacementRequestDto(
     DateTime CreatedAt,
     DateTime? UpdatedAt,
     int? RequestedClassId = null,
-    string? RequestedClassTitle = null);
+    string? RequestedClassTitle = null,
+    int? RequestedProgramId = null, string? RequestedProgramName = null);
 
 public record ReviewAdminPageDto(
     IReadOnlyList<ReviewAdminDto> Records,
