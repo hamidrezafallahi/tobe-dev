@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { permanentRedirect } from "next/navigation";
+import { retiredCatalogHref } from "@lib/programSeo";
 
 import PublicShell from "@components/shell/PublicShell";
 import { JsonLd } from "@components/site/blocks";
@@ -7,7 +9,7 @@ import { Crumbs } from "@components/ui/kit";
 import { siteBaseUrl } from "@lib/api";
 import { getI18n } from "@lib/i18n/server";
 import { serverGet } from "@lib/serverApi";
-import { legacyRedirectMap } from "@lib/legacyCourseRedirects";
+import { legacyRedirectMap, finalLegacyManifest } from "@lib/legacyCourseRedirects";
 import type { PublicCourseCard } from "@models/index";
 import type { PublicSchedule } from "@models/redesign";
 
@@ -25,6 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CoursesPage({ searchParams }: { searchParams: Promise<{ level?: string; lang?: string }> }) {
+  if (await finalLegacyManifest()) permanentRedirect(retiredCatalogHref(await searchParams));
   const [courses, schedule, sp] = await Promise.all([
     serverGet<PublicCourseCard[]>("PublicCourses",0),
     serverGet<PublicSchedule>("PublicSchedule"),
