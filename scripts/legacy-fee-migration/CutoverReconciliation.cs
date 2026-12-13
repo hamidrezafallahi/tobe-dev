@@ -16,7 +16,7 @@ public sealed record IntegrityEvidence(TableEvidence[] ProtectedTables, Financia
     long ProgramRows, long ClassRows, int VerifiedClasses,
     int DetachedClasses, int ArchivedSourceRows, int VerifiedCopies, bool RuntimeFeeParity,
     bool RuntimeGradeWeightParity, bool PublicDraftAndGrammarParity, bool RelationshipsAndDuplicatesValid);
-public sealed record ReconciledCutover(StagedCutover Staging, IntegrityEvidence Integrity);
+public sealed record ReconciledCutover(StagedCutover Staging, IntegrityEvidence Integrity, PublicVisibilityEvidence Readiness);
 
 public static class CutoverReconciliation
 {
@@ -320,6 +320,7 @@ public static class CutoverReconciliation
         var mutable = await ReadMutableAsync(db, review, ct);
         var sources = await ReadArchiveSourcesAsync(db, false, ct);
         var runtime = await ReadRuntimeAsync(db, ct);
+        var publicBefore = await CutoverReadiness.CaptureAsync(db, ct);
         var stage = await ReviewedCutover.StageAsync(db, review, ct);
         db.ChangeTracker.Clear();
         var protectedAfterStaging = await ReadProtectedAsync(db, ct);
@@ -406,8 +407,10 @@ public static class CutoverReconciliation
         Require(Enumerable.SequenceEqual(totals, totalsAfterDetachment), "financial totals changed on detachment");
         var fullAfterDetachment = await ReadStagedFullAsync(db, ct);
         Require(Enumerable.SequenceEqual(stagedFull, fullAfterDetachment), "staged content or archive changed on detachment");
+        var publicAfter = await CutoverReadiness.CaptureAsync(db, ct);
+        var readiness = CutoverReadiness.Compare(publicBefore, publicAfter);
         return new(stage, new(before, totals, mutable.Single(x => x.Table == "ProgramCore").Rows,
             mutable.Single(x => x.Table == "ClassFull").Rows, runtime.Length, detached, checked((int)sources.Rows),
-            feeCopies.Length + weightCopies.Length, true, true, true, true));
+            feeCopies.Length + weightCopies.Length, true, true, true, true), readiness);
     }
 }
