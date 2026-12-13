@@ -1,0 +1,196 @@
+using LanguageInstitute.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Tobe.LegacyFees;
+
+public sealed record FinalSchemaEvidence(int ArchivedFeeRows, int ArchivedWeightRows, int HistoricalInvoiceReferences,
+    int RemovedCourseRows, int RemovedProfileRows, int PreservedTables, bool ForeignKeysPreserved,
+    bool HistoricalRowsImmutable, bool SourceAndFinancialParity);
+public sealed record FinalSchemaResult(ReconciledCutover Reconciliation, FinalSchemaEvidence Schema)
+{
+    // This candidate schema is intentionally not compatible with the current EF model.
+    public bool PhysicalRemovalAuthorized => false;
+}
+
+public static class FinalSchemaRehearsal
+{
+    private static void Require(bool condition, string detail)
+    {
+        if (!condition) throw new InvalidOperationException("PC06C final schema failed: " + detail);
+    }
+
+    private static Task<int> CountAsync(AppDbContext db, string sql, CancellationToken ct) =>
+        db.Database.SqlQueryRaw<int>(sql).SingleAsync(ct);
+
+    // Normalize only the explicitly retired relationship columns. Historical rows keep
+    // their IDs, amounts, audit fields, terms and every other field byte-for-byte in JSON.
+    private static Task<TableEvidence[]> EvidenceAsync(AppDbContext db, bool final, CancellationToken ct)
+    {
+        var queries = CutoverReconciliation.ProtectedTables
+            .Where(t => t is not ("Courses" or "CoursePublicProfiles"))
+            .Concat(["Programs", "LegacyCourseCutoverArchive"])
+            .Select(t => (t, $"SELECT to_jsonb(t) AS payload FROM public.\"{t}\" t")).ToList();
+        queries.Add(("CourseClasses", final
+            ? """SELECT to_jsonb(t) AS payload FROM public."CourseClasses" t"""
+            : """SELECT to_jsonb(t)-'CourseId' AS payload FROM public."CourseClasses" t"""));
+        queries.Add(("GrammarLessons", final
+            ? """SELECT to_jsonb(t) AS payload FROM public."GrammarLessons" t"""
+            : """SELECT to_jsonb(t)-'RelatedCourseId' AS payload FROM public."GrammarLessons" t"""));
+        foreach (var table in new[] { "FeePlans", "GradebookWeightPolicies" })
+            queries.Add((table, final
+                ? $"SELECT to_jsonb(t)-'ArchivedCourseId' || jsonb_build_object('CourseId',t.\"ArchivedCourseId\") AS payload FROM public.\"{table}\" t"
+                : $"SELECT to_jsonb(t) AS payload FROM public.\"{table}\" t"));
+        return CutoverReconciliation.EvidenceAsync(db, queries, ct);
+    }
+
+    private static async Task<string[]> ForeignKeysAsync(AppDbContext db, CancellationToken ct) =>
+        (await db.Database.SqlQueryRaw<string>("""
+            SELECT concat(ns.nspname,'.',t.relname,':',c.conname,':',pg_get_constraintdef(c.oid),':',c.convalidated) AS "Value"
+            FROM pg_catalog.pg_constraint c
+            JOIN pg_catalog.pg_class t ON t.oid=c.conrelid
+            JOIN pg_catalog.pg_namespace ns ON ns.oid=t.relnamespace
+            WHERE c.contype='f' AND ns.nspname='public'
+            """).ToArrayAsync(ct)).Order(StringComparer.Ordinal).ToArray();
+
+    // A strict SQL candidate, never an EF startup migration. RESTRICT is deliberate:
+    // an unexpected dependent object must abort instead of being cascaded away.
+    internal const string CandidateDdl = """
+        ALTER TABLE public."CourseClasses" DROP COLUMN "CourseId" RESTRICT;
+        ALTER TABLE public."GrammarLessons" DROP COLUMN "RelatedCourseId" RESTRICT;
+        ALTER TABLE public."FeePlans" DROP CONSTRAINT "FK_FeePlans_Courses_CourseId";
+        ALTER TABLE public."FeePlans" RENAME COLUMN "CourseId" TO "ArchivedCourseId";
+        ALTER TABLE public."FeePlans" DROP CONSTRAINT "CK_FeePlans_ProgramScope";
+        ALTER TABLE public."FeePlans" ADD CONSTRAINT "CK_FeePlans_FinalScope" CHECK (
+            num_nonnulls("ProgramId","ClassId","ArchivedCourseId")=1
+            AND coalesce("ProgramId",1)>0 AND coalesce("ClassId",1)>0 AND coalesce("ArchivedCourseId",1)>0);
+        ALTER TABLE public."GradebookWeightPolicies" DROP CONSTRAINT "FK_GradebookWeightPolicies_Courses_CourseId";
+        ALTER TABLE public."GradebookWeightPolicies" RENAME COLUMN "CourseId" TO "ArchivedCourseId";
+        ALTER TABLE public."GradebookWeightPolicies" ADD CONSTRAINT "CK_GradebookWeightPolicies_FinalScope" CHECK (
+            num_nonnulls("ClassId","ArchivedCourseId")=1 AND coalesce("ClassId",1)>0 AND coalesce("ArchivedCourseId",1)>0);
+        ALTER TABLE public."CourseClasses" ALTER COLUMN "ProgramId" SET NOT NULL;
+        ALTER TABLE public."CourseClasses" ALTER COLUMN "PlannedSessionCount" SET NOT NULL;
+        ALTER TABLE public."CourseClasses" ALTER COLUMN "SessionDurationMinutes" SET NOT NULL;
+        ALTER TABLE public."CourseClasses" ADD CONSTRAINT "CK_CourseClasses_FinalPlan"
+            CHECK ("PlannedSessionCount">0 AND "SessionDurationMinutes" BETWEEN 15 AND 240);
+        DROP TABLE public."CoursePublicProfiles" RESTRICT;
+        DROP TABLE public."Courses" RESTRICT;
+        CREATE FUNCTION public.prevent_archived_course_mutation() RETURNS trigger LANGUAGE plpgsql
+        SET search_path = pg_catalog, public AS $guard$
+        BEGIN
+            IF TG_OP = 'INSERT' THEN
+                IF NEW."ArchivedCourseId" IS NOT NULL THEN
+                    RAISE EXCEPTION 'Historical course scope is immutable' USING ERRCODE='23514';
+                END IF;
+                RETURN NEW;
+            END IF;
+            IF OLD."ArchivedCourseId" IS NOT NULL THEN
+                RAISE EXCEPTION 'Historical course scope is immutable' USING ERRCODE='23514';
+            END IF;
+            IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+            IF NEW."ArchivedCourseId" IS NOT NULL THEN
+                RAISE EXCEPTION 'Historical course scope is immutable' USING ERRCODE='23514';
+            END IF;
+            RETURN NEW;
+        END
+        $guard$;
+        CREATE TRIGGER "TR_FeePlans_ArchivedCourseImmutable" BEFORE INSERT OR UPDATE OR DELETE ON public."FeePlans"
+            FOR EACH ROW EXECUTE FUNCTION public.prevent_archived_course_mutation();
+        CREATE TRIGGER "TR_GradebookWeights_ArchivedCourseImmutable" BEFORE INSERT OR UPDATE OR DELETE ON public."GradebookWeightPolicies"
+            FOR EACH ROW EXECUTE FUNCTION public.prevent_archived_course_mutation();
+        """;
+
+    // Called only by the rollback wrapper or the existing disposable fixture. Never commit.
+    public static async Task<FinalSchemaResult> RunAsync(AppDbContext db, CutoverReview review, CancellationToken ct)
+    {
+        await ReviewedCutover.LockReconciliationAsync(db, ct);
+        var reconciliation = await CutoverReconciliation.RunAsync(db, review, ct);
+        // Public/route blockers are returned unchanged; this SQL-only rehearsal cannot resolve them.
+        var archiveCount = await CountAsync(db, """SELECT count(*)::int AS "Value" FROM public."LegacyCourseCutoverArchive" """, ct);
+        Require(archiveCount == reconciliation.Staging.ArchivedRows, "reviewed archive count");
+        var fees = await CountAsync(db, """SELECT count(*)::int AS "Value" FROM public."FeePlans" WHERE "CourseId" IS NOT NULL""", ct);
+        var weights = await CountAsync(db, """SELECT count(*)::int AS "Value" FROM public."GradebookWeightPolicies" WHERE "CourseId" IS NOT NULL""", ct);
+        var courses = await CountAsync(db, """SELECT count(*)::int AS "Value" FROM public."Courses" """, ct);
+        var profiles = await CountAsync(db, """SELECT count(*)::int AS "Value" FROM public."CoursePublicProfiles" """, ct);
+        var references = await CountAsync(db, """
+            SELECT count(*)::int AS "Value" FROM public."InvoiceLineItems" l JOIN public."FeePlans" f ON f."Id"=l."FeePlanId"
+            WHERE f."CourseId" IS NOT NULL
+            """, ct);
+        Require(await CountAsync(db, """
+            SELECT count(*)::int AS "Value" FROM public."GrammarLessons"
+            WHERE "RelatedCourseId" IS NOT NULL AND NOT "IsDeleted" AND "RelatedProgramId" IS NULL
+            """, ct) == 0, "unmapped live grammar link");
+        // Verify archived dropped tables and retained historical rows still match originals.
+        var sourceMismatch = await CountAsync(db, """
+            SELECT count(*)::int AS "Value" FROM (
+                SELECT 'Course' AS kind,"Id" AS id,to_jsonb(t) AS payload FROM public."Courses" t
+                UNION ALL SELECT 'PublicProfile',"Id",to_jsonb(t) FROM public."CoursePublicProfiles" t
+                UNION ALL SELECT 'FeePlan',"Id",to_jsonb(t) FROM public."FeePlans" t WHERE "CourseId" IS NOT NULL
+                UNION ALL SELECT 'WeightPolicy',"Id",to_jsonb(t) FROM public."GradebookWeightPolicies" t WHERE "CourseId" IS NOT NULL
+            ) s FULL JOIN (SELECT * FROM public."LegacyCourseCutoverArchive"
+                WHERE "SourceKind" IN ('Course','PublicProfile','FeePlan','WeightPolicy')) a
+            ON a."SourceKind"=s.kind AND a."SourceId"=s.id
+            WHERE s.payload IS DISTINCT FROM a."Payload"
+            """, ct);
+        Require(sourceMismatch == 0, "missing or altered archive source");
+        var before = await EvidenceAsync(db, false, ct);
+        var fks = await ForeignKeysAsync(db, ct);
+        // Match exact expected retired FK names, not a substring that could hide drift.
+        var retired = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "FK_CourseClasses_Courses_CourseId", "FK_GrammarLessons_Courses_RelatedCourseId",
+            "FK_FeePlans_Courses_CourseId", "FK_GradebookWeightPolicies_Courses_CourseId",
+            "FK_CoursePublicProfiles_Courses_CourseId", "FK_Courses_Programs_ProgramId"
+        };
+        var expectedFks = fks.Where(x => !retired.Contains(x.Split(':')[1])).ToArray();
+        Require(fks.Length - expectedFks.Length == retired.Count, "retired FK inventory differs");
+        db.ChangeTracker.Clear();
+        await db.Database.ExecuteSqlRawAsync(CandidateDdl, ct);
+        var after = await EvidenceAsync(db, true, ct);
+        Require(Enumerable.SequenceEqual(before, after), "retained row digest changed");
+        var actualFks = await ForeignKeysAsync(db, ct);
+        Require(Enumerable.SequenceEqual(expectedFks, actualFks), "unexpected foreign key change");
+        Require(await CountAsync(db, """
+            SELECT count(*)::int AS "Value" FROM public."InvoiceLineItems" l
+            WHERE l."FeePlanId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public."FeePlans" f WHERE f."Id"=l."FeePlanId")
+            """, ct) == 0, "historical invoice fee reference lost");
+        Require(await CountAsync(db, """
+            SELECT count(*)::int AS "Value" FROM public."InvoiceLineItems" l JOIN public."FeePlans" f ON f."Id"=l."FeePlanId"
+            WHERE f."ArchivedCourseId" IS NOT NULL
+            """, ct) == references, "historical invoice reference count changed");
+        Require(await CountAsync(db, """
+            SELECT count(*)::int AS "Value" FROM information_schema.columns WHERE table_schema='public'
+            AND ((table_name IN ('CourseClasses','FeePlans','GradebookWeightPolicies') AND column_name='CourseId')
+                OR (table_name='GrammarLessons' AND column_name='RelatedCourseId')
+                OR table_name IN ('Courses','CoursePublicProfiles'))
+            """, ct) == 0, "operational legacy schema remains");
+        await CheckImmutableAsync(db, fees, weights, ct);
+        return new(reconciliation, new(fees, weights, references, courses, profiles, before.Length, true, true, true));
+    }
+
+    private static async Task CheckImmutableAsync(AppDbContext db, int fees, int weights, CancellationToken ct)
+    {
+        var tx = db.Database.CurrentTransaction!;
+        async Task RejectAsync(string sql)
+        {
+            await tx.CreateSavepointAsync("pc06c_immutable_guard", ct);
+            try
+            {
+                await db.Database.ExecuteSqlRawAsync(sql, ct);
+                throw new InvalidOperationException("PC06C historical mutation accepted.");
+            }
+            catch (Npgsql.PostgresException ex) when (ex.SqlState == "23514" &&
+                ex.MessageText == "Historical course scope is immutable") { }
+            finally { await tx.RollbackToSavepointAsync("pc06c_immutable_guard", CancellationToken.None); }
+        }
+        if (fees > 0)
+        {
+            await RejectAsync("""UPDATE public."FeePlans" SET "Amount"="Amount" WHERE "ArchivedCourseId" IS NOT NULL""");
+            await RejectAsync("""DELETE FROM public."FeePlans" WHERE "ArchivedCourseId" IS NOT NULL""");
+        }
+        if (weights > 0)
+        {
+            await RejectAsync("""UPDATE public."GradebookWeightPolicies" SET "AttendancePercent"="AttendancePercent" WHERE "ArchivedCourseId" IS NOT NULL""");
+            await RejectAsync("""DELETE FROM public."GradebookWeightPolicies" WHERE "ArchivedCourseId" IS NOT NULL""");
+        }
+    }
+}
