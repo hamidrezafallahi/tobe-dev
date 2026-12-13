@@ -244,6 +244,23 @@ public class ArticleConfiguration : IEntityTypeConfiguration<Article>
         BaseEntityConfig.ConfigureBase(builder);
         builder.ToTable("Articles");
 
+        builder.Property(x => x.IntegrationClient).HasMaxLength(128);
+        builder.Property(x => x.IntegrationDraftKey).HasMaxLength(128);
+        builder.Property(x => x.IntegrationContentId).HasMaxLength(128);
+        builder.Property(x => x.IntegrationIntentId).HasMaxLength(128);
+        builder.Property(x => x.IntegrationContentHash).HasMaxLength(64);
+        builder.Property(x => x.IntegrationRequestHash).HasMaxLength(64);
+        builder.Property(x => x.IntegrationSnapshotHash).HasMaxLength(64);
+        builder.Property(x => x.IntegrationPublishKey).HasMaxLength(128);
+        builder.Property(x => x.IntegrationApprovalId).HasMaxLength(128);
+        builder.Property(x => x.IntegrationPublishHash).HasMaxLength(64);
+        builder.Property(x => x.IntegrationPublicUrl).HasMaxLength(2048);
+        builder.Property(x => x.IntegrationPublishKey).IsConcurrencyToken();
+        builder.HasIndex(x => new { x.IntegrationClient, x.IntegrationDraftKey }).IsUnique();
+        builder.HasIndex(x => new { x.IntegrationClient, x.IntegrationPublishKey }).IsUnique();
+        builder.HasIndex(x => new { x.IntegrationClient, x.IntegrationApprovalId }).IsUnique();
+        builder.HasIndex(x => new { x.IntegrationClient, x.IntegrationContentId, x.IntegrationRevision }).IsUnique();
+
         // ===== Persian =====
         builder.Property(x => x.TitleFa).HasMaxLength(Article.TitleMaxLength).IsRequired();
         builder.Property(x => x.IntroFa).HasMaxLength(Article.IntroMaxLength).IsRequired();

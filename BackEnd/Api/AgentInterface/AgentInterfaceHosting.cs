@@ -99,6 +99,8 @@ public static class AgentInterfaceHosting
                     AddPortal(nameof(StudentPortalTools.ListLiveSessions), AgentScopes.StudentClassesRead);
                     AddPortal(nameof(StudentPortalTools.ListNotifications), AgentScopes.StudentNotificationsRead);
                 }
+                if (workloadReady && http.Request.Path.Value == McpResourceBoundary.WorkloadPath)
+                    await StudioArticleTools.AddAuthorizedTools(http, tools);
                 options.ToolCollection = tools;
                 await Task.CompletedTask;
             };
@@ -133,7 +135,7 @@ public static class AgentInterfaceHosting
                     http.Response.StatusCode = 403;
                     return;
                 }
-                const int maxBytes = 32768;
+                var maxBytes = service && app.Configuration.GetValue<bool>(StudioArticleTools.Feature) ? 1024 * 1024 : 32768;
                 var size = http.Features.Get<IHttpMaxRequestBodySizeFeature>();
                 if (size is { IsReadOnly: false }) size.MaxRequestBodySize = maxBytes;
                 if (http.Request.ContentLength > maxBytes)
@@ -155,7 +157,7 @@ public static class AgentInterfaceHosting
         });
     }
 
-    // No workload business tools in this foundation. The collection for this resource is deliberately empty.
+    // Workload article tools are separately enabled and authorized per request.
     public static void MapWorkload(WebApplication app) =>
         app.MapMcp(McpResourceBoundary.WorkloadPath).RequireAuthorization(McpResourceBoundary.WorkloadPolicy)
             .RequireRateLimiting("workload-mcp");
