@@ -103,6 +103,20 @@ public class GrammarLesson : BaseEntity
         MarkUpdated(currentUserId);
     }
 
+    /// <summary>Assign the explicitly reviewed Program. Existing legacy associations are retained
+    /// until coordinated data cutover. The application validates ownership and language.</summary>
+    public void SetRelatedProgram(int? programId, int? currentUserId = null)
+    {
+        if (programId is <= 0)
+            throw new DomainException("Related program is invalid.");
+        if (programId is null && RelatedCourseId.HasValue)
+            throw new DomainException("Review the legacy course association before clearing its program.");
+        if (RelatedProgramId == programId) return;
+        RelatedProgramId = programId;
+        RelatedProgram = null;
+        MarkUpdated(currentUserId);
+    }
+
     public const int MaxPracticeQuestions = 10;
 
     /// <summary>Replace the inline practice questions shown at the end of the lesson.</summary>
