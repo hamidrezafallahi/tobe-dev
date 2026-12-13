@@ -147,13 +147,20 @@ public static class DatabaseInitializer
 
         if (teacher is not null && !await db.CourseClasses.AnyAsync())
         {
+            // Do not reactivate an inactive catalog or invent a mapping for existing installations.
+            var demoProgram = programOnly
+                ? await db.AcademicPrograms.Where(p => p.IsActive).OrderBy(p => p.Id).FirstOrDefaultAsync()
+                : null;
             var courseClass = programOnly
-                ? CourseClass.CreateForProgram(await db.AcademicPrograms.FirstAsync(p => p.IsActive),
+                ? demoProgram is null ? null : CourseClass.CreateForProgram(demoProgram,
                     "Conversation Club", "B1", legacyTerm.Id, 20, 90, teacher.Id, 10)
                 : CourseClass.Create("Conversation Club", "B1", legacyTerm.Id, teacher.Id, 10);
-            db.CourseClasses.Add(courseClass);
-            await db.SaveChangesAsync();
-            logger.LogInformation("Seeded demo class {Title} on term {Term}", courseClass.Title, legacyTerm.Code);
+            if (courseClass is not null)
+            {
+                db.CourseClasses.Add(courseClass);
+                await db.SaveChangesAsync();
+                logger.LogInformation("Seeded demo class {Title} on term {Term}", courseClass.Title, legacyTerm.Code);
+            }
         }
 
         var unassigned = await db.CourseClasses.IgnoreQueryFilters()
@@ -185,19 +192,22 @@ public static class DatabaseInitializer
             levelFixed++;
         }
         // A Program-only startup must not normalize or mutate the retired catalog.
-        foreach (var course in programOnly ? new List<Course>() : await db.Courses.ToListAsync())
+        if (!programOnly)
         {
-            if (!CefrLevels.TryNormalize(course.LevelCode, out var code))
+            foreach (var course in await db.Courses.ToListAsync())
             {
-                logger.LogWarning("Course {Id} still has non-CEFR level {Level}", course.Id, course.LevelCode);
-                continue;
+                if (!CefrLevels.TryNormalize(course.LevelCode, out var code))
+                {
+                    logger.LogWarning("Course {Id} still has non-CEFR level {Level}", course.Id, course.LevelCode);
+                    continue;
+                }
+                if (code == course.LevelCode)
+                    continue;
+                course.Update(
+                    course.Name, code, course.DefaultCapacity, course.DefaultSessionCount,
+                    course.DefaultDurationMinutes, course.SyllabusSummary, course.IsActive);
+                levelFixed++;
             }
-            if (code == course.LevelCode)
-                continue;
-            course.Update(
-                course.Name, code, course.DefaultCapacity, course.DefaultSessionCount,
-                course.DefaultDurationMinutes, course.SyllabusSummary, course.IsActive);
-            levelFixed++;
         }
         if (levelFixed > 0)
         {
