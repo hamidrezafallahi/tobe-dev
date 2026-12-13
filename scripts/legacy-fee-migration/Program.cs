@@ -30,6 +30,7 @@ try
             new JsonSerializerOptions
             {
                 PropertyNameCaseInsensitive = true,
+                RespectRequiredConstructorParameters = true,
                 UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
             }, ct) ?? throw new InvalidOperationException("Explicit review required.");
         var result = await ReviewedCutover.RehearseAsync(db, expected, review, ct);
