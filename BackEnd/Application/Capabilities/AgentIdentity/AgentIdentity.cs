@@ -16,20 +16,21 @@ public static class AgentScopes
     public const string StudentAssignmentsRead = "student.assignments.read";
     public const string StudentProgressRead = "student.progress.read";
     public const string StudentInvoicesRead = "student.invoices.read";
+    public const string StudentNotificationsRead = "student.notifications.read";
     public const string TeacherClassesRead = "teacher.classes.read";
     public const string TeacherAttendanceRead = "teacher.attendance.read";
     public const string TeacherAssignmentsRead = "teacher.assignments.read";
 
     public static bool IsWorkloadScope(string scope) => scope is ArticlesRead or ArticlesDraftWrite or ArticlesPublish;
     public static bool IsDelegatedScope(string scope) => scope is ProfileRead or StudentClassesRead or StudentPlacementRead or
-        StudentAssignmentsRead or StudentProgressRead or StudentInvoicesRead or TeacherClassesRead or TeacherAttendanceRead or
+        StudentAssignmentsRead or StudentProgressRead or StudentInvoicesRead or StudentNotificationsRead or TeacherClassesRead or TeacherAttendanceRead or
         TeacherAssignmentsRead;
 
     // Primary role only; do not inherit Developer's synthetic REST elevated role claims here.
     // A positive result is necessary but never sufficient: OAuth grant, tool opt-in and object access are separate.
     public static bool IsRoleEligible(string role, string scope) => role switch
     {
-        "Student" => scope is ProfileRead or StudentClassesRead or StudentPlacementRead or StudentAssignmentsRead or StudentProgressRead or StudentInvoicesRead,
+        "Student" => scope is ProfileRead or StudentClassesRead or StudentPlacementRead or StudentAssignmentsRead or StudentProgressRead or StudentInvoicesRead or StudentNotificationsRead,
         "Teacher" => scope is ProfileRead or TeacherClassesRead or TeacherAttendanceRead or TeacherAssignmentsRead,
         "Director" or "Staff" or "Developer" => scope == ProfileRead,
         _ => false

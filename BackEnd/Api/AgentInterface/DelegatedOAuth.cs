@@ -31,7 +31,7 @@ public static class DelegatedOAuth
     public const string SubjectPrefix = "tobe-user:";
     public static readonly string[] Scopes = [AgentScopes.ProfileRead, AgentScopes.StudentClassesRead,
         AgentScopes.StudentPlacementRead, AgentScopes.StudentAssignmentsRead, AgentScopes.StudentProgressRead,
-        AgentScopes.StudentInvoicesRead, AgentScopes.TeacherClassesRead, AgentScopes.TeacherAttendanceRead,
+        AgentScopes.StudentInvoicesRead, AgentScopes.StudentNotificationsRead, AgentScopes.TeacherClassesRead, AgentScopes.TeacherAttendanceRead,
         AgentScopes.TeacherAssignmentsRead];
 
     public static bool Enabled(IConfiguration config) => config.GetValue<bool>("McpIdentity:Enabled") &&

@@ -14,6 +14,7 @@ const labels: Record<string, string> = {
   "student.assignments.read": "مشاهده تکالیف خود / Read own assignments",
   "student.progress.read": "مشاهده پیشرفت خود / Read own progress",
   "student.invoices.read": "مشاهده صورتحساب‌های خود / Read own invoices",
+  "student.notifications.read": "مشاهده اعلان‌های خود / Read own notifications",
   "teacher.classes.read": "مشاهده کلاس‌های تدریس / Read assigned classes",
   "teacher.attendance.read": "مشاهده حضور و غیاب کلاس‌های خود / Read assigned attendance",
   "teacher.assignments.read": "مشاهده تکالیف کلاس‌های خود / Read assigned assignments",

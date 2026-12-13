@@ -90,7 +90,8 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         {
             ["McpIdentity:Enabled"] = "true", ["AgentInterface:ServiceEnabled"] = "true",
             ["AgentInterface:UserEnabled"] = "true",
-            ["AgentInterface:PlacementEnrollmentEnabled"] = "true", ["AgentInterface:PublicOrigin"] = "https://localhost/",
+            ["AgentInterface:PlacementEnrollmentEnabled"] = "true",
+            ["AgentInterface:StudentPortalEnabled"] = "true", ["AgentInterface:PublicOrigin"] = "https://localhost/",
             ["McpIdentity:Issuer"] = "https://localhost/api/mcp-identity/",
             ["McpIdentity:ConsentOrigin"] = "https://localhost/",
             ["McpIdentity:ConsentBridgeSecret"] = bridge,
@@ -104,7 +105,7 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         {
             o.TypeEvaluator = t => t == typeof(ResolveAgentSessionHandler) ||
                 t == typeof(ListAgentPlacementOptionsHandler) || t == typeof(ListOwnAgentPlacementAttemptsHandler) ||
-                t == typeof(ListOwnAgentEnrollmentsHandler) || t == typeof(ListOwnAgentWaitlistHandler);
+                t == typeof(ListOwnAgentEnrollmentsHandler) || t == typeof(ListOwnAgentWaitlistHandler) || t == typeof(StudentPortalReadHandler);
             o.RegisterServicesFromAssemblyContaining<ResolveAgentSessionHandler>();
         });
         var humanKey = new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(64));
@@ -233,7 +234,10 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         sdk.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         await using var client = await McpClient.CreateAsync(new HttpClientTransport(
             new() { Endpoint = new Uri(resource), Name = "delegated-consent-test" }, sdk));
-        Assert.Empty(await client.ListToolsAsync());
+        Assert.Equal(new[] { "get_my_profile" }, (await client.ListToolsAsync()).Select(t => t.Name).ToArray());
+        var profile = await client.CallToolAsync("get_my_profile", new Dictionary<string, object?>());
+        Assert.NotEqual(true, profile.IsError);
+        Assert.Contains("MCP consent fixture", JsonSerializer.Serialize(profile));
         using var admissionApproval = await Approve(AgentScopes.StudentPlacementRead + " " + AgentScopes.StudentClassesRead);
         var admissionCode = Assert.Single(QueryHelpers.ParseQuery(admissionApproval.Headers.Location!.Query)["code"])!;
         using var admissionExchange = await Exchange(admissionCode, verifier);
@@ -245,7 +249,7 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         await using var admission = await McpClient.CreateAsync(new HttpClientTransport(
             new() { Endpoint = new Uri(resource), Name = "student-admission-test" }, admissionHttp));
         var admissionTools = await admission.ListToolsAsync();
-        Assert.Equal(new[] { "list_my_enrollments", "list_my_placement_attempts", "list_my_waitlist", "list_placement_options" },
+        Assert.Equal(new[] { "list_my_enrollments", "list_my_learning_resources", "list_my_live_sessions", "list_my_placement_attempts", "list_my_schedule", "list_my_waitlist", "list_placement_options" },
             admissionTools.Select(t => t.Name).Order().ToArray());
         var toolSchema = JsonSerializer.Serialize(admissionTools.Single(t => t.Name == "list_my_placement_attempts").ProtocolTool);
         Assert.DoesNotContain("userId", toolSchema, StringComparison.OrdinalIgnoreCase);

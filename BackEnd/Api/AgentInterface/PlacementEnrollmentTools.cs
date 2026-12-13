@@ -25,11 +25,11 @@ public sealed class PlacementEnrollmentTools
         http.User.Identity?.IsAuthenticated == true &&
         http.User.GetClaim(DelegatedOAuth.RoleClaim) == "Student" && http.User.HasScope(scope);
 
-    private static async Task<int?> StudentAsync(IHttpContextAccessor context, string scope)
+    internal static async Task<int?> StudentAsync(IHttpContextAccessor context, string scope, string feature = Feature)
     {
         var http = context.HttpContext;
         if (http == null || http.Request.Path.Value != McpResourceBoundary.DelegatedPath ||
-            !http.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>(Feature)) return null;
+            !http.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>(feature)) return null;
         var auth = await http.AuthenticateAsync(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
         var principal = auth.Principal;
         if (!auth.Succeeded || principal == null || principal.GetClaim(DelegatedOAuth.RoleClaim) != "Student" ||
