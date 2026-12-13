@@ -3,8 +3,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Infrastructure.Persistence;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext : DbContext
 {
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+    protected AppDbContext(DbContextOptions options) : base(options) { }
+
+    // Only the explicit cutover verifier uses the final model until the operational
+    // consumers have been ported. The ordinary runtime remains on the legacy model.
+    protected virtual bool FinalProgramModel => false;
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -85,7 +91,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        if (FinalProgramModel)
+        {
+            modelBuilder.Ignore<Course>();
+            modelBuilder.Ignore<CoursePublicProfile>();
+            modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly,
+                type => !FinalProgramMappings.ReplacedConfigurations.Contains(type));
+            FinalProgramMappings.Configure(modelBuilder);
+        }
+        else
+            modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
         ApplySoftDeleteFilter<Role>(modelBuilder);
         ApplySoftDeleteFilter<User>(modelBuilder);
@@ -117,7 +132,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<QuestionBankChoice>(modelBuilder);
         ApplySoftDeleteFilter<AcademicTerm>(modelBuilder);
         ApplySoftDeleteFilter<AcademicProgram>(modelBuilder);
-        ApplySoftDeleteFilter<Course>(modelBuilder);
+        if (!FinalProgramModel) ApplySoftDeleteFilter<Course>(modelBuilder);
         ApplySoftDeleteFilter<PlacementTest>(modelBuilder);
         ApplySoftDeleteFilter<PlacementQuestion>(modelBuilder);
         ApplySoftDeleteFilter<PlacementChoice>(modelBuilder);
@@ -143,7 +158,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         ApplySoftDeleteFilter<Certificate>(modelBuilder);
         ApplySoftDeleteFilter<TeacherProfile>(modelBuilder);
         ApplySoftDeleteFilter<TeacherProfileLanguage>(modelBuilder);
-        ApplySoftDeleteFilter<CoursePublicProfile>(modelBuilder);
+        if (!FinalProgramModel) ApplySoftDeleteFilter<CoursePublicProfile>(modelBuilder);
         ApplySoftDeleteFilter<Review>(modelBuilder);
         ApplySoftDeleteFilter<PlacementRequest>(modelBuilder);
         ApplySoftDeleteFilter<LiveSessionAgendaItem>(modelBuilder);

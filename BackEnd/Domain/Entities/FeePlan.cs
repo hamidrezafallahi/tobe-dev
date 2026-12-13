@@ -13,6 +13,8 @@ public class FeePlan : BaseEntity
     public int? ProgramId { get; private set; }
     public AcademicProgram? Program { get; private set; }
     public int? CourseId { get; private set; }
+    /// <summary>Immutable historical scope in the final Program schema; never an operational Course reference.</summary>
+    public int? ArchivedCourseId { get; private set; }
     public Course? Course { get; private set; }
     public int? ClassId { get; private set; }
     public CourseClass? Class { get; private set; }
@@ -86,6 +88,7 @@ public class FeePlan : BaseEntity
 
     private void Apply(string title, decimal amount, string? currency, int? currentUserId, bool isCreate)
     {
+        if (ArchivedCourseId.HasValue) throw new DomainException("Historical fee plans are immutable.");
         EnsureXorScope();
         if (string.IsNullOrWhiteSpace(title))
             throw new DomainException("Title is required.");
