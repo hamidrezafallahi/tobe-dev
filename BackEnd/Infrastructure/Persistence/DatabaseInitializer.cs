@@ -32,6 +32,8 @@ public static class DatabaseInitializer
             await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(db);
             if (db.Database.HasPendingModelChanges())
                 throw new InvalidOperationException("Final Program model and snapshot differ.");
+            if ((await db.Database.GetPendingMigrationsAsync()).Any())
+                throw new InvalidOperationException("Final Program migration history has pending changes.");
         }
         else if (env.IsEnvironment("Testing") && !db.Database.IsNpgsql())
         {
