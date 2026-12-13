@@ -28,7 +28,10 @@ public static class FeeReportReader
             throw new InvalidOperationException("Database identity mismatch.");
         var registered = db.Database.GetMigrations().ToArray();
         var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).ToArray();
-        if (!registered.SequenceEqual(applied) || applied.LastOrDefault() != "20261213140000_LegacyCourseArchive")
-            throw new InvalidOperationException("Expected reviewed PC05B schema; report refuses schema drift.");
+        // B-MCP-07 adds only nullable article receipt columns and their indexes.
+        // Explicitly review that additive successor; never accept an arbitrary latest migration.
+        string[] reviewedTail = ["20261213140000_LegacyCourseArchive", "20261213150000_StudioArticleIntegration"];
+        if (!registered.SequenceEqual(applied) || !applied.TakeLast(reviewedTail.Length).SequenceEqual(reviewedTail))
+            throw new InvalidOperationException("Expected reviewed PC05B and B-MCP-07 schema; report refuses schema drift.");
     }
 }
