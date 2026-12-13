@@ -1,13 +1,20 @@
 using LanguageInstitute.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
+using LanguageInstitute.Domain.Entities;
 
 namespace Tobe.LegacyFees;
 
 public sealed record FinalSchemaEvidence(int ArchivedFeeRows, int ArchivedWeightRows, int HistoricalInvoiceReferences,
     int RemovedCourseRows, int RemovedProfileRows, int PreservedTables, bool ForeignKeysPreserved,
-    bool HistoricalRowsImmutable, bool SourceAndFinancialParity, string[] RuntimeModelBlockers)
+    bool HistoricalRowsImmutable, bool SourceAndFinancialParity, string[] RuntimeModelBlockers,
+    string[] FinalModelBlockers, string[] FinalSnapshotDifferences, bool FinalModelReadParity)
 {
     public bool RuntimeModelCompatible => RuntimeModelBlockers.Length == 0;
+    public bool FinalModelCompatible => FinalModelBlockers.Length == 0 && FinalSnapshotDifferences.Length == 0 && FinalModelReadParity;
 }
 public sealed record FinalSchemaResult(ReconciledCutover Reconciliation, FinalSchemaEvidence Schema)
 {
@@ -105,6 +112,51 @@ public static class FinalSchemaRehearsal
             t.ForeignKeyConstraints.Any(f => f.Name == "FK_InvoiceLineItems_FeePlans_FeePlanId")))
             issues.Add("MissingModelForeignKey:InvoiceLineItems.FK_InvoiceLineItems_FeePlans_FeePlanId");
         return issues.Order(StringComparer.Ordinal).ToArray();
+    }
+
+    // The final model uses the existing PostgreSQL connection/transaction so it
+    // sees the transactional DDL and all staged rows, never another database.
+    private static async Task<(string[] Blockers, string[] SnapshotDifferences, bool ReadParity)> VerifyFinalModelAsync(
+        AppDbContext db, int historicalFees, int historicalWeights, int invoiceReferences, CancellationToken ct)
+    {
+        var connection = (Npgsql.NpgsqlConnection)db.Database.GetDbConnection();
+        await using var final = new FinalProgramDbContext(new DbContextOptionsBuilder<FinalProgramDbContext>()
+            .UseNpgsql(connection).Options);
+        await final.Database.UseTransactionAsync(db.Database.CurrentTransaction!.GetDbTransaction(), ct);
+        var blockers = await RuntimeModelBlockersAsync(final, ct);
+        if (blockers.Length != 0)
+            return (blockers, [], false);
+
+        var snapshot = final.GetService<IMigrationsAssembly>().ModelSnapshot
+            ?? throw new InvalidOperationException("PC06E final model snapshot missing.");
+        var snapshotModel = final.GetService<IModelRuntimeInitializer>()
+            .Initialize(snapshot.Model, designTime: true);
+        var designModel = final.GetService<IDesignTimeModel>().Model;
+        var differences = final.GetService<IMigrationsModelDiffer>()
+            .GetDifferences(snapshotModel.GetRelationalModel(), designModel.GetRelationalModel())
+            .Select(op => op.GetType().Name).ToArray();
+
+        // Materialize the final entities, not just SQL COUNT projections. Include
+        // Program/Term relationships and related grammar with the old tables absent.
+        var classes = await final.CourseClasses.IgnoreQueryFilters().AsNoTracking()
+            .Include(c => c.Program).Include(c => c.Term).ToListAsync(ct);
+        var fees = await final.FeePlans.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct);
+        var weights = await final.GradebookWeightPolicies.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct);
+        var grammar = await final.GrammarLessons.IgnoreQueryFilters().AsNoTracking()
+            .Include(g => g.RelatedProgram).ToListAsync(ct);
+        var feeIds = fees.Where(f => f.ArchivedCourseId.HasValue).Select(f => f.Id).ToHashSet();
+        var historicalReferences = await final.InvoiceLineItems.IgnoreQueryFilters().AsNoTracking()
+            .Where(l => l.FeePlanId.HasValue && feeIds.Contains(l.FeePlanId.Value)).CountAsync(ct);
+        var parity = classes.All(c => c.ProgramId.HasValue && c.PlannedSessionCount > 0 &&
+            c.SessionDurationMinutes is >= 15 and <= 240 && c.CourseId is null) &&
+            classes.Count == await CountAsync(db, """SELECT count(*)::int AS "Value" FROM public."CourseClasses" """, ct) &&
+            fees.Count == await CountAsync(db, """SELECT count(*)::int AS "Value" FROM public."FeePlans" """, ct) &&
+            weights.Count == await CountAsync(db, """SELECT count(*)::int AS "Value" FROM public."GradebookWeightPolicies" """, ct) &&
+            grammar.Count == await CountAsync(db, """SELECT count(*)::int AS "Value" FROM public."GrammarLessons" """, ct) &&
+            fees.Count(f => f.ArchivedCourseId.HasValue) == historicalFees &&
+            weights.Count(g => g.ArchivedCourseId.HasValue) == historicalWeights &&
+            historicalReferences == invoiceReferences;
+        return (blockers, differences, parity);
     }
 
     // A strict SQL candidate, never an EF startup migration. RESTRICT is deliberate:
@@ -247,8 +299,12 @@ public static class FinalSchemaRehearsal
             """, ct) == 0, "operational legacy schema remains");
         await CheckImmutableAsync(db, fees, weights, archiveCount, references, ct);
         var runtimeBlockers = await RuntimeModelBlockersAsync(db, ct);
+        var finalModel = await VerifyFinalModelAsync(db, fees, weights, references, ct);
+        Require(finalModel.Blockers.Length == 0, "final EF mappings: " + string.Join(", ", finalModel.Blockers));
+        Require(finalModel.SnapshotDifferences.Length == 0, "final EF snapshot drift: " + string.Join(", ", finalModel.SnapshotDifferences));
+        Require(finalModel.ReadParity, "final EF materialization changed historical references");
         return new(reconciliation, new(fees, weights, references, courses, profiles, before.Length, true, true, true,
-            runtimeBlockers));
+            runtimeBlockers, finalModel.Blockers, finalModel.SnapshotDifferences, finalModel.ReadParity));
     }
 
     private static async Task CheckImmutableAsync(AppDbContext db, int fees, int weights, int archiveRows, int references, CancellationToken ct)
