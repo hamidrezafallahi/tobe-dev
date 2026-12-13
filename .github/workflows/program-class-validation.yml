@@ -4,6 +4,17 @@ on:
     branches: [master]
     paths:
       - 'BackEnd/Domain/Entities/CourseClass.cs'
+      - 'BackEnd/Domain/Entities/GrammarLesson.cs'
+      - 'BackEnd/Application/Common/Settings/ProgramCutoverOptions.cs'
+      - 'BackEnd/Application/Common/ProgramCutoverBehavior.cs'
+      - 'BackEnd/Application/DependencyInjection.cs'
+      - 'BackEnd/Api/Program.cs'
+      - 'BackEnd/Api/Controllers/GrammarController.cs'
+      - 'BackEnd/Application/Commands/GrammarGrammarCommands.cs'
+      - 'BackEnd/Application/Handler/**/GrammarGrammar*.cs'
+      - 'BackEnd/Application/Dtos/Dtos.cs'
+      - 'BackEnd/Tests/ProgramCutoverTests.cs'
+      - 'BackEnd/Tests/GrammarAuthoringTests.cs'
       - 'BackEnd/Domain/Entities/AcademicProgram.cs'
       - 'BackEnd/Application/Commands/ClassesClassCommands.cs'
       - 'BackEnd/Application/Handler/**/ClassesClass*.cs'
@@ -88,7 +99,7 @@ jobs:
           dotnet-version: '10.0.405'
       - name: Domain and API catalog regressions (no deploy)
         working-directory: scripts/identity-discovery
-        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests|FullyQualifiedName~FeePlanTests|FullyQualifiedName~FeePlanDomainTests|FullyQualifiedName~InvoiceTests|FullyQualifiedName~InvoiceDomainTests|FullyQualifiedName~InvoiceDiscountTests|FullyQualifiedName~InvoiceVoidTests|FullyQualifiedName~InvoiceOverdueTests|FullyQualifiedName~InvoicePdfTests|FullyQualifiedName~InvoiceDebtReminderTests|FullyQualifiedName~PaymentTests|FullyQualifiedName~OnlineGatewayTests|FullyQualifiedName~ActivateOnPayTests|FullyQualifiedName~ActivateOnPayOffTests|FullyQualifiedName~StudentInvoiceTests|FullyQualifiedName~TermRevenueTests|FullyQualifiedName~EnrollmentTransferTests|FullyQualifiedName~DirectorDashboardTests|FullyQualifiedName~PublicSiteTests|FullyQualifiedName~PlacementAdmissionTests|FullyQualifiedName~ClassFormatTests|FullyQualifiedName~NotificationAudienceTests' --logger 'console;verbosity=normal'
+        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~ProgramCutoverTests|FullyQualifiedName~GrammarAuthoringTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests|FullyQualifiedName~FeePlanTests|FullyQualifiedName~FeePlanDomainTests|FullyQualifiedName~InvoiceTests|FullyQualifiedName~InvoiceDomainTests|FullyQualifiedName~InvoiceDiscountTests|FullyQualifiedName~InvoiceVoidTests|FullyQualifiedName~InvoiceOverdueTests|FullyQualifiedName~InvoicePdfTests|FullyQualifiedName~InvoiceDebtReminderTests|FullyQualifiedName~PaymentTests|FullyQualifiedName~OnlineGatewayTests|FullyQualifiedName~ActivateOnPayTests|FullyQualifiedName~ActivateOnPayOffTests|FullyQualifiedName~StudentInvoiceTests|FullyQualifiedName~TermRevenueTests|FullyQualifiedName~EnrollmentTransferTests|FullyQualifiedName~DirectorDashboardTests|FullyQualifiedName~PublicSiteTests|FullyQualifiedName~PlacementAdmissionTests|FullyQualifiedName~ClassFormatTests|FullyQualifiedName~NotificationAudienceTests' --logger 'console;verbosity=normal'
   class-form-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 5
