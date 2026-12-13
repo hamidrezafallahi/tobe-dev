@@ -18,8 +18,9 @@ public class FeePlansController(IMediator mediator) : ControllerBase
         [FromQuery] int? courseId,
         [FromQuery] int? classId,
         [FromQuery] int? termId,
+        [FromQuery] int? programId,
         CancellationToken ct)
-        => (await mediator.Send(new GetFeePlansQuery(courseId, classId, termId), ct)).ToActionResult();
+        => (await mediator.Send(new GetFeePlansQuery(courseId, classId, termId, programId), ct)).ToActionResult();
 
     [HttpGet("resolve")]
     public async Task<IActionResult> Resolve([FromQuery] int classId, CancellationToken ct)
@@ -41,6 +42,6 @@ public class FeePlansController(IMediator mediator) : ControllerBase
             body.Title ?? "",
             body.Amount,
             body.Currency,
-            userId.Value), ct)).ToActionResult();
+            userId.Value, body.ProgramId), ct)).ToActionResult();
     }
 }

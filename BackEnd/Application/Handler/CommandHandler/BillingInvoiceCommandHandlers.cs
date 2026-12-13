@@ -13,7 +13,9 @@ namespace LanguageInstitute.Application.Features.Billing;
 
 public class IssueInvoiceFromEnrollmentCommandHandler(
     IUnitOfWork db,
-    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
+    IOptions<BillingOptions> billing,
+    IClassPlanningWriteScope writes)
     : IRequestHandler<IssueInvoiceFromEnrollmentCommand, ServiceResult<InvoiceDto>>
 {
     public async Task<ServiceResult<InvoiceDto>> Handle(
@@ -23,6 +25,8 @@ public class IssueInvoiceFromEnrollmentCommandHandler(
         if (request.EnrollmentId <= 0)
             return ServiceResult<InvoiceDto>.Failed("Enrollment is required.");
 
+        // Share the fee-upsert lock so resolution and issue use a coherent tariff snapshot.
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var enrollment = await db.ClassEnrollments
             .Include(e => e.Class)
             .Include(e => e.Student)
@@ -64,7 +68,11 @@ public class IssueInvoiceFromEnrollmentCommandHandler(
         }
 
         db.Invoices.Add(invoice);
+        if (billing.Value.ActivateOnPay)
+            await ActivateOnPayEnrollment.TryActivateAsync(db, invoice, request.CurrentUserId, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        await tx.DisposeAsync();
 
         await notifier.InvoiceIssuedAsync(invoice, enrollment.Class.Title);
 
@@ -250,7 +258,7 @@ public class SweepOverdueInvoicesCommandHandler(IUnitOfWork db)
     }
 }
 
-public class ApplyInvoiceDiscountCommandHandler(IUnitOfWork db)
+public class ApplyInvoiceDiscountCommandHandler(IUnitOfWork db, IOptions<BillingOptions> billing)
     : IRequestHandler<ApplyInvoiceDiscountCommand, ServiceResult<InvoiceDto>>
 {
     public async Task<ServiceResult<InvoiceDto>> Handle(
@@ -270,6 +278,9 @@ public class ApplyInvoiceDiscountCommandHandler(IUnitOfWork db)
             return ServiceResult<InvoiceDto>.Failed(ex.Message);
         }
 
+        // A discount may settle the entire remaining balance, including a free class.
+        if (billing.Value.ActivateOnPay)
+            await ActivateOnPayEnrollment.TryActivateAsync(db, invoice, request.CurrentUserId, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         var loaded = await InvoiceMapper.FindAsync(db, invoice.Id, cancellationToken);
         return ServiceResult<InvoiceDto>.Ok(InvoiceMapper.ToDto(loaded!));

@@ -64,6 +64,8 @@ public class Invoice : BaseEntity
         };
         foreach (var line in lines)
             invoice.AddLine(line.Description, line.UnitAmount, line.Quantity, line.FeePlanId, currentUserId);
+        // A valid zero tariff is settled without a synthetic receipt.
+        invoice.RefreshPaymentStatus();
         invoice.MarkCreated(currentUserId);
         return invoice;
     }

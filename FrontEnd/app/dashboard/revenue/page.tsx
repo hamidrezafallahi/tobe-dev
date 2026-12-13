@@ -34,10 +34,11 @@ export default function DashboardRevenuePage() {
     }
   }, [termList, termId]);
   const url = termId ? `Invoices/revenue?termId=${termId}${from ? `&from=${from}` : ""}${to ? `&to=${to}` : ""}` : null;
-  const { data: r, isLoading, error, refetch } = useApi<TermRevenueReport>(canView ? url : null, { id: `revenue-${termId}-${from}-${to}` });
+  const { currentData: r, isLoading, isFetching, error, refetch } = useApi<TermRevenueReport>(canView ? url : null, { id: `revenue-${termId}-${from}-${to}`, fresh: true });
   const cur = currencyLabel(r?.currency);
-  const courses = r?.byCourse ?? [];
-  const max = Math.max(1, ...courses.map((c) => (c.collected + c.outstanding) / 1_000_000));
+  const programs = r?.byProgram ?? [];
+  const label = (p: (typeof programs)[number]) => p.programId == null ? t("revenue.unassignedProgram") : p.programName ?? `#${p.programId}`;
+  const max = Math.max(1, ...programs.map((c) => (c.collected + c.outstanding) / 1_000_000));
 
   function pickTerm(id: string) {
     setTermId(id);
@@ -49,7 +50,7 @@ export default function DashboardRevenuePage() {
   }
   function exportCsv() {
     if (!r) return;
-    const rows = [["Course", "Invoiced", "Collected", "Outstanding", "Invoices"], ...courses.map((c) => [c.courseName, c.invoiced, c.collected, c.outstanding, c.invoiceCount])];
+    const rows = [["Program ID", "Program", "Invoiced", "Collected", "Outstanding", "Invoices"], ...programs.map((c) => [c.programId ?? "", label(c), c.invoiced, c.collected, c.outstanding, c.invoiceCount])];
     const blob = new Blob(["﻿" + rows.map((x) => x.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -67,7 +68,7 @@ export default function DashboardRevenuePage() {
           <>
             <label className="inpw" style={{ minWidth: 200 }}>
               <span className="sr-only">{t("revenue.term")}</span>
-              <select className="inp" value={termId} onChange={(e) => pickTerm(e.target.value)}>
+              <select data-testid="revenue-term" className="inp" value={termId} onChange={(e) => pickTerm(e.target.value)}>
                 {termList.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
@@ -75,7 +76,7 @@ export default function DashboardRevenuePage() {
                 ))}
               </select>
             </label>
-            <button type="button" className="btn sec" disabled={!courses.length} onClick={exportCsv}>
+            <button type="button" data-testid="revenue-export" className="btn sec" disabled={isFetching || Boolean(error) || !programs.length} onClick={exportCsv}>
               <Icon name="download" size="s" />
               CSV
             </button>
@@ -94,7 +95,7 @@ export default function DashboardRevenuePage() {
               <DateField value={to} onChange={setTo} style={{ height: 40, width: 160 }} />
             </Field>
           </div>
-          {isLoading || terms.isLoading ? (
+          {isLoading || isFetching || terms.isLoading ? (
             <LoadingCards n={3} />
           ) : error ? (
             <ErrorNote text={error} onRetry={() => void refetch()} />
@@ -104,15 +105,17 @@ export default function DashboardRevenuePage() {
             <>
               <div className="grid grid-cols-2 gap-3 sm:gap-5 desktop:grid-cols-4">
                 <Kpi label={t("revenue.invoiced")} value={M(r.invoicedTotal)} delta={t("revenue.invoicedDelta", { currency: cur, count: r.invoiceCount ?? 0 })} icon="receipt" />
-                <Kpi label={t("revenue.collected")} value={M(r.paidTotal)} delta={r.invoicedTotal ? t("revenue.collectedDelta", { pct: pct(Math.round((r.paidTotal / r.invoicedTotal) * 100)), count: r.paymentCount }) : t("revenue.payments", { count: r.paymentCount })} deltaTone="up" icon="checkC" tone="ok" />
+                <Kpi label={t("revenue.collected")} value={M(r.paidTotal)} delta={t("revenue.payments", { count: r.paymentCount })} deltaTone="up" icon="checkC" tone="ok" />
                 <Kpi label={t("revenue.remaining")} value={M(r.outstandingTotal)} delta={t("revenue.overdue", { value: M(r.overdueTotal) })} icon="alert" tone="warn" />
                 <Kpi label={t("revenue.discounts")} value={M((r.discountTotal ?? 0) + r.creditNoteTotal)} delta={t("revenue.discountsDelta", { discounts: r.discountCount ?? 0, credits: r.creditNoteCount })} icon="receipt" tone="navy" />
               </div>
 
-              {courses.length ? (
+              <p className="xs mut">{t("revenue.periodNote")}</p>
+              {r.byProgram == null ? <ErrorNote text={t("revenue.programDataUnavailable")} onRetry={() => void refetch()} /> : null}
+              {programs.length ? (
                 <section className="card flex flex-col gap-4">
                   <div className="flex items-center gap-3 justify-between flex-wrap">
-                    <b className="h3">{t("revenue.byCourse")}</b>
+                    <b className="h3">{t("revenue.byProgram")}</b>
                     <span className="flex items-center gap-4 xs mut">
                       <span className="flex items-center gap-1">
                         <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--teal)" }} />
@@ -125,7 +128,7 @@ export default function DashboardRevenuePage() {
                     </span>
                   </div>
                   <ColsChart
-                    series={courses.map((c) => ({ label: c.courseName, value: Math.round(c.collected / 100_000) / 10, value2: Math.round(c.outstanding / 100_000) / 10 }))}
+                    series={programs.map((c) => ({ label: label(c), value: Math.round(c.collected / 100_000) / 10, value2: Math.round(c.outstanding / 100_000) / 10 }))}
                     max={Math.ceil(max)}
                     height={200}
                     ticks={[0, Math.ceil(max / 2), Math.ceil(max)]}
@@ -135,11 +138,11 @@ export default function DashboardRevenuePage() {
               ) : null}
 
               <DataTable
-                rows={courses}
-                rowKey={(c) => c.courseName}
+                rows={programs}
+                rowKey={(c) => c.programId ?? "unassigned"}
                 empty={<p className="sm mut">{t("revenue.noInvoices")}</p>}
                 columns={[
-                  { header: t("revenue.colCourse"), cell: (c) => <b className="sm">{c.courseName}</b> },
+                  { header: t("revenue.colProgram"), cell: (c) => <b data-testid={`revenue-program-${c.programId ?? "unassigned"}`} className="sm">{label(c)}</b> },
                   { header: t("revenue.invoiced"), end: true, cell: (c) => <span className="tabular-nums">{M(c.invoiced)}</span> },
                   { header: t("revenue.collected"), end: true, cell: (c) => <span className="tabular-nums">{M(c.collected)}</span> },
                   { header: t("revenue.remaining"), end: true, cell: (c) => <span className="tabular-nums">{M(c.outstanding)}</span> },

@@ -2,7 +2,7 @@ using LanguageInstitute.Domain.Common;
 
 namespace LanguageInstitute.Domain.Entities;
 
-/// <summary>DOMAIN §4.8 — tuition amount for a Course (optional Term) or a Class (P053).</summary>
+/// <summary>DOMAIN §4.8 — tuition amount for a Program (optional Term), legacy Course (optional Term), or Class.</summary>
 public class FeePlan : BaseEntity
 {
     public const string DefaultCurrency = "IRR";
@@ -10,6 +10,8 @@ public class FeePlan : BaseEntity
 
     private FeePlan() { }
 
+    public int? ProgramId { get; private set; }
+    public AcademicProgram? Program { get; private set; }
     public int? CourseId { get; private set; }
     public Course? Course { get; private set; }
     public int? ClassId { get; private set; }
@@ -19,6 +21,19 @@ public class FeePlan : BaseEntity
     public string Title { get; private set; } = string.Empty;
     public decimal Amount { get; private set; }
     public string Currency { get; private set; } = DefaultCurrency;
+
+    public static FeePlan ForProgram(
+        int programId, string title, decimal amount, int? termId = null,
+        string? currency = null, int? currentUserId = null)
+    {
+        if (programId <= 0)
+            throw new DomainException("Program is required.");
+        if (termId is <= 0)
+            throw new DomainException("Term is invalid.");
+        var plan = new FeePlan { ProgramId = programId, TermId = termId };
+        plan.Apply(title, amount, currency, currentUserId, isCreate: true);
+        return plan;
+    }
 
     public static FeePlan ForCourse(
         int courseId,
@@ -90,10 +105,9 @@ public class FeePlan : BaseEntity
 
     private void EnsureXorScope()
     {
-        var hasCourse = CourseId is > 0;
-        var hasClass = ClassId is > 0;
-        if (hasCourse == hasClass)
-            throw new DomainException("Fee plan must target either a course or a class.");
+        var scopes = (ProgramId is > 0 ? 1 : 0) + (CourseId is > 0 ? 1 : 0) + (ClassId is > 0 ? 1 : 0);
+        if (scopes != 1 || ProgramId is <= 0 || CourseId is <= 0 || ClassId is <= 0)
+            throw new DomainException("Fee plan must target exactly one program, legacy course, or class.");
     }
 
     public static string NormalizeCurrency(string? currency)

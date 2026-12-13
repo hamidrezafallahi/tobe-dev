@@ -18,6 +18,12 @@ public class CourseClass : BaseEntity
     public User? Teacher { get; private set; }
     public int TermId { get; private set; }
     public AcademicTerm Term { get; private set; } = null!;
+    // Transitional direct association; nullable for pre-catalog free classes.
+    public int? ProgramId { get; private set; }
+    public AcademicProgram? Program { get; private set; }
+    public int? PlannedSessionCount { get; private set; }
+    public int? SessionDurationMinutes { get; private set; }
+    public string? SyllabusSummary { get; private set; }
     public int? CourseId { get; private set; }
     public Course? Course { get; private set; }
 
@@ -49,7 +55,11 @@ public class CourseClass : BaseEntity
         int? currentUserId = null,
         int? courseId = null,
         ClassDeliveryMode deliveryMode = ClassDeliveryMode.Online,
-        ClassFormat format = ClassFormat.Group)
+        ClassFormat format = ClassFormat.Group,
+        int? programId = null,
+        int? plannedSessionCount = null,
+        int? sessionDurationMinutes = null,
+        string? syllabusSummary = null)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new DomainException("Class title is required.");
@@ -58,6 +68,11 @@ public class CourseClass : BaseEntity
         EnsureCapacity(format, capacity);
         if (courseId is <= 0)
             throw new DomainException("Course is invalid.");
+        if (programId is <= 0)
+            throw new DomainException("Program is invalid.");
+        if (programId.HasValue && !courseId.HasValue && (!plannedSessionCount.HasValue || !sessionDurationMinutes.HasValue))
+            throw new DomainException("Direct program classes require a planned session count and duration.");
+        ValidateSessionPlan(plannedSessionCount, sessionDurationMinutes);
 
         var courseClass = new CourseClass
         {
@@ -68,7 +83,11 @@ public class CourseClass : BaseEntity
             DeliveryMode = deliveryMode,
             Format = format,
             TeacherUserId = teacherUserId,
-            CourseId = courseId
+            CourseId = courseId,
+            ProgramId = programId,
+            PlannedSessionCount = plannedSessionCount,
+            SessionDurationMinutes = sessionDurationMinutes,
+            SyllabusSummary = NormalizeSyllabus(syllabusSummary)
         };
         courseClass.MarkCreated(currentUserId);
         return courseClass;
@@ -101,7 +120,11 @@ public class CourseClass : BaseEntity
             currentUserId,
             course.Id,
             deliveryMode,
-            format);
+            format,
+            course.ProgramId,
+            course.DefaultSessionCount,
+            course.DefaultDurationMinutes,
+            course.SyllabusSummary);
     }
 
     /// <summary>A null delivery mode or format keeps the current one. Lowering the capacity needs Enrollments loaded.</summary>
@@ -138,6 +161,56 @@ public class CourseClass : BaseEntity
         Format = newFormat;
         SetActive(isActive, currentUserId);
         MarkUpdated(currentUserId);
+    }
+
+    /// <summary>
+    /// Omitted values retain the existing plan. Existing catalog ownership is immutable
+    /// until billing and public-catalog cutover; previously unassigned classes may be assigned.
+    /// </summary>
+    public void UpdateSessionPlan(int? programId, int? plannedSessionCount, int? sessionDurationMinutes,
+        int? currentUserId = null)
+    {
+        if (programId is <= 0)
+            throw new DomainException("Program is invalid.");
+        if (programId.HasValue && programId != ProgramId && (ProgramId.HasValue || CourseId.HasValue))
+            throw new DomainException("Cannot change an existing class program before catalog migration.");
+        var nextProgram = programId ?? ProgramId;
+        var nextCount = plannedSessionCount ?? PlannedSessionCount;
+        var nextDuration = sessionDurationMinutes ?? SessionDurationMinutes;
+        ValidateSessionPlan(nextCount, nextDuration);
+        if (nextProgram.HasValue && !CourseId.HasValue && (!nextCount.HasValue || !nextDuration.HasValue))
+            throw new DomainException("Direct program classes require a planned session count and duration.");
+
+        ProgramId = nextProgram;
+        PlannedSessionCount = nextCount;
+        SessionDurationMinutes = nextDuration;
+        MarkUpdated(currentUserId);
+    }
+
+    /// <summary>Null is an omitted update; a blank string explicitly clears the class syllabus.</summary>
+    public void UpdateSyllabus(string? syllabusSummary, int? currentUserId = null)
+    {
+        if (syllabusSummary is null)
+            return;
+        SyllabusSummary = NormalizeSyllabus(syllabusSummary);
+        MarkUpdated(currentUserId);
+    }
+
+    private static string? NormalizeSyllabus(string? value)
+    {
+        if (value is null)
+            return null;
+        if (value.Length > 2000)
+            throw new DomainException("Class syllabus cannot exceed 2000 characters.");
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private static void ValidateSessionPlan(int? plannedSessionCount, int? sessionDurationMinutes)
+    {
+        if (plannedSessionCount is < 1)
+            throw new DomainException("Planned session count must be at least 1.");
+        if (sessionDurationMinutes is < 15 or > 240)
+            throw new DomainException("Session duration must be between 15 and 240 minutes.");
     }
 
     private static void EnsureCapacity(ClassFormat format, int capacity)

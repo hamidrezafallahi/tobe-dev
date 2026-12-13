@@ -13,8 +13,9 @@ namespace LanguageInstitute.Application.Features.Occurrences;
 public record GenerateClassOccurrencesCommand(
     int ClassId,
     int WeeksAhead,
-    int? CurrentUserId) : IRequest<ServiceResult<GenerateOccurrencesResultDto>>;
+    int? CurrentUserId,
+    DateOnly? FromDateUtc = null) : IRequest<ServiceResult<GenerateOccurrencesResultDto>>;
 
-public record GenerateMyOccurrencesCommand(int UserId, int WeeksAhead, int? CurrentUserId)
+public record GenerateMyOccurrencesCommand(int UserId, int WeeksAhead, int? CurrentUserId, DateOnly? FromDateUtc = null)
     : IRequest<ServiceResult<GenerateMyOccurrencesResultDto>>;
 

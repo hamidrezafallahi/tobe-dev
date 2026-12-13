@@ -834,11 +834,13 @@ export interface WaitlistEntryItem {
   expiresAt?: string | null;
 }
 
-export type FeePlanScope = "Course" | "Class";
-export type FeePlanSource = "None" | "Class" | "CourseTerm" | "Course";
+export type FeePlanScope = "Program" | "Course" | "Class";
+export type FeePlanSource = "None" | "Class" | "ProgramTerm" | "Program" | "CourseTerm" | "Course";
 
 export interface FeePlanItem {
   id: number;
+  programId?: number | null;
+  programName?: string | null;
   courseId?: number | null;
   courseName?: string | null;
   classId?: number | null;
@@ -982,7 +984,9 @@ export interface TermRevenueReport {
   overdueTotal?: number;
   discountTotal?: number;
   discountCount?: number;
+  /** Temporary legacy compatibility until PC-06. */
   byCourse?: Array<{ courseName: string; invoiced: number; collected: number; outstanding: number; invoiceCount: number }> | null;
+  byProgram?: Array<{ programId: number | null; programName: string | null; invoiced: number; collected: number; outstanding: number; invoiceCount: number }> | null;
 }
 
 // ─── Public site: courses, teachers, reviews, placement requests ────────────

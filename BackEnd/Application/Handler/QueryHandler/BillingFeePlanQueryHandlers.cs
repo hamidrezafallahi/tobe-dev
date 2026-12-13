@@ -16,10 +16,13 @@ public class GetFeePlansQueryHandler(IUnitOfWork db)
         CancellationToken cancellationToken)
     {
         var query = db.FeePlans
+            .Include(p => p.Program)
             .Include(p => p.Course)
             .Include(p => p.Class)
             .Include(p => p.Term)
             .AsQueryable();
+        if (request.ProgramId is > 0)
+            query = query.Where(p => p.ProgramId == request.ProgramId);
         if (request.CourseId is > 0)
             query = query.Where(p => p.CourseId == request.CourseId);
         if (request.ClassId is > 0)

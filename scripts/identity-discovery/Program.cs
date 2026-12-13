@@ -45,9 +45,50 @@ if (prepareMigration || rehearseMigration)
     return;
 }
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+const string baselineMigration = "20261209072319_ContentLanguages";
+const string verifiedMigration = "20261211200000_VerifiedIdentityStorage";
+const string usernameMigration = "20261212134500_UserLoginIdentity";
+const string sharedMigration = "20261212135000_SharedUserContacts";
+const string finalMigration = "20261212140000_OptionalUserEmail";
+const string directClassMigration = "20261213100000_DirectProgramClass";
+const string syllabusMigration = "20261213110000_ClassOwnedSyllabus";
+const string programFeesMigration = "20261213120000_ProgramFeePlans";
+const string publicCatalogMigration = "20261213130000_ProgramPublicCatalog";
 if (identityChange)
 {
+    // The historical authorization tests intentionally run at the 56-migration
+    // baseline. Hard-delete validates the current relational model, so upgrade
+    // only this restored synthetic database before exercising it.
+    await using (var restored = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options))
+    {
+        await using var guard = new NpgsqlConnection(connection);
+        await guard.OpenAsync();
+        await using var check = new NpgsqlCommand("""
+            SELECT current_database()='tobe_identity_restore_fixture'
+                AND current_user='postgres'
+                AND (SELECT count(*) FROM public."Users")=14
+                AND to_regclass('public."IdentityChangeRequests"') IS NULL
+                AND to_regclass('public."VerifiedUserPhones"') IS NULL
+                AND to_regclass('public."IX_Users_Phone"') IS NULL
+            """, guard);
+        if (await check.ExecuteScalarAsync() is not true)
+            throw new InvalidOperationException("Expected restored authorization fixture before registered migrations.");
+        var registered = restored.Database.GetMigrations().ToArray();
+        var restoredApplied = (await restored.Database.GetAppliedMigrationsAsync()).ToArray();
+        if (restoredApplied.Length != 56 || restoredApplied[^1] != baselineMigration
+            || !registered.SequenceEqual(restoredApplied.Concat(new[] { verifiedMigration, usernameMigration, sharedMigration, finalMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration })))
+            throw new InvalidOperationException("Unexpected restored fixture migration inventory.");
+        if (restored.Database.HasPendingModelChanges())
+            throw new InvalidOperationException("Restored fixture current EF model differs from snapshot.");
+
+        await restored.GetService<IMigrator>().MigrateAsync(publicCatalogMigration);
+        if (!(await restored.Database.GetAppliedMigrationsAsync()).SequenceEqual(registered))
+            throw new InvalidOperationException("Restored fixture did not reach current registered migration head.");
+        Console.WriteLine("RESTORED_FIXTURE_CURRENT_SCHEMA_COMPLETE");
+    }
     await IdentityChangeFixture.RunAsync(connection);
+    await ClassPlanningFixture.RunAsync(connection, publicCatalogMigration);
+    await LegacyFeeCutoverFixture.RunAsync(connection);
     return;
 }
 if (authorization)
@@ -55,17 +96,12 @@ if (authorization)
     await AuthorizationFixture.RunAsync(connection);
     return;
 }
-const string baselineMigration = "20261209072319_ContentLanguages";
-const string verifiedMigration = "20261211200000_VerifiedIdentityStorage";
-const string usernameMigration = "20261212134500_UserLoginIdentity";
-const string sharedMigration = "20261212135000_SharedUserContacts";
-const string finalMigration = "20261212140000_OptionalUserEmail";
 if (releaseMigration)
 {
     await using var releaseDb = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
     var baselineApplied = (await releaseDb.Database.GetAppliedMigrationsAsync()).ToArray();
     if (baselineApplied.Length != 56 || baselineApplied[^1] != baselineMigration
-        || releaseDb.Database.GetMigrations().Last() != finalMigration
+        || !releaseDb.Database.GetMigrations().SequenceEqual(baselineApplied.Concat(new[] { verifiedMigration, usernameMigration, sharedMigration, finalMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration }))
         || releaseDb.Database.HasPendingModelChanges())
         throw new InvalidOperationException("Unexpected release migration baseline or model drift.");
     await using var checkDb = new NpgsqlConnection(connection);
@@ -188,6 +224,11 @@ if (releaseMigration)
         if(!rejected) throw new InvalidOperationException("Live email duplicate was not rejected.");
         await tx.RollbackAsync();
     }
+    // Test PC migrations starting from the exact published TIV2 schema, then return to it.
+    await DirectProgramClassFixture.RunAsync(releaseDb, checkDb, finalMigration, directClassMigration, syllabusMigration, programFeesMigration, publicCatalogMigration);
+    if (before != await LegacyDigest() || (await releaseDb.Database.GetAppliedMigrationsAsync()).Last() != finalMigration)
+        throw new InvalidOperationException("PC migration rehearsal changed TIV2 identity data or migration head.");
+    Console.WriteLine("PC04AR_TIV2_AND_PC_MIGRATION_PARITY_COMPLETE");
     async Task RequireRollbackGuard(string target,string expectedCurrent,string check)
     {
         bool blocked=false;

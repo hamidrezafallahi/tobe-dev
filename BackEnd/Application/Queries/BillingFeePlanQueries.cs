@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Application.Features.Billing;
 
-public record GetFeePlansQuery(int? CourseId, int? ClassId, int? TermId)
+public record GetFeePlansQuery(int? CourseId, int? ClassId, int? TermId, int? ProgramId = null)
     : IRequest<ServiceResult<List<FeePlanDto>>>;
 
 public record ResolveClassFeePlanQuery(int ClassId)

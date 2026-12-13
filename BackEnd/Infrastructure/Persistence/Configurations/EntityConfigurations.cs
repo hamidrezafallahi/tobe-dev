@@ -65,6 +65,7 @@ public class CourseClassConfiguration : IEntityTypeConfiguration<CourseClass>
         builder.ToTable("CourseClasses");
         builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Level).HasMaxLength(50).IsRequired();
+        builder.Property(x => x.SyllabusSummary).HasMaxLength(2000);
         builder.Property(x => x.Capacity).HasDefaultValue(10);
         builder.Property(x => x.DeliveryMode).HasConversion<string>().HasMaxLength(20)
             .HasDefaultValue(ClassDeliveryMode.Online).IsRequired();
@@ -78,6 +79,9 @@ public class CourseClassConfiguration : IEntityTypeConfiguration<CourseClass>
         builder.HasOne(x => x.Course).WithMany().HasForeignKey(x => x.CourseId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.CourseId);
+        builder.HasOne(x => x.Program).WithMany(p => p.Classes).HasForeignKey(x => x.ProgramId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ProgramId);
     }
 }
 
@@ -424,6 +428,12 @@ public class AcademicProgramConfiguration : IEntityTypeConfiguration<AcademicPro
         builder.Property(x => x.Code).HasMaxLength(40).IsRequired();
         builder.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
         builder.Property(x => x.Description).HasMaxLength(1000);
+        builder.Property(x => x.PublicAudience).HasMaxLength(1000);
+        builder.Property(x => x.PublicDescription).HasMaxLength(8000);
+        builder.Property(x => x.PublicHighlights).HasMaxLength(2000);
+        builder.Property(x => x.PublicImageUrl).HasMaxLength(500);
+        builder.Property(x => x.PublicLanguage).HasMaxLength(60);
+        builder.Property(x => x.PublicShortDescription).HasMaxLength(500);
     }
 }
 
@@ -739,10 +749,13 @@ public class FeePlanConfiguration : IEntityTypeConfiguration<FeePlan>
     public void Configure(EntityTypeBuilder<FeePlan> builder)
     {
         BaseEntityConfig.ConfigureBase(builder);
-        builder.ToTable("FeePlans");
+        builder.ToTable("FeePlans", table => table.HasCheckConstraint(
+            "CK_FeePlans_ProgramScope", "\"ProgramId\" IS NULL OR (\"ProgramId\" > 0 AND \"CourseId\" IS NULL AND \"ClassId\" IS NULL)"));
         builder.Property(x => x.Title).HasMaxLength(FeePlan.TitleMaxLength).IsRequired();
         builder.Property(x => x.Amount).HasPrecision(18, 2).IsRequired();
         builder.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+        builder.HasOne(x => x.Program).WithMany().HasForeignKey(x => x.ProgramId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.Course).WithMany().HasForeignKey(x => x.CourseId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.Class).WithMany().HasForeignKey(x => x.ClassId)
@@ -751,6 +764,10 @@ public class FeePlanConfiguration : IEntityTypeConfiguration<FeePlan>
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.ClassId);
         builder.HasIndex(x => new { x.CourseId, x.TermId });
+        builder.HasIndex(x => x.ProgramId).IsUnique()
+            .HasFilter("\"ProgramId\" IS NOT NULL AND \"TermId\" IS NULL AND \"IsDeleted\" = false");
+        builder.HasIndex(x => new { x.ProgramId, x.TermId }).IsUnique()
+            .HasFilter("\"ProgramId\" IS NOT NULL AND \"TermId\" IS NOT NULL AND \"IsDeleted\" = false");
     }
 }
 

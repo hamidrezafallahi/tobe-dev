@@ -17,14 +17,17 @@ permissions:
 jobs:
   frontend:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: FrontEnd
+    env:
+      INTERNAL_SERVER_SIDE_API_URL: http://127.0.0.1:18080
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -41,3 +44,57 @@ jobs:
       - run: node --experimental-strip-types scripts/public-registration-phone-unit.mjs
       - run: node scripts/users-contact-ux-smoke.mjs
       - run: npm run build
+      - name: Determine whether scheduling browser integration is needed
+        id: scheduling
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -Eq '^FrontEnd/(app/(programs/|dashboard/(schedules|calendar|fees|program-pages)/)|lib/(schedulingPlan|feePlanForm|programPublic)\.ts|scripts/(scheduling|billing|program-public)-browser-smoke\.mjs)|^\.github/workflows/t06-identity-frontend\.yml$'; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-dotnet@v4
+        if: steps.scheduling.outputs.needed == 'true'
+        with:
+          dotnet-version: '10.0.405'
+      - name: Scheduling and billing browser integration against isolated PostgreSQL and API
+        if: steps.scheduling.outputs.needed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PC02D_FIXTURE_PASSWORD="PC02D-fixture-$(openssl rand -hex 16)"
+          pgpass="$(openssl rand -hex 24)"
+          cid="$(docker run -d --rm -p 127.0.0.1:15432:5432 -e POSTGRES_PASSWORD="$pgpass" -e POSTGRES_DB=tobe_pc02d_browser postgres:16-alpine)"
+          api_pid=""
+          web_pid=""
+          cleanup() {
+            if [[ -n "$api_pid" ]]; then kill "$api_pid" 2>/dev/null || true; fi
+            if [[ -n "$web_pid" ]]; then kill "$web_pid" 2>/dev/null || true; fi
+            docker rm -f "$cid" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          for i in {1..60}; do if docker exec "$cid" pg_isready -U postgres -d tobe_pc02d_browser; then break; fi; sleep 1; done
+          docker exec "$cid" pg_isready -U postgres -d tobe_pc02d_browser
+          export ConnectionStrings__DefaultConnection="Host=127.0.0.1;Port=15432;Database=tobe_pc02d_browser;Username=postgres;Password=$pgpass"
+          export Seed__AdminPassword="$PC02D_FIXTURE_PASSWORD"
+          export Jwt__Key="$(openssl rand -hex 32)"
+          export ASPNETCORE_ENVIRONMENT=Testing
+          export ASPNETCORE_URLS=http://127.0.0.1:18080
+          export RateLimiting__Enabled=false
+          dotnet build ../BackEnd/Api/Api.csproj -c Release
+          (cd ../BackEnd/Api && exec dotnet bin/Release/net10.0/Api.dll) > /tmp/pc02d-api.log 2>&1 &
+          api_pid=$!
+          for i in {1..90}; do if curl -fsS http://127.0.0.1:18080/health >/dev/null; then break; fi; if ! kill -0 "$api_pid" 2>/dev/null; then cat /tmp/pc02d-api.log; exit 1; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:18080/health >/dev/null
+          cp -a public .next/standalone/public
+          mkdir -p .next/standalone/.next
+          cp -a .next/static .next/standalone/.next/static
+          PORT=13000 HOSTNAME=127.0.0.1 node .next/standalone/server.js >/tmp/pc02d-web.log 2>&1 &
+          web_pid=$!
+          for i in {1..60}; do if curl -fsS http://localhost:13000/login >/dev/null; then break; fi; if ! kill -0 "$web_pid" 2>/dev/null; then cat /tmp/pc02d-web.log; exit 1; fi; sleep 1; done
+          curl -fsS http://localhost:13000/login >/dev/null
+          npx playwright install --with-deps chromium
+          node scripts/scheduling-browser-smoke.mjs
+          node scripts/billing-browser-smoke.mjs
+          node scripts/program-public-browser-smoke.mjs

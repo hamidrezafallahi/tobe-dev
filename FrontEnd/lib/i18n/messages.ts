@@ -10,6 +10,7 @@ import * as media from "@lib/i18n/dict/media";
 import * as surveys from "@lib/i18n/dict/surveys";
 import * as errors from "@lib/i18n/dict/errors";
 import * as identity from "@lib/i18n/dict/identity";
+import * as programPublic from "@lib/i18n/dict/programPublic";
 import type { Locale } from "@lib/i18n/locale";
 import type { Leaves, Shape } from "@lib/i18n/shape";
 
@@ -31,6 +32,7 @@ const faMessages = {
   ...surveys.fa,
   ...errors.fa,
   ...identity.fa,
+  ...programPublic.fa,
 };
 
 const enMessages = {
@@ -45,6 +47,7 @@ const enMessages = {
   ...surveys.en,
   ...errors.en,
   ...identity.en,
+  ...programPublic.en,
 };
 
 export type MessageKey = Leaves<typeof faMessages>;

@@ -71,7 +71,12 @@ public record CourseClassDto(
     int PendingPaymentCount = 0,
     DateTime? NextSessionAtUtc = null,
     string DeliveryMode = "Online",
-    string Format = "Group");
+    string Format = "Group",
+    int? ProgramId = null,
+    int? PlannedSessionCount = null,
+    int? SessionDurationMinutes = null,
+    string? SyllabusSummary = null,
+    string? ProgramName = null);
 
 public record MyClassDto(
     int Id,
@@ -141,6 +146,11 @@ public record ClassSessionOccurrenceDto(
     // In-person only: the room noted on the weekly slot this session came from.
     string? Place = null);
 
+public record ClassPlanningSummaryDto(
+    int ClassId, bool IsActive, string? TermStatus, DateOnly? TermStartDate, DateOnly? TermEndDate,
+    int? PlannedSessionCount, int? SessionDurationMinutes, int NonCancelledSessionCount,
+    int CancelledSessionCount, int? RemainingSessionCount);
+
 public record GenerateOccurrencesResultDto(
     int ClassId,
     int WeeksAhead,
@@ -148,7 +158,10 @@ public record GenerateOccurrencesResultDto(
     DateOnly ToDateExclusiveUtc,
     int CreatedCount,
     int ExistingSkippedCount,
-    List<ClassSessionOccurrenceDto> Occurrences);
+    List<ClassSessionOccurrenceDto> Occurrences,
+    int? PlannedSessionCount = null,
+    int? RemainingSessionCount = null,
+    int NonCancelledSessionCount = 0);
 
 public record GenerateMyOccurrencesResultDto(
     int WeeksAhead,
@@ -156,7 +169,10 @@ public record GenerateMyOccurrencesResultDto(
     int ClassesSkippedNoSchedule,
     int CreatedCount,
     int ExistingSkippedCount,
-    List<string> SkippedClassTitles);
+    List<string> SkippedClassTitles,
+    List<OccurrenceGenerationFailureDto>? Failures = null);
+
+public record OccurrenceGenerationFailureDto(int ClassId, string ClassTitle, int StatusCode, string? Error);
 
 public record AttendanceRecordDto(
     int Id,
@@ -692,7 +708,9 @@ public record FeePlanDto(
     string Title,
     decimal Amount,
     string Currency,
-    string Scope);
+    string Scope,
+    int? ProgramId = null,
+    string? ProgramName = null);
 
 public record ResolvedFeePlanDto(
     int ClassId,
@@ -709,7 +727,8 @@ public record UpsertFeePlanRequest(
     int? TermId,
     string Title,
     decimal Amount,
-    string? Currency);
+    string? Currency,
+    int? ProgramId = null);
 
 public record InvoiceLineItemDto(
     int Id,
@@ -808,7 +827,12 @@ public record TermRevenueReportDto(
     decimal OverdueTotal = 0,
     decimal DiscountTotal = 0,
     int DiscountCount = 0,
-    List<TermRevenueCourseDto>? ByCourse = null);
+    List<TermRevenueCourseDto>? ByCourse = null,
+    List<TermRevenueProgramDto>? ByProgram = null);
+
+/// <summary>Term invoice totals grouped by current program ID; null is the unmapped legacy group.</summary>
+public record TermRevenueProgramDto(int? ProgramId, string? ProgramName, decimal Invoiced,
+    decimal Collected, decimal Outstanding, int InvoiceCount);
 
 public record TermRevenueMethodBreakdownDto(string Method, decimal Amount, int Count);
 

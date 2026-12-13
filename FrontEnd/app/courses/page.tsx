@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import PublicShell from "@components/shell/PublicShell";
 import { JsonLd } from "@components/site/blocks";
@@ -45,6 +46,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
           <Crumbs items={[[t("crumbs.home"), "/"], [t("coursesPage.crumb")]]} />
           <div className="flex flex-col gap-2">
             <h1 className="h1">{t("coursesPage.h1")}</h1>
+            <Link href="/programs" className="btn sec self-start">{t("programPublic.title")}</Link>
             <p className="lead">
               {schedule?.termName ? t("coursesPage.leadTerm", { term: schedule.termName }) : t("coursesPage.leadNoTerm")} {t("coursesPage.leadCompare")}
             </p>

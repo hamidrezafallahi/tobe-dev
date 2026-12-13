@@ -39,7 +39,7 @@ admin() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d t
 reader() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U audit_reader -d tobe_identity_fixture "$@"; }
 preflight=docs/architecture/user-lifecycle-identity/T02.1-PG-PREFLIGHT.sql
 # Compare migration IDs from repository file names against real history.
-find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' ! -name '20261211200000_VerifiedIdentityStorage.cs' ! -name '20261212134500_UserLoginIdentity.cs' ! -name '20261212135000_SharedUserContacts.cs' ! -name '20261212140000_OptionalUserEmail.cs' \
+find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' ! -name '20261211200000_VerifiedIdentityStorage.cs' ! -name '20261212134500_UserLoginIdentity.cs' ! -name '20261212135000_SharedUserContacts.cs' ! -name '20261212140000_OptionalUserEmail.cs' ! -name '20261213100000_DirectProgramClass.cs' ! -name '20261213110000_ClassOwnedSyllabus.cs' ! -name '20261213120000_ProgramFeePlans.cs' ! -name '20261213130000_ProgramPublicCatalog.cs' \
   | sed 's|.*/||; s/\.cs$//' | sort > "$tmp/migrations.expected"
 admin -c 'SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId"' > "$tmp/migrations.actual"
 diff -u "$tmp/migrations.expected" "$tmp/migrations.actual"
@@ -156,15 +156,19 @@ SQL
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
     dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --authorization-fixture
 )
-# New storage is only installed in this disposable restored fixture.
-# Historical authorization gate requires the old index shape; install the new
-# contact indexes after it completes so the application fixture tests V2.
+# The preceding authorization run used staged nullable columns only. Verify
+# no fixture identity data would be lost, undo that fixture-only schema shim,
+# then let the registered TIV2 and PC migrations install the current schema.
 docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_restore_fixture <<'SQL'
-DROP INDEX public."IX_Users_Email";
-CREATE UNIQUE INDEX "IX_Users_Email" ON public."Users" ("Email") WHERE "IsDeleted" = false;
-CREATE INDEX "IX_Users_Phone" ON public."Users" ("Phone") WHERE "IsDeleted" = false AND "Phone" IS NOT NULL;
+DO $fixture$ BEGIN
+  IF current_database() <> 'tobe_identity_restore_fixture'
+     OR (SELECT count(*) FROM public."Users") <> 14
+     OR EXISTS (SELECT 1 FROM public."Users" WHERE "Username" IS NOT NULL OR "IsForeignNational" IS NOT NULL)
+  THEN RAISE EXCEPTION 'Unexpected historical authorization fixture identity data'; END IF;
+END $fixture$;
+DROP INDEX public."IX_Users_Username";
+ALTER TABLE public."Users" DROP COLUMN "Username", DROP COLUMN "IsForeignNational";
 SQL
-docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_restore_fixture < scripts/identity-discovery/migration-candidate/identity-change-storage.sql
 (
   cd scripts/identity-discovery
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \

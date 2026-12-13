@@ -229,6 +229,9 @@ public class GetTermRevenueQueryHandler(IUnitOfWork db)
             .Include(i => i.Enrollment)
                 .ThenInclude(e => e!.Class)
                     .ThenInclude(c => c.Course)
+            .Include(i => i.Enrollment)
+                .ThenInclude(e => e!.Class)
+                    .ThenInclude(c => c.Program)
             .Where(i => i.Enrollment != null
                 && i.Enrollment.Class.TermId == term.Id
                 && i.Status != InvoiceStatus.Void
@@ -244,6 +247,20 @@ public class GetTermRevenueQueryHandler(IUnitOfWork db)
                 g.Sum(i => Math.Max(0, i.RemainingAmount)),
                 g.Count()))
             .OrderByDescending(c => c.Invoiced)
+            .ToList();
+
+        // Group by stable program identity, not display name or course/class title.
+        // Keep the null group explicit so all term invoices remain represented.
+        var byProgram = invoices
+            .GroupBy(i => i.Enrollment!.Class.ProgramId)
+            .Select(g => new TermRevenueProgramDto(
+                g.Key,
+                g.First().Enrollment!.Class.Program?.Name,
+                g.Sum(i => i.NetAmount),
+                g.Sum(i => i.PaidAmount),
+                g.Sum(i => Math.Max(0, i.RemainingAmount)),
+                g.Count()))
+            .OrderByDescending(g => g.Invoiced).ThenBy(g => g.ProgramId)
             .ToList();
 
         return ServiceResult<TermRevenueReportDto>.Ok(new TermRevenueReportDto(
@@ -265,7 +282,7 @@ public class GetTermRevenueQueryHandler(IUnitOfWork db)
             invoices.Where(i => i.RemainingAmount > 0 && (i.Status == InvoiceStatus.Overdue || i.DueDate < today)).Sum(i => i.RemainingAmount),
             invoices.Sum(i => i.DiscountAmount),
             invoices.Count(i => i.DiscountAmount > 0),
-            byCourse));
+            byCourse, byProgram));
     }
 }
 

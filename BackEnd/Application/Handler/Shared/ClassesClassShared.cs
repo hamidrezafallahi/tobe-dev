@@ -64,6 +64,11 @@ internal static class ClassMap
         c.CourseId,
         c.Course?.Name,
         DeliveryMode: c.DeliveryMode.ToString(),
-        Format: c.Format.ToString());
+        Format: c.Format.ToString(),
+        ProgramId: c.ProgramId,
+        PlannedSessionCount: c.PlannedSessionCount,
+        SessionDurationMinutes: c.SessionDurationMinutes,
+        SyllabusSummary: c.SyllabusSummary,
+        ProgramName: c.Program?.Name);
 }
 

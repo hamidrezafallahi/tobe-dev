@@ -1,0 +1,100 @@
+name: Program-class refactoring validation
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'BackEnd/Domain/Entities/CourseClass.cs'
+      - 'BackEnd/Domain/Entities/AcademicProgram.cs'
+      - 'BackEnd/Application/Commands/ClassesClassCommands.cs'
+      - 'BackEnd/Application/Handler/**/ClassesClass*.cs'
+      - 'BackEnd/Application/Handler/**/CatalogCatalog*.cs'
+      - 'BackEnd/Application/Handler/**/ClassroomClassroom*.cs'
+      - 'BackEnd/Api/Controllers/ClassesController.cs'
+      - 'BackEnd/Api/Controllers/OccurrencesController.cs'
+      - 'BackEnd/Application/Commands/OccurrencesOccurrenceCommands.cs'
+      - 'BackEnd/Application/Handler/**/OccurrencesOccurrence*.cs'
+      - 'BackEnd/Application/Handler/**/SchedulesSchedule*.cs'
+      - 'BackEnd/Application/Handler/**/TermsTerm*.cs'
+      - 'BackEnd/Application/Handler/**/LiveSessionsLiveSession*.cs'
+      - 'BackEnd/Application/Common/Interfaces/IClassPlanningWriteScope.cs'
+      - 'BackEnd/Infrastructure/Persistence/ClassPlanningWriteScope.cs'
+      - 'BackEnd/Tests/OccurrenceGeneratorTests.cs'
+      - 'BackEnd/Tests/TeacherScheduleConflictApiTests.cs'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/*DirectProgramClass*.cs'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/*ClassOwnedSyllabus*.cs'
+      - 'FrontEnd/app/dashboard/classes/page.tsx'
+      - 'FrontEnd/app/dashboard/programs/page.tsx'
+      - 'FrontEnd/lib/classPlan.ts'
+      - 'FrontEnd/lib/i18n/dict/dash2.ts'
+      - 'FrontEnd/scripts/class-plan-unit.mjs'
+      - 'FrontEnd/app/programs/**'
+      - 'FrontEnd/app/dashboard/program-pages/**'
+      - 'FrontEnd/lib/programPublic.ts'
+      - 'FrontEnd/scripts/program-public-unit.mjs'
+      - 'FrontEnd/app/dashboard/fees/page.tsx'
+      - 'FrontEnd/lib/feePlanForm.ts'
+      - 'FrontEnd/models/index.ts'
+      - 'FrontEnd/scripts/fee-plan-unit.mjs'
+      - 'FrontEnd/app/dashboard/schedules/page.tsx'
+      - 'FrontEnd/app/dashboard/calendar/page.tsx'
+      - 'FrontEnd/lib/schedulingPlan.ts'
+      - 'FrontEnd/scripts/scheduling-plan-unit.mjs'
+      - 'BackEnd/Application/Queries/OccurrencesOccurrenceQueries.cs'
+      - 'BackEnd/Infrastructure/Persistence/Configurations/EntityConfigurations.cs'
+      - 'BackEnd/Tests/DirectProgramClassTests.cs'
+      - 'BackEnd/Tests/CatalogTests.cs'
+      - 'BackEnd/Domain/Entities/FeePlan.cs'
+      - 'BackEnd/Application/Commands/BillingFeePlanCommands.cs'
+      - 'BackEnd/Application/Queries/BillingFeePlanQueries.cs'
+      - 'BackEnd/Application/Handler/**/BillingFeePlan*.cs'
+      - 'BackEnd/Api/Controllers/FeePlansController.cs'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/*ProgramFeePlans*.cs'
+      - 'BackEnd/Tests/FeePlan*Tests.cs'
+      - 'BackEnd/Tests/InvoiceTests.cs'
+      - 'BackEnd/Application/**/PublicProgram*.cs'
+      - 'BackEnd/Api/Controllers/PublicProgramsController.cs'
+      - 'BackEnd/Tests/PublicSiteTests.cs'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/*ProgramPublicCatalog*.cs'
+      - 'BackEnd/Domain/Entities/Invoice.cs'
+      - 'BackEnd/Application/Handler/**/BillingInvoice*.cs'
+      - 'BackEnd/Tests/Invoice*Tests.cs'
+      - 'BackEnd/Tests/ActivateOnPayTests.cs'
+      - 'BackEnd/Tests/PaymentTests.cs'
+      - 'BackEnd/Tests/OnlineGatewayTests.cs'
+      - 'BackEnd/Tests/TermRevenueTests.cs'
+      - 'BackEnd/Tests/StudentInvoiceTests.cs'
+      - 'FrontEnd/app/dashboard/revenue/page.tsx'
+      - '.github/workflows/program-class-validation.yml'
+permissions:
+  contents: read
+jobs:
+  focused-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - name: Domain and API catalog regressions (no deploy)
+        working-directory: scripts/identity-discovery
+        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests|FullyQualifiedName~FeePlanTests|FullyQualifiedName~FeePlanDomainTests|FullyQualifiedName~InvoiceTests|FullyQualifiedName~InvoiceDomainTests|FullyQualifiedName~InvoiceDiscountTests|FullyQualifiedName~InvoiceVoidTests|FullyQualifiedName~InvoiceOverdueTests|FullyQualifiedName~InvoicePdfTests|FullyQualifiedName~InvoiceDebtReminderTests|FullyQualifiedName~PaymentTests|FullyQualifiedName~OnlineGatewayTests|FullyQualifiedName~ActivateOnPayTests|FullyQualifiedName~ActivateOnPayOffTests|FullyQualifiedName~StudentInvoiceTests|FullyQualifiedName~TermRevenueTests|FullyQualifiedName~EnrollmentTransferTests|FullyQualifiedName~DirectorDashboardTests|FullyQualifiedName~PublicSiteTests' --logger 'console;verbosity=normal'
+  class-form-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate direct and legacy class payloads
+        working-directory: FrontEnd
+        run: |
+          node --experimental-strip-types scripts/class-plan-unit.mjs
+          node --experimental-strip-types scripts/scheduling-plan-unit.mjs
+          node --experimental-strip-types scripts/fee-plan-unit.mjs
+          node --experimental-strip-types scripts/program-public-unit.mjs

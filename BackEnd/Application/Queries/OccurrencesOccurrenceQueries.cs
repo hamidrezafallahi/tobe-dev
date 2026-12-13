@@ -16,3 +16,6 @@ public record GetClassOccurrencesQuery(int ClassId, DateTime? FromUtc, DateTime?
 public record GetMyOccurrencesQuery(int UserId, DateTime? FromUtc, DateTime? ToUtc)
     : IRequest<ServiceResult<List<ClassSessionOccurrenceDto>>>;
 
+
+public record GetClassPlanningSummaryQuery(int ClassId, int ActorUserId)
+    : IRequest<ServiceResult<ClassPlanningSummaryDto>>;

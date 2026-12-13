@@ -33,7 +33,7 @@ public class ClassesController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> Create([FromBody] CreateClassRequest request, CancellationToken ct)
         => (await mediator.Send(new CreateClassCommand(
             request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, User.GetUserId(),
-            request.DeliveryMode, request.Format), ct))
+            request.DeliveryMode, request.Format, request.ProgramId, request.PlannedSessionCount, request.SessionDurationMinutes, request.SyllabusSummary), ct))
             .ToActionResult();
 
     [HttpPut("{id:int}")]
@@ -41,7 +41,7 @@ public class ClassesController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> Update(int id, [FromBody] UpdateClassRequest request, CancellationToken ct)
         => (await mediator.Send(new UpdateClassCommand(
             id, request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, request.IsActive, User.GetUserId(),
-            request.DeliveryMode, request.Format), ct))
+            request.DeliveryMode, request.Format, request.ProgramId, request.PlannedSessionCount, request.SessionDurationMinutes, request.SyllabusSummary), ct))
             .ToActionResult();
 
     [HttpDelete("{id:int}")]
@@ -133,8 +133,8 @@ public class ClassesController(IMediator mediator) : ControllerBase
             .ToActionResult();
 }
 
-public record CreateClassRequest(string Title, string Level, int TermId, int? TeacherUserId, int Capacity = 10, string? DeliveryMode = null, string? Format = null);
-public record UpdateClassRequest(string Title, string Level, int TermId, int? TeacherUserId, int Capacity, bool IsActive, string? DeliveryMode = null, string? Format = null);
+public record CreateClassRequest(string Title, string Level, int TermId, int? TeacherUserId, int Capacity = 10, string? DeliveryMode = null, string? Format = null, int? ProgramId = null, int? PlannedSessionCount = null, int? SessionDurationMinutes = null, string? SyllabusSummary = null);
+public record UpdateClassRequest(string Title, string Level, int TermId, int? TeacherUserId, int Capacity, bool IsActive, string? DeliveryMode = null, string? Format = null, int? ProgramId = null, int? PlannedSessionCount = null, int? SessionDurationMinutes = null, string? SyllabusSummary = null);
 public record EnrollRequest(int StudentUserId, bool AsPendingPayment = false);
 public record EnrollmentNoteRequest(string? Note);
 public record TransferEnrollmentRequest(int TargetClassId, string? Note);

@@ -62,6 +62,36 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("PublicAudience")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("PublicDescription")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<string>("PublicHighlights")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("PublicImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PublicLanguage")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("PublicShortDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("PublicIsPublished")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PublicSortOrder")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp without time zone");
 
@@ -1654,6 +1684,19 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<int?>("PlannedSessionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ProgramId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SessionDurationMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SyllabusSummary")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<int?>("TeacherUserId")
                         .HasColumnType("integer");
 
@@ -1676,6 +1719,8 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.HasIndex("CourseId");
 
                     b.HasIndex("IsDeleted");
+
+                    b.HasIndex("ProgramId");
 
                     b.HasIndex("TeacherUserId");
 
@@ -2116,6 +2161,9 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("ProgramId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("TermId")
                         .HasColumnType("integer");
 
@@ -2136,11 +2184,22 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("IsDeleted");
 
+                    b.HasIndex("ProgramId")
+                        .IsUnique()
+                        .HasFilter("\"ProgramId\" IS NOT NULL AND \"TermId\" IS NULL AND \"IsDeleted\" = false");
+
                     b.HasIndex("TermId");
 
                     b.HasIndex("CourseId", "TermId");
 
-                    b.ToTable("FeePlans", (string)null);
+                    b.HasIndex("ProgramId", "TermId")
+                        .IsUnique()
+                        .HasFilter("\"ProgramId\" IS NOT NULL AND \"TermId\" IS NOT NULL AND \"IsDeleted\" = false");
+
+                    b.ToTable("FeePlans", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FeePlans_ProgramScope", "\"ProgramId\" IS NULL OR (\"ProgramId\" > 0 AND \"CourseId\" IS NULL AND \"ClassId\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.GradebookWeightPolicy", b =>
@@ -5852,6 +5911,11 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("LanguageInstitute.Domain.Entities.AcademicProgram", "Program")
+                        .WithMany("Classes")
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LanguageInstitute.Domain.Entities.User", "Teacher")
                         .WithMany()
                         .HasForeignKey("TeacherUserId")
@@ -5864,6 +5928,8 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Course");
+
+                    b.Navigation("Program");
 
                     b.Navigation("Teacher");
 
@@ -5926,6 +5992,11 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("LanguageInstitute.Domain.Entities.AcademicProgram", "Program")
+                        .WithMany()
+                        .HasForeignKey("ProgramId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LanguageInstitute.Domain.Entities.AcademicTerm", "Term")
                         .WithMany()
                         .HasForeignKey("TermId")
@@ -5934,6 +6005,8 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Navigation("Class");
 
                     b.Navigation("Course");
+
+                    b.Navigation("Program");
 
                     b.Navigation("Term");
                 });
@@ -6554,6 +6627,8 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.AcademicProgram", b =>
                 {
+                    b.Navigation("Classes");
+
                     b.Navigation("Courses");
                 });
 

@@ -14,14 +14,16 @@ import { CEFR_LEVELS, type CoursePublicProfileAdmin } from "@models/index";
 
 type Program = { id: number; name: string; code: string; description?: string | null; isActive: boolean; courseCount: number };
 type Course = { id: number; programId: number; programName: string; programCode: string; name: string; levelCode: string; defaultCapacity: number; defaultSessionCount?: number | null; defaultDurationMinutes: number; syllabusSummary?: string | null; isActive: boolean };
+type ProgramClass = { id: number; programId?: number | null; title: string; level: string; plannedSessionCount?: number | null; sessionDurationMinutes?: number | null };
 type ProgramForm = { id?: number; name: string; code: string; description: string; isActive: boolean };
 type CourseForm = { id?: number; programId: string; name: string; levelCode: string; capacity: string; sessions: string; minutes: string; syllabus: string; isActive: boolean };
 
-/** Programs and their courses (level, default capacity, sessions, length) with public page status. */
+/** Academic programs and their direct classes; legacy course data remains separately accessible during cutover. */
 export default function ProgramsPage() {
   const { t, num } = useI18n();
   const programs = useApi<Program[]>("Programs", { id: "programs" });
   const courses = useApi<Course[]>("Courses", { id: "courses" });
+  const classes = useApi<ProgramClass[]>("Classes", { id: "classes-all" });
   const pages = useApi<CoursePublicProfileAdmin[]>("PublicCourses/admin", { id: "course-pages-admin" });
   const { run, busy } = useAction();
   const [pf, setPf] = useState<ProgramForm | null>(null);
@@ -31,6 +33,8 @@ export default function ProgramsPage() {
   const refresh = () => {
     void programs.refetch();
     void courses.refetch();
+    void classes.refetch();
+    void pages.refetch();
   };
   async function saveProgram(e: FormEvent) {
     e.preventDefault();
@@ -86,26 +90,26 @@ export default function ProgramsPage() {
         sub={t("programs.sub")}
         actions={
           <>
-            <button type="button" className="btn sec" onClick={() => setPf({ name: "", code: "", description: "", isActive: true })}>
+            <button type="button" className="btn pri" onClick={() => setPf({ name: "", code: "", description: "", isActive: true })}>
               <Icon name="plus" size="s" />
               {t("programs.newProgram")}
             </button>
-            <button type="button" className="btn pri" disabled={!list.length} onClick={() => setCf(blankCourse())}>
-              <Icon name="plus" size="s" />
-              {t("programs.newCourse")}
-            </button>
+            <Link href="/dashboard/classes" className="btn sec">{t("programs.manageClasses")}</Link>
           </>
         }
       />
-      {programs.isLoading || courses.isLoading ? (
+      {programs.isLoading || classes.isLoading ? (
         <LoadingCards n={3} />
       ) : programs.error ? (
         <ErrorNote text={programs.error} onRetry={refresh} />
+      ) : classes.error ? (
+        <ErrorNote text={classes.error} onRetry={refresh} />
       ) : list.length === 0 ? (
         <Empty icon="layers" title={t("programs.emptyT")} text={t("programs.emptyS")} />
       ) : (
         <ResponsiveList>{list.map((p) => {
           const rows = (courses.data ?? []).filter((c) => c.programId === p.id);
+          const directClasses = (classes.data ?? []).filter((c) => c.programId === p.id);
           return (
             <section key={p.id} className="flex flex-col gap-2">
               <div className="flex items-center gap-2 flex-wrap">
@@ -115,12 +119,32 @@ export default function ProgramsPage() {
                 <button type="button" className="btn ghost xs" onClick={() => setPf({ id: p.id, name: p.name, code: p.code, description: p.description ?? "", isActive: p.isActive })}>
                   {t("programs.edit")}
                 </button>
-                <span className="ms-auto xs mut">{t("programs.courseCount", { count: rows.length })}</span>
-                <button type="button" className="btn ghost xs" onClick={() => setCf(blankCourse(p.id))}>
-                  <Icon name="plus" size="s" />
-                  {t("programs.course")}
-                </button>
+                <span className="ms-auto xs mut">{t("programs.classCount", { count: directClasses.length })}</span>
+                <Link className="btn sec xs" href={`/dashboard/classes?programId=${p.id}`}>{t("programs.manageClasses")}</Link>
+                <Link className="btn ghost xs" href={`/dashboard/fees?programId=${p.id}`}>{t("fees.manageFees")}</Link>
+                <Link className="btn sec xs" href={`/dashboard/program-pages?program=${p.id}`}>{t("programPublic.edit")}</Link>
               </div>
+              {p.description ? <p className="sm mut">{p.description}</p> : null}
+              <DataTable
+                rows={directClasses}
+                rowKey={(c) => c.id}
+                empty={<div className="card s sm mut">{t("programs.noClasses")}</div>}
+                columns={[
+                  { header: t("classesAdmin.colClass"), cell: (c) => <b className="sm">{c.title}</b> },
+                  { header: t("programs.colLevel"), cell: (c) => <Lvl level={c.level} /> },
+                  { header: t("programs.colSessions"), end: true, cell: (c) => c.plannedSessionCount == null ? "—" : num(c.plannedSessionCount) },
+                  { header: t("programs.colLength"), end: true, cell: (c) => c.sessionDurationMinutes == null ? "—" : t("programs.minutes", { count: c.sessionDurationMinutes }) },
+                ]}
+              />
+              <details className="card s">
+                <summary className="sm">{t("programs.legacyCourses")} · {t("programs.courseCount", { count: rows.length })}</summary>
+                <div className="flex flex-col gap-2 mt-3">
+                  <p className="xs mut">{t("programs.legacyNote")}</p>
+                  {courses.error ? <ErrorNote text={courses.error} onRetry={refresh} /> : courses.isLoading ? <LoadingCards n={1} /> : null}
+                  {pages.error ? <ErrorNote text={pages.error} onRetry={refresh} /> : null}
+                  <button type="button" className="btn ghost xs" disabled={!p.isActive || Boolean(courses.error)} onClick={() => setCf(blankCourse(p.id))}>
+                    <Icon name="plus" size="s" />{t("programs.newCourse")}
+                  </button>
               <DataTable
                 rows={rows}
                 rowKey={(c) => c.id}
@@ -166,6 +190,8 @@ export default function ProgramsPage() {
                   },
                 ]}
               />
+                </div>
+              </details>
             </section>
           );
         })}</ResponsiveList>
@@ -192,7 +218,7 @@ export default function ProgramsPage() {
           <form id="program-form" className="flex flex-col gap-4" onSubmit={(e) => void saveProgram(e)}>
             <div className="fgrid">
               <Field label={t("programs.name")}>
-                <input className="inp" value={pf.name} onChange={(e) => setPf({ ...pf, name: e.target.value })} maxLength={150} required />
+                <input className="inp" value={pf.name} onChange={(e) => setPf({ ...pf, name: e.target.value })} maxLength={120} required />
               </Field>
               <Field label={t("programs.code")}>
                 <input className="inp ltr" value={pf.code} onChange={(e) => setPf({ ...pf, code: e.target.value.toUpperCase() })} placeholder="EN-GEN" maxLength={30} required />
