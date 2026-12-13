@@ -34,6 +34,7 @@ public class GetGrammarLessonBySlugQueryHandler(IUnitOfWork db)
             .AsNoTracking()
             .Include(l => l.PracticeQuestions)
             .Include(l => l.RelatedCourse)
+            .Include(l => l.RelatedProgram)
             .FirstOrDefaultAsync(l => l.Slug == request.Slug && l.IsPublished, cancellationToken);
         if (lesson is null)
             return ServiceResult<GrammarLessonDto>.Failed("Lesson not found.");
@@ -48,21 +49,30 @@ public class GetGrammarLessonBySlugQueryHandler(IUnitOfWork db)
         var previous = index > 0 ? ordered[index - 1] : null;
         var next = index >= 0 && index < ordered.Count - 1 ? ordered[index + 1] : null;
 
-        return ServiceResult<GrammarLessonDto>.Ok(Map(lesson) with
+        return ServiceResult<GrammarLessonDto>.Ok(Map(lesson, publicOnly: true) with
         {
             Previous = previous is null ? null : new GrammarNeighborDto(previous.Slug, previous.Title, previous.Level),
             Next = next is null ? null : new GrammarNeighborDto(next.Slug, next.Title, next.Level)
         });
     }
 
-    internal static GrammarLessonDto Map(GrammarLesson lesson) => new(
+    internal static GrammarLessonDto Map(GrammarLesson lesson, bool publicOnly = false)
+    {
+        var program = lesson.RelatedProgram;
+        var visible = program is { IsActive: true, IsDeleted: false, PublicIsPublished: true, PublicLanguage: not null };
+        var includeProgram = !publicOnly || visible;
+        return new(
         lesson.Id, lesson.Title, lesson.Slug, lesson.Summary, lesson.ContentHtml,
         lesson.ContentMd, lesson.PdfPath, lesson.Level, lesson.IsPublished,
         lesson.ReadMinutes(),
         lesson.RelatedCourseId,
         lesson.RelatedCourse?.Name,
         lesson.RelatedCourse?.LevelCode,
-        GrammarMap.Practice(lesson), LanguageId: lesson.LanguageId);
+        GrammarMap.Practice(lesson), LanguageId: lesson.LanguageId,
+        RelatedProgramId: includeProgram ? lesson.RelatedProgramId : null,
+        RelatedProgramName: includeProgram ? program?.Name : null,
+        RelatedProgramIsPublic: visible);
+    }
 }
 
 internal static class GrammarMap
@@ -94,6 +104,7 @@ public class GetGrammarLessonForEditQueryHandler(IUnitOfWork db)
             .AsNoTracking()
             .Include(l => l.PracticeQuestions)
             .Include(l => l.RelatedCourse)
+            .Include(l => l.RelatedProgram)
             .FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
         if (lesson is null)
             return ServiceResult<GrammarLessonDto>.NotFound("Lesson not found.");
