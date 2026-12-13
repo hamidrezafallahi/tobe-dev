@@ -35,6 +35,13 @@ on:
       - 'BackEnd/Infrastructure/Persistence/Migrations/*ClassOwnedSyllabus*.cs'
       - 'FrontEnd/app/dashboard/classes/page.tsx'
       - 'FrontEnd/app/dashboard/programs/page.tsx'
+      - 'FrontEnd/app/dashboard/course-pages/page.tsx'
+      - 'FrontEnd/app/dashboard/grammar/page.tsx'
+      - 'FrontEnd/app/dashboard/broadcasts/page.tsx'
+      - 'FrontEnd/app/grammar/**'
+      - 'FrontEnd/models/redesign.ts'
+      - 'FrontEnd/lib/grammarProgramForm.ts'
+      - 'FrontEnd/scripts/grammar-program-unit.mjs'
       - 'FrontEnd/lib/classPlan.ts'
       - 'FrontEnd/lib/i18n/dict/dash2.ts'
       - 'FrontEnd/scripts/class-plan-unit.mjs'
@@ -118,3 +125,4 @@ jobs:
           node --experimental-strip-types scripts/fee-plan-unit.mjs
           node --experimental-strip-types scripts/program-public-unit.mjs
           node --experimental-strip-types scripts/program-seo-unit.mjs
+          node --experimental-strip-types scripts/grammar-program-unit.mjs
