@@ -97,6 +97,9 @@ internal static class ReviewedCutoverFixture
         Require(baselineReadiness.SourceFingerprint == baseline && !baselineReadiness.PhysicalRemovalAuthorized,
             "read-only readiness is bound to source and cannot authorize removal");
         await ReviewedCutover.RehearseAsync(db, settings.Database, new CutoverReview(baseline, [], [], []), ct);
+        var baselineSchema = await ReviewedCutover.RehearseFinalSchemaAsync(db, settings.Database, new CutoverReview(baseline, [], [], []), ct);
+        Require(!baselineSchema.PhysicalRemovalAuthorized && baselineSchema.Schema.SourceAndFinancialParity,
+            "empty final-schema rehearsal is not release authorization");
         Require(LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, settings.Database, ct)) == baseline,
             "rollback-only entry point retains baseline");
         await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
@@ -250,6 +253,24 @@ internal static class ReviewedCutoverFixture
             Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&
                 await ArchiveCount() == 0, "public rehearsal rolled back exactly");
             Console.WriteLine("PC05D_PUBLIC_READINESS_COMPLETE: loss detected, compatible target parity, route approval gate, rollback");
+
+            await tx.CreateSavepointAsync("pc06c_final_schema", ct);
+            var finalSchema = await FinalSchemaRehearsal.RunAsync(db, review, ct);
+            Require(!finalSchema.PhysicalRemovalAuthorized && finalSchema.Schema.ArchivedFeeRows == 1 &&
+                finalSchema.Schema.ArchivedWeightRows == 1 && finalSchema.Schema.HistoricalInvoiceReferences == 1 &&
+                finalSchema.Schema.RemovedCourseRows == 2 && finalSchema.Schema.RemovedProfileRows == 2 &&
+                finalSchema.Schema.ForeignKeysPreserved && finalSchema.Schema.HistoricalRowsImmutable &&
+                finalSchema.Schema.SourceAndFinancialParity && !finalSchema.Reconciliation.Readiness.PublicParity,
+                "physical schema evidence preserves financial references and retains public blockers");
+            Require(await db.Database.SqlQueryRaw<int>("""
+                SELECT count(*)::int AS "Value" FROM public."InvoiceLineItems" l JOIN public."FeePlans" f ON f."Id"=l."FeePlanId"
+                WHERE f."ArchivedCourseId" IS NOT NULL AND f."Amount"=1250000
+                """).SingleAsync(ct) == 1, "historical invoice still resolves its original tariff");
+            await tx.RollbackToSavepointAsync("pc06c_final_schema", ct);
+            db.ChangeTracker.Clear();
+            Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&
+                await ArchiveCount() == 0, "DDL and data rollback exactly restore the legacy model");
+            Console.WriteLine("PC06C_FINAL_SCHEMA_REHEARSAL_COMPLETE: restricted DDL, historical IDs, immutable scope, FK parity, rollback");
 
             var staged = await ReviewedCutover.StageAsync(db, review, ct);
             Require(staged.FeeCopies == 1 && staged.WeightCopies == 1 && staged.DraftProfiles == 1 &&
