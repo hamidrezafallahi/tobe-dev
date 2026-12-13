@@ -66,6 +66,30 @@ internal static class ReviewedCutoverFixture
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var ct = timeout.Token;
         await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options);
+        // Guard must use host and port separately and reject other target configurations
+        // before any database connection or write. All negative cases use loopback addresses.
+        async Task RejectTargetAsync(string configuredConnection, string expectedDatabase)
+        {
+            await using var rejectedDb = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+                .UseNpgsql(configuredConnection).Options);
+            try
+            {
+                await ReviewedCutover.RehearseAsync(rejectedDb, expectedDatabase,
+                    new CutoverReview(new string('0',64), [], [], []), ct);
+            }
+            catch (InvalidOperationException ex) when (ex.Message == "Rehearsal requires the fixed disposable restore database.")
+            {
+                Require(rejectedDb.Database.GetDbConnection().State == ConnectionState.Closed,
+                    "invalid target rejected without opening connection");
+                return;
+            }
+            throw new InvalidOperationException("PC05B invalid rehearsal target accepted.");
+        }
+        await RejectTargetAsync(connectionString, "wrong_database_fixture");
+        await RejectTargetAsync(new NpgsqlConnectionStringBuilder(connectionString)
+            { Database = "wrong_database_fixture" }.ConnectionString, settings.Database);
+        await RejectTargetAsync(new NpgsqlConnectionStringBuilder(connectionString)
+            { Host = "127.0.0.2" }.ConnectionString, settings.Database);
         var baselineReport = await LegacyCutover.ReportAsync(db, settings.Database, ct);
         var baseline = LegacyCutover.Fingerprint(baselineReport);
         Require(baselineReport.CanPrepare, "clean disposable baseline");
