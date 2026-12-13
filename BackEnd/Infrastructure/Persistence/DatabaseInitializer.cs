@@ -25,6 +25,11 @@ public static class DatabaseInitializer
         var passwordHasher = sp.GetRequiredService<IPasswordHasherService>();
         var env = sp.GetRequiredService<IHostEnvironment>();
 
+        // This binary still contains legacy EF mappings. Never run Migrate/Seed
+        // against the final physical schema (including an interrupted cutover).
+        if (db.Database.IsNpgsql() && await db.Database.CanConnectAsync())
+            await ProgramSchemaCompatibility.RequireLegacyCompatibleAsync(db);
+
         if (env.IsEnvironment("Testing"))
         {
             await db.Database.EnsureCreatedAsync();
@@ -124,21 +129,28 @@ public static class DatabaseInitializer
         var legacyTerm = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Code == "LEGACY")
             ?? await db.AcademicTerms.FirstAsync();
 
+        var programOnly = configuration.GetValue<bool>("ProgramCutover:ProgramOnlyWrites");
         if (!await db.AcademicPrograms.AnyAsync())
         {
             var program = AcademicProgram.Create(
                 "General English", "GE", "Core general English track");
             db.AcademicPrograms.Add(program);
             await db.SaveChangesAsync();
-            db.Courses.Add(Course.Create(
-                program.Id, "General English B1", "B1", 10, 20, 90, "Conversation and core skills."));
-            await db.SaveChangesAsync();
+            if (!programOnly)
+            {
+                db.Courses.Add(Course.Create(
+                    program.Id, "General English B1", "B1", 10, 20, 90, "Conversation and core skills."));
+                await db.SaveChangesAsync();
+            }
             logger.LogInformation("Seeded catalog Program {Code}", program.Code);
         }
 
         if (teacher is not null && !await db.CourseClasses.AnyAsync())
         {
-            var courseClass = CourseClass.Create("Conversation Club", "B1", legacyTerm.Id, teacher.Id, 10);
+            var courseClass = programOnly
+                ? CourseClass.CreateForProgram(await db.AcademicPrograms.FirstAsync(p => p.IsActive),
+                    "Conversation Club", "B1", legacyTerm.Id, 20, 90, teacher.Id, 10)
+                : CourseClass.Create("Conversation Club", "B1", legacyTerm.Id, teacher.Id, 10);
             db.CourseClasses.Add(courseClass);
             await db.SaveChangesAsync();
             logger.LogInformation("Seeded demo class {Title} on term {Term}", courseClass.Title, legacyTerm.Code);
@@ -172,7 +184,8 @@ public static class DatabaseInitializer
             cls.Update(cls.Title, code, cls.TermId, cls.TeacherUserId, cls.Capacity, cls.IsActive);
             levelFixed++;
         }
-        foreach (var course in await db.Courses.ToListAsync())
+        // A Program-only startup must not normalize or mutate the retired catalog.
+        foreach (var course in programOnly ? new List<Course>() : await db.Courses.ToListAsync())
         {
             if (!CefrLevels.TryNormalize(course.LevelCode, out var code))
             {
