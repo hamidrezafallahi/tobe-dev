@@ -194,7 +194,7 @@ public static class CutoverReadiness
         await FeeReportReader.ValidateTargetAsync(db, expected, ct);
         var manifest = await LegacyCutover.ReadAsync(db, ct);
         var snapshot = await CaptureAsync(db, ct);
-        var blockers = manifest.Blockers.Concat(manifest.Fees.Issues)
+        var blockers = manifest.Blockers.Concat(manifest.Fees.Blockers)
             .Select(x => new ReadinessIssue(x.Code, x.Ids)).ToList();
         if (snapshot.RestMcpMismatchClasses.Length != 0)
             blockers.Add(new("RestMcpClassMismatch", snapshot.RestMcpMismatchClasses));
