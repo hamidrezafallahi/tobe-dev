@@ -245,7 +245,7 @@ public static class FinalSchemaRehearsal
         return true;
     }
 
-    // A strict SQL candidate, never an EF startup migration. RESTRICT is deliberate:
+    // Reviewed SQL, never an EF startup migration. RESTRICT is deliberate:
     // an unexpected dependent object must abort instead of being cascaded away.
     internal const string CandidateDdl = """
         ALTER TABLE public."CourseClasses" DROP COLUMN "CourseId" RESTRICT;
@@ -311,7 +311,8 @@ public static class FinalSchemaRehearsal
             FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_cutover_archive_mutation();
         """;
 
-    // Called only by the rollback wrapper or the existing disposable fixture. Never commit.
+    // Called by rollback-only rehearsal or the explicitly reviewed disposable-restore
+    // apply wrapper. All destructive DDL remains within the caller's transaction.
     public static async Task<FinalSchemaResult> RunAsync(AppDbContext db, CutoverReview review, CancellationToken ct)
     {
         await ReviewedCutover.LockReconciliationAsync(db, ct);
