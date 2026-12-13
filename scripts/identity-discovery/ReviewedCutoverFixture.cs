@@ -343,7 +343,13 @@ internal static class ReviewedCutoverFixture
                     !runtime.Database.HasPendingModelChanges(),
                     "normal API DI resolves final model with no Course mapping or snapshot drift");
             }
-            await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(db, ct);
+            await ProgramSchemaCompatibility.RequireFinalPhysicalCompatibleAsync(db, ct);
+            try
+            {
+                await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(db, ct);
+                throw new InvalidOperationException("PC06E unrecorded final schema accepted.");
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("final startup refused", StringComparison.Ordinal)) { }
             await tx.RollbackToSavepointAsync("pc06c_final_schema", ct);
             await ProgramSchemaCompatibility.RequireLegacyCompatibleAsync(db, ct);
             try
@@ -400,5 +406,24 @@ internal static class ReviewedCutoverFixture
             await db.Database.SqlQueryRaw<int>("""SELECT count(*)::integer AS "Value" FROM public."LegacyCourseCutoverArchive" """).SingleAsync(ct) == 0,
             "source rows and archive restored after rollback");
         Console.WriteLine("PC05B_REVIEWED_TRANSFER_REHEARSAL_COMPLETE");
+
+        // This is the last operation on the disposable restore. Exercise the actual
+        // commit path after all rollback and negative fixtures have completed.
+        var emptyReview = new CutoverReview(baseline, [], [], []);
+        var emptyRoutes = new RouteReview(baseline, baselineSchema.Reconciliation.Staging.ReviewFingerprint, []);
+        var persisted = await ReviewedCutover.ApplyFinalSchemaToDisposableRestoreAsync(db, settings.Database, emptyReview, emptyRoutes, ct);
+        Require(persisted.Result.Schema.FinalModelCompatible && persisted.Result.Schema.SourceAndFinancialParity,
+            "persistent reviewed final cutover preserved final model and data");
+        await using var finalDb = new FinalProgramDbContext(new DbContextOptionsBuilder<FinalProgramDbContext>()
+            .UseNpgsql(connectionString).Options);
+        await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(finalDb, ct);
+        Require((await finalDb.Database.GetAppliedMigrationsAsync(ct)).Contains(ProgramSchemaCompatibility.FinalMigrationId) &&
+            finalDb.Database.GetMigrations().Contains(ProgramSchemaCompatibility.FinalMigrationId) &&
+            !(await finalDb.Database.GetPendingMigrationsAsync(ct)).Any() &&
+            !finalDb.Database.HasPendingModelChanges(),
+            "persisted final schema and EF migration history agree");
+        Require(await finalDb.Users.CountAsync(ct) == await db.Users.CountAsync(ct),
+            "user records remain readable after committed physical cutover");
+        Console.WriteLine("PC06E_PERSISTED_FINAL_MIGRATION_COMPLETE: final model, physical schema and history");
     }
 }
