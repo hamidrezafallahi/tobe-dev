@@ -11,9 +11,9 @@ public static class AgentInterfaceHosting
     private const string Path = McpResourceBoundary.PublicPath;
     private const string Policy = "public-mcp";
 
-    public static bool AddPublic(IServiceCollection services, IConfiguration config, IWebHostEnvironment env, bool workloadReady = false)
+    public static bool AddPublic(IServiceCollection services, IConfiguration config, IWebHostEnvironment env, bool workloadReady = false, bool delegatedReady = false)
     {
-        McpResourceBoundary.RequireProtectedResourcesDisabled(config, workloadReady);
+        McpResourceBoundary.RequireProtectedResourcesDisabled(config, workloadReady, delegatedReady);
         if (!config.GetValue<bool>("AgentInterface:Enabled") && !workloadReady) return false;
         if (!env.IsDevelopment() && !env.IsStaging() &&
             !(env.IsProduction() && config.GetValue<bool>("AgentInterface:ProductionEnabled")))
@@ -28,6 +28,9 @@ public static class AgentInterfaceHosting
                 {
                     PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
                 }));
+            if (delegatedReady)
+                options.AddPolicy("delegated-mcp", _ => RateLimitPartition.GetFixedWindowLimiter("delegated-mcp",
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
             if (workloadReady)
                 options.AddPolicy("workload-mcp", _ => RateLimitPartition.GetFixedWindowLimiter("workload-mcp",
                     _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1),
@@ -62,7 +65,7 @@ public static class AgentInterfaceHosting
         return true;
     }
 
-    public static void UseTransportGuard(WebApplication app, bool workloadReady = false)
+    public static void UseTransportGuard(WebApplication app, bool workloadReady = false, bool delegatedReady = false)
     {
         var expected = McpResourceBoundary.RequireHttpsOrigin(app.Configuration);
         var publicEnabled = app.Configuration.GetValue<bool>("AgentInterface:Enabled");
@@ -71,16 +74,19 @@ public static class AgentInterfaceHosting
             var path = http.Request.Path.Value;
             var service = workloadReady && path == McpResourceBoundary.WorkloadPath;
             var metadata = workloadReady && path == McpResourceBoundary.WorkloadMetadataPath;
+            var user = delegatedReady && path == McpResourceBoundary.DelegatedPath;
+            var userMetadata = delegatedReady && path == McpResourceBoundary.DelegatedMetadataPath;
             var isPublic = publicEnabled && path == Path;
             if (http.Request.Path.StartsWithSegments(Path, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(path, McpResourceBoundary.WorkloadMetadataPath, StringComparison.OrdinalIgnoreCase))
+                string.Equals(path, McpResourceBoundary.WorkloadMetadataPath, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(path, McpResourceBoundary.DelegatedMetadataPath, StringComparison.OrdinalIgnoreCase))
             {
-                if (!service && !metadata && !isPublic) { http.Response.StatusCode = 404; return; }
+                if (!service && !metadata && !user && !userMetadata && !isPublic) { http.Response.StatusCode = 404; return; }
                 if (!http.Request.IsHttps ||
                     !string.Equals(http.Request.Host.Host, expected.Host, StringComparison.OrdinalIgnoreCase) ||
                     (http.Request.Host.Port ?? 443) != expected.Port ||
                     http.Request.Headers.ContainsKey("Origin") ||
-                    (!service && http.Request.Headers.ContainsKey("Authorization")) ||
+                    (!service && !user && http.Request.Headers.ContainsKey("Authorization")) ||
                     http.Request.Query.ContainsKey("access_token"))
                 {
                     http.Response.StatusCode = 403;
@@ -95,12 +101,12 @@ public static class AgentInterfaceHosting
                     return;
                 }
                 http.Response.Headers.CacheControl = "no-store";
-                if (service)
+                if (service || user)
                     http.Response.OnStarting(() =>
                     {
                         if (http.Response.StatusCode == 401)
                             http.Response.Headers.Append("WWW-Authenticate",
-                                $"Bearer resource_metadata=\"{new Uri(expected, McpResourceBoundary.WorkloadMetadataPath).AbsoluteUri}\"");
+                                $"Bearer resource_metadata=\"{new Uri(expected, user ? McpResourceBoundary.DelegatedMetadataPath : McpResourceBoundary.WorkloadMetadataPath).AbsoluteUri}\"");
                         return Task.CompletedTask;
                     });
             }
@@ -112,6 +118,10 @@ public static class AgentInterfaceHosting
     public static void MapWorkload(WebApplication app) =>
         app.MapMcp(McpResourceBoundary.WorkloadPath).RequireAuthorization(McpResourceBoundary.WorkloadPolicy)
             .RequireRateLimiting("workload-mcp");
+
+    public static void MapDelegated(WebApplication app) =>
+        app.MapMcp(McpResourceBoundary.DelegatedPath).RequireAuthorization(McpResourceBoundary.DelegatedPolicy)
+            .RequireRateLimiting("delegated-mcp");
 
     public static void MapPublic(WebApplication app) =>
         app.MapMcp(Path).AllowAnonymous().RequireRateLimiting(Policy);

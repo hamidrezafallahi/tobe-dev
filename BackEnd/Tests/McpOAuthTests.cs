@@ -33,6 +33,7 @@ public sealed class McpOAuthPostgresFactAttribute : FactAttribute
     }
 }
 
+[Collection("MCP OAuth PostgreSQL")]
 public sealed class McpOAuthTests
 {
     [Fact]

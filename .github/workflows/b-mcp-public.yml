@@ -12,6 +12,8 @@ on:
       - 'BackEnd/Infrastructure/Persistence/McpIdentityDbContext.cs'
       - 'BackEnd/Infrastructure/Persistence/Migrations/McpIdentity/**'
       - 'BackEnd/Tests/McpOAuthTests.cs'
+      - 'BackEnd/Tests/DelegatedOAuthTests.cs'
+      - 'FrontEnd/app/auth/agent-consent/**'
       - 'BackEnd/Tests/PublicMcpTests.cs'
       - 'BackEnd/Tests/PublicMcpAcceptanceTests.cs'
       - 'BackEnd/Tests/AgentIdentityBoundaryTests.cs'
@@ -46,4 +48,4 @@ jobs:
         with:
           dotnet-version: '10.0.405'
       - name: SDK protocol, real public handlers and publication boundaries
-        run: dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~PublicMcpTests|FullyQualifiedName~PublicMcpAcceptanceTests|FullyQualifiedName~AgentIdentityBoundaryTests|FullyQualifiedName~McpOAuthTests|FullyQualifiedName~VocabularyTests.Teachers_add_drafts_that_stay_off_the_public_list_until_staff_publish' --logger 'console;verbosity=normal'
+        run: dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~PublicMcpTests|FullyQualifiedName~PublicMcpAcceptanceTests|FullyQualifiedName~AgentIdentityBoundaryTests|FullyQualifiedName~McpOAuthTests|FullyQualifiedName~DelegatedOAuthTests|FullyQualifiedName~VocabularyTests.Teachers_add_drafts_that_stay_off_the_public_list_until_staff_publish' --logger 'console;verbosity=normal'

@@ -120,6 +120,8 @@ async function proxyToBackend(req: NextRequest, pathParts: string[]) {
 
 async function handle(req: NextRequest, context: RouteContext) {
   const { path } = await context.params;
+  // OAuth consent uses its dedicated same-origin signed bridge only.
+  if (path?.[0]?.toLowerCase() === "mcp-identity") return routeFailure("BFF", 403, "forbidden");
   if (!path?.length) {
     return routeFailure("BFF", 400, "bad_request");
   }

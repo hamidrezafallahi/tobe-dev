@@ -141,15 +141,17 @@ public class Program
         });
 
         var workloadMcpEnabled = McpOAuthHosting.AddWorkload(builder.Services, builder.Configuration, builder.Environment);
-        var mcpTransportEnabled = AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment, workloadMcpEnabled);
+        var delegatedMcpEnabled = workloadMcpEnabled && DelegatedOAuth.Enabled(builder.Configuration);
+        var mcpTransportEnabled = AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment, workloadMcpEnabled, delegatedMcpEnabled);
         var app = builder.Build();
+        if (await DelegatedOAuth.TryRunOperatorAsync(app)) return;
         if (await WorkloadClients.TryRunOperatorAsync(app, workloadMcpEnabled)) return;
         if (workloadMcpEnabled)
         {
             await McpOAuthHosting.RequireMigratedAsync(app);
             McpOAuthHosting.UseIssuerGuard(app);
         }
-        if (mcpTransportEnabled) AgentInterfaceHosting.UseTransportGuard(app, workloadMcpEnabled);
+        if (mcpTransportEnabled) AgentInterfaceHosting.UseTransportGuard(app, workloadMcpEnabled, delegatedMcpEnabled);
 
         app.UseExceptionHandler();
         app.UseEnvelopeForEmptyErrors();
@@ -175,6 +177,7 @@ public class Program
         {
             McpOAuthHosting.MapEndpoints(app);
             AgentInterfaceHosting.MapWorkload(app);
+            if (delegatedMcpEnabled) AgentInterfaceHosting.MapDelegated(app);
         }
         app.MapHub<ClassroomHub>("/hubs/classroom").WithMetadata(new GuestAccessAttribute());
         app.MapHub<NotificationsHub>("/hubs/notifications");
