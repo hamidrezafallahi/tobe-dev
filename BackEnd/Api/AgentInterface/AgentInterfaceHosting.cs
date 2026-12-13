@@ -8,16 +8,17 @@ namespace Api.AgentInterface;
 
 public static class AgentInterfaceHosting
 {
-    private const string Path = "/mcp";
+    private const string Path = McpResourceBoundary.PublicPath;
     private const string Policy = "public-mcp";
 
     public static bool AddPublic(IServiceCollection services, IConfiguration config, IWebHostEnvironment env)
     {
+        McpResourceBoundary.RequireProtectedResourcesDisabled(config);
         if (!config.GetValue<bool>("AgentInterface:Enabled")) return false;
         if (!env.IsDevelopment() && !env.IsStaging() &&
             !(env.IsProduction() && config.GetValue<bool>("AgentInterface:ProductionEnabled")))
             throw new InvalidOperationException("MCP requires Development/Staging or explicit Production opt-in.");
-        _ = ExpectedOrigin(config);
+        _ = McpResourceBoundary.RequireHttpsOrigin(config);
         // Independent, bounded endpoint budget even when the ordinary REST limiter is disabled.
         services.AddRateLimiter(options =>
         {
@@ -57,18 +58,9 @@ public static class AgentInterfaceHosting
         return true;
     }
 
-    private static Uri ExpectedOrigin(IConfiguration config)
-    {
-        if (!Uri.TryCreate(config["AgentInterface:PublicOrigin"], UriKind.Absolute, out var uri) ||
-            uri.Scheme != "https" || uri.AbsolutePath != "/" || uri.UserInfo.Length != 0 ||
-            uri.Query.Length != 0 || uri.Fragment.Length != 0)
-            throw new InvalidOperationException("AgentInterface:PublicOrigin must be an HTTPS origin.");
-        return uri;
-    }
-
     public static void UseTransportGuard(WebApplication app)
     {
-        var expected = ExpectedOrigin(app.Configuration);
+        var expected = McpResourceBoundary.RequireHttpsOrigin(app.Configuration);
         app.Use(async (http, next) =>
         {
             if (http.Request.Path.StartsWithSegments(Path, StringComparison.OrdinalIgnoreCase))
