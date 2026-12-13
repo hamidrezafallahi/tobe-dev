@@ -66,7 +66,12 @@ internal static class ReviewedCutoverFixture
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var ct = timeout.Token;
         await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options);
-        var baseline = LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, settings.Database, ct));
+        var baselineReport = await LegacyCutover.ReportAsync(db, settings.Database, ct);
+        var baseline = LegacyCutover.Fingerprint(baselineReport);
+        Require(baselineReport.CanPrepare, "clean disposable baseline");
+        await ReviewedCutover.RehearseAsync(db, settings.Database, new CutoverReview(baseline, [], [], []), ct);
+        Require(LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, settings.Database, ct)) == baseline,
+            "rollback-only entry point retains baseline");
         await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
         {
             async Task<int> ArchiveCount() => await db.Database.SqlQueryRaw<int>("""
