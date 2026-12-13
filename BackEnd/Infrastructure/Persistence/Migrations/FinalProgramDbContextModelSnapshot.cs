@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace LanguageInstitute.Infrastructure.Persistence.Migrations;
 
-/// <summary>Design-time snapshot for the final candidate only. Reuses the unchanged
+/// <summary>Design-time snapshot for the final Program runtime. Reuses the historical
 /// baseline snapshot for unrelated tables; the explicit delta mirrors the reviewed DDL.
-/// No migration targeting this context is registered or executed at startup.</summary>
+/// The registered final migration is an explicit reviewed cutover, never startup DDL.</summary>
 [DbContext(typeof(FinalProgramDbContext))]
 internal sealed class FinalProgramDbContextModelSnapshot : AppDbContextModelSnapshot
 {
