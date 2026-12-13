@@ -142,7 +142,7 @@ internal static class GrammarExtras
                         !string.Equals(legacy.LevelCode, lesson.Level, StringComparison.OrdinalIgnoreCase))
                         return "Review the legacy course mapping before changing its program.";
                 }
-                lesson.SetRelatedProgram(targetId, actor);
+                lesson.SetRelatedProgram(program, actor);
                 return null;
             }
 
