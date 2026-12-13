@@ -138,7 +138,7 @@ public static class McpOAuthHosting
             if (http.Request.Path.StartsWithSegments("/api/mcp-identity", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(path, AuthorizationServerMetadataPath, StringComparison.OrdinalIgnoreCase))
             {
-                var consent = DelegatedOAuth.Enabled(app.Configuration) && path is (DelegatedOAuth.AuthorizePath or DelegatedOAuth.SessionPath);
+                var consent = DelegatedOAuth.Enabled(app.Configuration) && path is (DelegatedOAuth.AuthorizePath or DelegatedOAuth.SessionPath or DelegatedOAuth.GrantsPath);
                 if (!consent && path is not (TokenPath or DiscoveryPath or AuthorizationServerMetadataPath or JwksPath))
                 { http.Response.StatusCode = 404; return; }
                 if (!http.Request.IsHttps || !string.Equals(http.Request.Host.Host, expected.Host, StringComparison.OrdinalIgnoreCase) ||
