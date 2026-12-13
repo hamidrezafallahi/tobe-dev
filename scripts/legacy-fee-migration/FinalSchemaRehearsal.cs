@@ -5,7 +5,10 @@ namespace Tobe.LegacyFees;
 
 public sealed record FinalSchemaEvidence(int ArchivedFeeRows, int ArchivedWeightRows, int HistoricalInvoiceReferences,
     int RemovedCourseRows, int RemovedProfileRows, int PreservedTables, bool ForeignKeysPreserved,
-    bool HistoricalRowsImmutable, bool SourceAndFinancialParity);
+    bool HistoricalRowsImmutable, bool SourceAndFinancialParity, string[] RuntimeModelBlockers)
+{
+    public bool RuntimeModelCompatible => RuntimeModelBlockers.Length == 0;
+}
 public sealed record FinalSchemaResult(ReconciledCutover Reconciliation, FinalSchemaEvidence Schema)
 {
     // This candidate schema is intentionally not compatible with the current EF model.
@@ -51,6 +54,58 @@ public static class FinalSchemaRehearsal
             JOIN pg_catalog.pg_namespace ns ON ns.oid=t.relnamespace
             WHERE c.contype='f' AND ns.nspname='public'
             """).ToArrayAsync(ct)).Order(StringComparer.Ordinal).ToArray();
+
+    // Compare the actual registered runtime EF model with the physical candidate,
+    // not a hand-maintained claim that DDL success implies runtime compatibility.
+    internal static async Task<string[]> RuntimeModelBlockersAsync(AppDbContext db, CancellationToken ct)
+    {
+        var columns = await db.Database.SqlQueryRaw<string>("""
+            SELECT concat(table_name,':',column_name,':',is_nullable) AS "Value"
+            FROM information_schema.columns WHERE table_schema='public'
+            """).ToArrayAsync(ct);
+        var actualColumns = columns.ToDictionary(x =>
+        {
+            var parts = x.Split(':'); return (parts[0],parts[1]);
+        }, x => x.EndsWith(":YES", StringComparison.Ordinal));
+        var physicalFks = await db.Database.SqlQueryRaw<string>("""
+            SELECT concat(t.relname,':',c.conname) AS "Value"
+            FROM pg_catalog.pg_constraint c
+            JOIN pg_catalog.pg_class t ON t.oid=c.conrelid
+            JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
+            WHERE n.nspname='public' AND c.contype='f' AND c.convalidated
+            """).ToArrayAsync(ct);
+        var actualFks = physicalFks.ToHashSet(StringComparer.Ordinal);
+        var issues = new HashSet<string>(StringComparer.Ordinal);
+        var model = db.Model.GetRelationalModel();
+        foreach (var table in model.Tables.Where(t => t.Schema is null or "public"))
+        {
+            if (!actualColumns.Keys.Any(k => k.Item1 == table.Name))
+            {
+                issues.Add("MissingTable:" + table.Name);
+                continue;
+            }
+            foreach (var column in table.Columns)
+            {
+                var key = (table.Name,column.Name);
+                if (!actualColumns.TryGetValue(key, out var nullable))
+                    issues.Add("MissingColumn:" + table.Name + "." + column.Name);
+                else if (nullable != column.IsNullable)
+                    issues.Add("NullabilityMismatch:" + table.Name + "." + column.Name);
+            }
+            foreach (var fk in table.ForeignKeyConstraints)
+                if (!actualFks.Contains(table.Name + ":" + fk.Name))
+                    issues.Add("MissingForeignKey:" + table.Name + "." + fk.Name);
+        }
+        // A final runtime must also map the archival scope and invoice FK. Merely
+        // ignoring every missing column is not sufficient to satisfy the contract.
+        foreach (var name in new[] { "FeePlans", "GradebookWeightPolicies" })
+            if (!model.Tables.Any(t => t.Name == name && t.Columns.Any(c => c.Name == "ArchivedCourseId")))
+                issues.Add("MissingModelColumn:" + name + ".ArchivedCourseId");
+        if (!model.Tables.Any(t => t.Name == "InvoiceLineItems" &&
+            t.ForeignKeyConstraints.Any(f => f.Name == "FK_InvoiceLineItems_FeePlans_FeePlanId")))
+            issues.Add("MissingModelForeignKey:InvoiceLineItems.FK_InvoiceLineItems_FeePlans_FeePlanId");
+        return issues.Order(StringComparer.Ordinal).ToArray();
+    }
 
     // A strict SQL candidate, never an EF startup migration. RESTRICT is deliberate:
     // an unexpected dependent object must abort instead of being cascaded away.
@@ -191,7 +246,9 @@ public static class FinalSchemaRehearsal
                 OR table_name IN ('Courses','CoursePublicProfiles'))
             """, ct) == 0, "operational legacy schema remains");
         await CheckImmutableAsync(db, fees, weights, archiveCount, references, ct);
-        return new(reconciliation, new(fees, weights, references, courses, profiles, before.Length, true, true, true));
+        var runtimeBlockers = await RuntimeModelBlockersAsync(db, ct);
+        return new(reconciliation, new(fees, weights, references, courses, profiles, before.Length, true, true, true,
+            runtimeBlockers));
     }
 
     private static async Task CheckImmutableAsync(AppDbContext db, int fees, int weights, int archiveRows, int references, CancellationToken ct)
