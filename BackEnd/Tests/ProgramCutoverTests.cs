@@ -1,0 +1,154 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace LanguageInstitute.Tests;
+
+public sealed class ProgramOnlyApiFactory : InstituteApiFactory
+{
+    protected override IReadOnlyDictionary<string, string?> ExtraConfig =>
+        new Dictionary<string, string?> { ["ProgramCutover:ProgramOnlyWrites"] = "true" };
+}
+
+public class ProgramCutoverTests(ProgramOnlyApiFactory factory) : IClassFixture<ProgramOnlyApiFactory>
+{
+    private readonly HttpClient client = factory.CreateClient();
+
+    private async Task<string> LoginAsync()
+    {
+        using var res = await client.PostAsJsonAsync("/api/Identity/login",
+            new { email = "director@institute.local", password = "ChangeMe!123" });
+        res.EnsureSuccessStatusCode();
+        return JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement
+            .GetProperty("data").GetProperty("accessToken").GetString()!;
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(string token, HttpMethod method, string path, object? body = null)
+    {
+        using var req = new HttpRequestMessage(method, path);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (body is not null) req.Content = JsonContent.Create(body);
+        return await client.SendAsync(req);
+    }
+
+    private static async Task<JsonElement> DataAsync(HttpResponseMessage res)
+    {
+        using (res)
+        {
+            res.EnsureSuccessStatusCode();
+            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+            return doc.RootElement.GetProperty("data").Clone();
+        }
+    }
+
+    private static bool MissingOrNull(JsonElement data, string key) =>
+        !data.TryGetProperty(key, out var value) || value.ValueKind == JsonValueKind.Null;
+
+    [Fact]
+    public async Task Program_only_writes_reject_legacy_paths_without_changing_existing_classes_or_prices()
+    {
+        var token = await LoginAsync();
+        int programId, termId, courseId, classId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var tag = Guid.NewGuid().ToString("N")[..8];
+            var program = AcademicProgram.Create("Cutover " + tag, tag);
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var term = AcademicTerm.Create("Cutover " + tag, tag, today, today.AddDays(40));
+            db.AddRange(program, term);
+            await db.SaveChangesAsync();
+            var course = Course.Create(program.Id, "Legacy " + tag, "A1", defaultSessionCount: 24);
+            db.Courses.Add(course);
+            await db.SaveChangesAsync();
+            var cls = CourseClass.CreateFromCourse(course, term.Id);
+            db.CourseClasses.Add(cls);
+            db.FeePlans.Add(FeePlan.ForCourse(course.Id, "Historical tariff", 1000000m));
+            await db.SaveChangesAsync();
+            (programId, termId, courseId, classId) = (program.Id, term.Id, course.Id, cls.Id);
+        }
+
+        var attempts = new (HttpMethod Method, string Path, object? Body)[]
+        {
+            (HttpMethod.Post, "/api/Classes", new { title = "Unassigned", level = "A1", termId, capacity = 6 }),
+            (HttpMethod.Post, "/api/Classes", new { title = "No plan", level = "A1", termId, programId, capacity = 6 }),
+            (HttpMethod.Post, "/api/Courses", new { programId, name = "New legacy", levelCode = "A1" }),
+            (HttpMethod.Put, $"/api/Courses/{courseId}", new { name = "Changed", levelCode = "A1", defaultCapacity = 8, defaultDurationMinutes = 90, isActive = true }),
+            (HttpMethod.Delete, $"/api/Courses/{courseId}", null),
+            (HttpMethod.Post, $"/api/Courses/{courseId}/classes", new { termId }),
+            (HttpMethod.Put, "/api/FeePlans", new { courseId, title = "Changed", amount = 5 }),
+            (HttpMethod.Put, "/api/Gradebook/weights", new { courseId, attendancePercent = 20, homeworkPercent = 40, quizzesPercent = 40 }),
+            (HttpMethod.Put, $"/api/PublicCourses/{courseId}/profile", new { language = "English", isPublished = true }),
+            (HttpMethod.Post, "/api/NotificationBroadcasts", new { audience = "Course", targetId = courseId, body = "Retired" }),
+            (HttpMethod.Post, "/api/Grammar", new { title = "Legacy link", slug = "blocked-cutover-grammar", summary = "Summary", level = "A1", relatedCourseId = courseId })
+        };
+        foreach (var attempt in attempts)
+        {
+            using var denied = await SendAsync(token, attempt.Method, attempt.Path, attempt.Body);
+            Assert.Equal(HttpStatusCode.Conflict, denied.StatusCode);
+        }
+
+        var historical = await DataAsync(await SendAsync(token, HttpMethod.Get, $"/api/FeePlans/resolve?classId={classId}"));
+        Assert.Equal("Course", historical.GetProperty("source").GetString());
+        Assert.Equal(1000000m, historical.GetProperty("amount").GetDecimal());
+        var legacyClass = await DataAsync(await SendAsync(token, HttpMethod.Get, $"/api/Classes/{classId}"));
+        Assert.Equal(courseId, legacyClass.GetProperty("courseId").GetInt32());
+
+        var direct = await DataAsync(await SendAsync(token, HttpMethod.Post, "/api/Classes", new
+        {
+            title = "Program class", level = "A2", termId, programId, capacity = 6,
+            plannedSessionCount = 24, sessionDurationMinutes = 90
+        }));
+        Assert.Equal(programId, direct.GetProperty("programId").GetInt32());
+        Assert.True(MissingOrNull(direct, "courseId"));
+        var directId = direct.GetProperty("id").GetInt32();
+        await DataAsync(await SendAsync(token, HttpMethod.Put, "/api/FeePlans",
+            new { programId, title = "Program tuition", amount = 1200000 }));
+        var resolved = await DataAsync(await SendAsync(token, HttpMethod.Get, $"/api/FeePlans/resolve?classId={directId}"));
+        Assert.Equal("Program", resolved.GetProperty("source").GetString());
+        Assert.Equal(1200000m, resolved.GetProperty("amount").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Grammar_program_link_is_explicit_private_until_published_and_safe_to_edit()
+    {
+        var token = await LoginAsync();
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var program = await DataAsync(await SendAsync(token, HttpMethod.Post, "/api/Programs",
+            new { name = "Grammar " + tag, code = tag }));
+        var programId = program.GetProperty("id").GetInt32();
+        var slug = "pc06a-" + tag;
+        object Lesson(int? relatedProgramId) => new
+        {
+            title = "Grammar " + tag, slug, summary = "Summary", level = "A1", isPublished = true,
+            relatedProgramId, languageId = ContentLanguage.EnglishId
+        };
+        using (var bad = await SendAsync(token, HttpMethod.Post, "/api/Grammar", Lesson(int.MaxValue)))
+            Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        var created = await DataAsync(await SendAsync(token, HttpMethod.Post, "/api/Grammar", Lesson(programId)));
+        var id = created.GetProperty("id").GetInt32();
+        Assert.Equal(programId, created.GetProperty("relatedProgramId").GetInt32());
+        Assert.True(MissingOrNull(created, "relatedCourseId"));
+        Assert.False(created.GetProperty("relatedProgramIsPublic").GetBoolean());
+        var publicDraft = await DataAsync(await client.GetAsync("/api/Grammar/" + slug));
+        Assert.True(MissingOrNull(publicDraft, "relatedProgramId"));
+        Assert.True(MissingOrNull(publicDraft, "relatedProgramName"));
+        await DataAsync(await SendAsync(token, HttpMethod.Put, $"/api/PublicPrograms/{programId}/profile",
+            new { language = "English", isPublished = true }));
+        var published = await DataAsync(await client.GetAsync("/api/Grammar/" + slug));
+        Assert.Equal(programId, published.GetProperty("relatedProgramId").GetInt32());
+        Assert.True(published.GetProperty("relatedProgramIsPublic").GetBoolean());
+        var edited = await DataAsync(await SendAsync(token, HttpMethod.Put, $"/api/Grammar/{id}", Lesson(null)));
+        Assert.Equal(programId, edited.GetProperty("relatedProgramId").GetInt32());
+        using (var denied = await SendAsync(token, HttpMethod.Delete, $"/api/Programs/{programId}"))
+            Assert.Equal(HttpStatusCode.Conflict, denied.StatusCode);
+        var cleared = await DataAsync(await SendAsync(token, HttpMethod.Put, $"/api/Grammar/{id}", Lesson(0)));
+        Assert.True(MissingOrNull(cleared, "relatedProgramId"));
+    }
+}
