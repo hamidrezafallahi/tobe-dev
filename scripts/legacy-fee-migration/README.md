@@ -82,3 +82,59 @@ The report is tied to the same version-3 source fingerprint, lists incoming Cour
 The existing `--rehearse-reviewed review.json` command now also captures the actual REST catalog/placement application handlers and bounded MCP program/class handlers before and after simulated detachment. It checks full cursor coverage, canonical paths, class IDs, availability, seats, level, format, delivery mode and current fee parity. Losing or gaining visibility is flagged, not automatically accepted. It also checks each published legacy URL for a compatible published Program, matching language and level, and no remaining legacy open classes. Even compatible pairs are candidates only; they still require explicit route approval. No redirect configuration, publication or durable write occurs. The command returns 3 with rolled-back evidence when readiness blockers remain; exit 0 only means the data and public comparisons passed on the disposable restore. The report never authorizes physical removal. Preserve the actual backup identity, review, migration history and rehearsal evidence for PC-06. Do not use a production connection or forwarded production port.
 
 The synthetic fixture exercises an existing public legacy class whose copied Program remains a draft (loss must be reported), and a separately published compatible target (placement and REST/MCP parity, but explicit route review still required). Neither case persists changes. Frontend links prioritize a still-present CourseId over ProgramId so that a dual-linked class is not linked to a Program page which excludes it.
+
+## PC-06C — final schema candidate (transactional DDL rehearsal only)
+
+After preparing the version-3 report and reviewed decisions on the **isolated disposable restore** named `tobe_identity_restore_fixture`, run:
+
+```bash
+dotnet run --project scripts/legacy-fee-migration -- --rehearse-final-schema review.json
+```
+
+This command uses the same fixed loopback/restore guard, exact migration history, reviewed source fingerprint, maintenance locks and reconciliation as the previous rehearsal. It stages the reviewed copies and archive, validates the old runtime resolvers before/after simulated class detachment, and then rehearses restricted PostgreSQL DDL inside the **same rollback-only transaction**. No operational apply or EF startup migration is registered. The current EF model cannot operate against the final schema; never point the deployed app at it. Public and SEO blockers remain in the returned result. Exit 3 is intentional even if the SQL evidence passes; inspect `result.Schema`, `result.Reconciliation.Readiness`, `rolledBack` and `PhysicalRemovalAuthorized` (always false). Exit 2 indicates a target/schema/SQL failure. A source change or integrity mismatch fails closed.
+
+Final schema design:
+- Drop operational `Courses` and `CoursePublicProfiles` after exact archived source payload coverage; remove `CourseClasses.CourseId` and `GrammarLessons.RelatedCourseId`. Require every class to have a ProgramId, positive planned session count and 15–240 minute duration. Invalid or unmapped historical rows are blockers, never auto-filled.
+- Keep every original FeePlan and grade-weight row and ID, even deleted rows, with all financial/audit fields unchanged. Rename former CourseId to `ArchivedCourseId`, remove Course FKs, and constrain the final scope to exactly one valid positive ID. The archive ID is historical provenance, not a new operational catalog entity or ProgramId. The future EF model must exclude archived scope from operational lookup/write paths and keep it available for explicit history only.
+- Create a validated `InvoiceLineItems.FeePlanId` FK to FeePlans with ON DELETE RESTRICT and an index. Existing nullable fee references remain nullable; any non-null orphan blocks the rehearsal. No invoice or payment record is rewritten.
+- Guard archived fee/weight rows against insertion, mutation and deletion in the final schema; seal the source archive and reject truncation. These are database integrity controls for ordinary SQL, not protection against a privileged operator dropping/disabling them.
+- Use only RESTRICT DDL (no CASCADE). Compare normalized row digests before/after, archive payloads, remaining physical FKs and historical invoice reference counts; test FK/immutability failure and rollback. Existing synthetic fixture also verifies an unexpected dependent view blocks DDL. Final schema and data are rolled back; the old manifest fingerprint must match. PostgreSQL sequences may advance.
+
+Production cutover is a separate approved release: review actual backup/restore and public route plan, coordinate writer shutdown and backup, implement the final EF snapshot/model and Program-only handlers against this candidate schema, reconcile the fresh source inside the maintenance transaction, apply the reviewed transfer and final DDL atomically, validate the final app/MCP/SEO on the restored candidate, and approve release separately. Do not copy the candidate SQL into an automatic startup migration without the data gate. After a durable destructive cutover, use forward recovery or reviewed backup restoration, not a blind EF Down. The current code provides no persistent apply command. Hard-delete remains conservative when historical JSON is populated until the identity dependency policy is explicitly reviewed.
+
+## PC-06D — reviewed durable legacy URLs
+
+Keep the existing `LEGACY_COURSE_REDIRECTS=courseId:programId,...` configuration for reversible 307s during transition. A source must still be public, map to the owning published Program, match language/level and have no remaining open legacy classes. An absent approval or unavailable/incompatible target preserves the existing source URL. This configuration is not a permanent migration.
+
+After a successful `--rehearse-final-schema review.json` on the fixed disposable restore, inspect the result's `Reconciliation.Readiness.Routes`, all other blockers, and `Reconciliation.Staging.ReviewFingerprint`. Prepare a separate route approval JSON (example values are placeholders):
+
+```json
+{
+  "sourceFingerprint": "<exact review.json SourceFingerprint>",
+  "reviewFingerprint": "<exact Reconciliation.Staging.ReviewFingerprint>",
+  "routes": [{ "courseId": 123, "programId": 45 }]
+}
+```
+
+Include every originally public legacy Course exactly once, including explicitly reviewed many-to-one destinations. Resolve incompatible, missing or unpublished target, lost/new/changed placement and REST/MCP parity blockers first. Never infer a mapping from equal numeric IDs. Run:
+
+```bash
+dotnet run --project scripts/legacy-fee-migration -- --review-redirects review.json routes.json
+```
+
+The command reruns the guarded final-schema rollback rehearsal, validates the exact approval set against current source/review fingerprints and returns only a version-1 JSON manifest on stdout (camelCase, numeric source/target IDs, reviewed language/level). Exit 0 means the artifact validated, **not** release approval. Save the output securely as a release artifact (use a temporary file and move it only after successful exit; build output must not be mixed into JSON). Keep the original review and rehearsal evidence with it. No operational apply or publication occurs.
+
+### Final release configuration (do not enable yet)
+
+Once PC-06E aligns the actual EF model, removes the operational Course catalog and completes approved real-restore validation, mount the exact manifest as a read-only server-side file and set:
+
+```env
+LEGACY_COURSE_REDIRECT_MODE=final
+LEGACY_COURSE_REDIRECT_MANIFEST=/run/config/tobe-legacy-routes.json
+```
+
+Do not put the manifest in public/static assets, expose it to browsers, or derive it from request inputs. The deployment owner protects the file from replacement; the runtime validates its schema/fingerprint format, not a cryptographic signature of human approval. Keep the durable artifact through redeploys and backup recovery. The production compose/release mount is a PC-06E prerequisite, not created or enabled by this change.
+
+Final mode requires a successful empty `GET /api/PublicCourses` compatibility catalog (not 404, malformed response or outage). PC-06E must retain that empty read contract after physical removal or replace this guard with an equally explicit retired-catalog contract. Only reviewed IDs receive 308 to the exact published Program; unknown IDs return 404. Missing/unpublished/language-changed destination or catalog failure fails closed rather than guessing or silently treating an approved URL as gone. A target may temporarily have no open classes at the reviewed level after cutover; the Program landing page still remains the permanent destination. Preserve the target's publication and language over time. 308s may be cached by browsers/crawlers; reverting the setting does not recall cached permanent redirects.
+
+The retired catalog root redirects to /programs with only valid level/lang filters, and sitemap excludes the retired root and old detail URLs. Canonicals/structured data remain on actual Program pages. During transition old public pages remain discoverable from the Program catalog and home; shared main navigation points directly to Programs. Final mode is tested with the existing isolated API and standalone frontend, simulating the retired empty catalog by unpublishing synthetic legacy profiles (not physically dropping tables). Real final EF/API compatibility and approval still remain.

@@ -59,7 +59,7 @@ public static class CutoverReconciliation
         FROM (SELECT encode(sha256(convert_to(q.payload::text,'UTF8')),'hex') AS h FROM ({rows}) q) d
         """;
 
-    private static async Task<TableEvidence[]> EvidenceAsync(AppDbContext db,
+    internal static async Task<TableEvidence[]> EvidenceAsync(AppDbContext db,
         IEnumerable<(string Name, string Rows)> queries, CancellationToken ct)
     {
         Require(db.Database.CurrentTransaction is not null, "transaction required");

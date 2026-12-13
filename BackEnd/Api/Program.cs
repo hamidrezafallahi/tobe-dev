@@ -45,6 +45,8 @@ public class Program
         });
 
         builder.Services.AddApplication();
+        builder.Services.Configure<LanguageInstitute.Application.Common.Settings.ProgramCutoverOptions>(
+            builder.Configuration.GetSection(LanguageInstitute.Application.Common.Settings.ProgramCutoverOptions.Section));
         builder.Services.AddInfrastructure(builder.Configuration);
         builder.Services.AddLiveKitMedia(builder.Configuration);
         if (RateLimitingSetup.IsEnabled(builder.Configuration, builder.Environment))

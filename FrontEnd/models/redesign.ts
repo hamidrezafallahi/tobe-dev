@@ -343,6 +343,9 @@ export interface GrammarLessonFull {
   relatedCourseId?: number | null;
   relatedCourseName?: string | null;
   relatedCourseLevel?: string | null;
+  relatedProgramId?: number | null;
+  relatedProgramName?: string | null;
+  relatedProgramIsPublic?: boolean;
   practice?: GrammarPractice[] | null;
   previous?: { slug: string; title: string; level: string } | null;
   next?: { slug: string; title: string; level: string } | null;

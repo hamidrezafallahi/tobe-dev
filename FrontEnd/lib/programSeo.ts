@@ -38,3 +38,48 @@ export function catalogClassHref(c:{classId:number;programId?:number|null;course
   // A mapped legacy class is still offered on its course page until actual detachment.
   return c.courseId ? `/courses/${c.courseId}` : c.programId ? `/programs/${c.programId}${c.seatsLeft>0?"#class-"+c.classId:""}` : undefined;
 }
+
+
+export type ApprovedLegacyRoute = { courseId: number; programId: number; language: string; level: string };
+export type LegacyRouteManifest = { version: 1; sourceFingerprint: string; reviewFingerprint: string; routes: ApprovedLegacyRoute[] };
+const positiveId = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 2147483647;
+const fingerprint = (v: unknown) => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
+const object = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const keys = (v: Record<string, unknown>, expected: string[]) => Object.keys(v).sort().join(",") === expected.sort().join(",");
+export function parseLegacyRouteManifest(raw: string): LegacyRouteManifest | null {
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (!object(v) || !keys(v, ["version","sourceFingerprint","reviewFingerprint","routes"]) ||
+        v.version !== 1 || !fingerprint(v.sourceFingerprint) || !fingerprint(v.reviewFingerprint) || !Array.isArray(v.routes)) return null;
+    const seen = new Set<number>();
+    for (const row of v.routes) {
+      if (!object(row) || !keys(row, ["courseId","programId","language","level"]) ||
+          !positiveId(row.courseId) || !positiveId(row.programId) || seen.has(row.courseId) ||
+          typeof row.language !== "string" || !row.language.trim() || row.language.length > 60 ||
+          typeof row.level !== "string" || !row.level.trim() || row.level.length > 50) return null;
+      seen.add(row.courseId);
+    }
+    return v as unknown as LegacyRouteManifest;
+  } catch { return null; }
+}
+
+// The reviewed level was verified at cutover. A temporary lack of open classes at that
+// level must not break an already-permanent URL. Still require the published target
+// to exist and retain its reviewed language; never fall back to a different Program.
+export function finalLegacyTarget(id: number, manifest: LegacyRouteManifest, programs: ProgramCard[] | null): number | null {
+  const route = manifest.routes.find(r => r.courseId === id);
+  if (!route) return null;
+  if (!programs) throw new Error("Published program catalog unavailable for legacy route.");
+  const target = programs.find(p => p.id === route.programId);
+  if (!target || target.language.trim().toLowerCase() !== route.language.trim().toLowerCase())
+    throw new Error("Approved legacy route target is unavailable or changed.");
+  return target.id;
+}
+
+export function retiredCatalogHref(query: { level?: unknown; lang?: unknown }): string {
+  const params = new URLSearchParams();
+  if (typeof query.level === "string" && /^[A-Za-z0-9+-]{1,20}$/.test(query.level)) params.set("level",query.level);
+  if (typeof query.lang === "string" && query.lang.trim() && query.lang.length <= 60 && !/[\u0000-\u001f\u007f]/.test(query.lang)) params.set("lang",query.lang);
+  const suffix = params.toString();
+  return "/programs" + (suffix ? "?" + suffix : "");
+}

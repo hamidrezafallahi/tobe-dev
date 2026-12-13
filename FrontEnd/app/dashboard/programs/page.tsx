@@ -10,13 +10,12 @@ import { Empty, ErrorNote, Field, Icon, LoadingCards, Lvl, PageHead, Pill, Switc
 import { Drawer } from "@components/ui/overlay";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
-import { CEFR_LEVELS, type CoursePublicProfileAdmin } from "@models/index";
+import { type CoursePublicProfileAdmin } from "@models/index";
 
 type Program = { id: number; name: string; code: string; description?: string | null; isActive: boolean; courseCount: number };
 type Course = { id: number; programId: number; programName: string; programCode: string; name: string; levelCode: string; defaultCapacity: number; defaultSessionCount?: number | null; defaultDurationMinutes: number; syllabusSummary?: string | null; isActive: boolean };
 type ProgramClass = { id: number; programId?: number | null; title: string; level: string; plannedSessionCount?: number | null; sessionDurationMinutes?: number | null };
 type ProgramForm = { id?: number; name: string; code: string; description: string; isActive: boolean };
-type CourseForm = { id?: number; programId: string; name: string; levelCode: string; capacity: string; sessions: string; minutes: string; syllabus: string; isActive: boolean };
 
 /** Academic programs and their direct classes; legacy course data remains separately accessible during cutover. */
 export default function ProgramsPage() {
@@ -27,7 +26,6 @@ export default function ProgramsPage() {
   const pages = useApi<CoursePublicProfileAdmin[]>("PublicCourses/admin", { id: "course-pages-admin" });
   const { run, busy } = useAction();
   const [pf, setPf] = useState<ProgramForm | null>(null);
-  const [cf, setCf] = useState<CourseForm | null>(null);
   const pageOf = new Map((pages.data ?? []).map((p) => [p.courseId, p]));
 
   const refresh = () => {
@@ -46,23 +44,6 @@ export default function ProgramsPage() {
       refresh();
     }
   }
-  async function saveCourse(e: FormEvent) {
-    e.preventDefault();
-    if (!cf) return;
-    const base = {
-      name: cf.name.trim(),
-      levelCode: cf.levelCode,
-      defaultCapacity: Number(cf.capacity) || 10,
-      defaultSessionCount: cf.sessions ? Number(cf.sessions) : null,
-      defaultDurationMinutes: Number(cf.minutes) || 90,
-      syllabusSummary: cf.syllabus.trim() || null,
-    };
-    const r = cf.id ? await run(`Courses/${cf.id}`, "PUT", { ...base, isActive: cf.isActive }, t("programs.courseUpdated")) : await run("Courses", "POST", { ...base, programId: Number(cf.programId) }, t("programs.courseCreated"));
-    if (r.ok) {
-      setCf(null);
-      refresh();
-    }
-  }
   async function removeProgram() {
     if (!pf?.id || !window.confirm(t("programs.confirmProg", { name: pf.name }))) return;
     const r = await run(`Programs/${pf.id}`, "DELETE", undefined, t("programs.progDeleted"));
@@ -71,17 +52,7 @@ export default function ProgramsPage() {
       refresh();
     }
   }
-  async function removeCourse() {
-    if (!cf?.id || !window.confirm(t("programs.confirmCourse", { name: cf.name }))) return;
-    const r = await run(`Courses/${cf.id}`, "DELETE", undefined, t("programs.courseDeleted"));
-    if (r.ok) {
-      setCf(null);
-      refresh();
-    }
-  }
-
   const list = programs.data ?? [];
-  const blankCourse = (programId?: number): CourseForm => ({ programId: String(programId ?? list[0]?.id ?? ""), name: "", levelCode: "B1", capacity: "10", sessions: "24", minutes: "90", syllabus: "", isActive: true });
 
   return (
     <DashShell title={t("programs.shellTitle")}>
@@ -142,9 +113,6 @@ export default function ProgramsPage() {
                   <p className="xs mut">{t("programs.legacyNote")}</p>
                   {courses.error ? <ErrorNote text={courses.error} onRetry={refresh} /> : courses.isLoading ? <LoadingCards n={1} /> : null}
                   {pages.error ? <ErrorNote text={pages.error} onRetry={refresh} /> : null}
-                  <button type="button" className="btn ghost xs" disabled={!p.isActive || Boolean(courses.error)} onClick={() => setCf(blankCourse(p.id))}>
-                    <Icon name="plus" size="s" />{t("programs.newCourse")}
-                  </button>
               <DataTable
                 rows={rows}
                 rowKey={(c) => c.id}
@@ -178,13 +146,6 @@ export default function ProgramsPage() {
                         <Link className="btn ghost xs" href={`/dashboard/course-pages?course=${c.id}`}>
                           {t("programs.page")}
                         </Link>
-                        <button
-                          type="button"
-                          className="btn ghost xs"
-                          onClick={() => setCf({ id: c.id, programId: String(c.programId), name: c.name, levelCode: c.levelCode, capacity: String(c.defaultCapacity), sessions: c.defaultSessionCount ? String(c.defaultSessionCount) : "", minutes: String(c.defaultDurationMinutes), syllabus: c.syllabusSummary ?? "", isActive: c.isActive })}
-                        >
-                          {t("programs.edit")}
-                        </button>
                       </span>
                     ),
                   },
@@ -237,71 +198,6 @@ export default function ProgramsPage() {
         ) : null}
       </Drawer>
 
-      <Drawer
-        open={cf !== null}
-        onClose={() => setCf(null)}
-        title={cf?.id ? t("programs.editCourse") : t("programs.newCourse")}
-        footer={
-          <>
-            {cf?.id ? (
-              <button type="button" className="btn bad-o" disabled={busy} onClick={() => void removeCourse()}>
-                {t("common.delete")}
-              </button>
-            ) : null}
-            <button type="submit" form="course-form" className="btn pri min-w-0 flex-1" disabled={busy}>
-              {t("common.save")}
-            </button>
-          </>
-        }
-      >
-        {cf ? (
-          <form id="course-form" className="flex flex-col gap-4" onSubmit={(e) => void saveCourse(e)}>
-            {!cf.id ? (
-              <Field label={t("programs.program")}>
-                <select className="inp" value={cf.programId} onChange={(e) => setCf({ ...cf, programId: e.target.value })} required>
-                  {list.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            ) : null}
-            <Field label={t("programs.courseName")}>
-              <input className="inp" value={cf.name} onChange={(e) => setCf({ ...cf, name: e.target.value })} placeholder={t("programs.courseNamePlaceholder")} maxLength={150} required />
-            </Field>
-            <div className="fgrid">
-              <Field label={t("programs.colLevel")}>
-                <select className="inp" value={cf.levelCode} onChange={(e) => setCf({ ...cf, levelCode: e.target.value })}>
-                  {CEFR_LEVELS.map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label={t("programs.colCapacity")} hint={t("programs.capacityHint")}>
-                <input className="inp tabular-nums" type="number" min={1} max={10} value={cf.capacity} onChange={(e) => setCf({ ...cf, capacity: e.target.value })} required />
-              </Field>
-              <Field label={t("programs.sessions")} optional>
-                <input className="inp tabular-nums" type="number" min={1} max={200} value={cf.sessions} onChange={(e) => setCf({ ...cf, sessions: e.target.value })} />
-              </Field>
-              <Field label={t("programs.length")} hint={t("programs.lengthHint")}>
-                <input className="inp tabular-nums" type="number" min={15} max={240} step={5} value={cf.minutes} onChange={(e) => setCf({ ...cf, minutes: e.target.value })} required />
-              </Field>
-            </div>
-            <Field label={t("programs.syllabus")} optional>
-              <textarea className="inp" rows={4} value={cf.syllabus} onChange={(e) => setCf({ ...cf, syllabus: e.target.value })} maxLength={4000} />
-            </Field>
-            {cf.id ? (
-              <div className="flex items-center gap-3 justify-between sm m6">
-                <span>{t("programs.activeCourse")}</span>
-                <Switch on={cf.isActive} onChange={(v) => setCf({ ...cf, isActive: v })} label={t("programs.courseActive")} />
-              </div>
-            ) : null}
-          </form>
-        ) : null}
-      </Drawer>
     </DashShell>
   );
 }

@@ -103,6 +103,20 @@ public class GrammarLesson : BaseEntity
         MarkUpdated(currentUserId);
     }
 
+    /// <summary>Assign the explicitly reviewed Program. Existing legacy associations are retained
+    /// until coordinated data cutover. The application validates ownership and language.</summary>
+    public void SetRelatedProgram(AcademicProgram? program, int? currentUserId = null)
+    {
+        if (program is not null && (program.Id <= 0 || !program.IsActive || program.IsDeleted))
+            throw new DomainException("Related program is invalid.");
+        if (program is null && RelatedCourseId.HasValue)
+            throw new DomainException("Review the legacy course association before clearing its program.");
+        if (RelatedProgramId == program?.Id) return;
+        RelatedProgramId = program?.Id;
+        RelatedProgram = program;
+        MarkUpdated(currentUserId);
+    }
+
     public const int MaxPracticeQuestions = 10;
 
     /// <summary>Replace the inline practice questions shown at the end of the lesson.</summary>
@@ -112,14 +126,13 @@ public class GrammarLesson : BaseEntity
     {
         if (questions.Count > MaxPracticeQuestions)
             throw new DomainException($"A lesson can have at most {MaxPracticeQuestions} practice questions.");
+        // Validate every replacement before modifying the existing collection.
+        var replacements = questions.Select((q, i) => GrammarPracticeQuestion.Create(
+            Id, i, q.Prompt, q.Options, q.CorrectIndex, q.Explanation, currentUserId)).ToArray();
         foreach (var existing in PracticeQuestions.Where(q => !q.IsDeleted).ToList())
             existing.Delete(currentUserId);
-        for (var i = 0; i < questions.Count; i++)
-        {
-            var q = questions[i];
-            PracticeQuestions.Add(GrammarPracticeQuestion.Create(
-                Id, i, q.Prompt, q.Options, q.CorrectIndex, q.Explanation, currentUserId));
-        }
+        foreach (var question in replacements)
+            PracticeQuestions.Add(question);
         MarkUpdated(currentUserId);
     }
 

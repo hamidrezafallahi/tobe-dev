@@ -160,18 +160,24 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
               <div className="flex flex-col gap-1">
                 <b className="h3">{t("lessonPage.classH")}</b>
                 <span className="sm">
-                  {lesson.relatedCourseName
+                  {lesson.relatedCourseId && lesson.relatedCourseName
                     ? t("lessonPage.classCourse", { course: lesson.relatedCourseName })
-                    : t("lessonPage.classAny")}
+                    : lesson.relatedProgramIsPublic && lesson.relatedProgramName
+                      ? t("lessonPage.classProgram", { program: lesson.relatedProgramName })
+                      : t("lessonPage.classAny")}
                 </span>
               </div>
               {lesson.relatedCourseId ? (
                 <Link className="btn pri" href={`/courses/${lesson.relatedCourseId}`}>
                   {t("lessonPage.seeCourse", { level: lesson.relatedCourseLevel ?? lesson.level })}
                 </Link>
+              ) : lesson.relatedProgramIsPublic && lesson.relatedProgramId ? (
+                <Link className="btn pri" href={`/programs/${lesson.relatedProgramId}`}>
+                  {t("lessonPage.seeProgram")}
+                </Link>
               ) : (
-                <Link className="btn pri" href={`/courses?level=${encodeURIComponent(lesson.level)}`}>
-                  {t("lessonPage.levelCourses", { level: lesson.level })}
+                <Link className="btn pri" href={`/programs?level=${encodeURIComponent(lesson.level)}`}>
+                  {t("lessonPage.levelPrograms", { level: lesson.level })}
                 </Link>
               )}
             </div>

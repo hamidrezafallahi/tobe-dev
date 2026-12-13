@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { reviewedRedirects,legacyTarget,catalogClassHref,programStructuredData } from "../lib/programSeo.ts";
+import { reviewedRedirects,legacyTarget,catalogClassHref,programStructuredData,parseLegacyRouteManifest,finalLegacyTarget,retiredCatalogHref } from "../lib/programSeo.ts";
 const p={id:2,name:"Teens",language:"English",levels:["A1"],openClassCount:2,sortOrder:0,shortDescription:null,imageUrl:null};
 const c={id:1,programId:2,openClassCount:0,language:"English",levelCode:"A1"};
 const map=reviewedRedirects("1:2");
@@ -19,3 +19,18 @@ const instances=structured["@graph"][1].hasCourseInstance;
 assert.equal(instances[0].offers.price,0);assert.equal(instances[0].offers.priceCurrency,"IRR");
 assert.equal(instances[1].offers,undefined);assert.equal(instances[0].url,"https://example.invalid/programs/2#class-5");
 console.log("PC04D_REDIRECT_AND_SCHEMA_CONTRACT_COMPLETE");
+
+const durable={version:1,sourceFingerprint:"a".repeat(64),reviewFingerprint:"b".repeat(64),routes:[{courseId:1,programId:2,language:"English",level:"A1"},{courseId:3,programId:2,language:"English",level:"A1"}]};
+const parsed=parseLegacyRouteManifest(JSON.stringify(durable));
+assert.deepEqual(parsed,durable);
+for(const invalid of [{...durable,version:2},{...durable,sourceFingerprint:"stale"},{...durable,routes:[...durable.routes,durable.routes[0]]},{...durable,routes:[{...durable.routes[0],programId:"2"}]},{...durable,routes:[{...durable.routes[0],courseId:0}]},{...durable,routes:[{...durable.routes[0],url:"https://evil.invalid"}]},{...durable,routes:[{...durable.routes[0],language:""}]}])assert.equal(parseLegacyRouteManifest(JSON.stringify(invalid)),null);
+assert.equal(parseLegacyRouteManifest("{"),null);
+assert.equal(finalLegacyTarget(1,parsed,[p]),2);
+assert.equal(finalLegacyTarget(3,parsed,[{...p,levels:[],openClassCount:0}]),2);
+assert.equal(finalLegacyTarget(2,parsed,[p]),null); // never infer from same-numbered program
+assert.throws(()=>finalLegacyTarget(1,parsed,null));
+assert.throws(()=>finalLegacyTarget(1,parsed,[]));
+assert.throws(()=>finalLegacyTarget(1,parsed,[{...p,language:"German"}]));
+assert.equal(retiredCatalogHref({level:"A1",lang:"English",next:"https://evil.invalid"}),"/programs?level=A1&lang=English");
+assert.equal(retiredCatalogHref({level:["A1","B1"],lang:"\n"}),"/programs");
+console.log("PC06D_DURABLE_ROUTE_CONTRACT_COMPLETE");

@@ -101,6 +101,8 @@ public class DeleteProgramCommandHandler(IUnitOfWork db, IClassPlanningWriteScop
 
         if (await db.FeePlans.AnyAsync(p => p.ProgramId == program.Id, cancellationToken))
             return ServiceResult<object>.Conflict("Cannot delete a program that has fee plans.");
+        if (await db.GrammarLessons.AnyAsync(l => l.RelatedProgramId == program.Id, cancellationToken))
+            return ServiceResult<object>.Conflict("Cannot delete a program that has related grammar lessons.");
         program.Delete(request.CurrentUserId);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);

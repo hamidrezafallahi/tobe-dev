@@ -98,6 +98,34 @@ public class GrammarAuthoringTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(publish)).StatusCode);
     }
 
+    [Fact]
+    public async Task PC06B_Omitted_legacy_link_preserves_unreviewed_course_in_compatibility_mode()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        using var createProgram = AuthedJson(director, HttpMethod.Post, "/api/Programs",
+            new { name = "Grammar legacy " + tag, code = tag });
+        var programResponse = await _client.SendAsync(createProgram);
+        programResponse.EnsureSuccessStatusCode();
+        var programId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        using var createCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses",
+            new { programId, name = "Legacy " + tag, levelCode = "B1" });
+        var courseResponse = await _client.SendAsync(createCourse);
+        courseResponse.EnsureSuccessStatusCode();
+        var courseId = JsonDocument.Parse(await courseResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var slug = "pc06b-" + tag;
+        using var create = AuthedJson(director, HttpMethod.Post, "/api/Grammar",
+            new { title = "Legacy lesson", slug, summary = "Summary", level = "B1", relatedCourseId = courseId });
+        var created = await _client.SendAsync(create);
+        created.EnsureSuccessStatusCode();
+        var id = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        using var update = AuthedJson(director, HttpMethod.Put, $"/api/Grammar/{id}", Lesson(slug, "Edited lesson"));
+        var result = await _client.SendAsync(update);
+        result.EnsureSuccessStatusCode();
+        var data = JsonDocument.Parse(await result.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        Assert.Equal(courseId, data.GetProperty("relatedCourseId").GetInt32());
+    }
+
     private static object Lesson(string slug, string title = "Draft Lesson") => new
     {
         title,

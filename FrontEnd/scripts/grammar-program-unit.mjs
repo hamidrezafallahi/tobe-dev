@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { grammarProgramPayload, grammarProgramOptions } from "../lib/grammarProgramForm.ts";
+const blank = { relatedProgramId:"", originalProgramId:"", legacyCourseId:null };
+assert.deepEqual(grammarProgramPayload(blank), {});
+assert.deepEqual(grammarProgramPayload({...blank,relatedProgramId:"7"}), {relatedProgramId:7});
+assert.deepEqual(grammarProgramPayload({...blank,relatedProgramId:"",originalProgramId:"7"}), {relatedProgramId:0});
+assert.deepEqual(grammarProgramPayload({...blank,relatedProgramId:"7",originalProgramId:"7",legacyCourseId:4}), {});
+assert.deepEqual(grammarProgramPayload({...blank,legacyCourseId:4}), {});
+assert.equal(grammarProgramPayload({...blank,relatedProgramId:"7",legacyCourseId:4}), null);
+for (const invalid of ["0","-1","1.5","01","2147483648","1e3"]) assert.equal(grammarProgramPayload({...blank,relatedProgramId:invalid}),null);
+const items=[{id:1,name:"English",language:"English",active:true},{id:2,name:"German",language:"German",active:true},{id:3,name:"Inactive",language:"English",active:false},{id:4,name:"Draft",language:null,active:true}];
+assert.deepEqual(grammarProgramOptions(items," english ").map(p=>p.id),[1,4]);
+assert.deepEqual(grammarProgramOptions(items,null).map(p=>p.id),[4]);
+console.log("PC06B_GRAMMAR_PROGRAM_CONTRACT_COMPLETE");

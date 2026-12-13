@@ -342,7 +342,10 @@ public record GrammarLessonDto(
     IReadOnlyList<GrammarPracticeDto>? Practice = null,
     GrammarNeighborDto? Previous = null,
     GrammarNeighborDto? Next = null,
-    int LanguageId = 1);
+    int LanguageId = 1,
+    int? RelatedProgramId = null,
+    string? RelatedProgramName = null,
+    bool RelatedProgramIsPublic = false);
 
 public record ChatMessageDto(
     int Id,

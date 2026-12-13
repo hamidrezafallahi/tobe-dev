@@ -51,7 +51,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -Eq '^FrontEnd/(app/(programs/|dashboard/(schedules|calendar|fees|program-pages)/)|lib/(schedulingPlan|feePlanForm|programPublic)\.ts|scripts/(scheduling|billing|program-public)-browser-smoke\.mjs)|^\.github/workflows/t06-identity-frontend\.yml$'; then
+          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -Eq '^FrontEnd/(app/(programs/|courses/|sitemap\.ts|dashboard/(schedules|calendar|fees|program-pages)/)|lib/(schedulingPlan|feePlanForm|programPublic|programSeo|legacyCourseRedirects)\.ts|scripts/((scheduling|billing|program-public)-browser-smoke|program-seo-http-smoke|final-legacy-route-http-smoke|program-seo-fixture)\.mjs)|^\.github/workflows/t06-identity-frontend\.yml$'; then
             echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-dotnet@v4
@@ -100,3 +100,14 @@ jobs:
           node scripts/billing-browser-smoke.mjs
           node scripts/program-public-browser-smoke.mjs
           node scripts/program-seo-http-smoke.mjs
+          node scripts/final-legacy-route-http-smoke.mjs prepare
+          # Reuse the same standalone build and disposable API; only restart Next with final mode.
+          kill "$web_pid"
+          wait "$web_pid" || true
+          export LEGACY_COURSE_REDIRECT_MODE=final
+          export LEGACY_COURSE_REDIRECT_MANIFEST=/tmp/pc06d-route-manifest.json
+          PORT=13000 HOSTNAME=127.0.0.1 node .next/standalone/server.js >/tmp/pc06d-web.log 2>&1 &
+          web_pid=$!
+          for i in {1..60}; do if curl -fsS http://localhost:13000/login >/dev/null; then break; fi; if ! kill -0 "$web_pid" 2>/dev/null; then cat /tmp/pc06d-web.log; exit 1; fi; sleep 1; done
+          curl -fsS http://localhost:13000/login >/dev/null
+          node scripts/final-legacy-route-http-smoke.mjs

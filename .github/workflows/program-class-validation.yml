@@ -4,6 +4,17 @@ on:
     branches: [master]
     paths:
       - 'BackEnd/Domain/Entities/CourseClass.cs'
+      - 'BackEnd/Domain/Entities/GrammarLesson.cs'
+      - 'BackEnd/Application/Common/Settings/ProgramCutoverOptions.cs'
+      - 'BackEnd/Application/Common/ProgramCutoverBehavior.cs'
+      - 'BackEnd/Application/DependencyInjection.cs'
+      - 'BackEnd/Api/Program.cs'
+      - 'BackEnd/Api/Controllers/GrammarController.cs'
+      - 'BackEnd/Application/Commands/GrammarGrammarCommands.cs'
+      - 'BackEnd/Application/Handler/**/GrammarGrammar*.cs'
+      - 'BackEnd/Application/Dtos/Dtos.cs'
+      - 'BackEnd/Tests/ProgramCutoverTests.cs'
+      - 'BackEnd/Tests/GrammarAuthoringTests.cs'
       - 'BackEnd/Domain/Entities/AcademicProgram.cs'
       - 'BackEnd/Application/Commands/ClassesClassCommands.cs'
       - 'BackEnd/Application/Handler/**/ClassesClass*.cs'
@@ -24,6 +35,13 @@ on:
       - 'BackEnd/Infrastructure/Persistence/Migrations/*ClassOwnedSyllabus*.cs'
       - 'FrontEnd/app/dashboard/classes/page.tsx'
       - 'FrontEnd/app/dashboard/programs/page.tsx'
+      - 'FrontEnd/app/dashboard/course-pages/page.tsx'
+      - 'FrontEnd/app/dashboard/grammar/page.tsx'
+      - 'FrontEnd/app/dashboard/broadcasts/page.tsx'
+      - 'FrontEnd/app/grammar/**'
+      - 'FrontEnd/models/redesign.ts'
+      - 'FrontEnd/lib/grammarProgramForm.ts'
+      - 'FrontEnd/scripts/grammar-program-unit.mjs'
       - 'FrontEnd/lib/classPlan.ts'
       - 'FrontEnd/lib/i18n/dict/dash2.ts'
       - 'FrontEnd/scripts/class-plan-unit.mjs'
@@ -35,6 +53,9 @@ on:
       - 'FrontEnd/lib/programPublic.ts'
       - 'FrontEnd/scripts/program-public-unit.mjs'
       - 'FrontEnd/lib/programSeo.ts'
+      - 'FrontEnd/lib/legacyCourseRedirects.ts'
+      - 'FrontEnd/app/courses/**'
+      - 'FrontEnd/app/sitemap.ts'
       - 'FrontEnd/scripts/program-seo-unit.mjs'
       - 'BackEnd/Tests/ClassFormatTests.cs'
       - 'BackEnd/Application/Handler/Shared/NotificationsBroadcastShared.cs'
@@ -88,7 +109,7 @@ jobs:
           dotnet-version: '10.0.405'
       - name: Domain and API catalog regressions (no deploy)
         working-directory: scripts/identity-discovery
-        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests|FullyQualifiedName~FeePlanTests|FullyQualifiedName~FeePlanDomainTests|FullyQualifiedName~InvoiceTests|FullyQualifiedName~InvoiceDomainTests|FullyQualifiedName~InvoiceDiscountTests|FullyQualifiedName~InvoiceVoidTests|FullyQualifiedName~InvoiceOverdueTests|FullyQualifiedName~InvoicePdfTests|FullyQualifiedName~InvoiceDebtReminderTests|FullyQualifiedName~PaymentTests|FullyQualifiedName~OnlineGatewayTests|FullyQualifiedName~ActivateOnPayTests|FullyQualifiedName~ActivateOnPayOffTests|FullyQualifiedName~StudentInvoiceTests|FullyQualifiedName~TermRevenueTests|FullyQualifiedName~EnrollmentTransferTests|FullyQualifiedName~DirectorDashboardTests|FullyQualifiedName~PublicSiteTests|FullyQualifiedName~PlacementAdmissionTests|FullyQualifiedName~ClassFormatTests|FullyQualifiedName~NotificationAudienceTests' --logger 'console;verbosity=normal'
+        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~ProgramCutoverTests|FullyQualifiedName~GrammarAuthoringTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests|FullyQualifiedName~FeePlanTests|FullyQualifiedName~FeePlanDomainTests|FullyQualifiedName~InvoiceTests|FullyQualifiedName~InvoiceDomainTests|FullyQualifiedName~InvoiceDiscountTests|FullyQualifiedName~InvoiceVoidTests|FullyQualifiedName~InvoiceOverdueTests|FullyQualifiedName~InvoicePdfTests|FullyQualifiedName~InvoiceDebtReminderTests|FullyQualifiedName~PaymentTests|FullyQualifiedName~OnlineGatewayTests|FullyQualifiedName~ActivateOnPayTests|FullyQualifiedName~ActivateOnPayOffTests|FullyQualifiedName~StudentInvoiceTests|FullyQualifiedName~TermRevenueTests|FullyQualifiedName~EnrollmentTransferTests|FullyQualifiedName~DirectorDashboardTests|FullyQualifiedName~PublicSiteTests|FullyQualifiedName~PlacementAdmissionTests|FullyQualifiedName~ClassFormatTests|FullyQualifiedName~NotificationAudienceTests' --logger 'console;verbosity=normal'
   class-form-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -107,3 +128,4 @@ jobs:
           node --experimental-strip-types scripts/fee-plan-unit.mjs
           node --experimental-strip-types scripts/program-public-unit.mjs
           node --experimental-strip-types scripts/program-seo-unit.mjs
+          node --experimental-strip-types scripts/grammar-program-unit.mjs
