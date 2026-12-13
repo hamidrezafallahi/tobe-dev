@@ -21,6 +21,7 @@ public static class DelegatedOAuth
 {
     public const string AuthorizePath = McpResourceBoundary.IssuerPath + "authorize";
     public const string SessionPath = McpResourceBoundary.IssuerPath + "consent-session";
+    public const string GrantsPath = McpResourceBoundary.IssuerPath + "consent-grants";
     public const string HumanPolicy = "TobeMcpConsentHuman";
     public const string ClientClaim = "tobe_agent_client";
     public const string SessionClaim = "tobe_agent_session";
@@ -173,6 +174,8 @@ public static class DelegatedOAuth
         app.MapGet(AuthorizePath, (Func<HttpContext, Task<IResult>>)BeginConsent).AllowAnonymous();
         app.MapPost(AuthorizePath, ApproveConsent).RequireAuthorization(HumanPolicy);
         app.MapGet(SessionPath, ConsentSession).RequireAuthorization(HumanPolicy);
+        app.MapGet(GrantsPath, ListOwnGrants).RequireAuthorization(HumanPolicy);
+        app.MapPost(GrantsPath, RevokeOwnGrant).RequireAuthorization(HumanPolicy);
         app.MapGet(McpResourceBoundary.DelegatedMetadataPath, () => Results.Json(new
         {
             resource = Resource(app.Configuration),
@@ -205,6 +208,71 @@ public static class DelegatedOAuth
         if (actor == null) return Results.Unauthorized();
         return Results.Ok(new { userId = actor.Value.User.UserId, primaryRole = actor.Value.User.PrimaryRole,
             scopes = Scopes.Where(s => AgentScopes.IsRoleEligible(actor.Value.User.PrimaryRole, s)).ToArray() });
+    }
+
+    private sealed record GrantSummary(string Id, string ClientId, string[] Scopes);
+
+    private static async Task<GrantSummary?> DescribeOwnGrant(object grant, string subject,
+        IOpenIddictAuthorizationManager grants, IOpenIddictApplicationManager apps, CancellationToken ct)
+    {
+        if (await grants.GetSubjectAsync(grant, ct) != subject ||
+            !await grants.HasStatusAsync(grant, Statuses.Valid, ct)) return null;
+        var properties = await grants.GetPropertiesAsync(grant, ct);
+        if (!properties.ContainsKey(SessionClaim) || !properties.ContainsKey(RoleClaim)) return null;
+        var scopes = (await grants.GetScopesAsync(grant, ct)).ToArray();
+        if (scopes.Length == 0 || scopes.Any(s => !AgentScopes.IsDelegatedScope(s))) return null;
+        var appId = await grants.GetApplicationIdAsync(grant, ct);
+        var client = appId == null ? null : await apps.FindByIdAsync(appId, ct);
+        if (client == null || !await apps.HasClientTypeAsync(client, ClientTypes.Public, ct)) return null;
+        var clientId = await apps.GetClientIdAsync(client, ct);
+        var id = await grants.GetIdAsync(grant, ct);
+        return ValidId(clientId) && id != null ? new GrantSummary(id, clientId!, scopes) : null;
+    }
+
+    private static async Task<IResult> ListOwnGrants(HttpContext http, ISender sender, IConfiguration config,
+        IOpenIddictAuthorizationManager grants, IOpenIddictApplicationManager apps)
+    {
+        if (!BridgeAuthenticated(http, config)) return Results.Forbid();
+        var actor = await CurrentHuman(http, sender);
+        if (actor == null) return Results.Unauthorized();
+        var subject = SubjectPrefix + actor.Value.User.UserId.ToString(CultureInfo.InvariantCulture);
+        var ct = http.RequestAborted;
+        var candidates = new List<object>();
+        // Finish the store enumeration before other queries on the scoped identity database.
+        await foreach (var grant in grants.FindBySubjectAsync(subject, ct))
+        {
+            candidates.Add(grant);
+            if (candidates.Count == 101) break;
+        }
+        var entries = new List<GrantSummary>();
+        foreach (var grant in candidates.Take(100))
+        {
+            var entry = await DescribeOwnGrant(grant, subject, grants, apps, ct);
+            if (entry != null) entries.Add(entry);
+        }
+        return Results.Ok(new { grants = entries, truncated = candidates.Count > 100 });
+    }
+
+    private static async Task<IResult> RevokeOwnGrant(HttpContext http, ISender sender, IConfiguration config,
+        IOpenIddictAuthorizationManager grants, IOpenIddictApplicationManager apps, IOpenIddictTokenManager tokens)
+    {
+        if (!BridgeAuthenticated(http, config)) return Results.Forbid();
+        var actor = await CurrentHuman(http, sender);
+        if (actor == null) return Results.Unauthorized();
+        if (!http.Request.HasFormContentType) return Results.BadRequest();
+        var form = await http.Request.ReadFormAsync(http.RequestAborted);
+        if (form.Count != 1 || form["grant_id"].Count != 1 ||
+            !Guid.TryParseExact(form["grant_id"][0], "D", out var id)) return Results.BadRequest();
+        var ct = http.RequestAborted;
+        var subject = SubjectPrefix + actor.Value.User.UserId.ToString(CultureInfo.InvariantCulture);
+        var grant = await grants.FindByIdAsync(id.ToString("D"), ct);
+        // Same result for missing, foreign, non-delegated and already revoked grants.
+        if (grant == null || await DescribeOwnGrant(grant, subject, grants, apps, ct) == null)
+            return Results.NotFound();
+        if (!await grants.TryRevokeAsync(grant, ct)) return Results.Conflict();
+        // Grant validation already denies subsequent code exchanges and protected requests.
+        await tokens.RevokeByAuthorizationIdAsync(id.ToString("D"), ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> ApproveConsent(HttpContext http, ISender sender, IConfiguration config,
