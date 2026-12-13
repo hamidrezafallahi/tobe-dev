@@ -11,6 +11,7 @@ import { toLatinDigits } from "@lib/fa";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
 import { publicContactPhoneForApi } from "@lib/fa";
+import type { PlacementClass } from "@lib/programPublic";
 import { useCUDDataMutation } from "@services/apiService";
 
 /* Values sent to the API stay Persian (reception reads them); only their labels follow the UI language. */
@@ -47,7 +48,7 @@ type Form = {
   notes: string;
 };
 
-export default function PlacementRequestClient({ languages }: { languages: Array<{ language: string; count: number }> }) {
+export default function PlacementRequestClient({ languages, selection, invalidSelection }: { languages: Array<{ language: string; count: number }>; selection: PlacementClass | null; invalidSelection: boolean }) {
   const { t, digits } = useI18n();
   const sp = useSearchParams();
   const langOptions = useMemo<Array<{ language: string; count: number; label?: MessageKey }>>(
@@ -69,14 +70,14 @@ export default function PlacementRequestClient({ languages }: { languages: Array
     phone: "",
     age: "",
     email: "",
-    language: langOptions[0]?.language ?? "انگلیسی",
+    language: selection?.language ?? langOptions[0]?.language ?? "انگلیسی",
     level: "?",
     mode: "Group",
     times: [],
     notes: "",
   });
 
-  const classId = Number(sp.get("classId")) || null;
+  const classId = selection?.classId ?? null;
 
   useEffect(() => {
     const level = sp.get("level");
@@ -84,7 +85,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
     const teacher = sp.get("teacher");
     setF((prev) => ({
       ...prev,
-      level: level ? level.replace("+", "") : prev.level,
+      level: !selection && level ? level.replace("+", "") : prev.level,
       mode: mode && MODES.some((m) => m[0] === mode) ? mode : prev.mode,
       notes: teacher ? t("placementForm.teacherNote", { teacher }) : prev.notes,
     }));
@@ -116,6 +117,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
 
   async function submit() {
     setServerError("");
+    if (invalidSelection || isLoading) return;
     if (!validateStep(1)) {
       setStep(1);
       return;
@@ -130,7 +132,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
         phone,
         email: f.email.trim() || null,
         age: Number(toLatinDigits(f.age.trim())),
-        language: f.language,
+        language: selection?.language ?? f.language,
         currentLevel: f.level === "?" ? null : f.level,
         preferredMode: f.mode,
         preferredTime: f.times.length ? f.times.join("، ") : null,
@@ -177,7 +179,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
           </dl>
         </div>
         <div className="flex items-center flex-wrap gap-2" style={{ justifyContent: "center" }}>
-          <Link className="btn pri" href="/courses">
+          <Link className="btn pri" href="/programs">
             {t("placementForm.seeCourses")}
           </Link>
           <button
@@ -209,12 +211,8 @@ export default function PlacementRequestClient({ languages }: { languages: Array
     >
       <Steps labels={[t("placementForm.stepInfo"), t("placementForm.stepLanguage"), t("placementForm.stepMode")]} current={step} />
       <div className="m-0 h-px border-0 bg-(--line-2)" />
-      {classId ? (
-        <div className="note">
-          <Icon name="info" />
-          <span className="sm">{t("placementForm.forClass")}</span>
-        </div>
-      ) : null}
+      {invalidSelection ? <div className="note warn flex flex-col gap-2" role="alert"><span>{t("programPublic.selectionUnavailable")}</span><Link className="btn sec" href="/placement-request">{t("programPublic.generalRequest")}</Link><Link href="/programs" className="lnk">{t("programPublic.title")}</Link></div> : null}
+      {selection ? <div className="well flex flex-col gap-2" data-testid="selected-placement-class"><b>{selection.title} · {selection.level}</b><span>{selection.programName ?? selection.language} · {selection.termName}</span><span className="sm mut">{t("programPublic.requestNote")}</span><Link className="lnk" href="/placement-request">{t("programPublic.generalRequest")}</Link></div> : null}
 
       {step === 1 ? (
         <div className="fgrid">
@@ -243,7 +241,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
           <div className="flex flex-col gap-2">
             <span className="lbl">{t("placementForm.wantedLanguage")}</span>
             <div className="opts" role="radiogroup" aria-label={t("placementForm.wantedLanguage")}>
-              {langOptions.map((l) => (
+              {(selection ? [{language:selection.language,count:0,label:undefined}] : langOptions).map((l) => (
                 <button key={l.language} type="button" role="radio" aria-checked={f.language === l.language} className={cx("opt-c", f.language === l.language && "on")} onClick={() => set("language", l.language)}>
                   <span className="rad" />
                   <span className="min-w-0 flex-1">{l.label ? t(l.label) : l.language}</span>
@@ -304,7 +302,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
       {serverError ? (
         <div className="note bad" role="alert">
           <Icon name="alert" />
-          <span className="sm">{serverError}</span>
+          <span className="sm">{serverError}</span>{selection?<Link className="lnk" href="/programs">{t("programPublic.title")}</Link>:null}
         </div>
       ) : null}
 
@@ -317,7 +315,7 @@ export default function PlacementRequestClient({ languages }: { languages: Array
         ) : (
           <span />
         )}
-        <button type="submit" className="btn pri" disabled={isLoading}>
+        <button type="submit" className="btn pri" disabled={isLoading || invalidSelection}>
           {step < 3 ? (
             <>
               {t("placementForm.next")}

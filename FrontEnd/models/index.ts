@@ -742,6 +742,8 @@ export interface PlacementClassSuggestion {
   seatsRemaining: number;
   alreadyEnrolled: boolean;
   termClosed: boolean;
+  programId?: number | null;
+  programName?: string | null;
   termName?: string | null;
   deliveryMode?: string;
   format?: string;
@@ -1223,6 +1225,8 @@ export interface PlacementRequestItem {
   updatedAt?: string | null;
   requestedClassId?: number | null;
   requestedClassTitle?: string | null;
+  requestedProgramId?: number | null;
+  requestedProgramName?: string | null;
 }
 
 export interface PlacementRequestList {
