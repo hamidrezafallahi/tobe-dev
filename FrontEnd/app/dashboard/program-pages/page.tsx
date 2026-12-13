@@ -34,7 +34,7 @@ export default function ProgramPagesDashboard() {
   async function save(e:FormEvent){e.preventDefault();if(!selected||!payload||busy||profiles.error||profiles.isFetching)return;const r=await run<ProgramProfile>(`PublicPrograms/${selected.programId}/profile`,"PUT",payload,t("programPublic.saved"));if(r.ok&&r.data?.programId===selected.programId){choose(r.data);void profiles.refetch();}}
   const list=(profiles.data??[]).filter(p=>p.programName.toLowerCase().includes(q.trim().toLowerCase()));
   return <DashShell title={t("programPublic.admin")}>
-    <PageHead title={t("programPublic.admin")} sub={t("programPublic.adminLead")} actions={<><Link className="btn sec" href="/programs" target="_blank" rel="noopener noreferrer">{t("programPublic.title")}</Link><Link className="btn ghost" href="/dashboard/course-pages">{t("programPublic.legacy")}</Link></>}/>
+    <PageHead title={t("programPublic.admin")} sub={t("programPublic.adminLead")} actions={<><Link className="btn sec" href="/programs" target="_blank" rel="noopener noreferrer">{t("programPublic.title")}</Link></>}/>
     {!staff ? <Empty icon="lock" title={t("cpages.staffOnly")}/> : profiles.isLoading ? <LoadingCards n={2}/> : profiles.error ? <ErrorNote text={profiles.error} onRetry={()=>void profiles.refetch()}/> : !profiles.data?.length ? <Empty icon="book" title={t("programPublic.noProfile")} action={<Link className="btn sec" href="/dashboard/programs">{t("programs.newProgram")}</Link>}/> :
     <div className="grid grid-cols-1 gap-4 desktop:grid-cols-[minmax(220px,300px)_minmax(0,1fr)] items-start">
       <aside className="card flex flex-col gap-2 min-w-0">
