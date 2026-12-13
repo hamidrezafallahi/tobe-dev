@@ -33,9 +33,9 @@ internal sealed class FinalProgramDbContextModelSnapshot : AppDbContextModelSnap
         fee.Ignore("Course").Ignore("CourseId");
         fee.Property<int?>("ArchivedCourseId").HasColumnType("integer");
         fee.HasIndex("ArchivedCourseId", "TermId");
+        fee.Metadata.RemoveCheckConstraint("CK_FeePlans_ProgramScope");
         fee.ToTable("FeePlans", t =>
         {
-            t.HasCheckConstraint("CK_FeePlans_ProgramScope", null);
             t.HasCheckConstraint("CK_FeePlans_FinalScope",
                 "num_nonnulls(\"ProgramId\",\"ClassId\",\"ArchivedCourseId\")=1 AND coalesce(\"ProgramId\",1)>0 AND coalesce(\"ClassId\",1)>0 AND coalesce(\"ArchivedCourseId\",1)>0");
         });
