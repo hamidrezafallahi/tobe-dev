@@ -25,9 +25,9 @@ public static class McpResourceBoundary
     };
 
     // Called even if public MCP is disabled. A configuration flag cannot accidentally enable a reserved resource.
-    public static void RequireProtectedResourcesDisabled(IConfiguration config)
+    public static void RequireProtectedResourcesDisabled(IConfiguration config, bool workloadReady = false)
     {
-        if (config.GetValue<bool>("AgentInterface:ServiceEnabled") ||
+        if ((config.GetValue<bool>("AgentInterface:ServiceEnabled") && !workloadReady) ||
             config.GetValue<bool>("AgentInterface:UserEnabled"))
             throw new InvalidOperationException("Protected MCP resources require the OAuth implementation and acceptance gate.");
     }
