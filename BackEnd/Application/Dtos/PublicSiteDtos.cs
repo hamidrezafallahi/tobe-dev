@@ -18,7 +18,7 @@ public record PublicCourseCardDto(
     string? FeeCurrency,
     int OpenClassCount,
     IReadOnlyList<string>? TeacherNames = null,
-    int SortOrder = 0);
+    int SortOrder = 0, int? ProgramId = null);
 
 public record PublicCourseTeacherDto(int TeacherProfileId, string FullName, string? Headline, string? PhotoUrl);
 
@@ -61,7 +61,7 @@ public record PublicCourseDetailDto(
     IReadOnlyList<PublicCourseTeacherDto> Teachers,
     IReadOnlyList<PublicCourseClassDto> OpenClasses,
     RatingSummaryDto? Rating = null,
-    IReadOnlyList<PublicReviewDto>? Reviews = null);
+    IReadOnlyList<PublicReviewDto>? Reviews = null, int? ProgramId = null);
 
 /// <summary>Staff view: every catalog course + its public profile (if any).</summary>
 public record CoursePublicProfileAdminDto(

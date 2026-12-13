@@ -3,6 +3,7 @@ using LanguageInstitute.Application.Common.Authorization;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Application.Features.Surveys;
+using LanguageInstitute.Application.Features.PublicSite;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
 using MediatR;
@@ -546,7 +547,9 @@ public class GetStaffDashboardQueryHandler(IUnitOfWork db)
                 o.ClassId,
                 o.Class.Title,
                 o.Class.Level,
-                TeacherName = o.Class.Teacher != null ? o.Class.Teacher.FullName : null,
+                ProgramId = o.Class.CourseId == null ? o.Class.ProgramId : null,
+                ProgramName = o.Class.CourseId == null && o.Class.Program != null ? o.Class.Program.Name : null,
+                TeacherName = db.TeacherProfiles.Where(p => p.UserId == o.Class.TeacherUserId && p.IsPublished && !p.IsDeleted && p.User.IsActive && !p.User.IsDeleted).Select(p => p.User.FullName).FirstOrDefault(),
                 o.StartsAtUtc,
                 o.EndsAtUtc,
                 o.Status,
@@ -769,12 +772,12 @@ public class GetPublicScheduleQueryHandler(IUnitOfWork db)
         var fromUtc = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var toUtc = fromUtc.AddDays(7);
 
+        var directIds = PublicProgramCatalog.VisibleClasses(db, today).Select(c => c.Id);
+        var legacyIds = PublicProgramCatalog.LegacyVisibleClasses(db, today).Select(c => c.Id);
         var rows = await db.ClassSessionOccurrences.AsNoTracking()
-            .Where(o => o.StartsAtUtc >= fromUtc && o.StartsAtUtc < toUtc
+            .Where(o => o.StartsAtUtc >= fromUtc && o.StartsAtUtc < toUtc && !o.IsDeleted
                 && o.Status != OccurrenceStatus.Cancelled
-                && o.Class.IsActive
-                && o.Class.Format != ClassFormat.Private
-                && o.Class.Term.Status == AcademicTermStatus.Open)
+                && (directIds.Contains(o.ClassId) || legacyIds.Contains(o.ClassId)))
             .OrderBy(o => o.StartsAtUtc)
             .Select(o => new
             {
@@ -790,7 +793,7 @@ public class GetPublicScheduleQueryHandler(IUnitOfWork db)
                 o.Class.Capacity,
                 o.Class.DeliveryMode,
                 o.Class.Format,
-                Active = o.Class.Enrollments.Count(e => e.Status == EnrollmentStatus.Active),
+                Active = o.Class.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active),
                 o.Status,
                 TermName = o.Class.Term.Name
             })
@@ -799,7 +802,7 @@ public class GetPublicScheduleQueryHandler(IUnitOfWork db)
         var items = rows.Select(r => new PublicScheduleItemDto(
                 r.Id, r.ClassId, r.Title, r.Level, r.CourseId, r.CourseName, r.TeacherName,
                 r.StartsAtUtc, r.EndsAtUtc, r.Capacity, Math.Max(0, r.Capacity - r.Active),
-                r.Status == OccurrenceStatus.Live, r.DeliveryMode.ToString(), r.Format.ToString()))
+                r.Status == OccurrenceStatus.Live, r.DeliveryMode.ToString(), r.Format.ToString(), r.ProgramId, r.ProgramName))
             .ToList();
         var termName = rows.Select(r => r.TermName).FirstOrDefault()
             ?? await db.AcademicTerms.AsNoTracking()

@@ -89,7 +89,7 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
                     fee?.Currency,
                     openClassCounts.GetValueOrDefault(p.CourseId),
                     teacherNames.GetValueOrDefault(p.CourseId) ?? [],
-                    p.SortOrder);
+                    p.SortOrder, p.Course.ProgramId);
             })
             .ToList();
 
@@ -115,13 +115,8 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
         var course = profile.Course;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        var classes = await db.CourseClasses
-            .AsNoTracking()
-            .Where(c => c.CourseId == course.Id
-                && c.IsActive
-                && c.Format != ClassFormat.Private
-                && c.Term.Status == AcademicTermStatus.Open
-                && c.Term.EndDate >= today)
+        var classes = await PublicProgramCatalog.LegacyVisibleClasses(db, today)
+            .Where(c => c.CourseId == course.Id)
             .Select(c => new
             {
                 c.Id,
@@ -192,7 +187,7 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
             teachers,
             openClasses,
             PublicSiteMap.Rating(courseReviews.Select(r => r.Rating).ToList()),
-            courseReviews.Take(6).Select(PublicSiteMap.ToPublic).ToList()));
+            courseReviews.Take(6).Select(PublicSiteMap.ToPublic).ToList(), course.ProgramId));
     }
 }
 

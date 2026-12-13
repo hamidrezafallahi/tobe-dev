@@ -1015,6 +1015,7 @@ export interface RatingSummary {
 
 export interface PublicCourseCard {
   id: number;
+  programId?: number | null;
   name: string;
   programName: string;
   levelCode: string;
@@ -1050,6 +1051,7 @@ export interface PublicCourseClass {
 
 export interface PublicCourseDetail {
   id: number;
+  programId?: number | null;
   name: string;
   programName: string;
   programDescription?: string | null;

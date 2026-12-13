@@ -18,22 +18,26 @@ internal static class PublicProgramCatalog
 
     // Keep legacy classes on their existing course pages until reviewed cutover.
     // These are discoverable offerings, not guaranteed reservations.
-    internal static IQueryable<CourseClass> OpenClasses(IUnitOfWork db, DateOnly today) =>
+    internal static IQueryable<CourseClass> VisibleClasses(IUnitOfWork db, DateOnly today) =>
         db.CourseClasses.AsNoTracking().Where(c => c.ProgramId != null && c.CourseId == null
             && c.IsActive && !c.IsDeleted && c.Program != null && c.Program.IsActive
             && !c.Program.IsDeleted && c.Program.PublicIsPublished && c.Program.PublicLanguage != null
             && c.Format != ClassFormat.Private && c.Teacher != null && c.Teacher.IsActive && !c.Teacher.IsDeleted
-            && c.Term.Status == AcademicTermStatus.Open && !c.Term.IsDeleted && c.Term.EndDate >= today
-            && c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active) < c.Capacity);
+            && c.Term.Status == AcademicTermStatus.Open && !c.Term.IsDeleted && c.Term.EndDate >= today);
+
+    internal static IQueryable<CourseClass> OpenClasses(IUnitOfWork db, DateOnly today) => VisibleClasses(db, today)
+        .Where(c => c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active) < c.Capacity);
 
     // Legacy offerings remain eligible only through an explicitly published course.
-    internal static IQueryable<CourseClass> LegacyOpenClasses(IUnitOfWork db, DateOnly today) =>
+    internal static IQueryable<CourseClass> LegacyVisibleClasses(IUnitOfWork db, DateOnly today) =>
         db.CourseClasses.AsNoTracking().Where(c => c.CourseId != null && c.IsActive && !c.IsDeleted
             && c.Format != ClassFormat.Private && c.Teacher != null && c.Teacher.IsActive && !c.Teacher.IsDeleted
             && c.Term.Status == AcademicTermStatus.Open && !c.Term.IsDeleted && c.Term.EndDate >= today
-            && c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active) < c.Capacity
             && db.CoursePublicProfiles.Any(p => p.CourseId == c.CourseId && p.IsPublished && !p.IsDeleted
                 && p.Course.IsActive && !p.Course.IsDeleted));
+
+    internal static IQueryable<CourseClass> LegacyOpenClasses(IUnitOfWork db, DateOnly today) => LegacyVisibleClasses(db, today)
+        .Where(c => c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active) < c.Capacity);
 
     internal static async Task<PublicPlacementClassDto?> FindPlacementClassAsync(IUnitOfWork db, int classId, CancellationToken ct)
     {

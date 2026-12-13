@@ -250,6 +250,8 @@ export interface TeacherDashboard {
 
 export interface PublicScheduleItem {
   occurrenceId: number;
+  programId?: number | null;
+  programName?: string | null;
   classId: number;
   classTitle: string;
   level: string;
