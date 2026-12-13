@@ -1,8 +1,10 @@
+using System.Data;
 using System.Security.Cryptography;
 using System.Text.Json;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Tobe.LegacyFees;
 
@@ -17,17 +19,54 @@ public sealed record StagedCutover(string ReviewFingerprint, int ArchivedRows, i
 // Callers must roll back. The next cutover phase must authorize any persistent transfer separately.
 public static class ReviewedCutover
 {
+    public static async Task<StagedCutover> RehearseAsync(AppDbContext db, string expected, CutoverReview review,
+        CancellationToken ct = default)
+    {
+        if (expected != "tobe_identity_restore_fixture" ||
+            db.Database.GetDbConnection() is not Npgsql.NpgsqlConnection connection ||
+            connection.Host != "127.0.0.1" || connection.Database != expected)
+            throw new InvalidOperationException("Rehearsal requires the fixed disposable restore database.");
+        var before = LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, expected, ct));
+        StagedCutover result;
+        await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
+        {
+            try { result = await StageAsync(db, review, ct); }
+            finally
+            {
+                // Even cancellation and invalid review cannot commit changes.
+                await tx.RollbackAsync(CancellationToken.None);
+                db.ChangeTracker.Clear();
+            }
+        }
+        if (LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, expected, ct)) != before)
+            throw new InvalidOperationException("Rollback reconciliation failed.");
+        return result;
+    }
+
     public static async Task<StagedCutover> StageAsync(AppDbContext db, CutoverReview review, CancellationToken ct = default)
     {
         if (db.Database.CurrentTransaction is null ||
+            db.Database.CurrentTransaction.GetDbTransaction().IsolationLevel != IsolationLevel.RepeatableRead ||
             db.Database.ProviderName != "Npgsql.EntityFrameworkCore.PostgreSQL" ||
             db.Database.GetDbConnection() is not Npgsql.NpgsqlConnection connection ||
             connection.Host != "127.0.0.1" || connection.Database != "tobe_identity_restore_fixture")
             throw new InvalidOperationException("Staging requires the fixed disposable restore fixture transaction.");
+        if (review.Profiles is null || review.Grammar is null || review.ArchivedAudienceIds is null)
+            throw new InvalidOperationException("Explicit review arrays required.");
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '5s'", ct);
+        await db.Database.ExecuteSqlRawAsync("""
+            LOCK TABLE public."AcademicTerms", public."ContentLanguages", public."Courses",
+                public."Programs", public."CourseClasses", public."FeePlans", public."GradebookWeightPolicies",
+                public."CoursePublicProfiles", public."GrammarLessons", public."NotificationBroadcasts",
+                public."Invoices", public."InvoiceLineItems", public."PaymentRecords", public."LegacyCourseCutoverArchive"
+            IN SHARE ROW EXCLUSIVE MODE
+            """, ct);
         await FeeReportReader.ValidateTargetAsync(db, "tobe_identity_restore_fixture", ct);
         var fresh = await LegacyCutover.ReadAsync(db, ct);
         if (!string.Equals(LegacyCutover.Fingerprint(fresh), review.SourceFingerprint, StringComparison.Ordinal))
             throw new InvalidOperationException("Cutover review is stale.");
+        if (fresh.Blockers.Any(x => x.Code == "ExistingArchiveRequiresReconciliation"))
+            throw new InvalidOperationException("Existing archive requires reconciliation; never overwrite it.");
         if (!fresh.Fees.CanPrepare || fresh.Blockers.Any(x => x.Code is not
             ("PublicProfileArchiveAndMappingReview" or "GrammarProgramMappingReview" or "HistoricalCourseAudienceArchiveReview")))
             throw new InvalidOperationException("Cutover has unresolved structural blockers.");
