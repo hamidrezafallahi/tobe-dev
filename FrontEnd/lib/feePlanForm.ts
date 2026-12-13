@@ -8,7 +8,7 @@ export const newFeeForm = (scope: FeeScope = "program", target = ""): FeeForm =>
   classId: scope === "class" ? target : "", termId: "", title: "", amount: "",
 });
 export function feeScope(plan: FeePlanItem): FeeScope | null {
-  return plan.scope === "Program" ? "program" : plan.scope === "Class" ? "class" : plan.scope === "Course" ? "course" : null;
+  return plan.scope === "Program" ? "program" : plan.scope === "Class" ? "class" : (plan.scope === "Course" || plan.scope === "ArchivedCourse") ? "course" : null;
 }
 export function editFeeForm(plan: FeePlanItem): FeeForm | null {
   const scope = feeScope(plan);

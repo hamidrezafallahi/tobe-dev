@@ -138,7 +138,7 @@ export default function FeesPage() {
                 header: t("fees.colName"),
                 cell: (p) => (
                   <span className="flex flex-col gap-3" style={{ gap: 0 }}>
-                    <b className="sm">{p.classTitle ?? p.programName ?? p.courseName ?? "—"}</b>
+                    <b className="sm">{p.classTitle ?? p.programName ?? p.courseName ?? (p.archivedCourseId != null ? `#${p.archivedCourseId}` : "—")}</b>
                     {p.title ? <span className="xs mut">{p.title}</span> : null}
                   </span>
                 ),

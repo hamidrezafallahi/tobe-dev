@@ -69,7 +69,7 @@ internal static class FeePlanMapper
     public static FeePlanDto ToDto(FeePlan plan) =>
         new(
             plan.Id,
-            plan.CourseId ?? plan.ArchivedCourseId,
+            plan.CourseId,
             plan.Course?.Name,
             plan.ClassId,
             plan.Class?.Title,
@@ -78,9 +78,10 @@ internal static class FeePlanMapper
             plan.Title,
             plan.Amount,
             plan.Currency,
-            plan.ClassId is > 0 ? "Class" : plan.ProgramId is > 0 ? "Program" : "Course",
+            plan.ClassId is > 0 ? "Class" : plan.ProgramId is > 0 ? "Program" : plan.ArchivedCourseId.HasValue ? "ArchivedCourse" : "Course",
             plan.ProgramId,
-            plan.Program?.Name);
+            plan.Program?.Name,
+            plan.ArchivedCourseId);
 
     public static async Task<FeePlanDto> LoadAsync(IUnitOfWork db, int id, CancellationToken cancellationToken)
     {
