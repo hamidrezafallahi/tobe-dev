@@ -145,7 +145,7 @@ public sealed class StudioArticleHandler(IUnitOfWork db, IConfiguration config, 
         using var key = PublicKey(r.ClientId, out var keyId);
         return ArticleOutcome.Ok(new { ok = true, protocol = Protocol, site_label = "Tobe", scopes = r.Scopes,
             draft_configured = await IsAuthor(Author(r.ClientId), ct), publish_enabled = PublishEnabled && key != null,
-            approval_mode = key == null ? "site_admin" : "signed_v1", approval_key_id = key == null ? null : keyId, media_supported = false });
+            approval_mode = key == null ? "unconfigured" : "signed_v1", approval_key_id = key == null ? null : keyId, media_supported = false });
     }
 
     public async Task<ArticleOutcome> Handle(CreateStudioDraft r, CancellationToken ct)
@@ -167,6 +167,7 @@ public sealed class StudioArticleHandler(IUnitOfWork db, IConfiguration config, 
         try { article = ToArticle(input, author); }
         catch (Exception ex) when (ex is DomainException or ArgumentException) { return Error(422, "invalid_article_content"); }
         if (article.Slug != input.Slug) return Error(422, "invalid_slug");
+        if (!Enabled || Author(r.ClientId) != author) return Error(403, "scope_denied");
         article.BindIntegration(r.ClientId, r.Key, input.ContentId!, input.Revision, input.IntentId!,
             input.ContentHash!, hash, Snapshot(article), DateTime.UtcNow.Ticks);
         db.Articles.Add(article);
@@ -199,7 +200,7 @@ public sealed class StudioArticleHandler(IUnitOfWork db, IConfiguration config, 
         if (await Owned(r.ClientId).AnyAsync(x => x.IntegrationPublishKey == r.Key ||
             x.IntegrationApprovalId == r.Input.Approval!.ApprovalId, ct)) return Error(409, "approval_or_key_reused");
         // Verify current key, clock and destination immediately before mutation.
-        if (!PublishEnabled || a.AuthorId != Author(r.ClientId) || Url(a) != url || !Verify(a, r, url)) return Error(403, "signed_approval_required");
+        if (!PublishEnabled || !ResourceMatches(r.Resource) || a.AuthorId != Author(r.ClientId) || Url(a) != url || !Verify(a, r, url)) return Error(403, "signed_approval_required");
         a.PublishIntegration(r.Key, r.Input.Approval!.ApprovalId!, requestHash, url);
         try { await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); }
         catch (DbUpdateException) { return Error(409, "write_conflict_reconcile"); }
@@ -329,8 +330,12 @@ public sealed class StudioArticleHandler(IUnitOfWork db, IConfiguration config, 
             return Error(403, "invalid_signed_approval");
         if (await Owned(r.ClientId).AnyAsync(a => a.IntegrationApprovalId == r.Input.Approval.ApprovalId, ct))
             return Error(409, "approval_already_used");
-        if (live != null && await db.Articles.IgnoreQueryFilters().AnyAsync(a => a.Slug == live.IntegrationArchiveSlug(), ct))
-            return Error(409, "archive_slug_conflict");
+        if (live != null)
+        {
+            var retiredSlug = live.IntegrationArchiveSlug();
+            if (await db.Articles.IgnoreQueryFilters().AnyAsync(a => a.Slug == retiredSlug, ct))
+                return Error(409, "archive_slug_conflict");
+        }
         if (!Lifecycle(r.ClientId) || Author(r.ClientId) != target.AuthorId || !ResourceMatches(r.Resource) ||
             Url(live ?? target) != plan.Destination || !VerifySignature(target, r.Input.Approval, r.ClientId,
                 approval => LifecycleMessage(r.Resource, target, r.Key, approval, plan.Destination, live)))
