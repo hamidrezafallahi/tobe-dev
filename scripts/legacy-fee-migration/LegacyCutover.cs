@@ -86,13 +86,17 @@ public static class LegacyCutover
         // Bind review to full source rows without exporting lesson bodies, broadcast bodies or user records.
         var digests = await db.Database.SqlQueryRaw<string>("""
             SELECT concat(v.name, ':', v.digest) AS "Value" FROM (VALUES
-                ('courses', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."Courses" t)),
-                ('programs', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."Programs" t)),
-                ('classes', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."CourseClasses" t)),
-                ('profiles', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."CoursePublicProfiles" t)),
-                ('grammar', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."GrammarLessons" t WHERE t."RelatedCourseId" IS NOT NULL)),
-                ('audiences', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."NotificationBroadcasts" t WHERE t."Audience"='Course')),
-                ('weights', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."GradebookWeightPolicies" t))
+                ('courses', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."Courses" t)),
+                ('programs', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."Programs" t)),
+                ('classes', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."CourseClasses" t)),
+                ('profiles', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."CoursePublicProfiles" t)),
+                ('grammar', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."GrammarLessons" t WHERE t."RelatedCourseId" IS NOT NULL)),
+                ('audiences', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."NotificationBroadcasts" t WHERE t."Audience"='Course')),
+                ('weights', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."GradebookWeightPolicies" t)),
+                ('fees', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."FeePlans" t)),
+                ('invoices', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."Invoices" t)),
+                ('invoice-lines', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."InvoiceLineItems" t)),
+                ('payments', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."PaymentRecords" t))
             ) v(name,digest)
             """).ToArrayAsync(ct);
         var issues = new List<MigrationIssue>();
