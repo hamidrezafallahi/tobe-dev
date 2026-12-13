@@ -2314,6 +2314,9 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<int?>("RelatedCourseId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("RelatedProgramId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(220)
@@ -2342,6 +2345,8 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.HasIndex("LanguageId");
 
                     b.HasIndex("RelatedCourseId");
+
+                    b.HasIndex("RelatedProgramId");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -6041,7 +6046,14 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasForeignKey("RelatedCourseId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("LanguageInstitute.Domain.Entities.AcademicProgram", "RelatedProgram")
+                        .WithMany()
+                        .HasForeignKey("RelatedProgramId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("RelatedCourse");
+
+                    b.Navigation("RelatedProgram");
                 });
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.GrammarPracticeQuestion", b =>

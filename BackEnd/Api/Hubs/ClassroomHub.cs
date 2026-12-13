@@ -29,6 +29,23 @@ public partial class ClassroomHub(
     private IUnitOfWork Db => db;
 
     private static readonly ConcurrentDictionary<string, RoomConnection> Connections = new();
+    // Bound the number of locks; the same session/user always takes the same stripe.
+    // A transport disconnect must not mark the participant left after a replacement
+    // connection has already read its presence and joined.
+    private static readonly SemaphoreSlim[] PresenceLocks =
+        Enumerable.Range(0, 256).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+
+    private sealed class PresenceLease(SemaphoreSlim gate) : IDisposable
+    {
+        public void Dispose() => gate.Release();
+    }
+
+    private static async Task<PresenceLease> LockPresenceAsync(int sessionId, int userId)
+    {
+        var gate = PresenceLocks[(int)((uint)HashCode.Combine(sessionId, userId) % (uint)PresenceLocks.Length)];
+        await gate.WaitAsync();
+        return new PresenceLease(gate);
+    }
     private static readonly ConcurrentDictionary<string, WhiteboardRoomState> Whiteboards = new();
     private static readonly ConcurrentDictionary<string, SharedLibraryState> SharedLibraries = new();
     private static readonly ConcurrentDictionary<string, SharedLibraryState> ClassroomMediaShares = new();
@@ -42,6 +59,8 @@ public partial class ClassroomHub(
         var userId = Context.User?.GetUserId()
             ?? throw new HubException("Unauthorized.");
 
+        // Acquire before any tracked session/participant reads.
+        using var presence = await LockPresenceAsync(sessionId, userId);
         var session = await db.LiveSessions
             .Include(s => s.Participants)
             .Include(s => s.Class)
@@ -186,6 +205,9 @@ public partial class ClassroomHub(
 
     public async Task LeaveRoom()
     {
+        if (!Connections.TryGetValue(Context.ConnectionId, out var current))
+            return;
+        using var presence = await LockPresenceAsync(current.SessionId, current.UserId);
         if (!Connections.TryRemove(Context.ConnectionId, out var conn))
             return;
 
@@ -925,6 +947,16 @@ public partial class ClassroomHub(
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
+        if (Connections.TryGetValue(Context.ConnectionId, out var current))
+        {
+            using var presence = await LockPresenceAsync(current.SessionId, current.UserId);
+            await DisconnectRoomAsync();
+        }
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    private async Task DisconnectRoomAsync()
+    {
         if (Connections.TryRemove(Context.ConnectionId, out var conn))
         {
             if (!HasOtherConnection(conn))
@@ -948,7 +980,6 @@ public partial class ClassroomHub(
             }
         }
 
-        await base.OnDisconnectedAsync(exception);
     }
 
     private async Task PromoteFromWaitingAsync(string connectionId, RoomConnection waiting)

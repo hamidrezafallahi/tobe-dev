@@ -3,9 +3,11 @@ using LanguageInstitute.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Tobe.LegacyFees;
 
-if (args.Length != 1 || (args[0] != "--report" && args[0] != "--cutover-report"))
+var readOnly = args.Length == 1 && (args[0] == "--report" || args[0] == "--cutover-report");
+var rehearsal = args.Length == 2 && args[0] == "--rehearse-reviewed";
+if (!readOnly && !rehearsal)
 {
-    Console.Error.WriteLine("Only --report and --cutover-report are supported. No operational write or cutover command exists.");
+    Console.Error.WriteLine("Use --report, --cutover-report, or --rehearse-reviewed <review.json> (disposable rollback only). No operational apply command exists.");
     return 2;
 }
 var connection = Environment.GetEnvironmentVariable("TOBE_FEE_REPORT_CONNECTION");
@@ -21,6 +23,21 @@ try
     using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
     var ct = deadline.Token;
     await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
+    if (rehearsal)
+    {
+        await using var reviewFile = File.OpenRead(args[1]);
+        var review = await JsonSerializer.DeserializeAsync<CutoverReview>(reviewFile,
+            new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true,
+                RespectRequiredConstructorParameters = true,
+                UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
+            }, ct) ?? throw new InvalidOperationException("Explicit review required.");
+        var result = await ReviewedCutover.RehearseAsync(db, expected, review, ct);
+        Console.WriteLine(JsonSerializer.Serialize(new { database = expected, rolledBack = true, result },
+            new JsonSerializerOptions { WriteIndented = true }));
+        return 0;
+    }
     if (args[0] == "--cutover-report")
     {
         var cutover = await LegacyCutover.ReportAsync(db, expected, ct);
@@ -36,6 +53,6 @@ try
 catch (Exception ex)
 {
     // No connection strings, SQL details, database rows or credentials in diagnostic logs.
-    Console.Error.WriteLine("Fee report failed closed (" + ex.GetType().Name + "). Verify target, SELECT grants and schema.");
+    Console.Error.WriteLine("Legacy migration tool failed closed (" + ex.GetType().Name + "). Verify target, SELECT grants and schema.");
     return 2;
 }

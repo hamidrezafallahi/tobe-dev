@@ -1,0 +1,198 @@
+using System.Data;
+using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Enums;
+using LanguageInstitute.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
+using Tobe.LegacyFees;
+
+internal static class ReviewedCutoverFixture
+{
+    private static void Require(bool ok, string detail)
+    {
+        if (!ok) throw new InvalidOperationException("PC05B reviewed transfer: " + detail);
+    }
+
+    public static async Task CheckSchemaAsync(AppDbContext db, NpgsqlConnection sql, string prior, string migration)
+    {
+        var history = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
+        Require(history.Last() == prior, "schema rehearsal baseline");
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(migration);
+        async Task<object?> Scalar(string statement)
+        {
+            await using var cmd = new NpgsqlCommand(statement, sql);
+            return await cmd.ExecuteScalarAsync();
+        }
+        async Task Execute(string statement)
+        {
+            await using var cmd = new NpgsqlCommand(statement, sql);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        Require(await Scalar("""
+            SELECT to_regclass('public."LegacyCourseCutoverArchive"') IS NOT NULL
+              AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname='FK_GrammarLessons_Programs_RelatedProgramId'
+                  AND conrelid='public."GrammarLessons"'::regclass AND confdeltype='r')
+              AND NOT EXISTS (SELECT 1 FROM public."GrammarLessons" WHERE "RelatedProgramId" IS NOT NULL)
+            """) is true, "additive schema, no automatic link");
+        await Execute("""
+            INSERT INTO public."LegacyCourseCutoverArchive" ("SourceKind","SourceId","ReviewFingerprint","Payload")
+            VALUES ('SyntheticGuard',1,repeat('a',64),'{}'::jsonb)
+            """);
+        try
+        {
+            await migrator.MigrateAsync(prior);
+            throw new InvalidOperationException("PC05B unsafe archive downgrade succeeded.");
+        }
+        catch (PostgresException ex) when (ex.SqlState == "P0001" &&
+            ex.MessageText.Contains("Reviewed legacy migration data exists", StringComparison.Ordinal)) { }
+        Require(await Scalar("""SELECT count(*)=1 FROM public."LegacyCourseCutoverArchive" """) is true &&
+            (await db.Database.GetAppliedMigrationsAsync()).SequenceEqual(history.Append(migration)),
+            "downgrade guard retained archive and history");
+        await Execute("""DELETE FROM public."LegacyCourseCutoverArchive" WHERE "SourceKind"='SyntheticGuard' AND "SourceId"=1 """);
+        await migrator.MigrateAsync(prior);
+        Require(await Scalar("""SELECT to_regclass('public."LegacyCourseCutoverArchive"') IS NULL """) is true &&
+            (await db.Database.GetAppliedMigrationsAsync()).SequenceEqual(history), "empty downgrade restores schema");
+        Console.WriteLine("PC05B_ARCHIVE_SCHEMA_UP_DOWN_COMPLETE");
+    }
+
+    public static async Task RunAsync(string connectionString)
+    {
+        var settings = new NpgsqlConnectionStringBuilder(connectionString);
+        Require(settings.Host == "127.0.0.1" && settings.Database == "tobe_identity_restore_fixture" &&
+            settings.Username == "postgres", "fixed disposable database");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        var ct = timeout.Token;
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options);
+        // Guard must use host and port separately and reject other target configurations
+        // before any database connection or write. All negative cases use loopback addresses.
+        async Task RejectTargetAsync(string configuredConnection, string expectedDatabase)
+        {
+            await using var rejectedDb = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+                .UseNpgsql(configuredConnection).Options);
+            try
+            {
+                await ReviewedCutover.RehearseAsync(rejectedDb, expectedDatabase,
+                    new CutoverReview(new string('0',64), [], [], []), ct);
+            }
+            catch (InvalidOperationException ex) when (ex.Message == "Rehearsal requires the fixed disposable restore database.")
+            {
+                Require(rejectedDb.Database.GetDbConnection().State == ConnectionState.Closed,
+                    "invalid target rejected without opening connection");
+                return;
+            }
+            throw new InvalidOperationException("PC05B invalid rehearsal target accepted.");
+        }
+        await RejectTargetAsync(connectionString, "wrong_database_fixture");
+        await RejectTargetAsync(new NpgsqlConnectionStringBuilder(connectionString)
+            { Database = "wrong_database_fixture" }.ConnectionString, settings.Database);
+        await RejectTargetAsync(new NpgsqlConnectionStringBuilder(connectionString)
+            { Host = "127.0.0.2" }.ConnectionString, settings.Database);
+        var baselineReport = await LegacyCutover.ReportAsync(db, settings.Database, ct);
+        var baseline = LegacyCutover.Fingerprint(baselineReport);
+        Require(baselineReport.CanPrepare, "clean disposable baseline");
+        await ReviewedCutover.RehearseAsync(db, settings.Database, new CutoverReview(baseline, [], [], []), ct);
+        Require(LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, settings.Database, ct)) == baseline,
+            "rollback-only entry point retains baseline");
+        await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
+        {
+            async Task<int> ArchiveCount() => await db.Database.SqlQueryRaw<int>("""
+                SELECT count(*)::integer AS "Value" FROM public."LegacyCourseCutoverArchive"
+                """).SingleAsync(ct);
+            async Task Reject(CutoverReview review, string expected)
+            {
+                try { await ReviewedCutover.StageAsync(db, review, ct); }
+                catch (InvalidOperationException ex) when (ex.Message.Contains(expected, StringComparison.Ordinal))
+                {
+                    Require(await ArchiveCount() == 0, "rejected review wrote no archive");
+                    return;
+                }
+                throw new InvalidOperationException("PC05B expected rejection: " + expected);
+            }
+            var actor = await db.Users.Where(u => u.IsActive && !u.IsDeleted && u.Role.Name == "Director")
+                .Select(u => u.Id).FirstAsync(ct);
+            var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
+            var program = AcademicProgram.Create("Synthetic PC05B review", "PC05BREVIEW");
+            var term = AcademicTerm.Create("Synthetic PC05B review", "PC05BREVIEW", start, start.AddDays(40));
+            db.AcademicPrograms.Add(program);
+            db.AcademicTerms.Add(term);
+            await db.SaveChangesAsync(ct);
+            var course = Course.Create(program.Id, "Legacy A1 review", "A1", defaultSessionCount: 24);
+            var other = Course.Create(program.Id, "Legacy A2 review", "A2", defaultSessionCount: 24);
+            db.Courses.AddRange(course, other);
+            await db.SaveChangesAsync(ct);
+            var cls = CourseClass.CreateFromCourse(course, term.Id);
+            db.CourseClasses.Add(cls);
+            await db.SaveChangesAsync(ct);
+            var fee = FeePlan.ForCourse(course.Id, "Reviewed fee", 1250000m);
+            var weight = GradebookWeightPolicy.ForCourse(course.Id, 35, 40, 25);
+            var profile = CoursePublicProfile.Create(course.Id, "English", "Exact source summary",
+                "Exact source detail", "Exact highlight", "Exact audience", null, TeachingModes.Online, true);
+            var otherProfile = CoursePublicProfile.Create(other.Id, "English", "Separate source",
+                null, null, null, null, TeachingModes.Online, false);
+            var lesson = GrammarLesson.Create("Synthetic reviewed grammar", "synthetic-reviewed-grammar", "Fixture only", "A1");
+            lesson.SetRelatedCourse(course.Id);
+            var audience = NotificationBroadcast.Publish(BroadcastAudience.Course, course.Id, "Legacy A1 review",
+                actor, "Fixture", "Synthetic history", 0);
+            db.FeePlans.Add(fee);
+            db.GradebookWeightPolicies.Add(weight);
+            db.CoursePublicProfiles.AddRange(profile, otherProfile);
+            db.GrammarLessons.Add(lesson);
+            db.NotificationBroadcasts.Add(audience);
+            await db.SaveChangesAsync(ct);
+            db.ChangeTracker.Clear();
+            var fresh = await LegacyCutover.ReadAsync(db, ct);
+            var review = new CutoverReview(LegacyCutover.Fingerprint(fresh),
+                [new(profile.Id, program.Id, true), new(otherProfile.Id, program.Id, false)],
+                [new(lesson.Id, program.Id)], [audience.Id]);
+            await Reject(review with { SourceFingerprint = new string('0',64) }, "review is stale");
+            await Reject(review with { ArchivedAudienceIds = [] }, "cover each source exactly once");
+            await Reject(review with { Profiles = [new(profile.Id, program.Id, true), new(otherProfile.Id, program.Id, true)] },
+                "overwrite existing, ambiguous or unavailable content");
+            await Reject(review with { Grammar = [new(lesson.Id, program.Id + 1000000)] }, "compatible reviewed language and level");
+            var staged = await ReviewedCutover.StageAsync(db, review, ct);
+            Require(staged.FeeCopies == 1 && staged.WeightCopies == 1 && staged.DraftProfiles == 1 &&
+                staged.GrammarLinks == 1 && staged.ArchivedRows == await ArchiveCount(), "complete reviewed transfer");
+            db.ChangeTracker.Clear();
+            var target = await db.AcademicPrograms.AsNoTracking().SingleAsync(x => x.Id == program.Id, ct);
+            var mapped = await db.GrammarLessons.AsNoTracking().SingleAsync(x => x.Id == lesson.Id, ct);
+            Require(!target.PublicIsPublished && target.PublicShortDescription == profile.ShortDescription &&
+                target.PublicDescription == profile.Description && target.PublicHighlights == profile.Highlights,
+                "exact draft content, never automatically published");
+            Require(mapped.RelatedProgramId == program.Id && mapped.RelatedCourseId == course.Id,
+                "new grammar link with old link intact");
+            Require(await db.CourseClasses.AnyAsync(x => x.Id == cls.Id && x.CourseId == course.Id, ct) &&
+                await db.CoursePublicProfiles.AnyAsync(x => x.Id == profile.Id && x.IsPublished, ct) &&
+                await db.NotificationBroadcasts.AnyAsync(x => x.Id == audience.Id && x.Audience == BroadcastAudience.Course &&
+                    x.TargetId == course.Id, ct), "operational legacy links and audience identity unchanged");
+            var feeCopy = await db.FeePlans.SingleAsync(x => x.ClassId == cls.Id, ct);
+            var weightCopy = await db.GradebookWeightPolicies.SingleAsync(x => x.ClassId == cls.Id, ct);
+            Require(feeCopy.Amount == fee.Amount && feeCopy.Title == fee.Title &&
+                weightCopy.AttendancePercent == weight.AttendancePercent && weightCopy.HomeworkPercent == weight.HomeworkPercent &&
+                weightCopy.QuizzesPercent == weight.QuizzesPercent, "exact inherited copies");
+            var provenance = await db.Database.SqlQueryRaw<string>("""
+                SELECT "SourceKind" || ':' || ("Payload"->>'SourceId') || ':' || ("Payload"->>'CopyId') AS "Value"
+                FROM public."LegacyCourseCutoverArchive" WHERE "SourceKind" IN ('FeeCopy','WeightCopy')
+                """).ToArrayAsync(ct);
+            Require(provenance.Contains($"FeeCopy:{fee.Id}:{feeCopy.Id}") &&
+                provenance.Contains($"WeightCopy:{weight.Id}:{weightCopy.Id}"), "durable original-to-copy provenance");
+            var after = await LegacyCutover.ReadAsync(db, ct);
+            var afterReview = review with { SourceFingerprint = LegacyCutover.Fingerprint(after) };
+            try
+            {
+                await ReviewedCutover.StageAsync(db, afterReview, ct);
+                throw new InvalidOperationException("PC05B duplicate staging succeeded.");
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("Existing archive requires reconciliation", StringComparison.Ordinal)) { }
+            Require(await ArchiveCount() == staged.ArchivedRows, "existing archive unchanged on second stage");
+            await tx.RollbackAsync(ct);
+        }
+        db.ChangeTracker.Clear();
+        Require(LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, settings.Database, ct)) == baseline &&
+            await db.Database.SqlQueryRaw<int>("""SELECT count(*)::integer AS "Value" FROM public."LegacyCourseCutoverArchive" """).SingleAsync(ct) == 0,
+            "source rows and archive restored after rollback");
+        Console.WriteLine("PC05B_REVIEWED_TRANSFER_REHEARSAL_COMPLETE");
+    }
+}

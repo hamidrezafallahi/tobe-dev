@@ -19,6 +19,9 @@ public class GrammarLesson : BaseEntity
     /// <summary>Catalog course whose classes teach this structure ("practise it in class").</summary>
     public int? RelatedCourseId { get; private set; }
     public Course? RelatedCourse { get; private set; }
+    // Reviewed transitional association; legacy link remains until public consumer cutover.
+    public int? RelatedProgramId { get; private set; }
+    public AcademicProgram? RelatedProgram { get; private set; }
 
     public ICollection<GrammarPracticeQuestion> PracticeQuestions { get; private set; } = new List<GrammarPracticeQuestion>();
 
@@ -90,7 +93,13 @@ public class GrammarLesson : BaseEntity
 
     public void SetRelatedCourse(int? courseId, int? currentUserId = null)
     {
-        RelatedCourseId = courseId is > 0 ? courseId : null;
+        var next = courseId is > 0 ? courseId : null;
+        if (next != RelatedCourseId)
+        {
+            RelatedProgramId = null;
+            RelatedProgram = null;
+        }
+        RelatedCourseId = next;
         MarkUpdated(currentUserId);
     }
 
