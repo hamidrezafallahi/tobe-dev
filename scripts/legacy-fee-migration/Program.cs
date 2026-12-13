@@ -4,10 +4,10 @@ using Microsoft.EntityFrameworkCore;
 using Tobe.LegacyFees;
 
 var readOnly = args.Length == 1 && (args[0] == "--report" || args[0] == "--cutover-report" || args[0] == "--readiness-report");
-var rehearsal = args.Length == 2 && args[0] == "--rehearse-reviewed";
+var rehearsal = args.Length == 2 && (args[0] == "--rehearse-reviewed" || args[0] == "--rehearse-final-schema");
 if (!readOnly && !rehearsal)
 {
-    Console.Error.WriteLine("Use --report, --cutover-report, --readiness-report, or --rehearse-reviewed <review.json> (disposable rollback only). No operational apply command exists.");
+    Console.Error.WriteLine("Use --report, --cutover-report, --readiness-report, or --rehearse-reviewed / --rehearse-final-schema <review.json> (disposable rollback only). No operational apply command exists.");
     return 2;
 }
 var connection = Environment.GetEnvironmentVariable("TOBE_FEE_REPORT_CONNECTION");
@@ -33,6 +33,14 @@ try
                 RespectRequiredConstructorParameters = true,
                 UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
             }, ct) ?? throw new InvalidOperationException("Explicit review required.");
+        if (args[0] == "--rehearse-final-schema")
+        {
+            var schema = await ReviewedCutover.RehearseFinalSchemaAsync(db, expected, review, ct);
+            Console.WriteLine(JsonSerializer.Serialize(new { database = expected, rolledBack = true, result = schema },
+                new JsonSerializerOptions { WriteIndented = true }));
+            // SQL-only evidence is not final application/route/production approval.
+            return 3;
+        }
         var result = await ReviewedCutover.RehearseAsync(db, expected, review, ct);
         Console.WriteLine(JsonSerializer.Serialize(new { database = expected, rolledBack = true, result },
             new JsonSerializerOptions { WriteIndented = true }));
@@ -58,7 +66,8 @@ try
         new JsonSerializerOptions { WriteIndented = true }));
     return report.CanPrepare ? 0 : 3;
 }
-catch (InvalidOperationException ex) when (ex.Message.StartsWith("PC05C reconciliation failed:", StringComparison.Ordinal))
+catch (InvalidOperationException ex) when (ex.Message.StartsWith("PC05C reconciliation failed:", StringComparison.Ordinal) ||
+    ex.Message.StartsWith("PC06C final schema failed:", StringComparison.Ordinal))
 {
     // Only controlled reconciliation diagnostics (table/constraint or class ID), not raw SQL or rows.
     Console.Error.WriteLine(ex.Message);
