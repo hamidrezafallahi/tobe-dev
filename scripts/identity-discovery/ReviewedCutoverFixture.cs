@@ -248,6 +248,34 @@ internal static class ReviewedCutoverFixture
                 publishedResult.Readiness.Routes.Any(x => x.CourseId == course.Id && x.CompatibleCandidate &&
                     x.Reason == "ExplicitRouteReviewRequired") &&
                 !publishedResult.Readiness.PublicParity, "published target preserves placement and MCP; route approval still required");
+            var routeReview = new RouteReview(publishedReview.SourceFingerprint,
+                publishedResult.Staging.ReviewFingerprint, [new(course.Id, program.Id)]);
+            var routeManifest = ReviewedRouteManifest.Build(publishedReview, publishedResult, routeReview);
+            Require(routeManifest.Version == 1 && routeManifest.Routes.Length == 1 &&
+                routeManifest.Routes[0] == new ApprovedLegacyRoute(course.Id, program.Id, "English", "A1"),
+                "exact reviewed portable legacy URL mapping");
+            void RejectRoute(RouteReview candidate, string reason)
+            {
+                try
+                {
+                    ReviewedRouteManifest.Build(publishedReview, publishedResult, candidate);
+                    throw new InvalidOperationException("PC06D invalid route review accepted.");
+                }
+                catch (InvalidOperationException ex) when (ex.Message.StartsWith("PC06D route review failed:", StringComparison.Ordinal) &&
+                    ex.Message.Contains(reason, StringComparison.Ordinal)) { }
+            }
+            RejectRoute(routeReview with { Routes = [] }, "approve each");
+            RejectRoute(routeReview with { Routes = [new(course.Id, program.Id), new(course.Id, program.Id)] }, "approve each");
+            RejectRoute(routeReview with { Routes = [new(course.Id, program.Id + 1)] }, "compatible pair");
+            RejectRoute(routeReview with { SourceFingerprint = new string('0',64) }, "stale");
+            try
+            {
+                ReviewedRouteManifest.Build(review, reconciled, new RouteReview(review.SourceFingerprint,
+                    reconciled.Staging.ReviewFingerprint, [new(course.Id, program.Id)]));
+                throw new InvalidOperationException("PC06D draft route accepted.");
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("unresolved public visibility", StringComparison.Ordinal)) { }
+            Console.WriteLine("PC06D_REVIEWED_ROUTE_MANIFEST_COMPLETE: exact coverage, compatible pairs, stale and draft rejection");
             await tx.RollbackToSavepointAsync("pc05d_published_target", ct);
             db.ChangeTracker.Clear();
             Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&
