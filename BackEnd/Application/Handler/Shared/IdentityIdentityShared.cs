@@ -25,14 +25,19 @@ internal static class TokenHelper
         {
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Email, user.Email),
-            new("email", user.Email),
             // Primary role first — GetRole() / FE login payload stay "Developer".
             new(ClaimTypes.Role, roleName),
             new("role", roleName),
             new(ClaimTypes.Name, user.FullName),
             new("name", user.FullName)
         };
+
+        // No fabricated email and no national-code/username claim.
+        if (!string.IsNullOrWhiteSpace(user.Email))
+        {
+            claims.Add(new Claim(ClaimTypes.Email, user.Email));
+            claims.Add(new Claim("email", user.Email));
+        }
 
         // Developer is ops superuser: satisfy Teacher/Staff/Director [Authorize(Roles=…)] checks.
         if (roleName.Equals(RoleNames.Developer, StringComparison.OrdinalIgnoreCase))

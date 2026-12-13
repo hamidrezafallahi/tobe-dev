@@ -43,7 +43,7 @@ public sealed class UserLifecycleService(AppDbContext context,IUnitOfWork db,IUs
         };
         int total=await query.CountAsync(ct);
         var items=await query.OrderByDescending(u=>u.Id).Skip((page-1)*take).Take(take)
-            .Select(u=>new ManagedUser(u.Id,u.Email,u.FullName,u.Phone,u.Role.Name,u.IsActive && !u.IsDeleted,u.IsDeleted,u.DeletedAt))
+            .Select(u=>new ManagedUser(u.Id,u.Email ?? "",u.FullName,u.Phone,u.Role.Name,u.IsActive && !u.IsDeleted,u.IsDeleted,u.DeletedAt))
             .ToListAsync(ct);
         return ServiceResult<ManagedUserPage>.Ok(new(items,total,page,take));
     }
@@ -73,10 +73,13 @@ public sealed class UserLifecycleService(AppDbContext context,IUnitOfWork db,IUs
         if(!Allowed(actor,target)) return ServiceResult<object>.Forbidden(Denied);
         if(!target!.IsDeleted) return ServiceResult<object>.Conflict("Account is not deleted.");
         if(target.Role.IsDeleted || !target.Role.IsActive) return ServiceResult<object>.Conflict("Account role is unavailable.");
+        if (target.Username is not null &&
+            await LoginNamePolicy.IsTakenAsync(db,target.Username,targetId,ct))
+            return ServiceResult<object>.Conflict("Username is already registered.");
         var email=IdentityNormalizer.Email(target.Email);var phone=IdentityNormalizer.Phone(target.Phone);
-        if(email.State!=IdentityValueState.Valid || phone.State==IdentityValueState.Invalid)
+        if(email.State==IdentityValueState.Invalid || (email.State==IdentityValueState.Missing && target.Username is null) || phone.State==IdentityValueState.Invalid)
             return ServiceResult<object>.Conflict("Identity requires manual review.");
-        var conflict=await IdentityReservation.CheckAsync(db,email.Canonical,phone.Canonical,targetId,ct);
+        var conflict=await IdentityReservation.CheckAsync(db,email.Canonical,null,targetId,ct);
         if(conflict!=IdentityConflict.None) return ServiceResult<object>.Failed("Identity requires manual review.",conflict==IdentityConflict.CapacityExceeded?503:409);
         bool before=target.IsActive;
         target.RestoreInactive(actor!.Id);
@@ -95,7 +98,7 @@ public sealed class UserLifecycleService(AppDbContext context,IUnitOfWork db,IUs
             !hasher.VerifyPassword(actor,actor.PasswordHash,currentPassword))
             return ServiceResult<object>.Forbidden("Explicit confirmation and current password are required.");
         if(!target!.IsDeleted || target.IsActive) return ServiceResult<object>.Conflict("Only an inactive soft-deleted account may be permanently deleted.");
-        if(IdentityReservation.IsInternalEmail(target.Email.Trim().ToLowerInvariant()))
+        if(IdentityReservation.IsInternalEmail(target.Email?.Trim().ToLowerInvariant()))
             return ServiceResult<object>.Conflict("A protected internal account cannot be permanently deleted.");
         // No production enablement until actual semantic dependency review and maintenance fence.
         if(!config.GetValue<bool>("UserLifecycle:HardDeleteEnabled") || !store.IsPostgres)

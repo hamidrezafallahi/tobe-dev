@@ -33,7 +33,7 @@ public class GetRecentPlacementAttemptsQueryHandler(IUnitOfWork db)
                 a.Id,
                 a.UserId,
                 a.User.FullName,
-                a.User.Email,
+                a.User.Email ?? "",
                 a.User.Phone,
                 a.RecommendedLevel,
                 a.RawScore,

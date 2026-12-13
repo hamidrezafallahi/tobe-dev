@@ -77,8 +77,10 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var authorId = await db.Users.Select(u => u.Id).FirstAsync();
             var teacherRoleId = await db.Users.Where(u => u.Role.Name == "Teacher").Select(u => u.RoleId).FirstAsync();
-            var teacherUser = User.Create(marker + "-teacher@example.test", "synthetic-hash", marker + " Teacher", teacherRoleId);
-            var hiddenUser = User.Create(marker + "-hidden@example.test", "synthetic-hash", marker + " Hidden", teacherRoleId);
+            var teacherUser = User.Create(null, "synthetic-hash", marker + " Teacher", teacherRoleId,
+                username: marker + "-teacher", isForeignNational: true);
+            var hiddenUser = User.Create(null, "synthetic-hash", marker + " Hidden", teacherRoleId,
+                username: marker + "-hidden", isForeignNational: true);
             db.Users.AddRange(teacherUser, hiddenUser);
             await db.SaveChangesAsync();
             var teacherProfile = TeacherProfile.Create(teacherUser.Id, "Public teacher", "Published biography", null, null, 5,
@@ -296,6 +298,8 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         Assert.Equal(marker, Property(Property(teacherDetail, "languages")[0], "language").GetString());
         Assert.False(TryProperty(teacherDetail, "email", out _));
         Assert.False(TryProperty(teacherDetail, "userId", out _));
+        Assert.False(TryProperty(teacherDetail, "username", out _));
+        Assert.False(TryProperty(teacherDetail, "isForeignNational", out _));
         Assert.Equal("not_found", Error(await Call("get_teacher", new() { ["profileId"] = hiddenProfileId })));
         var libraryPage = Data(await Call("list_public_library", new() { ["query"] = marker }));
         var libraryRows = Property(libraryPage, "records");

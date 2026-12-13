@@ -128,7 +128,7 @@ public class GetClassGradebookQueryHandler(IUnitOfWork db)
             rows.Add(new GradebookRowDto(
                 student.StudentUserId,
                 student.FullName,
-                student.Email,
+                student.Email ?? "",
                 attendancePct,
                 homeworkPct,
                 quizPct,

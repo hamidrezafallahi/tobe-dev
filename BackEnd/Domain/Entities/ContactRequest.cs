@@ -22,7 +22,7 @@ public class ContactRequest : BaseEntity
     public string FirstName { get; private set; } = string.Empty;
     public string LastName { get; private set; } = string.Empty;
 
-    /// <summary>Normalized Iranian mobile, 09xxxxxxxxx.</summary>
+    /// <summary>Iranian mobiles retain the legacy local form; other contacts use E.164.</summary>
     public string PhoneNumber { get; private set; } = string.Empty;
 
     public string? Email { get; private set; }
@@ -109,7 +109,7 @@ public class ContactRequest : BaseEntity
     {
         try
         {
-            return PlacementRequest.NormalizeIranMobile(value);
+            return PlacementRequest.NormalizeContactPhone(value);
         }
         catch (DomainException)
         {

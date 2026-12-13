@@ -247,6 +247,7 @@ public class AuditLogTests : IClassFixture<InstituteApiFactory>
         var name = fullName ?? "Audit Student";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = name,
             password = "Student#12345",

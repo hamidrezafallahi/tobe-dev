@@ -37,6 +37,7 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
             email = $"ra{Guid.NewGuid():N}"[..12] + "@institute.local",
             fullName = "Role Assignment",
             password = "Account#12345",
+            isForeignNational=true, username=$"fixture.{Guid.NewGuid():N}",
             role
         });
         Assert.Equal(expected, (await _client.SendAsync(req)).StatusCode);
@@ -121,14 +122,14 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         var identityTargetId = await CreateUserAsync(director, "Student");
         var email = $"import-{Guid.NewGuid():N}@institute.local";
         var bytes = Workbook(
-            ["ID", "FullName", "Email", "Phone", "Role", "Password", "IsActive"],
-            [null, "Imported Student", email, "۰۹۱۲۳۴۵۶۷۸۹", "Student", "Account#12345"],
+            ["ID", "FullName", "Email", "Phone", "Role", "Password", "IsActive", "IsForeignNational", "Username"],
+            [null, "Imported Student", email, "۰۹۱۲۳۴۵۶۷۸۹", "Student", "Account#12345", null, "FALSE", "0123456789"],
             [$"{studentId}", "Renamed Student", null, null, null, null, "FALSE"],
             [$"{directorId}", "Unauthorized name"],
             ["2147483647", "Unknown target"],
             ["invalid", "Invalid target"],
-            [null, "Duplicate email", email, null, "Student", "Account#12345"],
-            [null, "New Staff", $"import-{Guid.NewGuid():N}@institute.local", null, "Staff", "Account#12345"],
+            [null, "Duplicate email", email, null, "Student", "Account#12345", null, "TRUE", $"fixture.{Guid.NewGuid():N}"],
+            [null, "New Staff", $"import-{Guid.NewGuid():N}@institute.local", null, "Staff", "Account#12345", null, "TRUE", $"fixture.{Guid.NewGuid():N}"],
             [$"{identityTargetId}", "Updated Contact", "updated-import@institute.local", "09121234567"]);
 
         using var request = ImportRequest(staff, bytes);
@@ -183,7 +184,7 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         using var workbook = SpreadsheetDocument.Open(stream, false);
         var rows = workbook.WorkbookPart!.WorksheetParts.Single().Worksheet.GetFirstChild<SheetData>()!
             .Elements<Row>().ToList();
-        Assert.Equal(new[] { "ID", "FullName", "Email", "Phone", "Role", "IsActive", "MustChangePassword" },
+        Assert.Equal(new[] { "ID", "FullName", "Email", "Phone", "Role", "Password", "IsActive", "IsForeignNational", "Username", "MustChangePassword" },
             rows[0].Elements<Cell>().Select(cell => cell.InnerText));
         var roles = rows.Skip(1).Select(row => row.Elements<Cell>().ElementAt(4).InnerText).ToArray();
         Assert.Contains("Student", roles);
@@ -191,6 +192,69 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         Assert.Contains("Staff", roles);
         Assert.Contains("Director", roles);
         Assert.Contains("Developer", roles);
+        Assert.All(rows.Skip(1), row => {
+            var cells=row.Elements<Cell>().ToArray();
+            Assert.Equal("",cells[5].InnerText);
+            Assert.Equal("",cells[7].InnerText);
+            Assert.Equal("",cells[8].InnerText);
+        });
+    }
+
+    [Fact]
+    public async Task New_template_supports_shared_phones_and_optional_email_and_legacy_updates_only()
+    {
+        var director=await LoginAsync("director@institute.local","ChangeMe!123");
+        var first=$"fixture.{Guid.NewGuid():N}";
+        var second=$"fixture.{Guid.NewGuid():N}";
+        using var anonymousTemplate=await _client.GetAsync("/api/Users/template.xlsx");
+        Assert.Equal(HttpStatusCode.Unauthorized,anonymousTemplate.StatusCode);
+        using var templateReq=new HttpRequestMessage(HttpMethod.Get,"/api/Users/template.xlsx");
+        templateReq.Headers.Authorization=new AuthenticationHeaderValue("Bearer",director);
+        using var templateRes=await _client.SendAsync(templateReq);
+        templateRes.EnsureSuccessStatusCode();
+        using var templateStream=await templateRes.Content.ReadAsStreamAsync();
+        using var template=SpreadsheetDocument.Open(templateStream,false);
+        Assert.Equal(2,template.WorkbookPart!.Workbook.Sheets!.Elements<Sheet>().Count());
+        var usersSheet=(WorksheetPart)template.WorkbookPart.GetPartById(template.WorkbookPart.Workbook.Sheets.Elements<Sheet>().First().Id!.Value!);
+        Assert.Equal("Username",usersSheet.Worksheet.GetFirstChild<SheetData>()!.Elements<Row>().First().Elements<Cell>().Last().InnerText);
+        Assert.Equal(1u,usersSheet.Worksheet.GetFirstChild<Columns>()!.Elements<Column>().Single(c=>c.Min!.Value==9).Style!.Value);
+
+        var bytes=Workbook(
+            ["ID","FullName","Email","Phone","Role","Password","IsActive","IsForeignNational","Username"],
+            [null,"First",null,"+12025550123","Student","Account#12345",null,"TRUE",first],
+            [null,"Second",null,"+12025550123","Student","Account#12345",null,"TRUE",second],
+            [null,"Invalid ID",null,null,"Student","Account#12345",null,"FALSE","0123456780"],
+            [null,"Duplicate",null,null,"Student","Account#12345",null,"TRUE",first]);
+        using var req=ImportRequest(director,bytes);
+        using var response=await _client.SendAsync(req);
+        response.EnsureSuccessStatusCode();
+        var result=JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        Assert.Equal(2,result.GetProperty("created").GetInt32());
+        Assert.Equal(2,result.GetProperty("errors").GetArrayLength());
+        Assert.NotEmpty(await LoginAsync(first,"Account#12345"));
+        Assert.NotEmpty(await LoginAsync(second,"Account#12345"));
+
+        var id=await CreateUserAsync(director,"Student");
+        var legacy=Workbook(["ID","FullName","Email","Phone","Role","Password","IsActive"],
+            [$"{id}","Legacy update"],[null,"Legacy creation","new@example.invalid",null,"Student","Account#12345"]);
+        using var legacyReq=ImportRequest(director,legacy);
+        using var legacyRes=await _client.SendAsync(legacyReq);
+        legacyRes.EnsureSuccessStatusCode();
+        var legacyResult=JsonDocument.Parse(await legacyRes.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        Assert.Equal(1,legacyResult.GetProperty("updated").GetInt32());
+        Assert.Equal(0,legacyResult.GetProperty("created").GetInt32());
+        Assert.Single(legacyResult.GetProperty("errors").EnumerateArray());
+
+        // A safe directory-export row can be imported without clearing private identity fields.
+        var exportRow=Workbook(
+            ["ID","FullName","Email","Phone","Role","Password","IsActive","IsForeignNational","Username","MustChangePassword"],
+            [$"{id}","Safe roundtrip",null,null,"Student",null,"TRUE",null,null,"TRUE"]);
+        using var roundtripReq=ImportRequest(director,exportRow);
+        using var roundtripRes=await _client.SendAsync(roundtripReq);
+        roundtripRes.EnsureSuccessStatusCode();
+        var roundtrip=JsonDocument.Parse(await roundtripRes.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
+        Assert.Equal(1,roundtrip.GetProperty("updated").GetInt32());
+        Assert.Empty(roundtrip.GetProperty("errors").EnumerateArray());
     }
 
     [Fact]
@@ -256,6 +320,7 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
             email = $"ra{Guid.NewGuid():N}"[..12] + "@institute.local",
             fullName = $"Target {role}",
             password = "Account#12345",
+            isForeignNational=true, username=$"fixture.{Guid.NewGuid():N}",
             role
         });
         var res = await _client.SendAsync(req);

@@ -15,8 +15,8 @@ public class RegisterStudentCommandValidator : AbstractValidator<RegisterStudent
 {
     public RegisterStudentCommandValidator()
     {
-        RuleFor(x => x.Email).NotEmpty().EmailAddress();
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(8);
+        RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(256);
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(200);
     }
 }
@@ -33,13 +33,20 @@ public class RegisterStudentCommandHandler(
         const string rejected = "Registration could not be completed.";
         var email = IdentityNormalizer.Email(request.Email);
         var phone = IdentityNormalizer.Phone(request.Phone);
-        if (email.State != IdentityValueState.Valid || IdentityReservation.IsInternalEmail(email.Canonical!)
+        if (email.State == IdentityValueState.Invalid || IdentityReservation.IsInternalEmail(email.Canonical)
             || phone.State == IdentityValueState.Invalid)
             return ServiceResult<AuthTokensDto>.Failed(rejected);
 
-        // Serialize with admin creation and management writes before checking all account states.
+        // Serialize with admin creation and management writes; deleted accounts do not reserve identities.
         await using var tx = await writes.BeginAsync(cancellationToken);
-        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, phone.Canonical, null, cancellationToken);
+        // Public registration no longer permits email-only creation. Existing users retain email login.
+        if (request.IsForeignNational is not bool foreign) return ServiceResult<AuthTokensDto>.Failed(rejected);
+        var identity = LoginNamePolicy.Username(request.Username, foreign);
+        if (identity.State != IdentityValueState.Valid) return ServiceResult<AuthTokensDto>.Failed(rejected);
+        var username = identity.Canonical!;
+        if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
+            return ServiceResult<AuthTokensDto>.Failed(rejected);
+        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical, null, null, cancellationToken);
         if (conflict == IdentityConflict.CapacityExceeded)
             return ServiceResult<AuthTokensDto>.Failed("Registration is temporarily unavailable.", 503);
         if (conflict != IdentityConflict.None)
@@ -49,7 +56,8 @@ public class RegisterStudentCommandHandler(
         if (studentRole is null)
             return ServiceResult<AuthTokensDto>.Failed("Student role is not configured.");
 
-        var user = User.Create(email.Canonical!, "temp", request.FullName, studentRole.Id, phone.Canonical);
+        var user = User.Create(email.Canonical, "temp", request.FullName, studentRole.Id, phone.Canonical,
+            username: username, isForeignNational: request.IsForeignNational);
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password));
         db.Users.Add(user);
         AuthTokensDto tokens;
@@ -91,7 +99,7 @@ public class LoginCommandHandler(
         const string invalid = "Invalid email or password.";
         await using var tx = await writes.BeginAsync(cancellationToken);
         var identifier = request.Identifier.Trim();
-        string attemptIdentifier=identifier.ToLowerInvariant();
+        string attemptIdentifier=LoginNamePolicy.Normalize(identifier);
         User? user = null;
         if (identifier.Contains('@'))
         {
@@ -101,17 +109,24 @@ public class LoginCommandHandler(
         }
         else
         {
+            var username = attemptIdentifier;
+            user = await db.Users.Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.Username == username, cancellationToken);
             var phone = IdentityNormalizer.Phone(identifier);
-            if(phone.State==IdentityValueState.Valid) attemptIdentifier=phone.Canonical!;
-            // A phone is a mutable login handle, not proof of ownership. Password authentication
-            // and uniqueness across all accounts remain mandatory; no OTP/recovery claim is made.
             if (phone.State == IdentityValueState.Valid)
             {
                 var candidate = await db.Users.Include(u => u.Role)
                     .FirstOrDefaultAsync(u => u.Phone == phone.Canonical, cancellationToken);
-                if (candidate is not null &&
-                    await IdentityReservation.CheckAsync(db, null, phone.Canonical, candidate.Id, cancellationToken) == IdentityConflict.None)
-                    user = candidate;
+                if (candidate is not null)
+                {
+                    // An identifier that resolves to different accounts must never select either account.
+                    bool uniquePhone = await IdentityReservation.CheckAsync(db, null, phone.Canonical, candidate.Id, cancellationToken) == IdentityConflict.None;
+                    if (!uniquePhone || (user is not null && user.Id != candidate.Id))
+                        user = null;
+                    else
+                        user = candidate;
+                }
+                if (user is null) attemptIdentifier = phone.Canonical!;
             }
         }
 

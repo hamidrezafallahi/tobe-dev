@@ -6,7 +6,7 @@ using LanguageInstitute.Domain.Entities;
 namespace LanguageInstitute.Application.Common.Identity;
 
 /// <summary>Bounded per-process failed-login budget, complementing the existing IP policy.
-/// Known accounts share one budget across email and phone. Unknown identifiers are keyed without raw PII.</summary>
+/// Known accounts share one budget across username, email and phone. Unknown identifiers are keyed without raw PII.</summary>
 public sealed class LoginAttemptGate
 {
     private readonly object sync = new();

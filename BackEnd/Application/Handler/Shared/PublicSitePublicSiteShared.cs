@@ -57,7 +57,7 @@ internal static class PublicSiteMap
     public static TeacherProfileAdminDto ToAdminDto(User user, TeacherProfile? profile) => new(
         user.Id,
         user.FullName,
-        user.Email,
+        user.Email ?? "",
         user.IsActive,
         profile?.Id,
         profile?.Headline,

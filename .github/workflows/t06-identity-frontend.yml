@@ -37,5 +37,7 @@ jobs:
           find node_modules/next/dist/docs -type f | grep -E '(route-handler|server-and-client|cookies|use-client)' | head -40 || true
       - run: npm run smoke:i18n
       - run: node --experimental-strip-types scripts/users-mobile-unit.mjs
+      - run: node --experimental-strip-types scripts/login-name-unit.mjs
+      - run: node --experimental-strip-types scripts/public-registration-phone-unit.mjs
       - run: node scripts/users-contact-ux-smoke.mjs
       - run: npm run build

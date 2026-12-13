@@ -306,6 +306,7 @@ public class ServerPlaybackHubTests : IClassFixture<ServerPlaybackApiFactory>
         var email = $"sp{Guid.NewGuid():N}"[..12] + "@institute.local";
         var user = await SendAsync(director, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Server Playback Student",
             password = "Student#12345",

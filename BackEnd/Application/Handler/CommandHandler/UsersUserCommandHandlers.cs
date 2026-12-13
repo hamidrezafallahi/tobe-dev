@@ -13,8 +13,8 @@ public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
 {
     public CreateUserCommandValidator()
     {
-        RuleFor(x => x.Email).NotEmpty().EmailAddress();
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(8);
+        RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(256);
         RuleFor(x => x.FullName).NotEmpty();
         RuleFor(x => x.Role).NotEmpty()
             .Must(r => RoleNames.All.Contains(r, StringComparer.OrdinalIgnoreCase))
@@ -29,7 +29,7 @@ public class CreateUserCommandHandler(
 {
     public async Task<ServiceResult<UserDto>> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 8)
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 8 || request.Password.Length > 256)
             return ServiceResult<UserDto>.Failed("Password is required (minimum 8 characters).");
 
         var roleName = RoleNames.All.FirstOrDefault(r =>
@@ -42,17 +42,26 @@ public class CreateUserCommandHandler(
         if (!RoleNames.CanAssignRole(callerRole, roleName))
             return ServiceResult<UserDto>.Forbidden("You cannot create an account with this role.");
 
+        // All ordinary administrative creation paths, including workbook import, require identity.
+        // Internal seed/guest creation is separate and existing users are not retroactively required to supply it.
+        if (request.IsForeignNational is not bool foreign)
+            return ServiceResult<UserDto>.Failed("Choose nationality.");
+        var identity = LoginNamePolicy.Username(request.Username, foreign);
+        if (identity.State != IdentityValueState.Valid)
+            return ServiceResult<UserDto>.Failed(foreign ? "Use a valid username." : "Use a valid national code.");
+        var username = identity.Canonical!;
+        if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
+            return ServiceResult<UserDto>.Conflict("Username is already registered.");
+
         var email = IdentityNormalizer.Email(request.Email);
         var phone = IdentityNormalizer.Phone(request.Phone);
-        if (email.State != IdentityValueState.Valid || IdentityReservation.IsInternalEmail(email.Canonical!))
+        if (email.State == IdentityValueState.Invalid || IdentityReservation.IsInternalEmail(email.Canonical))
             return ServiceResult<UserDto>.Failed("Use a valid email address.");
         if (phone.State == IdentityValueState.Invalid)
             return ServiceResult<UserDto>.Failed("Use a valid phone number.");
-        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, phone.Canonical, null, cancellationToken);
+        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, null, null, cancellationToken);
         if (conflict == IdentityConflict.Email)
             return ServiceResult<UserDto>.Conflict("Email is already registered.");
-        if (conflict == IdentityConflict.Phone)
-            return ServiceResult<UserDto>.Conflict("Phone is already registered.");
         if (conflict == IdentityConflict.CapacityExceeded)
             return ServiceResult<UserDto>.Failed("Identity check is temporarily unavailable.", 503);
 
@@ -60,14 +69,15 @@ public class CreateUserCommandHandler(
         if (role is null)
             return ServiceResult<UserDto>.Failed("Role not found.");
 
-        var user = User.Create(email.Canonical!, "temp", request.FullName, role.Id, phone.Canonical, request.CurrentUserId);
+        var user = User.Create(email.Canonical, "temp", request.FullName, role.Id, phone.Canonical, request.CurrentUserId,
+            username, request.IsForeignNational);
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password), request.CurrentUserId);
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email, user.FullName, user.Phone, role.Name, user.IsActive, user.MustChangePassword));
+            user.Id, user.Email ?? "", user.FullName, user.Phone, role.Name, user.IsActive, user.MustChangePassword));
     }
 }
 
@@ -100,8 +110,8 @@ public class UpdateUserCommandHandler(
             if (!(request.KeepEmptyProfileFields && string.IsNullOrWhiteSpace(request.Email)))
             {
                 if (string.IsNullOrWhiteSpace(request.Email))
-                    return ServiceResult<UserDto>.Failed("Email is required.");
-                if (!string.Equals(request.Email.Trim().ToLowerInvariant(), user.Email, StringComparison.Ordinal))
+                    email = null;
+                else if (!string.Equals(request.Email.Trim().ToLowerInvariant(), user.Email, StringComparison.Ordinal))
                 {
                     var normalized = IdentityNormalizer.Email(request.Email);
                     if (normalized.State != IdentityValueState.Valid || IdentityReservation.IsInternalEmail(normalized.Canonical!))
@@ -123,17 +133,35 @@ public class UpdateUserCommandHandler(
 
         bool emailChanged = !string.Equals(email, user.Email, StringComparison.Ordinal);
         bool phoneChanged = !string.Equals(phone, user.Phone, StringComparison.Ordinal);
-        if (emailChanged || (phoneChanged && phone is not null))
+        if (emailChanged)
         {
-            var conflict = await IdentityReservation.CheckAsync(db, emailChanged ? email : null,
-                phoneChanged ? phone : null, user.Id, cancellationToken);
+            var conflict = await IdentityReservation.CheckAsync(db, email, null, user.Id, cancellationToken);
             if (conflict == IdentityConflict.Email)
                 return ServiceResult<UserDto>.Conflict("Email is already registered.");
-            if (conflict == IdentityConflict.Phone)
-                return ServiceResult<UserDto>.Conflict("Phone is already registered.");
             if (conflict == IdentityConflict.CapacityExceeded)
                 return ServiceResult<UserDto>.Failed("Identity check is temporarily unavailable.", 503);
         }
+
+        string? username = user.Username;
+        bool? nationality = user.IsForeignNational;
+        if (request.LoginIdentitySpecified || request.IsForeignNational is not null || request.Username is not null)
+        {
+            // Require both values together. Explicit null cannot remove an established login identity.
+            if (request.IsForeignNational is not bool foreign)
+                return ServiceResult<UserDto>.Failed("Choose nationality.");
+            var identity = LoginNamePolicy.Username(request.Username, foreign);
+            if (identity.State != IdentityValueState.Valid)
+                return ServiceResult<UserDto>.Failed(foreign ? "Use a valid username." : "Use a valid national code.");
+            username = identity.Canonical!;
+            nationality = foreign;
+            if (await LoginNamePolicy.IsTakenAsync(db, username, user.Id, cancellationToken))
+                return ServiceResult<UserDto>.Conflict("Username is already registered.");
+        }
+        if (email is null && username is null)
+            return ServiceResult<UserDto>.Failed("Email or username is required.");
+
+        bool loginIdentityChanged = nationality != user.IsForeignNational ||
+            !string.Equals(username, user.Username, StringComparison.Ordinal);
 
         bool rename = request.FullNameSpecified || request.FullName is not null;
         if (rename && (string.IsNullOrWhiteSpace(request.FullName) || request.FullName.Trim().Length > 200))
@@ -178,12 +206,13 @@ public class UpdateUserCommandHandler(
         if (rename && !string.Equals(request.FullName!.Trim(), user.FullName, StringComparison.Ordinal))
             user.Rename(request.FullName, request.CurrentUserId);
         if (stateChanged) user.SetActive(request.IsActive!.Value, request.CurrentUserId);
-        if (emailChanged) user.ChangeEmail(email!, request.CurrentUserId);
+        if (loginIdentityChanged) user.SetLoginIdentity(nationality!.Value, username!, request.CurrentUserId);
+        if (emailChanged) user.ChangeEmail(email, request.CurrentUserId);
         if (phoneChanged) user.ChangePhone(phone, request.CurrentUserId);
         if (resetPassword)
             user.SetPasswordHash(passwordHasher.HashPassword(user, request.NewPassword!), request.CurrentUserId);
 
-        if (roleChanged || stateChanged || resetPassword || emailChanged || phoneChanged)
+        if (roleChanged || stateChanged || resetPassword || emailChanged || phoneChanged || loginIdentityChanged)
             await IdentitySessions.RevokeAllAsync(db,user.Id,request.CurrentUserId,cancellationToken);
         if(roleChanged)
             db.AuditLogs.Add(AuditLog.Create(AuditActions.RoleChanged,AuditEntityTypes.User,user.Id,request.CurrentUserId,
@@ -196,13 +225,15 @@ public class UpdateUserCommandHandler(
         if (emailChanged || phoneChanged)
             db.AuditLogs.Add(AuditLog.Create("UserContactChanged", AuditEntityTypes.User, user.Id, request.CurrentUserId,
                 afterJson: System.Text.Json.JsonSerializer.Serialize(new { emailChanged, phoneChanged })));
+        if (loginIdentityChanged)
+            db.AuditLogs.Add(AuditLog.Create("UserLoginIdentityChanged", AuditEntityTypes.User, user.Id, request.CurrentUserId));
         if(resetPassword)
             db.AuditLogs.Add(AuditLog.Create("UserPasswordReset",AuditEntityTypes.User,user.Id,request.CurrentUserId));
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email, user.FullName, user.Phone, roleName, user.IsActive, user.MustChangePassword));
+            user.Id, user.Email ?? "", user.FullName, user.Phone, roleName, user.IsActive, user.MustChangePassword));
     }
 }
 

@@ -7,7 +7,7 @@ import { Field, Icon, cx } from "@components/ui/kit";
 import { errorText, failureFromRtk } from "@lib/errors";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
-import { normalizeIranMobile } from "@lib/publicSite";
+import { publicContactPhoneForApi } from "@lib/fa";
 import { useCUDDataMutation } from "@services/apiService";
 
 type Form = {
@@ -33,7 +33,7 @@ function validate(f: Form): Partial<Record<keyof Form, MessageKey>> {
   if (f.firstName.trim().length < 2) e.firstName = "contactForm.errFirst";
   if (f.lastName.trim().length < 2) e.lastName = "contactForm.errLast";
   if (!f.phone.trim()) e.phone = "contactForm.errPhoneRequired";
-  else if (!normalizeIranMobile(f.phone)) e.phone = "contactForm.errPhone";
+  else if (!publicContactPhoneForApi(f.phone)) e.phone = "contactForm.errPhone";
   if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = "contactForm.errEmail";
   if (f.message.length > MESSAGE_MAX) e.message = "contactForm.errMessage";
   return e;
@@ -74,7 +74,7 @@ export default function ContactClient() {
       return;
     }
 
-    const phone = normalizeIranMobile(f.phone)!;
+    const phone = publicContactPhoneForApi(f.phone)!;
     const opt = (v: string) => (v.trim() ? v.trim() : null);
     const result = await cud({
       url: "ContactRequests",
@@ -135,7 +135,7 @@ export default function ContactClient() {
           <input id="cr-last" className={inp("lastName")} autoComplete="family-name" maxLength={100} value={f.lastName} onChange={(e) => set("lastName", e.target.value)} onBlur={() => check("lastName")} aria-invalid={Boolean(errors.lastName)} />
         </Field>
         <Field label={t("contactForm.mobile")} error={err("phone")} hint={t("contactForm.mobileHint")} htmlFor="cr-phone">
-          <input id="cr-phone" className={cx(inp("phone"), "ltr")} type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder={t("contactForm.mobilePlaceholder")} value={f.phone} onChange={(e) => set("phone", e.target.value)} onBlur={() => check("phone")} aria-invalid={Boolean(errors.phone)} />
+          <input id="cr-phone" className={cx(inp("phone"), "ltr")} type="tel" inputMode="tel" autoComplete="tel" maxLength={128} placeholder={t("contactForm.mobilePlaceholder")} value={f.phone} onChange={(e) => set("phone", e.target.value)} onBlur={() => check("phone")} aria-invalid={Boolean(errors.phone)} />
         </Field>
         <Field label={t("contactForm.email")} optional error={err("email")} htmlFor="cr-email">
           <input id="cr-email" className={cx(inp("email"), "ltr")} type="email" autoComplete="email" maxLength={200} placeholder="name@example.com" value={f.email} onChange={(e) => set("email", e.target.value)} onBlur={() => check("email")} aria-invalid={Boolean(errors.email)} />

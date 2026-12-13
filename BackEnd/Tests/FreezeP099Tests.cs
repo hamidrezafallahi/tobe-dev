@@ -67,6 +67,7 @@ public class FreezeP099Tests : IClassFixture<InstituteApiFactory>
 
         using var missing = AuthedJson(staff, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "P099 No Password",
             role = "Student"
@@ -75,6 +76,7 @@ public class FreezeP099Tests : IClassFixture<InstituteApiFactory>
 
         using var ok = AuthedJson(staff, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "P099 With Password",
             password = "Student#12345",
