@@ -2,6 +2,13 @@ import type { Shape } from "@lib/i18n/shape";
 
 export const fa = {
   programPublic: {
+    requestClass: "درخواست تعیین سطح برای این کلاس",
+    selectionUnavailable: "کلاس انتخابی دیگر قابل درخواست نیست. کلاس دیگری انتخاب کنید یا درخواست عمومی ثبت کنید.",
+    generalRequest: "ادامه بدون انتخاب کلاس",
+    admission: "پذیرش",
+    reviewAdmission: "بررسی پذیرش زبان‌آموز",
+    admissionHint: "کلاس درخواستی #{id}؛ ابتدا زبان‌آموز و نتیجه تعیین سطح را بررسی کنید. انتخاب کلاس رزرو نیست.",
+    requested: "کلاس درخواستی",
     title: "برنامه‌های آموزشی",
     lead: "برنامه مناسب خود را انتخاب کنید و کلاس‌ها، سطح‌ها و شهریه هر کلاس را ببینید.",
     legacy: "دوره‌های قدیمی",
@@ -60,6 +67,13 @@ export const fa = {
 
 export const en: Shape<typeof fa> = {
   programPublic: {
+    requestClass: "Request placement for this class",
+    selectionUnavailable: "The selected class is no longer available. Choose another class or request general consultation.",
+    generalRequest: "Continue without a selected class",
+    admission: "Admission",
+    reviewAdmission: "Review student admission",
+    admissionHint: "Requested class #{id}; verify the student and placement result first. This is not a reservation.",
+    requested: "Requested class",
     title: "Academic programs",
     lead: "Choose a program and explore its classes, levels and individual tuition.",
     legacy: "Existing courses",

@@ -250,6 +250,8 @@ export interface TeacherDashboard {
 
 export interface PublicScheduleItem {
   occurrenceId: number;
+  programId?: number | null;
+  programName?: string | null;
   classId: number;
   classTitle: string;
   level: string;
@@ -357,6 +359,8 @@ export interface PublicCourseClassFull {
   slots?: ClassSlot[] | null;
   courseId?: number | null;
   courseName?: string | null;
+  programId?: number | null;
+  programName?: string | null;
   deliveryMode?: string;
   format?: string;
 }

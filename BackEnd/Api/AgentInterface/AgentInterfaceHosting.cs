@@ -47,7 +47,7 @@ public static class AgentInterfaceHosting
                         tools.Add(McpServerTool.Create(typeof(PublicDiscoveryTools).GetMethod(name)!,
                             target: null, options: new() { Services = http.RequestServices }));
                     foreach (var name in new[] { nameof(PublicSiteTools.ListFaqs), nameof(PublicSiteTools.GetCurrentAnnouncement),
-                        nameof(PublicSiteTools.ListTeachers), nameof(PublicSiteTools.GetTeacher), nameof(PublicSiteTools.ListLibrary) })
+                        nameof(PublicSiteTools.ListTeachers), nameof(PublicSiteTools.GetTeacher), nameof(PublicSiteTools.ListPrograms), nameof(PublicSiteTools.ListProgramClasses), nameof(PublicSiteTools.ListLibrary) })
                         tools.Add(McpServerTool.Create(typeof(PublicSiteTools).GetMethod(name)!,
                             target: null, options: new() { Services = http.RequestServices }));
                 }

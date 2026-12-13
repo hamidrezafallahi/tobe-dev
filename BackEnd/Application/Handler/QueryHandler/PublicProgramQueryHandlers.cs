@@ -18,13 +18,46 @@ internal static class PublicProgramCatalog
 
     // Keep legacy classes on their existing course pages until reviewed cutover.
     // These are discoverable offerings, not guaranteed reservations.
-    internal static IQueryable<CourseClass> OpenClasses(IUnitOfWork db, DateOnly today) =>
+    internal static IQueryable<CourseClass> VisibleClasses(IUnitOfWork db, DateOnly today) =>
         db.CourseClasses.AsNoTracking().Where(c => c.ProgramId != null && c.CourseId == null
             && c.IsActive && !c.IsDeleted && c.Program != null && c.Program.IsActive
             && !c.Program.IsDeleted && c.Program.PublicIsPublished && c.Program.PublicLanguage != null
             && c.Format != ClassFormat.Private && c.Teacher != null && c.Teacher.IsActive && !c.Teacher.IsDeleted
+            && c.Term.Status == AcademicTermStatus.Open && !c.Term.IsDeleted && c.Term.EndDate >= today);
+
+    internal static IQueryable<CourseClass> OpenClasses(IUnitOfWork db, DateOnly today) => VisibleClasses(db, today)
+        .Where(c => c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active) < c.Capacity);
+
+    // Legacy offerings remain eligible only through an explicitly published course.
+    internal static IQueryable<CourseClass> LegacyVisibleClasses(IUnitOfWork db, DateOnly today) =>
+        db.CourseClasses.AsNoTracking().Where(c => c.CourseId != null && c.IsActive && !c.IsDeleted
+            && c.Format != ClassFormat.Private && c.Teacher != null && c.Teacher.IsActive && !c.Teacher.IsDeleted
             && c.Term.Status == AcademicTermStatus.Open && !c.Term.IsDeleted && c.Term.EndDate >= today
-            && c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active) < c.Capacity);
+            && db.CoursePublicProfiles.Any(p => p.CourseId == c.CourseId && p.IsPublished && !p.IsDeleted
+                && p.Course.IsActive && !p.Course.IsDeleted));
+
+    internal static IQueryable<CourseClass> LegacyOpenClasses(IUnitOfWork db, DateOnly today) => LegacyVisibleClasses(db, today)
+        .Where(c => c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active) < c.Capacity);
+
+    internal static async Task<PublicPlacementClassDto?> FindPlacementClassAsync(IUnitOfWork db, int classId, CancellationToken ct)
+    {
+        if (classId <= 0) return null;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var direct = await OpenClasses(db, today).Where(c => c.Id == classId)
+            .Select(c => new PublicPlacementClassDto(c.Id, c.Title, c.Level, c.Program!.PublicLanguage!, c.Term.Name,
+                c.ProgramId, c.Program.Name, null, c.DeliveryMode.ToString(), c.Format.ToString(),
+                c.Capacity - c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active))).FirstOrDefaultAsync(ct);
+        if (direct is not null) return direct;
+        var legacy = await LegacyOpenClasses(db, today).Where(c => c.Id == classId)
+            .Select(c => new { c.Id, c.Title, c.Level, TermName = c.Term.Name, c.ProgramId, c.CourseId,
+                c.DeliveryMode, c.Format, Seats = c.Capacity - c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active) })
+            .FirstOrDefaultAsync(ct);
+        if (legacy is null) return null;
+        var language = await db.CoursePublicProfiles.Where(p => p.CourseId == legacy.CourseId && p.IsPublished && !p.IsDeleted)
+            .Select(p => p.Language).FirstOrDefaultAsync(ct);
+        return language is null ? null : new PublicPlacementClassDto(legacy.Id, legacy.Title, legacy.Level, language,
+            legacy.TermName, legacy.ProgramId, null, legacy.CourseId, legacy.DeliveryMode.ToString(), legacy.Format.ToString(), legacy.Seats);
+    }
 
     internal static ProgramPublicProfileAdminDto Admin(AcademicProgram p) =>
         new(p.Id, p.Name, p.IsActive, p.PublicLanguage, p.PublicShortDescription, p.PublicDescription,
@@ -82,7 +115,7 @@ public class GetPublicProgramQueryHandler(IUnitOfWork db)
         // Only disclose names of teachers who explicitly have a published public profile.
         var teachers = await db.TeacherProfiles.AsNoTracking()
             .Where(t => teacherIds.Contains(t.UserId) && t.IsPublished && t.User.IsActive && !t.User.IsDeleted)
-            .Select(t => new { t.UserId, t.User.FullName }).ToDictionaryAsync(t => t.UserId, t => t.FullName, ct);
+            .Select(t => new { t.UserId, t.Id, t.User.FullName }).ToDictionaryAsync(t => t.UserId, ct);
         var classes = new List<PublicProgramClassDto>();
         foreach (var row in rows)
         {
@@ -90,9 +123,10 @@ public class GetPublicProgramQueryHandler(IUnitOfWork db)
             // Do not advertise a guessed course-level fee: use the same resolver as invoice issuance.
             var fee = await FeePlanResolver.ResolveAsync(db, c, ct);
             classes.Add(new(c.Id, c.Title, c.Level, row.TermName, row.Start, row.End,
-                teachers.GetValueOrDefault(c.TeacherUserId!.Value), c.Capacity, Math.Max(0, c.Capacity - row.Active),
+                teachers.GetValueOrDefault(c.TeacherUserId!.Value)?.FullName, c.Capacity, Math.Max(0, c.Capacity - row.Active),
                 c.DeliveryMode.ToString(), c.Format.ToString(), c.PlannedSessionCount, c.SessionDurationMinutes,
-                c.SyllabusSummary, fee.Amount, fee.Currency, slots.GetValueOrDefault(c.Id) ?? []));
+                c.SyllabusSummary, fee.Amount, fee.Currency, slots.GetValueOrDefault(c.Id) ?? [],
+                teachers.GetValueOrDefault(c.TeacherUserId!.Value)?.Id));
         }
         return ServiceResult<PublicProgramDetailDto>.Ok(new(p.Id, p.Name, p.PublicLanguage!, p.PublicShortDescription,
             p.PublicDescription, p.PublicHighlights?.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [],
@@ -134,5 +168,16 @@ public class UpsertProgramPublicProfileCommandHandler(IUnitOfWork db, IClassPlan
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return ServiceResult<ProgramPublicProfileAdminDto>.Ok(PublicProgramCatalog.Admin(p));
+    }
+}
+
+public class GetPublicPlacementClassQueryHandler(IUnitOfWork db)
+    : IRequestHandler<GetPublicPlacementClassQuery, ServiceResult<PublicPlacementClassDto>>
+{
+    public async Task<ServiceResult<PublicPlacementClassDto>> Handle(GetPublicPlacementClassQuery request, CancellationToken ct)
+    {
+        var selected = await PublicProgramCatalog.FindPlacementClassAsync(db, request.ClassId, ct);
+        return selected is null ? ServiceResult<PublicPlacementClassDto>.NotFound("Class is no longer available for public placement.")
+            : ServiceResult<PublicPlacementClassDto>.Ok(selected);
     }
 }

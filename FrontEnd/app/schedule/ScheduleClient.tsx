@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { catalogClassHref } from "@lib/programSeo";
 import { classModeKeys } from "@components/site/levels";
 import WeekGrid, { addDays, clockHM, levelTone, weekStart, ymd, type WeekEvent } from "@components/ui/WeekGrid";
 import { Chips, Empty, Icon, Lvl, Pill } from "@components/ui/kit";
@@ -23,8 +24,8 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
   const thisWeek = useMemo(() => weekStart(new Date()), []);
   const [offset, setOffset] = useState(0);
   const start = addDays(thisWeek, offset * 7);
-  const { data, isFetching } = useApi<PublicSchedule>(offset === 0 ? null : `PublicSchedule?from=${ymd(start)}`, { id: `sched-${offset}` });
-  const sched = offset === 0 ? initial : data;
+  const { currentData, isFetching } = useApi<PublicSchedule>(offset === 0 ? null : `PublicSchedule?from=${ymd(start)}`, { id: `sched-${offset}`, fresh:true });
+  const sched = offset === 0 ? initial : currentData;
   const [band, setBand] = useState<Band>("all");
   const [teacher, setTeacher] = useState("all");
   const todayIdx = offset === 0 ? satIndex(new Date().getDay()) : null;
@@ -42,13 +43,13 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
     day: dayOf(i),
     start: hours(i.startsAtUtc),
     end: hours(i.endsAtUtc),
-    title: i.courseName ?? i.classTitle,
+    title: i.programName ?? i.courseName ?? i.classTitle,
     line: [hhmm(hours(i.startsAtUtc)), i.level, ...modes(i)].join(" · "),
     extra: i.seatsLeft ? t("schedulePage.seatsLeft", { count: i.seatsLeft }) : t("schedulePage.full"),
     tone: i.isLive ? "live" : levelTone(i.level),
     full: i.seatsLeft === 0,
-    href: i.courseId ? `/courses/${i.courseId}` : undefined,
-    label: [i.courseName ?? i.classTitle, i.teacherName ?? "", ...modes(i), i.seatsLeft ? t("schedulePage.seatsLeft", { count: i.seatsLeft }) : t("schedulePage.full")].join(t("fmt.listSep")),
+    href: catalogClassHref(i),
+    label: [i.programName ?? i.courseName ?? i.classTitle, i.teacherName ?? "", ...modes(i), i.seatsLeft ? t("schedulePage.seatsLeft", { count: i.seatsLeft }) : t("schedulePage.full")].join(t("fmt.listSep")),
   }));
   const dayLabels = Array.from({ length: 7 }, (_, i) => fmtDate(addDays(start, i), false));
   const dayNums = Array.from({ length: 7 }, (_, i) => fmtIntl(addDays(start, i), { day: "numeric" }));
@@ -126,7 +127,7 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
                   <Empty icon="cal" title={t("schedulePage.emptyDayT")} text={t("schedulePage.emptyDayS")} />
                 ) : (
                   dayItems.map((i) => (
-                    <Link key={i.occurrenceId} className="card s flex items-center gap-4" href={i.courseId ? `/courses/${i.courseId}` : "/placement-request"}>
+                    <Link key={i.occurrenceId} className="card s flex items-center gap-4" href={catalogClassHref(i) ?? "/placement-request"}>
                       <span className="flex flex-col gap-3" style={{ alignItems: "center", minWidth: 52, gap: 0 }}>
                         <b className="tabular-nums">{hhmm(hours(i.startsAtUtc))}</b>
                         <span className="xs mut tabular-nums">{hhmm(hours(i.endsAtUtc))}</span>
@@ -135,7 +136,7 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
                       <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2 }}>
                         <span className="flex items-center gap-2">
                           <Lvl level={i.level} />
-                          <b className="sm">{i.courseName ?? i.classTitle}</b>
+                          <b className="sm">{i.programName ?? i.courseName ?? i.classTitle}</b>
                         </span>
                         <span className="xs mut">{[i.teacherName, ...modes(i)].filter(Boolean).join(" · ")}</span>
                       </span>

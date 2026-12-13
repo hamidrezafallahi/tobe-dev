@@ -55,3 +55,8 @@
 - blocker:
 - بعدی:
 ```
+
+### PC-04D — Program catalog SEO
+- Primary /programs navigation and detail canonical; dynamic sitemap and program JSON-LD.
+- Reviewed runtime temporary redirect map, default empty. Retain source if target unavailable, mismatched ownership/language/level, or old open class remains. No irreversible redirect until reviewed PC-05/06 migration.
+- Real isolated HTTP checks for 307, retained 200, sitemap exclusion, publication rollback and robots; schema and mobile browser regression. CI pending. Production crawl/indexing and Search Console not verified.

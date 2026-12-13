@@ -742,6 +742,8 @@ export interface PlacementClassSuggestion {
   seatsRemaining: number;
   alreadyEnrolled: boolean;
   termClosed: boolean;
+  programId?: number | null;
+  programName?: string | null;
   termName?: string | null;
   deliveryMode?: string;
   format?: string;
@@ -1013,6 +1015,7 @@ export interface RatingSummary {
 
 export interface PublicCourseCard {
   id: number;
+  programId?: number | null;
   name: string;
   programName: string;
   levelCode: string;
@@ -1048,6 +1051,7 @@ export interface PublicCourseClass {
 
 export interface PublicCourseDetail {
   id: number;
+  programId?: number | null;
   name: string;
   programName: string;
   programDescription?: string | null;
@@ -1223,6 +1227,8 @@ export interface PlacementRequestItem {
   updatedAt?: string | null;
   requestedClassId?: number | null;
   requestedClassTitle?: string | null;
+  requestedProgramId?: number | null;
+  requestedProgramName?: string | null;
 }
 
 export interface PlacementRequestList {

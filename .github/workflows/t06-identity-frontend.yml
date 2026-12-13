@@ -87,6 +87,7 @@ jobs:
           api_pid=$!
           for i in {1..90}; do if curl -fsS http://127.0.0.1:18080/health >/dev/null; then break; fi; if ! kill -0 "$api_pid" 2>/dev/null; then cat /tmp/pc02d-api.log; exit 1; fi; sleep 1; done
           curl -fsS http://127.0.0.1:18080/health >/dev/null
+          export LEGACY_COURSE_REDIRECTS="$(node scripts/program-seo-fixture.mjs)"
           cp -a public .next/standalone/public
           mkdir -p .next/standalone/.next
           cp -a .next/static .next/standalone/.next/static
@@ -98,3 +99,4 @@ jobs:
           node scripts/scheduling-browser-smoke.mjs
           node scripts/billing-browser-smoke.mjs
           node scripts/program-public-browser-smoke.mjs
+          node scripts/program-seo-http-smoke.mjs

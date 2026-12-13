@@ -7,6 +7,7 @@ import { Crumbs } from "@components/ui/kit";
 import { siteBaseUrl } from "@lib/api";
 import { getI18n } from "@lib/i18n/server";
 import { serverGet } from "@lib/serverApi";
+import { legacyRedirectMap } from "@lib/legacyCourseRedirects";
 import type { PublicCourseCard } from "@models/index";
 import type { PublicSchedule } from "@models/redesign";
 
@@ -25,11 +26,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function CoursesPage({ searchParams }: { searchParams: Promise<{ level?: string; lang?: string }> }) {
   const [courses, schedule, sp] = await Promise.all([
-    serverGet<PublicCourseCard[]>("PublicCourses"),
+    serverGet<PublicCourseCard[]>("PublicCourses",0),
     serverGet<PublicSchedule>("PublicSchedule"),
     searchParams,
   ]);
-  const list = courses ?? [];
+  const redirected=await legacyRedirectMap(courses);
+  const list = (courses ?? []).filter(c=>!redirected.has(c.id));
   const { t } = await getI18n();
 
   return (

@@ -56,6 +56,7 @@ export default function PlacementAdmitPage() {
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
   const [studentId, setStudentId] = useState("");
+  const [requestedClassId,setRequestedClassId] = useState<number|null>(null);
   const [q, setQ] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -70,7 +71,10 @@ export default function PlacementAdmitPage() {
   const { run } = useAction();
 
   useEffect(() => {
-    const fromUrl = new URLSearchParams(window.location.search).get("studentUserId");
+    const query=new URLSearchParams(window.location.search);
+    const fromUrl = query.get("studentUserId");
+    const requested=query.get("requestedClassId");
+    if(requested&&/^[1-9]\d{0,9}$/.test(requested)&&Number(requested)<=2147483647)setRequestedClassId(Number(requested));
     if (fromUrl && /^\d+$/.test(fromUrl)) setStudentId(fromUrl);
   }, []);
 
@@ -88,12 +92,12 @@ export default function PlacementAdmitPage() {
   const term = toLatinDigits(q.trim()).toLowerCase();
   const matches = term
     ? (students.data ?? [])
-        .filter((s) => s.fullName.toLowerCase().includes(term) || s.email.toLowerCase().includes(term) || (s.phone ?? "").includes(term))
+        .filter((s) => s.fullName.toLowerCase().includes(term) || (s.email ?? "").toLowerCase().includes(term) || (s.phone ?? "").includes(term))
         .slice(0, 8)
     : [];
   const classOf = useMemo(() => new Map((classes.data ?? []).map((c) => [Number(c.id), c])), [classes.data]);
 
-  const info = admission.data;
+  const info = admission.currentData?.studentUserId === Number(studentId) ? admission.currentData : undefined;
   const attempt = info?.latestAttempt ?? null;
   const picked = (students.data ?? []).find((s) => String(s.id) === studentId);
   const pickedRecent = recentList.find((a) => String(a.studentUserId) === studentId);
@@ -101,7 +105,7 @@ export default function PlacementAdmitPage() {
   const suggestions = info?.suggestedClasses ?? [];
   const rows = suggestions
     .filter((c) => c.seatsRemaining > 0 || c.alreadyEnrolled)
-    .sort((a, b) => Number(Boolean(blockReason(a))) - Number(Boolean(blockReason(b))));
+    .sort((a, b) => Number(Boolean(blockReason(a))) - Number(Boolean(blockReason(b))) || Number(b.classId===requestedClassId)-Number(a.classId===requestedClassId));
   const full = suggestions.filter((c) => c.seatsRemaining <= 0 && !c.alreadyEnrolled);
 
   function pick(id: number | string) {
@@ -111,7 +115,7 @@ export default function PlacementAdmitPage() {
   }
 
   async function enroll(c: PlacementClassSuggestion) {
-    if (!studentId) return;
+    if (!studentId || admission.isFetching || !info || blockReason(c) || !suggestions.some(s=>s.classId===c.classId)) return;
     setDone(null);
     setBusyId(c.classId);
     const r = await run<Enrolled>(`Classes/${c.classId}/enroll`, "POST", { studentUserId: Number(studentId) });
@@ -266,6 +270,7 @@ export default function PlacementAdmitPage() {
           </aside>
 
           <section className="flex flex-col gap-4" aria-label={t("admit.sameLevel")}>
+            {requestedClassId!==null?<div className="note sm">{t("programPublic.admissionHint",{id:requestedClassId})}</div>:null}
             {!studentId ? (
               <div className="card">
                 <Empty icon="users" title={t("admit.pickT")} text={t("admit.pickS")} />
@@ -334,6 +339,7 @@ export default function PlacementAdmitPage() {
                         return (
                           <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                             <b className="sm">{c.title}</b>
+                            {c.programName?<span className="xs mut">{c.programName}</span>:null}{c.classId===requestedClassId?<Pill tone="teal">{t("programPublic.requested")}</Pill>:null}
                             {c.termName || classModeKeys(c).length ? (
                               <span className="xs mut">{[c.termName, ...classModeKeys(c).map((k) => t(k))].filter(Boolean).join(" · ")}</span>
                             ) : null}
