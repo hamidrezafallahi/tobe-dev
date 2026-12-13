@@ -87,7 +87,7 @@ public static class LegacyCutover
         var digests = await db.Database.SqlQueryRaw<string>("""
             SELECT concat(v.name, ':', v.digest) AS "Value" FROM (VALUES
                 ('courses', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."Courses" t)),
-                ('programs', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."AcademicPrograms" t)),
+                ('programs', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."Programs" t)),
                 ('classes', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."CourseClasses" t)),
                 ('profiles', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."CoursePublicProfiles" t)),
                 ('grammar', (SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]')) FROM public."GrammarLessons" t WHERE t."RelatedCourseId" IS NOT NULL)),
