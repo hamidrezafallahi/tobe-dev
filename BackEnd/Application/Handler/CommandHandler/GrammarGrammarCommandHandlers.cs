@@ -154,7 +154,8 @@ internal static class GrammarExtras
                     return "Review the existing program association before changing its legacy course.";
                 return null;
             }
-            if (preserveLegacy) return null;
+            // Omitted legacy input must not detach a historical link during the UI cutover.
+            if (preserveLegacy || courseId is null) return null;
             if (courseId is > 0 && !await db.Courses.AnyAsync(c => c.Id == courseId, ct))
                 return "Related course not found.";
             lesson.SetRelatedCourse(courseId, actor);
