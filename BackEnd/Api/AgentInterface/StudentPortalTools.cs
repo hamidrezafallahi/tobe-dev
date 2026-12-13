@@ -23,82 +23,82 @@ public sealed class StudentPortalTools
     }
 
     [McpServerTool(Name = "list_my_schedule", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("true")]
+    [Description("List scheduled session metadata in your enrolled classes. No room codes or meeting credentials. Cursor afterId, limit 1-20.")]
     public static async Task<DiscoveryResult<DiscoveryPage<StudentScheduleCard>>> ListSchedule(ISender sender, IHttpContextAccessor context,
-        CancellationToken cancellationToken = default)
+        int afterId = 0, int limit = 10, CancellationToken cancellationToken = default)
     {
         var student = await PlacementEnrollmentTools.StudentAsync(context, AgentScopes.StudentClassesRead, Feature);
         if (student == null) return new(false, "forbidden", null);
-        return await sender.Send(new List scheduled session metadata in your enrolled classes. No room codes or meeting credentials.(student.Value), cancellationToken);
+        return await sender.Send(new ListAgentStudentSchedule(student.Value, afterId, limit), cancellationToken);
     }
 
     [McpServerTool(Name = "list_my_assignments", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("true")]
+    [Description("List your own assignments and submission status, score and feedback. No answers, submission bodies or file paths. Cursor afterId, limit 1-20.")]
     public static async Task<DiscoveryResult<DiscoveryPage<StudentAssignmentCard>>> ListAssignments(ISender sender, IHttpContextAccessor context,
-        CancellationToken cancellationToken = default)
+        int afterId = 0, int limit = 10, CancellationToken cancellationToken = default)
     {
         var student = await PlacementEnrollmentTools.StudentAsync(context, AgentScopes.StudentAssignmentsRead, Feature);
         if (student == null) return new(false, "forbidden", null);
-        return await sender.Send(new List your own assignments and submission status, score and feedback. No answers, submission bodies or file paths.(student.Value), cancellationToken);
+        return await sender.Send(new ListAgentStudentAssignments(student.Value, afterId, limit), cancellationToken);
     }
 
     [McpServerTool(Name = "list_my_attendance", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("true")]
+    [Description("List only your own attendance records. No staff notes or roster. Cursor afterId, limit 1-20.")]
     public static async Task<DiscoveryResult<DiscoveryPage<StudentAttendanceCard>>> ListAttendance(ISender sender, IHttpContextAccessor context,
-        CancellationToken cancellationToken = default)
-    {
-        var student = await PlacementEnrollmentTools.StudentAsync(context, AgentScopes.StudentProgressRead, Feature);
-        if (student == null) return new(false, "forbidden", null);
-        return await sender.Send(new List only your own attendance records. No staff notes or roster.(student.Value), cancellationToken);
-    }
-
-    [McpServerTool(Name = "get_my_progress", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("false Cursor afterId, limit 1-20.")]
-    public static async Task<DiscoveryResult<StudentProgressDto>> GetProgress(ISender sender, IHttpContextAccessor context,
         int afterId = 0, int limit = 10, CancellationToken cancellationToken = default)
     {
         var student = await PlacementEnrollmentTools.StudentAsync(context, AgentScopes.StudentProgressRead, Feature);
         if (student == null) return new(false, "forbidden", null);
-        return await sender.Send(new Read your own progress for one actively enrolled class using the existing gradebook calculation.(student.Value, afterId, limit), cancellationToken);
+        return await sender.Send(new ListAgentStudentAttendance(student.Value, afterId, limit), cancellationToken);
+    }
+
+    [McpServerTool(Name = "get_my_progress", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Read your own progress for one actively enrolled class using the existing gradebook calculation.")]
+    public static async Task<DiscoveryResult<StudentProgressDto>> GetProgress(ISender sender, IHttpContextAccessor context,
+        int classId, CancellationToken cancellationToken = default)
+    {
+        var student = await PlacementEnrollmentTools.StudentAsync(context, AgentScopes.StudentProgressRead, Feature);
+        if (student == null) return new(false, "forbidden", null);
+        return await sender.Send(new GetAgentStudentProgress(student.Value, classId), cancellationToken);
     }
 
     [McpServerTool(Name = "list_my_invoices", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("true")]
+    [Description("Read your own issued invoice summaries and stored payment status; no payment execution or gateway information. Cursor afterId, limit 1-20.")]
     public static async Task<DiscoveryResult<DiscoveryPage<StudentInvoiceCard>>> ListInvoices(ISender sender, IHttpContextAccessor context,
-        CancellationToken cancellationToken = default)
+        int afterId = 0, int limit = 10, CancellationToken cancellationToken = default)
     {
         var student = await PlacementEnrollmentTools.StudentAsync(context, AgentScopes.StudentInvoicesRead, Feature);
         if (student == null) return new(false, "forbidden", null);
-        return await sender.Send(new Read your own issued invoice summaries and stored payment status; no payment execution or gateway information.(student.Value), cancellationToken);
+        return await sender.Send(new ListAgentStudentInvoices(student.Value, afterId, limit), cancellationToken);
     }
 
     [McpServerTool(Name = "list_my_learning_resources", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("true")]
+    [Description("Read assigned library resource metadata. No file paths, tokens or download credentials. Cursor afterId, limit 1-20.")]
     public static async Task<DiscoveryResult<DiscoveryPage<StudentLibraryCard>>> ListLibrary(ISender sender, IHttpContextAccessor context,
-        CancellationToken cancellationToken = default)
+        int afterId = 0, int limit = 10, CancellationToken cancellationToken = default)
     {
         var student = await PlacementEnrollmentTools.StudentAsync(context, AgentScopes.StudentClassesRead, Feature);
         if (student == null) return new(false, "forbidden", null);
-        return await sender.Send(new Read assigned library resource metadata. No file paths, tokens or download credentials.(student.Value), cancellationToken);
+        return await sender.Send(new ListAgentStudentLibrary(student.Value, afterId, limit), cancellationToken);
     }
 
     [McpServerTool(Name = "list_my_live_sessions", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("true")]
+    [Description("Read metadata of open sessions in your active classes. No join tokens, room codes or participant roster. Cursor afterId, limit 1-20.")]
     public static async Task<DiscoveryResult<DiscoveryPage<StudentLiveCard>>> ListLiveSessions(ISender sender, IHttpContextAccessor context,
-        CancellationToken cancellationToken = default)
+        int afterId = 0, int limit = 10, CancellationToken cancellationToken = default)
     {
         var student = await PlacementEnrollmentTools.StudentAsync(context, AgentScopes.StudentClassesRead, Feature);
         if (student == null) return new(false, "forbidden", null);
-        return await sender.Send(new Read metadata of open sessions in your active classes. No join tokens, room codes or participant roster.(student.Value), cancellationToken);
+        return await sender.Send(new ListAgentStudentLiveSessions(student.Value, afterId, limit), cancellationToken);
     }
 
     [McpServerTool(Name = "list_my_notifications", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("true")]
+    [Description("Read your existing notifications without sending messages or marking them read. Cursor afterId, limit 1-20.")]
     public static async Task<DiscoveryResult<DiscoveryPage<StudentNotificationCard>>> ListNotifications(ISender sender, IHttpContextAccessor context,
-        CancellationToken cancellationToken = default)
+        int afterId = 0, int limit = 10, CancellationToken cancellationToken = default)
     {
         var student = await PlacementEnrollmentTools.StudentAsync(context, AgentScopes.StudentNotificationsRead, Feature);
         if (student == null) return new(false, "forbidden", null);
-        return await sender.Send(new Read your existing notifications without sending messages or marking them read.(student.Value), cancellationToken);
+        return await sender.Send(new ListAgentStudentNotifications(student.Value, afterId, limit), cancellationToken);
     }
 }
