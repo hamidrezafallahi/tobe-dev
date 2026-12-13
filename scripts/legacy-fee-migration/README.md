@@ -19,3 +19,16 @@ The CLI verifies exact migration history and database identity, uses REPEATABLE 
 - The report lists all legacy tariffs including soft-deleted rows and the number of invoice-line references, courses without classes, and unassigned classes. Courses without classes need a future pricing/archive decision; unassigned classes need mapping in PC-05. No rows are removed by this stage.
 - Report fingerprint binds the ordered source snapshot and decisions. `PrepareOverrides` is a pure factory: it refuses stale review or any blocker and returns new class fee entities, without persisting. The caller at eventual cutover must reread under exclusive maintenance isolation, compare the approved fingerprint, preserve/archive old rows, persist a source-ID to new-ID manifest, and verify exact financial parity before removing any Course link. Do not run early: materializing overrides before cutover would freeze inherited rates. PC-05/06 must still implement the approved operational transaction, data/archive policy and rollback plan.
 - The disposable PostgreSQL fixture rehearses copy and hypothetical detachment inside a rollback-only transaction and uses the real runtime fee resolver; existing invoice snapshots and receipts are checked unchanged. This is not a production migration or authorization to deploy.
+
+## PC-05B integrated cutover report
+
+Use the same explicit database identity and read-only credentials on a disposable restored PostgreSQL database at the reviewed migration head:
+
+```sh
+umask 077
+dotnet run --project scripts/legacy-fee-migration/LegacyFeeMigration.csproj --configuration Release -- --cutover-report > legacy-cutover-review.json
+```
+
+The report is a single repeatable-read read-only snapshot. It compares actual incoming Course FKs (including column, schema, delete action and validation) to the reviewed five; includes all class mappings and session plans, the existing fee planner, grade policy sources, public profile metadata, grammar links and historical course audiences. Ordered row digests bind the review to source contents and financial rows without exporting lesson or notification bodies. Treat the report as confidential. Exit 0 means the preparation checks passed, 3 means unresolved review items, 2 means execution/target/schema error. It does NOT mean release approval or permission to detach classes. No CLI apply command exists. The preparation method only creates in-memory fee and weight copies from a fresh matching manifest. Profile/grammar/audience rows require explicit archival/mapping decisions; deleted class history, missing plans, unassigned classes and inconsistent mappings are not automatically corrected.
+
+The existing disposable PostgreSQL fixture exercises preparation, actual FKs, unexpected FK rejection, stale review rejection, manual content/history blockers, runtime fee and grade weights after simulated detachment, and rollback. It never uses the operator connection.
