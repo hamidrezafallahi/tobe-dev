@@ -255,7 +255,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                   <Link
                     key={k.id}
                     className="flex items-start gap-4"
-                    href={k.programId ? `/programs/${k.programId}#class-${k.id}` : k.courseId ? `/courses/${k.courseId}` : "/schedule"}
+                    href={k.courseId ? `/courses/${k.courseId}` : k.programId ? `/programs/${k.programId}#class-${k.id}` : "/schedule"}
                     style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}
                   >
                     <Lvl level={k.level} />
