@@ -254,6 +254,22 @@ internal static class ReviewedCutoverFixture
                 await ArchiveCount() == 0, "public rehearsal rolled back exactly");
             Console.WriteLine("PC05D_PUBLIC_READINESS_COMPLETE: loss detected, compatible target parity, route approval gate, rollback");
 
+            // A previously unknown dependent view must block physical removal, never cascade.
+            await tx.CreateSavepointAsync("pc06c_unknown_dependency", ct);
+            await db.Database.ExecuteSqlRawAsync("""
+                CREATE VIEW public."SyntheticPc06cDependency" AS SELECT "CourseId" FROM public."CourseClasses"
+                """, ct);
+            try
+            {
+                await FinalSchemaRehearsal.RunAsync(db, review, ct);
+                throw new InvalidOperationException("PC06C unexpected dependency was removed.");
+            }
+            catch (Npgsql.PostgresException ex) when (ex.SqlState == "2BP01") { }
+            await tx.RollbackToSavepointAsync("pc06c_unknown_dependency", ct);
+            db.ChangeTracker.Clear();
+            Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&
+                await ArchiveCount() == 0, "unexpected dependency failure rolled back exactly");
+
             await tx.CreateSavepointAsync("pc06c_final_schema", ct);
             var finalSchema = await FinalSchemaRehearsal.RunAsync(db, review, ct);
             Require(!finalSchema.PhysicalRemovalAuthorized && finalSchema.Schema.ArchivedFeeRows == 1 &&
