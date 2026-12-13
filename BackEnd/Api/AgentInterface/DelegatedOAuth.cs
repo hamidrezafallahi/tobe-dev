@@ -6,6 +6,8 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using LanguageInstitute.Application.Capabilities.AgentIdentity;
 using MediatR;
+using LanguageInstitute.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -275,6 +277,33 @@ public static class DelegatedOAuth
         return Results.NoContent();
     }
 
+    // The dedicated bridge authenticates the frontend that verified the cookie-bound HMAC.
+    // The durable unique insert consumes both approve and deny tickets before issuing a code.
+    private static async Task<bool> ConsumeConsentTicket(HttpContext http, IFormCollection form)
+    {
+        if (form["consent_ticket"].Count != 1 || form["consent_expires"].Count != 1 ||
+            form["consent_ticket"][0] is not string ticket ||
+            !Regex.IsMatch(ticket, "^[a-f0-9]{64}$", RegexOptions.CultureInvariant) ||
+            !long.TryParse(form["consent_expires"][0], NumberStyles.None, CultureInfo.InvariantCulture, out var expires))
+            return false;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (expires <= now || expires > now + 300000) return false;
+        var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(ticket)));
+        var db = http.RequestServices.GetRequiredService<McpIdentityDbContext>();
+        var ct = http.RequestAborted;
+        // Only remove decisions whose signed tickets can no longer be accepted.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM "McpConsentDecisions" WHERE "Fingerprint" IN (
+                SELECT "Fingerprint" FROM "McpConsentDecisions"
+                WHERE "ExpiresAtUnixMs" < {now - 600000} LIMIT 1000
+            )
+            """, ct);
+        return await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "McpConsentDecisions" ("Fingerprint", "ExpiresAtUnixMs")
+            VALUES ({fingerprint}, {expires}) ON CONFLICT ("Fingerprint") DO NOTHING
+            """, ct) == 1;
+    }
+
     private static async Task<IResult> ApproveConsent(HttpContext http, ISender sender, IConfiguration config,
         IOpenIddictApplicationManager apps, IOpenIddictAuthorizationManager grants)
     {
@@ -286,7 +315,10 @@ public static class DelegatedOAuth
         if (client == null || actor == null || request.GetScopes().Any(s => !AgentScopes.IsRoleEligible(actor.Value.User.PrimaryRole, s)))
             return Error(Errors.AccessDenied);
         var form = await http.Request.ReadFormAsync(http.RequestAborted);
-        if (form["decision"].Count != 1 || form["decision"][0] != "approve") return Error(Errors.AccessDenied);
+        if (form["decision"].Count != 1 || form["decision"][0] is not ("approve" or "deny"))
+            return Error(Errors.InvalidRequest);
+        if (!await ConsumeConsentTicket(http, form)) return Error(Errors.AccessDenied);
+        if (form["decision"][0] != "approve") return Error(Errors.AccessDenied);
         var subject = SubjectPrefix + actor.Value.User.UserId.ToString(CultureInfo.InvariantCulture);
         var session = actor.Value.SessionId.ToString(CultureInfo.InvariantCulture);
         var role = actor.Value.User.PrimaryRole;
