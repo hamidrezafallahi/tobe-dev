@@ -19,9 +19,9 @@ internal sealed class FinalProgramDbContextModelSnapshot : AppDbContextModelSnap
 
         var cls = modelBuilder.Entity(ns + "CourseClass");
         cls.Ignore("Course").Ignore("CourseId");
-        cls.Property<int>("ProgramId").IsRequired();
-        cls.Property<int>("PlannedSessionCount").IsRequired();
-        cls.Property<int>("SessionDurationMinutes").IsRequired();
+        cls.Property<int?>("ProgramId").IsRequired();
+        cls.Property<int?>("PlannedSessionCount").IsRequired();
+        cls.Property<int?>("SessionDurationMinutes").IsRequired();
         cls.HasOne(ns + "AcademicProgram", "Program").WithMany("Classes")
             .HasForeignKey("ProgramId").IsRequired().OnDelete(DeleteBehavior.Restrict);
         cls.ToTable("CourseClasses", t => t.HasCheckConstraint("CK_CourseClasses_FinalPlan",
