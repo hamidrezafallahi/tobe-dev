@@ -191,6 +191,23 @@ public static class CutoverReconciliation
             """).ToArrayAsync(ct);
         Require(issues.Length == 0, "relational/duplicate checks: " + string.Join(",", issues));
 
+        var actualKeys = (await db.Database.SqlQueryRaw<string>("""
+            SELECT t.relname||':'||c.conname AS "Value"
+            FROM pg_catalog.pg_constraint c JOIN pg_catalog.pg_class t ON t.oid=c.conrelid
+            JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
+            WHERE n.nspname='public' AND c.contype='f'
+            """).ToArrayAsync(ct)).ToHashSet(StringComparer.Ordinal);
+        var core = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "Courses", "CourseClasses", "ClassEnrollments", "ClassSchedules", "ClassSessionOccurrences",
+            "AttendanceRecords", "LiveSessions", "LiveSessionParticipants", "Invoices",
+            "InvoiceLineItems", "PaymentRecords", "FeePlans", "GradebookWeightPolicies", "GrammarLessons", "CoursePublicProfiles"
+        };
+        var missing = db.Model.GetRelationalModel().Tables.Where(t => core.Contains(t.Name))
+            .SelectMany(t => t.ForeignKeyConstraints.Select(f => t.Name + ":" + f.Name))
+            .Where(name => !actualKeys.Contains(name)).ToArray();
+        Require(missing.Length == 0, "missing expected core foreign keys: " + string.Join(",",missing));
+
         // Use the physical FK catalog to check every existing public FK, including optional and
         // composite keys, rather than assuming that a row count proves referential integrity.
         // PostgreSQL format(%I/%L) quotes catalog identifiers and labels; no review input is SQL.
