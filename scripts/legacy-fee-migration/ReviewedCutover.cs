@@ -34,16 +34,16 @@ public static class ReviewedCutover
             && string.Equals(settings.Database, DisposableDatabase, StringComparison.Ordinal);
     }
 
-    public static async Task<StagedCutover> RehearseAsync(AppDbContext db, string expected, CutoverReview review,
+    public static async Task<ReconciledCutover> RehearseAsync(AppDbContext db, string expected, CutoverReview review,
         CancellationToken ct = default)
     {
         if (!IsDisposableTarget(db, expected))
             throw new InvalidOperationException("Rehearsal requires the fixed disposable restore database.");
         var before = LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, expected, ct));
-        StagedCutover result;
+        ReconciledCutover result;
         await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
         {
-            try { result = await StageAsync(db, review, ct); }
+            try { result = await CutoverReconciliation.RunAsync(db, review, ct); }
             finally
             {
                 // Even cancellation and invalid review cannot commit changes.
@@ -56,26 +56,33 @@ public static class ReviewedCutover
         return result;
     }
 
-    public static async Task<StagedCutover> StageAsync(AppDbContext db, CutoverReview review, CancellationToken ct = default)
+    internal static async Task LockReconciliationAsync(AppDbContext db, CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is null ||
             db.Database.CurrentTransaction.GetDbTransaction().IsolationLevel != IsolationLevel.RepeatableRead ||
             !IsDisposableTarget(db, DisposableDatabase))
             throw new InvalidOperationException("Staging requires the fixed disposable restore fixture transaction.");
-        if (review.Profiles is null || review.Grammar is null || review.ArchivedAudienceIds is null)
-            throw new InvalidOperationException("Explicit review arrays required.");
         await db.Database.ExecuteSqlRawAsync("SET LOCAL search_path = pg_catalog, public", ct);
         await db.Database.ExecuteSqlRawAsync("SET LOCAL row_security = off", ct);
         await db.Database.ExecuteSqlRawAsync("SET LOCAL statement_timeout = '60s'", ct);
         await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '5s'", ct);
-        await db.Database.ExecuteSqlRawAsync("""
-            LOCK TABLE public."AcademicTerms", public."ContentLanguages", public."Courses",
-                public."Programs", public."CourseClasses", public."FeePlans", public."GradebookWeightPolicies",
-                public."CoursePublicProfiles", public."GrammarLessons", public."NotificationBroadcasts",
-                public."Invoices", public."InvoiceLineItems", public."PaymentRecords", public."LegacyCourseCutoverArchive"
-            IN SHARE ROW EXCLUSIVE MODE
-            """, ct);
+
+        var tables = CutoverReconciliation.ProtectedTables.Concat(new[]
+        {
+            "CourseClasses", "Programs", "FeePlans", "GradebookWeightPolicies", "GrammarLessons", "LegacyCourseCutoverArchive"
+        }).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+        // All names are internal, fixed constants, not operator inputs.
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE " +
+            string.Join(", ", tables.Select(t => "public.\"" + t + "\"")) +
+            " IN SHARE ROW EXCLUSIVE MODE", ct);
         await FeeReportReader.ValidateTargetAsync(db, DisposableDatabase, ct);
+    }
+
+    public static async Task<StagedCutover> StageAsync(AppDbContext db, CutoverReview review, CancellationToken ct = default)
+    {
+        if (review.Profiles is null || review.Grammar is null || review.ArchivedAudienceIds is null)
+            throw new InvalidOperationException("Explicit review arrays required.");
+        await LockReconciliationAsync(db, ct);
         var fresh = await LegacyCutover.ReadAsync(db, ct);
         if (!string.Equals(LegacyCutover.Fingerprint(fresh), review.SourceFingerprint, StringComparison.Ordinal))
             throw new InvalidOperationException("Cutover review is stale.");
