@@ -1,3 +1,12 @@
+using Api.AgentInterface;
+using LanguageInstitute.Application.Capabilities.PublicContent;
+using LanguageInstitute.Domain.Interfaces;
+using MediatR;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using ModelContextProtocol.Client;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -139,6 +148,90 @@ public class ProgramCutoverTests(ProgramOnlyApiFactory factory) : IClassFixture<
         var resolved = await DataAsync(await SendAsync(token, HttpMethod.Get, $"/api/FeePlans/resolve?classId={directId}"));
         Assert.Equal("Program", resolved.GetProperty("source").GetString());
         Assert.Equal(1200000m, resolved.GetProperty("amount").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Program_only_rest_writes_are_visible_through_official_mcp_client()
+    {
+        var token = await LoginAsync();
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var program = await DataAsync(await SendAsync(token, HttpMethod.Post, "/api/Programs",
+            new { name = "PC06E " + tag, code = tag }));
+        var programId = program.GetProperty("id").GetInt32();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var term = await DataAsync(await SendAsync(token, HttpMethod.Post, "/api/Terms",
+            new { name = "PC06E " + tag, code = tag, startDate = today, endDate = today.AddDays(40) }));
+        int teacher;
+        await using (var scope = factory.Services.CreateAsyncScope())
+            teacher = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users
+                .Where(u => u.IsActive && u.Role.Name == "Teacher").Select(u => u.Id).FirstAsync();
+        var direct = await DataAsync(await SendAsync(token, HttpMethod.Post, "/api/Classes", new
+        {
+            title = "PC06E offering " + tag, level = "A1", termId = term.GetProperty("id").GetInt32(),
+            programId, teacherUserId = teacher, capacity = 6, plannedSessionCount = 20, sessionDurationMinutes = 90
+        }));
+        var classId = direct.GetProperty("id").GetInt32();
+        await DataAsync(await SendAsync(token, HttpMethod.Put, "/api/FeePlans",
+            new { programId, title = "Reviewed tuition", amount = 123456 }));
+        await DataAsync(await SendAsync(token, HttpMethod.Put, $"/api/PublicPrograms/{programId}/profile",
+            new { language = "English", isPublished = true }));
+        var rest = await DataAsync(await client.GetAsync($"/api/PublicPrograms/{programId}"));
+        var restClass = Assert.Single(rest.GetProperty("openClasses").EnumerateArray());
+        Assert.Equal(classId, restClass.GetProperty("id").GetInt32());
+
+        // Same official MCP SDK and actual registered application handlers as the
+        // existing public acceptance suite; this uses the Program-only factory data.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AgentInterface:Enabled"] = "true",
+            ["AgentInterface:PublicOrigin"] = "https://localhost/"
+        });
+        builder.Services.AddScoped<IServiceScope>(_ => factory.Services.CreateScope());
+        builder.Services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<IServiceScope>()
+            .ServiceProvider.GetRequiredService<IUnitOfWork>());
+        builder.Services.AddMediatR(o =>
+        {
+            o.TypeEvaluator = type => type == typeof(ListPublishedProgramsHandler) ||
+                type == typeof(ListPublishedProgramClassesHandler);
+            o.RegisterServicesFromAssemblyContaining<ListPublishedProgramsHandler>();
+        });
+        Assert.True(AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment));
+        await using var app = builder.Build();
+        AgentInterfaceHosting.UseTransportGuard(app);
+        app.UseRateLimiter();
+        AgentInterfaceHosting.MapPublic(app);
+        await app.StartAsync();
+        using var http = app.GetTestClient();
+        http.BaseAddress = new Uri("https://localhost/");
+        var transport = new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), Name = "PC06E" }, http);
+        await using var mcp = await McpClient.CreateAsync(transport);
+        var tools = await mcp.ListToolsAsync();
+        Assert.Contains(tools, t => t.Name == "list_program_classes");
+        Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint == true));
+        var result = await mcp.CallToolAsync("list_program_classes", new Dictionary<string, object?>
+        {
+            ["programId"] = programId, ["level"] = "A1"
+        });
+        Assert.NotEqual(true, result.IsError);
+        static JsonElement Property(JsonElement obj, string name) =>
+            obj.EnumerateObject().Single(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)).Value;
+        var wire = JsonSerializer.SerializeToElement(result);
+        var structured = wire.EnumerateObject().FirstOrDefault(p =>
+            string.Equals(p.Name, "structuredContent", StringComparison.OrdinalIgnoreCase)).Value;
+        if (structured.ValueKind != JsonValueKind.Object)
+        {
+            using var json = JsonDocument.Parse(Property(Property(wire, "content")[0], "text").GetString()!);
+            structured = json.RootElement.Clone();
+        }
+        Assert.True(Property(structured, "ok").GetBoolean());
+        var offering = Assert.Single(Property(Property(structured, "data"), "records").EnumerateArray());
+        Assert.Equal(classId, Property(offering, "id").GetInt32());
+        Assert.Equal(restClass.GetProperty("feeAmount").GetDecimal(), Property(offering, "feeAmount").GetDecimal());
+        Assert.Equal(123456m, Property(offering, "feeAmount").GetDecimal());
+        Assert.Equal($"/programs/{programId}#class-{classId}", Property(offering, "path").GetString());
+        Assert.DoesNotContain(offering.EnumerateObject(), p => string.Equals(p.Name, "teacherUserId", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
