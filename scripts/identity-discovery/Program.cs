@@ -3,6 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
+using Tobe.LegacyFees;
+using LanguageInstitute.Infrastructure;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 // Operator read-only mode is separate from disposable fixture credentials and mutation modes.
 if (args.SequenceEqual(new[] { "--operator-audit" }))
@@ -24,11 +28,12 @@ bool prepareMigration = args.SequenceEqual(new[] { "--migration-prepare" });
 bool rehearseMigration = args.SequenceEqual(new[] { "--migration-rehearsal" });
 bool authorization = args.SequenceEqual(new[] { "--authorization-fixture" });
 bool identityChange = args.SequenceEqual(new[] { "--identity-change-fixture" });
-if (args.Length != 0 && !canonical && !prepareMigration && !rehearseMigration && !authorization && !identityChange && !releaseMigration)
+bool freshFinal = args.SequenceEqual(new[] { "--fresh-final-schema-fixture" });
+if (args.Length != 0 && !canonical && !prepareMigration && !rehearseMigration && !authorization && !identityChange && !releaseMigration && !freshFinal)
     throw new InvalidOperationException("Unknown fixture mode.");
 var connection = new NpgsqlConnectionStringBuilder
 {
-    Host = "127.0.0.1", Port = port, Database = authorization || identityChange ? "tobe_identity_restore_fixture" : "tobe_identity_fixture",
+    Host = "127.0.0.1", Port = port, Database = freshFinal ? "tobe_identity_fresh_fixture" : authorization || identityChange ? "tobe_identity_restore_fixture" : "tobe_identity_fixture",
     Username = canonical ? "audit_reader" : "postgres", Password = password, SslMode = SslMode.Disable,
     Timeout = 5, CommandTimeout = 120, IncludeErrorDetail = false
 }.ConnectionString;
@@ -45,6 +50,32 @@ if (prepareMigration || rehearseMigration)
     return;
 }
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+if (freshFinal)
+{
+    await using var old = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
+    await ReviewedCutover.InitializeEmptyFinalSchemaAsync(old, "127.0.0.1", port, "tobe_identity_fresh_fixture");
+
+    var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+    {
+        EnvironmentName = Environments.Development, Args = []
+    });
+    builder.Configuration["ConnectionStrings:DefaultConnection"] = connection;
+    builder.Services.AddInfrastructure(builder.Configuration);
+    using var host = builder.Build();
+    // Exercise the real startup path, not EnsureCreated or a hand-built context.
+    await DatabaseInitializer.InitializeAsync(host.Services);
+    await using var scope = host.Services.CreateAsyncScope();
+    var final = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(final);
+    if (final is not FinalProgramDbContext ||
+        !await final.CourseClasses.AnyAsync(c => c.ProgramId != null && c.PlannedSessionCount > 0) ||
+        final.Model.FindEntityType(typeof(LanguageInstitute.Domain.Entities.Course)) is not null ||
+        final.Model.FindEntityType(typeof(LanguageInstitute.Domain.Entities.CoursePublicProfile)) is not null ||
+        (await final.Database.GetPendingMigrationsAsync()).Any())
+        throw new InvalidOperationException("Fresh final schema did not support actual runtime startup.");
+    Console.WriteLine("PC06E_FRESH_FINAL_STARTUP_COMPLETE");
+    return;
+}
 const string baselineMigration = "20261209072319_ContentLanguages";
 const string verifiedMigration = "20261211200000_VerifiedIdentityStorage";
 const string usernameMigration = "20261212134500_UserLoginIdentity";
