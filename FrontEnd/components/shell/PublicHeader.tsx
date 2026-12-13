@@ -13,7 +13,7 @@ import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
 import { useAppSelector } from "@store/index";
 
-export type PublicNavKey = "home" | "courses" | "teachers" | "schedule" | "placement" | "grammar" | "vocabulary" | "articles" | "about" | "contact" | "library" | "verify" | "";
+export type PublicNavKey = "home" | "courses" | "programs" | "teachers" | "schedule" | "placement" | "grammar" | "vocabulary" | "articles" | "about" | "contact" | "library" | "verify" | "";
 
 const NAV: Array<{ key: PublicNavKey; href: string; label: MessageKey }> = [
   { key: "home", href: "/", label: "pub.nav.home" },
@@ -29,6 +29,7 @@ const NAV: Array<{ key: PublicNavKey; href: string; label: MessageKey }> = [
 const MENU: Array<{ href: string; label: MessageKey; icon: Parameters<typeof Icon>[0]["name"] }> = [
   { href: "/", label: "pub.nav.home", icon: "home" },
   { href: "/courses", label: "pub.nav.courses", icon: "book" },
+  { href: "/programs", label: "programPublic.title", icon: "layers" },
   { href: "/grammar", label: "pub.nav.grammar", icon: "note" },
   { href: "/vocabulary", label: "pub.nav.vocabulary", icon: "book" },
   { href: "/vocabulary/practice", label: "pub.nav.vocabPractice", icon: "target" },
