@@ -9,6 +9,10 @@ public sealed class McpIdentityDbContext(DbContextOptions<McpIdentityDbContext> 
 {
     public static void Configure(DbContextOptionsBuilder options, string connectionString)
     {
+        // Tobe already uses Npgsql legacy timestamps process-wide in AddInfrastructure.
+        // Set the same mode before provider initialization in the standalone/design-time host.
+        // OpenIddict stores UTC DateTime values and restores UTC kind on read.
+        AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
         options.UseNpgsql(connectionString);
         options.UseOpenIddict();
     }

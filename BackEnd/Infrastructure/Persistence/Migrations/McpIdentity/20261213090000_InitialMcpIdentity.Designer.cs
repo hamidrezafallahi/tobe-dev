@@ -105,7 +105,7 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations.McpIdentity
                         .HasColumnType("character varying(50)");
 
                     b.Property<DateTime?>("CreationDate")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("Properties")
                         .HasColumnType("text");
@@ -191,10 +191,10 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations.McpIdentity
                         .HasColumnType("character varying(50)");
 
                     b.Property<DateTime?>("CreationDate")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime?>("ExpirationDate")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("Payload")
                         .HasColumnType("text");
@@ -203,7 +203,7 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations.McpIdentity
                         .HasColumnType("text");
 
                     b.Property<DateTime?>("RedemptionDate")
-                        .HasColumnType("timestamp with time zone");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ReferenceId")
                         .HasMaxLength(100)

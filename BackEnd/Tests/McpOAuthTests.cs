@@ -151,6 +151,27 @@ public sealed class McpOAuthTests
         var token = json.RootElement.GetProperty("access_token").GetString()!;
         Assert.InRange(json.RootElement.GetProperty("expires_in").GetInt64(), 1L, 300L);
         Assert.False(json.RootElement.TryGetProperty("refresh_token", out _));
+        // Round-trip the persisted token in a fresh store scope. OpenIddict must read the
+        // UTC wall-clock values correctly under Tobe's existing legacy timestamp mode.
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var applications = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
+            var tokens = scope.ServiceProvider.GetRequiredService<IOpenIddictTokenManager>();
+            var application = (await applications.FindByClientIdAsync(id))!;
+            var applicationId = (await applications.GetIdAsync(application))!;
+            var persisted = new List<object>();
+            await foreach (var item in tokens.FindByApplicationIdAsync(applicationId))
+                persisted.Add(item);
+            var entry = Assert.Single(persisted);
+            var created = await tokens.GetCreationDateAsync(entry);
+            var expires = await tokens.GetExpirationDateAsync(entry);
+            Assert.NotNull(created);
+            Assert.NotNull(expires);
+            Assert.Equal(TimeSpan.Zero, created.Value.Offset);
+            Assert.Equal(TimeSpan.Zero, expires.Value.Offset);
+            Assert.InRange(created.Value, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddSeconds(5));
+            Assert.InRange(expires.Value - created.Value, TimeSpan.FromSeconds(299), TimeSpan.FromSeconds(301));
+        }
         using var publicDenied = await Raw("/mcp", token);
         Assert.Equal(HttpStatusCode.Forbidden, publicDenied.StatusCode);
         using var userDenied = await Raw("/mcp/user", token);
