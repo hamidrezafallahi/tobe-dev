@@ -14,9 +14,11 @@ Independent PR #22 PC-06A is out of scope. Luca reference remains the previously
 
 Commits: a2e4bc99bf0b6cb8db605386057c5103fffc873f (API), 135e541dbb58bddecadcf1089fa6b252f4313910 (issuer guard), b7432b48fe3b6bea267c32544c75aa6f877f4596 (frontend), 22a54e61a1b6b089a467c2f65d590c3a24f17d61 (integration test).
 
+Additional commits: be43364d567f326b992169be5da92fff7ccd3485 (isolated SQL-only replay migration), c368e98b1a7b498a584600ddd67f7eee44c64af5 (atomic replay gate), b60c0466f0f30e6829af102e1c95236d796adfe6 (frontend bridge), c704a74874130e045e7e77a74c56abe82a79f8be (replay regressions).
+
 ## Acceptance gates still open
 - New candidate CI results not yet verified.
-- Durable single-use consent transaction/replay protection across replicas, including denied consent, and dedicated regression tests. Existing approval form HMAC has expiry but is not a single-use transaction.
+- Durable single-use consent ticket candidate is implemented; verify PostgreSQL migration, concurrent duplicate, denied replay and expired ticket tests in CI. The trusted frontend forwards its verified cookie-bound HMAC and expiry; the issuer consumes SHA-256(ticket) via a unique atomic insert before either decision. Fail closed if storage or code issuance fails; expired entries are pruned with a bounded SQL delete. No school schema change.
 - Real HTTPS ingress and browser/Next.js end-to-end consent and grant revocation; verify wrong origin, forged ticket, expiry, altered callback and bridge header isolation. Do not use production or real student records.
 - Full grant pagination and targeted review of concurrency/revocation reconciliation.
 - Verify protected discovery is empty and cross-resource access denied. No protected business tools until identity acceptance.
