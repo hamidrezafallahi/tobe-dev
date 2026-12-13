@@ -1,5 +1,6 @@
 using System.Data;
 using LanguageInstitute.Application.Features.Billing;
+using LanguageInstitute.Application.Features.Gradebook;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
 using LanguageInstitute.Domain.Interfaces;
@@ -34,14 +35,22 @@ internal static class LegacyFeeCutoverFixture
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ICourseClassRepository, CourseClassRepository>();
         services.AddScoped<IFeePlanRepository, FeePlanRepository>();
+        services.AddScoped<IGradebookWeightPolicyRepository, GradebookWeightPolicyRepository>();
         await using var root = services.BuildServiceProvider(validateScopes: true);
 
-        string baselineHash;
+        string baselineHash, baselineCutoverHash;
         await using (var readScope = root.CreateAsyncScope())
         {
             var read = readScope.ServiceProvider.GetRequiredService<AppDbContext>();
             var baseline = await FeeReportReader.ReadAsync(read, settings.Database, ct);
             baselineHash = FeeMigrationPlanner.Fingerprint(baseline);
+            var baselineCutover = await LegacyCutover.ReportAsync(read, settings.Database, ct);
+            baselineCutoverHash = LegacyCutover.Fingerprint(baselineCutover);
+            Require(baselineCutover.ForeignKeys.Length == 5 &&
+                !baselineCutover.Blockers.Any(x => x.Code == "UnexpectedCourseForeignKeys"),
+                "actual restored PostgreSQL Course foreign keys match reviewed inventory");
+            Require(LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(read, settings.Database, ct)) == baselineCutoverHash,
+                "stable complete cutover report");
             Require(baseline.CanPrepare && baseline.Classes.Length == 0, "no preexisting legacy fixture classes");
             Require(FeeMigrationPlanner.Fingerprint(await FeeReportReader.ReadAsync(read, settings.Database, ct)) == baselineHash,
                 "stable read-only report");
@@ -91,6 +100,10 @@ internal static class LegacyFeeCutoverFixture
             var orphan = FeePlan.ForCourse(courses[3].Id, "Unused price", 3000000m);
             var oldDeleted = FeePlan.ForCourse(courses[0].Id, "Deleted old tariff", 500000m);
             db.FeePlans.AddRange(aFee, bDefault, bTerm, ownFee, programFee, orphan, oldDeleted);
+            db.GradebookWeightPolicies.AddRange(
+                GradebookWeightPolicy.ForCourse(courses[0].Id, 30, 30, 40),
+                GradebookWeightPolicy.ForCourse(courses[1].Id, 25, 50, 25),
+                GradebookWeightPolicy.ForClass(own.Id, 10, 20, 70));
             await db.SaveChangesAsync(ct);
             // Deleted rows remain in the archive and are excluded from runtime resolution.
             await db.Database.ExecuteSqlInterpolatedAsync(
@@ -139,7 +152,45 @@ internal static class LegacyFeeCutoverFixture
             var changed = report.Snapshot with { Tariffs = report.Snapshot.Tariffs.Select(x => x.Id == aFee.Id
                 ? x with { Amount = x.Amount + 1m } : x).ToArray() };
             Reject(() => FeeMigrationPlanner.PrepareOverrides(changed, fingerprint), "review is stale");
-            var overrides = FeeMigrationPlanner.PrepareOverrides(report.Snapshot, fingerprint, actor);
+            var cutover = await LegacyCutover.ReadAsync(db, ct);
+            Require(cutover.CanPrepare, "complete cutover fixture has no unresolved blockers: " +
+                string.Join(",", cutover.Blockers.Select(x => x.Code)));
+            var cutoverFingerprint = LegacyCutover.Fingerprint(cutover);
+            await tx.CreateSavepointAsync("schema_drift", ct);
+            await db.Database.ExecuteSqlRawAsync("""
+                CREATE TABLE public."Pc05bUnexpectedFixture" (
+                    "CourseId" integer REFERENCES public."Courses"("Id"))
+                """, ct);
+            var drifted = await LegacyCutover.ReadAsync(db, ct);
+            Require(drifted.Blockers.Any(x => x.Code == "UnexpectedCourseForeignKeys"),
+                "unreviewed actual foreign key blocks preparation");
+            await tx.RollbackToSavepointAsync("schema_drift", ct);
+            await tx.CreateSavepointAsync("profile_review", ct);
+            db.CoursePublicProfiles.Add(CoursePublicProfile.Create(courses[0].Id, "English",
+                "Synthetic profile", null, null, null, null, TeachingModes.Online, false));
+            var lesson = GrammarLesson.Create("Synthetic PC05B", "synthetic-pc05b", "Fixture only", "A1");
+            lesson.SetRelatedCourse(courses[0].Id);
+            db.GrammarLessons.Add(lesson);
+            db.NotificationBroadcasts.Add(NotificationBroadcast.Publish(BroadcastAudience.Course,
+                courses[0].Id, "Legacy A1", actor, "Fixture", "Synthetic history", 0));
+            await db.SaveChangesAsync(ct);
+            var profileBlocked = await LegacyCutover.ReadAsync(db, ct);
+            Require(profileBlocked.Blockers.Any(x => x.Code == "PublicProfileArchiveAndMappingReview"),
+                "profile cannot be silently merged or published");
+            Require(profileBlocked.Blockers.Any(x => x.Code == "GrammarProgramMappingReview")
+                && profileBlocked.Blockers.Any(x => x.Code == "HistoricalCourseAudienceArchiveReview"),
+                "grammar links and original audience IDs require explicit review");
+            Reject(() => LegacyCutover.Prepare(profileBlocked, cutoverFingerprint), "review is stale");
+            Reject(() => LegacyCutover.Prepare(profileBlocked, LegacyCutover.Fingerprint(profileBlocked)), "unresolved blockers");
+            await tx.RollbackToSavepointAsync("profile_review", ct);
+            db.ChangeTracker.Clear();
+            var fresh = await LegacyCutover.ReadAsync(db, ct);
+            var (overrides, weightCopies) = LegacyCutover.Prepare(fresh, cutoverFingerprint, actor);
+            Require(weightCopies.Length == 2 && weightCopies.Any(x => x.ClassId == a.Id && x.AttendancePercent == 30)
+                && weightCopies.Any(x => x.ClassId == b.Id && x.HomeworkPercent == 50)
+                && cutover.Weights.Single(x => x.ClassId == own.Id).Action == "KeepClass"
+                && cutover.Weights.Single(x => x.ClassId == unpriced.Id).Action == "KeepDefault",
+                "copy exact inherited weights; keep existing class and defaults");
             Require(overrides.Length == 2 && overrides.Any(x => x.ClassId == a.Id && x.Amount == aFee.Amount)
                 && overrides.Any(x => x.ClassId == b.Id && x.Amount == bTerm.Amount), "copy exact term/default fees only");
             Require(report.Classes.Single(x => x.ClassId == own.Id).Action == "KeepClassOverride", "existing zero override preserved");
@@ -155,13 +206,18 @@ internal static class LegacyFeeCutoverFixture
             var legacyBefore = report.LegacyTariffs;
             var ids = new[] { a.Id, b.Id, own.Id, unpriced.Id, direct.Id };
             var beforeResolve = new Dictionary<int, LanguageInstitute.Application.Dtos.ResolvedFeePlanDto>();
+            var beforeWeights = new Dictionary<int, ResolvedWeights>();
+            var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             foreach (var id in ids)
             {
                 var response = await resolver.Handle(new ResolveClassFeePlanQuery(id), ct);
                 Require(response.IsSuccess && response.Data is not null, "runtime resolver before rehearsal");
                 beforeResolve[id] = response.Data!;
+                beforeWeights[id] = await GradebookWeightResolver.ResolveAsync(uow,
+                    await db.CourseClasses.AsNoTracking().SingleAsync(x => x.Id == id, ct), ct);
             }
             db.FeePlans.AddRange(overrides);
+            db.GradebookWeightPolicies.AddRange(weightCopies);
             await db.SaveChangesAsync(ct);
             // Simulate only the financial effect of future Course removal, in this isolated rollback transaction.
             // Course rows, original tariffs and all other dependencies remain intact.
@@ -172,6 +228,13 @@ internal static class LegacyFeeCutoverFixture
             {
                 var result = await resolver.Handle(new ResolveClassFeePlanQuery(id), ct);
                 var previous = beforeResolve[id];
+                var previousWeight = beforeWeights[id];
+                var currentWeight = await GradebookWeightResolver.ResolveAsync(uow,
+                    await db.CourseClasses.AsNoTracking().SingleAsync(x => x.Id == id, ct), ct);
+                Require(currentWeight.AttendancePercent == previousWeight.AttendancePercent
+                    && currentWeight.HomeworkPercent == previousWeight.HomeworkPercent
+                    && currentWeight.QuizzesPercent == previousWeight.QuizzesPercent,
+                    "exact runtime grade weight parity for " + id);
                 Require(result.IsSuccess && result.Data is { Exists: true } now && previous.Exists
                     && now.Amount == previous.Amount && now.Title == previous.Title && now.Currency == previous.Currency,
                     "exact runtime fee parity for " + id);
@@ -180,6 +243,8 @@ internal static class LegacyFeeCutoverFixture
             }
             var afterSnapshot = await FeeSnapshotReader.ReadAsync(db, ct);
             Require(report.Snapshot.Tariffs.All(t => afterSnapshot.Tariffs.Contains(t)), "all original tariff rows unchanged");
+            var afterCutover = await LegacyCutover.ReadAsync(db, ct);
+            Require(cutover.WeightRows.All(w => afterCutover.WeightRows.Contains(w)), "original weight rows retained");
             Require(await FinancialDigest() == before, "all invoice, line and payment rows unchanged");
             Require(afterSnapshot.InvoiceReferences.Single(x => x.FeePlanId == aFee.Id).InvoiceLineCount == 1,
                 "original historical fee reference unchanged");
@@ -192,7 +257,10 @@ internal static class LegacyFeeCutoverFixture
             var db = verify.ServiceProvider.GetRequiredService<AppDbContext>();
             var after = await FeeReportReader.ReadAsync(db, settings.Database, ct);
             Require(FeeMigrationPlanner.Fingerprint(after) == baselineHash, "all fixture writes rolled back");
+            Require(LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, settings.Database, ct)) == baselineCutoverHash,
+                "complete cutover manifest restored after rollback");
         }
         Console.WriteLine("PC03C_LEGACY_FEE_REHEARSAL_COMPLETE: exact runtime fee parity, conflicts, historical invoice/payment and rollback");
+        Console.WriteLine("PC05B_CUTOVER_PREPARATION_COMPLETE: schema inventory, reviewed copies, runtime fee/grade parity and rollback");
     }
 }
