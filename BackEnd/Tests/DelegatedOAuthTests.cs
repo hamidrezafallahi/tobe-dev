@@ -156,6 +156,15 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
             req.Content = new StringContent("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}", Encoding.UTF8, "application/json");
             return await http.SendAsync(req);
         }
+        async Task<HttpResponseMessage> GrantRequest(string? grantId = null, bool proof = true, string? bearer = null)
+        {
+            using var req = new HttpRequestMessage(grantId == null ? HttpMethod.Get : HttpMethod.Post, DelegatedOAuth.GrantsPath);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer ?? human);
+            if (proof) req.Headers.Add("X-Tobe-Consent-Bridge", bridge);
+            if (grantId != null) req.Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_id"] = grantId });
+            return await http.SendAsync(req);
+        }
+
         using var metadata = await http.GetAsync(McpResourceBoundary.DelegatedMetadataPath);
         Assert.Equal(HttpStatusCode.OK, metadata.StatusCode);
         using var noToken = await Raw("/mcp/user");
@@ -200,6 +209,55 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         Assert.Empty(await client.ListToolsAsync());
         using var machineDenied = await Raw("/mcp/service", token);
         Assert.Equal(HttpStatusCode.Forbidden, machineDenied.StatusCode);
+        using var withoutBridge = await GrantRequest(proof: false);
+        Assert.Equal(HttpStatusCode.Forbidden, withoutBridge.StatusCode);
+        using var agentDenied = await GrantRequest(bearer: token);
+        Assert.Equal(HttpStatusCode.Unauthorized, agentDenied.StatusCode);
+
+        string foreignId;
+        await using (var foreignScope = app.Services.CreateAsyncScope())
+        {
+            var apps = foreignScope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
+            var grants = foreignScope.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>();
+            var registered = (await apps.FindByClientIdAsync(id))!;
+            var foreign = new OpenIddictAuthorizationDescriptor
+            {
+                ApplicationId = await apps.GetIdAsync(registered),
+                Subject = DelegatedOAuth.SubjectPrefix + (userId + 1000000),
+                Status = OpenIddictConstants.Statuses.Valid,
+                Type = OpenIddictConstants.AuthorizationTypes.Permanent
+            };
+            foreign.Scopes.Add(AgentScopes.ProfileRead);
+            foreign.Properties[DelegatedOAuth.SessionClaim] = JsonSerializer.SerializeToElement(sessionId.ToString());
+            foreign.Properties[DelegatedOAuth.RoleClaim] = JsonSerializer.SerializeToElement("Student");
+            var entry = await grants.CreateAsync(foreign);
+            foreignId = (await grants.GetIdAsync(entry))!;
+        }
+        using var listed = await GrantRequest();
+        Assert.Equal(HttpStatusCode.OK, listed.StatusCode);
+        using var listJson = JsonDocument.Parse(await listed.Content.ReadAsStringAsync());
+        var ownIds = listJson.RootElement.GetProperty("grants").EnumerateArray()
+            .Select(g => g.GetProperty("id").GetString()!).ToArray();
+        Assert.NotEmpty(ownIds);
+        Assert.DoesNotContain(foreignId, ownIds);
+        using var foreignDenied = await GrantRequest(foreignId);
+        Assert.Equal(HttpStatusCode.NotFound, foreignDenied.StatusCode);
+        foreach (var ownId in ownIds)
+        {
+            using var revoked = await GrantRequest(ownId);
+            Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
+        }
+        using var repeated = await GrantRequest(ownIds[0]);
+        Assert.Equal(HttpStatusCode.NotFound, repeated.StatusCode);
+        using var revokedToken = await Raw("/mcp/user", token);
+        Assert.Contains(revokedToken.StatusCode, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden });
+
+        using var approved3 = await Approve();
+        var code3 = Assert.Single(QueryHelpers.ParseQuery(approved3.Headers.Location!.Query)["code"])!;
+        using var good3 = await Exchange(code3, verifier);
+        Assert.Equal(HttpStatusCode.OK, good3.StatusCode);
+        using var json3 = JsonDocument.Parse(await good3.Content.ReadAsStringAsync());
+        token = json3.RootElement.GetProperty("access_token").GetString()!;
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
