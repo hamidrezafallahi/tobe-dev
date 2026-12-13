@@ -148,7 +148,7 @@ public class GetSessionLobbyQueryHandler(IUnitOfWork db)
             session.ClassId,
             session.Class.Title,
             session.Class.Level,
-            session.Class.Course?.Name,
+            session.Class.Course?.Name ?? session.Class.Program?.Name,
             session.TeacherUserId,
             session.Teacher.FullName,
             session.Status.ToString(),
@@ -371,10 +371,15 @@ public class GlobalSearchQueryHandler(IUnitOfWork db)
         else if (!isStaff)
             classQuery = classQuery.Where(_ => false);
 
-        var classes = await classQuery
-            .Where(c => c.Title.ToLower().Contains(lower)
+        classQuery = db.CourseClasses.HasLegacyCourseLink
+            ? classQuery.Where(c => c.Title.ToLower().Contains(lower)
                 || (c.Course != null && c.Course.Name.ToLower().Contains(lower))
+                || (c.Program != null && c.Program.Name.ToLower().Contains(lower))
                 || (c.Teacher != null && c.Teacher.FullName.ToLower().Contains(lower)))
+            : classQuery.Where(c => c.Title.ToLower().Contains(lower)
+                || (c.Program != null && c.Program.Name.ToLower().Contains(lower))
+                || (c.Teacher != null && c.Teacher.FullName.ToLower().Contains(lower)));
+        var classes = await classQuery
             .OrderBy(c => c.Title)
             .Take(PerKind)
             .Select(c => new { c.Id, c.Title, c.Level, TeacherName = c.Teacher != null ? c.Teacher.FullName : null })
@@ -421,6 +426,15 @@ public class GlobalSearchQueryHandler(IUnitOfWork db)
         }
 
         if (isStaff || isTeacher)
+        {
+            var programs = await db.AcademicPrograms.AsNoTracking()
+                .Where(p => p.Name.ToLower().Contains(lower) && (isStaff || (p.IsActive && p.PublicIsPublished)))
+                .OrderBy(p => p.Name).Take(PerKind).Select(p => new { p.Id, p.Name, p.Code }).ToListAsync(cancellationToken);
+            hits.AddRange(programs.Select(p => new SearchHitDto("program", p.Id, p.Name, p.Code,
+                isStaff ? "/dashboard/programs" : $"/programs/{p.Id}")));
+        }
+
+        if ((isStaff || isTeacher) && db.CourseClasses.HasLegacyCourseLink)
         {
             var courses = await db.Courses.AsNoTracking()
                 .Where(c => c.Name.ToLower().Contains(lower))
@@ -610,7 +624,7 @@ public class GetTeacherDashboardQueryHandler(IUnitOfWork db)
         var dayEnd = dayStart.AddDays(1);
         var teacherId = request.CurrentUserId;
 
-        var classes = await db.CourseClasses.AsNoTracking()
+        var classes = db.CourseClasses.HasLegacyCourseLink ? await db.CourseClasses.AsNoTracking()
             .Where(c => c.TeacherUserId == teacherId && c.IsActive)
             .Select(c => new
             {
@@ -626,6 +640,23 @@ public class GetTeacherDashboardQueryHandler(IUnitOfWork db)
                 Active = c.Enrollments.Count(e => e.Status == EnrollmentStatus.Active),
                 Waitlist = c.WaitlistEntries.Count(w => w.Status == WaitlistStatus.Waiting || w.Status == WaitlistStatus.Offered),
                 CourseSessions = c.PlannedSessionCount ?? (c.Course != null ? c.Course.DefaultSessionCount : null)
+            })
+            .ToListAsync(cancellationToken) : await db.CourseClasses.AsNoTracking()
+            .Where(c => c.TeacherUserId == teacherId && c.IsActive)
+            .Select(c => new
+            {
+                c.Id,
+                c.Title,
+                c.Level,
+                CourseName = c.Program != null ? c.Program.Name : null,
+                TermName = c.Term.Name,
+                TermOpen = c.Term.Status == AcademicTermStatus.Open,
+                c.Capacity,
+                c.DeliveryMode,
+                c.Format,
+                Active = c.Enrollments.Count(e => e.Status == EnrollmentStatus.Active),
+                Waitlist = c.WaitlistEntries.Count(w => w.Status == WaitlistStatus.Waiting || w.Status == WaitlistStatus.Offered),
+                CourseSessions = c.PlannedSessionCount
             })
             .ToListAsync(cancellationToken);
         var classIds = classes.Select(c => c.Id).ToList();
@@ -771,8 +802,9 @@ public class GetPublicScheduleQueryHandler(IUnitOfWork db)
         var toUtc = fromUtc.AddDays(7);
 
         var directIds = PublicProgramCatalog.VisibleClasses(db, today).Select(c => c.Id);
-        var legacyIds = PublicProgramCatalog.LegacyVisibleClasses(db, today).Select(c => c.Id);
-        var rows = await db.ClassSessionOccurrences.AsNoTracking()
+        var hasLegacy = db.CourseClasses.HasLegacyCourseLink;
+        var legacyIds = hasLegacy ? PublicProgramCatalog.LegacyVisibleClasses(db, today).Select(c => c.Id) : directIds;
+        var rows = hasLegacy ? await db.ClassSessionOccurrences.AsNoTracking()
             .Where(o => o.StartsAtUtc >= fromUtc && o.StartsAtUtc < toUtc && !o.IsDeleted
                 && o.Status != OccurrenceStatus.Cancelled
                 && (directIds.Contains(o.ClassId) || legacyIds.Contains(o.ClassId)))
@@ -787,6 +819,31 @@ public class GetPublicScheduleQueryHandler(IUnitOfWork db)
                 CourseName = o.Class.Course != null ? o.Class.Course.Name : null,
                 ProgramId = o.Class.CourseId == null ? o.Class.ProgramId : null,
                 ProgramName = o.Class.CourseId == null && o.Class.Program != null ? o.Class.Program.Name : null,
+                TeacherName = db.TeacherProfiles.Where(p => p.UserId == o.Class.TeacherUserId && p.IsPublished && !p.IsDeleted && p.User.IsActive && !p.User.IsDeleted).Select(p => p.User.FullName).FirstOrDefault(),
+                o.StartsAtUtc,
+                o.EndsAtUtc,
+                o.Class.Capacity,
+                o.Class.DeliveryMode,
+                o.Class.Format,
+                Active = o.Class.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active),
+                o.Status,
+                TermName = o.Class.Term.Name
+            })
+            .ToListAsync(cancellationToken) : await db.ClassSessionOccurrences.AsNoTracking()
+            .Where(o => o.StartsAtUtc >= fromUtc && o.StartsAtUtc < toUtc && !o.IsDeleted
+                && o.Status != OccurrenceStatus.Cancelled
+                && directIds.Contains(o.ClassId))
+            .OrderBy(o => o.StartsAtUtc)
+            .Select(o => new
+            {
+                o.Id,
+                o.ClassId,
+                o.Class.Title,
+                o.Class.Level,
+                CourseId = (int?)null,
+                CourseName = (string?)null,
+                ProgramId = o.Class.ProgramId,
+                ProgramName = o.Class.Program != null ? o.Class.Program.Name : null,
                 TeacherName = db.TeacherProfiles.Where(p => p.UserId == o.Class.TeacherUserId && p.IsPublished && !p.IsDeleted && p.User.IsActive && !p.User.IsDeleted).Select(p => p.User.FullName).FirstOrDefault(),
                 o.StartsAtUtc,
                 o.EndsAtUtc,

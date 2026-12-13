@@ -64,11 +64,9 @@ public class UpdateGrammarLessonCommandHandler(IUnitOfWork db, IOptions<ProgramC
 {
     public async Task<ServiceResult<GrammarLessonDto>> Handle(UpdateGrammarLessonCommand request, CancellationToken cancellationToken)
     {
-        var lesson = await db.GrammarLessons
-            .Include(l => l.PracticeQuestions)
-            .Include(l => l.RelatedCourse)
-            .Include(l => l.RelatedProgram)
-            .FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
+        var query = db.GrammarLessons.Include(l => l.PracticeQuestions).Include(l => l.RelatedProgram).AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(l => l.RelatedCourse);
+        var lesson = await query.FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
         if (lesson is null)
             return ServiceResult<GrammarLessonDto>.Failed("Lesson not found.");
 
@@ -115,6 +113,7 @@ internal static class GrammarExtras
             return "Related catalog ID is invalid.";
         if (programId.HasValue && courseId.HasValue)
             return "Provide either relatedProgramId or relatedCourseId.";
+        preserveLegacy = preserveLegacy || !db.CourseClasses.HasLegacyCourseLink;
         if (preserveLegacy && courseId.HasValue)
             return "Course grammar links are retired. Use relatedProgramId.";
 
@@ -178,8 +177,9 @@ internal static class GrammarExtras
 
     public static async Task<GrammarLessonDto> LoadMapAsync(IUnitOfWork db, int id, CancellationToken ct)
     {
-        var row = await db.GrammarLessons.AsNoTracking().Include(l => l.PracticeQuestions)
-            .Include(l => l.RelatedCourse).Include(l => l.RelatedProgram).SingleAsync(l => l.Id == id, ct);
+        var query = db.GrammarLessons.AsNoTracking().Include(l => l.PracticeQuestions).Include(l => l.RelatedProgram).AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(l => l.RelatedCourse);
+        var row = await query.SingleAsync(l => l.Id == id, ct);
         var language = await db.ContentLanguages.Where(l => l.Id == row.LanguageId).Select(l => l.Name).FirstOrDefaultAsync(ct);
         return GetGrammarLessonBySlugQueryHandler.Map(row, languageName: language);
     }

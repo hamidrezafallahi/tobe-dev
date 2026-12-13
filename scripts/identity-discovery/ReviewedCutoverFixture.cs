@@ -98,7 +98,8 @@ internal static class ReviewedCutoverFixture
             "read-only readiness is bound to source and cannot authorize removal");
         await ReviewedCutover.RehearseAsync(db, settings.Database, new CutoverReview(baseline, [], [], []), ct);
         var baselineSchema = await ReviewedCutover.RehearseFinalSchemaAsync(db, settings.Database, new CutoverReview(baseline, [], [], []), ct);
-        Require(!baselineSchema.PhysicalRemovalAuthorized && baselineSchema.Schema.SourceAndFinancialParity,
+        Require(!baselineSchema.PhysicalRemovalAuthorized && baselineSchema.Schema.SourceAndFinancialParity &&
+            !baselineSchema.Schema.RuntimeModelCompatible && baselineSchema.Schema.FinalModelCompatible,
             "empty final-schema rehearsal is not release authorization");
         Require(LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, settings.Database, ct)) == baseline,
             "rollback-only entry point retains baseline");
@@ -304,13 +305,28 @@ internal static class ReviewedCutoverFixture
                 finalSchema.Schema.ArchivedWeightRows == 1 && finalSchema.Schema.HistoricalInvoiceReferences == 1 &&
                 finalSchema.Schema.RemovedCourseRows == 2 && finalSchema.Schema.RemovedProfileRows == 2 &&
                 finalSchema.Schema.ForeignKeysPreserved && finalSchema.Schema.HistoricalRowsImmutable &&
-                finalSchema.Schema.SourceAndFinancialParity && !finalSchema.Reconciliation.Readiness.PublicParity,
+                finalSchema.Schema.SourceAndFinancialParity && finalSchema.Schema.FinalModelCompatible &&
+                !finalSchema.Reconciliation.Readiness.PublicParity,
                 "physical schema evidence preserves financial references and retains public blockers");
             Require(await db.Database.SqlQueryRaw<int>("""
                 SELECT count(*)::int AS "Value" FROM public."InvoiceLineItems" l JOIN public."FeePlans" f ON f."Id"=l."FeePlanId"
                 WHERE f."ArchivedCourseId" IS NOT NULL AND f."Amount"=1250000
                 """).SingleAsync(ct) == 1, "historical invoice still resolves its original tariff");
+            Require(!finalSchema.Schema.RuntimeModelCompatible &&
+                finalSchema.Schema.RuntimeModelBlockers.Contains("MissingTable:Courses") &&
+                finalSchema.Schema.RuntimeModelBlockers.Contains("MissingColumn:CourseClasses.CourseId") &&
+                finalSchema.Schema.RuntimeModelBlockers.Contains("MissingModelColumn:FeePlans.ArchivedCourseId") &&
+                finalSchema.Schema.RuntimeModelBlockers.Contains("MissingModelForeignKey:InvoiceLineItems.FK_InvoiceLineItems_FeePlans_FeePlanId"),
+                "SQL rehearsal does not certify incompatible runtime model");
+            try
+            {
+                await ProgramSchemaCompatibility.RequireLegacyCompatibleAsync(db, ct);
+                throw new InvalidOperationException("PC06E legacy startup accepted final schema.");
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("legacy startup refused", StringComparison.Ordinal)) { }
             await tx.RollbackToSavepointAsync("pc06c_final_schema", ct);
+            await ProgramSchemaCompatibility.RequireLegacyCompatibleAsync(db, ct);
+            Console.WriteLine("PC06E_RUNTIME_SCHEMA_GATE_COMPLETE: incompatible legacy binary rejected; restored schema accepted");
             db.ChangeTracker.Clear();
             Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&
                 await ArchiveCount() == 0, "DDL and data rollback exactly restore the legacy model");

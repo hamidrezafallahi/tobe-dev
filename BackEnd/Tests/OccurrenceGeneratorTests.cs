@@ -126,7 +126,18 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
     public async Task P021_Generate_mine_skips_classes_without_schedule()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
-        var teacherId = await FindUserIdAsync(director, "Teacher");
+        // Isolate this teacher from other schedule fixtures; keep the actual conflict rule.
+        var suffix = Guid.NewGuid().ToString("N");
+        using var teacher = AuthedJson(director, HttpMethod.Post, "/api/Users", new
+        {
+            isForeignNational = true, username = $"fixture.{suffix}",
+            email = $"occmine{suffix}@institute.local", fullName = "Occurrence Mine Teacher",
+            password = "Teacher#12345", role = "Teacher"
+        });
+        using var teacherResponse = await _client.SendAsync(teacher);
+        Assert.True(teacherResponse.IsSuccessStatusCode, await teacherResponse.Content.ReadAsStringAsync());
+        var teacherId = JsonDocument.Parse(await teacherResponse.Content.ReadAsStringAsync())
+            .RootElement.GetProperty("data").GetProperty("id").GetInt32();
         var emptyClassId = await CreateClassAsync(director, teacherId);
         var readyClassId = await CreateClassAsync(director, teacherId);
 

@@ -20,7 +20,6 @@ public class GetClassesQueryHandler(IUnitOfWork db) : IRequestHandler<GetClasses
         var items = await db.CourseClasses
             .Include(c => c.Teacher)
             .Include(c => c.Term)
-            .Include(c => c.Course)
             .Include(c => c.Enrollments)
             .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
             .Select(c => new CourseClassDto(
@@ -35,8 +34,8 @@ public class GetClassesQueryHandler(IUnitOfWork db) : IRequestHandler<GetClasses
                 c.TermId,
                 c.Term.Name,
                 c.Term.Code,
-                c.CourseId,
-                c.Course != null ? c.Course.Name : null,
+                null,
+                null,
                 0,
                 0,
                 null,
@@ -48,6 +47,16 @@ public class GetClassesQueryHandler(IUnitOfWork db) : IRequestHandler<GetClasses
                 c.SyllabusSummary,
                 c.Program != null ? c.Program.Name : null))
             .ToListAsync(cancellationToken);
+
+        // Legacy display is optional metadata, not part of the Program/Class projection.
+        if (db.CourseClasses.HasLegacyCourseLink)
+        {
+            var legacy = await db.CourseClasses.AsNoTracking().Where(c => c.CourseId != null)
+                .Select(c => new { c.Id, c.CourseId, CourseName = c.Course != null ? c.Course.Name : null })
+                .ToDictionaryAsync(c => c.Id, cancellationToken);
+            items = items.Select(i => legacy.TryGetValue(i.Id, out var link)
+                ? i with { CourseId = link.CourseId, CourseName = link.CourseName } : i).ToList();
+        }
 
         // Redesign: waitlist, unpaid seats and next session on every class row.
         var now = DateTime.UtcNow;
@@ -81,13 +90,11 @@ public class GetClassByIdQueryHandler(IUnitOfWork db) : IRequestHandler<GetClass
 {
     public async Task<ServiceResult<CourseClassDto>> Handle(GetClassByIdQuery request, CancellationToken cancellationToken)
     {
-        var c = await db.CourseClasses
-            .Include(x => x.Teacher)
-            .Include(x => x.Term)
-            .Include(x => x.Course)
-            .Include(x => x.Program)
-            .Include(x => x.Enrollments)
-            .FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
+        var query = db.CourseClasses
+            .Include(x => x.Teacher).Include(x => x.Term).Include(x => x.Program)
+            .Include(x => x.Enrollments).AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(x => x.Course);
+        var c = await query.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
 
         if (c is null)
             return ServiceResult<CourseClassDto>.NotFound("Class not found.");

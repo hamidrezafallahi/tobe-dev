@@ -73,6 +73,8 @@ public class UpsertCoursePublicProfileCommandHandler(IUnitOfWork db)
         UpsertCoursePublicProfileCommand request,
         CancellationToken cancellationToken)
     {
+        if (!db.CourseClasses.HasLegacyCourseLink)
+            return ServiceResult<CoursePublicProfileAdminDto>.Conflict("Course public profiles are retired.");
         var course = await db.Courses.Include(c => c.Program)
             .FirstOrDefaultAsync(c => c.Id == request.CourseId, cancellationToken);
         if (course is null)

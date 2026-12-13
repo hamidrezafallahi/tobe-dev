@@ -736,6 +736,7 @@ public class GradebookWeightPolicyConfiguration : IEntityTypeConfiguration<Grade
     public void Configure(EntityTypeBuilder<GradebookWeightPolicy> builder)
     {
         BaseEntityConfig.ConfigureBase(builder);
+        builder.Ignore(x => x.ArchivedCourseId);
         builder.ToTable("GradebookWeightPolicies");
         builder.HasOne(x => x.Class).WithMany().HasForeignKey(x => x.ClassId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -751,6 +752,7 @@ public class FeePlanConfiguration : IEntityTypeConfiguration<FeePlan>
     public void Configure(EntityTypeBuilder<FeePlan> builder)
     {
         BaseEntityConfig.ConfigureBase(builder);
+        builder.Ignore(x => x.ArchivedCourseId);
         builder.ToTable("FeePlans", table => table.HasCheckConstraint(
             "CK_FeePlans_ProgramScope", "\"ProgramId\" IS NULL OR (\"ProgramId\" > 0 AND \"CourseId\" IS NULL AND \"ClassId\" IS NULL)"));
         builder.Property(x => x.Title).HasMaxLength(FeePlan.TitleMaxLength).IsRequired();

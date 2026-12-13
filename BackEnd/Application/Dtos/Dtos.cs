@@ -713,7 +713,8 @@ public record FeePlanDto(
     string Currency,
     string Scope,
     int? ProgramId = null,
-    string? ProgramName = null);
+    string? ProgramName = null,
+    int? ArchivedCourseId = null);
 
 public record ResolvedFeePlanDto(
     int ClassId,

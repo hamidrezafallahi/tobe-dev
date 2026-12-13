@@ -59,12 +59,13 @@ internal static class ClassroomAccess
     public static bool IsSessionTeacher(LiveSession session, int userId) =>
         session.TeacherUserId == userId || session.Class?.TeacherUserId == userId;
 
-    public static async Task<LiveSession?> LoadSessionAsync(IUnitOfWork db, int sessionId, CancellationToken ct) =>
-        await db.LiveSessions
-            .Include(s => s.Class).ThenInclude(c => c.Course)
-            .Include(s => s.Teacher)
-            .Include(s => s.AgendaItems)
-            .FirstOrDefaultAsync(s => s.Id == sessionId, ct);
+    public static async Task<LiveSession?> LoadSessionAsync(IUnitOfWork db, int sessionId, CancellationToken ct)
+    {
+        var query = db.LiveSessions.Include(s => s.Class).ThenInclude(c => c.Program)
+            .Include(s => s.Teacher).Include(s => s.AgendaItems).AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(s => s.Class).ThenInclude(c => c.Course);
+        return await query.FirstOrDefaultAsync(s => s.Id == sessionId, ct);
+    }
 }
 
 internal static class ClassroomMaps
