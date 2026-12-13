@@ -7,9 +7,11 @@ var readOnly = args.Length == 1 && (args[0] == "--report" || args[0] == "--cutov
 var rehearsal = args.Length == 2 && (args[0] == "--rehearse-reviewed" || args[0] == "--rehearse-final-schema");
 var routeReview = args.Length == 3 && args[0] == "--review-redirects";
 var applyDisposable = args.Length == 3 && args[0] == "--apply-final-schema-to-disposable-restore";
-if (!readOnly && !rehearsal && !routeReview && !applyDisposable)
+var applyReviewed = args.Length == 7 && args[0] == "--apply-reviewed-final-schema"
+    && args[6] == "--confirm-backup-and-restore-reviewed";
+if (!readOnly && !rehearsal && !routeReview && !applyDisposable && !applyReviewed)
 {
-    Console.Error.WriteLine("Use --report, --cutover-report, --readiness-report, or --rehearse-reviewed / --rehearse-final-schema <review.json> (disposable rollback only). Use --review-redirects <review.json> <routes.json> to export a reviewed route manifest. Use --apply-final-schema-to-disposable-restore <review.json> <routes.json> only on the fixed isolated restore. No production apply command exists.");
+    Console.Error.WriteLine("Use --report, --cutover-report, --readiness-report, or --rehearse-reviewed / --rehearse-final-schema <review.json> (disposable rollback only). Use --review-redirects <review.json> <routes.json> to export a reviewed route manifest. Use --apply-final-schema-to-disposable-restore <review.json> <routes.json> only on the fixed isolated restore. For an explicitly approved release use --apply-reviewed-final-schema <review.json> <routes.json> <host> <port> <database> --confirm-backup-and-restore-reviewed.");
     return 2;
 }
 var connection = Environment.GetEnvironmentVariable("TOBE_FEE_REPORT_CONNECTION");
@@ -25,7 +27,7 @@ try
     using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
     var ct = deadline.Token;
     await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
-    if (rehearsal || routeReview || applyDisposable)
+    if (rehearsal || routeReview || applyDisposable || applyReviewed)
     {
         await using var reviewFile = File.OpenRead(args[1]);
         var review = await JsonSerializer.DeserializeAsync<CutoverReview>(reviewFile,
@@ -35,7 +37,7 @@ try
                 RespectRequiredConstructorParameters = true,
                 UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
             }, ct) ?? throw new InvalidOperationException("Explicit review required.");
-        if (routeReview || applyDisposable)
+        if (routeReview || applyDisposable || applyReviewed)
         {
             await using var routeFile = File.OpenRead(args[2]);
             var approval = await JsonSerializer.DeserializeAsync<RouteReview>(routeFile,
@@ -45,12 +47,17 @@ try
                     RespectRequiredConstructorParameters = true,
                     UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
                 }, ct) ?? throw new InvalidOperationException("Explicit route review required.");
-            if (applyDisposable)
+            if (applyDisposable || applyReviewed)
             {
-                var applied = await ReviewedCutover.ApplyFinalSchemaToDisposableRestoreAsync(db, expected, review, approval, ct);
+                if (applyReviewed && (!int.TryParse(args[4], out _) || !string.Equals(args[5], expected, StringComparison.Ordinal)))
+                    throw new InvalidOperationException("Explicit release database or port does not match the configured target.");
+                var applied = applyDisposable
+                    ? await ReviewedCutover.ApplyFinalSchemaToDisposableRestoreAsync(db, expected, review, approval, ct)
+                    : await ReviewedCutover.ApplyReviewedFinalSchemaAsync(db, args[3], int.Parse(args[4]), args[5], review, approval, ct);
                 Console.WriteLine(JsonSerializer.Serialize(new
                 {
-                    database = expected, committedToDisposableRestore = true, productionAuthorized = false,
+                    database = expected, committedToDisposableRestore = applyDisposable,
+                    committedReviewedCutover = true, deploymentAuthorized = false,
                     schema = applied.Result.Schema, routes = applied.Routes
                 }, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
                 return 0;
