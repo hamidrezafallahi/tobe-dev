@@ -3,9 +3,9 @@ using LanguageInstitute.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Tobe.LegacyFees;
 
-if (!args.SequenceEqual(new[] { "--report" }))
+if (args.Length != 1 || (args[0] != "--report" && args[0] != "--cutover-report"))
 {
-    Console.Error.WriteLine("Only --report is supported. No operational write or cutover command exists.");
+    Console.Error.WriteLine("Only --report and --cutover-report are supported. No operational write or cutover command exists.");
     return 2;
 }
 var connection = Environment.GetEnvironmentVariable("TOBE_FEE_REPORT_CONNECTION");
@@ -21,6 +21,13 @@ try
     using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
     var ct = deadline.Token;
     await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
+    if (args[0] == "--cutover-report")
+    {
+        var cutover = await LegacyCutover.ReportAsync(db, expected, ct);
+        Console.WriteLine(JsonSerializer.Serialize(new { database = expected, fingerprint = LegacyCutover.Fingerprint(cutover), report = cutover },
+            new JsonSerializerOptions { WriteIndented = true }));
+        return cutover.CanPrepare ? 0 : 3;
+    }
     var report = await FeeReportReader.ReadAsync(db, expected, ct);
     Console.WriteLine(JsonSerializer.Serialize(new { database = expected, fingerprint = FeeMigrationPlanner.Fingerprint(report), report },
         new JsonSerializerOptions { WriteIndented = true }));
