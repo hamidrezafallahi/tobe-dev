@@ -72,6 +72,7 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         int deletedWordId;
         int teacherProfileId;
         int hiddenProfileId;
+        int programId, hiddenProgramId, publicClassId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -104,6 +105,24 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
             await db.SaveChangesAsync();
             teacherProfileId = teacherProfile.Id;
             hiddenProfileId = hiddenProfile.Id;
+            var program = AcademicProgram.Create(marker + " program", marker[..20], "private internal program text");
+            var hiddenProgram = AcademicProgram.Create(marker + " hidden program", marker[..20] + "H");
+            program.UpdatePublicProfile(marker, "Public summary", null, null, null, null, true, 0);
+            db.AcademicPrograms.AddRange(program, hiddenProgram);
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var term = AcademicTerm.Create(marker, marker[..20], today, today.AddDays(40));
+            db.AcademicTerms.Add(term);
+            await db.SaveChangesAsync();
+            programId = program.Id; hiddenProgramId = hiddenProgram.Id;
+            var publicClass = CourseClass.Create(marker + " class", "A1", term.Id, teacherUser.Id, 8,
+                programId: program.Id, plannedSessionCount: 16, sessionDurationMinutes: 60);
+            var privateClass = CourseClass.Create(marker + " private class", "A1", term.Id, teacherUser.Id, 1,
+                format: ClassFormat.Private, programId: program.Id, plannedSessionCount: 16, sessionDurationMinutes: 60);
+            db.CourseClasses.AddRange(publicClass, privateClass);
+            await db.SaveChangesAsync();
+            publicClassId = publicClass.Id;
+            db.FeePlans.Add(FeePlan.ForProgram(program.Id, "Public tuition", 123456m));
+            await db.SaveChangesAsync();
             var seededLanguage = ContentLanguage.Create(marker);
             db.ContentLanguages.Add(seededLanguage);
             await db.SaveChangesAsync();
@@ -163,7 +182,8 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
                 type == typeof(GetPublicGrammarHandler) || type == typeof(ListPublicContentLanguagesHandler) ||
                 type == typeof(ListPublicFaqsHandler) || type == typeof(GetCurrentPublicAnnouncementHandler) ||
                 type == typeof(ListPublicTeacherProfilesHandler) || type == typeof(GetPublicTeacherProfileHandler) ||
-                type == typeof(ListPublicLibraryHandler);
+                type == typeof(ListPublicLibraryHandler) || type == typeof(ListPublishedProgramsHandler) ||
+                type == typeof(ListPublishedProgramClassesHandler);
             o.RegisterServicesFromAssemblyContaining<GetArticleBySlugQueryHandler>();
         });
         Assert.True(AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment));
@@ -184,7 +204,7 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         var transport = new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), Name = "Tobe-acceptance" }, http);
         await using var client = await McpClient.CreateAsync(transport);
         var tools = await client.ListToolsAsync();
-        Assert.Equal(new[] { "get_article", "get_content_language", "get_current_announcement", "get_grammar_lesson", "get_teacher", "list_content_languages", "list_faqs", "list_grammar_lessons", "list_public_library", "list_teachers", "search_articles", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
+        Assert.Equal(new[] { "get_article", "get_content_language", "get_current_announcement", "get_grammar_lesson", "get_teacher", "list_content_languages", "list_faqs", "list_grammar_lessons", "list_program_classes", "list_programs", "list_public_library", "list_teachers", "search_articles", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
         Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint == true));
 
         async Task<JsonElement> Call(string name, Dictionary<string, object?> args)
@@ -301,6 +321,21 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         Assert.False(TryProperty(teacherDetail, "username", out _));
         Assert.False(TryProperty(teacherDetail, "isForeignNational", out _));
         Assert.Equal("not_found", Error(await Call("get_teacher", new() { ["profileId"] = hiddenProfileId })));
+        var programPage = Data(await Call("list_programs", new() { ["language"] = marker }));
+        var programRows = Property(programPage, "records");
+        Assert.Equal(1, programRows.GetArrayLength());
+        Assert.Equal(programId, Property(programRows[0], "id").GetInt32());
+        Assert.Equal($"/programs/{programId}", Property(programRows[0], "path").GetString());
+        Assert.DoesNotContain("private internal program text", programRows.GetRawText());
+        var offeringPage = Data(await Call("list_program_classes", new() { ["programId"] = programId, ["level"] = "A1" }));
+        var offerings = Property(offeringPage, "records");
+        Assert.Equal(1, offerings.GetArrayLength());
+        Assert.Equal(publicClassId, Property(offerings[0], "id").GetInt32());
+        Assert.Equal(123456m, Property(offerings[0], "feeAmount").GetDecimal());
+        Assert.Equal($"/programs/{programId}#class-{publicClassId}", Property(offerings[0], "path").GetString());
+        Assert.False(TryProperty(offerings[0], "teacherUserId", out _));
+        Assert.Equal("not_found", Error(await Call("list_program_classes", new() { ["programId"] = hiddenProgramId })));
+        Assert.Equal("invalid", Error(await Call("list_programs", new() { ["limit"] = 21 })));
         var libraryPage = Data(await Call("list_public_library", new() { ["query"] = marker }));
         var libraryRows = Property(libraryPage, "records");
         Assert.Equal(1, libraryRows.GetArrayLength());
