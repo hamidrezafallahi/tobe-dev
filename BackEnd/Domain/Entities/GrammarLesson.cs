@@ -126,14 +126,13 @@ public class GrammarLesson : BaseEntity
     {
         if (questions.Count > MaxPracticeQuestions)
             throw new DomainException($"A lesson can have at most {MaxPracticeQuestions} practice questions.");
+        // Validate every replacement before modifying the existing collection.
+        var replacements = questions.Select((q, i) => GrammarPracticeQuestion.Create(
+            Id, i, q.Prompt, q.Options, q.CorrectIndex, q.Explanation, currentUserId)).ToArray();
         foreach (var existing in PracticeQuestions.Where(q => !q.IsDeleted).ToList())
             existing.Delete(currentUserId);
-        for (var i = 0; i < questions.Count; i++)
-        {
-            var q = questions[i];
-            PracticeQuestions.Add(GrammarPracticeQuestion.Create(
-                Id, i, q.Prompt, q.Options, q.CorrectIndex, q.Explanation, currentUserId));
-        }
+        foreach (var question in replacements)
+            PracticeQuestions.Add(question);
         MarkUpdated(currentUserId);
     }
 
