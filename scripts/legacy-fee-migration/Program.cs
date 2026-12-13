@@ -50,6 +50,12 @@ try
         new JsonSerializerOptions { WriteIndented = true }));
     return report.CanPrepare ? 0 : 3;
 }
+catch (InvalidOperationException ex) when (ex.Message.StartsWith("PC05C reconciliation failed:", StringComparison.Ordinal))
+{
+    // Only controlled reconciliation diagnostics (table/constraint or class ID), not raw SQL or rows.
+    Console.Error.WriteLine(ex.Message);
+    return 3;
+}
 catch (Exception ex)
 {
     // No connection strings, SQL details, database rows or credentials in diagnostic logs.
