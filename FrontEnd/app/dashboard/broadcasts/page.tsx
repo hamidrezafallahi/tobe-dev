@@ -12,7 +12,8 @@ import { hasStaffAccess } from "@lib/utils";
 import type { BroadcastAudience, NotificationBroadcastItem } from "@models/index";
 import { useAppSelector } from "@store/index";
 
-const AUDIENCES: BroadcastAudience[] = ["AllStudents", "AllTeachers", "AllStaff", "Class", "Course", "Program", "AllUsers"];
+type NewAudience = Exclude<BroadcastAudience, "Course">;
+const AUDIENCES: NewAudience[] = ["AllStudents", "AllTeachers", "AllStaff", "Class", "Program", "AllUsers"];
 const TITLE_MAX = 120;
 const BODY_MAX = 500;
 
@@ -24,7 +25,7 @@ export default function BroadcastsPage() {
   const role = useAppSelector((s) => s.auth.role);
   const staff = hasStaffAccess(role);
 
-  const [audience, setAudience] = useState<BroadcastAudience>("AllStudents");
+  const [audience, setAudience] = useState<NewAudience>("AllStudents");
   const [targetId, setTargetId] = useState("");
   // Null until edited, so the default follows the interface language.
   const [title, setTitle] = useState<string | null>(null);
@@ -34,16 +35,13 @@ export default function BroadcastsPage() {
 
   const history = useApi<NotificationBroadcastItem[]>(staff ? "NotificationBroadcasts" : null, { id: "broadcasts" });
   const classes = useApi<Array<{ id: number; title: string; termName?: string | null }>>(staff && audience === "Class" ? "Classes" : null, { id: "classes-all" });
-  const courses = useApi<Array<{ id: number; name: string; programName: string }>>(staff && audience === "Course" ? "Courses" : null, { id: "courses" });
   const programs = useApi<Array<{ id: number; name: string }>>(staff && audience === "Program" ? "Programs" : null, { id: "programs" });
 
-  const needsTarget = audience === "Class" || audience === "Course" || audience === "Program";
+  const needsTarget = audience === "Class" || audience === "Program";
   const options: Option[] =
     audience === "Class"
       ? (classes.data ?? []).map((c) => ({ id: c.id, label: [c.title, c.termName].filter(Boolean).join(" · ") }))
-      : audience === "Course"
-        ? (courses.data ?? []).map((c) => ({ id: c.id, label: `${c.name} · ${c.programName}` }))
-        : audience === "Program"
+      : audience === "Program"
           ? (programs.data ?? []).map((p) => ({ id: p.id, label: p.name }))
           : [];
 
@@ -55,7 +53,7 @@ export default function BroadcastsPage() {
   const finalTitle = (title ?? t("broadcast.defaultTitle")).trim();
   const canSend = audienceReady && Boolean(body.trim()) && Boolean(recipients);
 
-  function pickAudience(next: BroadcastAudience) {
+  function pickAudience(next: NewAudience) {
     setAudience(next);
     setTargetId("");
   }
@@ -90,7 +88,7 @@ export default function BroadcastsPage() {
         <div className="grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] max-desktop:[&>[data-sticky-aside]]:static" style={{ ["--aside" as string]: "420px" }}>
           <form className="card flex flex-col gap-4" onSubmit={askToSend}>
             <Field label={t("broadcast.audience")}>
-              <select className="inp" value={audience} onChange={(e) => pickAudience(e.target.value as BroadcastAudience)}>
+              <select className="inp" value={audience} onChange={(e) => pickAudience(e.target.value as NewAudience)}>
                 {AUDIENCES.map((a) => (
                   <option key={a} value={a}>
                     {t(`broadcast.aud.${a}`)}
