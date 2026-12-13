@@ -15,7 +15,7 @@ public sealed record CutoverWeight(int Id, int? ClassId, int? CourseId, bool Del
 public sealed record WeightDecision(int ClassId, int? SourcePolicyId, string Action,
     int Attendance, int Homework, int Quizzes);
 public sealed record ProfileReview(int Id, int CourseId, string Language, bool Published, bool Deleted);
-public sealed record GrammarReview(int Id, int CourseId, int LanguageId, string Level, string Slug, bool Deleted);
+public sealed record GrammarReview(int Id, int CourseId, int LanguageId, string Level, string Slug, bool Deleted, int? RelatedProgramId);
 public sealed record AudienceArchive(int Id, int? TargetId, string? TargetName, bool Deleted);
 public sealed record CutoverManifest(int Version, string[] ForeignKeys, FeeMigrationReport Fees,
     CutoverClass[] Classes, CutoverWeight[] WeightRows, WeightDecision[] Weights,
@@ -79,7 +79,7 @@ public static class LegacyCutover
             .Select(x => new ProfileReview(x.Id, x.CourseId, x.Language, x.IsPublished, x.IsDeleted)).ToArrayAsync(ct);
         var grammar = await db.GrammarLessons.IgnoreQueryFilters().AsNoTracking().Where(x => x.RelatedCourseId.HasValue)
             .OrderBy(x => x.Id).Select(x => new GrammarReview(x.Id, x.RelatedCourseId!.Value,
-                x.LanguageId, x.Level, x.Slug, x.IsDeleted)).ToArrayAsync(ct);
+                x.LanguageId, x.Level, x.Slug, x.IsDeleted, x.RelatedProgramId)).ToArrayAsync(ct);
         var audiences = await db.NotificationBroadcasts.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.Audience == BroadcastAudience.Course).OrderBy(x => x.Id)
             .Select(x => new AudienceArchive(x.Id, x.TargetId, x.TargetName, x.IsDeleted)).ToArrayAsync(ct);
@@ -96,10 +96,17 @@ public static class LegacyCutover
                 ('fees', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."FeePlans" t)),
                 ('invoices', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."Invoices" t)),
                 ('invoice-lines', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."InvoiceLineItems" t)),
-                ('payments', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."PaymentRecords" t))
+                ('payments', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."PaymentRecords" t)),
+                ('terms', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."AcademicTerms" t)),
+                ('languages', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."Id")::text,'[]'),'UTF8')),'hex') FROM public."ContentLanguages" t)),
+                ('archive', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."SourceKind",t."SourceId")::text,'[]'),'UTF8')),'hex') FROM public."LegacyCourseCutoverArchive" t))
             ) v(name,digest)
             """).ToArrayAsync(ct);
         var issues = new List<MigrationIssue>();
+        if (await db.Database.SqlQueryRaw<bool>("""
+            SELECT EXISTS (SELECT 1 FROM public."LegacyCourseCutoverArchive") AS "Value"
+            """).SingleAsync(ct))
+            issues.Add(new("ExistingArchiveRequiresReconciliation", []));
         void Issue(string code, int id) => issues.Add(new(code, [id]));
         if (!keys.SequenceEqual(ExpectedForeignKeys.Order(StringComparer.Ordinal)))
             issues.Add(new("UnexpectedCourseForeignKeys", []));
@@ -145,7 +152,7 @@ public static class LegacyCutover
         foreach (var p in profiles) Issue("PublicProfileArchiveAndMappingReview", p.Id);
         foreach (var g in grammar) Issue("GrammarProgramMappingReview", g.Id);
         foreach (var a in audiences) Issue("HistoricalCourseAudienceArchiveReview", a.Id);
-        return new(1, keys, fees, classes, weights, decisions.ToArray(), profiles, grammar, audiences,
+        return new(2, keys, fees, classes, weights, decisions.ToArray(), profiles, grammar, audiences,
             digests.Order(StringComparer.Ordinal).ToArray(),
             issues.OrderBy(x => x.Code, StringComparer.Ordinal).ThenBy(x => x.Ids.FirstOrDefault()).ToArray());
     }
