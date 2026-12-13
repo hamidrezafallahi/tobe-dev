@@ -5,6 +5,8 @@ using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Tobe.LegacyFees;
 
@@ -94,6 +96,13 @@ public static class ReviewedCutover
             if (!result.Schema.FinalModelCompatible || !result.Schema.SourceAndFinancialParity ||
                 !result.Schema.ForeignKeysPreserved || !result.Schema.HistoricalRowsImmutable)
                 throw new InvalidOperationException("PC06C final schema failed: persistent rehearsal integrity gate");
+            await ProgramSchemaCompatibility.RequireFinalPhysicalCompatibleAsync(db, ct);
+            // Record the reviewed cutover in the same transaction as the data transfer,
+            // DDL and all integrity gates. Never stamp an unverified legacy schema.
+            var history = db.GetService<IHistoryRepository>();
+            var historySql = history.GetInsertScript(new HistoryRow(
+                ProgramSchemaCompatibility.FinalMigrationId, ProductInfo.GetVersion()));
+            await db.Database.ExecuteSqlRawAsync(historySql, ct);
             await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(db, ct);
             await tx.CommitAsync(ct);
             return (result, routes);
