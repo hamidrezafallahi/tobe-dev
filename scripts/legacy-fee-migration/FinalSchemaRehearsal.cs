@@ -59,12 +59,14 @@ public static class FinalSchemaRehearsal
         ALTER TABLE public."GrammarLessons" DROP COLUMN "RelatedCourseId" RESTRICT;
         ALTER TABLE public."FeePlans" DROP CONSTRAINT "FK_FeePlans_Courses_CourseId";
         ALTER TABLE public."FeePlans" RENAME COLUMN "CourseId" TO "ArchivedCourseId";
+        ALTER INDEX public."IX_FeePlans_CourseId_TermId" RENAME TO "IX_FeePlans_ArchivedCourseId_TermId";
         ALTER TABLE public."FeePlans" DROP CONSTRAINT "CK_FeePlans_ProgramScope";
         ALTER TABLE public."FeePlans" ADD CONSTRAINT "CK_FeePlans_FinalScope" CHECK (
             num_nonnulls("ProgramId","ClassId","ArchivedCourseId")=1
             AND coalesce("ProgramId",1)>0 AND coalesce("ClassId",1)>0 AND coalesce("ArchivedCourseId",1)>0);
         ALTER TABLE public."GradebookWeightPolicies" DROP CONSTRAINT "FK_GradebookWeightPolicies_Courses_CourseId";
         ALTER TABLE public."GradebookWeightPolicies" RENAME COLUMN "CourseId" TO "ArchivedCourseId";
+        ALTER INDEX public."IX_GradebookWeightPolicies_CourseId" RENAME TO "IX_GradebookWeightPolicies_ArchivedCourseId";
         ALTER TABLE public."GradebookWeightPolicies" ADD CONSTRAINT "CK_GradebookWeightPolicies_FinalScope" CHECK (
             num_nonnulls("ClassId","ArchivedCourseId")=1 AND coalesce("ClassId",1)>0 AND coalesce("ArchivedCourseId",1)>0);
         ALTER TABLE public."CourseClasses" ALTER COLUMN "ProgramId" SET NOT NULL;
@@ -74,6 +76,9 @@ public static class FinalSchemaRehearsal
             CHECK ("PlannedSessionCount">0 AND "SessionDurationMinutes" BETWEEN 15 AND 240);
         DROP TABLE public."CoursePublicProfiles" RESTRICT;
         DROP TABLE public."Courses" RESTRICT;
+        ALTER TABLE public."InvoiceLineItems" ADD CONSTRAINT "FK_InvoiceLineItems_FeePlans_FeePlanId"
+            FOREIGN KEY ("FeePlanId") REFERENCES public."FeePlans" ("Id") ON DELETE RESTRICT;
+        CREATE INDEX "IX_InvoiceLineItems_FeePlanId" ON public."InvoiceLineItems" ("FeePlanId");
         CREATE FUNCTION public.prevent_archived_course_mutation() RETURNS trigger LANGUAGE plpgsql
         SET search_path = pg_catalog, public AS $guard$
         BEGIN
@@ -91,7 +96,7 @@ public static class FinalSchemaRehearsal
                 RAISE EXCEPTION 'Historical course scope is immutable' USING ERRCODE='23514';
             END IF;
             RETURN NEW;
-        END
+        END;
         $guard$;
         CREATE TRIGGER "TR_FeePlans_ArchivedCourseImmutable" BEFORE INSERT OR UPDATE OR DELETE ON public."FeePlans"
             FOR EACH ROW EXECUTE FUNCTION public.prevent_archived_course_mutation();
@@ -148,7 +153,15 @@ public static class FinalSchemaRehearsal
         var after = await EvidenceAsync(db, true, ct);
         Require(Enumerable.SequenceEqual(before, after), "retained row digest changed");
         var actualFks = await ForeignKeysAsync(db, ct);
-        Require(Enumerable.SequenceEqual(expectedFks, actualFks), "unexpected foreign key change");
+        const string invoiceFk = "public.InvoiceLineItems:FK_InvoiceLineItems_FeePlans_FeePlanId:";
+        Require(actualFks.Count(x => x.StartsWith(invoiceFk, StringComparison.Ordinal)) == 1 &&
+            Enumerable.SequenceEqual(expectedFks, actualFks.Where(x => !x.StartsWith(invoiceFk, StringComparison.Ordinal))),
+            "unexpected foreign key change");
+        Require(await CountAsync(db, """
+            SELECT count(*)::int AS "Value" FROM pg_catalog.pg_constraint
+            WHERE conname='FK_InvoiceLineItems_FeePlans_FeePlanId' AND conrelid='public."InvoiceLineItems"'::regclass
+                AND confrelid='public."FeePlans"'::regclass AND confdeltype='r' AND convalidated
+            """, ct) == 1, "historical fee FK not enforced");
         Require(await CountAsync(db, """
             SELECT count(*)::int AS "Value" FROM public."InvoiceLineItems" l
             WHERE l."FeePlanId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public."FeePlans" f WHERE f."Id"=l."FeePlanId")
