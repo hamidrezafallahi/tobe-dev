@@ -322,8 +322,10 @@ public static class CutoverReconciliation
         var runtime = await ReadRuntimeAsync(db, ct);
         var stage = await ReviewedCutover.StageAsync(db, review, ct);
         db.ChangeTracker.Clear();
-        Require(before.SequenceEqual(await ReadProtectedAsync(db, ct)), "protected table changed during staging");
-        Require(mutable.SequenceEqual(await ReadMutableAsync(db, review, ct)), "original row changed during staging");
+        var protectedAfterStaging = await ReadProtectedAsync(db, ct);
+        Require(Enumerable.SequenceEqual(before, protectedAfterStaging), "protected table changed during staging");
+        var mutableAfterStaging = await ReadMutableAsync(db, review, ct);
+        Require(Enumerable.SequenceEqual(mutable, mutableAfterStaging), "original row changed during staging");
         Require(sources == await ReadArchiveSourcesAsync(db, true, ct), "archive source coverage/payload");
 
         var decisions = await ReadDecisionsAsync(db, stage.ReviewFingerprint, ct);
@@ -382,7 +384,8 @@ public static class CutoverReconciliation
         }
         VerifyRuntime(runtime, await ReadRuntimeAsync(db, ct), decisions);
         await VerifyRelationshipsAsync(db, ct);
-        Require(totals.SequenceEqual(await ReadFinancialTotalsAsync(db, ct)), "financial totals changed during staging");
+        var totalsAfterStaging = await ReadFinancialTotalsAsync(db, ct);
+        Require(Enumerable.SequenceEqual(totals, totalsAfterStaging), "financial totals changed during staging");
         var stagedFull = await ReadStagedFullAsync(db, ct);
         // Detachment is simulated only, after proving original source/archival parity.
         // No other class field or consumer is altered, and the caller always rolls back.
@@ -392,13 +395,17 @@ public static class CutoverReconciliation
         Require(detached == expectedDetached, "detachment count");
         Require(!await db.CourseClasses.IgnoreQueryFilters().AnyAsync(x => x.CourseId != null, ct),
             "legacy class link remains");
-        Require(before.SequenceEqual(await ReadProtectedAsync(db, ct)), "protected table changed on detachment");
-        Require(mutable.Where(x => x.Table != "ClassFull").SequenceEqual(
-            (await ReadMutableAsync(db, review, ct)).Where(x => x.Table != "ClassFull")), "class identity/core or original row changed");
+        var protectedAfterDetachment = await ReadProtectedAsync(db, ct);
+        Require(Enumerable.SequenceEqual(before, protectedAfterDetachment), "protected table changed on detachment");
+        var mutableAfterDetachment = await ReadMutableAsync(db, review, ct);
+        Require(Enumerable.SequenceEqual(mutable.Where(x => x.Table != "ClassFull"),
+            mutableAfterDetachment.Where(x => x.Table != "ClassFull")), "class identity/core or original row changed");
         VerifyRuntime(runtime, await ReadRuntimeAsync(db, ct), decisions);
         await VerifyRelationshipsAsync(db, ct);
-        Require(totals.SequenceEqual(await ReadFinancialTotalsAsync(db, ct)), "financial totals changed on detachment");
-        Require(stagedFull.SequenceEqual(await ReadStagedFullAsync(db, ct)), "staged content or archive changed on detachment");
+        var totalsAfterDetachment = await ReadFinancialTotalsAsync(db, ct);
+        Require(Enumerable.SequenceEqual(totals, totalsAfterDetachment), "financial totals changed on detachment");
+        var fullAfterDetachment = await ReadStagedFullAsync(db, ct);
+        Require(Enumerable.SequenceEqual(stagedFull, fullAfterDetachment), "staged content or archive changed on detachment");
         return new(stage, new(before, totals, mutable.Single(x => x.Table == "ProgramCore").Rows,
             mutable.Single(x => x.Table == "ClassFull").Rows, runtime.Length, detached, checked((int)sources.Rows),
             feeCopies.Length + weightCopies.Length, true, true, true, true));
