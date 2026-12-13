@@ -20,7 +20,7 @@ public static class DependencyInjection
         services.AddScoped<ISurveySubmissionRepository, SurveySubmissionRepository>();
         AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
-        services.AddDbContext<AppDbContext>(options =>
+        services.AddDbContext<AppDbContext, FinalProgramDbContext>(options =>
         {
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"));
             // Model drift must fail startup; do not suppress PendingModelChangesWarning.
