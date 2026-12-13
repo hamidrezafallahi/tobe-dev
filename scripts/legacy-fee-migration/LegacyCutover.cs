@@ -102,6 +102,8 @@ public static class LegacyCutover
                 ('archive', (SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) ORDER BY t."SourceKind",t."SourceId")::text,'[]'),'UTF8')),'hex') FROM public."LegacyCourseCutoverArchive" t))
             ) v(name,digest)
             """).ToArrayAsync(ct);
+        var protectedEvidence = await CutoverReconciliation.ReadProtectedAsync(db, ct);
+        digests = digests.Concat(protectedEvidence.Select(x => $"integrity:{x.Table}:{x.Rows}:{x.Sha256}")).ToArray();
         var issues = new List<MigrationIssue>();
         if (await db.Database.SqlQueryRaw<bool>("""
             SELECT EXISTS (SELECT 1 FROM public."LegacyCourseCutoverArchive") AS "Value"
@@ -152,7 +154,7 @@ public static class LegacyCutover
         foreach (var p in profiles) Issue("PublicProfileArchiveAndMappingReview", p.Id);
         foreach (var g in grammar) Issue("GrammarProgramMappingReview", g.Id);
         foreach (var a in audiences) Issue("HistoricalCourseAudienceArchiveReview", a.Id);
-        return new(2, keys, fees, classes, weights, decisions.ToArray(), profiles, grammar, audiences,
+        return new(3, keys, fees, classes, weights, decisions.ToArray(), profiles, grammar, audiences,
             digests.Order(StringComparer.Ordinal).ToArray(),
             issues.OrderBy(x => x.Code, StringComparer.Ordinal).ThenBy(x => x.Ids.FirstOrDefault()).ToArray());
     }

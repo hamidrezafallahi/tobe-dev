@@ -126,6 +126,19 @@ internal static class ReviewedCutoverFixture
             var cls = CourseClass.CreateFromCourse(course, term.Id);
             db.CourseClasses.Add(cls);
             await db.SaveChangesAsync(ct);
+            var student = await db.Users.Where(u => u.IsActive && !u.IsDeleted && u.Role.Name == "Student")
+                .Select(u => u.Id).FirstAsync(ct);
+            var enrollment = ClassEnrollment.Create(cls.Id, student, actor);
+            var schedule = ClassSchedule.Create(cls.Id, start.DayOfWeek, new TimeOnly(10,0), new TimeOnly(11,30));
+            db.ClassEnrollments.Add(enrollment);
+            db.ClassSchedules.Add(schedule);
+            await db.SaveChangesAsync(ct);
+            var starts = start.ToDateTime(new TimeOnly(10,0), DateTimeKind.Utc);
+            var occurrence = ClassSessionOccurrence.Create(cls.Id, starts, starts.AddMinutes(90), 1, schedule.Id);
+            db.ClassSessionOccurrences.Add(occurrence);
+            await db.SaveChangesAsync(ct);
+            var attendance = AttendanceRecord.MarkManual(occurrence.Id, student, AttendanceStatus.Present, actor);
+            db.AttendanceRecords.Add(attendance);
             var fee = FeePlan.ForCourse(course.Id, "Reviewed fee", 1250000m);
             var weight = GradebookWeightPolicy.ForCourse(course.Id, 35, 40, 25);
             var profile = CoursePublicProfile.Create(course.Id, "English", "Exact source summary",
@@ -142,6 +155,11 @@ internal static class ReviewedCutoverFixture
             db.GrammarLessons.Add(lesson);
             db.NotificationBroadcasts.Add(audience);
             await db.SaveChangesAsync(ct);
+            var invoice = Invoice.IssueFromEnrollment(enrollment.Id, student, "IRR", start, start.AddDays(14),
+                new[] { new InvoiceLineDraft(fee.Title, fee.Amount, 1, fee.Id) }, actor);
+            invoice.RecordManualPayment(250000m, PaymentMethod.Cash, actor, "synthetic-pc05c");
+            db.Invoices.Add(invoice);
+            await db.SaveChangesAsync(ct);
             db.ChangeTracker.Clear();
             var fresh = await LegacyCutover.ReadAsync(db, ct);
             var review = new CutoverReview(LegacyCutover.Fingerprint(fresh),
@@ -152,6 +170,50 @@ internal static class ReviewedCutoverFixture
             await Reject(review with { Profiles = [new(profile.Id, program.Id, true), new(otherProfile.Id, program.Id, true)] },
                 "overwrite existing, ambiguous or unavailable content");
             await Reject(review with { Grammar = [new(lesson.Id, program.Id + 1000000)] }, "compatible reviewed language and level");
+            // The same reviewed fingerprint must reject even a change outside the old fee manifest.
+            await tx.CreateSavepointAsync("pc05c_stale_education", ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE public."AttendanceRecords" SET "Note"='Synthetic changed note' WHERE "Id"={attendance.Id}
+                """, ct);
+            await Reject(review, "review is stale");
+            await tx.RollbackToSavepointAsync("pc05c_stale_education", ct);
+            db.ChangeTracker.Clear();
+
+            await tx.CreateSavepointAsync("pc05c_invalid_relationship", ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE public."Invoices" SET "StudentUserId"={actor} WHERE "Id"={invoice.Id}
+                """, ct);
+            var invalid = review with { SourceFingerprint = LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) };
+            try
+            {
+                await CutoverReconciliation.RunAsync(db, invalid, ct);
+                throw new InvalidOperationException("PC05C invalid relationship accepted.");
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("invoice-enrollment-student-mismatch", StringComparison.Ordinal)) { }
+            Require(await ArchiveCount() == 0, "invalid relationship rejected before staging");
+            await tx.RollbackToSavepointAsync("pc05c_invalid_relationship", ct);
+            db.ChangeTracker.Clear();
+
+            await tx.CreateSavepointAsync("pc05c_reconciliation", ct);
+            var reconciled = await CutoverReconciliation.RunAsync(db, review, ct);
+            Require(reconciled.Integrity.DetachedClasses == 1 && reconciled.Integrity.VerifiedCopies == 2 &&
+                reconciled.Integrity.RuntimeFeeParity && reconciled.Integrity.RuntimeGradeWeightParity &&
+                reconciled.Integrity.PublicDraftAndGrammarParity && reconciled.Integrity.RelationshipsAndDuplicatesValid,
+                "full simulated detachment reconciliation");
+            Require(reconciled.Integrity.FinancialTotals.Any(t => t.Kind == "InvoiceGross" && t.Currency == "IRR" &&
+                    !t.Deleted && t.Amount >= fee.Amount) &&
+                reconciled.Integrity.FinancialTotals.Any(t => t.Kind == "Payment" && t.Currency == "IRR" &&
+                    !t.Deleted && t.Amount >= 250000m), "currency-specific gross and payment totals");
+            Require(new[] { "ClassEnrollments", "ClassSchedules", "ClassSessionOccurrences", "AttendanceRecords",
+                "Invoices", "InvoiceLineItems", "PaymentRecords" }.All(name =>
+                    reconciled.Integrity.ProtectedTables.Any(t => t.Table == name && t.Rows > 0)),
+                "nonempty academic and financial evidence");
+            await tx.RollbackToSavepointAsync("pc05c_reconciliation", ct);
+            db.ChangeTracker.Clear();
+            Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&
+                await ArchiveCount() == 0, "simulated detachment rolled back exactly");
+            Console.WriteLine("PC05C_DATA_RECONCILIATION_COMPLETE: protected rows, source archive, runtime fees and grades, draft and grammar, rollback");
+
             var staged = await ReviewedCutover.StageAsync(db, review, ct);
             Require(staged.FeeCopies == 1 && staged.WeightCopies == 1 && staged.DraftProfiles == 1 &&
                 staged.GrammarLinks == 1 && staged.ArchivedRows == await ArchiveCount(), "complete reviewed transfer");
