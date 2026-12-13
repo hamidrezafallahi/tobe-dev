@@ -179,11 +179,31 @@ internal static class ReviewedCutoverFixture
             await tx.RollbackToSavepointAsync("pc05c_stale_education", ct);
             db.ChangeTracker.Clear();
 
+            await tx.CreateSavepointAsync("pc05c_invalid_relationship", ct);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE public."Invoices" SET "StudentUserId"={actor} WHERE "Id"={invoice.Id}
+                """, ct);
+            var invalid = review with { SourceFingerprint = LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) };
+            try
+            {
+                await CutoverReconciliation.RunAsync(db, invalid, ct);
+                throw new InvalidOperationException("PC05C invalid relationship accepted.");
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("invoice-enrollment-student-mismatch", StringComparison.Ordinal)) { }
+            Require(await ArchiveCount() == 0, "invalid relationship rejected before staging");
+            await tx.RollbackToSavepointAsync("pc05c_invalid_relationship", ct);
+            db.ChangeTracker.Clear();
+
             await tx.CreateSavepointAsync("pc05c_reconciliation", ct);
             var reconciled = await CutoverReconciliation.RunAsync(db, review, ct);
             Require(reconciled.Integrity.DetachedClasses == 1 && reconciled.Integrity.VerifiedCopies == 2 &&
                 reconciled.Integrity.RuntimeFeeParity && reconciled.Integrity.RuntimeGradeWeightParity &&
-                reconciled.Integrity.PublicDraftAndGrammarParity, "full simulated detachment reconciliation");
+                reconciled.Integrity.PublicDraftAndGrammarParity && reconciled.Integrity.RelationshipsAndDuplicatesValid,
+                "full simulated detachment reconciliation");
+            Require(reconciled.Integrity.FinancialTotals.Any(t => t.Kind == "InvoiceGross" && t.Currency == "IRR" &&
+                    !t.Deleted && t.Amount >= fee.Amount) &&
+                reconciled.Integrity.FinancialTotals.Any(t => t.Kind == "Payment" && t.Currency == "IRR" &&
+                    !t.Deleted && t.Amount >= 250000m), "currency-specific gross and payment totals");
             Require(new[] { "ClassEnrollments", "ClassSchedules", "ClassSessionOccurrences", "AttendanceRecords",
                 "Invoices", "InvoiceLineItems", "PaymentRecords" }.All(name =>
                     reconciled.Integrity.ProtectedTables.Any(t => t.Table == name && t.Rows > 0)),
