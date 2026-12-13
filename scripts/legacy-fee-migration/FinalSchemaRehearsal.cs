@@ -102,6 +102,20 @@ public static class FinalSchemaRehearsal
             FOR EACH ROW EXECUTE FUNCTION public.prevent_archived_course_mutation();
         CREATE TRIGGER "TR_GradebookWeights_ArchivedCourseImmutable" BEFORE INSERT OR UPDATE OR DELETE ON public."GradebookWeightPolicies"
             FOR EACH ROW EXECUTE FUNCTION public.prevent_archived_course_mutation();
+        CREATE FUNCTION public.prevent_cutover_archive_mutation() RETURNS trigger LANGUAGE plpgsql
+        SET search_path = pg_catalog, public AS $guard$
+        BEGIN
+            RAISE EXCEPTION 'Final course archive is immutable' USING ERRCODE='23514';
+        END;
+        $guard$;
+        CREATE TRIGGER "TR_LegacyCourseArchive_Immutable" BEFORE INSERT OR UPDATE OR DELETE ON public."LegacyCourseCutoverArchive"
+            FOR EACH ROW EXECUTE FUNCTION public.prevent_cutover_archive_mutation();
+        CREATE TRIGGER "TR_LegacyCourseArchive_NoTruncate" BEFORE TRUNCATE ON public."LegacyCourseCutoverArchive"
+            FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_cutover_archive_mutation();
+        CREATE TRIGGER "TR_FeePlans_NoTruncate" BEFORE TRUNCATE ON public."FeePlans"
+            FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_cutover_archive_mutation();
+        CREATE TRIGGER "TR_GradebookWeights_NoTruncate" BEFORE TRUNCATE ON public."GradebookWeightPolicies"
+            FOR EACH STATEMENT EXECUTE FUNCTION public.prevent_cutover_archive_mutation();
         """;
 
     // Called only by the rollback wrapper or the existing disposable fixture. Never commit.
@@ -176,14 +190,14 @@ public static class FinalSchemaRehearsal
                 OR (table_name='GrammarLessons' AND column_name='RelatedCourseId')
                 OR table_name IN ('Courses','CoursePublicProfiles'))
             """, ct) == 0, "operational legacy schema remains");
-        await CheckImmutableAsync(db, fees, weights, ct);
+        await CheckImmutableAsync(db, fees, weights, archiveCount, references, ct);
         return new(reconciliation, new(fees, weights, references, courses, profiles, before.Length, true, true, true));
     }
 
-    private static async Task CheckImmutableAsync(AppDbContext db, int fees, int weights, CancellationToken ct)
+    private static async Task CheckImmutableAsync(AppDbContext db, int fees, int weights, int archiveRows, int references, CancellationToken ct)
     {
         var tx = db.Database.CurrentTransaction!;
-        async Task RejectAsync(string sql)
+        async Task RejectAsync(string sql, string state = "23514", string? message = "Historical course scope is immutable")
         {
             await tx.CreateSavepointAsync("pc06c_immutable_guard", ct);
             try
@@ -191,8 +205,8 @@ public static class FinalSchemaRehearsal
                 await db.Database.ExecuteSqlRawAsync(sql, ct);
                 throw new InvalidOperationException("PC06C historical mutation accepted.");
             }
-            catch (Npgsql.PostgresException ex) when (ex.SqlState == "23514" &&
-                ex.MessageText == "Historical course scope is immutable") { }
+            catch (Npgsql.PostgresException ex) when (ex.SqlState == state &&
+                (message is null || ex.MessageText == message)) { }
             finally { await tx.RollbackToSavepointAsync("pc06c_immutable_guard", CancellationToken.None); }
         }
         if (fees > 0)
@@ -205,5 +219,13 @@ public static class FinalSchemaRehearsal
             await RejectAsync("""UPDATE public."GradebookWeightPolicies" SET "AttendancePercent"="AttendancePercent" WHERE "ArchivedCourseId" IS NOT NULL""");
             await RejectAsync("""DELETE FROM public."GradebookWeightPolicies" WHERE "ArchivedCourseId" IS NOT NULL""");
         }
+        if (archiveRows > 0)
+            await RejectAsync("""DELETE FROM public."LegacyCourseCutoverArchive" """, message: "Final course archive is immutable");
+        await RejectAsync("""TRUNCATE public."LegacyCourseCutoverArchive" """, message: "Final course archive is immutable");
+        if (references > 0)
+            await RejectAsync("""
+                UPDATE public."InvoiceLineItems" SET "FeePlanId"=-1 WHERE "FeePlanId" IN
+                    (SELECT "Id" FROM public."FeePlans" WHERE "ArchivedCourseId" IS NOT NULL)
+                """, "23503", null);
     }
 }
