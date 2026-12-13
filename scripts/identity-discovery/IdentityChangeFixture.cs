@@ -131,6 +131,33 @@ internal static class IdentityChangeFixture
             }
         }
         Console.WriteLine("PG_HARD_DELETE_UNKNOWN_SCHEMA_REJECTED");
+        // The archive stores historical JSON actor IDs; an empty reviewed table is safe,
+        // but populated archive data has no approved hard-delete dependency policy yet.
+        await using (var archive = new NpgsqlConnection(connection))
+        {
+            await archive.OpenAsync();
+            async Task Execute(string statement)
+            {
+                await using var cmd = new NpgsqlCommand(statement, archive);
+                await cmd.ExecuteNonQueryAsync();
+            }
+            await Execute("""
+                INSERT INTO public."LegacyCourseCutoverArchive" ("SourceKind","SourceId","ReviewFingerprint","Payload")
+                VALUES ('SyntheticIdentityGuard',1,repeat('a',64),'{}'::jsonb)
+                """);
+            try
+            {
+                var denied = await HardDelete(other,true);
+                Require(denied.StatusCode==503,$"populated archive fails closed (actual {denied.StatusCode})");
+            }
+            finally
+            {
+                await Execute("""
+                    DELETE FROM public."LegacyCourseCutoverArchive" WHERE "SourceKind"='SyntheticIdentityGuard' AND "SourceId"=1
+                    """);
+            }
+        }
+        Console.WriteLine("PG_HARD_DELETE_POPULATED_ARCHIVE_REJECTED");
         var protectedResult = await HardDelete(target,true);
         Require(protectedResult.StatusCode==409,$"protected audit actor (actual {protectedResult.StatusCode})");
         var cleanResult = await HardDelete(other,true);
