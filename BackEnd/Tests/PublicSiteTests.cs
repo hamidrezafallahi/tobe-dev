@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace LanguageInstitute.Tests;
@@ -170,6 +173,21 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         await Send(HttpMethod.Post, $"/api/Classes/{full}/enroll", new { studentUserId = studentId });
         var legacyCourse = (await Send(HttpMethod.Post, "/api/Courses", new { programId = pid, name = code + " legacy", levelCode = "C1", defaultCapacity = 8, defaultDurationMinutes = 90 })).GetProperty("id").GetInt32();
         var legacyClass = (await Send(HttpMethod.Post, $"/api/Courses/{legacyCourse}/classes", new { termId, teacherUserId = teacherId })).GetProperty("id").GetInt32();
+        // Use materialized occurrences to exercise the actual anonymous weekly schedule.
+        var starts = today.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc).AddDays(1);
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            foreach (var id in new[] { a, b, full, privateClass, legacyClass })
+                db.ClassSessionOccurrences.Add(ClassSessionOccurrence.Create(id, starts, starts.AddHours(1), 1));
+            var cancelled = ClassSessionOccurrence.Create(a, starts.AddHours(3), starts.AddHours(4), 2);
+            cancelled.Cancel();
+            db.ClassSessionOccurrences.Add(cancelled);
+            await db.SaveChangesAsync();
+        }
+        async Task<JsonElement[]> Schedule() => (await GetAnonAsync($"/api/PublicSchedule?from={today:yyyy-MM-dd}"))
+            .GetProperty("data").GetProperty("items").EnumerateArray().ToArray();
+        Assert.DoesNotContain(await Schedule(), x => new[] { a, b, full, privateClass, legacyClass }.Contains(x.GetProperty("classId").GetInt32()));
         await Send(HttpMethod.Put, "/api/FeePlans", new { programId = pid, title = "Default", amount = 1000000m });
         await Send(HttpMethod.Put, "/api/FeePlans", new { programId = pid, termId, title = "Term", amount = 1200000m });
         await Send(HttpMethod.Put, "/api/FeePlans", new { classId = b, title = "Free override", amount = 0m });
@@ -206,6 +224,12 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(0m, second.GetProperty("feeAmount").GetDecimal());
         Assert.Equal("Public Program Teacher", first.GetProperty("teacherName").GetString());
         Assert.Equal(teacherProfileId, first.GetProperty("teacherProfileId").GetInt32());
+        var timetable = await Schedule();
+        var offering = timetable.Single(x => x.GetProperty("classId").GetInt32() == a);
+        Assert.Equal(pid, offering.GetProperty("programId").GetInt32());
+        Assert.Equal(code, offering.GetProperty("programName").GetString());
+        Assert.Equal(0, timetable.Single(x => x.GetProperty("classId").GetInt32() == full).GetProperty("seatsLeft").GetInt32());
+        Assert.DoesNotContain(timetable, x => new[] { privateClass, legacyClass }.Contains(x.GetProperty("classId").GetInt32()));
         var choice = (await GetAnonAsync($"/api/PublicPrograms/classes/{a}/placement")).GetProperty("data");
         Assert.Equal(pid, choice.GetProperty("programId").GetInt32());
         Assert.Equal("English", choice.GetProperty("language").GetString());
@@ -235,6 +259,7 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         await Send(HttpMethod.Put, $"/api/PublicPrograms/{pid}/profile", new { language = "English", isPublished = false });
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicPrograms/{pid}")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Request(a)).StatusCode);
+        Assert.DoesNotContain(await Schedule(), x => x.GetProperty("classId").GetInt32() == a);
         var hiddenTeacher = (await GetAnonAsync($"/api/Teachers/{teacherProfileId}")).GetProperty("data");
         Assert.DoesNotContain(hiddenTeacher.GetProperty("openClasses").EnumerateArray(), c => c.GetProperty("id").GetInt32() == a);
     }

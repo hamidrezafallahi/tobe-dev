@@ -34,6 +34,9 @@ on:
       - 'FrontEnd/app/dashboard/program-pages/**'
       - 'FrontEnd/lib/programPublic.ts'
       - 'FrontEnd/scripts/program-public-unit.mjs'
+      - 'FrontEnd/lib/programSeo.ts'
+      - 'FrontEnd/scripts/program-seo-unit.mjs'
+      - 'BackEnd/Tests/ClassFormatTests.cs'
       - 'FrontEnd/app/dashboard/fees/page.tsx'
       - 'FrontEnd/lib/feePlanForm.ts'
       - 'FrontEnd/models/index.ts'
@@ -83,7 +86,7 @@ jobs:
           dotnet-version: '10.0.405'
       - name: Domain and API catalog regressions (no deploy)
         working-directory: scripts/identity-discovery
-        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests|FullyQualifiedName~FeePlanTests|FullyQualifiedName~FeePlanDomainTests|FullyQualifiedName~InvoiceTests|FullyQualifiedName~InvoiceDomainTests|FullyQualifiedName~InvoiceDiscountTests|FullyQualifiedName~InvoiceVoidTests|FullyQualifiedName~InvoiceOverdueTests|FullyQualifiedName~InvoicePdfTests|FullyQualifiedName~InvoiceDebtReminderTests|FullyQualifiedName~PaymentTests|FullyQualifiedName~OnlineGatewayTests|FullyQualifiedName~ActivateOnPayTests|FullyQualifiedName~ActivateOnPayOffTests|FullyQualifiedName~StudentInvoiceTests|FullyQualifiedName~TermRevenueTests|FullyQualifiedName~EnrollmentTransferTests|FullyQualifiedName~DirectorDashboardTests|FullyQualifiedName~PublicSiteTests|FullyQualifiedName~PlacementAdmissionTests' --logger 'console;verbosity=normal'
+        run: dotnet test ../../BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~DirectProgramClassTests|FullyQualifiedName~CatalogTests|FullyQualifiedName~OccurrenceGeneratorTests|FullyQualifiedName~TeacherScheduleConflictApiTests|FullyQualifiedName~CalendarOccurrenceTests|FullyQualifiedName~LiveSessionOccurrenceTests|FullyQualifiedName~AcademicTermTests|FullyQualifiedName~FeePlanTests|FullyQualifiedName~FeePlanDomainTests|FullyQualifiedName~InvoiceTests|FullyQualifiedName~InvoiceDomainTests|FullyQualifiedName~InvoiceDiscountTests|FullyQualifiedName~InvoiceVoidTests|FullyQualifiedName~InvoiceOverdueTests|FullyQualifiedName~InvoicePdfTests|FullyQualifiedName~InvoiceDebtReminderTests|FullyQualifiedName~PaymentTests|FullyQualifiedName~OnlineGatewayTests|FullyQualifiedName~ActivateOnPayTests|FullyQualifiedName~ActivateOnPayOffTests|FullyQualifiedName~StudentInvoiceTests|FullyQualifiedName~TermRevenueTests|FullyQualifiedName~EnrollmentTransferTests|FullyQualifiedName~DirectorDashboardTests|FullyQualifiedName~PublicSiteTests|FullyQualifiedName~PlacementAdmissionTests|FullyQualifiedName~ClassFormatTests' --logger 'console;verbosity=normal'
   class-form-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -101,3 +104,4 @@ jobs:
           node --experimental-strip-types scripts/scheduling-plan-unit.mjs
           node --experimental-strip-types scripts/fee-plan-unit.mjs
           node --experimental-strip-types scripts/program-public-unit.mjs
+          node --experimental-strip-types scripts/program-seo-unit.mjs

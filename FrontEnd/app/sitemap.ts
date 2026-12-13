@@ -8,8 +8,8 @@ import { articleHref, type ArticleSummary } from "@models/articles";
 import type { PublicCourseCard, PublicTeacherCard } from "@models/index";
 import type { GrammarListItem } from "@models/redesign";
 
-/** Rebuilt at most every ten minutes; every list comes from the public API, so drafts never appear. */
-export const revalidate = 600;
+/** Catalog publication and reviewed redirects must be evaluated against the current public API. */
+export const dynamic = "force-dynamic";
 
 const STATIC: Array<[path: string, priority: number, freq: MetadataRoute.Sitemap[number]["changeFrequency"]]> = [
   ["/", 1, "weekly"],

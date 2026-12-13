@@ -48,6 +48,11 @@ try {
  await visitor.getByTestId("program-level-filter").selectOption("A2");
  await visitor.getByTestId("public-program-"+program.id).waitFor();
  await visitor.goto(SITE+"/programs/"+program.id);
+ const sitemapPublished=await (await fetch(SITE+"/sitemap.xml")).text();assert.ok(sitemapPublished.includes("/programs/"+program.id+"</loc>"));
+ const jsonLd=await visitor.locator('script[type="application/ld+json"]').allTextContents();
+ const courseGraph=jsonLd.map(s=>JSON.parse(s)).flatMap(x=>x["@graph"]??[]).find(x=>x["@type"]==="Course");
+ assert.ok(courseGraph);assert.equal(courseGraph.hasCourseInstance.find(x=>x["@id"].endsWith("#class-"+b.id)).offers.price,0);
+ assert.equal(courseGraph.hasCourseInstance.find(x=>x["@id"].endsWith("#class-"+c.id)).offers,undefined);
  assert.ok((await visitor.locator("main").innerText()).includes("Public PC04B introduction"));
  assert.ok(!(await visitor.locator("main").innerText()).includes("PRIVATE-PC04B-INTERNAL-DESCRIPTION"));
  for(const row of [a,b,c]) await visitor.getByTestId("public-program-class-"+row.id).waitFor();
@@ -87,6 +92,7 @@ try {
  console.log("PC04C_PUBLIC_PLACEMENT_BROWSER_COMPLETE: selected class, real request, staff attribution, no seat reservation, stale selection");
  assert.equal((await fetch(API+"/PublicPrograms/"+program.id)).status,404);
  await visitor.goto(SITE+"/programs");assert.equal(await visitor.getByTestId("public-program-"+program.id).count(),0);
+ assert.ok(!(await (await fetch(SITE+"/sitemap.xml")).text()).includes("/programs/"+program.id+"</loc>"));
  const gone=await visitor.goto(SITE+"/programs/"+program.id);
  assert.equal(await visitor.getByTestId("public-program-class-"+a.id).count(),0);
  assert.ok(gone.status()===404 || (await visitor.locator('meta[name="robots"]').getAttribute("content"))?.includes("noindex"));
