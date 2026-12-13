@@ -49,17 +49,21 @@ public class GetGrammarLessonBySlugQueryHandler(IUnitOfWork db)
         var previous = index > 0 ? ordered[index - 1] : null;
         var next = index >= 0 && index < ordered.Count - 1 ? ordered[index + 1] : null;
 
-        return ServiceResult<GrammarLessonDto>.Ok(Map(lesson, publicOnly: true) with
+        var languageName = await db.ContentLanguages.Where(l => l.Id == lesson.LanguageId)
+            .Select(l => l.Name).FirstOrDefaultAsync(cancellationToken);
+        return ServiceResult<GrammarLessonDto>.Ok(Map(lesson, publicOnly: true, languageName: languageName) with
         {
             Previous = previous is null ? null : new GrammarNeighborDto(previous.Slug, previous.Title, previous.Level),
             Next = next is null ? null : new GrammarNeighborDto(next.Slug, next.Title, next.Level)
         });
     }
 
-    internal static GrammarLessonDto Map(GrammarLesson lesson, bool publicOnly = false)
+    internal static GrammarLessonDto Map(GrammarLesson lesson, bool publicOnly = false, string? languageName = null)
     {
         var program = lesson.RelatedProgram;
-        var visible = program is { IsActive: true, IsDeleted: false, PublicIsPublished: true, PublicLanguage: not null };
+        var visible = program is { IsActive: true, IsDeleted: false, PublicIsPublished: true, PublicLanguage: not null }
+            && !string.IsNullOrWhiteSpace(languageName)
+            && string.Equals(program.PublicLanguage.Trim(), languageName.Trim(), StringComparison.OrdinalIgnoreCase);
         var includeProgram = !publicOnly || visible;
         return new(
         lesson.Id, lesson.Title, lesson.Slug, lesson.Summary, lesson.ContentHtml,
@@ -111,7 +115,9 @@ public class GetGrammarLessonForEditQueryHandler(IUnitOfWork db)
         if (access.IsTeacher && !lesson.IsPublished && lesson.CreatedBy != request.CurrentUserId)
             return ServiceResult<GrammarLessonDto>.Forbidden("Teachers can only open their own drafts.");
 
-        return ServiceResult<GrammarLessonDto>.Ok(GetGrammarLessonBySlugQueryHandler.Map(lesson));
+        var languageName = await db.ContentLanguages.Where(l => l.Id == lesson.LanguageId)
+            .Select(l => l.Name).FirstOrDefaultAsync(cancellationToken);
+        return ServiceResult<GrammarLessonDto>.Ok(GetGrammarLessonBySlugQueryHandler.Map(lesson, languageName: languageName));
     }
 }
 
