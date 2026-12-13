@@ -124,6 +124,9 @@ export async function POST(req: Request) {
   try {
     const form=new URLSearchParams(fields.map((k,i):[string,string]=>[k,values[i]]));
     form.set("decision",decision);
+    // Forward only the already verified, cookie-bound consent ticket to the trusted issuer.
+    form.set("consent_ticket",provided);
+    form.set("consent_expires",String(expires));
     const res=await upstream(cfg,access,"authorize",form);
     const location=res.headers.get("location");
     if (![302,303].includes(res.status)||!location) return html("صدور مجوز تأیید نشد.",400);
