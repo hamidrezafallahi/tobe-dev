@@ -80,7 +80,8 @@ internal static class BroadcastAudienceResolver
                 if (name is null)
                     return new BroadcastRecipients(false, [], null);
                 return new BroadcastRecipients(true, await StudentsAsync(
-                    NotificationFanOut.ReachableEnrollments(db).Where(e => e.Class.Course!.ProgramId == targetId),
+                    NotificationFanOut.ReachableEnrollments(db).Where(e => e.Class.ProgramId == targetId
+                        || (e.Class.ProgramId == null && e.Class.Course != null && e.Class.Course.ProgramId == targetId)),
                     cancellationToken), name);
             }
         }
