@@ -16,7 +16,7 @@ export default async function ProgramsPage({searchParams}:{searchParams:Promise<
     {items!==null?<JsonLd data={{"@context":"https://schema.org","@type":"ItemList",itemListElement:items.map((p,i)=>({"@type":"ListItem",position:i+1,name:p.name,url:`${siteBaseUrl}/programs/${p.id}`}))}}/>:null}
     <section className="border-b border-(--line) bg-(--card) py-8">
       <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-3">
-        <Crumbs items={[[t("crumbs.home"),"/"],[t("programPublic.title")]]}/><h1 className="h1">{t("programPublic.title")}</h1><p className="lead">{t("programPublic.lead")}</p><Link className="btn sec self-start" href="/courses">{t("programPublic.legacy")}</Link>
+        <Crumbs items={[[t("crumbs.home"),"/"],[t("programPublic.title")]]}/><h1 className="h1">{t("programPublic.title")}</h1><p className="lead">{t("programPublic.lead")}</p><Link className="btn sec self-start" href={typeof sp.level==="string" && sp.level ? `/courses?level=${encodeURIComponent(sp.level)}` : "/courses"}>{t("programPublic.legacy")}</Link>
       </div>
     </section>
     {items===null?<p role="alert" className="mx-auto max-w-[1240px] px-4 py-8">{t("programPublic.unavailable")}</p>:<ProgramsClient items={items} initialLanguage={typeof sp.lang==="string"?sp.lang:""} initialLevel={typeof sp.level==="string"?sp.level:""}/>}
