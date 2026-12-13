@@ -237,6 +237,7 @@ public class ContentAclTests : IClassFixture<InstituteApiFactory>
         var email = $"acl{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "ACL Student",
             password = "Student#12345",

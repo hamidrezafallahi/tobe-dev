@@ -207,6 +207,7 @@ public class InvoiceTests : IClassFixture<InstituteApiFactory>
         var email = $"inv{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Invoice Student",
             password = "Student#12345",

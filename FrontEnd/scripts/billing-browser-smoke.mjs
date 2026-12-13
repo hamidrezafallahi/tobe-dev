@@ -91,7 +91,7 @@ try {
   console.log("PC03B_BROWSER_REAL_API_COMPLETE: program, term, class and legacy fee management");
 
   // Extend the same disposable browser/API/PG session; no additional build or gateway.
-  const student = await api("/Users","POST",{email:"pc03d-browser-student@example.invalid",fullName:"PC03D Synthetic Student",password:"Fixture#12345",role:"Student"},token);
+  const student = await api("/Users","POST",{email:"pc03d-browser-student@example.invalid",fullName:"PC03D Synthetic Student",password:"Fixture#12345",role:"Student",isForeignNational:true,username:"pc03d.browser.student"},token);
   const enrollment = await api("/Classes/"+cls.id+"/enroll","POST",{studentUserId:student.id},token);
   const invoice = await api("/Invoices","POST",{enrollmentId:enrollment.id},token);
   assert.equal(invoice.totalAmount,1700000);

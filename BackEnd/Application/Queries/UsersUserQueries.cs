@@ -12,3 +12,7 @@ public record GetUsersQuery(string? Role = null) : IRequest<ServiceResult<List<U
 
 public record GetUserByIdQuery(int Id) : IRequest<ServiceResult<UserDto>>;
 
+
+// Sensitive login name is deliberately excluded from the general directory DTO.
+public record GetUserLoginIdentityQuery(int Id, int? CurrentUserId) : IRequest<ServiceResult<UserLoginIdentityDto>>;
+public record UserLoginIdentityDto(bool? IsForeignNational, string? Username);

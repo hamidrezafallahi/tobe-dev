@@ -39,7 +39,8 @@ internal static class DirectProgramClassFixture
 
         await Check("""
             SELECT current_database()='tobe_identity_fixture'
-                AND NOT EXISTS (SELECT 1 FROM public."Users")
+                AND (SELECT count(*) FROM public."Users")=3
+                AND (SELECT count(*) FROM public."Users" u JOIN public."Roles" r ON r."Id"=u."RoleId" WHERE r."Name"='tiv2-legacy')=3
                 AND NOT EXISTS (SELECT 1 FROM public."Programs")
                 AND NOT EXISTS (SELECT 1 FROM public."Courses")
                 AND NOT EXISTS (SELECT 1 FROM public."CourseClasses")
@@ -151,7 +152,7 @@ internal static class DirectProgramClassFixture
         }
         await Check("""
             SELECT EXISTS (SELECT 1 FROM public."CourseClasses" WHERE "Id"=910001 AND "PlannedSessionCount"=25)
-            AND EXISTS (SELECT 1 FROM public."__EFMigrationsHistory" WHERE "MigrationId"='20261212120000_DirectProgramClass')
+            AND EXISTS (SELECT 1 FROM public."__EFMigrationsHistory" WHERE "MigrationId"='20261213100000_DirectProgramClass')
             """, "rejected rollback did not preserve the class plan/history.");
         await Execute("""UPDATE public."CourseClasses" SET "PlannedSessionCount"=24 WHERE "Id"=910001""");
         await migrator.MigrateAsync(identityMigration);

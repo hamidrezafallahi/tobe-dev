@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261212120000_DirectProgramClass")]
-    partial class DirectProgramClass
+    [Migration("20261212140000_OptionalUserEmail")]
+    partial class OptionalUserEmail
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
@@ -1656,15 +1656,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
-                    b.Property<int?>("PlannedSessionCount")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("ProgramId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("SessionDurationMinutes")
-                        .HasColumnType("integer");
-
                     b.Property<int?>("TeacherUserId")
                         .HasColumnType("integer");
 
@@ -1687,8 +1678,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.HasIndex("CourseId");
 
                     b.HasIndex("IsDeleted");
-
-                    b.HasIndex("ProgramId");
 
                     b.HasIndex("TeacherUserId");
 
@@ -5268,7 +5257,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("Email")
-                        .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
@@ -5281,6 +5269,9 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("IsForeignNational")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("MustChangePassword")
@@ -5305,14 +5296,26 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<int?>("UpdatedBy")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Username")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false AND \"Email\" IS NOT NULL");
 
                     b.HasIndex("IsDeleted");
 
+                    b.HasIndex("Phone")
+                        .HasFilter("\"IsDeleted\" = false AND \"Phone\" IS NOT NULL");
+
                     b.HasIndex("RoleId");
+
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false AND \"Username\" IS NOT NULL");
 
                     b.ToTable("Users");
                 });
@@ -5851,11 +5854,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("LanguageInstitute.Domain.Entities.AcademicProgram", "Program")
-                        .WithMany("Classes")
-                        .HasForeignKey("ProgramId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("LanguageInstitute.Domain.Entities.User", "Teacher")
                         .WithMany()
                         .HasForeignKey("TeacherUserId")
@@ -5868,8 +5866,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Course");
-
-                    b.Navigation("Program");
 
                     b.Navigation("Teacher");
 
@@ -6560,8 +6556,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.AcademicProgram", b =>
                 {
-                    b.Navigation("Classes");
-
                     b.Navigation("Courses");
                 });
 

@@ -260,6 +260,7 @@ public class ActivateOnPayTests : IClassFixture<ActivateOnPayApiFactory>
         var email = $"aop{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Activate Student",
             password = "Student#12345",
@@ -377,6 +378,7 @@ public class ActivateOnPayOffTests : IClassFixture<InstituteApiFactory>
         var email = $"off{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Off Student",
             password = "Student#12345",

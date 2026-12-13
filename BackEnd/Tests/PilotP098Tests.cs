@@ -364,6 +364,7 @@ public class PilotP098Tests : IClassFixture<InstituteApiFactory>
         var email = $"p98{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = name,
             password = "Student#12345",

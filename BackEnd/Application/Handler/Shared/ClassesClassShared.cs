@@ -15,12 +15,12 @@ namespace LanguageInstitute.Application.Features.Classes;
 
 internal static class EnrollmentMap
 {
-    public static ClassEnrollmentDto ToDto(ClassEnrollment e, string studentName, string studentEmail) => new(
+    public static ClassEnrollmentDto ToDto(ClassEnrollment e, string studentName, string? studentEmail) => new(
         e.Id,
         e.ClassId,
         e.StudentUserId,
         studentName,
-        studentEmail,
+        studentEmail ?? "",
         e.Status.ToString(),
         e.EnrolledAt,
         e.ActivatedAt,

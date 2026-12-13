@@ -1,5 +1,5 @@
 # PC-03C — legacy tuition review and preservation
-This CLI is **read-only**, not a migration runner. Prefer an isolated restored backup of the reviewed PC03A schema, with a least-privilege SELECT account. The report may contain commercially sensitive titles and amounts; keep it private, outside Git. It does not retrieve student names, contact details, receipt identifiers or payment data. No production connection is required.
+This CLI is **read-only**, not a migration runner. Prefer an isolated restored backup of the reviewed integrated TIV2 + PC04A schema, with a least-privilege SELECT account. The report may contain commercially sensitive titles and amounts; keep it private, outside Git. It does not retrieve student names, contact details, receipt identifiers or payment data. No production connection is required.
 
 Set environment variables `TOBE_FEE_REPORT_CONNECTION` (Npgsql connection string from a secure local source) and `TOBE_FEE_REPORT_DATABASE` (exact intended database name). From repository root with .NET 10:
 ```sh

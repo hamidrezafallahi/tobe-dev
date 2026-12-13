@@ -113,6 +113,7 @@ public class SessionQualityTests : IClassFixture<InstituteApiFactory>
         var email = $"sq{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Quality Student",
             password = "Student#12345",

@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261212140000_ProgramFeePlans")]
-    partial class ProgramFeePlans
+    [Migration("20261213100000_DirectProgramClass")]
+    partial class DirectProgramClass
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
@@ -1665,10 +1665,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<int?>("SessionDurationMinutes")
                         .HasColumnType("integer");
 
-                    b.Property<string>("SyllabusSummary")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
-
                     b.Property<int?>("TeacherUserId")
                         .HasColumnType("integer");
 
@@ -2133,9 +2129,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
-                    b.Property<int?>("ProgramId")
-                        .HasColumnType("integer");
-
                     b.Property<int?>("TermId")
                         .HasColumnType("integer");
 
@@ -2156,22 +2149,11 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("IsDeleted");
 
-                    b.HasIndex("ProgramId")
-                        .IsUnique()
-                        .HasFilter("\"ProgramId\" IS NOT NULL AND \"TermId\" IS NULL AND \"IsDeleted\" = false");
-
                     b.HasIndex("TermId");
 
                     b.HasIndex("CourseId", "TermId");
 
-                    b.HasIndex("ProgramId", "TermId")
-                        .IsUnique()
-                        .HasFilter("\"ProgramId\" IS NOT NULL AND \"TermId\" IS NOT NULL AND \"IsDeleted\" = false");
-
-                    b.ToTable("FeePlans", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_FeePlans_ProgramScope", "\"ProgramId\" IS NULL OR (\"ProgramId\" > 0 AND \"CourseId\" IS NULL AND \"ClassId\" IS NULL)");
-                        });
+                    b.ToTable("FeePlans", (string)null);
                 });
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.GradebookWeightPolicy", b =>
@@ -5286,7 +5268,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("Email")
-                        .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
@@ -5299,6 +5280,9 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("IsForeignNational")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("MustChangePassword")
@@ -5323,14 +5307,26 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<int?>("UpdatedBy")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Username")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false AND \"Email\" IS NOT NULL");
 
                     b.HasIndex("IsDeleted");
 
+                    b.HasIndex("Phone")
+                        .HasFilter("\"IsDeleted\" = false AND \"Phone\" IS NOT NULL");
+
                     b.HasIndex("RoleId");
+
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false AND \"Username\" IS NOT NULL");
 
                     b.ToTable("Users");
                 });
@@ -5950,11 +5946,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("LanguageInstitute.Domain.Entities.AcademicProgram", "Program")
-                        .WithMany()
-                        .HasForeignKey("ProgramId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("LanguageInstitute.Domain.Entities.AcademicTerm", "Term")
                         .WithMany()
                         .HasForeignKey("TermId")
@@ -5963,8 +5954,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Navigation("Class");
 
                     b.Navigation("Course");
-
-                    b.Navigation("Program");
 
                     b.Navigation("Term");
                 });

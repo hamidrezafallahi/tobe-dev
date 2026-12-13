@@ -89,6 +89,7 @@ public class AssignmentTests : IClassFixture<InstituteApiFactory>
         var otherEmail = $"tch{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var createUser = AuthedJson(director, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email = otherEmail,
             fullName = "Other Teacher",
             password = "Teacher#12345",

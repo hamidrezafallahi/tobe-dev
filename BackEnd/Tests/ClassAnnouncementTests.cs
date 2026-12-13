@@ -73,6 +73,7 @@ public class ClassAnnouncementTests : IClassFixture<InstituteApiFactory>
         var otherEmail = $"tch{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var createTeacher = AuthedJson(director, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email = otherEmail,
             fullName = "Other Teacher",
             password = "Teacher#12345",
@@ -133,6 +134,7 @@ public class ClassAnnouncementTests : IClassFixture<InstituteApiFactory>
         var email = $"stu{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Announcement Student",
             password = "Student#12345",

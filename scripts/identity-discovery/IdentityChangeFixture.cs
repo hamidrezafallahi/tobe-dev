@@ -86,11 +86,13 @@ internal static class IdentityChangeFixture
             return true;
         });
         Require((await Edit(emailTarget,newEmail,null)).StatusCode==409,"duplicate email rejected");
-        Require((await Edit(emailTarget,null,phone)).StatusCode==409,"duplicate phone rejected");
         Require((await Login(original,replacement)).StatusCode==401,"old email rejected");
         Require((await Login(newEmail)).StatusCode==401,"old password rejected");
         Require((await Login(newEmail,replacement)).IsSuccess,"new email and password login");
         Require((await Login("09121234569",replacement)).IsSuccess,"canonical phone and password login");
+        Require((await Edit(emailTarget,null,phone)).IsSuccess,"shared phone allowed");
+        Require((await Login("09121234569",replacement)).StatusCode==401,"ambiguous phone rejected");
+        Require((await Login(newEmail,replacement)).IsSuccess,"email login remains independent");
         Console.WriteLine("T03_DIRECT_ADMIN_EDIT_T04_LOGIN_COMPLETE: stable ID, duplicate conflict, atomic audit/revocation, phone/email login");
         // Test actual hard-delete service only on synthetic rows in the isolated restored database.
         // "other" has no protected references. Target has a deliberately added audit actor reference.

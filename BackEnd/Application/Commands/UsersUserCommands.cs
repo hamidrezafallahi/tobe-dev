@@ -9,12 +9,14 @@ using Microsoft.EntityFrameworkCore;
 namespace LanguageInstitute.Application.Features.Users;
 
 public record CreateUserCommand(
-    string Email,
+    string? Email,
     string Password,
     string FullName,
     string Role,
     string? Phone,
-    int? CurrentUserId) : IRequest<ServiceResult<UserDto>>;
+    int? CurrentUserId,
+    bool? IsForeignNational = null,
+    string? Username = null) : IRequest<ServiceResult<UserDto>>;
 
 public record UpdateUserCommand(
     int Id,
@@ -29,7 +31,10 @@ public record UpdateUserCommand(
     bool EmailSpecified = false,
     bool PhoneSpecified = false,
     bool FullNameSpecified = false,
-    bool IsActiveSpecified = false) : IRequest<ServiceResult<UserDto>>;
+    bool IsActiveSpecified = false,
+    bool? IsForeignNational = null,
+    string? Username = null,
+    bool LoginIdentitySpecified = false) : IRequest<ServiceResult<UserDto>>;
 
 public record DeleteUserCommand(int Id, int? CurrentUserId) : IRequest<ServiceResult<object>>;
 

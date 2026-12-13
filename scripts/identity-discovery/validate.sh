@@ -39,7 +39,7 @@ admin() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d t
 reader() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U audit_reader -d tobe_identity_fixture "$@"; }
 preflight=docs/architecture/user-lifecycle-identity/T02.1-PG-PREFLIGHT.sql
 # Compare migration IDs from repository file names against real history.
-find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' ! -name '20261211200000_VerifiedIdentityStorage.cs' ! -name '20261212120000_DirectProgramClass.cs' ! -name '20261212130000_ClassOwnedSyllabus.cs' ! -name '20261212140000_ProgramFeePlans.cs' ! -name '20261212150000_ProgramPublicCatalog.cs' \
+find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' ! -name '20261211200000_VerifiedIdentityStorage.cs' ! -name '20261212134500_UserLoginIdentity.cs' ! -name '20261212135000_SharedUserContacts.cs' ! -name '20261212140000_OptionalUserEmail.cs' ! -name '20261213100000_DirectProgramClass.cs' ! -name '20261213110000_ClassOwnedSyllabus.cs' ! -name '20261213120000_ProgramFeePlans.cs' ! -name '20261213130000_ProgramPublicCatalog.cs' \
   | sed 's|.*/||; s/\.cs$//' | sort > "$tmp/migrations.expected"
 admin -c 'SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId"' > "$tmp/migrations.actual"
 diff -u "$tmp/migrations.expected" "$tmp/migrations.actual"
@@ -143,14 +143,32 @@ echo 'MIGRATION_BACKUP_RESTORE_COMPLETE: synthetic rows, migration history, FK d
 )
 echo 'T02.3_MIGRATION_REHEARSAL_COMPLETE'
 # Use the separate restored baseline database, NOT the candidate-DDL database.
+# Historical dirty fixtures intentionally remain at 56 migrations. Add only the
+# additive nullable fields required by the current EF model to this disposable copy.
+docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_restore_fixture <<'SQL'
+ALTER TABLE public."Users" ADD COLUMN "IsForeignNational" boolean NULL,
+ ADD COLUMN "Username" varchar(64) NULL;
+CREATE UNIQUE INDEX "IX_Users_Username" ON public."Users" ("Username")
+ WHERE "IsDeleted" = false AND "Username" IS NOT NULL;
+SQL
 (
   cd scripts/identity-discovery
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
     dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --authorization-fixture
 )
-# The identity-change runner upgrades only the disposable restored database
-# using the registered EF migrations, not the historical staged SQL candidate.
-# The current model must match the schema for the fail-closed hard-delete guard.
+# The preceding authorization run used staged nullable columns only. Verify
+# no fixture identity data would be lost, undo that fixture-only schema shim,
+# then let the registered TIV2 and PC migrations install the current schema.
+docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_restore_fixture <<'SQL'
+DO $fixture$ BEGIN
+  IF current_database() <> 'tobe_identity_restore_fixture'
+     OR (SELECT count(*) FROM public."Users") <> 14
+     OR EXISTS (SELECT 1 FROM public."Users" WHERE "Username" IS NOT NULL OR "IsForeignNational" IS NOT NULL)
+  THEN RAISE EXCEPTION 'Unexpected historical authorization fixture identity data'; END IF;
+END $fixture$;
+DROP INDEX public."IX_Users_Username";
+ALTER TABLE public."Users" DROP COLUMN "Username", DROP COLUMN "IsForeignNational";
+SQL
 (
   cd scripts/identity-discovery
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \

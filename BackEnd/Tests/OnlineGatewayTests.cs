@@ -130,6 +130,7 @@ public class OnlineGatewayTests : IClassFixture<OnlineGatewayApiFactory>
         var email = $"gw{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Gw Student",
             password = "Student#12345",
@@ -232,6 +233,7 @@ public class OnlineGatewayOffTests : IClassFixture<InstituteApiFactory>
         var email = $"off{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var user = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Off Student",
             password = "Student#12345",

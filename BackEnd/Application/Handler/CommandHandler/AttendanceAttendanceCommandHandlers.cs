@@ -106,7 +106,7 @@ public class MarkAttendanceCommandHandler(
             occurrence.ClassId,
             record.StudentUserId,
             enrollment.Student.FullName,
-            enrollment.Student.Email,
+            enrollment.Student.Email ?? "",
             record.Status.ToString(),
             record.Source.ToString(),
             record.MarkedByUserId,

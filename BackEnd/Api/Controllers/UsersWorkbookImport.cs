@@ -5,6 +5,7 @@ using Common;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using LanguageInstitute.Application.Common;
+using LanguageInstitute.Application.Common.Identity;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Infrastructure.Persistence;
 using LanguageInstitute.Application.Features.Users;
@@ -25,7 +26,9 @@ internal static class UsersWorkbookImport
     internal const int MaxFileBytes = 2 * 1024 * 1024;
     private const int MaxRows = 500;
     private const int MaxExpandedBytes = 16 * 1024 * 1024;
-    private static readonly string[] Headers = ["ID", "FullName", "Email", "Phone", "Role", "Password", "IsActive"];
+    internal static readonly string[] Headers = ["ID", "FullName", "Email", "Phone", "Role", "Password", "IsActive", "IsForeignNational", "Username"];
+    private static readonly string[] LegacyHeaders = Headers[..7];
+    internal static readonly string[] ExportHeaders = [..Headers, "MustChangePassword"];
 
     public static async Task<ServiceResult<UsersImportResult>> RunAsync(
         IFormFile file, int? actorId, IServiceScopeFactory scopeFactory, CancellationToken ct)
@@ -83,14 +86,16 @@ internal static class UsersWorkbookImport
             {
                 result = await sender.Send(new UpdateUserCommand(
                     id, row.FullName, row.Phone, row.Role, row.IsActive, row.Password, actorId,
-                    KeepEmptyProfileFields: true, Email: row.Email), ct);
+                    KeepEmptyProfileFields: true, Email: row.Email,
+                    IsForeignNational: row.IsForeignNational, Username: row.Username), ct);
             }
             else
             {
                 try
                 {
                     result = await sender.Send(new CreateUserCommand(
-                        row.Email ?? "", row.Password ?? "", row.FullName ?? "", row.Role ?? "", row.Phone, actorId), ct);
+                        row.Email, row.Password ?? "", row.FullName ?? "", row.Role ?? "", row.Phone, actorId,
+                        row.IsForeignNational, row.Username), ct);
                 }
                 catch (DbUpdateException ex) when (ex.IsUniqueViolation())
                 {
@@ -125,9 +130,14 @@ internal static class UsersWorkbookImport
         using var iterator = sheetRows;
         if (iterator is null || !iterator.MoveNext() || iterator.Current.RowIndex?.Value != 1)
             throw new WorkbookFormatException("Use the column headings from the Excel template.");
-        var header = ReadCells(iterator.Current, shared);
-        if (header.Invalid || !Headers.SequenceEqual(header.Values, StringComparer.OrdinalIgnoreCase))
+        var header = ReadCells(iterator.Current, shared, ExportHeaders.Length);
+        var actualHeaders = header.Values.TakeWhile(value => value is not null).ToArray();
+        if (header.Invalid || header.Values.Skip(actualHeaders.Length).Any(value => value is not null) ||
+            !(Headers.SequenceEqual(actualHeaders, StringComparer.OrdinalIgnoreCase) ||
+              LegacyHeaders.SequenceEqual(actualHeaders, StringComparer.OrdinalIgnoreCase) ||
+              ExportHeaders.SequenceEqual(actualHeaders, StringComparer.OrdinalIgnoreCase)))
             throw new WorkbookFormatException("Use the column headings from the Excel template.");
+        int columnCount = actualHeaders.Length;
 
         var rows = new List<ImportRow>();
         uint lastRow = 1;
@@ -139,7 +149,7 @@ internal static class UsersWorkbookImport
             if (rowNumber <= lastRow || rowNumber > 1_048_576)
                 throw new WorkbookFormatException("The Excel workbook could not be read.");
             lastRow = rowNumber;
-            var (values, invalid) = ReadCells(excelRow, shared);
+            var (values, invalid) = ReadCells(excelRow, shared, columnCount);
             if (!invalid && values.All(value => value is null))
                 continue;
             if (rows.Count == MaxRows)
@@ -152,9 +162,9 @@ internal static class UsersWorkbookImport
         return rows;
     }
 
-    private static (string?[] Values, bool Invalid) ReadCells(Row row, string[] shared)
+    private static (string?[] Values, bool Invalid) ReadCells(Row row, string[] shared, int columnCount)
     {
-        var values = new string?[Headers.Length];
+        var values = new string?[ExportHeaders.Length];
         var next = 0;
         foreach (var cell in row.Elements<Cell>())
         {
@@ -164,7 +174,7 @@ internal static class UsersWorkbookImport
             {
                 column = reference.Length >= 2 && char.IsAsciiDigit(reference[1])
                     ? reference[0] - 'A'
-                    : Headers.Length;
+                    : ExportHeaders.Length;
             }
 
             if (cell.CellFormula is not null || cell.DataType?.Value == CellValues.Error)
@@ -180,7 +190,7 @@ internal static class UsersWorkbookImport
             if (cell.DataType?.Value == CellValues.Boolean)
                 value = value switch { "1" => "true", "0" => "false", _ => value };
 
-            if (column < next || column >= Headers.Length)
+            if (column < next || column >= columnCount)
             {
                 if (!string.IsNullOrWhiteSpace(value))
                     return (values, true);
@@ -188,6 +198,11 @@ internal static class UsersWorkbookImport
             }
 
             next = column + 1;
+            // Do not guess missing leading zeros or silently accept Excel scientific notation.
+            // Username and phone are identifiers, not numeric quantities.
+            if (row.RowIndex?.Value != 1 && (column == 8 || column == 3) && !string.IsNullOrWhiteSpace(value) &&
+                cell.DataType?.Value != CellValues.InlineString && cell.DataType?.Value != CellValues.SharedString && cell.DataType?.Value != CellValues.String)
+                return (values, true);
             if (!string.IsNullOrWhiteSpace(value))
                 values[column] = column == 5 && row.RowIndex?.Value != 1 ? value : value.Trim();
         }
@@ -215,6 +230,8 @@ internal static class UsersWorkbookImport
         public uint Number { get; } = number;
         public int? Id { get; private set; }
         public bool? IsActive { get; private set; }
+        public bool? IsForeignNational { get; private set; }
+        public string? Username => values[8];
         public string? FullName => values[1];
         public string? Email => values[2];
         public string? Phone => values[3] is { } phone ? LatinDigits(phone) : null;
@@ -233,7 +250,7 @@ internal static class UsersWorkbookImport
                 if (seenIds.Contains(id))
                     return "ID is repeated in the Excel workbook.";
             }
-            if (FullName?.Length > 200 || Email?.Length > 256 || Phone?.Length > 30)
+            if (FullName?.Length > 200 || Email?.Length > 256 || Phone?.Length > 128)
                 return "The name, email or phone is too long.";
             if (Password is { Length: < 8 or > 256 })
                 return "Use a password between 8 and 256 characters.";
@@ -247,6 +264,20 @@ internal static class UsersWorkbookImport
                     return "You cannot deactivate your own account.";
                 IsActive = active;
             }
+            if (values[7] is { } foreignText)
+            {
+                if (!bool.TryParse(foreignText, out var foreign))
+                    return "Use TRUE or FALSE for IsForeignNational.";
+                IsForeignNational = foreign;
+            }
+            if (Id is null || IsForeignNational is not null || Username is not null)
+            {
+                if (IsForeignNational is not bool foreign)
+                    return "Choose nationality.";
+                if (LoginNamePolicy.Username(Username, foreign).State != IdentityValueState.Valid)
+                    return foreign ? "Use a valid username." : "Use a valid national code.";
+            }
+            // MustChangePassword is a read-only export column; never use it to update an account.
             if (Id is int existingId)
                 seenIds.Add(existingId);
             return null;

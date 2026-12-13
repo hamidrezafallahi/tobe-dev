@@ -386,14 +386,14 @@ public class GlobalSearchQueryHandler(IUnitOfWork db)
         {
             var users = await db.Users.AsNoTracking()
                 .Where(u => u.FullName.ToLower().Contains(lower)
-                    || u.Email.ToLower().Contains(lower)
+                    || (u.Email != null && u.Email.ToLower().Contains(lower))
                     || (u.Phone != null && u.Phone.Contains(term)))
                 .OrderBy(u => u.FullName)
                 .Take(PerKind)
                 .Select(u => new { u.Id, u.FullName, u.Email, Role = u.Role.Name })
                 .ToListAsync(cancellationToken);
             hits.AddRange(users.Select(u => new SearchHitDto(
-                "user", u.Id, u.FullName, $"{u.Role} · {u.Email}", $"/dashboard/users?q={Uri.EscapeDataString(u.Email)}")));
+                "user", u.Id, u.FullName, $"{u.Role} · {u.Email ?? ""}", $"/dashboard/users?q={u.Id}")));
 
             if (int.TryParse(term.TrimStart('#'), out var invoiceId))
             {

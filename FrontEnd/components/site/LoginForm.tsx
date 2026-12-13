@@ -115,7 +115,7 @@ export default function LoginForm() {
                 spellCheck={false}
                 maxLength={256}
                 autoComplete="username"
-                placeholder="name@example.com / 09…"
+                placeholder="username / name@example.com / +98…"
                 required
               />
             </Field>
@@ -158,6 +158,8 @@ export default function LoginForm() {
         </main>
         <p className="xs faint">
           {t("login.noAccount")}{" "}
+          <Link className="lnk" href="/register">{t("login.register")}</Link>
+          {" · "}
           <Link className="lnk" href="/placement-request">
             {t("login.placement")}
           </Link>

@@ -162,7 +162,7 @@ public class CreateContactRequestCommandHandler(
             entity = ContactRequest.Create(
                 request.FirstName ?? string.Empty,
                 request.LastName ?? string.Empty,
-                request.PhoneNumber ?? string.Empty,
+                LanguageInstitute.Application.Common.Identity.PublicContactPhone.Normalize(request.PhoneNumber),
                 request.Email,
                 request.Address,
                 request.PreferredContactTime,
@@ -192,8 +192,10 @@ public class UpdateContactRequestCommandHandler(IUnitOfWork db)
 
         try
         {
+            var phone = string.IsNullOrWhiteSpace(request.PhoneNumber) || request.PhoneNumber == entity.PhoneNumber
+                ? null : LanguageInstitute.Application.Common.Identity.PublicContactPhone.Normalize(request.PhoneNumber);
             entity.Update(
-                request.FirstName, request.LastName, request.PhoneNumber, request.Email, request.Address,
+                request.FirstName, request.LastName, phone, request.Email, request.Address,
                 request.PreferredContactTime, request.Message, request.CurrentUserId);
             if (request.IsReviewed.HasValue || request.AdminNote != null)
                 entity.SetReview(request.IsReviewed ?? entity.IsReviewed, request.AdminNote, request.CurrentUserId);

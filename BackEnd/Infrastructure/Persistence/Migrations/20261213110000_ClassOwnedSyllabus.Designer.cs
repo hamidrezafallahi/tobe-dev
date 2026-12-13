@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace LanguageInstitute.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261212130000_ClassOwnedSyllabus")]
+    [Migration("20261213110000_ClassOwnedSyllabus")]
     partial class ClassOwnedSyllabus
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -5272,7 +5272,6 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("Email")
-                        .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
@@ -5285,6 +5284,9 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("IsForeignNational")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("MustChangePassword")
@@ -5309,14 +5311,26 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations
                     b.Property<int?>("UpdatedBy")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Username")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false AND \"Email\" IS NOT NULL");
 
                     b.HasIndex("IsDeleted");
 
+                    b.HasIndex("Phone")
+                        .HasFilter("\"IsDeleted\" = false AND \"Phone\" IS NOT NULL");
+
                     b.HasIndex("RoleId");
+
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false AND \"Username\" IS NOT NULL");
 
                     b.ToTable("Users");
                 });

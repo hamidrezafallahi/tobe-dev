@@ -172,6 +172,7 @@ public class PublicClassLinkTests : IClassFixture<InstituteApiFactory>
         var email = $"pl{Guid.NewGuid():N}"[..12] + "@institute.local";
         var id = await PostForIdAsync(director, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Link Visitor",
             password = "Student#12345",

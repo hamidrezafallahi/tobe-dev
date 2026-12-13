@@ -524,6 +524,23 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         }
     }
 
+    [Theory]
+    [InlineData("+1 (202) 555-0123", "+12025550123")]
+    [InlineData("۰۰۳۷۴ ۷۷ ۱۲۳۴۵۶", "+37477123456")]
+    [InlineData("+49 151 23456789", "+4915123456789")]
+    public async Task Placement_request_accepts_international_contact_numbers(string input, string canonical)
+    {
+        using var response = await _client.PostAsJsonAsync("/api/PlacementRequests", new {
+            firstName="Global", lastName="Fixture", phone=input, age=20, language="English" });
+        response.EnsureSuccessStatusCode();
+        using var document=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var id=document.RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var director=await LoginAsync("director@institute.local",Pw);
+        var list=(await GetAuthedAsync(director,"/api/PlacementRequests")).GetProperty("data");
+        var row=list.GetProperty("items").EnumerateArray().Single(r=>r.GetProperty("id").GetInt32()==id);
+        Assert.Equal(canonical,row.GetProperty("phone").GetString());
+    }
+
     [Fact]
     public async Task Placement_request_validation_and_list_access()
     {
@@ -553,6 +570,7 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         var email = $"ps{Guid.NewGuid():N}"[..14] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName,
             password = role == "Teacher" ? "Teacher#12345" : "Student#12345",

@@ -166,6 +166,7 @@ public class GateBIntegrationTests : IClassFixture<InstituteApiFactory>
         var email = $"gb{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
         {
+            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
             email,
             fullName = "Gate B Student",
             password = "Student#12345",

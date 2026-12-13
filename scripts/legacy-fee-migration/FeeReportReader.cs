@@ -20,7 +20,7 @@ public static class FeeReportReader
             throw new InvalidOperationException("Database identity mismatch.");
         var registered = db.Database.GetMigrations().ToArray();
         var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).ToArray();
-        if (!registered.SequenceEqual(applied) || applied.LastOrDefault() != "20261212150000_ProgramPublicCatalog")
+        if (!registered.SequenceEqual(applied) || applied.LastOrDefault() != "20261213130000_ProgramPublicCatalog")
             throw new InvalidOperationException("Expected reviewed PC04A schema; report refuses schema drift.");
         var report = FeeMigrationPlanner.Analyze(await FeeSnapshotReader.ReadAsync(db, ct));
         await tx.RollbackAsync(ct);
