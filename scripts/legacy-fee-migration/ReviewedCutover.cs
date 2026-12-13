@@ -130,6 +130,65 @@ public static class ReviewedCutover
         return ApplyFinalSchemaAsync(db, review, routeReview, target, ct);
     }
 
+    /// <summary>Install the complete historical schema only on a verified empty
+    /// database, then retire Course before the normal API can seed anything.</summary>
+    public static async Task InitializeEmptyFinalSchemaAsync(
+        AppDbContext db, string expectedHost, int expectedPort, string expectedDatabase,
+        CancellationToken ct = default)
+    {
+        var target = new ReviewedCutoverTarget(expectedHost, expectedPort, expectedDatabase);
+        if (!target.Matches(db))
+            throw new InvalidOperationException("Explicit fresh database target does not match the connection.");
+
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            // Dedicated database only. Never use EnsureCreated or infer an existing
+            // application's history. An interrupted historical bootstrap is not empty.
+            var empty = await db.Database.SqlQueryRaw<bool>("""
+                SELECT NOT EXISTS (
+                    SELECT 1 FROM pg_catalog.pg_class c
+                    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+                    WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+                        AND n.nspname NOT LIKE 'pg_%'
+                        AND c.relkind IN ('r','p','v','m','S','f')
+                ) AS "Value"
+                """).SingleAsync(ct);
+            var actual = await db.Database.SqlQueryRaw<string>("SELECT current_database() AS \"Value\"").SingleAsync(ct);
+            if (!empty || !string.Equals(actual, expectedDatabase, StringComparison.Ordinal))
+                throw new InvalidOperationException("Fresh installation requires an empty, explicitly identified database.");
+            if (db.Database.GetMigrations().LastOrDefault() != ProgramSchemaCompatibility.ReviewedLegacyHead ||
+                db.Database.HasPendingModelChanges())
+                throw new InvalidOperationException("Fresh installation requires the reviewed historical migration inventory.");
+
+            await db.GetService<IMigrator>().MigrateAsync(ProgramSchemaCompatibility.ReviewedLegacyHead, ct);
+            if (await db.Users.IgnoreQueryFilters().AnyAsync(ct) ||
+                await db.AcademicPrograms.IgnoreQueryFilters().AnyAsync(ct) ||
+                await db.CourseClasses.IgnoreQueryFilters().AnyAsync(ct) ||
+                await db.Courses.IgnoreQueryFilters().AnyAsync(ct) ||
+                await db.CoursePublicProfiles.IgnoreQueryFilters().AnyAsync(ct))
+                throw new InvalidOperationException("Fresh installation unexpectedly contains operational data; use explicit review.");
+
+            var source = await LegacyCutover.ReportAsync(db, expectedDatabase, ct);
+            if (!source.CanPrepare || source.Profiles.Length != 0 || source.Grammar.Length != 0 || source.Audiences.Length != 0)
+                throw new InvalidOperationException("Fresh database is not eligible for an empty cutover review.");
+            var review = new CutoverReview(LegacyCutover.Fingerprint(source), [], [], []);
+            var routes = new RouteReview(review.SourceFingerprint, ReviewFingerprint(review), []);
+            await ApplyFinalSchemaAsync(db, review, routes, target, ct);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
+    private static string ReviewFingerprint(CutoverReview review)
+    {
+        var canonical = review with { Profiles = review.Profiles.OrderBy(x => x.ProfileId).ToArray(),
+            Grammar = review.Grammar.OrderBy(x => x.LessonId).ToArray(), ArchivedAudienceIds = review.ArchivedAudienceIds.Order().ToArray() };
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonical))).ToLowerInvariant();
+    }
+
     private static async Task<(FinalSchemaResult Result, LegacyRouteManifest Routes)> ApplyFinalSchemaAsync(
         AppDbContext db, CutoverReview review, RouteReview routeReview, ReviewedCutoverTarget? target, CancellationToken ct)
     {
@@ -242,9 +301,7 @@ public static class ReviewedCutover
 
         // All review choices are validated before the first write. The source fingerprint and ordered
         // choices together identify the archive. Original rows are never removed or overwritten.
-        var canonical = review with { Profiles = review.Profiles.OrderBy(x => x.ProfileId).ToArray(),
-            Grammar = review.Grammar.OrderBy(x => x.LessonId).ToArray(), ArchivedAudienceIds = review.ArchivedAudienceIds.Order().ToArray() };
-        var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonical))).ToLowerInvariant();
+        var fingerprint = ReviewFingerprint(review);
         var prepared = fresh with { Blockers = [] };
         var (fees, weights) = LegacyCutover.Prepare(prepared, LegacyCutover.Fingerprint(prepared));
         var archived = await db.Database.ExecuteSqlInterpolatedAsync($"""
