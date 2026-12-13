@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Application.Features.Billing;
@@ -203,9 +201,14 @@ public static class CutoverReconciliation
     }
 
     // The caller owns the isolated rollback transaction and has acquired maintenance locks.
-    internal static async Task<ReconciledCutover> RunAsync(AppDbContext db, CutoverReview review, CancellationToken ct)
+    public static async Task<ReconciledCutover> RunAsync(AppDbContext db, CutoverReview review, CancellationToken ct)
     {
+        if (review.Profiles is null || review.Grammar is null || review.ArchivedAudienceIds is null)
+            throw new InvalidOperationException("Explicit review arrays required.");
+        await ReviewedCutover.LockReconciliationAsync(db, ct);
         var manifest = await LegacyCutover.ReadAsync(db, ct);
+        Require(string.Equals(LegacyCutover.Fingerprint(manifest), review.SourceFingerprint, StringComparison.Ordinal),
+            "review is stale");
         var before = await ReadProtectedAsync(db, ct);
         var mutable = await ReadMutableAsync(db, review, ct);
         var sources = await ReadArchiveSourcesAsync(db, false, ct);
