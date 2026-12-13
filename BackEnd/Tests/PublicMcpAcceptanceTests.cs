@@ -168,6 +168,7 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["AgentInterface:Enabled"] = "true",
+            ["AgentInterface:PlacementEnrollmentEnabled"] = "true",
             ["AgentInterface:PublicOrigin"] = "https://localhost/"
         });
         // Use the real factory's scoped repository registration, not a fake ISender or fake query.
@@ -204,7 +205,7 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         var transport = new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), Name = "Tobe-acceptance" }, http);
         await using var client = await McpClient.CreateAsync(transport);
         var tools = await client.ListToolsAsync();
-        Assert.Equal(new[] { "get_article", "get_content_language", "get_current_announcement", "get_grammar_lesson", "get_teacher", "list_content_languages", "list_faqs", "list_grammar_lessons", "list_program_classes", "list_programs", "list_public_library", "list_teachers", "search_articles", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
+        Assert.Equal(new[] { "get_article", "get_content_language", "get_current_announcement", "get_grammar_lesson", "get_placement_request_handoff", "get_teacher", "list_content_languages", "list_faqs", "list_grammar_lessons", "list_program_classes", "list_programs", "list_public_library", "list_teachers", "preview_enrollment", "search_articles", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
         Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint == true));
 
         async Task<JsonElement> Call(string name, Dictionary<string, object?> args)
@@ -220,6 +221,18 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         }
         async Task<JsonElement> ArticleAt(string articleSlug, string locale = "fa", int offset = 0) =>
             await Call("get_article", new() { ["slug"] = articleSlug, ["locale"] = locale, ["offset"] = offset });
+
+        var handoff = Data(await Call("get_placement_request_handoff", new()));
+        Assert.Equal("https://localhost/placement-request", Property(handoff, "url").GetString());
+        var preview = Data(await Call("preview_enrollment", new() { ["programId"] = programId, ["classId"] = publicClassId }));
+        Assert.Equal(publicClassId, Property(Property(preview, "offering"), "id").GetInt32());
+        Assert.Equal(123456m, Property(Property(preview, "offering"), "feeAmount").GetDecimal());
+        Assert.False(Property(preview, "seatReserved").GetBoolean());
+        Assert.False(Property(preview, "paymentCreated").GetBoolean());
+        Assert.Equal($"https://localhost/placement-request?classId={publicClassId}", Property(preview, "requestUrl").GetString());
+        Assert.Equal("not_found", Error(await Call("preview_enrollment", new() { ["programId"] = hiddenProgramId, ["classId"] = publicClassId })));
+        Assert.Equal("not_found", Error(await Call("preview_enrollment", new() { ["programId"] = programId, ["classId"] = int.MaxValue })));
+        Assert.Equal("invalid", Error(await Call("preview_enrollment", new() { ["programId"] = programId, ["classId"] = 0 })));
 
         var first = Data(await ArticleAt(slug));
         Assert.Equal(body[..3999], Property(first, "body").GetString());
