@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Tobe.LegacyFees;
 using LanguageInstitute.Infrastructure;
+using LanguageInstitute.Application;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -60,6 +61,7 @@ if (freshFinal)
         EnvironmentName = Environments.Development, Args = []
     });
     builder.Configuration["ConnectionStrings:DefaultConnection"] = connection;
+    builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
     using var host = builder.Build();
     // Exercise the real startup path, not EnsureCreated or a hand-built context.
