@@ -54,7 +54,7 @@ public class ProgramCutoverTests(ProgramOnlyApiFactory factory) : IClassFixture<
     public async Task Program_only_writes_reject_legacy_paths_without_changing_existing_classes_or_prices()
     {
         var token = await LoginAsync();
-        int programId, termId, courseId, classId;
+        int programId, termId, courseId, classId, lessonId;
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -70,8 +70,12 @@ public class ProgramCutoverTests(ProgramOnlyApiFactory factory) : IClassFixture<
             var cls = CourseClass.CreateFromCourse(course, term.Id);
             db.CourseClasses.Add(cls);
             db.FeePlans.Add(FeePlan.ForCourse(course.Id, "Historical tariff", 1000000m));
+            var lesson = GrammarLesson.Create("Historical lesson", "legacy-" + tag, "Summary", "A1");
+            lesson.SetRelatedCourse(course.Id);
+            lesson.SetRelatedProgram(program);
+            db.GrammarLessons.Add(lesson);
             await db.SaveChangesAsync();
-            (programId, termId, courseId, classId) = (program.Id, term.Id, course.Id, cls.Id);
+            (programId, termId, courseId, classId, lessonId) = (program.Id, term.Id, course.Id, cls.Id, lesson.Id);
         }
 
         var attempts = new (HttpMethod Method, string Path, object? Body)[]
@@ -100,6 +104,15 @@ public class ProgramCutoverTests(ProgramOnlyApiFactory factory) : IClassFixture<
         var legacyClass = await DataAsync(await SendAsync(token, HttpMethod.Get, $"/api/Classes/{classId}"));
         Assert.Equal(courseId, legacyClass.GetProperty("courseId").GetInt32());
 
+        var oldLesson = await DataAsync(await SendAsync(token, HttpMethod.Get, $"/api/Grammar/admin/{lessonId}"));
+        var preserved = await DataAsync(await SendAsync(token, HttpMethod.Put, $"/api/Grammar/{lessonId}", new
+        {
+            title = "Updated historical lesson", slug = oldLesson.GetProperty("slug").GetString(),
+            summary = "Updated summary", level = "A1", isPublished = false
+        }));
+        Assert.Equal(courseId, preserved.GetProperty("relatedCourseId").GetInt32());
+        Assert.Equal(programId, preserved.GetProperty("relatedProgramId").GetInt32());
+
         var direct = await DataAsync(await SendAsync(token, HttpMethod.Post, "/api/Classes", new
         {
             title = "Program class", level = "A2", termId, programId, capacity = 6,
@@ -127,13 +140,15 @@ public class ProgramCutoverTests(ProgramOnlyApiFactory factory) : IClassFixture<
         object Lesson(int? relatedProgramId) => new
         {
             title = "Grammar " + tag, slug, summary = "Summary", level = "A1", isPublished = true,
-            relatedProgramId, languageId = ContentLanguage.EnglishId
+            relatedProgramId, languageId = ContentLanguage.EnglishId,
+            practice = new[] { new { prompt = "Choose one", options = new[] { "Yes", "No" }, correctIndex = 0 } }
         };
         using (var bad = await SendAsync(token, HttpMethod.Post, "/api/Grammar", Lesson(int.MaxValue)))
             Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         var created = await DataAsync(await SendAsync(token, HttpMethod.Post, "/api/Grammar", Lesson(programId)));
         var id = created.GetProperty("id").GetInt32();
         Assert.Equal(programId, created.GetProperty("relatedProgramId").GetInt32());
+        Assert.Single(created.GetProperty("practice").EnumerateArray());
         Assert.True(MissingOrNull(created, "relatedCourseId"));
         Assert.False(created.GetProperty("relatedProgramIsPublic").GetBoolean());
         var publicDraft = await DataAsync(await client.GetAsync("/api/Grammar/" + slug));
