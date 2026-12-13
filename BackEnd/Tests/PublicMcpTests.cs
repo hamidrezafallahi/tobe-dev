@@ -80,7 +80,7 @@ public sealed class PublicMcpTests
         var transport = new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), Name = "Tobe-CI" }, http);
         await using var client = await McpClient.CreateAsync(transport);
         var tools = await client.ListToolsAsync();
-        Assert.Equal(new[] { "get_article", "get_content_language", "get_grammar_lesson", "list_content_languages", "list_grammar_lessons", "search_articles", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
+        Assert.Equal(new[] { "get_article", "get_content_language", "get_current_announcement", "get_grammar_lesson", "get_teacher", "list_content_languages", "list_faqs", "list_grammar_lessons", "list_public_library", "list_teachers", "search_articles", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
         Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint == true));
         var result = await client.CallToolAsync("search_vocabulary", new Dictionary<string, object?> { ["query"] = "fixture", ["limit"] = 2 });
         Assert.NotEqual(true, result.IsError);

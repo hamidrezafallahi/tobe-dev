@@ -4,6 +4,7 @@ using LanguageInstitute.Application.Features.Articles;
 using LanguageInstitute.Application.Features.ContentLanguages;
 using LanguageInstitute.Application.Features.Vocabulary;
 using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Enums;
 using LanguageInstitute.Domain.Interfaces;
 using LanguageInstitute.Infrastructure.Persistence;
 using MediatR;
@@ -69,10 +70,38 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         int articleId;
         int draftId;
         int deletedWordId;
+        int teacherProfileId;
+        int hiddenProfileId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var authorId = await db.Users.Select(u => u.Id).FirstAsync();
+            var teacherRoleId = await db.Users.Where(u => u.Role.Name == "Teacher").Select(u => u.RoleId).FirstAsync();
+            var teacherUser = User.Create(marker + "-teacher@example.test", "synthetic-hash", marker + " Teacher", teacherRoleId);
+            var hiddenUser = User.Create(marker + "-hidden@example.test", "synthetic-hash", marker + " Hidden", teacherRoleId);
+            db.Users.AddRange(teacherUser, hiddenUser);
+            await db.SaveChangesAsync();
+            var teacherProfile = TeacherProfile.Create(teacherUser.Id, "Public teacher", "Published biography", null, null, 5,
+                TeachingModes.Online, true);
+            teacherProfile.ReplaceLanguages([(marker, new[] { "A1" })]);
+            var hiddenProfile = TeacherProfile.Create(hiddenUser.Id, "Private teacher", "Hidden biography", null, null, 3,
+                TeachingModes.Online, false);
+            db.TeacherProfiles.AddRange(teacherProfile, hiddenProfile);
+            var faq = Faq.Create(marker + " public FAQ", "Public answer", 1, null);
+            var hiddenFaq = Faq.Create(marker + " hidden FAQ", "Private answer", 2, null);
+            hiddenFaq.SetActive(false);
+            db.Faqs.AddRange(faq, hiddenFaq);
+            var publicItem = LibraryItem.Create(marker + " public resource", MediaType.Pdf, "/private/never-return.pdf", "application/pdf", authorId, "Public resource");
+            publicItem.SetVisibility(true, "A1");
+            var hiddenItem = LibraryItem.Create(marker + " hidden resource", MediaType.Pdf, "/private/hidden.pdf", "application/pdf", authorId);
+            db.LibraryItems.AddRange(publicItem, hiddenItem);
+            var now = DateTime.UtcNow;
+            db.AnnouncementBars.AddRange(
+                AnnouncementBar.Create("Current MCP notice", "Current MCP notice", null, null, null, null, now.AddMinutes(-5), now.AddHours(1), int.MinValue, null),
+                AnnouncementBar.Create("Future MCP notice", "Future MCP notice", null, null, null, null, now.AddDays(1), null, int.MinValue, null));
+            await db.SaveChangesAsync();
+            teacherProfileId = teacherProfile.Id;
+            hiddenProfileId = hiddenProfile.Id;
             var seededLanguage = ContentLanguage.Create(marker);
             db.ContentLanguages.Add(seededLanguage);
             await db.SaveChangesAsync();
@@ -129,7 +158,10 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
             o.TypeEvaluator = type => type == typeof(GetArticleBySlugQueryHandler) ||
                 type == typeof(GetVocabularyWordsQueryHandler) || type == typeof(GetContentLanguageQueryHandler) ||
                 type == typeof(SearchPublicArticlesHandler) || type == typeof(ListPublicGrammarHandler) ||
-                type == typeof(GetPublicGrammarHandler) || type == typeof(ListPublicContentLanguagesHandler);
+                type == typeof(GetPublicGrammarHandler) || type == typeof(ListPublicContentLanguagesHandler) ||
+                type == typeof(ListPublicFaqsHandler) || type == typeof(GetCurrentPublicAnnouncementHandler) ||
+                type == typeof(ListPublicTeacherProfilesHandler) || type == typeof(GetPublicTeacherProfileHandler) ||
+                type == typeof(ListPublicLibraryHandler);
             o.RegisterServicesFromAssemblyContaining<GetArticleBySlugQueryHandler>();
         });
         Assert.True(AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment));
@@ -150,7 +182,7 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         var transport = new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), Name = "Tobe-acceptance" }, http);
         await using var client = await McpClient.CreateAsync(transport);
         var tools = await client.ListToolsAsync();
-        Assert.Equal(new[] { "get_article", "get_content_language", "get_grammar_lesson", "list_content_languages", "list_grammar_lessons", "search_articles", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
+        Assert.Equal(new[] { "get_article", "get_content_language", "get_current_announcement", "get_grammar_lesson", "get_teacher", "list_content_languages", "list_faqs", "list_grammar_lessons", "list_public_library", "list_teachers", "search_articles", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
         Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint == true));
 
         async Task<JsonElement> Call(string name, Dictionary<string, object?> args)
@@ -249,6 +281,29 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         var languagesPage = Data(await Call("list_content_languages", new() { ["afterId"] = languageId - 1, ["limit"] = 1 }));
         Assert.Equal(languageId, Property(Property(languagesPage, "records")[0], "id").GetInt32());
         Assert.Equal("invalid", Error(await Call("list_content_languages", new() { ["afterId"] = -1 })));
+
+        var faqPage = Data(await Call("list_faqs", new() { ["query"] = marker }));
+        var faqRows = Property(faqPage, "records");
+        Assert.Equal(1, faqRows.GetArrayLength());
+        Assert.Equal("Public answer", Property(faqRows[0], "answer").GetString());
+        var notice = Data(await Call("get_current_announcement", new()));
+        Assert.Equal("Current MCP notice", Property(notice, "messageEn").GetString());
+        var teacherPage = Data(await Call("list_teachers", new() { ["language"] = marker }));
+        Assert.Equal(1, Property(teacherPage, "records").GetArrayLength());
+        Assert.Equal(teacherProfileId, Property(Property(teacherPage, "records")[0], "id").GetInt32());
+        var teacherDetail = Data(await Call("get_teacher", new() { ["profileId"] = teacherProfileId }));
+        Assert.Equal("Published biography", Property(teacherDetail, "bio").GetString());
+        Assert.Equal(marker, Property(Property(teacherDetail, "languages")[0], "language").GetString());
+        Assert.False(TryProperty(teacherDetail, "email", out _));
+        Assert.False(TryProperty(teacherDetail, "userId", out _));
+        Assert.Equal("not_found", Error(await Call("get_teacher", new() { ["profileId"] = hiddenProfileId })));
+        var libraryPage = Data(await Call("list_public_library", new() { ["query"] = marker }));
+        var libraryRows = Property(libraryPage, "records");
+        Assert.Equal(1, libraryRows.GetArrayLength());
+        Assert.Equal(marker + " public resource", Property(libraryRows[0], "title").GetString());
+        Assert.False(TryProperty(libraryRows[0], "filePath", out _));
+        Assert.False(TryProperty(libraryRows[0], "uploadedByUserId", out _));
+        Assert.Equal("invalid", Error(await Call("list_public_library", new() { ["limit"] = 21 })));
 
         // Compare with the existing REST handler and verify no read operation changed publication state.
         using var restResult = await rest.GetAsync("/api/Articles/" + slug);
