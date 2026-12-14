@@ -1,0 +1,22 @@
+name: Central runner connectivity check
+on:
+  push:
+    branches: [ci/runner-connectivity-check-20261214]
+    paths: ['.github/workflows/runner-connectivity-check.yml']
+permissions: {}
+jobs:
+  connectivity:
+    runs-on: [self-hosted, linux, x64, central-ci]
+    timeout-minutes: 3
+    steps:
+      - name: Verify registered runner and Docker
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_NAME" = central-tobe-dev
+          test "$RUNNER_OS" = Linux
+          test "$RUNNER_ARCH" = X64
+          printf 'RUNNER=%s\nHOST=%s\n' "$RUNNER_NAME" "$(hostname)"
+          docker version --format '{{.Server.Version}}'
+          docker compose version
+          echo CENTRAL_RUNNER_CONNECTION_OK
