@@ -15,8 +15,8 @@ public sealed record CutoverReview(string SourceFingerprint, ProfileDecision[] P
 public sealed record StagedCutover(string ReviewFingerprint, int ArchivedRows, int FeeCopies,
     int WeightCopies, int DraftProfiles, int GrammarLinks);
 
-// No operational apply command. Only the isolated restore fixture may stage this transaction.
-// Callers must roll back. The next cutover phase must authorize any persistent transfer separately.
+// Only the fixed isolated restore may stage or persist reviewed transfer.
+// Persistent rehearsal requires the complete route review and final integrity gate.
 public static class ReviewedCutover
 {
     private const string DisposableDatabase = "tobe_identity_restore_fixture";
@@ -54,6 +54,55 @@ public static class ReviewedCutover
         if (LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, expected, ct)) != before)
             throw new InvalidOperationException("Rollback reconciliation failed.");
         return result;
+    }
+
+    public static async Task<FinalSchemaResult> RehearseFinalSchemaAsync(AppDbContext db, string expected,
+        CutoverReview review, CancellationToken ct = default)
+    {
+        if (!IsDisposableTarget(db, expected))
+            throw new InvalidOperationException("Rehearsal requires the fixed disposable restore database.");
+        var before = LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, expected, ct));
+        FinalSchemaResult result;
+        await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
+        {
+            try { result = await FinalSchemaRehearsal.RunAsync(db, review, ct); }
+            finally
+            {
+                await tx.RollbackAsync(CancellationToken.None);
+                db.ChangeTracker.Clear();
+            }
+        }
+        // Verify old model and source are usable again after transactional DDL rollback.
+        if (LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, expected, ct)) != before)
+            throw new InvalidOperationException("Final schema rollback reconciliation failed.");
+        return result;
+    }
+
+    /// <summary>Persist the reviewed physical cutover only on the fixed disposable restore.
+    /// No production target is accepted; this is not deployment authorization.</summary>
+    public static async Task<(FinalSchemaResult Result, LegacyRouteManifest Routes)> ApplyFinalSchemaToDisposableRestoreAsync(
+        AppDbContext db, string expected, CutoverReview review, RouteReview routeReview, CancellationToken ct = default)
+    {
+        if (!IsDisposableTarget(db, expected))
+            throw new InvalidOperationException("Persistent rehearsal requires the fixed disposable restore database.");
+
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        try
+        {
+            var result = await FinalSchemaRehearsal.RunAsync(db, review, ct);
+            var routes = ReviewedRouteManifest.Build(review, result.Reconciliation, routeReview);
+            if (!result.Schema.FinalModelCompatible || !result.Schema.SourceAndFinancialParity ||
+                !result.Schema.ForeignKeysPreserved || !result.Schema.HistoricalRowsImmutable)
+                throw new InvalidOperationException("PC06C final schema failed: persistent rehearsal integrity gate");
+            await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(db, ct);
+            await tx.CommitAsync(ct);
+            return (result, routes);
+        }
+        finally
+        {
+            db.ChangeTracker.Clear();
+            // The transaction is disposed without commit on any failed review or gate.
+        }
     }
 
     internal static async Task LockReconciliationAsync(AppDbContext db, CancellationToken ct)

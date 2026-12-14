@@ -12,7 +12,7 @@ namespace Tobe.LegacyFees;
 
 public sealed record ReadinessIssue(string Code, int[] Ids);
 public sealed record PublicRouteCandidate(int CourseId, int? ProgramId, string SourcePath, string? TargetPath,
-    bool CompatibleCandidate, string Reason);
+    bool CompatibleCandidate, string Reason, string Language, string Level);
 public sealed record PublicVisibilityEvidence(int[] LostPlacementClasses, int[] NewlyVisibleClasses,
     int[] ChangedPlacementClasses, int[] RestMcpMismatchClasses, int[] RestMcpMismatchPrograms,
     PublicRouteCandidate[] Routes, ReadinessIssue[] Blockers)
@@ -149,7 +149,7 @@ public static class CutoverReadiness
                 !string.Equals(target.Language.Trim(), course.Language.Trim(), StringComparison.OrdinalIgnoreCase) ? "LanguageMismatch" :
                 !target.Levels.Contains(course.LevelCode) ? "LevelNotOffered" : "ExplicitRouteReviewRequired";
             return new PublicRouteCandidate(course.Id, course.ProgramId, $"/courses/{course.Id}",
-                course.ProgramId is int id ? $"/programs/{id}" : null, reason == "ExplicitRouteReviewRequired", reason);
+                course.ProgramId is int id ? $"/programs/{id}" : null, reason == "ExplicitRouteReviewRequired", reason, course.Language, course.LevelCode);
         }).OrderBy(x => x.CourseId).ToArray();
     }
 

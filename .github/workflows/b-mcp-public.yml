@@ -6,6 +6,14 @@ on:
       - 'BackEnd/Api/AgentInterface/**'
       - 'BackEnd/Application/Capabilities/PublicContent/**'
       - 'BackEnd/Application/Capabilities/AgentIdentity/**'
+      - 'BackEnd/Application/Capabilities/StudioArticles/**'
+      - 'BackEnd/Application/Application.csproj'
+      - 'BackEnd/Application/Features/Articles/**'
+      - 'BackEnd/Domain/Entities/Article.cs'
+      - 'BackEnd/Infrastructure/Persistence/Configurations/EntityConfigurations.cs'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/*StudioArticleIntegration*'
+      - 'BackEnd/Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs'
+      - 'BackEnd/Tests/StudioArticleTests.cs'
       - 'BackEnd/Api/Program.cs'
       - 'BackEnd/Api/Api.csproj'
       - 'BackEnd/Infrastructure/Infrastructure.csproj'
@@ -54,3 +62,4 @@ jobs:
           dotnet-version: '10.0.405'
       - name: SDK protocol, real public handlers and publication boundaries
         run: dotnet test BackEnd/Tests/LanguageInstitute.Tests.csproj --configuration Release --filter 'FullyQualifiedName~PublicMcpTests|FullyQualifiedName~PublicMcpAcceptanceTests|FullyQualifiedName~AgentIdentityBoundaryTests|FullyQualifiedName~McpOAuthTests|FullyQualifiedName~DelegatedOAuthTests|FullyQualifiedName~StudentAdmissionReadTests|FullyQualifiedName~StudentPortalReadTests|FullyQualifiedName~TeacherPortalReadTests|FullyQualifiedName~VocabularyTests.Teachers_add_drafts_that_stay_off_the_public_list_until_staff_publish' --logger 'console;verbosity=normal'
+

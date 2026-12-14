@@ -8,11 +8,11 @@ export const newFeeForm = (scope: FeeScope = "program", target = ""): FeeForm =>
   classId: scope === "class" ? target : "", termId: "", title: "", amount: "",
 });
 export function feeScope(plan: FeePlanItem): FeeScope | null {
-  return plan.scope === "Program" ? "program" : plan.scope === "Class" ? "class" : plan.scope === "Course" ? "course" : null;
+  return plan.scope === "Program" ? "program" : plan.scope === "Class" ? "class" : (plan.scope === "Course" || plan.scope === "ArchivedCourse") ? "course" : null;
 }
 export function editFeeForm(plan: FeePlanItem): FeeForm | null {
   const scope = feeScope(plan);
-  if (!scope) return null;
+  if (!scope || scope === "course") return null;
   return { ...newFeeForm(scope), id: plan.id, programId: String(plan.programId ?? ""), courseId: String(plan.courseId ?? ""),
     classId: String(plan.classId ?? ""), termId: String(plan.termId ?? ""), title: plan.title, amount: String(plan.amount) };
 }
@@ -36,15 +36,15 @@ export function parseFeeAmount(raw: string): number | null {
   return /^\d+$/.test(w) && /^\d{0,2}$/.test(f) && BigInt(w) * BigInt(100) + BigInt(f.padEnd(2, "0")) === cents ? amount : null;
 }
 export function feePayload(form: FeeForm) {
-  const target = positiveId(form.scope === "program" ? form.programId : form.scope === "class" ? form.classId : form.courseId);
+  if (form.scope === "course") return null;
+  const target = positiveId(form.scope === "program" ? form.programId : form.classId);
   const title = form.title.trim();
   const amount = parseFeeAmount(form.amount);
   const termId = form.scope !== "class" && form.termId ? positiveId(form.termId) : null;
   if (!target || !title || title.length > 200 || amount === null || (form.scope !== "class" && form.termId && termId === null)) return null;
   const common = { title, amount, currency: "IRR" };
   return form.scope === "class" ? { ...common, classId: target }
-    : form.scope === "program" ? { ...common, programId: target, termId }
-    : { ...common, courseId: target, termId };
+    : { ...common, programId: target, termId };
 }
 export function matchingFee(form: FeeForm, plans: FeePlanItem[]) {
   const target = form.scope === "program" ? form.programId : form.scope === "class" ? form.classId : form.courseId;
@@ -57,6 +57,7 @@ export function feeFormFromQuery(query: string): FeeForm | null {
   const targets = (["program", "class", "course"] as const).filter(scope => params.has(scope + "Id"));
   if (targets.length !== 1) return null;
   const scope = targets[0];
+  if (scope === "course") return null;
   const value = params.get(scope + "Id") ?? "";
   return positiveId(value) === null ? null : newFeeForm(scope, value);
 }

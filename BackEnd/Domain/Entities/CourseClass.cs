@@ -93,6 +93,22 @@ public class CourseClass : BaseEntity
         return courseClass;
     }
 
+    /// <summary>Canonical factory for a new class in the Program/Class architecture.
+    /// The older Create/CreateFromCourse factories remain for compatibility and migration rehearsal.</summary>
+    public static CourseClass CreateForProgram(
+        AcademicProgram program, string title, string level, int termId, int plannedSessionCount,
+        int sessionDurationMinutes, int? teacherUserId = null, int capacity = MaxCapacity,
+        int? currentUserId = null, ClassDeliveryMode deliveryMode = ClassDeliveryMode.Online,
+        ClassFormat format = ClassFormat.Group, string? syllabusSummary = null)
+    {
+        if (program is null || program.Id <= 0 || !program.IsActive || program.IsDeleted)
+            throw new DomainException("Active program not found.");
+        return Create(title, level, termId, teacherUserId, capacity, currentUserId,
+            deliveryMode: deliveryMode, format: format, programId: program.Id,
+            plannedSessionCount: plannedSessionCount, sessionDurationMinutes: sessionDurationMinutes,
+            syllabusSummary: syllabusSummary);
+    }
+
     public static CourseClass CreateFromCourse(
         Course course,
         int termId,

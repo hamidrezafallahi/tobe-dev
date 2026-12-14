@@ -1,8 +1,8 @@
 import ResponsiveList from "@components/ui/ResponsiveList";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { legacyRedirectFor } from "@lib/legacyCourseRedirects";
+import { notFound, redirect, permanentRedirect } from "next/navigation";
+import { legacyRedirectFor, finalLegacyMode, finalLegacyRedirectFor } from "@lib/legacyCourseRedirects";
 import { parsePublicClassId } from "@lib/programPublic";
 
 import PublicShell from "@components/shell/PublicShell";
@@ -28,7 +28,13 @@ type CourseFull = Omit<PublicCourseDetail, "openClasses"> & {
 };
 
 async function load(id: string) {
-  if (parsePublicClassId(id)===null) return null;
+  const courseId = parsePublicClassId(id);
+  if (courseId === null) return null;
+  if (finalLegacyMode()) {
+    const target = await finalLegacyRedirectFor(courseId);
+    if (target !== null) permanentRedirect(`/programs/${target}`);
+    return null; // unknown/unreviewed legacy ID, never guess a destination
+  }
   return serverGetRecord<CourseFull>(`PublicCourses/${id}`,0);
 }
 

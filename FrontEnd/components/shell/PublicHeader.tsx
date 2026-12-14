@@ -29,7 +29,6 @@ const NAV: Array<{ key: PublicNavKey; href: string; label: MessageKey }> = [
 const MENU: Array<{ href: string; label: MessageKey; icon: Parameters<typeof Icon>[0]["name"] }> = [
   { href: "/", label: "pub.nav.home", icon: "home" },
   { href: "/programs", label: "programPublic.title", icon: "layers" },
-  { href: "/courses", label: "programPublic.legacy", icon: "book" },
   { href: "/grammar", label: "pub.nav.grammar", icon: "note" },
   { href: "/vocabulary", label: "pub.nav.vocabulary", icon: "book" },
   { href: "/vocabulary/practice", label: "pub.nav.vocabPractice", icon: "target" },

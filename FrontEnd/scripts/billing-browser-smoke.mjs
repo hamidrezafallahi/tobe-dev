@@ -72,10 +72,14 @@ try {
   await effective(cls.id,"Class");
   await effective(legacy.id,"Course");
   await page.getByTestId("fee-filter").selectOption("course");
-  await page.locator('[data-testid="edit-fee-'+legacyPlan.id+'"]:visible').click();
-  assert.ok(await page.getByTestId("fee-course").isDisabled());
-  assert.ok(await page.getByTestId("fee-term").isDisabled());
-  // Navigate instead of saving the legacy tariff.
+  const legacyEdit=page.locator('[data-testid="edit-fee-'+legacyPlan.id+'"]:visible');
+  await legacyEdit.waitFor();
+  assert.ok(await legacyEdit.isDisabled());
+  await page.goto(SITE+"/dashboard/fees?courseId="+course.id);
+  await page.locator('[data-testid="edit-fee-'+legacyPlan.id+'"]:visible').waitFor();
+  assert.equal(await page.getByTestId("fee-filter").inputValue(),"course");
+  assert.equal(await page.getByTestId("save-fee").isVisible(),false);
+  // Old deep links cannot open a write form or change the legacy tariff.
   await page.goto(SITE+"/dashboard/fees?programId="+program.id);
   await page.getByTestId("replace-fee").waitFor();
   await title.fill("Revised default");

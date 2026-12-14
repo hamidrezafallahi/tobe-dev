@@ -36,7 +36,7 @@ public class GrammarController(IMediator mediator) : ControllerBase
         => (await mediator.Send(new CreateGrammarLessonCommand(
             request.Title, request.Slug, request.Summary, request.Level,
             request.ContentHtml, request.ContentMd, request.PdfPath, request.IsPublished, User.GetUserId(),
-            request.RelatedCourseId, request.Practice, request.LanguageId), ct))
+            request.RelatedCourseId, request.Practice, request.LanguageId, request.RelatedProgramId), ct))
             .ToActionResult();
 
     [HttpGet("admin/{id:int}")]
@@ -54,7 +54,7 @@ public class GrammarController(IMediator mediator) : ControllerBase
         => (await mediator.Send(new UpdateGrammarLessonCommand(
             id, request.Title, request.Slug, request.Summary, request.Level,
             request.ContentHtml, request.ContentMd, request.PdfPath, request.IsPublished, User.GetUserId(),
-            request.RelatedCourseId, request.Practice, request.LanguageId), ct))
+            request.RelatedCourseId, request.Practice, request.LanguageId, request.RelatedProgramId), ct))
             .ToActionResult();
 
     [HttpPost("{id:int}/publish")]
@@ -83,7 +83,8 @@ public record CreateGrammarRequest(
     bool IsPublished,
     int? RelatedCourseId = null,
     List<GrammarPracticeInput>? Practice = null,
-    int? LanguageId = null);
+    int? LanguageId = null,
+    int? RelatedProgramId = null);
 
 public record UpdateGrammarRequest(
     string Title,
@@ -96,4 +97,5 @@ public record UpdateGrammarRequest(
     bool IsPublished,
     int? RelatedCourseId = null,
     List<GrammarPracticeInput>? Practice = null,
-    int? LanguageId = null);
+    int? LanguageId = null,
+    int? RelatedProgramId = null);

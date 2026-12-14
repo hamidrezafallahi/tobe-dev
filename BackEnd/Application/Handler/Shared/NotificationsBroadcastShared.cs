@@ -64,6 +64,7 @@ internal static class BroadcastAudienceResolver
 
             case BroadcastAudience.Course:
             {
+                if (!db.CourseClasses.HasLegacyCourseLink) return new(false, [], null);
                 var name = await db.Courses.Where(c => c.Id == targetId)
                     .Select(c => c.Name).FirstOrDefaultAsync(cancellationToken);
                 if (name is null)
@@ -79,10 +80,12 @@ internal static class BroadcastAudienceResolver
                     .Select(p => p.Name).FirstOrDefaultAsync(cancellationToken);
                 if (name is null)
                     return new BroadcastRecipients(false, [], null);
-                return new BroadcastRecipients(true, await StudentsAsync(
-                    NotificationFanOut.ReachableEnrollments(db).Where(e => e.Class.ProgramId == targetId
-                        || (e.Class.ProgramId == null && e.Class.Course != null && e.Class.Course.ProgramId == targetId)),
-                    cancellationToken), name);
+                var enrollments = NotificationFanOut.ReachableEnrollments(db);
+                enrollments = db.CourseClasses.HasLegacyCourseLink
+                    ? enrollments.Where(e => e.Class.ProgramId == targetId
+                        || (e.Class.ProgramId == null && e.Class.Course != null && e.Class.Course.ProgramId == targetId))
+                    : enrollments.Where(e => e.Class.ProgramId == targetId);
+                return new BroadcastRecipients(true, await StudentsAsync(enrollments, cancellationToken), name);
             }
         }
     }

@@ -287,6 +287,8 @@ public class UpdateArticleCommandHandler(IUnitOfWork db)
         if (article is null)
             return ServiceResult<ArticleDto>.NotFound("Article not found.");
 
+        if (article.IntegrationClient != null)
+            return ServiceResult<ArticleDto>.Conflict("Integration article is managed through its approved lifecycle.");
         var i = request.Input;
         if (await ArticleRules.CheckAuthorAsync(db, i.AuthorId, ct) is { } authorError)
             return ServiceResult<ArticleDto>.Failed(authorError);
@@ -310,6 +312,8 @@ public class DeleteArticleCommandHandler(IUnitOfWork db)
         var article = await db.Articles.FirstOrDefaultAsync(a => a.Id == request.Id, ct);
         if (article is null)
             return ServiceResult<object>.NotFound("Article not found.");
+        if (article.IntegrationClient != null)
+            return ServiceResult<object>.Conflict("Integration article is managed through its approved lifecycle.");
         article.Retire(request.CurrentUserId);
         await db.SaveChangesAsync(ct);
         return ServiceResult<object>.Ok(new { deleted = true });

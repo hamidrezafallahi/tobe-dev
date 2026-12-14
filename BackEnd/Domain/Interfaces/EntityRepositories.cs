@@ -8,7 +8,13 @@ public interface ISurveySubmissionRepository : IRepository<SurveySubmission> { }
 public interface IRoleRepository : IRepository<Role> { }
 public interface IUserRepository : IRepository<User> { }
 public interface IRefreshTokenRepository : IRepository<RefreshToken> { }
-public interface ICourseClassRepository : IRepository<CourseClass> { }
+public interface ICourseClassRepository : IRepository<CourseClass>
+{
+    // Persistence owns the transitional storage detail; direct Program consumers
+    // must not query an operational Course column on the final model.
+    bool HasLegacyCourseLink { get; }
+    IQueryable<CourseClass> DirectProgramClasses();
+}
 public interface IClassEnrollmentRepository : IRepository<ClassEnrollment> { }
 public interface IEnrollmentStatusChangeRepository : IRepository<EnrollmentStatusChange> { }
 public interface IClassScheduleRepository : IRepository<ClassSchedule> { }

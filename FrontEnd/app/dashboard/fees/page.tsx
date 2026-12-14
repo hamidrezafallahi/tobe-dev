@@ -12,7 +12,6 @@ import { useI18n } from "@lib/i18n/useI18n";
 import { useAction, useApi } from "@lib/useApi";
 import type { FeePlanItem, ResolvedFeePlan } from "@models/index";
 
-type Course = { id: number; name: string; levelCode: string };
 type Program = { id: number; name: string; isActive: boolean };
 type ClassRow = { id: number; title: string; courseName?: string | null; programName?: string | null; courseId?: number | null; programId?: number | null; level?: string; termName?: string | null };
 type Term = { id: number; name: string };
@@ -26,7 +25,6 @@ export default function FeesPage() {
   const money = (n?: number | null, currency?: string | null) => n == null ? "—" : `${formatAmount(n)} ${currencyLabel(currency)}`;
   const plans = useApi<FeePlanItem[]>("FeePlans", { id: "fee-plans", fresh: true });
   const programs = useApi<Program[]>("Programs", { id: "programs" });
-  const courses = useApi<Course[]>("Courses", { id: "courses" });
   const classes = useApi<ClassRow[]>("Classes", { id: "classes-all" });
   const terms = useApi<Term[]>("Terms", { id: "terms" });
   const policy = useApi<{ activateOnPay: boolean; onlineGatewayEnabled: boolean }>("Invoices/billing-policy", { id: "billing-policy" });
@@ -41,9 +39,12 @@ export default function FeesPage() {
 
   useEffect(() => {
     const initial = feeFormFromQuery(window.location.search);
-    if (!initial) return;
+    if (!initial) {
+      if (new URLSearchParams(window.location.search).has("courseId")) setFilter("course");
+      return;
+    }
     setForm(initial);
-    setFilter(initial.scope === "course" ? "course" : "all");
+    setFilter("all");
     if (initial.classId) setResolveId(initial.classId);
   }, []);
 
@@ -54,13 +55,12 @@ export default function FeesPage() {
   const currentClass = (classes.data ?? []).find(c => String(c.id) === resolveId);
   const selectedProgram = form && (programs.data ?? []).find(p => String(p.id) === form.programId);
   const selectedClass = form && (classes.data ?? []).find(p => String(p.id) === form.classId);
-  const selectedCourse = form && (courses.data ?? []).find(p => String(p.id) === form.courseId);
   const match = form ? matchingFee(form, allPlans) : undefined;
   const matchVersion = match ? JSON.stringify([match.id, match.title, match.amount, match.currency]) : null;
   const confirmReplace = matchVersion !== null && confirmedVersion === matchVersion;
   const payload = form ? feePayload(form) : null;
   const scopeReady = Boolean(form && (form.scope === "program" ? selectedProgram && !programs.error
-    : form.scope === "class" ? selectedClass && !classes.error : selectedCourse && !courses.error)
+    : form.scope === "class" && selectedClass && !classes.error)
     && (form.scope === "class" || !form.termId || (!terms.error && (terms.data ?? []).some(t => String(t.id) === form.termId))));
   const canSave = Boolean(payload && scopeReady && !plans.error && !plans.isFetching && plans.data
     && (!form?.id || match?.id === form.id) && (!match || match.id === form?.id || confirmReplace));
@@ -75,7 +75,7 @@ export default function FeesPage() {
     const r = await run<FeePlanItem>("FeePlans", "PUT", payload, t("fees.saved"));
     if (r.ok) {
       changeForm(null);
-      setFilter(form.scope === "course" ? "course" : "all");
+      setFilter("all");
       void plans.refetch();
       if (resolveId) void resolved.refetch();
     }
@@ -126,7 +126,7 @@ export default function FeesPage() {
             </label>
             <SearchBox value={q} onChange={setQ} placeholder={t("fees.search")} className="search" />
           </div>
-          {filter === "course" ? <div className="note sm flex flex-wrap gap-2"><span className="flex-1">{t("fees.legacyNote")}</span><button type="button" className="btn sec xs" onClick={() => changeForm(newFeeForm("course"))}>{t("fees.legacyNew")}</button></div> : null}
+          {filter === "course" ? <div className="note sm flex flex-wrap gap-2"><span className="flex-1">{t("fees.legacyNote")}</span></div> : null}
           <DataTable
             resetKey={filter + q}
             rows={rows}
@@ -138,7 +138,7 @@ export default function FeesPage() {
                 header: t("fees.colName"),
                 cell: (p) => (
                   <span className="flex flex-col gap-3" style={{ gap: 0 }}>
-                    <b className="sm">{p.classTitle ?? p.programName ?? p.courseName ?? "—"}</b>
+                    <b className="sm">{p.classTitle ?? p.programName ?? p.courseName ?? (p.archivedCourseId != null ? `#${p.archivedCourseId}` : "—")}</b>
                     {p.title ? <span className="xs mut">{p.title}</span> : null}
                   </span>
                 ),
@@ -149,7 +149,7 @@ export default function FeesPage() {
                 header: "",
                 end: true,
                 cell: (p) => (
-                  <button type="button" data-testid={`edit-fee-${p.id}`} className="btn ghost xs" disabled={!feeScope(p)} onClick={() => edit(p)}>
+                  <button type="button" data-testid={`edit-fee-${p.id}`} className="btn ghost xs" disabled={!feeScope(p) || feeScope(p) === "course"} onClick={() => edit(p)}>
                     {t("fees.edit")}
                   </button>
                 ),
@@ -220,14 +220,6 @@ export default function FeesPage() {
                   {(programs.data ?? []).map(p => <option key={p.id} value={p.id}>{p.name}{p.isActive ? "" : t("classesAdmin.inactiveParen")}</option>)}
                 </select>
                 {programs.error ? <ErrorNote text={programs.error} onRetry={() => void programs.refetch()} /> : null}
-              </Field>
-            ) : form.scope === "course" ? (
-              <Field label={t("fees.course")}>
-                <select data-testid="fee-course" className="inp" value={form.courseId} disabled={Boolean(form.id) || busy || !!courses.error} onChange={e => changeForm({ ...form, courseId: e.target.value })} required>
-                  <option value="">{t("fees.pickCourse")}</option>
-                  {(courses.data ?? []).map(c => <option key={c.id} value={c.id}>{c.name} · {c.levelCode}</option>)}
-                </select>
-                {courses.error ? <ErrorNote text={courses.error} onRetry={() => void courses.refetch()} /> : null}
               </Field>
             ) : (
               <Field label={t("fees.class")}>

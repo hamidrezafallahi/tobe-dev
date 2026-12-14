@@ -78,18 +78,16 @@ internal static class FeePlanMapper
             plan.Title,
             plan.Amount,
             plan.Currency,
-            plan.ClassId is > 0 ? "Class" : plan.ProgramId is > 0 ? "Program" : "Course",
+            plan.ClassId is > 0 ? "Class" : plan.ProgramId is > 0 ? "Program" : plan.ArchivedCourseId.HasValue ? "ArchivedCourse" : "Course",
             plan.ProgramId,
-            plan.Program?.Name);
+            plan.Program?.Name,
+            plan.ArchivedCourseId);
 
     public static async Task<FeePlanDto> LoadAsync(IUnitOfWork db, int id, CancellationToken cancellationToken)
     {
-        var plan = await db.FeePlans
-            .Include(p => p.Program)
-            .Include(p => p.Course)
-            .Include(p => p.Class)
-            .Include(p => p.Term)
-            .FirstAsync(p => p.Id == id, cancellationToken);
+        var query = db.FeePlans.Include(p => p.Program).Include(p => p.Class).Include(p => p.Term).AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(p => p.Course);
+        var plan = await query.FirstAsync(p => p.Id == id, cancellationToken);
         return ToDto(plan);
     }
 }

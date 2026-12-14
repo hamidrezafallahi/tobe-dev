@@ -852,7 +852,8 @@ export interface FeePlanItem {
   title: string;
   amount: number;
   currency: string;
-  scope: FeePlanScope | string;
+  scope: FeePlanScope | string | "ArchivedCourse";
+  archivedCourseId?: number | null;
 }
 
 export interface ResolvedFeePlan {

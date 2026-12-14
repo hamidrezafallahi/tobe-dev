@@ -17,9 +17,9 @@ public class GetProgramsQueryHandler(IUnitOfWork db)
         GetProgramsQuery request,
         CancellationToken cancellationToken)
     {
-        var items = await db.AcademicPrograms
-            .Include(p => p.Courses)
-            .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
+        var query = db.AcademicPrograms.AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(p => p.Courses);
+        var items = await query.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
             .ToListAsync(cancellationToken);
         return ServiceResult<List<ProgramDto>>.Ok(items.Select(CatalogMap.ToDto).ToList());
     }
@@ -32,9 +32,9 @@ public class GetProgramByIdQueryHandler(IUnitOfWork db)
         GetProgramByIdQuery request,
         CancellationToken cancellationToken)
     {
-        var program = await db.AcademicPrograms
-            .Include(p => p.Courses)
-            .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
+        var query = db.AcademicPrograms.AsQueryable();
+        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(p => p.Courses);
+        var program = await query.FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
         if (program is null)
             return ServiceResult<ProgramDto>.NotFound("Program not found.");
         return ServiceResult<ProgramDto>.Ok(CatalogMap.ToDto(program));
@@ -48,6 +48,7 @@ public class GetCoursesQueryHandler(IUnitOfWork db)
         GetCoursesQuery request,
         CancellationToken cancellationToken)
     {
+        if (!db.CourseClasses.HasLegacyCourseLink) return ServiceResult<List<CourseDto>>.Ok([]);
         var query = db.Courses.Include(c => c.Program).AsQueryable();
         if (request.ProgramId is int programId)
             query = query.Where(c => c.ProgramId == programId);
@@ -65,6 +66,7 @@ public class GetCourseByIdQueryHandler(IUnitOfWork db)
         GetCourseByIdQuery request,
         CancellationToken cancellationToken)
     {
+        if (!db.CourseClasses.HasLegacyCourseLink) return ServiceResult<CourseDto>.NotFound("Course not found.");
         var course = await db.Courses.Include(c => c.Program)
             .FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
         if (course is null)

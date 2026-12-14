@@ -55,6 +55,49 @@ public class Article : BaseEntity
 
     public ICollection<ArticleTag> ArticleTags { get; private set; } = new List<ArticleTag>();
 
+    // Durable workload receipt on the existing article row: content and receipt commit atomically.
+    public string? IntegrationClient { get; private set; }
+    public string? IntegrationDraftKey { get; private set; }
+    public string? IntegrationContentId { get; private set; }
+    public string? IntegrationIntentId { get; private set; }
+    public string? IntegrationContentHash { get; private set; }
+    public string? IntegrationRequestHash { get; private set; }
+    public string? IntegrationSnapshotHash { get; private set; }
+    public string? IntegrationPublishKey { get; private set; }
+    public string? IntegrationApprovalId { get; private set; }
+    public string? IntegrationPublishHash { get; private set; }
+    public string? IntegrationPublicUrl { get; private set; }
+    public int? IntegrationRevision { get; private set; }
+    public long? IntegrationDraftVersion { get; private set; }
+
+    public void BindIntegration(string client, string draftKey, string contentId, int revision,
+        string intentId, string contentHash, string requestHash, string snapshotHash, long draftVersion)
+    {
+        if (IntegrationClient != null || IsPublished || IsDeleted || Id != 0)
+            throw new DomainException("Only a new unpublished article can be bound.");
+        IntegrationClient = client;
+        IntegrationDraftKey = draftKey;
+        IntegrationContentId = contentId;
+        IntegrationRevision = revision;
+        IntegrationIntentId = intentId;
+        IntegrationContentHash = contentHash;
+        IntegrationRequestHash = requestHash;
+        IntegrationSnapshotHash = snapshotHash;
+        IntegrationDraftVersion = draftVersion;
+    }
+
+    public void PublishIntegration(string publishKey, string approvalId, string publishHash, string publicUrl)
+    {
+        if (IntegrationClient == null || IntegrationPublishKey != null || IsPublished || IsDeleted)
+            throw new DomainException("Article is not an unpublished integration draft.");
+        IntegrationPublishKey = publishKey;
+        IntegrationApprovalId = approvalId;
+        IntegrationPublishHash = publishHash;
+        IntegrationPublicUrl = publicUrl;
+        SetPublished(true);
+        MarkUpdated(AuthorId);
+    }
+
     public bool IsPublished { get; private set; }
     /// <summary>Set the first time the article is published; kept when it is edited later.</summary>
     public DateTime? PublishedAt { get; private set; }
@@ -70,6 +113,7 @@ public class Article : BaseEntity
 
     public void Update(ArticleContent content, int? currentUserId = null)
     {
+        if (IntegrationClient != null) throw new DomainException("Use the approved integration lifecycle.");
         Set(content);
         SetPublished(content.IsPublished);
         MarkUpdated(currentUserId);
@@ -78,6 +122,7 @@ public class Article : BaseEntity
     /// <summary>Replaces the article's tags (duplicates are ignored).</summary>
     public void SetTags(IEnumerable<Tag> tags)
     {
+        if (IntegrationClient != null) throw new DomainException("Use the approved integration lifecycle.");
         var wanted = tags.DistinctBy(t => t.Slug).ToList();
         if (wanted.Count > MaxTags)
             throw new DomainException($"An article can have at most {MaxTags} tags.");
@@ -91,6 +136,7 @@ public class Article : BaseEntity
     /// <summary>Soft-deletes the article and frees its slug for a new one.</summary>
     public void Retire(int? currentUserId = null)
     {
+        if (IntegrationClient != null) throw new DomainException("Use the approved integration lifecycle.");
         var suffix = $"-deleted-{Id}";
         Slug = (Slug.Length + suffix.Length > SlugMaxLength ? Slug[..(SlugMaxLength - suffix.Length)] : Slug) + suffix;
         IsPublished = false;

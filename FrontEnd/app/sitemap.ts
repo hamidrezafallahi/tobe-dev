@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { siteBaseUrl } from "@lib/api";
 import { serverGet } from "@lib/serverApi";
 import type { ProgramCard } from "@lib/programPublic";
-import { legacyRedirectMap } from "@lib/legacyCourseRedirects";
+import { legacyRedirectMap, finalLegacyMode } from "@lib/legacyCourseRedirects";
 import { articleHref, type ArticleSummary } from "@models/articles";
 import type { PublicCourseCard, PublicTeacherCard } from "@models/index";
 import type { GrammarListItem } from "@models/redesign";
@@ -43,7 +43,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if(courses===null||programs===null)throw new Error("Public catalog unavailable for sitemap.");
   const redirected=await legacyRedirectMap(courses,programs);
   return [
-    ...STATIC.map(([path, priority, changeFrequency]) => ({ url: `${siteBaseUrl}${path === "/" ? "" : path}`, priority, changeFrequency })),
+    ...STATIC.filter(([path]) => !finalLegacyMode() || path !== "/courses").map(([path, priority, changeFrequency]) => ({ url: `${siteBaseUrl}${path === "/" ? "" : path}`, priority, changeFrequency })),
     ...(grammar ?? []).map((l) => ({ url: `${siteBaseUrl}/grammar/${l.slug}`, priority: 0.8, changeFrequency: "monthly" as const })),
     ...(articles ?? []).map((a) => ({
       url: `${siteBaseUrl}${articleHref(a.slug)}`,

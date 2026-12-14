@@ -38,9 +38,16 @@ port="$(docker port "$cid" 5432/tcp | awk -F: '$1=="127.0.0.1" {print $2}')"
 admin() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d tobe_identity_fixture "$@"; }
 reader() { docker exec -i "$cid" psql -X -qAt -v ON_ERROR_STOP=1 -U audit_reader -d tobe_identity_fixture "$@"; }
 preflight=docs/architecture/user-lifecycle-identity/T02.1-PG-PREFLIGHT.sql
-# Compare migration IDs from repository file names against real history.
-find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' ! -name '20261211200000_VerifiedIdentityStorage.cs' ! -name '20261212134500_UserLoginIdentity.cs' ! -name '20261212135000_SharedUserContacts.cs' ! -name '20261212140000_OptionalUserEmail.cs' ! -name '20261213100000_DirectProgramClass.cs' ! -name '20261213110000_ClassOwnedSyllabus.cs' ! -name '20261213120000_ProgramFeePlans.cs' ! -name '20261213130000_ProgramPublicCatalog.cs' ! -name '20261213140000_LegacyCourseArchive.cs' \
-  | sed 's|.*/||; s/\.cs$//' | sort > "$tmp/migrations.expected"
+# Compare only the pinned historical baseline to real history after the release
+# rehearsal rolls back. Program.cs separately validates the exact registered
+# release inventory and model snapshot, including every post-baseline migration.
+baseline_migration='20261209072319_ContentLanguages'
+find BackEnd/Infrastructure/Persistence/Migrations -maxdepth 1 -name '[0-9]*.cs' ! -name '*.Designer.cs' \
+  | sed 's|.*/||; s/\.cs$//' \
+  | awk -v baseline="$baseline_migration" '$0 <= baseline' \
+  | sort > "$tmp/migrations.expected"
+[[ "$(wc -l < "$tmp/migrations.expected")" -eq 56 ]]
+[[ "$(tail -n 1 "$tmp/migrations.expected")" == "$baseline_migration" ]]
 admin -c 'SELECT "MigrationId" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId"' > "$tmp/migrations.actual"
 diff -u "$tmp/migrations.expected" "$tmp/migrations.actual"
 

@@ -1,4 +1,7 @@
 using System.Data;
+using LanguageInstitute.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using LanguageInstitute.Domain.Entities;
 using LanguageInstitute.Domain.Enums;
 using LanguageInstitute.Infrastructure.Persistence;
@@ -97,6 +100,10 @@ internal static class ReviewedCutoverFixture
         Require(baselineReadiness.SourceFingerprint == baseline && !baselineReadiness.PhysicalRemovalAuthorized,
             "read-only readiness is bound to source and cannot authorize removal");
         await ReviewedCutover.RehearseAsync(db, settings.Database, new CutoverReview(baseline, [], [], []), ct);
+        var baselineSchema = await ReviewedCutover.RehearseFinalSchemaAsync(db, settings.Database, new CutoverReview(baseline, [], [], []), ct);
+        Require(!baselineSchema.PhysicalRemovalAuthorized && baselineSchema.Schema.SourceAndFinancialParity &&
+            !baselineSchema.Schema.RuntimeModelCompatible && baselineSchema.Schema.FinalModelCompatible,
+            "empty final-schema rehearsal is not release authorization");
         Require(LegacyCutover.Fingerprint(await LegacyCutover.ReportAsync(db, settings.Database, ct)) == baseline,
             "rollback-only entry point retains baseline");
         await using (var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct))
@@ -245,11 +252,111 @@ internal static class ReviewedCutoverFixture
                 publishedResult.Readiness.Routes.Any(x => x.CourseId == course.Id && x.CompatibleCandidate &&
                     x.Reason == "ExplicitRouteReviewRequired") &&
                 !publishedResult.Readiness.PublicParity, "published target preserves placement and MCP; route approval still required");
+            var routeReview = new RouteReview(publishedReview.SourceFingerprint,
+                publishedResult.Staging.ReviewFingerprint, [new(course.Id, program.Id)]);
+            var routeManifest = ReviewedRouteManifest.Build(publishedReview, publishedResult, routeReview);
+            Require(routeManifest.Version == 1 && routeManifest.Routes.Length == 1 &&
+                routeManifest.Routes[0] == new ApprovedLegacyRoute(course.Id, program.Id, "English", "A1"),
+                "exact reviewed portable legacy URL mapping");
+            void RejectRoute(RouteReview candidate, string reason)
+            {
+                try
+                {
+                    ReviewedRouteManifest.Build(publishedReview, publishedResult, candidate);
+                    throw new InvalidOperationException("PC06D invalid route review accepted.");
+                }
+                catch (InvalidOperationException ex) when (ex.Message.StartsWith("PC06D route review failed:", StringComparison.Ordinal) &&
+                    ex.Message.Contains(reason, StringComparison.Ordinal)) { }
+            }
+            RejectRoute(routeReview with { Routes = [] }, "approve each");
+            RejectRoute(routeReview with { Routes = [new(course.Id, program.Id), new(course.Id, program.Id)] }, "approve each");
+            RejectRoute(routeReview with { Routes = [new(course.Id, program.Id + 1)] }, "compatible pair");
+            RejectRoute(routeReview with { SourceFingerprint = new string('0',64) }, "stale");
+            try
+            {
+                ReviewedRouteManifest.Build(review, reconciled, new RouteReview(review.SourceFingerprint,
+                    reconciled.Staging.ReviewFingerprint, [new(course.Id, program.Id)]));
+                throw new InvalidOperationException("PC06D draft route accepted.");
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("unresolved public visibility", StringComparison.Ordinal)) { }
+            Console.WriteLine("PC06D_REVIEWED_ROUTE_MANIFEST_COMPLETE: exact coverage, compatible pairs, stale and draft rejection");
             await tx.RollbackToSavepointAsync("pc05d_published_target", ct);
             db.ChangeTracker.Clear();
             Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&
                 await ArchiveCount() == 0, "public rehearsal rolled back exactly");
             Console.WriteLine("PC05D_PUBLIC_READINESS_COMPLETE: loss detected, compatible target parity, route approval gate, rollback");
+
+            // A previously unknown dependent view must block physical removal, never cascade.
+            await tx.CreateSavepointAsync("pc06c_unknown_dependency", ct);
+            await db.Database.ExecuteSqlRawAsync("""
+                CREATE VIEW public."SyntheticPc06cDependency" AS SELECT "CourseId" FROM public."CourseClasses"
+                """, ct);
+            try
+            {
+                await FinalSchemaRehearsal.RunAsync(db, review, ct);
+                throw new InvalidOperationException("PC06C unexpected dependency was removed.");
+            }
+            catch (Npgsql.PostgresException ex) when (ex.SqlState == "2BP01") { }
+            await tx.RollbackToSavepointAsync("pc06c_unknown_dependency", ct);
+            db.ChangeTracker.Clear();
+            Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&
+                await ArchiveCount() == 0, "unexpected dependency failure rolled back exactly");
+
+            await tx.CreateSavepointAsync("pc06c_final_schema", ct);
+            var finalSchema = await FinalSchemaRehearsal.RunAsync(db, review, ct);
+            Require(!finalSchema.PhysicalRemovalAuthorized && finalSchema.Schema.ArchivedFeeRows == 1 &&
+                finalSchema.Schema.ArchivedWeightRows == 1 && finalSchema.Schema.HistoricalInvoiceReferences == 1 &&
+                finalSchema.Schema.RemovedCourseRows == 2 && finalSchema.Schema.RemovedProfileRows == 2 &&
+                finalSchema.Schema.ForeignKeysPreserved && finalSchema.Schema.HistoricalRowsImmutable &&
+                finalSchema.Schema.SourceAndFinancialParity && finalSchema.Schema.FinalModelCompatible &&
+                !finalSchema.Reconciliation.Readiness.PublicParity,
+                "physical schema evidence preserves financial references and retains public blockers");
+            Require(await db.Database.SqlQueryRaw<int>("""
+                SELECT count(*)::int AS "Value" FROM public."InvoiceLineItems" l JOIN public."FeePlans" f ON f."Id"=l."FeePlanId"
+                WHERE f."ArchivedCourseId" IS NOT NULL AND f."Amount"=1250000
+                """).SingleAsync(ct) == 1, "historical invoice still resolves its original tariff");
+            Require(!finalSchema.Schema.RuntimeModelCompatible &&
+                finalSchema.Schema.RuntimeModelBlockers.Contains("MissingTable:Courses") &&
+                finalSchema.Schema.RuntimeModelBlockers.Contains("MissingColumn:CourseClasses.CourseId") &&
+                finalSchema.Schema.RuntimeModelBlockers.Contains("MissingModelColumn:FeePlans.ArchivedCourseId") &&
+                finalSchema.Schema.RuntimeModelBlockers.Contains("MissingModelForeignKey:InvoiceLineItems.FK_InvoiceLineItems_FeePlans_FeePlanId"),
+                "SQL rehearsal does not certify incompatible runtime model");
+            try
+            {
+                await ProgramSchemaCompatibility.RequireLegacyCompatibleAsync(db, ct);
+                throw new InvalidOperationException("PC06E legacy startup accepted final schema.");
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("legacy startup refused", StringComparison.Ordinal)) { }
+            // Resolve the actual application registration rather than constructing a candidate
+            // context manually. The fixture shares the old connection only for the SQL gate.
+            var runtimeServices = new ServiceCollection();
+            var runtimeConfiguration = new ConfigurationBuilder().AddInMemoryCollection(
+                new Dictionary<string, string?> { ["ConnectionStrings:DefaultConnection"] = db.Database.GetDbConnection().ConnectionString }).Build();
+            runtimeServices.AddInfrastructure(runtimeConfiguration);
+            await using (var runtimeProvider = runtimeServices.BuildServiceProvider())
+            await using (var runtimeScope = runtimeProvider.CreateAsyncScope())
+            {
+                var runtime = runtimeScope.ServiceProvider.GetRequiredService<AppDbContext>();
+                Require(runtime is FinalProgramDbContext &&
+                    runtime.Model.FindEntityType(typeof(Course)) is null &&
+                    runtime.Model.FindEntityType(typeof(CoursePublicProfile)) is null &&
+                    !runtime.Database.HasPendingModelChanges(),
+                    "normal API DI resolves final model with no Course mapping or snapshot drift");
+            }
+            await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(db, ct);
+            await tx.RollbackToSavepointAsync("pc06c_final_schema", ct);
+            await ProgramSchemaCompatibility.RequireLegacyCompatibleAsync(db, ct);
+            try
+            {
+                await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(db, ct);
+                throw new InvalidOperationException("PC06E final startup accepted legacy schema.");
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("final startup refused", StringComparison.Ordinal)) { }
+            Console.WriteLine("PC06E_RUNTIME_SCHEMA_GATE_COMPLETE: incompatible legacy binary rejected; restored schema accepted");
+            db.ChangeTracker.Clear();
+            Require(LegacyCutover.Fingerprint(await LegacyCutover.ReadAsync(db, ct)) == review.SourceFingerprint &&
+                await ArchiveCount() == 0, "DDL and data rollback exactly restore the legacy model");
+            Console.WriteLine("PC06C_FINAL_SCHEMA_REHEARSAL_COMPLETE: restricted DDL, historical IDs, immutable scope, FK parity, rollback");
 
             var staged = await ReviewedCutover.StageAsync(db, review, ct);
             Require(staged.FeeCopies == 1 && staged.WeightCopies == 1 && staged.DraftProfiles == 1 &&
