@@ -240,11 +240,11 @@ public static class ReviewedCutover
         await FeeReportReader.ValidateTargetAsync(db, target?.Database ?? DisposableDatabase, ct);
     }
 
-    public static async Task<StagedCutover> StageAsync(AppDbContext db, CutoverReview review, CancellationToken ct = default, ReviewedCutoverTarget? target = null)
+    public static async Task<StagedCutover> StageAsync(AppDbContext db, CutoverReview review, CancellationToken ct = default, ReviewedCutoverTarget? approvedTarget = null)
     {
         if (review.Profiles is null || review.Grammar is null || review.ArchivedAudienceIds is null)
             throw new InvalidOperationException("Explicit review arrays required.");
-        await LockReconciliationAsync(db, ct, target);
+        await LockReconciliationAsync(db, ct, approvedTarget);
         var fresh = await LegacyCutover.ReadAsync(db, ct);
         if (!string.Equals(LegacyCutover.Fingerprint(fresh), review.SourceFingerprint, StringComparison.Ordinal))
             throw new InvalidOperationException("Cutover review is stale.");
