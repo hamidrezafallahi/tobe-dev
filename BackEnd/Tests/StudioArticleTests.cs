@@ -44,7 +44,7 @@ public sealed class StudioArticleTests : IClassFixture<InstituteApiFactory>
             [$"StudioArticles:ApprovalKeys:{client}:KeyId"] = "key-fixture",
             [$"StudioArticles:ApprovalKeys:{client}:PublicKeyPem"] = signing.ExportSubjectPublicKeyInfoPem()
         }).Build();
-        var handler = new StudioArticleHandler(uow, config);
+        var handler = new StudioArticleHandler(uow, config, new StudioArticleWriteScope(db));
         var suffix = Guid.NewGuid().ToString("N");
         var slug = "studio-fixture-" + suffix;
         var draftKey = "draft-" + suffix;
@@ -92,5 +92,74 @@ public sealed class StudioArticleTests : IClassFixture<InstituteApiFactory>
         var reconciled = await handler.Handle(new GetStudioArticleOperation(client, publishKey), default);
         Assert.Equal("published", JsonSerializer.SerializeToElement(reconciled.Payload).GetProperty("status").GetString());
         Assert.Equal(1, await db.Articles.CountAsync(a=>a.IntegrationClient==client));
+
+        // Optional managed revisions: base Studio profile cannot create a later revision or bypass its approval.
+        var next = input with { Revision = 2, Slug = slug + "-revision-2", IntentId = "next-" + suffix,
+            ContentHash = new string('b', 64), Translations = new ArticleTranslations(
+                input.Translations!.Fa! with { Title = "Revised title", Body = "<p>Revised body</p>" }, null) };
+        var original = await db.Articles.AsNoTracking().SingleAsync(a=>a.Id==id);
+        var revisionKey = "revision-" + suffix;
+        var createRevision = new CreateOwnedStudioRevision(client, revisionKey, id, 1, original.IntegrationSnapshotHash!, next);
+        Assert.Equal(403, (await handler.Handle(createRevision, default)).StatusCode);
+        config[$"StudioArticles:RevisionClients:{client}"] = "true";
+        config[$"StudioArticles:LifecycleClients:{client}"] = "true";
+        Assert.Equal(409, (await handler.Handle(new CreateStudioDraft(client, "draft-next-"+suffix, next), default)).StatusCode);
+        Assert.Equal(404, (await handler.Handle(new GetOwnedStudioArticle(client, id+1000000), default)).StatusCode);
+        var nextDraft = await handler.Handle(createRevision, default);
+        Assert.Equal(201, nextDraft.StatusCode);
+        var nextReceipt = JsonSerializer.SerializeToElement(nextDraft.Payload);
+        var nextId = int.Parse(nextReceipt.GetProperty("id").GetString()!);
+        Assert.Equal(200, (await handler.Handle(createRevision, default)).StatusCode);
+        Assert.Equal(409, (await handler.Handle(createRevision with { Key = "revision-fork-"+suffix }, default)).StatusCode);
+        Assert.Equal(id, (await sender.Send(new GetArticleBySlugQuery(slug))).Data!.Id);
+        Assert.False((await sender.Send(new GetArticleBySlugQuery(next.Slug!))).IsSuccess);
+        var target = await db.Articles.AsNoTracking().SingleAsync(a=>a.Id==nextId);
+        var nextInput = new ArticleRevisionInput(2, next.ContentHash, target.IntegrationSnapshotHash, next.IntentId, client);
+        Assert.Equal(409, (await handler.Handle(new PublishStudioDraft(client, "publish-next-"+suffix, nextId, nextInput, resource), default)).StatusCode);
+        var plan = await handler.Handle(new PreviewOwnedStudioPublication(client, nextId), default);
+        Assert.Equal(200, plan.StatusCode);
+        var preview = JsonSerializer.SerializeToElement(plan.Payload);
+        Assert.Equal(url, preview.GetProperty("destination").GetString());
+        Assert.Equal(id, preview.GetProperty("replaced_article_id").GetInt32());
+        var replaceKey = "replace-" + suffix;
+        var time = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var nextApproval = new SignedArticleApproval("key-fixture", "approval-next-"+suffix, "approver", 1,
+            nextReceipt.GetProperty("draft_version").GetString(), time, time+90, null);
+        string SignNext(bool lifecycle) => Convert.ToBase64String(signing.SignData(lifecycle
+            ? StudioArticleHandler.LifecycleMessage(resource, target, replaceKey, nextApproval, url, original)
+            : StudioArticleHandler.ApprovalMessage(resource, target, replaceKey, nextApproval, url),
+            HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+        var replacement = new PublishOwnedStudioRevision(client, replaceKey, nextId,
+            nextInput with { Approval = nextApproval with { Signature = SignNext(false) } }, resource,
+            id, original.IntegrationSnapshotHash, preview.GetProperty("live_version").GetString());
+        Assert.Equal(403, (await handler.Handle(replacement, default)).StatusCode);
+        Assert.Equal(id, (await sender.Send(new GetArticleBySlugQuery(slug))).Data!.Id);
+        replacement = replacement with { Input = nextInput with { Approval = nextApproval with { Signature = SignNext(true) } } };
+        Assert.Equal(409, (await handler.Handle(replacement with { LiveVersion = "1" }, default)).StatusCode);
+        Assert.Equal(200, (await handler.Handle(replacement, default)).StatusCode);
+        db.ChangeTracker.Clear();
+        Assert.Equal(nextId, (await sender.Send(new GetArticleBySlugQuery(slug))).Data!.Id);
+        Assert.False((await sender.Send(new GetArticleBySlugQuery(next.Slug!))).IsSuccess);
+        Assert.Equal(1, await db.Articles.CountAsync(a=>a.IntegrationClient==client && a.IsPublished));
+        var retired = await handler.Handle(new GetStudioArticleOperation(client, publishKey), default);
+        Assert.Equal("superseded", JsonSerializer.SerializeToElement(retired.Payload).GetProperty("status").GetString());
+        Assert.Equal(200, (await handler.Handle(replacement, default)).StatusCode);
+        Assert.Equal(403, (await handler.Handle(new EmergencyUnpublishStudioArticle(nextId, author.Id), default)).StatusCode);
+        var director = await db.Users.Where(u=>u.Role.Name=="Director" && u.IsActive && !u.IsDeleted && !u.MustChangePassword)
+            .Select(u=>u.Id).FirstOrDefaultAsync();
+        if (director == 0)
+        {
+            var directorRole = await db.Roles.Where(r=>r.Name=="Director").Select(r=>r.Id).SingleAsync();
+            var actor = User.Create(null, "synthetic-hash", "Studio fixture director", directorRole,
+                username: "director." + Guid.NewGuid().ToString("N"), isForeignNational: true);
+            db.Users.Add(actor);
+            await db.SaveChangesAsync();
+            director = actor.Id;
+        }
+        Assert.Equal(200, (await handler.Handle(new EmergencyUnpublishStudioArticle(nextId, director), default)).StatusCode);
+        Assert.False((await sender.Send(new GetArticleBySlugQuery(slug))).IsSuccess);
+        var unpublished = await handler.Handle(new GetStudioArticleOperation(client, replaceKey), default);
+        Assert.Equal("unpublished", JsonSerializer.SerializeToElement(unpublished.Payload).GetProperty("status").GetString());
+        Assert.Equal(2, await db.Articles.CountAsync(a=>a.IntegrationClient==client));
     }
 }

@@ -69,6 +69,54 @@ public class Article : BaseEntity
     public string? IntegrationPublicUrl { get; private set; }
     public int? IntegrationRevision { get; private set; }
     public long? IntegrationDraftVersion { get; private set; }
+    // Imported slug remains part of the immutable signed snapshot after a public URL transfer.
+    public string? IntegrationImportedSlug { get; private set; }
+    public int? IntegrationReplacesArticleId { get; private set; }
+    public int? IntegrationSupersededByArticleId { get; private set; }
+    public DateTime? IntegrationUnpublishedAt { get; private set; }
+    public int? IntegrationUnpublishedBy { get; private set; }
+
+    public string IntegrationArchiveSlug() => $"studio-retired-{Id}-{IntegrationSnapshotHash![..16]}";
+
+    public void SupersedeIntegration(int successorId)
+    {
+        if (IntegrationClient == null || IntegrationPublishKey == null || !IsPublished || IsDeleted ||
+            IntegrationSupersededByArticleId != null || IntegrationUnpublishedAt != null || successorId <= 0 || successorId == Id)
+            throw new DomainException("Only a live integration revision can be superseded.");
+        IntegrationImportedSlug ??= Slug;
+        IntegrationSupersededByArticleId = successorId;
+        Slug = IntegrationArchiveSlug();
+        SetPublished(false);
+        MarkUpdated(AuthorId);
+    }
+
+    public void PublishIntegrationRevision(string key, string approvalId, string requestHash, string url,
+        int? replacedArticleId, string publicSlug)
+    {
+        if (IntegrationClient == null || IntegrationDraftKey?.StartsWith("revision-", StringComparison.Ordinal) != true ||
+            IsPublished || IntegrationPublishKey != null || IntegrationSupersededByArticleId != null ||
+            IntegrationUnpublishedAt != null || replacedArticleId == Id || NormalizeSlug(publicSlug) != publicSlug)
+            throw new DomainException("Only an unchanged managed revision can be published.");
+        if (publicSlug != Slug)
+        {
+            IntegrationImportedSlug = Slug;
+            Slug = publicSlug;
+        }
+        IntegrationReplacesArticleId = replacedArticleId;
+        PublishIntegration(key, approvalId, requestHash, url);
+    }
+
+    // Human emergency operation only; approval and historical receipt are retained.
+    public void EmergencyUnpublishIntegration(int directorId)
+    {
+        if (directorId <= 0 || IntegrationClient == null || IntegrationPublishKey == null ||
+            !IsPublished || IsDeleted || IntegrationSupersededByArticleId != null || IntegrationUnpublishedAt != null)
+            throw new DomainException("Only a live integration article can be unpublished.");
+        IntegrationUnpublishedAt = DateTime.UtcNow;
+        IntegrationUnpublishedBy = directorId;
+        SetPublished(false);
+        MarkUpdated(directorId);
+    }
 
     public void BindIntegration(string client, string draftKey, string contentId, int revision,
         string intentId, string contentHash, string requestHash, string snapshotHash, long draftVersion)

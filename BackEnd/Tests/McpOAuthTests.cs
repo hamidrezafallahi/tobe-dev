@@ -196,6 +196,14 @@ public sealed class McpOAuthTests
         builder.Configuration["AgentInterface:StudioArticlesEnabled"] = "true";
         Assert.Equal(new[] { "content_health", "get_operation_status" },
             (await client.ListToolsAsync()).Select(t => t.Name).Order().ToArray());
+        builder.Configuration[$"StudioArticles:RevisionClients:{id}"] = "true";
+        builder.Configuration[$"StudioArticles:LifecycleClients:{id}"] = "true";
+        builder.Configuration["StudioArticles:PublishEnabled"] = "true";
+        Assert.Equal(new[] { "content_health", "get_operation_status", "get_owned_article_status" },
+            (await client.ListToolsAsync()).Select(t => t.Name).Order().ToArray());
+        builder.Configuration[$"StudioArticles:RevisionClients:{id}"] = "false";
+        Assert.Equal(new[] { "content_health", "get_operation_status" },
+            (await client.ListToolsAsync()).Select(t => t.Name).Order().ToArray());
         builder.Configuration["AgentInterface:StudioArticlesEnabled"] = "false";
         Assert.Empty(await client.ListToolsAsync());
 

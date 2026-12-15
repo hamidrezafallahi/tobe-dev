@@ -255,6 +255,8 @@ public class ArticleConfiguration : IEntityTypeConfiguration<Article>
         builder.Property(x => x.IntegrationApprovalId).HasMaxLength(128);
         builder.Property(x => x.IntegrationPublishHash).HasMaxLength(64);
         builder.Property(x => x.IntegrationPublicUrl).HasMaxLength(2048);
+        builder.Property(x => x.IntegrationImportedSlug).HasMaxLength(200);
+        builder.Property(x => x.IntegrationUnpublishedAt).HasColumnType("timestamp without time zone");
         builder.Property(x => x.IntegrationPublishKey).IsConcurrencyToken();
         builder.HasIndex(x => new { x.IntegrationClient, x.IntegrationDraftKey }).IsUnique();
         builder.HasIndex(x => new { x.IntegrationClient, x.IntegrationPublishKey }).IsUnique();

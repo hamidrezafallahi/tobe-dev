@@ -1,5 +1,6 @@
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Features.Articles;
+using LanguageInstitute.Application.Capabilities.StudioArticles;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -67,6 +68,15 @@ public class ArticlesController(IMediator mediator) : ControllerBase
     [Authorize(Roles = Editors)]
     public async Task<IActionResult> Update(int id, [FromBody] ArticleInput input, CancellationToken ct)
         => (await mediator.Send(new UpdateArticleCommand(id, input, User.GetUserId()), ct)).ToActionResult();
+
+    // Human emergency safety action; never exposed as an MCP workload operation.
+    [HttpPost("admin/{id:int}/unpublish-integration")]
+    [Authorize(Roles = RoleNames.Director)]
+    public async Task<IActionResult> UnpublishIntegration(int id, CancellationToken ct)
+    {
+        var result = await mediator.Send(new EmergencyUnpublishStudioArticle(id, User.GetUserId()), ct);
+        return StatusCode(result.StatusCode, result.Payload);
+    }
 
     [HttpDelete("{id:int}")]
     [Authorize(Roles = Editors)]

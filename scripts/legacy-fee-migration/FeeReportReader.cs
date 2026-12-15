@@ -30,7 +30,7 @@ public static class FeeReportReader
         var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).ToArray();
         // B-MCP-07 adds only nullable article receipt columns and their indexes.
         // Explicitly review that additive successor; never accept an arbitrary latest migration.
-        string[] reviewedTail = ["20261213140000_LegacyCourseArchive", "20261213150000_StudioArticleIntegration"];
+        string[] reviewedTail = ["20261213140000_LegacyCourseArchive", "20261213150000_StudioArticleIntegration", "20261213160000_StudioArticleLifecycle"];
         if (!registered.SequenceEqual(applied) || !applied.TakeLast(reviewedTail.Length).SequenceEqual(reviewedTail))
             throw new InvalidOperationException("Expected reviewed PC05B and B-MCP-07 schema; report refuses schema drift.");
     }
