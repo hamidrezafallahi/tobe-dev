@@ -306,11 +306,11 @@ public static class CutoverReconciliation
     }
 
     // The caller owns the isolated rollback transaction and has acquired maintenance locks.
-    public static async Task<ReconciledCutover> RunAsync(AppDbContext db, CutoverReview review, CancellationToken ct)
+    public static async Task<ReconciledCutover> RunAsync(AppDbContext db, CutoverReview review, CancellationToken ct, ReviewedCutoverTarget? approvedTarget = null)
     {
         if (review.Profiles is null || review.Grammar is null || review.ArchivedAudienceIds is null)
             throw new InvalidOperationException("Explicit review arrays required.");
-        await ReviewedCutover.LockReconciliationAsync(db, ct);
+        await ReviewedCutover.LockReconciliationAsync(db, ct, approvedTarget);
         var manifest = await LegacyCutover.ReadAsync(db, ct);
         Require(string.Equals(LegacyCutover.Fingerprint(manifest), review.SourceFingerprint, StringComparison.Ordinal),
             "review is stale");
@@ -321,7 +321,7 @@ public static class CutoverReconciliation
         var sources = await ReadArchiveSourcesAsync(db, false, ct);
         var runtime = await ReadRuntimeAsync(db, ct);
         var publicBefore = await CutoverReadiness.CaptureAsync(db, ct);
-        var stage = await ReviewedCutover.StageAsync(db, review, ct);
+        var stage = await ReviewedCutover.StageAsync(db, review, ct, approvedTarget);
         db.ChangeTracker.Clear();
         var protectedAfterStaging = await ReadProtectedAsync(db, ct);
         Require(Enumerable.SequenceEqual(before, protectedAfterStaging), "protected table changed during staging");

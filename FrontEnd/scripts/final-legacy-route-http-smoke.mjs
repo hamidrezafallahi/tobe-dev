@@ -1,6 +1,7 @@
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
-const f=JSON.parse(await readFile("/tmp/pc04d-seo-fixture.json","utf8"));
+const f=JSON.parse(await readFile(join(process.env.PC02D_FIXTURE_DIR ?? "/tmp", "pc04d-seo-fixture.json"),"utf8"));
 const password=process.env.PC02D_FIXTURE_PASSWORD;
 assert.ok(password?.startsWith("PC02D-fixture-"));
 const api="http://127.0.0.1:18080/api", site="http://localhost:13000";
@@ -15,7 +16,7 @@ async function call(path,method="GET",body){
 if(process.argv[2]==="prepare"){
   // Synthetic only: this simulates a retired compatibility catalog, not physical DDL.
   // Leave the existing public courses published initially to test the runtime refusal.
-  await writeFile("/tmp/pc06d-route-manifest.json",JSON.stringify({
+  await writeFile(join(process.env.PC02D_FIXTURE_DIR ?? "/tmp", "pc06d-route-manifest.json"),JSON.stringify({
     version:1,sourceFingerprint:"a".repeat(64),reviewFingerprint:"b".repeat(64),
     routes:[{courseId:f.moved,programId:f.program,language:"English",level:"A1"}]
   }),{mode:0o600});

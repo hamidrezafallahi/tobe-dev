@@ -1,6 +1,7 @@
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-const f=JSON.parse(await readFile("/tmp/pc04d-seo-fixture.json","utf8")),site="http://localhost:13000";
+const f=JSON.parse(await readFile(join(process.env.PC02D_FIXTURE_DIR ?? "/tmp", "pc04d-seo-fixture.json"),"utf8")),site="http://localhost:13000";
 const request=(path)=>fetch(site+path,{redirect:"manual",headers:{"User-Agent":"Googlebot"}});
 const moved=await request("/courses/"+f.moved);
 assert.equal(moved.status,307);

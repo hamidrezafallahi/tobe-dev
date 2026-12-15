@@ -1,3 +1,4 @@
+import { join } from "node:path";
 // Seed only the existing disposable browser API before the Next process starts.
 // stdout is the reviewed redirect configuration for this synthetic fixture.
 import assert from "node:assert/strict";
@@ -25,5 +26,5 @@ async function course(name,pid=program.id){
 }
 const moved=await course("PC04D moved"), retained=await course("PC04D retained"), active=await course("PC04D active"), blocked=await course("PC04D blocked",draft.id);
 await api("/Courses/"+active.id+"/classes","POST",{termId:term.id,teacherUserId:teacher.id});
-await writeFile("/tmp/pc04d-seo-fixture.json",JSON.stringify({program:program.id,draft:draft.id,cls:cls.id,moved:moved.id,retained:retained.id,active:active.id,blocked:blocked.id}));
+await writeFile(join(process.env.PC02D_FIXTURE_DIR ?? "/tmp", "pc04d-seo-fixture.json"),JSON.stringify({program:program.id,draft:draft.id,cls:cls.id,moved:moved.id,retained:retained.id,active:active.id,blocked:blocked.id}));
 console.log([moved.id+":"+program.id,active.id+":"+program.id,blocked.id+":"+draft.id].join(","));

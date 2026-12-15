@@ -46,7 +46,6 @@ const DASH = [
   "/dashboard/placement-requests",
   "/dashboard/reviews",
   "/dashboard/teacher-profiles",
-  "/dashboard/course-pages",
 ];
 
 async function overflowDelta(page) {

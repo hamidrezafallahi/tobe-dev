@@ -313,10 +313,10 @@ public static class FinalSchemaRehearsal
 
     // Called by rollback-only rehearsal or the explicitly reviewed disposable-restore
     // apply wrapper. All destructive DDL remains within the caller's transaction.
-    public static async Task<FinalSchemaResult> RunAsync(AppDbContext db, CutoverReview review, CancellationToken ct)
+    public static async Task<FinalSchemaResult> RunAsync(AppDbContext db, CutoverReview review, CancellationToken ct, ReviewedCutoverTarget? target = null)
     {
-        await ReviewedCutover.LockReconciliationAsync(db, ct);
-        var reconciliation = await CutoverReconciliation.RunAsync(db, review, ct);
+        await ReviewedCutover.LockReconciliationAsync(db, ct, target);
+        var reconciliation = await CutoverReconciliation.RunAsync(db, review, ct, target);
         // Public/route blockers are returned unchanged; this SQL-only rehearsal cannot resolve them.
         var archiveCount = await CountAsync(db, """SELECT count(*)::int AS "Value" FROM public."LegacyCourseCutoverArchive" """, ct);
         Require(archiveCount == reconciliation.Staging.ArchivedRows, "reviewed archive count");

@@ -181,4 +181,11 @@ SQL
   TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
     dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --identity-change-fixture
 )
+# Separate empty database: verify full migration history and the real final startup.
+docker exec "$cid" createdb -U postgres tobe_identity_fresh_fixture
+(
+  cd scripts/identity-discovery
+  TOBE_FIXTURE_PG_PORT="$port" TOBE_FIXTURE_PG_PASSWORD="$password" \
+    dotnet run --no-build --project IdentityFixture.csproj --configuration Release -- --fresh-final-schema-fixture
+)
 unset password

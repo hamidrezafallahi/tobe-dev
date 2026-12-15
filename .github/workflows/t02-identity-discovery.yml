@@ -57,13 +57,26 @@ permissions:
   contents: read
 jobs:
   isolated-postgres:
-    runs-on: ubuntu-latest
+    # Restrict persistent runner jobs to trusted repository branches.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, x64, central-ci]
     timeout-minutes: 15
     steps:
+      - name: Verify central CI runner
+        shell: bash
+        env:
+          CI_RUNNER_NAME: ${{ runner.name }}
+          CI_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          test "$CI_RUNNER_ENVIRONMENT" = self-hosted
+          printf 'CENTRAL_CI_RUNNER=%s\n' "$CI_RUNNER_NAME"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          clean: true
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           dotnet-version: '10.0.405'
       - name: Validate migration history and read-only report on disposable PostgreSQL 16
@@ -71,15 +84,31 @@ jobs:
         run: bash scripts/identity-discovery/validate.sh
 
   user-contracts:
-    runs-on: ubuntu-latest
+    # Restrict persistent runner jobs to trusted repository branches.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, x64, central-ci]
     timeout-minutes: 30
     steps:
+      - name: Verify central CI runner
+        shell: bash
+        env:
+          CI_RUNNER_NAME: ${{ runner.name }}
+          CI_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          test "$CI_RUNNER_ENVIRONMENT" = self-hosted
+          printf 'CENTRAL_CI_RUNNER=%s\n' "$CI_RUNNER_NAME"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          clean: true
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           dotnet-version: '10.0.405'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Inspect patched official image manifests (no deploy)
         shell: bash
         run: |
@@ -103,10 +132,10 @@ jobs:
         working-directory: scripts/identity-discovery
         run: |
           dotnet --list-runtimes
-          dotnet list ../../BackEnd/Api/Api.csproj package --include-transitive --vulnerable --format json > /tmp/tobe-advisories.json
+          dotnet list ../../BackEnd/Api/Api.csproj package --include-transitive --vulnerable --format json > ${{ runner.temp }}/tobe-advisories.json
           python3 - <<'PY'
           import json, sys
-          data=json.load(open('/tmp/tobe-advisories.json'))
+          data=json.load(open('${{ runner.temp }}/tobe-advisories.json'))
           findings=[]
           for project in data.get("projects",[]):
               for framework in project.get("frameworks",[]):
@@ -123,7 +152,7 @@ jobs:
       - name: Build patched backend production image locally (no push)
         shell: bash
         run: |
-          docker build --file BackEnd/Dockerfile.prod --tag tobe-identity-release:ci BackEnd
-          docker run --rm --entrypoint dotnet tobe-identity-release:ci --list-runtimes | tee /tmp/tobe-image-runtimes
-          grep -F 'Microsoft.AspNetCore.App 10.0.16 ' /tmp/tobe-image-runtimes
+          docker build --file BackEnd/Dockerfile.prod --tag tobe-identity-release:ci-${{ github.run_id }}-${{ github.run_attempt }} BackEnd
+          docker run --rm --entrypoint dotnet tobe-identity-release:ci-${{ github.run_id }}-${{ github.run_attempt }} --list-runtimes | tee ${{ runner.temp }}/tobe-image-runtimes
+          grep -F 'Microsoft.AspNetCore.App 10.0.16 ' ${{ runner.temp }}/tobe-image-runtimes
           echo 'T08_PATCHED_IMAGE_BUILD_COMPLETE'

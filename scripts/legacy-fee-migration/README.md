@@ -160,3 +160,24 @@ dotnet run --project scripts/legacy-fee-migration -- --apply-final-schema-to-dis
 This command accepts only the existing fixed database name `tobe_identity_restore_fixture` on loopback `127.0.0.1`. It validates source fingerprints, exact mappings, financial and foreign-key evidence, final EF parity, and reviewed public routes within the transaction before committing. A failure disposes the uncommitted transaction. Successful output is evidence for an isolated restore only; it is not permission to migrate or deploy production. Keep the approved route manifest and evidence with the restore backup.
 
 The normal API requires the final physical schema and matching snapshot. Fresh installation and the reviewed production migration/history process must still be completed and validated before merging this continuation. Legacy source types and historical fixtures are not yet fully retired. Do not deploy this candidate on a legacy database.
+
+
+## PC-06E — final migration registration and explicit installation
+
+The final runtime now requires migration identity `20261213230000_FinalProgramCutover` as well as the reviewed physical schema and the latest reviewed historical migration (`20261213150000_StudioArticleIntegration`). Generic EF Up/Down for the final cutover deliberately fail: only the reviewed transfer tool may perform its destructive DDL. It records the final EF history row in the same transaction, after all financial, source, schema and public-route checks pass. Rollback rehearsals still do not record history. All previous migrations remain unchanged.
+
+For a new **empty, dedicated** database only, the installer validates the explicit endpoint and database identity, applies the reviewed historical migration inventory, requires no operational data, and uses the same reviewed final cutover with an empty mapping before API startup:
+
+```bash
+dotnet run --project scripts/legacy-fee-migration -- --initialize-empty-final-schema <host> <port> <database> --confirm-empty-database
+```
+
+For an existing database, the operator must first obtain and independently validate an authorized backup in isolation, explicitly review the source fingerprint and route manifest, schedule maintenance with application writes stopped, and receive release approval. Only then is the explicit release entry point appropriate:
+
+```bash
+dotnet run --project scripts/legacy-fee-migration -- --apply-reviewed-final-schema review.json routes.json <host> <port> <database> --confirm-backup-and-restore-reviewed
+```
+
+Both commands use the existing environment variables for the connection and expected database. The confirmation argument is an operator attestation, not automatic proof of backup validation or deployment authorization. The endpoint must match exactly; the tool checks the live database identity, exact reviewed migration inventory, source fingerprint and mappings under locks, and commits only after final model and integrity validation. Do not run these commands against production before explicit owner approval. If any future parallel migration changes the reviewed schema (including Studio lifecycle work), reconcile its exact migration inventory, snapshots and protected-table evidence before release; never bypass the reviewed tail guard.
+
+The isolated PostgreSQL workflow now exercises persistence of the final migration on the synthetic restored database and a separate fresh database through the actual infrastructure and startup seed. These are synthetic acceptance checks, not a validation of the real production backup. Full legacy source isolation from Domain and historical application handlers remains a separate outstanding part of PC-06E; the obsolete Course dashboard and its client type are removed. Preserve public route compatibility until the reviewed manifest is activated.

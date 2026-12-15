@@ -16,7 +16,9 @@ permissions:
   contents: read
 jobs:
   frontend:
-    runs-on: ubuntu-latest
+    # Restrict persistent runner jobs to trusted repository branches.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, x64, central-ci]
     timeout-minutes: 25
     defaults:
       run:
@@ -24,9 +26,18 @@ jobs:
     env:
       INTERNAL_SERVER_SIDE_API_URL: http://127.0.0.1:18080
     steps:
+      - name: Verify central CI runner
+        shell: bash
+        env:
+          CI_RUNNER_NAME: ${{ runner.name }}
+          CI_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          test "$CI_RUNNER_ENVIRONMENT" = self-hosted
+          printf 'CENTRAL_CI_RUNNER=%s\n' "$CI_RUNNER_NAME"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          clean: true
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -56,6 +67,8 @@ jobs:
           fi
       - uses: actions/setup-dotnet@v4
         if: steps.scheduling.outputs.needed == 'true'
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           dotnet-version: '10.0.405'
       - name: Scheduling and billing browser integration against isolated PostgreSQL and API
@@ -65,7 +78,12 @@ jobs:
           set -euo pipefail
           export PC02D_FIXTURE_PASSWORD="PC02D-fixture-$(openssl rand -hex 16)"
           pgpass="$(openssl rand -hex 24)"
-          cid="$(docker run -d --rm -p 127.0.0.1:15432:5432 -e POSTGRES_PASSWORD="$pgpass" -e POSTGRES_DB=tobe_pc02d_browser postgres:16-alpine)"
+          export PC02D_FIXTURE_DIR="$(mktemp -d "$RUNNER_TEMP/tobe-pc02d.XXXXXX")"
+          # Existing HTTP fixture ports must be free; never stop unrelated listeners.
+          node --input-type=module -e 'import net from "node:net"; for(const port of [18080,13000]) { await new Promise((resolve,reject)=>{const s=net.createServer();s.once("error",reject);s.listen(port,"127.0.0.1",()=>s.close(resolve));}); }'
+          cid="$(docker run -d --rm -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$pgpass" -e POSTGRES_DB=tobe_pc02d_browser postgres:16-alpine)"
+          pgport="$(docker port "$cid" 5432/tcp | awk -F: '$1=="127.0.0.1" {print $2}')"
+          [[ "$pgport" =~ ^[0-9]+$ ]]
           api_pid=""
           web_pid=""
           cleanup() {
@@ -76,26 +94,26 @@ jobs:
           trap cleanup EXIT
           for i in {1..60}; do if docker exec "$cid" pg_isready -U postgres -d tobe_pc02d_browser; then break; fi; sleep 1; done
           docker exec "$cid" pg_isready -U postgres -d tobe_pc02d_browser
-          export ConnectionStrings__DefaultConnection="Host=127.0.0.1;Port=15432;Database=tobe_pc02d_browser;Username=postgres;Password=$pgpass"
+          export ConnectionStrings__DefaultConnection="Host=127.0.0.1;Port=$pgport;Database=tobe_pc02d_browser;Username=postgres;Password=$pgpass"
           export Seed__AdminPassword="$PC02D_FIXTURE_PASSWORD"
           export Jwt__Key="$(openssl rand -hex 32)"
           export ASPNETCORE_ENVIRONMENT=Testing
           export ASPNETCORE_URLS=http://127.0.0.1:18080
           export RateLimiting__Enabled=false
           dotnet build ../BackEnd/Api/Api.csproj -c Release
-          (cd ../BackEnd/Api && exec dotnet bin/Release/net10.0/Api.dll) > /tmp/pc02d-api.log 2>&1 &
+          (cd ../BackEnd/Api && exec dotnet bin/Release/net10.0/Api.dll) > "$PC02D_FIXTURE_DIR/api.log" 2>&1 &
           api_pid=$!
-          for i in {1..90}; do if curl -fsS http://127.0.0.1:18080/health >/dev/null; then break; fi; if ! kill -0 "$api_pid" 2>/dev/null; then cat /tmp/pc02d-api.log; exit 1; fi; sleep 1; done
+          for i in {1..90}; do if curl -fsS http://127.0.0.1:18080/health >/dev/null; then break; fi; if ! kill -0 "$api_pid" 2>/dev/null; then cat "$PC02D_FIXTURE_DIR/api.log"; exit 1; fi; sleep 1; done
           curl -fsS http://127.0.0.1:18080/health >/dev/null
           export LEGACY_COURSE_REDIRECTS="$(node scripts/program-seo-fixture.mjs)"
           cp -a public .next/standalone/public
           mkdir -p .next/standalone/.next
           cp -a .next/static .next/standalone/.next/static
-          PORT=13000 HOSTNAME=127.0.0.1 node .next/standalone/server.js >/tmp/pc02d-web.log 2>&1 &
+          PORT=13000 HOSTNAME=127.0.0.1 node .next/standalone/server.js >"$PC02D_FIXTURE_DIR/web.log" 2>&1 &
           web_pid=$!
-          for i in {1..60}; do if curl -fsS http://localhost:13000/login >/dev/null; then break; fi; if ! kill -0 "$web_pid" 2>/dev/null; then cat /tmp/pc02d-web.log; exit 1; fi; sleep 1; done
+          for i in {1..60}; do if curl -fsS http://localhost:13000/login >/dev/null; then break; fi; if ! kill -0 "$web_pid" 2>/dev/null; then cat "$PC02D_FIXTURE_DIR/web.log"; exit 1; fi; sleep 1; done
           curl -fsS http://localhost:13000/login >/dev/null
-          npx playwright install --with-deps chromium
+          npm exec --offline -- playwright install --with-deps chromium
           node scripts/scheduling-browser-smoke.mjs
           node scripts/billing-browser-smoke.mjs
           node scripts/program-public-browser-smoke.mjs
@@ -105,9 +123,9 @@ jobs:
           kill "$web_pid"
           wait "$web_pid" || true
           export LEGACY_COURSE_REDIRECT_MODE=final
-          export LEGACY_COURSE_REDIRECT_MANIFEST=/tmp/pc06d-route-manifest.json
-          PORT=13000 HOSTNAME=127.0.0.1 node .next/standalone/server.js >/tmp/pc06d-web.log 2>&1 &
+          export LEGACY_COURSE_REDIRECT_MANIFEST="$PC02D_FIXTURE_DIR/pc06d-route-manifest.json"
+          PORT=13000 HOSTNAME=127.0.0.1 node .next/standalone/server.js >"$PC02D_FIXTURE_DIR/final-web.log" 2>&1 &
           web_pid=$!
-          for i in {1..60}; do if curl -fsS http://localhost:13000/login >/dev/null; then break; fi; if ! kill -0 "$web_pid" 2>/dev/null; then cat /tmp/pc06d-web.log; exit 1; fi; sleep 1; done
+          for i in {1..60}; do if curl -fsS http://localhost:13000/login >/dev/null; then break; fi; if ! kill -0 "$web_pid" 2>/dev/null; then cat "$PC02D_FIXTURE_DIR/final-web.log"; exit 1; fi; sleep 1; done
           curl -fsS http://localhost:13000/login >/dev/null
           node scripts/final-legacy-route-http-smoke.mjs

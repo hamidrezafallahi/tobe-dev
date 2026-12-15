@@ -28,7 +28,19 @@ public static class ProgramSchemaCompatibility
 
     // Required by the actual API before seed or background work. This is a startup
     // guard, not a substitute for the reviewed source/destination data reconciliation.
+    public const string FinalMigrationId = "20261213230000_FinalProgramCutover";
+    public const string ReviewedLegacyHead = "20261213150000_StudioArticleIntegration";
+
     public static async Task RequireFinalCompatibleAsync(AppDbContext db, CancellationToken ct = default)
+    {
+        await RequireFinalPhysicalCompatibleAsync(db, ct);
+        var applied = (await db.Database.GetAppliedMigrationsAsync(ct)).ToArray();
+        if (!applied.Contains(FinalMigrationId) || !applied.Contains(ReviewedLegacyHead))
+            throw new InvalidOperationException("Reviewed final Program migration history is required; final startup refused.");
+    }
+
+    // Rollback rehearsals use this physical gate before recording the final migration.
+    public static async Task RequireFinalPhysicalCompatibleAsync(AppDbContext db, CancellationToken ct = default)
     {
         if (!db.Database.IsNpgsql())
             throw new InvalidOperationException("Final Program startup requires PostgreSQL.");
@@ -68,7 +80,7 @@ public static class ProgramSchemaCompatibility
                       OR (t.relname='LegacyCourseCutoverArchive' AND g.tgname IN ('TR_LegacyCourseArchive_Immutable','TR_LegacyCourseArchive_NoTruncate'))))=6
             ) AS "Value"
             """).SingleAsync(ct);
-        if (!compatible || !(await db.Database.GetAppliedMigrationsAsync(ct)).Contains("20261213140000_LegacyCourseArchive"))
+        if (!compatible || !(await db.Database.GetAppliedMigrationsAsync(ct)).Contains(ReviewedLegacyHead))
             throw new InvalidOperationException("Reviewed final Program schema is required; final startup refused.");
     }
 }
