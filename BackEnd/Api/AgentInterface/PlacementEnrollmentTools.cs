@@ -20,19 +20,22 @@ public sealed class PlacementEnrollmentTools
 {
     internal const string Feature = "AgentInterface:PlacementEnrollmentEnabled";
 
-    internal static bool CanDiscover(HttpContext http, string scope) =>
+    internal static bool CanDiscover(HttpContext http, string scope, string role = "Student") =>
         http.Request.Path.Value == McpResourceBoundary.DelegatedPath &&
         http.User.Identity?.IsAuthenticated == true &&
-        http.User.GetClaim(DelegatedOAuth.RoleClaim) == "Student" && http.User.HasScope(scope);
+        http.User.GetClaim(DelegatedOAuth.RoleClaim) == role && http.User.HasScope(scope);
 
-    internal static async Task<int?> StudentAsync(IHttpContextAccessor context, string scope, string feature = Feature)
+    internal static Task<int?> StudentAsync(IHttpContextAccessor context, string scope, string feature = Feature) =>
+        ResolveActorAsync(context, scope, feature, "Student");
+
+    internal static async Task<int?> ResolveActorAsync(IHttpContextAccessor context, string scope, string feature, string role)
     {
         var http = context.HttpContext;
         if (http == null || http.Request.Path.Value != McpResourceBoundary.DelegatedPath ||
             !http.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>(feature)) return null;
         var auth = await http.AuthenticateAsync(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
         var principal = auth.Principal;
-        if (!auth.Succeeded || principal == null || principal.GetClaim(DelegatedOAuth.RoleClaim) != "Student" ||
+        if (!auth.Succeeded || principal == null || principal.GetClaim(DelegatedOAuth.RoleClaim) != role ||
             !principal.HasScope(scope) || !await DelegatedOAuth.ResolveAsync(http, principal)) return null;
         var subject = principal.GetClaim(Claims.Subject)!;
         return int.TryParse(subject[DelegatedOAuth.SubjectPrefix.Length..], NumberStyles.None,

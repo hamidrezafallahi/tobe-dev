@@ -32,7 +32,7 @@ public static class DelegatedOAuth
     public static readonly string[] Scopes = [AgentScopes.ProfileRead, AgentScopes.StudentClassesRead,
         AgentScopes.StudentPlacementRead, AgentScopes.StudentAssignmentsRead, AgentScopes.StudentProgressRead,
         AgentScopes.StudentInvoicesRead, AgentScopes.StudentNotificationsRead, AgentScopes.TeacherClassesRead, AgentScopes.TeacherAttendanceRead,
-        AgentScopes.TeacherAssignmentsRead];
+        AgentScopes.TeacherAssignmentsRead, AgentScopes.TeacherGradebookRead];
 
     public static bool Enabled(IConfiguration config) => config.GetValue<bool>("McpIdentity:Enabled") &&
         config.GetValue<bool>("AgentInterface:UserEnabled");

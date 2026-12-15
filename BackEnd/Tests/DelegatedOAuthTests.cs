@@ -52,7 +52,7 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         Assert.Contains(parsed.Host, new[] { "127.0.0.1", "localhost" });
         Assert.Equal("tobe_mcp_identity_ci", parsed.Database);
         using var rest = _factory.CreateClient();
-        int userId, sessionId, ownAttemptId, foreignAttemptId;
+        int userId, sessionId, ownAttemptId, foreignAttemptId, teacherId, teacherSessionId, teacherClassId, foreignClassId;
         await using (var seed = _factory.Services.CreateAsyncScope())
         {
             var db = seed.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -76,6 +76,24 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
             db.PlacementAttempts.AddRange(own, foreign);
             await db.SaveChangesAsync();
             ownAttemptId = own.Id; foreignAttemptId = foreign.Id;
+            var teacherRole = await db.Users.Where(u => u.Role.Name == "Teacher").Select(u => u.RoleId).FirstAsync();
+            var teacher = User.Create(null, "synthetic-hash", "MCP teacher fixture", teacherRole,
+                username: "mcp." + Guid.NewGuid().ToString("N"), isForeignNational: true);
+            db.Users.Add(teacher);
+            await db.SaveChangesAsync();
+            var teacherSession = RefreshToken.Create(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), DateTime.UtcNow.AddHours(1), teacher.Id);
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var marker = "mcp-" + Guid.NewGuid().ToString("N");
+            var term = AcademicTerm.Create(marker, marker[..20], today, today.AddDays(40));
+            db.RefreshTokens.Add(teacherSession);
+            db.AcademicTerms.Add(term);
+            await db.SaveChangesAsync();
+            var teacherClass = CourseClass.Create("MCP own teaching class", "A1", term.Id, teacher.Id, 8);
+            var foreignTeacherClass = CourseClass.Create("MCP foreign teaching class", "A1", term.Id, null, 8);
+            db.CourseClasses.AddRange(teacherClass, foreignTeacherClass);
+            await db.SaveChangesAsync();
+            teacherId = teacher.Id; teacherSessionId = teacherSession.Id;
+            teacherClassId = teacherClass.Id; foreignClassId = foreignTeacherClass.Id;
         }
         var id = "delegated-" + Guid.NewGuid().ToString("N");
         var bridge = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -91,7 +109,7 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
             ["McpIdentity:Enabled"] = "true", ["AgentInterface:ServiceEnabled"] = "true",
             ["AgentInterface:UserEnabled"] = "true",
             ["AgentInterface:PlacementEnrollmentEnabled"] = "true",
-            ["AgentInterface:StudentPortalEnabled"] = "true", ["AgentInterface:PublicOrigin"] = "https://localhost/",
+            ["AgentInterface:StudentPortalEnabled"] = "true", ["AgentInterface:TeacherPortalEnabled"] = "true", ["AgentInterface:PublicOrigin"] = "https://localhost/",
             ["McpIdentity:Issuer"] = "https://localhost/api/mcp-identity/",
             ["McpIdentity:ConsentOrigin"] = "https://localhost/",
             ["McpIdentity:ConsentBridgeSecret"] = bridge,
@@ -105,7 +123,8 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         {
             o.TypeEvaluator = t => t == typeof(ResolveAgentSessionHandler) ||
                 t == typeof(ListAgentPlacementOptionsHandler) || t == typeof(ListOwnAgentPlacementAttemptsHandler) ||
-                t == typeof(ListOwnAgentEnrollmentsHandler) || t == typeof(ListOwnAgentWaitlistHandler) || t == typeof(StudentPortalReadHandler);
+                t == typeof(ListOwnAgentEnrollmentsHandler) || t == typeof(ListOwnAgentWaitlistHandler) || t == typeof(StudentPortalReadHandler) || t == typeof(TeacherPortalReadHandler) ||
+                t == typeof(LanguageInstitute.Application.Features.Gradebook.GetClassGradebookQueryHandler);
             o.RegisterServicesFromAssemblyContaining<ResolveAgentSessionHandler>();
         });
         var humanKey = new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(64));
@@ -118,6 +137,10 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         var human = new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken("web-test", "web-test",
             [new Claim(ClaimTypes.NameIdentifier, userId.ToString()), new Claim(ClaimTypes.Role, "Student"),
                 new Claim("tobe_session_id", sessionId.ToString())],
+            expires: DateTime.UtcNow.AddMinutes(10), signingCredentials: new SigningCredentials(humanKey, SecurityAlgorithms.HmacSha256)));
+        var teacherHuman = new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken("web-test", "web-test",
+            [new Claim(ClaimTypes.NameIdentifier, teacherId.ToString()), new Claim(ClaimTypes.Role, "Teacher"),
+                new Claim("tobe_session_id", teacherSessionId.ToString())],
             expires: DateTime.UtcNow.AddMinutes(10), signingCredentials: new SigningCredentials(humanKey, SecurityAlgorithms.HmacSha256)));
         Assert.True(McpOAuthHosting.AddWorkload(builder.Services, builder.Configuration, builder.Environment));
         Assert.True(AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment, true, true));
@@ -133,7 +156,7 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
             Assert.False(db.Database.HasPendingModelChanges());
             await db.Database.MigrateAsync();
             var apps = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
-            await apps.CreateAsync(DelegatedOAuth.Descriptor(id, callback, [AgentScopes.ProfileRead, AgentScopes.TeacherClassesRead, AgentScopes.StudentPlacementRead, AgentScopes.StudentClassesRead], resource));
+            await apps.CreateAsync(DelegatedOAuth.Descriptor(id, callback, [AgentScopes.ProfileRead, AgentScopes.TeacherClassesRead, AgentScopes.StudentPlacementRead, AgentScopes.StudentClassesRead, AgentScopes.TeacherAttendanceRead, AgentScopes.TeacherAssignmentsRead, AgentScopes.TeacherGradebookRead], resource));
         }
         await app.StartAsync();
         using var http = app.GetTestClient();
@@ -146,14 +169,14 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         };
         string NewTicket() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         async Task<HttpResponseMessage> Approve(string scope = AgentScopes.ProfileRead, string decision = "approve", bool proof = true,
-            string? ticket = null, long? expires = null)
+            string? ticket = null, long? expires = null, string? bearer = null)
         {
             var fields = Fields(scope); fields["decision"] = decision;
             fields["consent_ticket"] = ticket ?? NewTicket();
             fields["consent_expires"] = (expires ?? DateTimeOffset.UtcNow.AddMinutes(2).ToUnixTimeMilliseconds())
                 .ToString(System.Globalization.CultureInfo.InvariantCulture);
             using var req = new HttpRequestMessage(HttpMethod.Post, DelegatedOAuth.AuthorizePath);
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", human);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer ?? human);
             if (proof) req.Headers.Add("X-Tobe-Consent-Bridge", bridge);
             req.Content = new FormUrlEncodedContent(fields);
             return await http.SendAsync(req);
@@ -266,6 +289,32 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         Assert.Contains(records, a => Prop(a, "id").GetInt32() == ownAttemptId);
         Assert.DoesNotContain(records, a => Prop(a, "id").GetInt32() == foreignAttemptId);
         Assert.DoesNotContain("answers", payload.GetRawText(), StringComparison.OrdinalIgnoreCase);
+
+        using var teacherApproval = await Approve(AgentScopes.TeacherClassesRead + " " + AgentScopes.TeacherAttendanceRead +
+            " " + AgentScopes.TeacherAssignmentsRead + " " + AgentScopes.TeacherGradebookRead, bearer: teacherHuman);
+        var teacherCode = Assert.Single(QueryHelpers.ParseQuery(teacherApproval.Headers.Location!.Query)["code"])!;
+        using var teacherExchange = await Exchange(teacherCode, verifier);
+        Assert.Equal(HttpStatusCode.OK, teacherExchange.StatusCode);
+        using var teacherJson = JsonDocument.Parse(await teacherExchange.Content.ReadAsStringAsync());
+        using var teacherHttp = app.GetTestClient();
+        teacherHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", teacherJson.RootElement.GetProperty("access_token").GetString()!);
+        await using var teaching = await McpClient.CreateAsync(new HttpClientTransport(
+            new() { Endpoint = new Uri(resource), Name = "teacher-portal-test" }, teacherHttp));
+        var teacherTools = await teaching.ListToolsAsync();
+        Assert.Equal(new[] { "list_my_assignment_submissions", "list_my_class_assignments", "list_my_class_attendance",
+            "list_my_class_gradebook", "list_my_class_roster", "list_my_teaching_classes", "list_my_teaching_live_sessions", "list_my_teaching_schedule" },
+            teacherTools.Select(t => t.Name).Order().ToArray());
+        Assert.DoesNotContain("teacherId", JsonSerializer.Serialize(teacherTools.Single(t => t.Name == "list_my_class_roster").ProtocolTool),
+            StringComparison.OrdinalIgnoreCase);
+        var classResult = await teaching.CallToolAsync("list_my_teaching_classes", new Dictionary<string, object?> { ["limit"] = 20 });
+        Assert.NotEqual(true, classResult.IsError);
+        Assert.Contains("MCP own teaching class", JsonSerializer.Serialize(classResult));
+        Assert.DoesNotContain("MCP foreign teaching class", JsonSerializer.Serialize(classResult));
+        var ownRoster = await teaching.CallToolAsync("list_my_class_roster", new Dictionary<string, object?> { ["classId"] = teacherClassId });
+        Assert.NotEqual(true, ownRoster.IsError);
+        Assert.DoesNotContain("not_found", JsonSerializer.Serialize(ownRoster));
+        var deniedRoster = await teaching.CallToolAsync("list_my_class_roster", new Dictionary<string, object?> { ["classId"] = foreignClassId });
+        Assert.Contains("not_found", JsonSerializer.Serialize(deniedRoster));
 
         using var machineDenied = await Raw("/mcp/service", token);
         Assert.Equal(HttpStatusCode.Forbidden, machineDenied.StatusCode);
