@@ -36,7 +36,7 @@ BackEnd/Api/recordings/
 # Misc
 *.log
 coverage/
-
+.gitsecret
 # Local SSH keys (never commit)
 tobe-ssh-keygen
 tobe-ssh-keygen.pub
