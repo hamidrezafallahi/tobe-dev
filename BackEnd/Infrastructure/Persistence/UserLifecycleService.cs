@@ -77,10 +77,8 @@ public sealed class UserLifecycleService(AppDbContext context,IUnitOfWork db,IUs
             await LoginNamePolicy.IsTakenAsync(db,target.Username,targetId,ct))
             return ServiceResult<object>.Conflict("Username is already registered.");
         var email=IdentityNormalizer.Email(target.Email);var phone=IdentityNormalizer.Phone(target.Phone);
-        if(email.State==IdentityValueState.Invalid || (email.State==IdentityValueState.Missing && target.Username is null) || phone.State==IdentityValueState.Invalid)
+        if(email.State==IdentityValueState.Invalid || phone.State!=IdentityValueState.Valid)
             return ServiceResult<object>.Conflict("Identity requires manual review.");
-        var conflict=await IdentityReservation.CheckAsync(db,email.Canonical,null,targetId,ct);
-        if(conflict!=IdentityConflict.None) return ServiceResult<object>.Failed("Identity requires manual review.",conflict==IdentityConflict.CapacityExceeded?503:409);
         bool before=target.IsActive;
         target.RestoreInactive(actor!.Id);
         await IdentitySessions.RevokeAllAsync(db,targetId,actor.Id,ct);

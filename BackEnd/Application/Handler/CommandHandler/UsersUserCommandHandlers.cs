@@ -47,24 +47,18 @@ public class CreateUserCommandHandler(
         if (request.IsForeignNational is not bool foreign)
             return ServiceResult<UserDto>.Failed("Choose nationality.");
         var identity = LoginNamePolicy.Username(request.Username, foreign);
-        if (identity.State != IdentityValueState.Valid)
+        if (identity.State == IdentityValueState.Invalid)
             return ServiceResult<UserDto>.Failed(foreign ? "Use a valid username." : "Use a valid national code.");
-        var username = identity.Canonical!;
-        if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
+        var username = identity.Canonical;
+        if (username is not null && await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
             return ServiceResult<UserDto>.Conflict("Username is already registered.");
 
         var email = IdentityNormalizer.Email(request.Email);
         var phone = IdentityNormalizer.Phone(request.Phone);
         if (email.State == IdentityValueState.Invalid || IdentityReservation.IsInternalEmail(email.Canonical))
             return ServiceResult<UserDto>.Failed("Use a valid email address.");
-        if (phone.State == IdentityValueState.Invalid)
+        if (phone.State != IdentityValueState.Valid)
             return ServiceResult<UserDto>.Failed("Use a valid phone number.");
-        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical!, null, null, cancellationToken);
-        if (conflict == IdentityConflict.Email)
-            return ServiceResult<UserDto>.Conflict("Email is already registered.");
-        if (conflict == IdentityConflict.CapacityExceeded)
-            return ServiceResult<UserDto>.Failed("Identity check is temporarily unavailable.", 503);
-
         var role = await db.Roles.FirstOrDefaultAsync(r => r.Name == roleName, cancellationToken);
         if (role is null)
             return ServiceResult<UserDto>.Failed("Role not found.");
@@ -126,39 +120,30 @@ public class UpdateUserCommandHandler(
             !IdentityReservation.IsSamePhone(user.Phone, request.Phone))
         {
             var normalized = IdentityNormalizer.Phone(request.Phone);
-            if (normalized.State == IdentityValueState.Invalid)
+            if (normalized.State != IdentityValueState.Valid)
                 return ServiceResult<UserDto>.Failed("Use a valid phone number.");
             phone = normalized.Canonical;
         }
 
         bool emailChanged = !string.Equals(email, user.Email, StringComparison.Ordinal);
         bool phoneChanged = !string.Equals(phone, user.Phone, StringComparison.Ordinal);
-        if (emailChanged)
-        {
-            var conflict = await IdentityReservation.CheckAsync(db, email, null, user.Id, cancellationToken);
-            if (conflict == IdentityConflict.Email)
-                return ServiceResult<UserDto>.Conflict("Email is already registered.");
-            if (conflict == IdentityConflict.CapacityExceeded)
-                return ServiceResult<UserDto>.Failed("Identity check is temporarily unavailable.", 503);
-        }
-
         string? username = user.Username;
         bool? nationality = user.IsForeignNational;
         if (request.LoginIdentitySpecified || request.IsForeignNational is not null || request.Username is not null)
         {
-            // Require both values together. Explicit null cannot remove an established login identity.
+            // Nationality remains mandatory; an explicit null username clears the optional login name.
             if (request.IsForeignNational is not bool foreign)
                 return ServiceResult<UserDto>.Failed("Choose nationality.");
             var identity = LoginNamePolicy.Username(request.Username, foreign);
-            if (identity.State != IdentityValueState.Valid)
+            if (identity.State == IdentityValueState.Invalid)
                 return ServiceResult<UserDto>.Failed(foreign ? "Use a valid username." : "Use a valid national code.");
-            username = identity.Canonical!;
+            username = identity.Canonical;
             nationality = foreign;
-            if (await LoginNamePolicy.IsTakenAsync(db, username, user.Id, cancellationToken))
+            if (username is not null && await LoginNamePolicy.IsTakenAsync(db, username, user.Id, cancellationToken))
                 return ServiceResult<UserDto>.Conflict("Username is already registered.");
         }
-        if (email is null && username is null)
-            return ServiceResult<UserDto>.Failed("Email or username is required.");
+        if (string.IsNullOrWhiteSpace(phone))
+            return ServiceResult<UserDto>.Failed("Use a valid phone number.");
 
         bool loginIdentityChanged = nationality != user.IsForeignNational ||
             !string.Equals(username, user.Username, StringComparison.Ordinal);

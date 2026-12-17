@@ -32,26 +32,20 @@ public class RegisterStudentCommandHandler(
     {
         const string rejected = "Registration could not be completed.";
         var email = IdentityNormalizer.Email(request.Email);
-        var phone = IdentityNormalizer.Phone(request.Phone);
+        var phone = IdentityNormalizer.Phone(request.Phone, request.PhoneCountryCode);
         if (email.State == IdentityValueState.Invalid || IdentityReservation.IsInternalEmail(email.Canonical)
-            || phone.State == IdentityValueState.Invalid)
+            || phone.State != IdentityValueState.Valid)
             return ServiceResult<AuthTokensDto>.Failed(rejected);
 
         // Serialize with admin creation and management writes; deleted accounts do not reserve identities.
         await using var tx = await writes.BeginAsync(cancellationToken);
-        // Public registration no longer permits email-only creation. Existing users retain email login.
+        // Nationality is required; the supplied username is optional and unique when present.
         if (request.IsForeignNational is not bool foreign) return ServiceResult<AuthTokensDto>.Failed(rejected);
         var identity = LoginNamePolicy.Username(request.Username, foreign);
-        if (identity.State != IdentityValueState.Valid) return ServiceResult<AuthTokensDto>.Failed(rejected);
-        var username = identity.Canonical!;
-        if (await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
+        if (identity.State == IdentityValueState.Invalid) return ServiceResult<AuthTokensDto>.Failed(rejected);
+        var username = identity.Canonical;
+        if (username is not null && await LoginNamePolicy.IsTakenAsync(db, username, null, cancellationToken))
             return ServiceResult<AuthTokensDto>.Failed(rejected);
-        var conflict = await IdentityReservation.CheckAsync(db, email.Canonical, null, null, cancellationToken);
-        if (conflict == IdentityConflict.CapacityExceeded)
-            return ServiceResult<AuthTokensDto>.Failed("Registration is temporarily unavailable.", 503);
-        if (conflict != IdentityConflict.None)
-            return ServiceResult<AuthTokensDto>.Failed(rejected);
-
         var studentRole = await db.Roles.FirstOrDefaultAsync(r => r.Name == RoleNames.Student, cancellationToken);
         if (studentRole is null)
             return ServiceResult<AuthTokensDto>.Failed("Student role is not configured.");
@@ -96,49 +90,57 @@ public class LoginCommandHandler(
 {
     public async Task<ServiceResult<AuthTokensDto>> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
-        const string invalid = "Invalid email or password.";
+        const string invalid = "Invalid credentials. Use your unique username if the contact is shared.";
         await using var tx = await writes.BeginAsync(cancellationToken);
         var identifier = request.Identifier.Trim();
-        string attemptIdentifier=LoginNamePolicy.Normalize(identifier);
-        User? user = null;
-        if (identifier.Contains('@'))
+        var username = LoginNamePolicy.Normalize(identifier);
+        var email = IdentityNormalizer.Email(identifier);
+        var phone = IdentityNormalizer.Phone(identifier);
+        var attemptIdentifier = phone.State == IdentityValueState.Valid ? phone.Canonical!
+            : email.State == IdentityValueState.Valid ? email.Canonical! : username;
+        var identifierKey = attempts.Key(null, attemptIdentifier);
+        if (!attempts.TryAttempt(identifierKey))
+            return ServiceResult<AuthTokensDto>.Failed("Try again later.", 429);
+
+        // Union all identifier interpretations before checking passwords; never choose the first account.
+        // Bound both the database result and expensive password verification, failing closed on overflow.
+        const int maxCandidates = 8;
+        var candidates = await db.Users.Include(u => u.Role)
+            .Where(u => !u.IsDeleted && u.IsActive && u.Role.IsActive && !u.Role.IsDeleted &&
+                (u.Username == username ||
+                 (email.Canonical != null && u.Email == email.Canonical) ||
+                 (phone.Canonical != null && u.Phone == phone.Canonical)))
+            .OrderBy(u => u.Id).Take(maxCandidates + 1).ToListAsync(cancellationToken);
+        if (candidates.Count == 0 || candidates.Count > maxCandidates)
         {
-            // Existing email login remains compatible with legacy accounts.
-            var email = identifier.ToLowerInvariant();
-            user = await db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+            attempts.Verify(passwordHasher, null, request.Password);
+            return ServiceResult<AuthTokensDto>.Failed(invalid, 401);
         }
-        else
+
+        User? user = null;
+        var matches = 0;
+        var blocked = false;
+        foreach (var candidate in candidates)
         {
-            var username = attemptIdentifier;
-            user = await db.Users.Include(u => u.Role)
-                .FirstOrDefaultAsync(u => u.Username == username, cancellationToken);
-            var phone = IdentityNormalizer.Phone(identifier);
-            if (phone.State == IdentityValueState.Valid)
+            if (RoleNames.IsGuest(candidate.Role.Name)) continue;
+            // Every alias shares the account's existing failure budget.
+            if (!attempts.TryAttempt(attempts.Key(candidate.Id, attemptIdentifier)))
             {
-                var candidate = await db.Users.Include(u => u.Role)
-                    .FirstOrDefaultAsync(u => u.Phone == phone.Canonical, cancellationToken);
-                if (candidate is not null)
-                {
-                    // An identifier that resolves to different accounts must never select either account.
-                    bool uniquePhone = await IdentityReservation.CheckAsync(db, null, phone.Canonical, candidate.Id, cancellationToken) == IdentityConflict.None;
-                    if (!uniquePhone || (user is not null && user.Id != candidate.Id))
-                        user = null;
-                    else
-                        user = candidate;
-                }
-                if (user is null) attemptIdentifier = phone.Canonical!;
+                blocked = true;
+                continue;
+            }
+            if (attempts.Verify(passwordHasher, candidate, request.Password))
+            {
+                user = candidate;
+                matches++;
             }
         }
-
-        var attemptKey=attempts.Key(user?.Id,attemptIdentifier);
-        if(!attempts.TryAttempt(attemptKey))
-            return ServiceResult<AuthTokensDto>.Failed("Try again later.",429);
-        var correct=attempts.Verify(passwordHasher,user,request.Password);
-        if (!correct || user is null || !user.IsActive || user.IsDeleted || !user.Role.IsActive
-            || user.Role.IsDeleted || RoleNames.IsGuest(user.Role.Name))
+        // A locked candidate might also match: do not infer uniqueness by excluding it.
+        if (blocked || matches != 1 || user is null)
             return ServiceResult<AuthTokensDto>.Failed(invalid, 401);
 
-        attempts.Succeeded(attemptKey);
+        attempts.Succeeded(identifierKey);
+        attempts.Succeeded(attempts.Key(user.Id, attemptIdentifier));
         var tokens = await TokenHelper.IssueTokensAsync(db, jwtService, user, user.Role.Name, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return ServiceResult<AuthTokensDto>.Ok(tokens);

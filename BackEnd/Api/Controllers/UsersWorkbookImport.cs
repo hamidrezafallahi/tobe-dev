@@ -274,7 +274,7 @@ internal static class UsersWorkbookImport
             {
                 if (IsForeignNational is not bool foreign)
                     return "Choose nationality.";
-                if (LoginNamePolicy.Username(Username, foreign).State != IdentityValueState.Valid)
+                if (LoginNamePolicy.Username(Username, foreign).State == IdentityValueState.Invalid)
                     return foreign ? "Use a valid username." : "Use a valid national code.";
             }
             // MustChangePassword is a read-only export column; never use it to update an account.

@@ -50,7 +50,7 @@ public static class IdentityNormalizer
         return new(IdentityValueState.Valid, value);
     }
 
-    public static IdentityValue Phone(string? raw)
+    public static IdentityValue Phone(string? raw, string? countryCode = null)
     {
         if (raw is null) return new(IdentityValueState.Missing);
         if (raw.Length > 128) return new(IdentityValueState.Invalid);
@@ -77,21 +77,24 @@ public static class IdentityNormalizer
         var input = digits.ToString();
         if (input.StartsWith("00", StringComparison.Ordinal)) input = "+" + input[2..];
         bool international = input.StartsWith('+');
+        var region = string.IsNullOrWhiteSpace(countryCode) ? DefaultRegion : countryCode.Trim().ToUpperInvariant();
+        if (!international && !Phones.GetSupportedRegions().Contains(region))
+            return new(IdentityValueState.Invalid);
         // Explicit national trunk prefix only; bare country-code or local subscriber number is ambiguous.
-        if (!international && (!input.StartsWith('0') || input.Length < 2 || input[1] == '0'))
+        if (!international && string.IsNullOrWhiteSpace(countryCode) &&
+            (!input.StartsWith('0') || input.Length < 2 || input[1] == '0'))
             return new(IdentityValueState.Invalid);
         if (input.Length > 16) return new(IdentityValueState.Invalid);
         try
         {
-            var number = Phones.Parse(input, DefaultRegion);
-            if (!Phones.IsValidNumber(number) || (!international && !Phones.IsValidNumberForRegion(number, DefaultRegion)))
+            var number = Phones.Parse(input, region);
+            if (!Phones.IsValidNumber(number) || (!international && !Phones.IsValidNumberForRegion(number, region)))
                 return new(IdentityValueState.Invalid);
             var canonical = Phones.Format(number, PhoneNumberFormat.E164);
             // Do not accept international numbers that the parser silently repairs (e.g. +98(0)...).
             if (international && !string.Equals(input, canonical, StringComparison.Ordinal))
                 return new(IdentityValueState.Invalid);
-            if (!international && !string.Equals(input, "0" + canonical[3..], StringComparison.Ordinal))
-                return new(IdentityValueState.Invalid);
+            // National trunk prefixes differ by country; libphonenumber owns country-aware parsing.
             return new(IdentityValueState.Valid, canonical);
         }
         catch (NumberParseException) { return new(IdentityValueState.Invalid); }

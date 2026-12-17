@@ -65,6 +65,7 @@ export function PublicFooter() {
         </div>
         <div className="mt-[30px] flex flex-col flex-wrap items-center justify-between gap-x-7 gap-y-3 border-t border-white/12 pt-[22px] text-center sm:flex-row sm:text-start">
           <nav className="flex flex-wrap justify-center gap-x-5 gap-y-1.5 sm:justify-start" aria-label={t("pub.footMore")}>
+            <Link href="/developers/mcp">{locale === "fa" ? "مستندات MCP" : "MCP documentation"}</Link>
             {FOOT_MORE.map(([label, href]) => (
               <Link key={href} href={href} className="font-medium text-white! hover:underline! hover:underline-offset-[5px]">
                 {t(label)}

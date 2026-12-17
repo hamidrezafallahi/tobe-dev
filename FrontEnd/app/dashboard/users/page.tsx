@@ -84,7 +84,7 @@ export default function UsersPage() {
         return;
       }
       setForm({ id:u.id, fullName:u.fullName, email:u.email, phone:userPhoneInput(u.phone??""), role:u.role, password:"", isActive:u.isActive,
-        identityEnabled: r.data.isForeignNational !== null && r.data.username !== null,
+        identityEnabled: r.data.isForeignNational !== null,
         isForeignNational: r.data.isForeignNational ?? false, username:r.data.username ?? "",
         originalUsername:r.data.username, originalNationality:r.data.isForeignNational });
     } finally { setSecretBusy(false); }
@@ -95,13 +95,13 @@ export default function UsersPage() {
     if (!form) return;
     if(secretBusy) return;
     const phone = userPhoneForApi(form.phone);
-    if ((!form.id || form.identityEnabled) && !(form.isForeignNational
+    if ((!form.id || form.identityEnabled) && (form.username ?? "").trim() && !(form.isForeignNational
       ? isForeignUsername(form.username ?? "") : isIranianNationalCode(form.username ?? ""))) {
       toast(t(form.isForeignNational ? "identityAdmin.usernameInvalid" : "identityAdmin.nationalCodeInvalid"), true);
       return;
     }
-    if (!form.email.trim() && form.id && !form.identityEnabled) {
-      toast(t("errors.email_or_username_is_required"), true);
+    if (!phone) {
+      toast(t("registration.invalidPhone"), true);
       return;
     }
     if (form.password && (form.password.trim().length === 0 || form.password.length < 8 || form.password.length > 256)) {
@@ -113,7 +113,7 @@ export default function UsersPage() {
       const self = form.id === Number(me?.id);
       const emailChanged = Boolean(editingUser && form.email.trim().toLowerCase() !== editingUser.email.trim().toLowerCase());
       const phoneChanged = Boolean(editingUser && form.phone !== userPhoneInput(editingUser.phone ?? ""));
-      const username = normalizeLoginName(form.username ?? "");
+      const username = normalizeLoginName(form.username ?? "") || null;
       const loginIdentityChanged = Boolean(form.id && form.identityEnabled &&
         (username !== form.originalUsername || (form.isForeignNational ?? false) !== form.originalNationality));
       const body = form.id
@@ -123,7 +123,7 @@ export default function UsersPage() {
             ...(self ? {} : {role:form.role,isActive:form.isActive,
             ...(form.password ? { newPassword:form.password } : {})}) }
         : { fullName:form.fullName.trim(),email:form.email.trim(),password:form.password,role:form.role,phone,
-            isForeignNational: form.isForeignNational ?? false, username: normalizeLoginName(form.username ?? "") };
+            isForeignNational: form.isForeignNational ?? false, username: normalizeLoginName(form.username ?? "") || null };
       const r=await identityRequest(form.id ? `Users/${form.id}` : "Users",locale,body,form.id?"PUT":"POST");
       if(r.ok) {
         toast(form.id?t("usersAdmin.updated"):t("usersAdmin.created"));
@@ -415,10 +415,10 @@ export default function UsersPage() {
                   onChange={e => setForm({ ...form, isForeignNational: e.target.checked, username: "" })} />
                 {t("identityAdmin.foreignNational")}
               </label>
-              <Field label={t(form.isForeignNational ? "identityAdmin.username" : "identityAdmin.nationalCode")}
+              <Field optional label={t(form.isForeignNational ? "identityAdmin.username" : "identityAdmin.nationalCode")}
                 hint={t(form.isForeignNational ? "identityAdmin.usernameHint" : "identityAdmin.nationalCodeHint")}>
                 <input className="inp ltr" dir="ltr" type="text" autoComplete="off" spellCheck={false}
-                  inputMode={form.isForeignNational ? "text" : "numeric"} required
+                  inputMode={form.isForeignNational ? "text" : "numeric"}
                   maxLength={form.isForeignNational ? 64 : 10} value={form.username ?? ""}
                   aria-invalid={Boolean(form.username) && !(form.isForeignNational ? isForeignUsername(form.username ?? "") : isIranianNationalCode(form.username ?? ""))}
                   onChange={e => setForm({ ...form, username: toLatinDigits(e.target.value) })} />
@@ -428,8 +428,8 @@ export default function UsersPage() {
               <Field label={t("usersAdmin.email")} optional>
                 <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} maxLength={256} placeholder="name@example.com" />
               </Field>
-              <Field label={t("usersAdmin.phone")} hint={t("usersAdmin.mobileHint")} optional>
-                <input className="inp ltr" dir="ltr" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: userPhoneInput(e.target.value) })} placeholder="+98 912 *** ****" maxLength={128} />
+              <Field label={t("usersAdmin.phone")} hint={t("usersAdmin.mobileHint")}>
+                <input className="inp ltr" dir="ltr" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: userPhoneInput(e.target.value) })} placeholder="+98 912 *** ****" maxLength={128} required />
               </Field>
             </div>
             {Number(me?.id)!==form.id && <div className="flex flex-col gap-2">

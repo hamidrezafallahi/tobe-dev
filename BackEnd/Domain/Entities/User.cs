@@ -29,9 +29,9 @@ public class User : BaseEntity
         string? username = null,
         bool? isForeignNational = null)
     {
-        if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(username))
-            throw new DomainException("Email or username is required.");
-        if ((username is null) != (isForeignNational is null))
+        if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(username) && string.IsNullOrWhiteSpace(phone))
+            throw new DomainException("A login identifier is required.");
+        if (username is not null && isForeignNational is null)
             throw new DomainException("Choose nationality.");
         if (string.IsNullOrWhiteSpace(passwordHash))
             throw new DomainException("Password hash is required.");
@@ -49,14 +49,14 @@ public class User : BaseEntity
             RoleId = roleId
         };
         user.MarkCreated(currentUserId);
-        if (username is not null) user.SetLoginIdentity(isForeignNational!.Value, username, currentUserId);
+        if (isForeignNational is bool foreign) user.SetLoginIdentity(foreign, username, currentUserId);
         return user;
     }
 
     // Call only after application-level username/national-code validation.
-    public void SetLoginIdentity(bool isForeignNational, string username, int? actorId = null)
+    public void SetLoginIdentity(bool isForeignNational, string? username, int? actorId = null)
     {
-        if (string.IsNullOrWhiteSpace(username) || username.Length > 64)
+        if (username is not null && (string.IsNullOrWhiteSpace(username) || username.Length > 64))
             throw new DomainException("Invalid username.");
         Username = username;
         IsForeignNational = isForeignNational;
@@ -83,8 +83,8 @@ public class User : BaseEntity
     // Called by authorized account-management application commands after validation.
     public void ChangeEmail(string? email, int? actorId = null)
     {
-        if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(Username))
-            throw new DomainException("Email or username is required.");
+        if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(Username) && string.IsNullOrWhiteSpace(Phone))
+            throw new DomainException("A login identifier is required.");
         Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
         MarkUpdated(actorId);
     }
