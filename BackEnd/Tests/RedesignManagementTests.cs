@@ -301,14 +301,17 @@ public class RedesignManagementTests : IClassFixture<InstituteApiFactory>
     {
         var email = $"rm{Guid.NewGuid():N}"[..12] + "@institute.local";
         var json = await SendAsync(token, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "Management Student",
-            password = StudentPw,
-            role = "Student",
-            phone = "09120000000"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Management",
+    lastName = "Student",
+    password = StudentPw,
+    role = "Student",
+    phone = "09120000000",
+    phoneCountryCode = "IR"
+});
         return json.GetProperty("data").GetProperty("id").GetInt32();
     }
 

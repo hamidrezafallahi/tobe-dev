@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import PhoneCountrySelect from "./PhoneCountrySelect";
 import { useState, type FormEvent } from "react";
 import { Field, Logo } from "@components/ui/kit";
 import { toLatinDigits } from "@lib/fa";
@@ -29,13 +30,15 @@ export default function RegisterForm() {
     if (busy || !hydrated) return;
     setError("");
     const fields = new FormData(e.currentTarget);
-    const fullName = String(fields.get("fullName") ?? "").trim();
+    const firstName = String(fields.get("firstName") ?? "").trim();
+    const lastName = String(fields.get("lastName") ?? "").trim();
+    const fullName = `${firstName} ${lastName}`;
     const email = String(fields.get("email") ?? "").trim();
     const rawPhone = toLatinDigits(String(fields.get("phone") ?? "")).trim();
     const password = String(fields.get("password") ?? "");
     if (!nationality) return setError(t("registration.chooseNationality"));
     if (!valid) return setError(t(foreign ? "identityAdmin.usernameInvalid" : "identityAdmin.nationalCodeInvalid"));
-    if (!fullName || fullName.length > 200) return setError(t("registration.fullNameInvalid"));
+    if (!firstName || !lastName || firstName.length > 100 || lastName.length > 100) return setError(t("registration.fullNameInvalid"));
     if (!rawPhone || rawPhone.length > 128 || !/^\+?[0-9 ()-]+$/.test(rawPhone)) return setError(t("registration.invalidPhone"));
     if (password.length < 8 || password.length > 256 || !password.trim()) return setError(t("identityAdmin.resetPasswordInvalid"));
     if (password !== fields.get("confirmPassword")) return setError(t("registration.passwordMismatch"));
@@ -43,7 +46,7 @@ export default function RegisterForm() {
     try {
       const res = await fetch("/auth/register", {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fullName, email: email || null, phone: rawPhone, phoneCountryCode,
+        body: JSON.stringify({ firstName, lastName, email: email || null, phone: rawPhone, phoneCountryCode,
           password, isForeignNational: foreign, username: username.trim() ? normalizeLoginName(username) : null }),
       });
       const result = await res.json();
@@ -69,8 +72,11 @@ export default function RegisterForm() {
       <h1 className="h1">{t("registration.title")}</h1>
       <p className="mut">{t("registration.sub")}</p>
       <form className="card raise flex flex-col gap-4" method="post" onSubmit={submit}>
-        <Field label={t("registration.fullName")}>
-          <input className="inp" name="fullName" autoComplete="name" required maxLength={200} />
+        <Field label={t("registration.firstName")}>
+          <input className="inp" name="firstName" autoComplete="given-name" required maxLength={100} />
+        </Field>
+        <Field label={t("registration.lastName")}>
+          <input className="inp" name="lastName" autoComplete="family-name" required maxLength={100} />
         </Field>
         <fieldset className="flex flex-col gap-2">
           <legend className="lbl">{t("registration.nationality")}</legend>
@@ -88,9 +94,7 @@ export default function RegisterForm() {
           <input className="inp ltr" type="email" name="email" autoComplete="email" maxLength={256} placeholder="name@example.com" />
         </Field>
         <Field label={locale === "fa" ? "کشور شماره تلفن" : "Phone country"}>
-          <select className="inp" name="phoneCountryCode" value={phoneCountryCode} onChange={e => setPhoneCountryCode(e.target.value)}>
-            {PHONE_COUNTRIES.map(code => <option key={code} value={code}>{countryNames.of(code)} ({code})</option>)}
-          </select>
+          <PhoneCountrySelect value={phoneCountryCode} onChange={setPhoneCountryCode} />
         </Field>
         <Field label={t("registration.phone")} hint={locale === "fa" ? "شماره محلی با انتخاب کشور، یا شماره بین‌المللی با +" : "National number with selected country, or international number starting with +"}>
           <input className="inp ltr" type="tel" name="phone" autoComplete="tel" inputMode="tel" maxLength={128} required placeholder="+98 912 123 4567" />
@@ -109,5 +113,3 @@ export default function RegisterForm() {
     </main>
   );
 }
-
-const PHONE_COUNTRIES = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW".split(" ");

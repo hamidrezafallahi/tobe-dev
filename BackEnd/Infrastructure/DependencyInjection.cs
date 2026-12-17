@@ -8,6 +8,8 @@ using LanguageInstitute.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace LanguageInstitute.Infrastructure;
 
@@ -122,6 +124,7 @@ public static class DependencyInjection
         services.AddSingleton<ICertificatePdfGenerator, QuestCertificatePdfGenerator>();
 
         services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.SectionName));
+        services.AddSingleton<IPostConfigureOptions<BillingOptions>, SandboxBillingEnvironmentPolicy>();
         services.Configure<CertificateOptions>(configuration.GetSection(CertificateOptions.SectionName));
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
         services.Configure<RateLimitingOptions>(configuration.GetSection(RateLimitingOptions.SectionName));
@@ -145,5 +148,14 @@ public static class DependencyInjection
             services.AddScoped<IEmailSender, NullEmailSender>();
 
         return services;
+    }
+}
+
+// The current gateway implementation is synthetic. No configuration flag may enable it in production.
+internal sealed class SandboxBillingEnvironmentPolicy(IHostEnvironment environment) : IPostConfigureOptions<BillingOptions>
+{
+    public void PostConfigure(string? name, BillingOptions options)
+    {
+        if (environment.IsProduction()) options.OnlineGatewayEnabled = false;
     }
 }

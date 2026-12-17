@@ -12,7 +12,7 @@ public sealed class LoginAttemptGate
     private readonly object sync = new();
     private readonly Dictionary<string,(DateTime Until,int Count)> attempts = new(StringComparer.Ordinal);
     private readonly byte[] key = RandomNumberGenerator.GetBytes(32);
-    private readonly User dummy = User.Create("dummy@guest.invalid","unused","Dummy",1);
+    private readonly User dummy = User.Create("dummy@guest.invalid","unused","Dummy","Account",1,"+12025550123");
     private string? dummyHash;
     private const int Capacity=10000, Limit=8;
     private static readonly TimeSpan Window=TimeSpan.FromMinutes(5);

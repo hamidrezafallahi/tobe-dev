@@ -33,9 +33,9 @@ public sealed class SharedContactLoginTests : IClassFixture<InstituteApiFactory>
         var phone = sharedEmail ? (samePassword ? "+12025550144" : "+12025550145")
             : samePassword ? "+12025550142" : "+12025550143";
         var email = $"a-{suffix}@example.com";
-        var first = User.Create(email, "temporary", "First account", role.Id,
+        var first = User.Create(email, "temporary", "First", "account", role.Id,
             phone, username: $"first.{suffix}", isForeignNational: true);
-        var second = User.Create(sharedEmail ? email : $"b-{suffix}@example.com", "temporary", "Second account", role.Id,
+        var second = User.Create(sharedEmail ? email : $"b-{suffix}@example.com", "temporary", "Second", "account", role.Id,
             phone, username: $"second.{suffix}", isForeignNational: true);
         first.SetPasswordHash(hasher.HashPassword(first, "First#Password123"));
         var secondPassword = samePassword ? "First#Password123" : "Second#Password123";

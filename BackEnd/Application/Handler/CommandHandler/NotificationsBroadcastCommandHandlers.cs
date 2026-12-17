@@ -79,7 +79,7 @@ public class SendNotificationBroadcastCommandHandler(IUnitOfWork db, INotificati
             RelatedEntityType: InAppNotification.EntityNotificationBroadcast, RelatedEntityId: broadcast.Id));
 
         var authorName = await db.Users.Where(u => u.Id == request.CurrentUserId)
-            .Select(u => u.FullName).FirstAsync(cancellationToken);
+            .Select(u => (u.FirstName + " " + u.LastName)).FirstAsync(cancellationToken);
         return ServiceResult<NotificationBroadcastDto>.Ok(new NotificationBroadcastDto(
             broadcast.Id,
             broadcast.Audience.ToString(),

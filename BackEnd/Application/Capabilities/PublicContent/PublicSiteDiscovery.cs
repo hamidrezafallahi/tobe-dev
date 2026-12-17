@@ -60,7 +60,7 @@ public sealed class ListPublicTeacherProfilesHandler(IUnitOfWork db) : IRequestH
         if (!string.IsNullOrEmpty(language))
             q = q.Where(p => p.Languages.Any(l => !l.IsDeleted && l.Language.ToLower() == language));
         var rows = await q.OrderBy(p => p.Id).Take(request.Limit + 1)
-            .Select(p => new TeacherCard(p.Id, p.User.FullName, p.Headline, p.YearsOfExperience)).ToListAsync(ct);
+            .Select(p => new TeacherCard(p.Id, (p.User.FirstName + " " + p.User.LastName), p.Headline, p.YearsOfExperience)).ToListAsync(ct);
         return DiscoveryRules.PageOf(rows, request.Limit, p => p.Id);
     }
 }
@@ -73,7 +73,7 @@ public sealed class GetPublicTeacherProfileHandler(IUnitOfWork db) : IRequestHan
         var profile = await db.TeacherProfiles.AsNoTracking()
             .Where(p => p.Id == request.ProfileId && p.IsPublished && !p.IsDeleted && p.User.IsActive &&
                 !p.User.IsDeleted && p.User.Role.Name == "Teacher")
-            .Select(p => new { p.Id, p.User.FullName, p.Headline, p.Bio, p.TeachingStyle, p.YearsOfExperience,
+            .Select(p => new { p.Id, FullName = (p.User.FirstName + " " + p.User.LastName), p.Headline, p.Bio, p.TeachingStyle, p.YearsOfExperience,
                 p.TeachingModes, Languages = p.Languages.Where(l => !l.IsDeleted).OrderBy(l => l.SortOrder)
                     .ThenBy(l => l.Id).Take(10).Select(l => new { l.Language, l.Levels }).ToList() })
             .SingleOrDefaultAsync(ct);

@@ -57,16 +57,16 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
         {
             var db = seed.ServiceProvider.GetRequiredService<AppDbContext>();
             var roleId = await db.Users.Where(u => u.Role.Name == "Student").Select(u => u.RoleId).FirstAsync();
-            var actor = User.Create(null, "synthetic-hash", "MCP consent fixture", roleId,
-                username: "mcp." + Guid.NewGuid().ToString("N"), isForeignNational: true);
+            var actor = User.Create(null, "synthetic-hash", "MCP", "consent fixture", roleId,
+                phone: "+12025550123", username: "mcp." + Guid.NewGuid().ToString("N"), isForeignNational: true);
             db.Users.Add(actor);
             await db.SaveChangesAsync();
             var session = RefreshToken.Create(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), DateTime.UtcNow.AddHours(1), actor.Id);
             db.RefreshTokens.Add(session);
             await db.SaveChangesAsync();
             userId = actor.Id; sessionId = session.Id;
-            var other = User.Create(null, "synthetic-hash", "MCP foreign student fixture", roleId,
-                username: "mcp." + Guid.NewGuid().ToString("N"), isForeignNational: true);
+            var other = User.Create(null, "synthetic-hash", "MCP", "foreign student fixture", roleId,
+                phone: "+12025550123", username: "mcp." + Guid.NewGuid().ToString("N"), isForeignNational: true);
             var test = PlacementTest.Create("MCP admission fixture", true);
             db.Users.Add(other); db.PlacementTests.Add(test);
             await db.SaveChangesAsync();
@@ -77,8 +77,8 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
             await db.SaveChangesAsync();
             ownAttemptId = own.Id; foreignAttemptId = foreign.Id;
             var teacherRole = await db.Users.Where(u => u.Role.Name == "Teacher").Select(u => u.RoleId).FirstAsync();
-            var teacher = User.Create(null, "synthetic-hash", "MCP teacher fixture", teacherRole,
-                username: "mcp." + Guid.NewGuid().ToString("N"), isForeignNational: true);
+            var teacher = User.Create(null, "synthetic-hash", "MCP", "teacher fixture", teacherRole,
+                phone: "+12025550123", username: "mcp." + Guid.NewGuid().ToString("N"), isForeignNational: true);
             db.Users.Add(teacher);
             await db.SaveChangesAsync();
             var teacherSession = RefreshToken.Create(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), DateTime.UtcNow.AddHours(1), teacher.Id);

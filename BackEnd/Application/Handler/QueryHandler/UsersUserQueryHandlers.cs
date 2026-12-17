@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -22,9 +22,9 @@ public class GetUsersQueryHandler(IUnitOfWork db) : IRequestHandler<GetUsersQuer
         // Role-specific lookups populate teacher/student selectors; the main directory is newest first.
         var ordered = string.IsNullOrWhiteSpace(request.Role)
             ? query.OrderByDescending(u => u.CreatedAt).ThenByDescending(u => u.Id)
-            : query.OrderBy(u => u.FullName).ThenBy(u => u.Id);
+            : query.OrderBy(u => (u.FirstName + " " + u.LastName)).ThenBy(u => u.Id);
         var users = await ordered
-            .Select(u => new UserDto(u.Id, u.Email ?? "", u.FullName, u.Phone, u.Role.Name, u.IsActive, u.MustChangePassword))
+            .Select(u => new UserDto(u.Id, u.Email ?? "", (u.FirstName + " " + u.LastName), u.Phone, u.Role.Name, u.IsActive, u.MustChangePassword, u.FirstName, u.LastName))
             .ToListAsync(cancellationToken);
 
         return ServiceResult<List<UserDto>>.Ok(users);
@@ -41,7 +41,7 @@ public class GetUserByIdQueryHandler(IUnitOfWork db) : IRequestHandler<GetUserBy
             return ServiceResult<UserDto>.Failed("User not found.");
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email ?? "", user.FullName, user.Phone, user.Role.Name, user.IsActive, user.MustChangePassword));
+            user.Id, user.Email ?? "", user.FullName, user.Phone, user.Role.Name, user.IsActive, user.MustChangePassword, user.FirstName, user.LastName));
     }
 }
 

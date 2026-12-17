@@ -26,10 +26,10 @@ public sealed class StudentAdmissionReadTests : IClassFixture<InstituteApiFactor
         var marker = "admission-" + Guid.NewGuid().ToString("N");
         var roleId = await db.Users.Where(u => u.Role.Name == "Student").Select(u => u.RoleId).FirstAsync();
         var teacherId = await db.Users.Where(u => u.Role.Name == "Teacher").Select(u => u.Id).FirstAsync();
-        var owner = User.Create(null, "synthetic-hash", "Admission owner", roleId,
-            username: marker + "-owner", isForeignNational: true);
-        var other = User.Create(null, "synthetic-hash", "Admission other", roleId,
-            username: marker + "-other", isForeignNational: true);
+        var owner = User.Create(null, "synthetic-hash", "Admission", "owner", roleId,
+            phone: "+12025550123", username: marker + "-owner", isForeignNational: true);
+        var other = User.Create(null, "synthetic-hash", "Admission", "other", roleId,
+            phone: "+12025550123", username: marker + "-other", isForeignNational: true);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var term = AcademicTerm.Create(marker, marker[..20], today, today.AddDays(40));
         var test = PlacementTest.Create(marker, true);

@@ -43,7 +43,7 @@ public sealed class UserLifecycleService(AppDbContext context,IUnitOfWork db,IUs
         };
         int total=await query.CountAsync(ct);
         var items=await query.OrderByDescending(u=>u.Id).Skip((page-1)*take).Take(take)
-            .Select(u=>new ManagedUser(u.Id,u.Email ?? "",u.FullName,u.Phone,u.Role.Name,u.IsActive && !u.IsDeleted,u.IsDeleted,u.DeletedAt))
+            .Select(u=>new ManagedUser(u.Id,u.Email ?? "",(u.FirstName + " " + u.LastName),u.Phone,u.Role.Name,u.IsActive && !u.IsDeleted,u.IsDeleted,u.DeletedAt))
             .ToListAsync(ct);
         return ServiceResult<ManagedUserPage>.Ok(new(items,total,page,take));
     }

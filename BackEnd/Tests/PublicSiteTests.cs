@@ -193,7 +193,17 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         await Send(HttpMethod.Put, "/api/FeePlans", new { classId = b, title = "Free override", amount = 0m });
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicPrograms/{pid}")).StatusCode);
         async Task<HttpResponseMessage> Request(int? classId, string language = "English") => await _client.PostAsJsonAsync("/api/PlacementRequests", new
-        { firstName = "Program", lastName = "Applicant", phone = "09123456789", age = 20, language, currentLevel = "A1", preferredMode = "Group", requestedClassId = classId });
+{
+    firstName = "Program",
+    lastName = "Applicant",
+    phone = "09123456789",
+    age = 20,
+    language,
+    currentLevel = "A1",
+    preferredMode = "Group",
+    requestedClassId = classId,
+    phoneCountryCode = "IR"
+});
         Assert.Equal(HttpStatusCode.Conflict, (await Request(a)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicPrograms/classes/{a}/placement")).StatusCode);
         var profile = new { language = "English", description = "Public only", highlights = "One\nTwo", imageUrl = "/uploads/program.jpg", isPublished = true };
@@ -479,18 +489,19 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
     {
         var before = _factory.SmsSender.Sent.Count;
         var res = await _client.PostAsJsonAsync("/api/PlacementRequests", new
-        {
-            firstName = "Niloofar",
-            lastName = "Jafari",
-            phone = "+98 912 345 6789",
-            age = 27,
-            language = "English",
-            currentLevel = "A2",
-            preferredMode = "SemiPrivate",
-            preferredTime = "Evenings",
-            notes = "IELTS goal",
-            email = "Nilo@Example.com"
-        });
+{
+    firstName = "Niloofar",
+    lastName = "Jafari",
+    phone = "+98 912 345 6789",
+    age = 27,
+    language = "English",
+    currentLevel = "A2",
+    preferredMode = "SemiPrivate",
+    preferredTime = "Evenings",
+    notes = "IELTS goal",
+    email = "Nilo@Example.com",
+    phoneCountryCode = "IR"
+});
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var id = Data(await res.Content.ReadAsStringAsync()).GetProperty("id").GetInt32();
 
@@ -535,14 +546,15 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
     public async Task Placement_request_accepts_persian_digits_and_any_mode()
     {
         var res = await _client.PostAsJsonAsync("/api/PlacementRequests", new
-        {
-            firstName = "مهسا",
-            lastName = "کریمی",
-            phone = "۰۹۱۲۱۱۱۲۲۳۳",
-            age = 16,
-            language = "آلمانی",
-            preferredMode = "Any"
-        });
+{
+    firstName = "مهسا",
+    lastName = "کریمی",
+    phone = "۰۹۱۲۱۱۱۲۲۳۳",
+    age = 16,
+    language = "آلمانی",
+    preferredMode = "Any",
+    phoneCountryCode = "IR"
+});
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
 
         var director = await LoginAsync("director@institute.local", Pw);
@@ -559,14 +571,15 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         try
         {
             var res = await _client.PostAsJsonAsync("/api/PlacementRequests", new
-            {
-                firstName = "Kian",
-                lastName = "Sadeghi",
-                phone = "09350000000",
-                age = 30,
-                language = "French",
-                preferredMode = "Online"
-            });
+{
+    firstName = "Kian",
+    lastName = "Sadeghi",
+    phone = "09350000000",
+    age = 30,
+    language = "French",
+    preferredMode = "Online",
+    phoneCountryCode = "IR"
+});
             Assert.Equal(HttpStatusCode.OK, res.StatusCode);
             var id = Data(await res.Content.ReadAsStringAsync()).GetProperty("id").GetInt32();
 
@@ -588,8 +601,15 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
     [InlineData("+49 151 23456789", "+4915123456789")]
     public async Task Placement_request_accepts_international_contact_numbers(string input, string canonical)
     {
-        using var response = await _client.PostAsJsonAsync("/api/PlacementRequests", new {
-            firstName="Global", lastName="Fixture", phone=input, age=20, language="English" });
+        using var response = await _client.PostAsJsonAsync("/api/PlacementRequests", new
+{
+    firstName = "Global",
+    lastName = "Fixture",
+    phone = input,
+    age = 20,
+    language = "English",
+    phoneCountryCode = "IR"
+});
         response.EnsureSuccessStatusCode();
         using var document=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var id=document.RootElement.GetProperty("data").GetProperty("id").GetInt32();
@@ -604,11 +624,52 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
     {
         async Task<HttpStatusCode> Post(object body) => (await _client.PostAsJsonAsync("/api/PlacementRequests", body)).StatusCode;
 
-        Assert.Equal(HttpStatusCode.BadRequest, await Post(new { firstName = "A", lastName = "B", phone = "12345", age = 20, language = "English" }));
-        Assert.Equal(HttpStatusCode.BadRequest, await Post(new { firstName = "", lastName = "B", phone = "09121234567", age = 20, language = "English" }));
-        Assert.Equal(HttpStatusCode.BadRequest, await Post(new { firstName = "A", lastName = "B", phone = "09121234567", age = 2, language = "English" }));
-        Assert.Equal(HttpStatusCode.BadRequest, await Post(new { firstName = "A", lastName = "B", phone = "09121234567", age = 20, language = "" }));
-        Assert.Equal(HttpStatusCode.BadRequest, await Post(new { firstName = "A", lastName = "B", phone = "09121234567", age = 20, language = "English", preferredMode = "Hybrid" }));
+        Assert.Equal(HttpStatusCode.BadRequest, await Post(new
+{
+    firstName = "A",
+    lastName = "B",
+    phone = "12345",
+    age = 20,
+    language = "English",
+    phoneCountryCode = "IR"
+}));
+        Assert.Equal(HttpStatusCode.BadRequest, await Post(new
+{
+    firstName = "",
+    lastName = "B",
+    phone = "09121234567",
+    age = 20,
+    language = "English",
+    phoneCountryCode = "IR"
+}));
+        Assert.Equal(HttpStatusCode.BadRequest, await Post(new
+{
+    firstName = "A",
+    lastName = "B",
+    phone = "09121234567",
+    age = 2,
+    language = "English",
+    phoneCountryCode = "IR"
+}));
+        Assert.Equal(HttpStatusCode.BadRequest, await Post(new
+{
+    firstName = "A",
+    lastName = "B",
+    phone = "09121234567",
+    age = 20,
+    language = "",
+    phoneCountryCode = "IR"
+}));
+        Assert.Equal(HttpStatusCode.BadRequest, await Post(new
+{
+    firstName = "A",
+    lastName = "B",
+    phone = "09121234567",
+    age = 20,
+    language = "English",
+    preferredMode = "Hybrid",
+    phoneCountryCode = "IR"
+}));
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/PlacementRequests")).StatusCode);
         var student = await LoginAsync("student@institute.local", Pw);

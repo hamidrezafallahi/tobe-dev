@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -20,7 +20,7 @@ public class GetMeQueryHandler(IUnitOfWork db) : IRequestHandler<GetMeQuery, Ser
             return ServiceResult<UserDto>.Failed("User not found.");
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email ?? "", user.FullName, user.Phone, user.Role.Name, user.IsActive, user.MustChangePassword));
+            user.Id, user.Email ?? "", user.FullName, user.Phone, user.Role.Name, user.IsActive, user.MustChangePassword, user.FirstName, user.LastName));
     }
 }
 

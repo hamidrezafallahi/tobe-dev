@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Common;

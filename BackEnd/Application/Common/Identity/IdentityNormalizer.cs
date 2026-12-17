@@ -16,11 +16,11 @@ public sealed class IdentityValue
     public override string ToString() => State.ToString();
 }
 
-/// <summary>Pure candidate contract. Not wired to user writes or authentication in T02.2.</summary>
+/// <summary>Authoritative contact normalization for user writes and identifier login.</summary>
 public static class IdentityNormalizer
 {
-    public const string PolicyVersion = "identity-v1-candidate";
-    public const string DefaultRegion = "IR"; // Proposed; owner confirmation required before rollout.
+    public const string PolicyVersion = "identity-v2-international";
+    public const string DefaultRegion = "ZZ";
     public const string PhoneMetadataPackageVersion = "9.0.45";
     private static readonly PhoneNumberUtil Phones = PhoneNumberUtil.GetInstance();
     private static readonly Regex LocalPart = new(
@@ -79,10 +79,6 @@ public static class IdentityNormalizer
         bool international = input.StartsWith('+');
         var region = string.IsNullOrWhiteSpace(countryCode) ? DefaultRegion : countryCode.Trim().ToUpperInvariant();
         if (!international && !Phones.GetSupportedRegions().Contains(region))
-            return new(IdentityValueState.Invalid);
-        // Explicit national trunk prefix only; bare country-code or local subscriber number is ambiguous.
-        if (!international && string.IsNullOrWhiteSpace(countryCode) &&
-            (!input.StartsWith('0') || input.Length < 2 || input[1] == '0'))
             return new(IdentityValueState.Invalid);
         if (input.Length > 16) return new(IdentityValueState.Invalid);
         try

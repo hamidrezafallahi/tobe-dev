@@ -161,7 +161,7 @@ public sealed class MidcourseSurveyHandlers(IUnitOfWork db, UserNotifier notifie
             var (page, size) = Page(request.Page, request.PageSize, submissions.Count);
             var detail = await rows.Include(s => s.Student).OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id)
                 .Skip((page - 1) * size).Take(size).ToListAsync(ct);
-            students = new(detail.Select(s => new SurveyStudentResult(s.StudentId, s.Student.FullName, s.Answers())).ToArray(),
+            students = new(detail.Select(s => new SurveyStudentResult(s.StudentId, (s.Student.FirstName + " " + s.Student.LastName), s.Answers())).ToArray(),
                 submissions.Count, page, size);
         }
         return ServiceResult<SurveyResultsDto>.Ok(new(submissions.Count, results, students));

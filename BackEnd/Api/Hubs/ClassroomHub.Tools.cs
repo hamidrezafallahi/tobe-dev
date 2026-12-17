@@ -91,7 +91,7 @@ public partial class ClassroomHub
             tools.LastReactionAt[conn.UserId] = now;
         }
 
-        var name = await Db.Users.AsNoTracking().Where(u => u.Id == conn.UserId).Select(u => u.FullName).FirstOrDefaultAsync();
+        var name = await Db.Users.AsNoTracking().Where(u => u.Id == conn.UserId).Select(u => (u.FirstName + " " + u.LastName)).FirstOrDefaultAsync();
         await Clients.Group(GroupName(conn.RoomCode)).SendAsync("Reaction", new
         {
             userId = conn.UserId,
@@ -211,7 +211,7 @@ public partial class ClassroomHub
         lock (tools.Gate) name = tools.CaptionSpeakerName;
         if (name is null)
         {
-            name = await Db.Users.AsNoTracking().Where(u => u.Id == conn.UserId).Select(u => u.FullName).FirstOrDefaultAsync();
+            name = await Db.Users.AsNoTracking().Where(u => u.Id == conn.UserId).Select(u => (u.FirstName + " " + u.LastName)).FirstOrDefaultAsync();
             lock (tools.Gate) tools.CaptionSpeakerName = name;
         }
         await Clients.OthersInGroup(GroupName(conn.RoomCode)).SendAsync("Caption", new

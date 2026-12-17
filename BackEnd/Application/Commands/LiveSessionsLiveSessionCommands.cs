@@ -28,7 +28,8 @@ public record DisablePublicLinkCommand(int SessionId, int ActorUserId) : IReques
 public record JoinByPublicLinkCommand(string Token, int UserId) : IRequest<ServiceResult<PublicLinkJoinDto>>;
 
 /// <summary>Public link without an account: make a guest account with this name and give it a pass to the session.</summary>
-public record JoinAsGuestCommand(string Token, string FullName) : IRequest<ServiceResult<GuestJoinDto>>
+public record JoinAsGuestCommand(string Token, string FirstName, string LastName, string Phone,
+    bool IsForeignNational, string? PhoneCountryCode = null) : IRequest<ServiceResult<GuestJoinDto>>
 {
     public const int MaxNameLength = 60;
 }

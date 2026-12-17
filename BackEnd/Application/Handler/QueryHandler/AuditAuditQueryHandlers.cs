@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Entities;
@@ -67,7 +67,7 @@ public class SearchAuditLogsQueryHandler(IUnitOfWork db)
             .Select(a => new AuditLogDto(
                 a.Id,
                 a.ActorUserId,
-                a.Actor != null ? a.Actor.FullName : null,
+                a.Actor != null ? (a.Actor.FirstName + " " + a.Actor.LastName) : null,
                 a.Action,
                 a.EntityType,
                 a.EntityId,

@@ -1,4 +1,5 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
+using LanguageInstitute.Application.Common.Identity;
 using System.Security.Cryptography;
 using Common;
 using LanguageInstitute.Application.Common.Interfaces;
@@ -346,10 +347,12 @@ public class JoinAsGuestCommandHandler(
 {
     public async Task<ServiceResult<GuestJoinDto>> Handle(JoinAsGuestCommand request, CancellationToken cancellationToken)
     {
-        var name = request.FullName?.Trim() ?? string.Empty;
-        if (name.Length == 0 || name.Length > JoinAsGuestCommand.MaxNameLength)
-            return ServiceResult<GuestJoinDto>.Failed(
-                $"Enter a name of up to {JoinAsGuestCommand.MaxNameLength} characters.");
+        if (string.IsNullOrWhiteSpace(request.FirstName) || string.IsNullOrWhiteSpace(request.LastName) ||
+            request.FirstName.Length > JoinAsGuestCommand.MaxNameLength || request.LastName.Length > JoinAsGuestCommand.MaxNameLength)
+            return ServiceResult<GuestJoinDto>.Failed("Enter your first name and last name.");
+        var phone = IdentityNormalizer.Phone(request.Phone, request.PhoneCountryCode);
+        if (phone.State != IdentityValueState.Valid)
+            return ServiceResult<GuestJoinDto>.Failed("Use a valid phone number.");
 
         var token = request.Token?.Trim() ?? string.Empty;
         if (token.Length != LiveSession.PublicTokenLength)
@@ -370,7 +373,8 @@ public class JoinAsGuestCommandHandler(
 
         // No one knows this address or password: the account is reachable only through the tokens below.
         var user = User.Create(
-            $"guest-{Guid.NewGuid():N}@guest.invalid", "temp", $"{name} (مهمان)", guestRole.Id);
+            $"guest-{Guid.NewGuid():N}@guest.invalid", "temp", request.FirstName, request.LastName, guestRole.Id,
+            phone.Canonical!, isForeignNational: request.IsForeignNational);
         user.SetPasswordHash(passwordHasher.HashPassword(user, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))));
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);
@@ -434,7 +438,7 @@ public class SetParticipantMediaCommandHandler(IUnitOfWork db)
         await db.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<LiveSessionParticipantDto>.Ok(new LiveSessionParticipantDto(
-            participant.Id, participant.LiveSessionId, participant.UserId, participant.User.FullName,
+            participant.Id, participant.LiveSessionId, participant.UserId, (participant.User.FirstName + " " + participant.User.LastName),
             participant.HasAudio, participant.HasVideo, participant.JoinedAt, participant.LeftAt,
             participant.IsAdmitted));
     }
@@ -569,7 +573,7 @@ public class AdmitWaitingParticipantCommandHandler(IUnitOfWork db)
             return ServiceResult<LiveSessionParticipantDto>.NotFound("Participant not found.");
         if (participant.IsAdmitted)
             return ServiceResult<LiveSessionParticipantDto>.Ok(new LiveSessionParticipantDto(
-                participant.Id, participant.LiveSessionId, participant.UserId, participant.User.FullName,
+                participant.Id, participant.LiveSessionId, participant.UserId, (participant.User.FirstName + " " + participant.User.LastName),
                 participant.HasAudio, participant.HasVideo, participant.JoinedAt, participant.LeftAt,
                 participant.IsAdmitted));
 
@@ -584,7 +588,7 @@ public class AdmitWaitingParticipantCommandHandler(IUnitOfWork db)
 
         await db.SaveChangesAsync(cancellationToken);
         return ServiceResult<LiveSessionParticipantDto>.Ok(new LiveSessionParticipantDto(
-            participant.Id, participant.LiveSessionId, participant.UserId, participant.User.FullName,
+            participant.Id, participant.LiveSessionId, participant.UserId, (participant.User.FirstName + " " + participant.User.LastName),
             participant.HasAudio, participant.HasVideo, participant.JoinedAt, participant.LeftAt,
             participant.IsAdmitted));
     }
@@ -737,7 +741,7 @@ public class HideChatMessageCommandHandler(IUnitOfWork db)
         await db.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<ChatMessageDto>.Ok(new ChatMessageDto(
-            message.Id, message.LiveSessionId, message.UserId, message.User.FullName, message.Body,
+            message.Id, message.LiveSessionId, message.UserId, (message.User.FirstName + " " + message.User.LastName), message.Body,
             message.SentAt, message.IsHidden));
     }
 }

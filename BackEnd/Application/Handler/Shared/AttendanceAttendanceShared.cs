@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -56,7 +56,7 @@ internal static class LiveAttendanceAssist
         var activeEnrollments = await db.ClassEnrollments
             .Include(e => e.Student)
             .Where(e => e.ClassId == occurrence.ClassId && e.Status == EnrollmentStatus.Active)
-            .OrderBy(e => e.Student.FullName)
+            .OrderBy(e => (e.Student.FirstName + " " + e.Student.LastName))
             .ToListAsync(cancellationToken);
 
         var marks = await db.AttendanceRecords
@@ -81,7 +81,7 @@ internal static class LiveAttendanceAssist
 
             return new AttendanceSuggestionRowDto(
                 e.StudentUserId,
-                e.Student.FullName,
+                (e.Student.FirstName + " " + e.Student.LastName),
                 e.Student.Email ?? "",
                 suggested.ToString(),
                 presentSeconds,
@@ -164,8 +164,8 @@ public static class ClassAttendanceReportBuilder
         var students = await db.ClassEnrollments
             .Include(e => e.Student)
             .Where(e => e.ClassId == classId && e.Status == EnrollmentStatus.Active)
-            .OrderBy(e => e.Student.FullName)
-            .Select(e => new { e.StudentUserId, e.Student.FullName, e.Student.Email })
+            .OrderBy(e => (e.Student.FirstName + " " + e.Student.LastName))
+            .Select(e => new { e.StudentUserId, FullName = (e.Student.FirstName + " " + e.Student.LastName), e.Student.Email })
             .ToListAsync(cancellationToken);
 
         var occurrenceIds = occurrences.Select(o => o.Id).ToList();

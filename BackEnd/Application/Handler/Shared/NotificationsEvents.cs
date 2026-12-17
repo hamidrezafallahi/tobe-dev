@@ -20,7 +20,7 @@ public sealed partial class UserNotifier
     public Task PlacementTestFinishedAsync(int attemptId, int userId, string? recommendedLevel) => Guard(async () =>
     {
         var user = await db.Users.Where(u => u.Id == userId)
-            .Select(u => new { u.FullName, u.Phone, u.Email, Role = u.Role.Name })
+            .Select(u => new { FullName = (u.FirstName + " " + u.LastName), u.Phone, u.Email, Role = u.Role.Name })
             .FirstOrDefaultAsync(CancellationToken.None);
         if (user is null || user.Role != RoleNames.Student)
             return;
@@ -116,7 +116,7 @@ public sealed partial class UserNotifier
     public Task PaymentRecordedAsync(Invoice invoice, PaymentRecord payment, int actorUserId) => Guard(async () =>
     {
         var payer = await db.Users.Where(u => u.Id == invoice.StudentUserId)
-            .Select(u => new { u.FullName, u.Phone, u.Email })
+            .Select(u => new { FullName = (u.FirstName + " " + u.LastName), u.Phone, u.Email })
             .FirstOrDefaultAsync(CancellationToken.None);
         var placement = invoice.EnrollmentId is int enrollmentId
             ? await db.ClassEnrollments.Where(e => e.Id == enrollmentId)
@@ -216,7 +216,7 @@ public sealed partial class UserNotifier
             await SendCoreAsync([teacherId], new NotificationDraft(
                 T.TemplateStudentLeft,
                 "زبان‌آموزی از کلاس شما انصراف داد",
-                NotificationText.Join(enrollment.Student.FullName, enrollment.Class.Title),
+                NotificationText.Join((enrollment.Student.FirstName + " " + enrollment.Student.LastName), enrollment.Class.Title),
                 T.EntityClassEnrollment,
                 enrollment.Id,
                 "/dashboard"));

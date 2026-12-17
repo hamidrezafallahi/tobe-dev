@@ -27,11 +27,11 @@ public sealed class TeacherPortalReadTests : IClassFixture<InstituteApiFactory>
         var marker = "teacher-" + Guid.NewGuid().ToString("N");
         var teacherRole = await db.Users.Where(u => u.Role.Name == "Teacher").Select(u => u.RoleId).FirstAsync();
         var studentRole = await db.Users.Where(u => u.Role.Name == "Student").Select(u => u.RoleId).FirstAsync();
-        var teacher = User.Create(null, "synthetic-hash", "Portal teacher", teacherRole, username: marker+"-teacher", isForeignNational: true);
-        var otherTeacher = User.Create(null, "synthetic-hash", "Other teacher", teacherRole, username: marker+"-other-teacher", isForeignNational: true);
-        var student = User.Create(null, "synthetic-hash", "Portal student", studentRole, username: marker+"-student", isForeignNational: true);
-        var otherStudent = User.Create(null, "synthetic-hash", "Other student", studentRole, username: marker+"-other-student", isForeignNational: true);
-        var unmarkedStudent = User.Create(null, "synthetic-hash", "Unmarked student", studentRole, username: marker+"-unmarked", isForeignNational: true);
+        var teacher = User.Create(null, "synthetic-hash", "Portal", "teacher", teacherRole, phone: "+12025550123", username: marker+"-teacher", isForeignNational: true);
+        var otherTeacher = User.Create(null, "synthetic-hash", "Other", "teacher", teacherRole, phone: "+12025550123", username: marker+"-other-teacher", isForeignNational: true);
+        var student = User.Create(null, "synthetic-hash", "Portal", "student", studentRole, phone: "+12025550123", username: marker+"-student", isForeignNational: true);
+        var otherStudent = User.Create(null, "synthetic-hash", "Other", "student", studentRole, phone: "+12025550123", username: marker+"-other-student", isForeignNational: true);
+        var unmarkedStudent = User.Create(null, "synthetic-hash", "Unmarked", "student", studentRole, phone: "+12025550123", username: marker+"-unmarked", isForeignNational: true);
         var now = DateTime.UtcNow;
         var today = DateOnly.FromDateTime(now);
         var term = AcademicTerm.Create(marker, marker[..20], today, today.AddDays(40));

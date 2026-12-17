@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -17,7 +17,7 @@ internal static class LiveSessionMaps
         session.ClassId,
         session.Class.Title,
         session.TeacherUserId,
-        session.Teacher.FullName,
+        (session.Teacher.FirstName + " " + session.Teacher.LastName),
         session.Status.ToString(),
         session.StartedAt,
         session.EndedAt,

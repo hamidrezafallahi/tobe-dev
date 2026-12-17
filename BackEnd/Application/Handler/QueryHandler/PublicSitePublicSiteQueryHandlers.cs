@@ -57,7 +57,7 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
                 && c.TeacherUserId != null
                 && c.Term.Status == AcademicTermStatus.Open
                 && c.Term.EndDate >= today)
-            .Select(c => new { CourseId = c.CourseId!.Value, Name = c.Teacher!.FullName })
+            .Select(c => new { CourseId = c.CourseId!.Value, Name = (c.Teacher.FirstName + " " + c.Teacher.LastName) })
             .ToListAsync(cancellationToken);
         var teacherNames = teacherRows
             .GroupBy(r => r.CourseId)
@@ -128,7 +128,7 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
                 c.Level,
                 TermName = c.Term.Name,
                 TermStart = c.Term.StartDate,
-                TeacherName = c.Teacher != null ? c.Teacher.FullName : null,
+                TeacherName = c.Teacher != null ? (c.Teacher.FirstName + " " + c.Teacher.LastName) : null,
                 c.Capacity,
                 c.DeliveryMode,
                 c.Format,
@@ -155,7 +155,7 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
             .AsNoTracking()
             .Where(p => p.IsPublished && teacherUserIds.Contains(p.UserId) && p.User.IsActive)
             .OrderBy(p => p.SortOrder)
-            .Select(p => new PublicCourseTeacherDto(p.Id, p.User.FullName, p.Headline, p.PhotoUrl))
+            .Select(p => new PublicCourseTeacherDto(p.Id, (p.User.FirstName + " " + p.User.LastName), p.Headline, p.PhotoUrl))
             .ToListAsync(cancellationToken);
 
         var fee = await PublicSiteMap.LatestCourseFeeAsync(db, course.Id, cancellationToken);
@@ -254,7 +254,7 @@ public class GetPublicTeachersQueryHandler(IUnitOfWork db)
         var items = profiles
             .Select(p => new PublicTeacherCardDto(
                 p.Id,
-                p.User.FullName,
+                (p.User.FirstName + " " + p.User.LastName),
                 p.Headline,
                 p.PhotoUrl,
                 p.YearsOfExperience,
@@ -376,7 +376,7 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
         var openClasses = open
             .OrderBy(c => CefrLevels.Codes.ToList().IndexOf(c.Level)).ThenBy(c => c.Title)
             .Select(c => new PublicCourseClassDto(
-                c.Id, c.Title, c.Level, c.TermName, profile.User.FullName, c.Capacity,
+                c.Id, c.Title, c.Level, c.TermName, (profile.User.FirstName + " " + profile.User.LastName), c.Capacity,
                 Math.Max(0, c.Capacity - c.Active), openSlots.GetValueOrDefault(c.Id) ?? [], c.CourseId, c.CourseName,
                 c.DeliveryMode.ToString(), c.Format.ToString(), c.CourseId == null ? c.ProgramId : null, c.ProgramName))
             .ToList();
@@ -385,7 +385,7 @@ public class GetPublicTeacherQueryHandler(IUnitOfWork db)
         return ServiceResult<PublicTeacherDetailDto>.Ok(new PublicTeacherDetailDto(
             profile.Id,
             profile.UserId,
-            profile.User.FullName,
+            (profile.User.FirstName + " " + profile.User.LastName),
             profile.Headline,
             profile.Bio,
             profile.TeachingStyle,
@@ -537,8 +537,8 @@ public class GetReviewsAdminPageQueryHandler(IUnitOfWork db)
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var term = request.Search.Trim().ToLowerInvariant();
-            reviews = reviews.Where(r => (r.Author.FullName + "\n" + r.AuthorDisplayName + "\n"
-                    + (r.Teacher == null ? "" : r.Teacher.FullName) + "\n" + r.Comment)
+            reviews = reviews.Where(r => ((r.Author.FirstName + " " + r.Author.LastName) + "\n" + r.AuthorDisplayName + "\n"
+                    + (r.Teacher == null ? "" : (r.Teacher.FirstName + " " + r.Teacher.LastName)) + "\n" + r.Comment)
                 .ToLower().Replace("ي", "ی").Replace("ك", "ک").Replace("‌", " ")
                 .Replace("۰", "0").Replace("۱", "1").Replace("۲", "2").Replace("۳", "3").Replace("۴", "4")
                 .Replace("۵", "5").Replace("۶", "6").Replace("۷", "7").Replace("۸", "8").Replace("۹", "9")

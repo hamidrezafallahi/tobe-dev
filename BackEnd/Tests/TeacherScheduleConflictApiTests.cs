@@ -74,13 +74,17 @@ public class TeacherScheduleConflictApiTests : IClassFixture<InstituteApiFactory
 
         var otherEmail = $"tch{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var createTeacher = AuthedJson(director, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email = otherEmail,
-            fullName = "Other Teacher",
-            password = "Teacher#12345",
-            role = "Teacher"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email = otherEmail,
+    firstName = "Other",
+    lastName = "Teacher",
+    password = "Teacher#12345",
+    role = "Teacher",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         var teacherRes = await _client.SendAsync(createTeacher);
         teacherRes.EnsureSuccessStatusCode();
         var otherTeacherId = JsonDocument.Parse(await teacherRes.Content.ReadAsStringAsync())

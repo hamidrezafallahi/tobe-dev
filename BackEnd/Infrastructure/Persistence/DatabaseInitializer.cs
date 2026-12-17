@@ -89,13 +89,23 @@ public static class DatabaseInitializer
 
         password ??= DefaultSeedPassword;
 
-        var seedUsers = new (string Email, string FullName, string Role)[]
+        var configuredPhone = configuration["Seed:Phone"];
+        var normalizedPhone = LanguageInstitute.Application.Common.Identity.IdentityNormalizer.Phone(configuredPhone);
+        if (env.IsProduction() && !await db.Users.IgnoreQueryFilters().AnyAsync() &&
+            normalizedPhone.State != LanguageInstitute.Application.Common.Identity.IdentityValueState.Valid)
         {
-            ("director@institute.local", "Institute Director", RoleNames.Director),
-            ("teacher@institute.local", "Default Teacher", RoleNames.Teacher),
-            ("student@institute.local", "Default Student", RoleNames.Student),
-            ("staff@institute.local", "Institute Staff", RoleNames.Staff),
-            ("developer@institute.local", "System Developer", RoleNames.Developer)
+            logger.LogError("Set a valid international Seed:Phone before bootstrapping production accounts.");
+            return;
+        }
+        var seedPhone = normalizedPhone.Canonical ?? "+12025550123";
+
+        var seedUsers = new (string Email, string FirstName, string LastName, string Role)[]
+        {
+            ("director@institute.local", "Institute", "Director", RoleNames.Director),
+            ("teacher@institute.local", "Default", "Teacher", RoleNames.Teacher),
+            ("student@institute.local", "Default", "Student", RoleNames.Student),
+            ("staff@institute.local", "Institute", "Staff", RoleNames.Staff),
+            ("developer@institute.local", "System", "Developer", RoleNames.Developer)
         };
 
         // Bootstrap users only when the directory is empty. Their emails are mutable login
@@ -104,10 +114,11 @@ public static class DatabaseInitializer
         User? student = null;
         if (!await db.Users.IgnoreQueryFilters().AnyAsync())
         {
-            foreach (var (email, fullName, roleName) in seedUsers)
+            foreach (var (email, firstName, lastName, roleName) in seedUsers)
             {
                 var role = await db.Roles.FirstAsync(r => r.Name == roleName);
-                var user = User.Create(email, "temp", fullName, role.Id);
+                var user = User.Create(email, "temp", firstName, lastName, role.Id, seedPhone,
+                    username: roleName.ToLowerInvariant(), isForeignNational: true);
                 user.SetPasswordHash(passwordHasher.HashPassword(user, password));
                 user.SetMustChangePassword(false);
                 db.Users.Add(user);

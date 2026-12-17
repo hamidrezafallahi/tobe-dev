@@ -191,13 +191,17 @@ public class EnrollmentStatusTests : IClassFixture<InstituteApiFactory>
     {
         var email = $"stu{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "Status Student",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Status",
+    lastName = "Student",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         var res = await _client.SendAsync(req);
         res.EnsureSuccessStatusCode();
         var id = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();

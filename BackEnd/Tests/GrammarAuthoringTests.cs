@@ -73,13 +73,17 @@ public class GrammarAuthoringTests : IClassFixture<InstituteApiFactory>
 
         var otherEmail = $"gth{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var createUser = AuthedJson(director, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email = otherEmail,
-            fullName = "Other Grammar Teacher",
-            password = "Teacher#12345",
-            role = "Teacher"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email = otherEmail,
+    firstName = "Other",
+    lastName = "Grammar Teacher",
+    password = "Teacher#12345",
+    role = "Teacher",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         (await _client.SendAsync(createUser)).EnsureSuccessStatusCode();
         var other = await LoginAsync(otherEmail, "Teacher#12345");
 

@@ -1,5 +1,6 @@
 "use client";
 
+import PhoneCountrySelect from "@components/site/PhoneCountrySelect";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
@@ -28,7 +29,11 @@ export default function JoinClient({ token }: { token: string }) {
   const { run } = useAction();
   const [error, setError] = useState<string | null>(null);
   const [asGuest, setAsGuest] = useState(false);
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [phoneCountryCode, setPhoneCountryCode] = useState("IR");
+  const [isForeignNational, setIsForeignNational] = useState(false);
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
 
@@ -59,8 +64,8 @@ export default function JoinClient({ token }: { token: string }) {
 
   async function joinAsGuest(e: FormEvent) {
     e.preventDefault();
-    const fullName = name.trim();
-    if (!fullName) return;
+    const fullName = `${firstName.trim()} ${lastName.trim()}`;
+    if (!firstName.trim() || !lastName.trim() || !phone.trim()) return;
     setBusy(true);
     setError(null);
     try {
@@ -68,7 +73,7 @@ export default function JoinClient({ token }: { token: string }) {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, fullName }),
+        body: JSON.stringify({ token, firstName, lastName, phone, phoneCountryCode, isForeignNational }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         isSuccess?: boolean;
@@ -112,7 +117,7 @@ export default function JoinClient({ token }: { token: string }) {
         <h1 className="h2">{title}</h1>
         {showForm ? (
           <>
-            <p className="mut">{t("joinPage.nameOnly")}</p>
+            <p className="mut">{t("registration.sub")}</p>
             {error ? (
               <div className="note bad" role="alert" style={{ width: "100%", textAlign: "start" }}>
                 <Icon name="alert" />
@@ -120,21 +125,29 @@ export default function JoinClient({ token }: { token: string }) {
               </div>
             ) : null}
             <form className="flex flex-col gap-4" style={{ width: "100%", textAlign: "start" }} onSubmit={(e) => void joinAsGuest(e)}>
-              <Field label={t("joinPage.yourName")} htmlFor="guest-name">
+              <Field label={t("registration.firstName")} htmlFor="guest-name">
                 <input
                   id="guest-name"
                   className="inp"
                   name="name"
-                  autoComplete="name"
+                  autoComplete="given-name"
                   placeholder={t("joinPage.namePlaceholder")}
                   maxLength={NAME_MAX}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
                   required
                   autoFocus
                 />
               </Field>
-              <button type="submit" className="btn pri block" disabled={busy || !name.trim()}>
+              <Field label={t("registration.lastName")}>
+                <input className="inp" value={lastName} onChange={e => setLastName(e.target.value)} maxLength={NAME_MAX} required autoComplete="family-name" />
+              </Field>
+              <Field label={t("registration.phone")}>
+                <PhoneCountrySelect value={phoneCountryCode} onChange={setPhoneCountryCode} />
+                <input className="inp ltr" type="tel" value={phone} onChange={e => setPhone(e.target.value)} required maxLength={128} autoComplete="tel" />
+              </Field>
+              <label className="flex gap-2"><input type="checkbox" checked={isForeignNational} onChange={e => setIsForeignNational(e.target.checked)} />{t("identityAdmin.foreignNational")}</label>
+              <button type="submit" className="btn pri block" disabled={busy || !firstName.trim() || !lastName.trim() || !phone.trim()}>
                 <Icon name="video" size="s" />
                 {busy ? t("joinPage.entering") : t("joinPage.asGuest")}
               </button>

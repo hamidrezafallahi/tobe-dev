@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -52,7 +52,7 @@ public class GetMyAnnouncementsQueryHandler(IUnitOfWork db)
                 a.ClassId,
                 a.Class.Title,
                 a.AuthorUserId,
-                a.Author.FullName,
+                (a.Author.FirstName + " " + a.Author.LastName),
                 a.Title,
                 a.Body,
                 a.PublishedAt))
@@ -75,7 +75,7 @@ public class GetMyAnnouncementsQueryHandler(IUnitOfWork db)
                     0,
                     b.TargetName ?? string.Empty,
                     b.AuthorUserId,
-                    b.Author.FullName,
+                    (b.Author.FirstName + " " + b.Author.LastName),
                     b.Title,
                     b.Body,
                     b.PublishedAt))

@@ -183,13 +183,17 @@ public class SessionFilesTests : IClassFixture<InstituteApiFactory>
     {
         var email = $"sf{Guid.NewGuid():N}"[..12] + "@institute.local";
         var id = await PostForIdAsync(director, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "Files Student",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Files",
+    lastName = "Student",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         if (classId is int cid)
             (await SendAsync(director, HttpMethod.Post, $"/api/Classes/{cid}/enroll", new { studentUserId = id })).EnsureSuccessStatusCode();
         return await LoginAsync(email, "Student#12345");

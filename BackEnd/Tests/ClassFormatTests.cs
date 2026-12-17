@@ -320,14 +320,15 @@ public class ClassFormatTests : IClassFixture<InstituteApiFactory>
     {
         var before = _factory.SmsSender.Sent.Count;
         var res = await _client.PostAsJsonAsync("/api/PlacementRequests", new
-        {
-            firstName = "Sara",
-            lastName = "Ahmadi",
-            phone = "09121112233",
-            age = 30,
-            language = "English",
-            preferredMode = "InPerson"
-        });
+{
+    firstName = "Sara",
+    lastName = "Ahmadi",
+    phone = "09121112233",
+    age = 30,
+    language = "English",
+    preferredMode = "InPerson",
+    phoneCountryCode = "IR"
+});
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Contains("حضوری", _factory.SmsSender.Sent.Skip(before).Single().Text);
 
@@ -441,13 +442,17 @@ public class ClassFormatTests : IClassFixture<InstituteApiFactory>
     private async Task<int> CreateStudentAsync(string token)
     {
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email = $"fmt{Guid.NewGuid():N}"[..12] + "@institute.local",
-            fullName = "Format Student",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email = $"fmt{Guid.NewGuid():N}"[..12] + "@institute.local",
+    firstName = "Format",
+    lastName = "Student",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         return Data(await _client.SendAsync(req)).GetProperty("id").GetInt32();
     }
 

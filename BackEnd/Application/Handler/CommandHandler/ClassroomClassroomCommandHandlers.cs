@@ -39,7 +39,7 @@ public class AddSessionFileCommandHandler(IUnitOfWork db)
         await db.SaveChangesAsync(cancellationToken);
 
         return ServiceResult<SessionFileDto>.Ok(new SessionFileDto(
-            item.Id, item.Title, item.MediaType.ToString(), item.MimeType, item.UploadedByUserId, access.User.FullName, item.CreatedAt,
+            item.Id, item.Title, item.MediaType.ToString(), item.MimeType, item.UploadedByUserId, (access.User.FirstName + " " + access.User.LastName), item.CreatedAt,
             item.PlaybackStatus.ToString()));
     }
 }
@@ -581,6 +581,6 @@ public class SetLibraryVisibilityCommandHandler(IUnitOfWork db)
             .ToListAsync(cancellationToken);
         return ServiceResult<LibraryAdminItemDto>.Ok(new LibraryAdminItemDto(
             item.Id, item.Title, item.Description, item.MediaType, item.MimeType, item.FilePath, item.Level,
-            item.IsPublic, classes, item.UploadedBy.FullName, item.CreatedAt));
+            item.IsPublic, classes, (item.UploadedBy.FirstName + " " + item.UploadedBy.LastName), item.CreatedAt));
     }
 }

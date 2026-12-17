@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common;
 using LanguageInstitute.Application.Common.Interfaces;
@@ -412,7 +412,7 @@ public class ChangeEnrollmentStatusCommandHandler(
             await WaitlistService.TryOfferNextAsync(db, enrollment.ClassId, cancellationToken, queue);
 
         return ServiceResult<ClassEnrollmentDto>.Ok(
-            EnrollmentMap.ToDto(enrollment, enrollment.Student.FullName, enrollment.Student.Email));
+            EnrollmentMap.ToDto(enrollment, (enrollment.Student.FirstName + " " + enrollment.Student.LastName), enrollment.Student.Email));
     }
 }
 
@@ -504,12 +504,12 @@ public class TransferEnrollmentCommandHandler(
                 "Student is already enrolled in the target class.");
         }
 
-        await notifier.EnrollmentTransferredAsync(targetEnrollment, targetClass, source.Student.FullName);
+        await notifier.EnrollmentTransferredAsync(targetEnrollment, targetClass, (source.Student.FirstName + " " + source.Student.LastName));
         await WaitlistService.TryOfferNextAsync(db, source.ClassId, cancellationToken, queue);
 
         return ServiceResult<EnrollmentTransferResultDto>.Ok(new EnrollmentTransferResultDto(
-            EnrollmentMap.ToDto(source, source.Student.FullName, source.Student.Email),
-            EnrollmentMap.ToDto(targetEnrollment, source.Student.FullName, source.Student.Email)));
+            EnrollmentMap.ToDto(source, (source.Student.FirstName + " " + source.Student.LastName), source.Student.Email),
+            EnrollmentMap.ToDto(targetEnrollment, (source.Student.FirstName + " " + source.Student.LastName), source.Student.Email)));
     }
 }
 

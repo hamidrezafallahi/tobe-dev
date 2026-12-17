@@ -95,11 +95,32 @@ public class PublicClassLinkTests : IClassFixture<InstituteApiFactory>
         var token = await EnableLinkAsync(teacher, sessionId);
 
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await _client.PostAsJsonAsync($"/api/LiveSessions/public/{token}/guest", new { fullName = "  " })).StatusCode);
+            (await _client.PostAsJsonAsync($"/api/LiveSessions/public/{token}/guest", new
+{
+    firstName = "",
+    lastName = "Fixture",
+    phone = "+12025550123",
+    isForeignNational = true,
+    phoneCountryCode = "IR"
+})).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound,
-            (await _client.PostAsJsonAsync("/api/LiveSessions/public/not-a-real-token-xxxx/guest", new { fullName = "Sara" })).StatusCode);
+            (await _client.PostAsJsonAsync("/api/LiveSessions/public/not-a-real-token-xxxx/guest", new
+{
+    firstName = "Sara",
+    lastName = "Fixture",
+    phone = "+12025550123",
+    isForeignNational = true,
+    phoneCountryCode = "IR"
+})).StatusCode);
 
-        var res = await _client.PostAsJsonAsync($"/api/LiveSessions/public/{token}/guest", new { fullName = "Sara" });
+        var res = await _client.PostAsJsonAsync($"/api/LiveSessions/public/{token}/guest", new
+{
+    firstName = "Sara",
+    lastName = "Fixture",
+    phone = "+12025550123",
+    isForeignNational = true,
+    phoneCountryCode = "IR"
+});
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         var data = (await JsonAsync(res)).GetProperty("data");
         Assert.Equal(sessionId, data.GetProperty("sessionId").GetInt32());
@@ -137,7 +158,14 @@ public class PublicClassLinkTests : IClassFixture<InstituteApiFactory>
         await teacherHub.InvokeAsync("SetLockJoin", true);
 
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await _client.PostAsJsonAsync($"/api/LiveSessions/public/{token}/guest", new { fullName = "Late" })).StatusCode);
+            (await _client.PostAsJsonAsync($"/api/LiveSessions/public/{token}/guest", new
+{
+    firstName = "Late",
+    lastName = "Fixture",
+    phone = "+12025550123",
+    isForeignNational = true,
+    phoneCountryCode = "IR"
+})).StatusCode);
     }
 
     private async Task<string> EnableLinkAsync(string teacher, int sessionId)
@@ -171,13 +199,17 @@ public class PublicClassLinkTests : IClassFixture<InstituteApiFactory>
     {
         var email = $"pl{Guid.NewGuid():N}"[..12] + "@institute.local";
         var id = await PostForIdAsync(director, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "Link Visitor",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Link",
+    lastName = "Visitor",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         return (await LoginAsync(email, "Student#12345"), id);
     }
 

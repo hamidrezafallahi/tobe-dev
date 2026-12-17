@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common;
@@ -159,10 +159,10 @@ public class AcceptWaitlistOfferCommandHandler(
         db.ClassEnrollments.Add(enrollment);
         await db.SaveChangesAsync(cancellationToken);
 
-        await notifier.WaitlistAcceptedAsync(enrollment, entry.Class, entry.Student.FullName);
+        await notifier.WaitlistAcceptedAsync(enrollment, entry.Class, (entry.Student.FirstName + " " + entry.Student.LastName));
 
         return ServiceResult<ClassEnrollmentDto>.Ok(
-            EnrollmentMap.ToDto(enrollment, entry.Student.FullName, entry.Student.Email));
+            EnrollmentMap.ToDto(enrollment, (entry.Student.FirstName + " " + entry.Student.LastName), entry.Student.Email));
     }
 }
 

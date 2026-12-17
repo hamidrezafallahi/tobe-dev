@@ -26,7 +26,7 @@ public sealed class SessionFeedbackInboxHandler(IUnitOfWork db)
             .Skip((page - 1) * size).Take(size)
             .Select(row => new
             {
-                row.Id, row.LiveSessionId, row.LiveSession.Class.Title, row.LiveSession.Teacher.FullName,
+                row.Id, row.LiveSessionId, row.LiveSession.Class.Title, FullName=(row.LiveSession.Teacher.FirstName + " " + row.LiveSession.Teacher.LastName),
                 row.LiveSession.StartedAt, row.Rating, row.Tags, row.Comment, row.CreatedAt
             }).ToListAsync(ct);
         return ServiceResult<PagedListDto<SessionFeedbackInboxItem>>.Ok(new(records.Select(row => new SessionFeedbackInboxItem(row.Id, row.LiveSessionId, row.Title,

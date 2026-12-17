@@ -15,7 +15,9 @@ public record UserDto(
     string? Phone,
     string Role,
     bool IsActive,
-    bool MustChangePassword);
+    bool MustChangePassword,
+    string FirstName,
+    string LastName);
 
 public record IceServerDto(string Urls, string? Username, string? Credential);
 

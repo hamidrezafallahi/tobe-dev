@@ -110,7 +110,17 @@ public class NotificationEventTests : IClassFixture<WebPushApiFactory>
         var name = $"Newcomer {Guid.NewGuid():N}"[..16];
         DrainQueue();
 
-        var res = await _client.PostAsJsonAsync("/api/Identity/register", new { email, password = StudentPassword, fullName = name, isForeignNational = true, username = $"public.{Guid.NewGuid():N}" });
+        var res = await _client.PostAsJsonAsync("/api/Identity/register", new
+{
+    email,
+    password = StudentPassword,
+    firstName = (name).Split(' ', 2)[0],
+    lastName = (name).Contains(' ') ? (name)[((name).IndexOf(' ') + 1)..] : "Fixture",
+    isForeignNational = true,
+    username = $"public.{Guid.NewGuid():N}",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         res.EnsureSuccessStatusCode();
 
         var staffId = await UserIdAsync("staff@institute.local");
@@ -488,7 +498,18 @@ public class NotificationEventTests : IClassFixture<WebPushApiFactory>
     {
         var email = $"evt{Guid.NewGuid():N}"[..12] + "@institute.local";
         var name = $"Learner {Guid.NewGuid():N}"[..16];
-        var res = await PostAsync(token, "/api/Users", new { isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}", email, fullName = name, password = StudentPassword, role = "Student" });
+        var res = await PostAsync(token, "/api/Users", new
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = (name).Split(' ', 2)[0],
+    lastName = (name).Contains(' ') ? (name)[((name).IndexOf(' ') + 1)..] : "Fixture",
+    password = StudentPassword,
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         res.EnsureSuccessStatusCode();
         return (IdOf(await res.Content.ReadAsStringAsync()), email, name);
     }

@@ -138,7 +138,18 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var colleague = $"col{Guid.NewGuid():N}"[..12] + "@institute.local";
-        (await PostAsync(director, "/api/Users", new { isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}", email = colleague, fullName = "Colleague", password = Password, role = "Staff" })).EnsureSuccessStatusCode();
+        (await PostAsync(director, "/api/Users", new
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email = colleague,
+    firstName = "Colleague",
+    lastName = "Fixture",
+    password = Password,
+    role = "Staff",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+})).EnsureSuccessStatusCode();
         var staff = await LoginAsync("staff@institute.local", "ChangeMe!123");
         var marker = Marker();
 
@@ -258,7 +269,18 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
     private async Task<(int Id, string Email)> CreateStudentAsync(string token)
     {
         var email = $"stu{Guid.NewGuid():N}"[..12] + "@institute.local";
-        var res = await PostAsync(token, "/api/Users", new { isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}", email, fullName = "Audience Student", password = Password, role = "Student" });
+        var res = await PostAsync(token, "/api/Users", new
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Audience",
+    lastName = "Student",
+    password = Password,
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         res.EnsureSuccessStatusCode();
         return (Id(await res.Content.ReadAsStringAsync()), email);
     }

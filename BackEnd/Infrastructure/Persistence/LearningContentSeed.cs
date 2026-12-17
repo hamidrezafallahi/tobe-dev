@@ -36,8 +36,28 @@ internal static class LearningContentSeed
 
     public static async Task SeedAsync(AppDbContext db, ILogger logger)
     {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        if (db.Database.IsNpgsql())
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(20261217, 1001)");
         await SeedGrammarAsync(db, logger);
         await SeedVocabularyAsync(db, logger);
+        await CorrectInitialGrammarPublicationAsync(db, logger);
+        await tx.CommitAsync();
+    }
+
+    private static async Task CorrectInitialGrammarPublicationAsync(AppDbContext db, ILogger logger)
+    {
+        const string correction = "GrammarSeedPublicationV1";
+        if (await db.AuditLogs.IgnoreQueryFilters().AnyAsync(a => a.Action == correction && a.EntityType == "LearningContentSeed"))
+            return;
+        var slugs = Read<GrammarSeed>(GrammarFile).Select(g => g.Slug).Where(s => s != null).ToArray();
+        var rows = await db.GrammarLessons.Where(g => slugs.Contains(g.Slug) && !g.IsPublished && g.UpdatedAt == null).ToListAsync();
+        // Only untouched seed rows are corrected; later administrator publication choices are retained.
+        foreach (var lesson in rows) lesson.Publish();
+        db.AuditLogs.Add(AuditLog.Create(correction, "LearningContentSeed", 1, null,
+            afterJson: JsonSerializer.Serialize(new { published = rows.Count })));
+        await db.SaveChangesAsync();
+        logger.LogInformation("Applied initial grammar seed publication correction to {Count} untouched entries", rows.Count);
     }
 
     private static async Task SeedGrammarAsync(AppDbContext db, ILogger logger)
@@ -54,7 +74,7 @@ internal static class LearningContentSeed
             {
                 var lesson = GrammarLesson.Create(
                     item.Title, item.Slug ?? string.Empty, item.Summary, item.Level,
-                    item.ContentHtml, item.ContentMd, item.PdfPath, item.IsPublished);
+                    item.ContentHtml, item.ContentMd, item.PdfPath, isPublished: true);
                 if (!known.Add(lesson.Slug))
                     continue;
                 if (item.Practice is { Count: > 0 })

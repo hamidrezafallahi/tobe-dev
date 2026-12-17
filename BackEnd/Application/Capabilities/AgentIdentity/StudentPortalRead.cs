@@ -45,7 +45,7 @@ public sealed class StudentPortalReadHandler(IUnitOfWork db, ISender sender) :
     {
         var row = await db.Users.AsNoTracking().Where(u => u.Id == request.UserId && !u.IsDeleted &&
             u.IsActive && !u.MustChangePassword && u.Role.Name == "Student")
-            .Select(u => new StudentProfileCard(u.FullName, u.Role.Name)).SingleOrDefaultAsync(ct);
+            .Select(u => new StudentProfileCard((u.FirstName + " " + u.LastName), u.Role.Name)).SingleOrDefaultAsync(ct);
         return row == null ? new(false, "not_found", null) : new(true, null, row);
     }
 

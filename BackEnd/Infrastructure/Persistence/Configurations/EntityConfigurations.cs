@@ -36,8 +36,11 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.Username).HasMaxLength(64);
         builder.HasIndex(x => x.Username).IsUnique().HasFilter("\"IsDeleted\" = false AND \"Username\" IS NOT NULL");
         builder.Property(x => x.PasswordHash).IsRequired();
-        builder.Property(x => x.FullName).HasMaxLength(200).IsRequired();
-        builder.Property(x => x.Phone).HasMaxLength(30);
+        builder.Ignore(x => x.FullName);
+        builder.Property(x => x.FirstName).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.LastName).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.Phone).HasMaxLength(16).IsRequired();
+        builder.Property(x => x.IsForeignNational).IsRequired();
         builder.HasIndex(x => x.Phone).HasFilter("\"IsDeleted\" = false AND \"Phone\" IS NOT NULL");
         builder.Property(x => x.MustChangePassword).HasDefaultValue(false);
         builder.HasOne(x => x.Role).WithMany(r => r.Users).HasForeignKey(x => x.RoleId)

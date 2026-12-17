@@ -156,12 +156,12 @@ public class GetQuizResultsQueryHandler(IUnitOfWork db)
         var rows = await db.QuizAttempts.AsNoTracking()
             .Where(a => a.QuizId == quiz.Id && a.CompletedAt != null)
             .OrderByDescending(a => a.Score)
-            .Select(a => new QuizResultRowDto(a.StudentUserId, a.Student.FullName, a.Score, a.CorrectCount, a.TotalQuestions, a.CompletedAt))
+            .Select(a => new QuizResultRowDto(a.StudentUserId, (a.Student.FirstName + " " + a.Student.LastName), a.Score, a.CorrectCount, a.TotalQuestions, a.CompletedAt))
             .ToListAsync(cancellationToken);
 
         var students = await db.ClassEnrollments.AsNoTracking()
             .Where(e => e.ClassId == quiz.ClassId && e.Status == EnrollmentStatus.Active)
-            .Select(e => new QuizMissingStudentDto(e.StudentUserId, e.Student.FullName))
+            .Select(e => new QuizMissingStudentDto(e.StudentUserId, (e.Student.FirstName + " " + e.Student.LastName)))
             .ToListAsync(cancellationToken);
         var taken = rows.Select(r => r.StudentUserId).ToHashSet();
         var notTaken = students.Where(s => !taken.Contains(s.StudentUserId)).OrderBy(s => s.StudentName).ToList();

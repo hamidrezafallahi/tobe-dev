@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common;
 using LanguageInstitute.Application.Common.Identity;
@@ -17,7 +17,8 @@ public class RegisterStudentCommandValidator : AbstractValidator<RegisterStudent
     {
         RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
         RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(256);
-        RuleFor(x => x.FullName).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.FirstName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.LastName).NotEmpty().MaximumLength(100);
     }
 }
 
@@ -50,8 +51,8 @@ public class RegisterStudentCommandHandler(
         if (studentRole is null)
             return ServiceResult<AuthTokensDto>.Failed("Student role is not configured.");
 
-        var user = User.Create(email.Canonical, "temp", request.FullName, studentRole.Id, phone.Canonical,
-            username: username, isForeignNational: request.IsForeignNational);
+        var user = User.Create(email.Canonical, "temp", request.FirstName, request.LastName, studentRole.Id, phone.Canonical,
+            username: username, isForeignNational: foreign);
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password));
         db.Users.Add(user);
         AuthTokensDto tokens;

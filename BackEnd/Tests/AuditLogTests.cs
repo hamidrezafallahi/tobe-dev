@@ -83,13 +83,15 @@ public class AuditLogTests : IClassFixture<InstituteApiFactory>
         // Role change (Student → Teacher then back is not needed; create dedicated user)
         var roleUser = await CreateStudentAsync(director, "Role audit");
         using (var upd = AuthedJson(director, HttpMethod.Put, $"/api/Users/{roleUser.Id}", new
-               {
-                   fullName = roleUser.FullName,
-                   phone = (string?)null,
-                   role = "Teacher",
-                   isActive = true,
-                   newPassword = (string?)null
-               }))
+{
+    firstName = (roleUser.FullName).Split(' ', 2)[0],
+    lastName = (roleUser.FullName).Contains(' ') ? (roleUser.FullName)[((roleUser.FullName).IndexOf(' ') + 1)..] : "Fixture",
+    phone = (string? )null,
+    role = "Teacher",
+    isActive = true,
+    newPassword = (string? )null,
+    phoneCountryCode = "IR"
+}))
         {
             (await _client.SendAsync(upd)).EnsureSuccessStatusCode();
         }
@@ -246,13 +248,17 @@ public class AuditLogTests : IClassFixture<InstituteApiFactory>
         var email = $"aud{Guid.NewGuid():N}"[..12] + "@institute.local";
         var name = fullName ?? "Audit Student";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = name,
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = (name).Split(' ', 2)[0],
+    lastName = (name).Contains(' ') ? (name)[((name).IndexOf(' ') + 1)..] : "Fixture",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         var res = await _client.SendAsync(req);
         res.EnsureSuccessStatusCode();
         var id = JsonDocument.Parse(await res.Content.ReadAsStringAsync())

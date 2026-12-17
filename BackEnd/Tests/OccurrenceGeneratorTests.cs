@@ -129,11 +129,17 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
         // Isolate this teacher from other schedule fixtures; keep the actual conflict rule.
         var suffix = Guid.NewGuid().ToString("N");
         using var teacher = AuthedJson(director, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{suffix}",
-            email = $"occmine{suffix}@institute.local", fullName = "Occurrence Mine Teacher",
-            password = "Teacher#12345", role = "Teacher"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{suffix}",
+    email = $"occmine{suffix}@institute.local",
+    firstName = "Occurrence",
+    lastName = "Mine Teacher",
+    password = "Teacher#12345",
+    role = "Teacher",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         using var teacherResponse = await _client.SendAsync(teacher);
         Assert.True(teacherResponse.IsSuccessStatusCode, await teacherResponse.Content.ReadAsStringAsync());
         var teacherId = JsonDocument.Parse(await teacherResponse.Content.ReadAsStringAsync())
@@ -173,14 +179,17 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
         // Use an isolated teacher so this fixed slot cannot collide with other fixture classes.
         var suffix = Guid.NewGuid().ToString("N");
         using var teacher = AuthedJson(director, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true,
-            username = $"fixture.{suffix}",
-            email = $"occ{suffix}@institute.local",
-            fullName = "Occurrence List Teacher",
-            password = "Teacher#12345",
-            role = "Teacher"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{suffix}",
+    email = $"occ{suffix}@institute.local",
+    firstName = "Occurrence",
+    lastName = "List Teacher",
+    password = "Teacher#12345",
+    role = "Teacher",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         using var teacherResponse = await _client.SendAsync(teacher);
         Assert.True(teacherResponse.IsSuccessStatusCode, await teacherResponse.Content.ReadAsStringAsync());
         var teacherId = JsonDocument.Parse(await teacherResponse.Content.ReadAsStringAsync())

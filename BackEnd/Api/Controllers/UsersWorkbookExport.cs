@@ -35,8 +35,8 @@ internal static class UsersWorkbookExport
                 ct.ThrowIfCancellationRequested();
                 writer.WriteElement(new Row(
                     new Cell { DataType = CellValues.Number, CellValue = new CellValue(user.Id.ToString(CultureInfo.InvariantCulture)) },
-                    TextCell(user.FullName), TextCell(user.Email), TextCell(user.Phone ?? ""), TextCell(user.Role),
-                    TextCell(""), BooleanCell(user.IsActive), TextCell(""), TextCell(""), BooleanCell(user.MustChangePassword)) { RowIndex = ++rowIndex });
+                    TextCell(user.FirstName), TextCell(user.LastName), TextCell(user.Email), TextCell(user.Phone ?? ""), TextCell(user.Role),
+                    TextCell(""), BooleanCell(user.IsActive), TextCell(""), TextCell(""), TextCell(""), BooleanCell(user.MustChangePassword)) { RowIndex = ++rowIndex });
             }
             writer.WriteEndElement();
             writer.WriteEndElement();
@@ -62,15 +62,17 @@ internal static class UsersWorkbookExport
             var users = book.AddNewPart<WorksheetPart>();
             var guide = book.AddNewPart<WorksheetPart>();
             var columns = new Columns();
-            for (uint i = 1; i <= 9; i++)
-                columns.Append(new Column { Min = i, Max = i, Width = i is 2 or 3 ? 30 : 22,
-                    CustomWidth = true, Style = i is 4 or 6 or 9 ? 1u : 0u });
+            for (uint i = 1; i <= 11; i++)
+                columns.Append(new Column { Min = i, Max = i, Width = i is 2 or 3 or 4 ? 30 : 22,
+                    CustomWidth = true, Style = i is 5 or 7 or 10 ? 1u : 0u });
             users.Worksheet = new Worksheet(columns, new SheetData(
                 new Row(UsersWorkbookImport.Headers.Select(TextCell)) { RowIndex = 1 }));
             var notes = new[] {
                 new[] { "Column", "Instructions / راهنما" },
                 new[] { "ID", "Blank for creation; existing ID for edits / برای ایجاد خالی؛ برای ویرایش شناسه" },
-                new[] { "FullName", "Required for new users / نام کامل" },
+                new[] { "FirstName", "Required for new users / نام" },
+                new[] { "LastName", "Required for new users / نام خانوادگی" },
+                new[] { "PhoneCountryCode", "ISO country code for national phone input (e.g. IR, US, GB); optional with + international numbers" },
                 new[] { "Email", "Optional; may be shared / اختیاری و یکتا در صورت ورود" },
                 new[] { "Phone", "Required for creation, text, include country code; may be shared / متن، با کد کشور، قابل اشتراک" },
                 new[] { "Role", "Student, Teacher, Staff, Director (subject to permissions)" },

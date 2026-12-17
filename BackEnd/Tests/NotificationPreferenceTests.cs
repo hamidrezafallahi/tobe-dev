@@ -342,7 +342,18 @@ public class NotificationPreferenceTests : IClassFixture<WebPushApiFactory>
     private async Task<(int Id, string Email)> CreateStudentAsync(string token)
     {
         var email = $"pref{Guid.NewGuid():N}"[..12] + "@institute.local";
-        var res = await PostAsync(token, "/api/Users", new { isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}", email, fullName = "Prefs Student", password = StudentPassword, role = "Student" });
+        var res = await PostAsync(token, "/api/Users", new
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Prefs",
+    lastName = "Student",
+    password = StudentPassword,
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         res.EnsureSuccessStatusCode();
         return (IdOf(await res.Content.ReadAsStringAsync()), email);
     }

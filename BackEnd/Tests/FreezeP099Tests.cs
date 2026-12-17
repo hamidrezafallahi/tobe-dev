@@ -66,22 +66,28 @@ public class FreezeP099Tests : IClassFixture<InstituteApiFactory>
         var email = $"p99{Guid.NewGuid():N}"[..12] + "@institute.local";
 
         using var missing = AuthedJson(staff, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "P099 No Password",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "P099",
+    lastName = "No Password",
+    role = "Student"
+});
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(missing)).StatusCode);
 
         using var ok = AuthedJson(staff, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "P099 With Password",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "P099",
+    lastName = "With Password",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         var res = await _client.SendAsync(ok);
         res.EnsureSuccessStatusCode();
         var token = await LoginAsync(email, "Student#12345");

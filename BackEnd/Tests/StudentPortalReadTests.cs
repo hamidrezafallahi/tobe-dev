@@ -26,8 +26,8 @@ public sealed class StudentPortalReadTests : IClassFixture<InstituteApiFactory>
         var marker = "portal-" + Guid.NewGuid().ToString("N");
         var role = await db.Users.Where(u => u.Role.Name == "Student").Select(u => u.RoleId).FirstAsync();
         var teacher = await db.Users.Where(u => u.Role.Name == "Teacher").Select(u => u.Id).FirstAsync();
-        var owner = User.Create(null, "synthetic-hash", "Portal owner", role, username: marker+"-own", isForeignNational: true);
-        var other = User.Create(null, "synthetic-hash", "Portal other", role, username: marker+"-other", isForeignNational: true);
+        var owner = User.Create(null, "synthetic-hash", "Portal", "owner", role, phone: "+12025550123", username: marker+"-own", isForeignNational: true);
+        var other = User.Create(null, "synthetic-hash", "Portal", "other", role, phone: "+12025550123", username: marker+"-other", isForeignNational: true);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var now = DateTime.UtcNow;
         var term = AcademicTerm.Create(marker, marker[..20], today, today.AddDays(40));

@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Identity;
 using LanguageInstitute.Application.Common.Interfaces;
@@ -15,7 +15,8 @@ public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
     {
         RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
         RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(256);
-        RuleFor(x => x.FullName).NotEmpty();
+        RuleFor(x => x.FirstName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.LastName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Role).NotEmpty()
             .Must(r => RoleNames.All.Contains(r, StringComparer.OrdinalIgnoreCase))
             .WithMessage("Invalid role.");
@@ -54,7 +55,7 @@ public class CreateUserCommandHandler(
             return ServiceResult<UserDto>.Conflict("Username is already registered.");
 
         var email = IdentityNormalizer.Email(request.Email);
-        var phone = IdentityNormalizer.Phone(request.Phone);
+        var phone = IdentityNormalizer.Phone(request.Phone, request.PhoneCountryCode);
         if (email.State == IdentityValueState.Invalid || IdentityReservation.IsInternalEmail(email.Canonical))
             return ServiceResult<UserDto>.Failed("Use a valid email address.");
         if (phone.State != IdentityValueState.Valid)
@@ -63,15 +64,15 @@ public class CreateUserCommandHandler(
         if (role is null)
             return ServiceResult<UserDto>.Failed("Role not found.");
 
-        var user = User.Create(email.Canonical, "temp", request.FullName, role.Id, phone.Canonical, request.CurrentUserId,
-            username, request.IsForeignNational);
+        var user = User.Create(email.Canonical, "temp", request.FirstName, request.LastName, role.Id, phone.Canonical, request.CurrentUserId,
+            username, foreign);
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password), request.CurrentUserId);
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email ?? "", user.FullName, user.Phone, role.Name, user.IsActive, user.MustChangePassword));
+            user.Id, user.Email ?? "", user.FullName, user.Phone, role.Name, user.IsActive, user.MustChangePassword, user.FirstName, user.LastName));
     }
 }
 
@@ -119,7 +120,7 @@ public class UpdateUserCommandHandler(
             !(request.KeepEmptyProfileFields && string.IsNullOrWhiteSpace(request.Phone)) &&
             !IdentityReservation.IsSamePhone(user.Phone, request.Phone))
         {
-            var normalized = IdentityNormalizer.Phone(request.Phone);
+            var normalized = IdentityNormalizer.Phone(request.Phone, request.PhoneCountryCode);
             if (normalized.State != IdentityValueState.Valid)
                 return ServiceResult<UserDto>.Failed("Use a valid phone number.");
             phone = normalized.Canonical;
@@ -148,9 +149,16 @@ public class UpdateUserCommandHandler(
         bool loginIdentityChanged = nationality != user.IsForeignNational ||
             !string.Equals(username, user.Username, StringComparison.Ordinal);
 
-        bool rename = request.FullNameSpecified || request.FullName is not null;
-        if (rename && (string.IsNullOrWhiteSpace(request.FullName) || request.FullName.Trim().Length > 200))
-            return ServiceResult<UserDto>.Failed("Full name is required and must not exceed 200 characters.");
+        var firstName = request.FirstNameSpecified || request.FirstName is not null ? request.FirstName : user.FirstName;
+        var lastName = request.LastNameSpecified || request.LastName is not null ? request.LastName : user.LastName;
+        if (request.KeepEmptyProfileFields)
+        {
+            if (string.IsNullOrWhiteSpace(firstName)) firstName = user.FirstName;
+            if (string.IsNullOrWhiteSpace(lastName)) lastName = user.LastName;
+        }
+        if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName) ||
+            firstName.Trim().Length > 100 || lastName.Trim().Length > 100)
+            return ServiceResult<UserDto>.Failed("First name and last name are required (maximum 100 characters each).");
         if (request.IsActiveSpecified && request.IsActive is null)
             return ServiceResult<UserDto>.Failed("IsActive must be true or false.");
 
@@ -188,8 +196,8 @@ public class UpdateUserCommandHandler(
             return ServiceResult<UserDto>.Conflict("At least one active Director is required.");
 
         if (roleChanged) user.ChangeRole(proposedRole!.Id, request.CurrentUserId);
-        if (rename && !string.Equals(request.FullName!.Trim(), user.FullName, StringComparison.Ordinal))
-            user.Rename(request.FullName, request.CurrentUserId);
+        if (firstName.Trim() != user.FirstName || lastName.Trim() != user.LastName)
+            user.Rename(firstName, lastName, request.CurrentUserId);
         if (stateChanged) user.SetActive(request.IsActive!.Value, request.CurrentUserId);
         if (loginIdentityChanged) user.SetLoginIdentity(nationality!.Value, username!, request.CurrentUserId);
         if (emailChanged) user.ChangeEmail(email, request.CurrentUserId);
@@ -218,7 +226,7 @@ public class UpdateUserCommandHandler(
         await tx.CommitAsync(cancellationToken);
 
         return ServiceResult<UserDto>.Ok(new UserDto(
-            user.Id, user.Email ?? "", user.FullName, user.Phone, roleName, user.IsActive, user.MustChangePassword));
+            user.Id, user.Email ?? "", user.FullName, user.Phone, roleName, user.IsActive, user.MustChangePassword, user.FirstName, user.LastName));
     }
 }
 

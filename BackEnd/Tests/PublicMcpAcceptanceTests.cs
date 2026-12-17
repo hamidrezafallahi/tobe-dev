@@ -78,10 +78,10 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var authorId = await db.Users.Select(u => u.Id).FirstAsync();
             var teacherRoleId = await db.Users.Where(u => u.Role.Name == "Teacher").Select(u => u.RoleId).FirstAsync();
-            var teacherUser = User.Create(null, "synthetic-hash", marker + " Teacher", teacherRoleId,
-                username: marker + "-teacher", isForeignNational: true);
-            var hiddenUser = User.Create(null, "synthetic-hash", marker + " Hidden", teacherRoleId,
-                username: marker + "-hidden", isForeignNational: true);
+            var teacherUser = User.Create(null, "synthetic-hash", marker, "Teacher", teacherRoleId,
+                phone: "+12025550123", username: marker + "-teacher", isForeignNational: true);
+            var hiddenUser = User.Create(null, "synthetic-hash", marker, "Hidden", teacherRoleId,
+                phone: "+12025550123", username: marker + "-hidden", isForeignNational: true);
             db.Users.AddRange(teacherUser, hiddenUser);
             await db.SaveChangesAsync();
             var teacherProfile = TeacherProfile.Create(teacherUser.Id, "Public teacher", "Published biography", null, null, 5,

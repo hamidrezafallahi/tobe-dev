@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Authorization;
 using LanguageInstitute.Application.Common.Interfaces;
@@ -61,7 +61,7 @@ public class GetLibraryItemsQueryHandler(IUnitOfWork db)
         var items = await query.OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.Id)
             .Select(i => new LibraryItemDto(
                 i.Id, i.Title, i.Description, i.MediaType, i.FilePath, i.MimeType,
-                i.UploadedByUserId, i.UploadedBy.FullName, i.CreatedAt))
+                i.UploadedByUserId, (i.UploadedBy.FirstName + " " + i.UploadedBy.LastName), i.CreatedAt))
             .ToListAsync(cancellationToken);
 
         return ServiceResult<List<LibraryItemDto>>.Ok(items);

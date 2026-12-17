@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
 using LanguageInstitute.Application.Dtos;
@@ -98,7 +98,7 @@ public class GetInvoicesQueryHandler(IUnitOfWork db)
         {
             var term = request.Q.Trim().ToLower();
             query = query.Where(i =>
-                i.Student.FullName.ToLower().Contains(term)
+                (i.Student.FirstName + " " + i.Student.LastName).ToLower().Contains(term)
                 || (i.Student.Email != null && i.Student.Email.ToLower().Contains(term))
                 || (i.Enrollment != null && i.Enrollment.Class.Title.ToLower().Contains(term)));
         }

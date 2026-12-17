@@ -22,7 +22,7 @@ public class GetNotificationBroadcastsQueryHandler(IUnitOfWork db)
                 b.Audience,
                 b.TargetId,
                 b.TargetName,
-                AuthorName = b.Author.FullName,
+                AuthorName = (b.Author.FirstName + " " + b.Author.LastName),
                 b.Title,
                 b.Body,
                 b.RecipientCount,

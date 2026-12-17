@@ -114,7 +114,7 @@ public class GetPublicProgramQueryHandler(IUnitOfWork db)
         // Only disclose names of teachers who explicitly have a published public profile.
         var teachers = await db.TeacherProfiles.AsNoTracking()
             .Where(t => teacherIds.Contains(t.UserId) && t.IsPublished && t.User.IsActive && !t.User.IsDeleted)
-            .Select(t => new { t.UserId, t.Id, t.User.FullName }).ToDictionaryAsync(t => t.UserId, ct);
+            .Select(t => new { t.UserId, t.Id, FullName = (t.User.FirstName + " " + t.User.LastName) }).ToDictionaryAsync(t => t.UserId, ct);
         var classes = new List<PublicProgramClassDto>();
         foreach (var row in rows)
         {

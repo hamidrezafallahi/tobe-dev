@@ -7,12 +7,14 @@ public class User : BaseEntity
     private User() { }
 
     public string? Email { get; private set; }
-    // Null represents an existing/system account whose identity has not been supplied.
+    // Login names are optional; shared contacts never identify ownership.
     public string? Username { get; private set; }
-    public bool? IsForeignNational { get; private set; }
+    public bool IsForeignNational { get; private set; }
     public string PasswordHash { get; private set; } = string.Empty;
-    public string FullName { get; private set; } = string.Empty;
-    public string? Phone { get; private set; }
+    public string FirstName { get; private set; } = string.Empty;
+    public string LastName { get; private set; } = string.Empty;
+    public string FullName => $"{FirstName} {LastName}";
+    public string Phone { get; private set; } = string.Empty;
     public int RoleId { get; private set; }
     public Role Role { get; private set; } = null!;
     public bool MustChangePassword { get; private set; }
@@ -22,21 +24,18 @@ public class User : BaseEntity
     public static User Create(
         string? email,
         string passwordHash,
-        string fullName,
+        string firstName,
+        string lastName,
         int roleId,
-        string? phone = null,
+        string phone,
         int? currentUserId = null,
         string? username = null,
-        bool? isForeignNational = null)
+        bool isForeignNational = false)
     {
-        if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(username) && string.IsNullOrWhiteSpace(phone))
-            throw new DomainException("A login identifier is required.");
-        if (username is not null && isForeignNational is null)
-            throw new DomainException("Choose nationality.");
+        ValidatePhone(phone);
         if (string.IsNullOrWhiteSpace(passwordHash))
             throw new DomainException("Password hash is required.");
-        if (string.IsNullOrWhiteSpace(fullName))
-            throw new DomainException("Full name is required.");
+        ValidateName(firstName, lastName);
         if (roleId <= 0)
             throw new DomainException("Role is required.");
 
@@ -44,12 +43,13 @@ public class User : BaseEntity
         {
             Email = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant(),
             PasswordHash = passwordHash,
-            FullName = fullName.Trim(),
-            Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim(),
+            FirstName = firstName.Trim(),
+            LastName = lastName.Trim(),
+            Phone = phone.Trim(),
             RoleId = roleId
         };
         user.MarkCreated(currentUserId);
-        if (isForeignNational is bool foreign) user.SetLoginIdentity(foreign, username, currentUserId);
+        user.SetLoginIdentity(isForeignNational, username, currentUserId);
         return user;
     }
 
@@ -71,13 +71,19 @@ public class User : BaseEntity
 
     public void RestoreInactive(int? actorId) => RestoreDeleted(actorId);
 
-    public void Rename(string fullName, int? currentUserId = null)
+    public void Rename(string firstName, string lastName, int? currentUserId = null)
     {
-        if (string.IsNullOrWhiteSpace(fullName))
-            throw new DomainException("Full name is required.");
-
-        FullName = fullName.Trim();
+        ValidateName(firstName, lastName);
+        FirstName = firstName.Trim();
+        LastName = lastName.Trim();
         MarkUpdated(currentUserId);
+    }
+
+    private static void ValidateName(string firstName, string lastName)
+    {
+        if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName) ||
+            firstName.Trim().Length > 100 || lastName.Trim().Length > 100)
+            throw new DomainException("First name and last name are required (maximum 100 characters each).");
     }
 
     // Called by authorized account-management application commands after validation.
@@ -91,8 +97,16 @@ public class User : BaseEntity
 
     public void ChangePhone(string? phone, int? actorId = null)
     {
-        Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
+        ValidatePhone(phone);
+        Phone = phone!.Trim();
         MarkUpdated(actorId);
+    }
+
+    private static void ValidatePhone(string? phone)
+    {
+        // The application validates country-specific numbering with libphonenumber.
+        if (phone is null || !System.Text.RegularExpressions.Regex.IsMatch(phone.Trim(), @"^\+[1-9][0-9]{6,14}$"))
+            throw new DomainException("Use a valid international phone number.");
     }
 
     public void SetPasswordHash(string passwordHash, int? currentUserId = null)

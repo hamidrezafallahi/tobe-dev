@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
@@ -28,7 +28,7 @@ public class GetClassesQueryHandler(IUnitOfWork db) : IRequestHandler<GetClasses
                 c.Level,
                 c.Capacity,
                 c.TeacherUserId,
-                c.Teacher != null ? c.Teacher.FullName : null,
+                c.Teacher != null ? (c.Teacher.FirstName + " " + c.Teacher.LastName) : null,
                 c.IsActive,
                 c.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active),
                 c.TermId,
@@ -126,7 +126,7 @@ public class GetClassEnrollmentsQueryHandler(IUnitOfWork db)
             .ToListAsync(cancellationToken);
 
         return ServiceResult<List<ClassEnrollmentDto>>.Ok(
-            items.Select(e => EnrollmentMap.ToDto(e, e.Student.FullName, e.Student.Email)).ToList());
+            items.Select(e => EnrollmentMap.ToDto(e, (e.Student.FirstName + " " + e.Student.LastName), e.Student.Email)).ToList());
     }
 }
 

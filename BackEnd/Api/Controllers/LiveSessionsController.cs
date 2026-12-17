@@ -132,7 +132,8 @@ public class LiveSessionsController(
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> JoinAsGuest(string token, [FromBody] GuestJoinRequest request, CancellationToken ct)
-        => (await mediator.Send(new JoinAsGuestCommand(token, request.FullName ?? string.Empty), ct)).ToActionResult();
+        => (await mediator.Send(new JoinAsGuestCommand(token, request.FirstName, request.LastName,
+            request.Phone, request.IsForeignNational, request.PhoneCountryCode), ct)).ToActionResult();
 
     [HttpPost("{id:int}/leave")]
     [GuestAccess]
@@ -180,6 +181,7 @@ public class LiveSessionsController(
 }
 
 public record OpenSessionRequest(int ClassId, int OccurrenceId);
-public record GuestJoinRequest(string? FullName);
+public record GuestJoinRequest(string FirstName, string LastName, string Phone,
+    bool IsForeignNational, string? PhoneCountryCode = null);
 public record MediaPermissionRequest(bool HasAudio, bool HasVideo);
 public record StopRecordingRequest(bool Failed, string? Path, string? FailureReason);

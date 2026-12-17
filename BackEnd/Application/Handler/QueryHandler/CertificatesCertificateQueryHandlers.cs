@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
 using LanguageInstitute.Application.Dtos;
@@ -54,7 +54,7 @@ public class GetCertificateEligibilityQueryHandler(
             .Include(e => e.Student)
             .Where(e => e.ClassId == request.ClassId
                 && (e.Status == EnrollmentStatus.Active || e.Status == EnrollmentStatus.Completed))
-            .OrderBy(e => e.Student.FullName)
+            .OrderBy(e => (e.Student.FirstName + " " + e.Student.LastName))
             .ToListAsync(cancellationToken);
 
         var issued = await db.Certificates
@@ -108,7 +108,7 @@ public class GetCompletionEligibilityQueryHandler(
             .Include(e => e.Student)
             .Where(e => e.ClassId == request.ClassId
                 && (e.Status == EnrollmentStatus.Active || e.Status == EnrollmentStatus.Completed))
-            .OrderBy(e => e.Student.FullName)
+            .OrderBy(e => (e.Student.FirstName + " " + e.Student.LastName))
             .ToListAsync(cancellationToken);
 
         var issued = await db.Certificates
