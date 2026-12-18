@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -118,7 +118,7 @@ public class GetPlacementAdmissionQueryHandler(IUnitOfWork db)
         if (!string.IsNullOrWhiteSpace(latest?.RecommendedLevel))
         {
             var level = latest.RecommendedLevel;
-            var classes = await db.CourseClasses
+            var classes = await db.Classes
                 .Include(c => c.Term)
                 .Include(c => c.Program)
                 .Include(c => c.Enrollments)
@@ -142,7 +142,7 @@ public class GetPlacementAdmissionQueryHandler(IUnitOfWork db)
                     c.Term.Status == AcademicTermStatus.Closed || c.Term.EndDate < DateOnly.FromDateTime(DateTime.UtcNow),
                     c.Term.Name,
                     c.DeliveryMode.ToString(),
-                    c.Format.ToString(), c.ProgramId, c.Program?.Name);
+                    c.Format.ToString(), c.CourseId, c.Program?.Name);
             }).ToList();
         }
 

@@ -55,7 +55,7 @@ public record AuditLogSearchResultDto(IReadOnlyList<AuditLogDto> Items, int? Tot
 
 public record RoleDto(int Id, string Name);
 
-public record CourseClassDto(
+public record ClassDto(
     int Id,
     string Title,
     string Level,
@@ -67,18 +67,16 @@ public record CourseClassDto(
     int TermId,
     string? TermName,
     string? TermCode,
-    int? CourseId = null,
+    int CourseId,
     string? CourseName = null,
     int WaitlistCount = 0,
     int PendingPaymentCount = 0,
     DateTime? NextSessionAtUtc = null,
     string DeliveryMode = "Online",
     string Format = "Group",
-    int? ProgramId = null,
-    int? PlannedSessionCount = null,
-    int? SessionDurationMinutes = null,
-    string? SyllabusSummary = null,
-    string? ProgramName = null);
+    int PlannedSessionCount = 0,
+    int SessionDurationMinutes = 0,
+    string? SyllabusSummary = null);
 
 public record MyClassDto(
     int Id,
@@ -344,10 +342,7 @@ public record GrammarLessonDto(
     IReadOnlyList<GrammarPracticeDto>? Practice = null,
     GrammarNeighborDto? Previous = null,
     GrammarNeighborDto? Next = null,
-    int LanguageId = 1,
-    int? RelatedProgramId = null,
-    string? RelatedProgramName = null,
-    bool RelatedProgramIsPublic = false);
+    int LanguageId = 1);
 
 public record ChatMessageDto(
     int Id,
@@ -454,26 +449,13 @@ public record AcademicTermDto(
     DateOnly EndDate,
     string Status);
 
-public record ProgramDto(
+public record CourseDto(
     int Id,
     string Name,
     string Code,
     string? Description,
     bool IsActive,
-    int CourseCount);
-
-public record CourseDto(
-    int Id,
-    int ProgramId,
-    string ProgramName,
-    string ProgramCode,
-    string Name,
-    string LevelCode,
-    int DefaultCapacity,
-    int? DefaultSessionCount,
-    int DefaultDurationMinutes,
-    string? SyllabusSummary,
-    bool IsActive);
+    int ClassCount);
 
 public record PlacementTestSummaryDto(
     int Id,
@@ -521,7 +503,7 @@ public record PlacementClassSuggestionDto(
     bool TermClosed,
     string? TermName,
     string DeliveryMode = "Online",
-    string Format = "Group", int? ProgramId = null, string? ProgramName = null);
+    string Format = "Group", int? CourseId = null, string? CourseName = null);
 
 public record PlacementAdmissionDto(
     int StudentUserId,
@@ -713,10 +695,7 @@ public record FeePlanDto(
     string Title,
     decimal Amount,
     string Currency,
-    string Scope,
-    int? ProgramId = null,
-    string? ProgramName = null,
-    int? ArchivedCourseId = null);
+    string Scope);
 
 public record ResolvedFeePlanDto(
     int ClassId,
@@ -733,8 +712,7 @@ public record UpsertFeePlanRequest(
     int? TermId,
     string Title,
     decimal Amount,
-    string? Currency,
-    int? ProgramId = null);
+    string? Currency);
 
 public record InvoiceLineItemDto(
     int Id,
@@ -833,17 +811,13 @@ public record TermRevenueReportDto(
     decimal OverdueTotal = 0,
     decimal DiscountTotal = 0,
     int DiscountCount = 0,
-    List<TermRevenueCourseDto>? ByCourse = null,
-    List<TermRevenueProgramDto>? ByProgram = null);
+    List<TermRevenueCourseDto>? ByCourse = null);
 
-/// <summary>Term invoice totals grouped by current program ID; null is the unmapped legacy group.</summary>
-public record TermRevenueProgramDto(int? ProgramId, string? ProgramName, decimal Invoiced,
+/// <summary>Per course for the term's non-void invoices: invoiced, collected and outstanding.</summary>
+public record TermRevenueCourseDto(int? CourseId, string? CourseName, decimal Invoiced,
     decimal Collected, decimal Outstanding, int InvoiceCount);
 
 public record TermRevenueMethodBreakdownDto(string Method, decimal Amount, int Count);
-
-/// <summary>Per course for the term's (non-void) invoices: invoiced, collected and still outstanding.</summary>
-public record TermRevenueCourseDto(string CourseName, decimal Invoiced, decimal Collected, decimal Outstanding, int InvoiceCount);
 
 public record OverdueSweepResultDto(int MarkedCount);
 

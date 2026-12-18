@@ -38,8 +38,8 @@ public sealed class StudentAdmissionReadTests : IClassFixture<InstituteApiFactor
         db.AcademicTerms.Add(term);
         db.PlacementTests.AddRange(test, draft);
         await db.SaveChangesAsync();
-        var course = CourseClass.Create(marker, "A1", term.Id, teacherId, 8);
-        db.CourseClasses.Add(course);
+        var course = Class.Create(marker, "A1", term.Id, teacherId, 8);
+        db.Classes.Add(course);
         await db.SaveChangesAsync();
         var ownEnrollment = ClassEnrollment.Create(course.Id, owner.Id, initialStatus: EnrollmentStatus.PendingPayment, notes: "private-note");
         var foreignEnrollment = ClassEnrollment.Create(course.Id, other.Id);

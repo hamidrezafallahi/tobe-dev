@@ -66,52 +66,6 @@ public class UpsertTeacherProfileCommandHandler(IUnitOfWork db)
     }
 }
 
-public class UpsertCoursePublicProfileCommandHandler(IUnitOfWork db)
-    : IRequestHandler<UpsertCoursePublicProfileCommand, ServiceResult<CoursePublicProfileAdminDto>>
-{
-    public async Task<ServiceResult<CoursePublicProfileAdminDto>> Handle(
-        UpsertCoursePublicProfileCommand request,
-        CancellationToken cancellationToken)
-    {
-        if (!db.CourseClasses.HasLegacyCourseLink)
-            return ServiceResult<CoursePublicProfileAdminDto>.Conflict("Course public profiles are retired.");
-        var course = await db.Courses.Include(c => c.Program)
-            .FirstOrDefaultAsync(c => c.Id == request.CourseId, cancellationToken);
-        if (course is null)
-            return ServiceResult<CoursePublicProfileAdminDto>.NotFound("Course not found.");
-
-        var profile = await db.CoursePublicProfiles
-            .FirstOrDefaultAsync(p => p.CourseId == course.Id, cancellationToken);
-
-        try
-        {
-            var modes = TeachingModeNames.Parse(request.TeachingModes);
-            if (profile is null)
-            {
-                profile = CoursePublicProfile.Create(
-                    course.Id, request.Language, request.ShortDescription, request.Description,
-                    request.Highlights, request.Audience, request.ImageUrl, modes,
-                    request.IsPublished, request.SortOrder, request.CurrentUserId);
-                db.CoursePublicProfiles.Add(profile);
-            }
-            else
-            {
-                profile.Update(
-                    request.Language, request.ShortDescription, request.Description,
-                    request.Highlights, request.Audience, request.ImageUrl, modes,
-                    request.IsPublished, request.SortOrder, request.CurrentUserId);
-            }
-        }
-        catch (DomainException ex)
-        {
-            return ServiceResult<CoursePublicProfileAdminDto>.Failed(ex.Message);
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-        return ServiceResult<CoursePublicProfileAdminDto>.Ok(PublicSiteMap.ToAdminDto(course, profile));
-    }
-}
-
 public class SubmitReviewCommandHandler(
     IUnitOfWork db,
     LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
@@ -208,19 +162,25 @@ public class CreatePlacementRequestCommandHandler(
         {
             var mode = TeachingModeNames.ParseOne(
                 string.Equals(request.PreferredMode, "Any", StringComparison.OrdinalIgnoreCase) ? null : request.PreferredMode);
-            PublicPlacementClassDto? selected = null;
+            Class? selected = null;
             if (request.RequestedClassId is int requestedClassId)
             {
-                selected = await PublicProgramCatalog.FindPlacementClassAsync(db, requestedClassId, cancellationToken);
+                selected = await db.Classes
+                    .Include(c => c.Course)
+                    .Include(c => c.Term)
+                    .Include(c => c.Enrollments)
+                    .FirstOrDefaultAsync(c => c.Id == requestedClassId && c.IsActive && !c.IsDeleted
+                        && c.Term.Status != AcademicTermStatus.Closed && c.Term.EndDate >= DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken);
                 if (selected is null)
                     return ServiceResult<PlacementRequestCreatedDto>.Conflict("Class is no longer available for public placement.");
-                if (!string.Equals(selected.Language, request.Language?.Trim(), StringComparison.OrdinalIgnoreCase))
-                    return ServiceResult<PlacementRequestCreatedDto>.Failed("Requested class language does not match.");
+                var seatsLeft = Math.Max(0, selected.Capacity - selected.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active));
+                if (seatsLeft <= 0)
+                    return ServiceResult<PlacementRequestCreatedDto>.Conflict("Class is no longer available for public placement.");
             }
             entity = PlacementRequest.Create(
-                request.FirstName, request.LastName, LanguageInstitute.Application.Common.Identity.PublicContactPhone.Normalize(request.Phone), request.Age, selected?.Language ?? request.Language,
+                request.FirstName, request.LastName, LanguageInstitute.Application.Common.Identity.PublicContactPhone.Normalize(request.Phone), request.Age, request.Language,
                 request.CurrentLevel, mode, request.PreferredTime, request.Notes, request.Email);
-            if (selected is not null) entity.SetRequestedClass(selected.ClassId);
+            if (selected is not null) entity.SetRequestedClass(selected.Id);
         }
         catch (DomainException ex)
         {

@@ -72,7 +72,7 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         int deletedWordId;
         int teacherProfileId;
         int hiddenProfileId;
-        int programId, hiddenProgramId, publicClassId;
+        int programId, hiddenCourseId, publicClassId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -105,23 +105,23 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
             await db.SaveChangesAsync();
             teacherProfileId = teacherProfile.Id;
             hiddenProfileId = hiddenProfile.Id;
-            var program = AcademicProgram.Create(marker + " program", marker[..20], "private internal program text");
-            var hiddenProgram = AcademicProgram.Create(marker + " hidden program", marker[..20] + "H");
+            var program = Course.Create(marker + " program", marker[..20], "private internal program text");
+            var hiddenProgram = Course.Create(marker + " hidden program", marker[..20] + "H");
             program.UpdatePublicProfile(marker, "Public summary", null, null, null, null, true, 0);
-            db.AcademicPrograms.AddRange(program, hiddenProgram);
+            db.Courses.AddRange(program, hiddenProgram);
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var term = AcademicTerm.Create(marker, marker[..20], today, today.AddDays(40));
             db.AcademicTerms.Add(term);
             await db.SaveChangesAsync();
-            programId = program.Id; hiddenProgramId = hiddenProgram.Id;
-            var publicClass = CourseClass.Create(marker + " class", "A1", term.Id, teacherUser.Id, 8,
+            programId = program.Id; hiddenCourseId = hiddenProgram.Id;
+            var publicClass = Class.Create(marker + " class", "A1", term.Id, teacherUser.Id, 8,
                 programId: program.Id, plannedSessionCount: 16, sessionDurationMinutes: 60);
-            var privateClass = CourseClass.Create(marker + " private class", "A1", term.Id, teacherUser.Id, 1,
+            var privateClass = Class.Create(marker + " private class", "A1", term.Id, teacherUser.Id, 1,
                 format: ClassFormat.Private, programId: program.Id, plannedSessionCount: 16, sessionDurationMinutes: 60);
-            db.CourseClasses.AddRange(publicClass, privateClass);
+            db.Classes.AddRange(publicClass, privateClass);
             await db.SaveChangesAsync();
             publicClassId = publicClass.Id;
-            db.FeePlans.Add(FeePlan.ForProgram(program.Id, "Public tuition", 123456m));
+            db.FeePlans.Add(FeePlan.ForCourse(program.Id, "Public tuition", 123456m));
             await db.SaveChangesAsync();
             var seededLanguage = ContentLanguage.Create(marker);
             db.ContentLanguages.Add(seededLanguage);
@@ -230,7 +230,7 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         Assert.False(Property(preview, "seatReserved").GetBoolean());
         Assert.False(Property(preview, "paymentCreated").GetBoolean());
         Assert.Equal($"https://localhost/placement-request?classId={publicClassId}", Property(preview, "requestUrl").GetString());
-        Assert.Equal("not_found", Error(await Call("preview_enrollment", new() { ["programId"] = hiddenProgramId, ["classId"] = publicClassId })));
+        Assert.Equal("not_found", Error(await Call("preview_enrollment", new() { ["programId"] = hiddenCourseId, ["classId"] = publicClassId })));
         Assert.Equal("not_found", Error(await Call("preview_enrollment", new() { ["programId"] = programId, ["classId"] = int.MaxValue })));
         Assert.Equal("invalid", Error(await Call("preview_enrollment", new() { ["programId"] = programId, ["classId"] = 0 })));
 
@@ -347,7 +347,7 @@ public sealed class PublicMcpAcceptanceTests : IClassFixture<InstituteApiFactory
         Assert.Equal(123456m, Property(offerings[0], "feeAmount").GetDecimal());
         Assert.Equal($"/programs/{programId}#class-{publicClassId}", Property(offerings[0], "path").GetString());
         Assert.False(TryProperty(offerings[0], "teacherUserId", out _));
-        Assert.Equal("not_found", Error(await Call("list_program_classes", new() { ["programId"] = hiddenProgramId })));
+        Assert.Equal("not_found", Error(await Call("list_program_classes", new() { ["programId"] = hiddenCourseId })));
         Assert.Equal("invalid", Error(await Call("list_programs", new() { ["limit"] = 21 })));
         var libraryPage = Data(await Call("list_public_library", new() { ["query"] = marker }));
         var libraryRows = Property(libraryPage, "records");

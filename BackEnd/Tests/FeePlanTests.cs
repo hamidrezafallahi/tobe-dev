@@ -20,7 +20,7 @@ public class FeePlanTests : IClassFixture<InstituteApiFactory>
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacherId = await FindUserIdAsync(director, "Teacher");
-        var (courseId, classId, termId) = await SeedCourseClassAsync(director, teacherId);
+        var (courseId, classId, termId) = await SeedClassAsync(director, teacherId);
 
         using var putDefault = AuthedJson(director, HttpMethod.Put, "/api/FeePlans", new
         {
@@ -161,7 +161,7 @@ public class FeePlanTests : IClassFixture<InstituteApiFactory>
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacherId = await FindUserIdAsync(director, "Teacher");
-        var (courseId, legacyId, termId) = await SeedCourseClassAsync(director, teacherId);
+        var (courseId, legacyId, termId) = await SeedClassAsync(director, teacherId);
         var legacy = (await GetJsonAsync(director, $"/api/Classes/{legacyId}")).GetProperty("data");
         var programId = legacy.GetProperty("programId").GetInt32();
 
@@ -241,7 +241,7 @@ public class FeePlanTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(0m, plans[0].GetProperty("amount").GetDecimal());
     }
 
-    private async Task<(int CourseId, int ClassId, int TermId)> SeedCourseClassAsync(
+    private async Task<(int CourseId, int ClassId, int TermId)> SeedClassAsync(
         string token,
         int teacherUserId)
     {

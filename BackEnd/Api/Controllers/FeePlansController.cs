@@ -42,6 +42,6 @@ public class FeePlansController(IMediator mediator) : ControllerBase
             body.Title ?? "",
             body.Amount,
             body.Currency,
-            userId.Value, body.ProgramId), ct)).ToActionResult();
+            userId.Value, body.CourseId), ct)).ToActionResult();
     }
 }

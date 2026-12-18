@@ -147,31 +147,31 @@ public static class DatabaseInitializer
 
         // All new installations seed the canonical Program/Class catalog.
         // Historical Course data belongs to the reviewed migration, not startup.
-        if (!await db.AcademicPrograms.AnyAsync())
+        if (!await db.Courses.AnyAsync())
         {
-            var program = AcademicProgram.Create(
+            var program = Course.Create(
                 "General English", "GE", "Core general English track");
-            db.AcademicPrograms.Add(program);
+            db.Courses.Add(program);
             await db.SaveChangesAsync();
             logger.LogInformation("Seeded catalog Program {Code}", program.Code);
         }
 
-        if (teacher is not null && !await db.CourseClasses.AnyAsync())
+        if (teacher is not null && !await db.Classes.AnyAsync())
         {
             // Do not reactivate an inactive catalog or invent a mapping for existing installations.
-            var demoProgram = await db.AcademicPrograms.Where(p => p.IsActive)
+            var demoProgram = await db.Courses.Where(p => p.IsActive)
                 .OrderBy(p => p.Id).FirstOrDefaultAsync();
             if (demoProgram is not null)
             {
-                var courseClass = CourseClass.CreateForProgram(demoProgram,
+                var courseClass = Class.CreateForCourse(demoProgram,
                     "Conversation Club", "B1", legacyTerm.Id, 20, 90, teacher.Id, 10);
-                db.CourseClasses.Add(courseClass);
+                db.Classes.Add(courseClass);
                 await db.SaveChangesAsync();
                 logger.LogInformation("Seeded demo class {Title} on term {Term}", courseClass.Title, legacyTerm.Code);
             }
         }
 
-        var unassigned = await db.CourseClasses.IgnoreQueryFilters()
+        var unassigned = await db.Classes.IgnoreQueryFilters()
             .Where(c => c.TermId == 0)
             .ToListAsync();
         foreach (var cls in unassigned)
@@ -187,7 +187,7 @@ public static class DatabaseInitializer
             await db.SaveChangesAsync();
 
         var levelFixed = 0;
-        foreach (var cls in await db.CourseClasses.ToListAsync())
+        foreach (var cls in await db.Classes.ToListAsync())
         {
             if (!CefrLevels.TryNormalize(cls.Level, out var code))
             {
@@ -208,10 +208,10 @@ public static class DatabaseInitializer
         // Demo enrollments are initial-bootstrap data, not a recurring email-based lookup.
         if (teacher is not null && student is not null)
         {
-            var demoClass = await db.CourseClasses
+            var demoClass = await db.Classes
                 .Include(c => c.Enrollments)
                 .FirstOrDefaultAsync(c => c.TeacherUserId == teacher.Id)
-                ?? await db.CourseClasses.Include(c => c.Enrollments).FirstOrDefaultAsync();
+                ?? await db.Classes.Include(c => c.Enrollments).FirstOrDefaultAsync();
 
             if (demoClass is not null
                 && !await db.ClassEnrollments.AnyAsync(e => e.StudentUserId == student.Id))

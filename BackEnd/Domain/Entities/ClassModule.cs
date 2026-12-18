@@ -10,7 +10,7 @@ public class ClassModule : BaseEntity
     private ClassModule() { }
 
     public int ClassId { get; private set; }
-    public CourseClass Class { get; private set; } = null!;
+    public Class Class { get; private set; } = null!;
     public string Title { get; private set; } = string.Empty;
     public int SortOrder { get; private set; }
     public bool IsPublished { get; private set; }

@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -20,8 +20,7 @@ public record CreateGrammarLessonCommand(
     int? CurrentUserId,
     int? RelatedCourseId = null,
     IReadOnlyList<GrammarPracticeInput>? Practice = null,
-    int? LanguageId = null,
-    int? RelatedProgramId = null) : IRequest<ServiceResult<GrammarLessonDto>>;
+    int? LanguageId = null) : IRequest<ServiceResult<GrammarLessonDto>>;
 
 public record UpdateGrammarLessonCommand(
     int Id,
@@ -36,8 +35,7 @@ public record UpdateGrammarLessonCommand(
     int? CurrentUserId,
     int? RelatedCourseId = null,
     IReadOnlyList<GrammarPracticeInput>? Practice = null,
-    int? LanguageId = null,
-    int? RelatedProgramId = null) : IRequest<ServiceResult<GrammarLessonDto>>;
+    int? LanguageId = null) : IRequest<ServiceResult<GrammarLessonDto>>;
 
 public record DeleteGrammarLessonCommand(int Id, int? CurrentUserId) : IRequest<ServiceResult<object>>;
 

@@ -12,7 +12,7 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 namespace Api.AgentInterface;
 
 public sealed record PlacementHandoff(string Url, string Action);
-public sealed record EnrollmentPreview(ProgramOfferingCard Offering, string RequestUrl,
+public sealed record EnrollmentPreview(CourseOfferingCard Offering, string RequestUrl,
     string Action, bool SeatReserved, bool PaymentCreated);
 
 [McpServerToolType]

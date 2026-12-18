@@ -97,7 +97,7 @@ public sealed partial class UserNotifier
             Repeat: true));
     });
 
-    public Task WaitlistAcceptedAsync(ClassEnrollment enrollment, CourseClass courseClass, string studentName) => Guard(async () =>
+    public Task WaitlistAcceptedAsync(ClassEnrollment enrollment, Class courseClass, string studentName) => Guard(async () =>
     {
         var recipients = await ReceptionAsync();
         await SendCoreAsync(recipients, new NotificationDraft(
@@ -178,7 +178,7 @@ public sealed partial class UserNotifier
 
     // ─── Enrollment ─────────────────────────────────────────────────────────
 
-    public Task StudentEnrolledAsync(ClassEnrollment enrollment, CourseClass courseClass, string studentName) => Guard(async () =>
+    public Task StudentEnrolledAsync(ClassEnrollment enrollment, Class courseClass, string studentName) => Guard(async () =>
     {
         await SendCoreAsync([enrollment.StudentUserId], new NotificationDraft(
             T.TemplateEnrollmentStatus,
@@ -223,7 +223,7 @@ public sealed partial class UserNotifier
         }
     });
 
-    public Task EnrollmentTransferredAsync(ClassEnrollment target, CourseClass targetClass, string studentName) => Guard(async () =>
+    public Task EnrollmentTransferredAsync(ClassEnrollment target, Class targetClass, string studentName) => Guard(async () =>
     {
         await SendCoreAsync([target.StudentUserId], new NotificationDraft(
             T.TemplateEnrollmentStatus, "به کلاس جدید منتقل شدید", targetClass.Title,
@@ -231,7 +231,7 @@ public sealed partial class UserNotifier
         await TeacherStudentJoinedAsync(target.Id, targetClass, studentName);
     });
 
-    private Task TeacherStudentJoinedAsync(int enrollmentId, CourseClass courseClass, string studentName) =>
+    private Task TeacherStudentJoinedAsync(int enrollmentId, Class courseClass, string studentName) =>
         courseClass.TeacherUserId is int teacherId
             ? SendCoreAsync([teacherId], new NotificationDraft(
                 T.TemplateStudentJoined,
@@ -246,13 +246,13 @@ public sealed partial class UserNotifier
         teacherUserId is int teacherId
             ? SendCoreAsync([teacherId], new NotificationDraft(
                 T.TemplateClassAssigned, "کلاس جدیدی به شما واگذار شد", classTitle,
-                T.EntityCourseClass, classId, "/dashboard"))
+                T.EntityClass, classId, "/dashboard"))
             : Task.CompletedTask);
 
     // ─── Sessions ───────────────────────────────────────────────────────────
 
     /// <summary>The room is open: one tap on the device takes the student straight into the class.</summary>
-    public Task LiveClassStartedAsync(LiveSession session, CourseClass courseClass) => Guard(async () =>
+    public Task LiveClassStartedAsync(LiveSession session, Class courseClass) => Guard(async () =>
         await SendCoreAsync(await ClassStudentsAsync(courseClass.Id, activeOnly: true), new NotificationDraft(
             T.TemplateSessionLive,
             "کلاس شروع شد",
@@ -278,7 +278,7 @@ public sealed partial class UserNotifier
             Urgent: true));
     });
 
-    public Task MakeupSessionAddedAsync(ClassSessionOccurrence occurrence, CourseClass courseClass, int actorUserId) => Guard(async () =>
+    public Task MakeupSessionAddedAsync(ClassSessionOccurrence occurrence, Class courseClass, int actorUserId) => Guard(async () =>
     {
         var recipients = await ClassStudentsAsync(courseClass.Id);
         if (courseClass.TeacherUserId is int teacherId && teacherId != actorUserId)
@@ -327,7 +327,7 @@ public sealed partial class UserNotifier
             Repeat: true)));
 
     /// <summary>One device notification per assignment, replaced as students hand in, so a class doesn't buzz ten times.</summary>
-    public Task AssignmentSubmittedAsync(AssignmentSubmission submission, ClassAssignment assignment, CourseClass courseClass, string studentName) => Guard(() =>
+    public Task AssignmentSubmittedAsync(AssignmentSubmission submission, ClassAssignment assignment, Class courseClass, string studentName) => Guard(() =>
         courseClass.TeacherUserId is int teacherId
             ? SendCoreAsync([teacherId], new NotificationDraft(
                 T.TemplateAssignmentSubmitted,

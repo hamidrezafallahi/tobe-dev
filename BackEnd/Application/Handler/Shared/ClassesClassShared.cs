@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
@@ -49,7 +49,7 @@ internal static class ClassOptions
 
 internal static class ClassMap
 {
-    public static CourseClassDto MapClass(CourseClass c, string? termName = null, string? termCode = null) => new(
+    public static ClassDto MapClass(Class c, string? termName = null, string? termCode = null) => new(
         c.Id,
         c.Title,
         c.Level,
@@ -63,12 +63,13 @@ internal static class ClassMap
         termCode ?? c.Term?.Code,
         c.CourseId,
         c.Course?.Name,
+        WaitlistCount: 0,
+        PendingPaymentCount: 0,
+        NextSessionAtUtc: null,
         DeliveryMode: c.DeliveryMode.ToString(),
         Format: c.Format.ToString(),
-        ProgramId: c.ProgramId,
         PlannedSessionCount: c.PlannedSessionCount,
         SessionDurationMinutes: c.SessionDurationMinutes,
-        SyllabusSummary: c.SyllabusSummary,
-        ProgramName: c.Program?.Name);
+        SyllabusSummary: c.SyllabusSummary);
 }
 

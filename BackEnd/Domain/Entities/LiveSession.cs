@@ -10,7 +10,7 @@ public class LiveSession : BaseEntity
     private LiveSession() { }
 
     public int ClassId { get; private set; }
-    public CourseClass Class { get; private set; } = null!;
+    public Class Class { get; private set; } = null!;
     public int TeacherUserId { get; private set; }
     public User Teacher { get; private set; } = null!;
     public LiveSessionStatus Status { get; private set; } = LiveSessionStatus.Open;

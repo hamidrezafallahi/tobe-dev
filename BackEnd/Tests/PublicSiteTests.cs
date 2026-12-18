@@ -191,7 +191,7 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         await Send(HttpMethod.Put, "/api/FeePlans", new { programId = pid, title = "Default", amount = 1000000m });
         await Send(HttpMethod.Put, "/api/FeePlans", new { programId = pid, termId, title = "Term", amount = 1200000m });
         await Send(HttpMethod.Put, "/api/FeePlans", new { classId = b, title = "Free override", amount = 0m });
-        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicPrograms/{pid}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicCourses/{pid}")).StatusCode);
         async Task<HttpResponseMessage> Request(int? classId, string language = "English") => await _client.PostAsJsonAsync("/api/PlacementRequests", new
 {
     firstName = "Program",
@@ -205,21 +205,21 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
     phoneCountryCode = "IR"
 });
         Assert.Equal(HttpStatusCode.Conflict, (await Request(a)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicPrograms/classes/{a}/placement")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicCourses/classes/{a}/placement")).StatusCode);
         var profile = new { language = "English", description = "Public only", highlights = "One\nTwo", imageUrl = "/uploads/program.jpg", isPublished = true };
-        using var denied = AuthedJson(student, HttpMethod.Put, $"/api/PublicPrograms/{pid}/profile", profile);
+        using var denied = AuthedJson(student, HttpMethod.Put, $"/api/PublicCourses/{pid}/profile", profile);
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(denied)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/PublicPrograms/admin")).StatusCode);
-        using var badImage = AuthedJson(director, HttpMethod.Put, $"/api/PublicPrograms/{pid}/profile",
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/PublicCourses/admin")).StatusCode);
+        using var badImage = AuthedJson(director, HttpMethod.Put, $"/api/PublicCourses/{pid}/profile",
             new { language = "English", imageUrl = "javascript:alert(1)", isPublished = true });
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(badImage)).StatusCode);
-        await Send(HttpMethod.Put, $"/api/PublicPrograms/{pid}/profile", profile);
-        var card = (await GetAnonAsync("/api/PublicPrograms?level=a1")).GetProperty("data").EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == pid);
+        await Send(HttpMethod.Put, $"/api/PublicCourses/{pid}/profile", profile);
+        var card = (await GetAnonAsync("/api/PublicCourses?level=a1")).GetProperty("data").EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == pid);
         Assert.Equal(new[] { "A1", "A2" }, Strings(card.GetProperty("levels")));
         Assert.Equal(2, card.GetProperty("openClassCount").GetInt32());
-        var excluded = (await GetAnonAsync("/api/PublicPrograms?level=B1")).GetProperty("data");
+        var excluded = (await GetAnonAsync("/api/PublicCourses?level=B1")).GetProperty("data");
         Assert.DoesNotContain(excluded.EnumerateArray(), x => x.GetProperty("id").GetInt32() == pid);
-        var detail = (await GetAnonAsync($"/api/PublicPrograms/{pid}")).GetProperty("data");
+        var detail = (await GetAnonAsync($"/api/PublicCourses/{pid}")).GetProperty("data");
         Assert.Equal("Public only", detail.GetProperty("description").GetString());
         Assert.DoesNotContain("Internal only", detail.GetRawText());
         Assert.Equal(2, detail.GetProperty("highlights").GetArrayLength());
@@ -240,13 +240,13 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(code, offering.GetProperty("programName").GetString());
         Assert.Equal(0, timetable.Single(x => x.GetProperty("classId").GetInt32() == full).GetProperty("seatsLeft").GetInt32());
         Assert.DoesNotContain(timetable, x => new[] { privateClass, legacyClass }.Contains(x.GetProperty("classId").GetInt32()));
-        var choice = (await GetAnonAsync($"/api/PublicPrograms/classes/{a}/placement")).GetProperty("data");
+        var choice = (await GetAnonAsync($"/api/PublicCourses/classes/{a}/placement")).GetProperty("data");
         Assert.Equal(pid, choice.GetProperty("programId").GetInt32());
         Assert.Equal("English", choice.GetProperty("language").GetString());
         Assert.Equal("A1", choice.GetProperty("level").GetString());
         foreach (var unavailable in new[] { privateClass, full, legacyClass, int.MaxValue, 0 })
         {
-            Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicPrograms/classes/{unavailable}/placement")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicCourses/classes/{unavailable}/placement")).StatusCode);
             Assert.Equal(HttpStatusCode.Conflict, (await Request(unavailable)).StatusCode);
         }
         Assert.Equal(HttpStatusCode.BadRequest, (await Request(a, "German")).StatusCode);
@@ -255,10 +255,10 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         var requestId = Data(await sent.Content.ReadAsStringAsync()).GetProperty("id").GetInt32();
         var requestRow = (await GetAuthedAsync(director, $"/api/PlacementRequests?id={requestId}")).GetProperty("data").GetProperty("items")[0];
         Assert.Equal(a, requestRow.GetProperty("requestedClassId").GetInt32());
-        Assert.Equal(pid, requestRow.GetProperty("requestedProgramId").GetInt32());
-        Assert.Equal(code, requestRow.GetProperty("requestedProgramName").GetString());
+        Assert.Equal(pid, requestRow.GetProperty("requestedCourseId").GetInt32());
+        Assert.Equal(code, requestRow.GetProperty("requestedCourseName").GetString());
         Assert.Equal("A1", requestRow.GetProperty("currentLevel").GetString());
-        var after = (await GetAnonAsync($"/api/PublicPrograms/classes/{a}/placement")).GetProperty("data");
+        var after = (await GetAnonAsync($"/api/PublicCourses/classes/{a}/placement")).GetProperty("data");
         Assert.Equal(choice.GetProperty("seatsLeft").GetInt32(), after.GetProperty("seatsLeft").GetInt32());
         var teacherDetail = (await GetAnonAsync($"/api/Teachers/{teacherProfileId}")).GetProperty("data");
         var teacherClasses = teacherDetail.GetProperty("openClasses").EnumerateArray().ToArray();
@@ -266,8 +266,8 @@ public class PublicSiteTests : IClassFixture<InstituteApiFactory>
         Assert.DoesNotContain(teacherClasses, c => new[] { privateClass, full, legacyClass }.Contains(c.GetProperty("id").GetInt32()));
         (await Request(null)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicCourses/{legacyCourse}")).StatusCode);
-        await Send(HttpMethod.Put, $"/api/PublicPrograms/{pid}/profile", new { language = "English", isPublished = false });
-        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicPrograms/{pid}")).StatusCode);
+        await Send(HttpMethod.Put, $"/api/PublicCourses/{pid}/profile", new { language = "English", isPublished = false });
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/PublicCourses/{pid}")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Request(a)).StatusCode);
         Assert.DoesNotContain(await Schedule(), x => x.GetProperty("classId").GetInt32() == a);
         var hiddenTeacher = (await GetAnonAsync($"/api/Teachers/{teacherProfileId}")).GetProperty("data");

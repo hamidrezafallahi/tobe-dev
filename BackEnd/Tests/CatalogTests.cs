@@ -122,12 +122,12 @@ public class CatalogTests : IClassFixture<InstituteApiFactory>
         });
         var recreatedProgramResponse = await _client.SendAsync(recreateProgram);
         recreatedProgramResponse.EnsureSuccessStatusCode();
-        var recreatedProgramId = JsonDocument.Parse(await recreatedProgramResponse.Content.ReadAsStringAsync())
+        var recreatedCourseId = JsonDocument.Parse(await recreatedProgramResponse.Content.ReadAsStringAsync())
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
 
         using var recreateCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
         {
-            programId = recreatedProgramId,
+            programId = recreatedCourseId,
             name = "Reusable course",
             levelCode = "A2",
             defaultCapacity = 8,

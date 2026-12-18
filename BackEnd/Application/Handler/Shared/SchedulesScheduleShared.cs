@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -25,14 +25,14 @@ internal static class TeacherScheduleConflictLookup
         var others = await db.ClassSchedules
             .Where(s => s.DayOfWeek == dayOfWeek
                         && (excludeScheduleId == null || s.Id != excludeScheduleId)
-                        && db.CourseClasses.Any(c => c.Id == s.ClassId && c.TeacherUserId == teacherUserId))
+                        && db.Classes.Any(c => c.Id == s.ClassId && c.TeacherUserId == teacherUserId))
             .Select(s => new
             {
                 s.Id,
                 s.ClassId,
                 s.StartTime,
                 s.EndTime,
-                ClassTitle = db.CourseClasses
+                ClassTitle = db.Classes
                     .Where(c => c.Id == s.ClassId)
                     .Select(c => c.Title)
                     .FirstOrDefault()

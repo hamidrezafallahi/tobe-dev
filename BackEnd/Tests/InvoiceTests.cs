@@ -61,7 +61,7 @@ public class InvoiceTests : IClassFixture<InstituteApiFactory>
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacherId = await FindUserIdAsync(director, "Teacher");
-        var (courseId, classId, termId) = await SeedCourseClassAsync(director, teacherId);
+        var (courseId, classId, termId) = await SeedClassAsync(director, teacherId);
         var student = await CreateStudentAsync(director);
         await EnrollAsync(director, classId, student.Id);
 
@@ -224,7 +224,7 @@ public class InvoiceTests : IClassFixture<InstituteApiFactory>
         return (id, email);
     }
 
-    private async Task<(int CourseId, int ClassId, int TermId)> SeedCourseClassAsync(
+    private async Task<(int CourseId, int ClassId, int TermId)> SeedClassAsync(
         string token,
         int teacherUserId)
     {

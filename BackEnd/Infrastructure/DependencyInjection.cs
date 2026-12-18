@@ -38,7 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-        services.AddScoped<ICourseClassRepository, CourseClassRepository>();
+        services.AddScoped<IClassRepository, ClassRepository>();
         services.AddScoped<IClassEnrollmentRepository, ClassEnrollmentRepository>();
         services.AddScoped<IEnrollmentStatusChangeRepository, EnrollmentStatusChangeRepository>();
         services.AddScoped<IClassScheduleRepository, ClassScheduleRepository>();
@@ -85,7 +85,7 @@ public static class DependencyInjection
         services.AddScoped<IQuestionBankItemRepository, QuestionBankItemRepository>();
         services.AddScoped<IQuestionBankChoiceRepository, QuestionBankChoiceRepository>();
         services.AddScoped<IAcademicTermRepository, AcademicTermRepository>();
-        services.AddScoped<IAcademicProgramRepository, AcademicProgramRepository>();
+        services.AddScoped<ICourseRepository, CourseRepository>();
         services.AddScoped<IPlacementTestRepository, PlacementTestRepository>();
         services.AddScoped<IPlacementQuestionRepository, PlacementQuestionRepository>();
         services.AddScoped<IPlacementChoiceRepository, PlacementChoiceRepository>();

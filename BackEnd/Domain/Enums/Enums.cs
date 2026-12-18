@@ -207,7 +207,7 @@ public enum ClassDeliveryMode
     InPerson = 1
 }
 
-/// <summary>Who a class is for; <see cref="Entities.CourseClass.CapacityRange"/> gives the seats of each format.</summary>
+/// <summary>Who a class is for; <see cref="Entities.Class.CapacityRange"/> gives the seats of each format.</summary>
 public enum ClassFormat
 {
     Group = 0,

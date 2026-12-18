@@ -29,7 +29,7 @@ public class JoinClassWaitlistCommandHandler(IUnitOfWork db)
         JoinClassWaitlistCommand request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .Include(c => c.Term)
             .Include(c => c.Enrollments)
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);

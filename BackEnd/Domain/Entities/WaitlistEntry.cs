@@ -11,7 +11,7 @@ public class WaitlistEntry : BaseEntity
     private WaitlistEntry() { }
 
     public int ClassId { get; private set; }
-    public CourseClass Class { get; private set; } = null!;
+    public Class Class { get; private set; } = null!;
     public int StudentUserId { get; private set; }
     public User Student { get; private set; } = null!;
     public int Position { get; private set; }

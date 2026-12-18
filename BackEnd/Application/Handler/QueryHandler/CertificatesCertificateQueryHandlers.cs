@@ -46,7 +46,7 @@ public class GetCertificateEligibilityQueryHandler(
         GetCertificateEligibilityQuery request,
         CancellationToken cancellationToken)
     {
-        if (!await db.CourseClasses.AnyAsync(c => c.Id == request.ClassId, cancellationToken))
+        if (!await db.Classes.AnyAsync(c => c.Id == request.ClassId, cancellationToken))
             return ServiceResult<List<CertificateEligibilityDto>>.NotFound("Class not found.");
 
         var required = Math.Clamp(options.Value.MinAttendancePercent, 1, 100);
@@ -97,7 +97,7 @@ public class GetCompletionEligibilityQueryHandler(
         GetCompletionEligibilityQuery request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
+        var courseClass = await db.Classes.FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<List<CompletionEligibilityDto>>.NotFound("Class not found.");
 

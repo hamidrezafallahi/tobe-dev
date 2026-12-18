@@ -21,7 +21,7 @@ internal sealed class UserLifecycleDependencies(AppDbContext db, UserLifecycleSq
         "ClassAssignments|CreatedByTeacherUserId|r",
         "ClassEnrollments|StudentUserId|r",
         "ClassQuizzes|CreatedByTeacherUserId|r",
-        "CourseClasses|TeacherUserId|n",
+        "Classes|TeacherUserId|n",
         "EmailNotificationLogs|UserId|c",
         "InAppNotifications|UserId|c",
         "Invoices|StudentUserId|r",
@@ -61,7 +61,7 @@ internal sealed class UserLifecycleDependencies(AppDbContext db, UserLifecycleSq
         // whenever the matching grammar Program column is in the current EF model.
         const string archive = "LegacyCourseCutoverArchive";
         bool archiveExpected = expected.TryGetValue("GrammarLessons", out var grammarColumns)
-            && grammarColumns.Contains("RelatedProgramId");
+            && grammarColumns.Contains("RelatedCourseId");
         if (archiveExpected)
             expected[archive]=new(StringComparer.Ordinal) {"SourceKind","SourceId","ReviewFingerprint","Payload","CapturedAt"};
         bool staged;

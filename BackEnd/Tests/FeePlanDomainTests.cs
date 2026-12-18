@@ -9,22 +9,22 @@ public class FeePlanDomainTests
     [Fact]
     public void Program_plan_has_one_scope_and_supports_default_and_term_prices()
     {
-        var plan = FeePlan.ForProgram(7, "Teens", 1200000m);
-        Assert.Equal(7, plan.ProgramId);
+        var plan = FeePlan.ForCourse(7, "Teens", 1200000m);
+        Assert.Equal(7, plan.CourseId);
         Assert.Null(plan.CourseId);
         Assert.Null(plan.ClassId);
         Assert.Null(plan.TermId);
         Assert.Equal("IRR", plan.Currency);
-        var termPlan = FeePlan.ForProgram(7, "Winter", 1500000m, termId: 3);
+        var termPlan = FeePlan.ForCourse(7, "Winter", 1500000m, termId: 3);
         Assert.Equal(3, termPlan.TermId);
         termPlan.Update("Winter revised", 1600000m);
-        Assert.Equal(7, termPlan.ProgramId);
+        Assert.Equal(7, termPlan.CourseId);
         Assert.Equal(3, termPlan.TermId);
         Assert.Equal(1600000m, termPlan.Amount);
-        Assert.Throws<DomainException>(() => FeePlan.ForProgram(0, "Invalid", 1m));
-        Assert.Throws<DomainException>(() => FeePlan.ForProgram(7, "Invalid", 1m, termId: 0));
-        Assert.Throws<DomainException>(() => FeePlan.ForProgram(7, "Invalid", -1m));
-        Assert.Throws<DomainException>(() => FeePlan.ForProgram(7, "Invalid", 1m, currency: "USD"));
+        Assert.Throws<DomainException>(() => FeePlan.ForCourse(0, "Invalid", 1m));
+        Assert.Throws<DomainException>(() => FeePlan.ForCourse(7, "Invalid", 1m, termId: 0));
+        Assert.Throws<DomainException>(() => FeePlan.ForCourse(7, "Invalid", -1m));
+        Assert.Throws<DomainException>(() => FeePlan.ForCourse(7, "Invalid", 1m, currency: "USD"));
     }
 
     [Fact]

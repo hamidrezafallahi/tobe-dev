@@ -25,7 +25,7 @@ public class OpenLiveSessionCommandHandler(
             return ServiceResult<LiveSessionDto>.Failed("Occurrence is required.");
 
         await using var tx = await writes.BeginAsync(cancellationToken);
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .Include(c => c.Teacher)
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)

@@ -28,7 +28,7 @@ public class GenerateClassOccurrencesCommandHandler(IUnitOfWork db, IClassPlanni
             .FirstOrDefaultAsync(u => u.Id == request.CurrentUserId && u.IsActive && !u.IsDeleted, cancellationToken);
         if (actor is null || (!RoleNames.HasStaffAccess(actor.Role.Name) && actor.Role.Name != RoleNames.Teacher))
             return ServiceResult<GenerateOccurrencesResultDto>.Forbidden("Only active staff or the class teacher can generate sessions.");
-        var courseClass = await db.CourseClasses.Include(c => c.Term)
+        var courseClass = await db.Classes.Include(c => c.Term)
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<GenerateOccurrencesResultDto>.NotFound("Class not found.");
@@ -66,7 +66,7 @@ public class GenerateMyOccurrencesCommandHandler(IUnitOfWork db, IClassPlanningW
             || (!RoleNames.HasStaffAccess(user.Role.Name) && user.Role.Name != RoleNames.Teacher))
             return ServiceResult<GenerateMyOccurrencesResultDto>.Forbidden("Only active staff or the assigned teacher can generate sessions.");
 
-        var query = db.CourseClasses.Include(c => c.Term).AsQueryable();
+        var query = db.Classes.Include(c => c.Term).AsQueryable();
         if (!RoleNames.HasStaffAccess(user.Role.Name))
             query = query.Where(c => c.TeacherUserId == user.Id);
 

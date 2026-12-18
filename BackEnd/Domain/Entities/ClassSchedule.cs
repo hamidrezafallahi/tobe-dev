@@ -7,7 +7,7 @@ public class ClassSchedule : BaseEntity
     private ClassSchedule() { }
 
     public int ClassId { get; private set; }
-    public CourseClass Class { get; private set; } = null!;
+    public Class Class { get; private set; } = null!;
     public DayOfWeek DayOfWeek { get; private set; }
     public TimeOnly StartTime { get; private set; }
     public TimeOnly EndTime { get; private set; }

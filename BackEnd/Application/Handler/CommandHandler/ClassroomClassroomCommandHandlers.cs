@@ -430,7 +430,7 @@ public class CreateMakeupOccurrenceCommandHandler(
     public async Task<ServiceResult<ClassSessionOccurrenceDto>> Handle(CreateMakeupOccurrenceCommand request, CancellationToken cancellationToken)
     {
         await using var tx = await writes.BeginAsync(cancellationToken);
-        var courseClass = await db.CourseClasses.Include(c => c.Term).FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
+        var courseClass = await db.Classes.Include(c => c.Term).FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<ClassSessionOccurrenceDto>.NotFound("Class not found.");
         var user = await ClassroomAccess.UserWithRoleAsync(db, request.CurrentUserId, cancellationToken);

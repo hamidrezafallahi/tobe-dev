@@ -11,7 +11,7 @@ public class ClassModuleItem : BaseEntity
     public int ModuleId { get; private set; }
     public ClassModule Module { get; private set; } = null!;
     public int ClassId { get; private set; }
-    public CourseClass Class { get; private set; } = null!;
+    public Class Class { get; private set; } = null!;
     public ModuleContentType ContentType { get; private set; }
     public int? LibraryItemId { get; private set; }
     public LibraryItem? LibraryItem { get; private set; }

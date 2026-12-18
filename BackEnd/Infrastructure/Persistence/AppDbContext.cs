@@ -3,18 +3,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Infrastructure.Persistence;
 
-public class AppDbContext : DbContext
+/// <summary>The single canonical runtime context for all school/application data.</summary>
+public sealed class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
-    protected AppDbContext(DbContextOptions options) : base(options) { }
 
-    // The host resolves FinalProgramDbContext. The base mapping remains for explicit
-    // pre-cutover migration tooling and isolated legacy regression fixtures.
-    protected virtual bool FinalProgramModel => false;
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
-    public DbSet<CourseClass> CourseClasses => Set<CourseClass>();
+    public DbSet<Course> Courses => Set<Course>();
+    public DbSet<Class> Classes => Set<Class>();
     public DbSet<ClassEnrollment> ClassEnrollments => Set<ClassEnrollment>();
     public DbSet<EnrollmentStatusChange> EnrollmentStatusChanges => Set<EnrollmentStatusChange>();
     public DbSet<ClassSchedule> ClassSchedules => Set<ClassSchedule>();
@@ -41,8 +39,6 @@ public class AppDbContext : DbContext
     public DbSet<QuestionBankItem> QuestionBankItems => Set<QuestionBankItem>();
     public DbSet<QuestionBankChoice> QuestionBankChoices => Set<QuestionBankChoice>();
     public DbSet<AcademicTerm> AcademicTerms => Set<AcademicTerm>();
-    public DbSet<AcademicProgram> AcademicPrograms => Set<AcademicProgram>();
-    public DbSet<Course> Courses => Set<Course>();
     public DbSet<PlacementTest> PlacementTests => Set<PlacementTest>();
     public DbSet<PlacementQuestion> PlacementQuestions => Set<PlacementQuestion>();
     public DbSet<PlacementChoice> PlacementChoices => Set<PlacementChoice>();
@@ -64,11 +60,12 @@ public class AppDbContext : DbContext
     public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
     public DbSet<InvoiceVoidChange> InvoiceVoidChanges => Set<InvoiceVoidChange>();
     public DbSet<OnlinePaymentIntent> OnlinePaymentIntents => Set<OnlinePaymentIntent>();
+    public DbSet<PaymentProviderSetting> PaymentProviderSettings => Set<PaymentProviderSetting>();
+    public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Certificate> Certificates => Set<Certificate>();
     public DbSet<TeacherProfile> TeacherProfiles => Set<TeacherProfile>();
     public DbSet<TeacherProfileLanguage> TeacherProfileLanguages => Set<TeacherProfileLanguage>();
-    public DbSet<CoursePublicProfile> CoursePublicProfiles => Set<CoursePublicProfile>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<PlacementRequest> PlacementRequests => Set<PlacementRequest>();
     public DbSet<LiveSessionAgendaItem> LiveSessionAgendaItems => Set<LiveSessionAgendaItem>();
@@ -91,21 +88,11 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        if (FinalProgramModel)
-        {
-            modelBuilder.Ignore<Course>();
-            modelBuilder.Ignore<CoursePublicProfile>();
-            modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly,
-                type => !FinalProgramMappings.ReplacedConfigurations.Contains(type));
-            FinalProgramMappings.Configure(modelBuilder);
-        }
-        else
-            modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
-
         ApplySoftDeleteFilter<Role>(modelBuilder);
         ApplySoftDeleteFilter<User>(modelBuilder);
         ApplySoftDeleteFilter<RefreshToken>(modelBuilder);
-        ApplySoftDeleteFilter<CourseClass>(modelBuilder);
+        ApplySoftDeleteFilter<Course>(modelBuilder);
+        ApplySoftDeleteFilter<Class>(modelBuilder);
         ApplySoftDeleteFilter<ClassEnrollment>(modelBuilder);
         ApplySoftDeleteFilter<EnrollmentStatusChange>(modelBuilder);
         ApplySoftDeleteFilter<ClassSchedule>(modelBuilder);
@@ -117,6 +104,7 @@ public class AppDbContext : DbContext
         ApplySoftDeleteFilter<GrammarLesson>(modelBuilder);
         ApplySoftDeleteFilter<Article>(modelBuilder);
         ApplySoftDeleteFilter<Tag>(modelBuilder);
+        ApplySoftDeleteFilter<ArticleTag>(modelBuilder);
         ApplySoftDeleteFilter<ChatMessage>(modelBuilder);
         ApplySoftDeleteFilter<ClassMaterial>(modelBuilder);
         ApplySoftDeleteFilter<ClassModule>(modelBuilder);
@@ -131,8 +119,6 @@ public class AppDbContext : DbContext
         ApplySoftDeleteFilter<QuestionBankItem>(modelBuilder);
         ApplySoftDeleteFilter<QuestionBankChoice>(modelBuilder);
         ApplySoftDeleteFilter<AcademicTerm>(modelBuilder);
-        ApplySoftDeleteFilter<AcademicProgram>(modelBuilder);
-        if (!FinalProgramModel) ApplySoftDeleteFilter<Course>(modelBuilder);
         ApplySoftDeleteFilter<PlacementTest>(modelBuilder);
         ApplySoftDeleteFilter<PlacementQuestion>(modelBuilder);
         ApplySoftDeleteFilter<PlacementChoice>(modelBuilder);
@@ -154,11 +140,12 @@ public class AppDbContext : DbContext
         ApplySoftDeleteFilter<CreditNote>(modelBuilder);
         ApplySoftDeleteFilter<InvoiceVoidChange>(modelBuilder);
         ApplySoftDeleteFilter<OnlinePaymentIntent>(modelBuilder);
+        ApplySoftDeleteFilter<PaymentProviderSetting>(modelBuilder);
+        ApplySoftDeleteFilter<PaymentTransaction>(modelBuilder);
         ApplySoftDeleteFilter<AuditLog>(modelBuilder);
         ApplySoftDeleteFilter<Certificate>(modelBuilder);
         ApplySoftDeleteFilter<TeacherProfile>(modelBuilder);
         ApplySoftDeleteFilter<TeacherProfileLanguage>(modelBuilder);
-        if (!FinalProgramModel) ApplySoftDeleteFilter<CoursePublicProfile>(modelBuilder);
         ApplySoftDeleteFilter<Review>(modelBuilder);
         ApplySoftDeleteFilter<PlacementRequest>(modelBuilder);
         ApplySoftDeleteFilter<LiveSessionAgendaItem>(modelBuilder);
@@ -175,13 +162,13 @@ public class AppDbContext : DbContext
         ApplySoftDeleteFilter<CustomFont>(modelBuilder);
         ApplySoftDeleteFilter<Faq>(modelBuilder);
         ApplySoftDeleteFilter<ContactRequest>(modelBuilder);
+        ApplySoftDeleteFilter<SiteFeedback>(modelBuilder);
         ApplySoftDeleteFilter<VocabularyWord>(modelBuilder);
 
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }
 
     private static void ApplySoftDeleteFilter<TEntity>(ModelBuilder modelBuilder) where TEntity : BaseEntity
-    {
-        modelBuilder.Entity<TEntity>().HasQueryFilter(e => !e.IsDeleted);
-    }
+        => modelBuilder.Entity<TEntity>().HasQueryFilter(e => !e.IsDeleted);
 }

@@ -11,7 +11,7 @@ public class ClassQuiz : BaseEntity
     private ClassQuiz() { }
 
     public int ClassId { get; private set; }
-    public CourseClass Class { get; private set; } = null!;
+    public Class Class { get; private set; } = null!;
     public string Title { get; private set; } = string.Empty;
     public int MaxScore { get; private set; }
     public bool IsPublished { get; private set; }

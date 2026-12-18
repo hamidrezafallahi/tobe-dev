@@ -61,10 +61,11 @@ internal static class ClassroomAccess
 
     public static async Task<LiveSession?> LoadSessionAsync(IUnitOfWork db, int sessionId, CancellationToken ct)
     {
-        var query = db.LiveSessions.Include(s => s.Class).ThenInclude(c => c.Program)
-            .Include(s => s.Teacher).Include(s => s.AgendaItems).AsQueryable();
-        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(s => s.Class).ThenInclude(c => c.Course);
-        return await query.FirstOrDefaultAsync(s => s.Id == sessionId, ct);
+        return await db.LiveSessions
+            .Include(s => s.Class).ThenInclude(c => c.Course)
+            .Include(s => s.Teacher)
+            .Include(s => s.AgendaItems)
+            .FirstOrDefaultAsync(s => s.Id == sessionId, ct);
     }
 }
 
@@ -116,7 +117,7 @@ internal static class ClassroomMaps
             .FirstOrDefaultAsync(o => o.LiveSessionId == session.Id, ct);
         var total = await db.ClassSessionOccurrences
             .CountAsync(o => o.ClassId == session.ClassId && o.Status != OccurrenceStatus.Cancelled, ct);
-        var fallbackTotal = session.Class?.PlannedSessionCount ?? session.Class?.Course?.DefaultSessionCount;
+        var fallbackTotal = session.Class?.PlannedSessionCount;
         return (occurrence?.SequenceNo, total > 0 ? Math.Max(total, fallbackTotal ?? 0) : fallbackTotal);
     }
 }

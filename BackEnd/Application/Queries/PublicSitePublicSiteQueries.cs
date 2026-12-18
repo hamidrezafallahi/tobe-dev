@@ -9,8 +9,6 @@ public record GetPublicCoursesQuery(string? Language, string? Level)
 
 public record GetPublicCourseQuery(int CourseId) : IRequest<ServiceResult<PublicCourseDetailDto>>;
 
-public record GetCoursePublicProfilesAdminQuery : IRequest<ServiceResult<List<CoursePublicProfileAdminDto>>>;
-
 public record GetPublicTeachersQuery(string? Language) : IRequest<ServiceResult<List<PublicTeacherCardDto>>>;
 
 public record GetPublicTeacherQuery(int TeacherProfileId) : IRequest<ServiceResult<PublicTeacherDetailDto>>;

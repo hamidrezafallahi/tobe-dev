@@ -2,7 +2,7 @@ using LanguageInstitute.Domain.Common;
 
 namespace LanguageInstitute.Domain.Enums;
 
-/// <summary>DOMAIN §13 CEFR code list for Course.LevelCode and CourseClass.Level.</summary>
+/// <summary>DOMAIN §13 CEFR code list for Course.LevelCode and Class.Level.</summary>
 public static class CefrLevels
 {
     public static readonly IReadOnlyList<string> Codes =

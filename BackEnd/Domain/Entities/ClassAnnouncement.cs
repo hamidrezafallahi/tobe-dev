@@ -12,7 +12,7 @@ public class ClassAnnouncement : BaseEntity
     private ClassAnnouncement() { }
 
     public int ClassId { get; private set; }
-    public CourseClass Class { get; private set; } = null!;
+    public Class Class { get; private set; } = null!;
     public int AuthorUserId { get; private set; }
     public User Author { get; private set; } = null!;
     public string Title { get; private set; } = DefaultTitle;

@@ -66,11 +66,11 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
         if (includeDirectClass)
         {
             var teacherId = (await GetDataAsync(director, "/api/Users?role=Teacher"))[0].GetProperty("id").GetInt32();
-            var classId = await CreateClassAsync(director, teacherId, null, f.ProgramId);
+            var classId = await CreateClassAsync(director, teacherId, null, f.CourseId);
             (await PostAsync(director, $"/api/Classes/{classId}/enroll", new { studentUserId = f.Outsider.Id })).EnsureSuccessStatusCode();
             unrelated = await CreateStudentAsync(director);
         }
-        var targetId = audience switch { "Class" => f.ClassA, "Course" => f.CourseId, _ => f.ProgramId };
+        var targetId = audience switch { "Class" => f.ClassA, "Course" => f.CourseId, _ => f.CourseId };
         var marker = Marker();
 
         var count = await GetDataAsync(director, $"/api/NotificationBroadcasts/audience-count?audience={audience}&targetId={targetId}");
@@ -223,7 +223,7 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
         Assert.NotEqual(HttpStatusCode.OK, res.StatusCode);
     }
 
-    private sealed record Fixture(int ProgramId, int CourseId, int ClassA, (int Id, string Email) StudentA, (int Id, string Email) StudentB, (int Id, string Email) Outsider);
+    private sealed record Fixture(int CourseId, int CourseId, int ClassA, (int Id, string Email) StudentA, (int Id, string Email) StudentB, (int Id, string Email) Outsider);
 
     /// <summary>A program with one course and two classes; one student in each class and one in no class.</summary>
     private async Task<Fixture> ArrangeAsync()
@@ -257,8 +257,8 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
     {
         var termId = (await GetDataAsync(token, "/api/Terms"))[0].GetProperty("id").GetInt32();
         var title = $"Aud {Guid.NewGuid():N}"[..14];
-        var res = programId is int directProgramId
-            ? await PostAsync(token, "/api/Classes", new { title, level = "B1", termId, teacherUserId, capacity = 10, programId = directProgramId, plannedSessionCount = 12, sessionDurationMinutes = 90 })
+        var res = programId is int directCourseId
+            ? await PostAsync(token, "/api/Classes", new { title, level = "B1", termId, teacherUserId, capacity = 10, programId = directCourseId, plannedSessionCount = 12, sessionDurationMinutes = 90 })
             : courseId is null
             ? await PostAsync(token, "/api/Classes", new { title, level = "B1", termId, teacherUserId, capacity = 10 })
             : await PostAsync(token, $"/api/Courses/{courseId}/classes", new { termId, teacherUserId, title, capacity = 10 });

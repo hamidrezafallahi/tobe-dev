@@ -252,15 +252,15 @@ public class GetTermRevenueQueryHandler(IUnitOfWork db)
         // Group by stable program identity, not display name or course/class title.
         // Keep the null group explicit so all term invoices remain represented.
         var byProgram = invoices
-            .GroupBy(i => i.Enrollment!.Class.ProgramId)
-            .Select(g => new TermRevenueProgramDto(
+            .GroupBy(i => i.Enrollment!.Class.CourseId)
+            .Select(g => new TermRevenueCourseDto(
                 g.Key,
                 g.First().Enrollment!.Class.Program?.Name,
                 g.Sum(i => i.NetAmount),
                 g.Sum(i => i.PaidAmount),
                 g.Sum(i => Math.Max(0, i.RemainingAmount)),
                 g.Count()))
-            .OrderByDescending(g => g.Invoiced).ThenBy(g => g.ProgramId)
+            .OrderByDescending(g => g.Invoiced).ThenBy(g => g.CourseId)
             .ToList();
 
         return ServiceResult<TermRevenueReportDto>.Ok(new TermRevenueReportDto(

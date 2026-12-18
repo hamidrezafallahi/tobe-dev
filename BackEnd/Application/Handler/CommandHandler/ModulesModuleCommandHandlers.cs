@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -27,7 +27,7 @@ public class CreateClassModuleCommandHandler(IUnitOfWork db)
         CreateClassModuleCommand request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<ClassModuleDto>.NotFound("Class not found.");
@@ -141,7 +141,7 @@ public class ReorderClassModulesCommandHandler(IUnitOfWork db)
         ReorderClassModulesCommand request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<List<ClassModuleDto>>.NotFound("Class not found.");

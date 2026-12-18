@@ -1,10 +1,6 @@
-﻿using Common;
-using LanguageInstitute.Application.Common.Interfaces;
+using Common;
 using LanguageInstitute.Application.Dtos;
-using LanguageInstitute.Domain.Common;
-using LanguageInstitute.Domain.Entities;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Application.Features.Billing;
 
@@ -15,7 +11,5 @@ public record UpsertFeePlanCommand(
     string Title,
     decimal Amount,
     string? Currency,
-    int CurrentUserId,
-    int? ProgramId = null)
+    int CurrentUserId)
     : IRequest<ServiceResult<FeePlanDto>>;
-

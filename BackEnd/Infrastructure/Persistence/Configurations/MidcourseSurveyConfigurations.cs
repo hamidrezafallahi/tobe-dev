@@ -23,7 +23,7 @@ public sealed class MidcourseSurveyConfiguration : IEntityTypeConfiguration<Midc
         builder.Property(x => x.QuestionsJson).HasColumnType("jsonb").IsConcurrencyToken();
         builder.Property(x => x.OpenedAtUtc).IsConcurrencyToken();
         builder.HasIndex(x => x.ClassId).IsUnique();
-        builder.HasOne<CourseClass>().WithMany().HasForeignKey(x => x.ClassId);
+        builder.HasOne<Class>().WithMany().HasForeignKey(x => x.ClassId);
     }
 }
 

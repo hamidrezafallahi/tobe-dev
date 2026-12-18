@@ -7,7 +7,7 @@ public class ClassMaterial : BaseEntity
     private ClassMaterial() { }
 
     public int ClassId { get; private set; }
-    public CourseClass Class { get; private set; } = null!;
+    public Class Class { get; private set; } = null!;
     public int LibraryItemId { get; private set; }
     public LibraryItem LibraryItem { get; private set; } = null!;
 

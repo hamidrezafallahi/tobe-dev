@@ -38,9 +38,9 @@ public sealed class TeacherPortalReadTests : IClassFixture<InstituteApiFactory>
         db.Users.AddRange(teacher, otherTeacher, student, otherStudent, unmarkedStudent);
         db.AcademicTerms.Add(term);
         await db.SaveChangesAsync();
-        var own = CourseClass.Create(marker+" own", "A1", term.Id, teacher.Id, 8);
-        var foreign = CourseClass.Create(marker+" foreign", "A1", term.Id, otherTeacher.Id, 8);
-        db.CourseClasses.AddRange(own, foreign);
+        var own = Class.Create(marker+" own", "A1", term.Id, teacher.Id, 8);
+        var foreign = Class.Create(marker+" foreign", "A1", term.Id, otherTeacher.Id, 8);
+        db.Classes.AddRange(own, foreign);
         await db.SaveChangesAsync();
         var ownEnrollment = ClassEnrollment.Create(own.Id, student.Id);
         var unmarkedEnrollment = ClassEnrollment.Create(own.Id, unmarkedStudent.Id);

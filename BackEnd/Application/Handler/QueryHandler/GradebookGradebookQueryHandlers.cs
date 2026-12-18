@@ -16,7 +16,7 @@ public class GetClassGradebookQueryHandler(IUnitOfWork db)
         GetClassGradebookQuery request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<ClassGradebookDto>.NotFound("Class not found.");

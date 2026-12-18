@@ -71,23 +71,6 @@ internal static class PublicSiteMap
         profile?.SortOrder ?? 0,
         profile?.IntroVideoUrl);
 
-    public static CoursePublicProfileAdminDto ToAdminDto(Course course, CoursePublicProfile? profile) => new(
-        course.Id,
-        course.Name,
-        course.Program?.Name ?? string.Empty,
-        course.LevelCode,
-        course.IsActive,
-        profile is not null,
-        profile?.Language,
-        profile?.ShortDescription,
-        profile?.Description,
-        profile?.Highlights,
-        profile?.Audience,
-        profile?.ImageUrl,
-        TeachingModeNames.ToNames(profile?.TeachingModes ?? TeachingModes.None),
-        profile?.IsPublished ?? false,
-        profile?.SortOrder ?? 0);
-
     public static PublicReviewDto ToPublic(Review r) =>
         new(r.Id, r.AuthorDisplayName, r.Rating, r.Comment, r.CreatedAt);
 
@@ -110,7 +93,7 @@ internal static class PublicSiteMap
         r.CreatedAt,
         r.ModeratedAt);
 
-    public static PlacementRequestDto ToDto(PlacementRequest p, string? requestedClassTitle = null, int? requestedProgramId = null, string? requestedProgramName = null) => new(
+    public static PlacementRequestDto ToDto(PlacementRequest p, string? requestedClassTitle = null, int? requestedCourseId = null, string? requestedCourseName = null) => new(
         p.Id,
         p.FirstName,
         p.LastName,
@@ -129,7 +112,9 @@ internal static class PublicSiteMap
         p.CreatedAt,
         p.UpdatedAt,
         p.RequestedClassId,
-        requestedClassTitle, requestedProgramId, requestedProgramName);
+        requestedClassTitle,
+        requestedCourseId,
+        requestedCourseName);
 
     /// <summary>Weekly slots of classes, keyed by class id, ordered Saturday-first (Iranian week).</summary>
     public static async Task<Dictionary<int, List<ClassSlotDto>>> SlotsAsync(

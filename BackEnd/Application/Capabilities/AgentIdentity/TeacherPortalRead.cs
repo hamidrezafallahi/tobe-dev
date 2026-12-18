@@ -39,7 +39,7 @@ public sealed class TeacherPortalReadHandler(IUnitOfWork db, ISender sender) :
     IRequestHandler<ListAgentTeachingGradebook, DiscoveryResult<DiscoveryPage<TeacherGradeCard>>>
 {
     private static bool Valid(int teacher, int afterId, int limit) => teacher > 0 && DiscoveryRules.Page(afterId, limit);
-    private IQueryable<CourseClass> Assigned(int teacher) => db.CourseClasses.AsNoTracking()
+    private IQueryable<Class> Assigned(int teacher) => db.Classes.AsNoTracking()
         .Where(c => !c.IsDeleted && c.TeacherUserId == teacher &&
             db.Users.Any(u => u.Id == teacher && u.IsActive && !u.IsDeleted && !u.MustChangePassword &&
                 u.Role.Name == "Teacher" && u.Role.IsActive && !u.Role.IsDeleted));

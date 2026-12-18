@@ -184,7 +184,7 @@ public class ActivateOnPayTests : IClassFixture<ActivateOnPayApiFactory>
         Assert.Equal("PendingPayment", await EnrollmentStatusAsync(director, classId, second));
     }
 
-    private async Task<(int ProgramId, int ClassId, int TermId)> CreateProgramClassAsync(string token, int teacherId, int capacity = 8)
+    private async Task<(int CourseId, int ClassId, int TermId)> CreateProgramClassAsync(string token, int teacherId, int capacity = 8)
     {
         var code = $"PD{Guid.NewGuid():N}"[..12];
         using var program = AuthedJson(token, HttpMethod.Post, "/api/Programs", new { name = code, code });

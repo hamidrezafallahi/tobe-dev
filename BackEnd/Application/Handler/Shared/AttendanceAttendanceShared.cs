@@ -142,7 +142,7 @@ public static class ClassAttendanceReportBuilder
         int currentUserId,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == classId, cancellationToken);
+        var courseClass = await db.Classes.FirstOrDefaultAsync(c => c.Id == classId, cancellationToken);
         if (courseClass is null)
             return new BuildResult(null, ServiceResult<ClassAttendanceReportDto>.NotFound("Class not found."));
 
@@ -258,7 +258,7 @@ internal static class AttendanceAuth
 {
     public static async Task<string?> EnsureCanManageAsync(
         IUnitOfWork db,
-        CourseClass courseClass,
+        Class courseClass,
         int currentUserId,
         CancellationToken cancellationToken)
     {

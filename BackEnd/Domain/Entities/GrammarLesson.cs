@@ -19,9 +19,6 @@ public class GrammarLesson : BaseEntity
     /// <summary>Catalog course whose classes teach this structure ("practise it in class").</summary>
     public int? RelatedCourseId { get; private set; }
     public Course? RelatedCourse { get; private set; }
-    // Reviewed transitional association; legacy link remains until public consumer cutover.
-    public int? RelatedProgramId { get; private set; }
-    public AcademicProgram? RelatedProgram { get; private set; }
 
     public ICollection<GrammarPracticeQuestion> PracticeQuestions { get; private set; } = new List<GrammarPracticeQuestion>();
 
@@ -94,26 +91,9 @@ public class GrammarLesson : BaseEntity
     public void SetRelatedCourse(int? courseId, int? currentUserId = null)
     {
         var next = courseId is > 0 ? courseId : null;
-        if (next != RelatedCourseId)
-        {
-            RelatedProgramId = null;
-            RelatedProgram = null;
-        }
+        if (next == RelatedCourseId) return;
         RelatedCourseId = next;
-        MarkUpdated(currentUserId);
-    }
-
-    /// <summary>Assign the explicitly reviewed Program. Existing legacy associations are retained
-    /// until coordinated data cutover. The application validates ownership and language.</summary>
-    public void SetRelatedProgram(AcademicProgram? program, int? currentUserId = null)
-    {
-        if (program is not null && (program.Id <= 0 || !program.IsActive || program.IsDeleted))
-            throw new DomainException("Related program is invalid.");
-        if (program is null && RelatedCourseId.HasValue)
-            throw new DomainException("Review the legacy course association before clearing its program.");
-        if (RelatedProgramId == program?.Id) return;
-        RelatedProgramId = program?.Id;
-        RelatedProgram = program;
+        RelatedCourse = null;
         MarkUpdated(currentUserId);
     }
 

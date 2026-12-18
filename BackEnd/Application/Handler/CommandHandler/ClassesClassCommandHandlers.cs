@@ -24,76 +24,57 @@ public class CreateClassCommandValidator : AbstractValidator<CreateClassCommand>
             .WithMessage($"Level must be one of: {string.Join(", ", CefrLevels.Codes)}.");
         RuleFor(x => x.TermId).GreaterThan(0);
         RuleFor(x => x.Capacity).InclusiveBetween(1, 10);
-        RuleFor(x => x.ProgramId).GreaterThan(0).When(x => x.ProgramId.HasValue);
-        RuleFor(x => x.PlannedSessionCount).GreaterThan(0).When(x => x.PlannedSessionCount.HasValue);
-        RuleFor(x => x.SessionDurationMinutes).InclusiveBetween(15, 240).When(x => x.SessionDurationMinutes.HasValue);
-        RuleFor(x => x.PlannedSessionCount).NotNull().When(x => x.ProgramId.HasValue);
-        RuleFor(x => x.SessionDurationMinutes).NotNull().When(x => x.ProgramId.HasValue);
+        RuleFor(x => x.CourseId).GreaterThan(0);
+        RuleFor(x => x.PlannedSessionCount).GreaterThan(0);
+        RuleFor(x => x.SessionDurationMinutes).InclusiveBetween(15, 240);
         RuleFor(x => x.SyllabusSummary).MaximumLength(2000);
     }
 }
 
 public class CreateClassCommandHandler(
     IUnitOfWork db,
-    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier) : IRequestHandler<CreateClassCommand, ServiceResult<CourseClassDto>>
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier) : IRequestHandler<CreateClassCommand, ServiceResult<ClassDto>>
 {
-    public async Task<ServiceResult<CourseClassDto>> Handle(CreateClassCommand request, CancellationToken cancellationToken)
+    public async Task<ServiceResult<ClassDto>> Handle(CreateClassCommand request, CancellationToken cancellationToken)
     {
         var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == request.TermId, cancellationToken);
         if (term is null)
-            return ServiceResult<CourseClassDto>.Failed("Term not found.");
+            return ServiceResult<ClassDto>.Failed("Term not found.");
 
-        var program = request.ProgramId is int programId
-            ? await db.AcademicPrograms.FirstOrDefaultAsync(p => p.Id == programId && p.IsActive && !p.IsDeleted, cancellationToken)
-            : null;
-        if ((!db.CourseClasses.HasLegacyCourseLink || request.ProgramId.HasValue) && program is null)
-            return ServiceResult<CourseClassDto>.Failed("Active program not found.");
+        if (request.CourseId is not int courseId)
+            return ServiceResult<ClassDto>.Failed("Course is required.");
+        var course = await db.Courses.FirstOrDefaultAsync(p => p.Id == courseId && p.IsActive && !p.IsDeleted, cancellationToken);
+        if (course is null)
+            return ServiceResult<ClassDto>.Failed("Active course not found.");
 
         if (request.TeacherUserId is int teacherId)
         {
             var teacher = await db.Users.Include(u => u.Role)
                 .FirstOrDefaultAsync(u => u.Id == teacherId, cancellationToken);
             if (teacher is null || teacher.Role.Name != RoleNames.Teacher)
-                return ServiceResult<CourseClassDto>.Failed("Teacher user is invalid.");
+                return ServiceResult<ClassDto>.Failed("Teacher user is invalid.");
         }
 
-        CourseClass entity;
+        Class entity;
         try
         {
             var delivery = ClassOptions.ParseDelivery(request.DeliveryMode) ?? ClassDeliveryMode.Online;
             var format = ClassOptions.ParseFormat(request.Format) ?? ClassFormat.Group;
-            if (program is not null)
-            {
-                if (request.PlannedSessionCount is not int count || request.SessionDurationMinutes is not int duration)
-                    throw new DomainException("Direct program classes require a planned session count and duration.");
-                entity = CourseClass.CreateForProgram(program, request.Title, request.Level, request.TermId,
-                    count, duration, request.TeacherUserId, request.Capacity, request.CurrentUserId,
-                    delivery, format, request.SyllabusSummary);
-            }
-            else
-            {
-                // Transitional compatibility only; the candidate write boundary rejects this branch.
-                entity = CourseClass.Create(request.Title, request.Level, request.TermId, request.TeacherUserId,
-                    request.Capacity, request.CurrentUserId, deliveryMode: delivery, format: format,
-                    plannedSessionCount: request.PlannedSessionCount, sessionDurationMinutes: request.SessionDurationMinutes,
-                    syllabusSummary: request.SyllabusSummary);
-            }
+            var count = request.PlannedSessionCount ?? 0;
+            var duration = request.SessionDurationMinutes ?? 0;
+            entity = Class.Create(course.Id, request.Title, request.Level, request.TermId,
+                count, duration, request.TeacherUserId, request.Capacity, request.CurrentUserId,
+                delivery, format, request.SyllabusSummary);
         }
         catch (DomainException ex)
         {
-            return ServiceResult<CourseClassDto>.Failed(ex.Message);
+            return ServiceResult<ClassDto>.Failed(ex.Message);
         }
-        db.CourseClasses.Add(entity);
+        db.Classes.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
         await notifier.ClassAssignedToTeacherAsync(entity.Id, entity.Title, entity.TeacherUserId);
 
-        return ServiceResult<CourseClassDto>.Ok(new CourseClassDto(
-            entity.Id, entity.Title, entity.Level, entity.Capacity, entity.TeacherUserId,
-            null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, null,
-            DeliveryMode: entity.DeliveryMode.ToString(), Format: entity.Format.ToString(),
-            ProgramId: entity.ProgramId, PlannedSessionCount: entity.PlannedSessionCount,
-            SessionDurationMinutes: entity.SessionDurationMinutes,
-            SyllabusSummary: entity.SyllabusSummary, ProgramName: program?.Name));
+        return ServiceResult<ClassDto>.Ok(ClassMap.MapClass(entity, term.Name, term.Code) with { CourseName = course.Name });
     }
 }
 
@@ -111,100 +92,94 @@ public class CreateClassFromCourseCommandValidator : AbstractValidator<CreateCla
 public class CreateClassFromCourseCommandHandler(
     IUnitOfWork db,
     LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
-    : IRequestHandler<CreateClassFromCourseCommand, ServiceResult<CourseClassDto>>
+    : IRequestHandler<CreateClassFromCourseCommand, ServiceResult<ClassDto>>
 {
-    public async Task<ServiceResult<CourseClassDto>> Handle(
+    public async Task<ServiceResult<ClassDto>> Handle(
         CreateClassFromCourseCommand request,
         CancellationToken cancellationToken)
     {
-        if (!db.CourseClasses.HasLegacyCourseLink)
-            return ServiceResult<CourseClassDto>.Conflict("Course class creation is retired. Use a Program.");
-        var course = await db.Courses.Include(c => c.Program)
-            .FirstOrDefaultAsync(c => c.Id == request.CourseId, cancellationToken);
+        var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == request.CourseId, cancellationToken);
         if (course is null)
-            return ServiceResult<CourseClassDto>.Failed("Course not found.");
-        if (!course.IsActive)
-            return ServiceResult<CourseClassDto>.Failed("Cannot create a class from an inactive course.");
-        if (course.Program is { IsActive: false })
-            return ServiceResult<CourseClassDto>.Failed("Cannot create a class from an inactive program.");
+            return ServiceResult<ClassDto>.Failed("Course not found.");
+        if (!course.IsActive || course.IsDeleted)
+            return ServiceResult<ClassDto>.Failed("Cannot create a class from an inactive course.");
 
         var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == request.TermId, cancellationToken);
         if (term is null)
-            return ServiceResult<CourseClassDto>.Failed("Term not found.");
+            return ServiceResult<ClassDto>.Failed("Term not found.");
 
         if (request.TeacherUserId is int teacherId)
         {
             var teacher = await db.Users.Include(u => u.Role)
                 .FirstOrDefaultAsync(u => u.Id == teacherId, cancellationToken);
             if (teacher is null || teacher.Role.Name != RoleNames.Teacher)
-                return ServiceResult<CourseClassDto>.Failed("Teacher user is invalid.");
+                return ServiceResult<ClassDto>.Failed("Teacher user is invalid.");
         }
 
-        CourseClass entity;
+        Class entity;
         try
         {
-            entity = CourseClass.CreateFromCourse(
-                course,
+            var delivery = ClassOptions.ParseDelivery(request.DeliveryMode) ?? ClassDeliveryMode.Online;
+            var format = ClassOptions.ParseFormat(request.Format) ?? ClassFormat.Group;
+            entity = Class.Create(
+                course.Id,
+                string.IsNullOrWhiteSpace(request.Title) ? course.Name : request.Title,
+                "A1",
                 request.TermId,
+                1,
+                60,
                 request.TeacherUserId,
+                request.Capacity ?? Class.MaxCapacity,
                 request.CurrentUserId,
-                request.Title,
-                request.Capacity,
-                ClassOptions.ParseDelivery(request.DeliveryMode) ?? ClassDeliveryMode.Online,
-                ClassOptions.ParseFormat(request.Format) ?? ClassFormat.Group);
+                delivery,
+                format,
+                null);
         }
-        catch (LanguageInstitute.Domain.Common.DomainException ex)
+        catch (DomainException ex)
         {
-            return ServiceResult<CourseClassDto>.Failed(ex.Message);
+            return ServiceResult<ClassDto>.Failed(ex.Message);
         }
 
-        db.CourseClasses.Add(entity);
+        db.Classes.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
         await notifier.ClassAssignedToTeacherAsync(entity.Id, entity.Title, entity.TeacherUserId);
 
-        return ServiceResult<CourseClassDto>.Ok(new CourseClassDto(
-            entity.Id, entity.Title, entity.Level, entity.Capacity, entity.TeacherUserId,
-            null, entity.IsActive, 0, entity.TermId, term.Name, term.Code, entity.CourseId, course.Name,
-            DeliveryMode: entity.DeliveryMode.ToString(), Format: entity.Format.ToString(),
-            ProgramId: entity.ProgramId, PlannedSessionCount: entity.PlannedSessionCount,
-            SessionDurationMinutes: entity.SessionDurationMinutes,
-            SyllabusSummary: entity.SyllabusSummary, ProgramName: course.Program?.Name));
+        return ServiceResult<ClassDto>.Ok(ClassMap.MapClass(entity, term.Name, term.Code) with { CourseName = course.Name });
     }
 }
 
 public class UpdateClassCommandHandler(
     IUnitOfWork db,
-    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier, IClassPlanningWriteScope writes) : IRequestHandler<UpdateClassCommand, ServiceResult<CourseClassDto>>
+    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
+    IClassPlanningWriteScope writes) : IRequestHandler<UpdateClassCommand, ServiceResult<ClassDto>>
 {
-    public async Task<ServiceResult<CourseClassDto>> Handle(UpdateClassCommand request, CancellationToken cancellationToken)
+    public async Task<ServiceResult<ClassDto>> Handle(UpdateClassCommand request, CancellationToken cancellationToken)
     {
         await using var tx = await writes.BeginAsync(cancellationToken);
-        var query = db.CourseClasses
-            .Include(c => c.Teacher).Include(c => c.Term).Include(c => c.Program)
-            .Include(c => c.Enrollments).AsQueryable();
-        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(c => c.Course);
-        var entity = await query.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
+        var entity = await db.Classes
+            .Include(c => c.Teacher)
+            .Include(c => c.Term)
+            .Include(c => c.Course)
+            .Include(c => c.Enrollments)
+            .FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
         if (entity is null)
-            return ServiceResult<CourseClassDto>.NotFound("Class not found.");
+            return ServiceResult<ClassDto>.NotFound("Class not found.");
 
         var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == request.TermId, cancellationToken);
         if (term is null)
-            return ServiceResult<CourseClassDto>.Failed("Term not found.");
+            return ServiceResult<ClassDto>.Failed("Term not found.");
 
         if (request.SyllabusSummary is { Length: > 2000 })
-            return ServiceResult<CourseClassDto>.Failed("Class syllabus cannot exceed 2000 characters.");
+            return ServiceResult<ClassDto>.Failed("Class syllabus cannot exceed 2000 characters.");
 
-        var changesPlan = request.ProgramId.HasValue || request.PlannedSessionCount.HasValue || request.SessionDurationMinutes.HasValue;
-        if (changesPlan)
-        {
-            if (request.ProgramId is int programId && programId != entity.ProgramId
-                && !await db.AcademicPrograms.AnyAsync(p => p.Id == programId && p.IsActive && !p.IsDeleted, cancellationToken))
-                return ServiceResult<CourseClassDto>.Failed("Active program not found.");
-            if (request.PlannedSessionCount is int count && count != entity.PlannedSessionCount && count > 0
-                && await db.ClassSessionOccurrences.CountAsync(o => o.ClassId == entity.Id
-                    && o.Status != OccurrenceStatus.Cancelled, cancellationToken) > count)
-                return ServiceResult<CourseClassDto>.Conflict("Planned sessions cannot be fewer than existing non-cancelled sessions.");
-        }
+        if (request.CourseId is int programId && programId != entity.CourseId
+            && !await db.Courses.AnyAsync(p => p.Id == programId && p.IsActive && !p.IsDeleted, cancellationToken))
+            return ServiceResult<ClassDto>.Failed("Active course not found.");
+
+        if (request.PlannedSessionCount is int count && count != entity.PlannedSessionCount && count > 0
+            && await db.ClassSessionOccurrences.CountAsync(o => o.ClassId == entity.Id
+                && o.Status != OccurrenceStatus.Cancelled, cancellationToken) > count)
+            return ServiceResult<ClassDto>.Conflict("Planned sessions cannot be fewer than existing non-cancelled sessions.");
 
         var previousTeacherId = entity.TeacherUserId;
         try
@@ -213,23 +188,24 @@ public class UpdateClassCommandHandler(
             var becomesInPerson = deliveryMode == ClassDeliveryMode.InPerson && entity.DeliveryMode != ClassDeliveryMode.InPerson;
             if (becomesInPerson
                 && await db.LiveSessions.AnyAsync(s => s.ClassId == entity.Id && s.Status == LiveSessionStatus.Open, cancellationToken))
-                return ServiceResult<CourseClassDto>.Conflict("Close this class's open online room before making it in-person.");
+                return ServiceResult<ClassDto>.Conflict("Close this class's open online room before making it in-person.");
 
             entity.Update(
                 request.Title, request.Level, request.TermId, request.TeacherUserId, request.Capacity, request.IsActive, request.CurrentUserId,
                 deliveryMode, ClassOptions.ParseFormat(request.Format));
 
-            if (changesPlan)
-                entity.UpdateSessionPlan(request.ProgramId, request.PlannedSessionCount,
+            if (request.PlannedSessionCount.HasValue || request.SessionDurationMinutes.HasValue)
+                entity.UpdateSessionPlan(request.PlannedSessionCount,
                     request.SessionDurationMinutes, request.CurrentUserId);
+            if (request.CourseId.HasValue && request.CourseId.Value != entity.CourseId)
+                return ServiceResult<ClassDto>.Conflict("Class course cannot be changed. Create a new class instead.");
 
             entity.UpdateSyllabus(request.SyllabusSummary, request.CurrentUserId);
 
             if (becomesInPerson)
             {
-                // The schedule form used to save the word "online" as every slot's place.
                 var onlineSlots = await db.ClassSchedules
-                    .Where(s => s.ClassId == entity.Id && (s.RoomOrOnlineNote == "آنلاین" || s.RoomOrOnlineNote == "Online"))
+                    .Where(s => s.ClassId == entity.Id && (s.RoomOrOnlineNote == "??????" || s.RoomOrOnlineNote == "Online"))
                     .ToListAsync(cancellationToken);
                 foreach (var slot in onlineSlots)
                     slot.ClearPlace(request.CurrentUserId);
@@ -237,20 +213,18 @@ public class UpdateClassCommandHandler(
         }
         catch (DomainException ex)
         {
-            return ServiceResult<CourseClassDto>.Failed(ex.Message);
+            return ServiceResult<ClassDto>.Failed(ex.Message);
         }
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        await tx.DisposeAsync();
 
         if (entity.TeacherUserId != previousTeacherId)
             await notifier.ClassAssignedToTeacherAsync(entity.Id, entity.Title, entity.TeacherUserId);
 
-        // A newly assigned program need not have been loaded by the original include.
-        var programName = entity.ProgramId is int assignedProgramId
-            ? await db.AcademicPrograms.Where(p => p.Id == assignedProgramId).Select(p => p.Name).FirstOrDefaultAsync(cancellationToken)
+        var courseName = entity.CourseId > 0
+            ? await db.Courses.Where(p => p.Id == entity.CourseId).Select(p => p.Name).FirstOrDefaultAsync(cancellationToken)
             : null;
-        return ServiceResult<CourseClassDto>.Ok(ClassMap.MapClass(entity, term.Name, term.Code) with { ProgramName = programName });
+        return ServiceResult<ClassDto>.Ok(ClassMap.MapClass(entity, term.Name, term.Code) with { CourseName = courseName });
     }
 }
 
@@ -259,7 +233,7 @@ public class DeleteClassCommandHandler(IUnitOfWork db, IClassPlanningWriteScope 
     public async Task<ServiceResult<object>> Handle(DeleteClassCommand request, CancellationToken cancellationToken)
     {
         await using var tx = await writes.BeginAsync(cancellationToken);
-        var entity = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
+        var entity = await db.Classes.FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
         if (entity is null)
             return ServiceResult<object>.Failed("Class not found.");
 
@@ -279,7 +253,7 @@ public class EnrollStudentCommandHandler(
 {
     public async Task<ServiceResult<ClassEnrollmentDto>> Handle(EnrollStudentCommand request, CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .Include(c => c.Enrollments)
             .Include(c => c.Term)
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
@@ -445,7 +419,7 @@ public class TransferEnrollmentCommandHandler(
             return ServiceResult<EnrollmentTransferResultDto>.Conflict(
                 "Target class must differ from the source class.");
 
-        var targetClass = await db.CourseClasses
+        var targetClass = await db.Classes
             .Include(c => c.Term)
             .Include(c => c.Enrollments)
             .FirstOrDefaultAsync(c => c.Id == request.TargetClassId, cancellationToken);
@@ -518,7 +492,7 @@ public class LinkClassMaterialCommandHandler(IUnitOfWork db)
 {
     public async Task<ServiceResult<ClassMaterialDto>> Handle(LinkClassMaterialCommand request, CancellationToken cancellationToken)
     {
-        if (!await db.CourseClasses.AnyAsync(c => c.Id == request.ClassId, cancellationToken))
+        if (!await db.Classes.AnyAsync(c => c.Id == request.ClassId, cancellationToken))
             return ServiceResult<ClassMaterialDto>.Failed("Class not found.");
 
         var item = await db.LibraryItems.FirstOrDefaultAsync(i => i.Id == request.LibraryItemId, cancellationToken);
@@ -536,5 +510,3 @@ public class LinkClassMaterialCommandHandler(IUnitOfWork db)
             material.Id, material.ClassId, material.LibraryItemId, item.Title));
     }
 }
-
-
