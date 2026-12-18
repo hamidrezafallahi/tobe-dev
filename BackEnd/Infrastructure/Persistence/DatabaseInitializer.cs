@@ -25,15 +25,13 @@ public static class DatabaseInitializer
         var passwordHasher = sp.GetRequiredService<IPasswordHasherService>();
         var env = sp.GetRequiredService<IHostEnvironment>();
 
-        // The application uses the final model. Reviewed data transfer and DDL are
-        // an explicit operator migration, never an automatic startup operation.
-        if (db is FinalProgramDbContext && db.Database.IsNpgsql())
+        // Apply registered migrations before seeding, both for a fresh database
+        // and for an existing database with pending migrations.
+        if (db.Database.IsNpgsql())
         {
-            await ProgramSchemaCompatibility.RequireFinalCompatibleAsync(db);
             if (db.Database.HasPendingModelChanges())
-                throw new InvalidOperationException("Final Program model and snapshot differ.");
-            if ((await db.Database.GetPendingMigrationsAsync()).Any())
-                throw new InvalidOperationException("Final Program migration history has pending changes.");
+                throw new InvalidOperationException("AppDbContext model and snapshot differ.");
+            await db.Database.MigrateAsync();
         }
         else if (env.IsEnvironment("Testing") && !db.Database.IsNpgsql())
         {
@@ -42,7 +40,7 @@ public static class DatabaseInitializer
         }
         else
         {
-            throw new InvalidOperationException("Normal API startup requires the final PostgreSQL Program model.");
+            throw new InvalidOperationException("Normal API startup requires the PostgreSQL model.");
         }
 
         await SeedAsync(db, configuration, passwordHasher, logger, env);
@@ -129,12 +127,15 @@ public static class DatabaseInitializer
             await db.SaveChangesAsync();
         }
 
+        // Production educational settings are entered by administrators.
+        if (env.IsProduction()) return;
+
         if (!await db.AcademicTerms.AnyAsync())
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var term = AcademicTerm.Create(
-                "Legacy-Term",
-                "LEGACY",
+                "Demo Term",
+                "DEMO",
                 today.AddMonths(-1),
                 today.AddMonths(5));
             db.AcademicTerms.Add(term);
@@ -142,10 +143,10 @@ public static class DatabaseInitializer
             logger.LogInformation("Seeded AcademicTerm {Code}", term.Code);
         }
 
-        var legacyTerm = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Code == "LEGACY")
+        var seedTerm = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Code == "DEMO")
             ?? await db.AcademicTerms.FirstAsync();
 
-        // All new installations seed the canonical Program/Class catalog.
+        // All new installations seed the canonical Course/Class catalog.
         // Historical Course data belongs to the reviewed migration, not startup.
         if (!await db.Courses.AnyAsync())
         {
@@ -153,56 +154,22 @@ public static class DatabaseInitializer
                 "General English", "GE", "Core general English track");
             db.Courses.Add(program);
             await db.SaveChangesAsync();
-            logger.LogInformation("Seeded catalog Program {Code}", program.Code);
+            logger.LogInformation("Seeded catalog Course {Code}", program.Code);
         }
 
         if (teacher is not null && !await db.Classes.AnyAsync())
         {
             // Do not reactivate an inactive catalog or invent a mapping for existing installations.
-            var demoProgram = await db.Courses.Where(p => p.IsActive)
+            var demoCourse = await db.Courses.Where(p => p.IsActive)
                 .OrderBy(p => p.Id).FirstOrDefaultAsync();
-            if (demoProgram is not null)
+            if (demoCourse is not null)
             {
-                var courseClass = Class.CreateForCourse(demoProgram,
-                    "Conversation Club", "B1", legacyTerm.Id, 20, 90, teacher.Id, 10);
+                var courseClass = Class.Create(demoCourse.Id,
+                    "Conversation Club", "B1", seedTerm.Id, 20, 90, teacher.Id, 10);
                 db.Classes.Add(courseClass);
                 await db.SaveChangesAsync();
-                logger.LogInformation("Seeded demo class {Title} on term {Term}", courseClass.Title, legacyTerm.Code);
+                logger.LogInformation("Seeded demo class {Title} on term {Term}", courseClass.Title, seedTerm.Code);
             }
-        }
-
-        var unassigned = await db.Classes.IgnoreQueryFilters()
-            .Where(c => c.TermId == 0)
-            .ToListAsync();
-        foreach (var cls in unassigned)
-        {
-            if (!CefrLevels.TryNormalize(cls.Level, out var code))
-            {
-                logger.LogWarning("Class {Id} has non-CEFR level {Level}; term backfill skipped", cls.Id, cls.Level);
-                continue;
-            }
-            cls.Update(cls.Title, code, legacyTerm.Id, cls.TeacherUserId, cls.Capacity, cls.IsActive);
-        }
-        if (unassigned.Count > 0)
-            await db.SaveChangesAsync();
-
-        var levelFixed = 0;
-        foreach (var cls in await db.Classes.ToListAsync())
-        {
-            if (!CefrLevels.TryNormalize(cls.Level, out var code))
-            {
-                logger.LogWarning("Class {Id} still has non-CEFR level {Level}", cls.Id, cls.Level);
-                continue;
-            }
-            if (code == cls.Level)
-                continue;
-            cls.Update(cls.Title, code, cls.TermId, cls.TeacherUserId, cls.Capacity, cls.IsActive);
-            levelFixed++;
-        }
-        if (levelFixed > 0)
-        {
-            await db.SaveChangesAsync();
-            logger.LogInformation("Normalized {Count} Class levels to CEFR codes", levelFixed);
         }
 
         // Demo enrollments are initial-bootstrap data, not a recurring email-based lookup.

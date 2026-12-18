@@ -317,7 +317,7 @@ public class NotificationPreferenceTests : IClassFixture<WebPushApiFactory>
         var teacherId = (await GetDataAsync(director, "/api/Users?role=Teacher"))[0].GetProperty("id").GetInt32();
         var termId = (await GetDataAsync(director, "/api/Terms"))[0].GetProperty("id").GetInt32();
         var created = await PostAsync(director, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, director), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Prefs {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

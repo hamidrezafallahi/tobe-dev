@@ -4,10 +4,14 @@ using MediatR;
 
 namespace LanguageInstitute.Application.Features.PublicSite;
 
-public record GetPublicCoursesQuery(string? Language, string? Level)
+public record GetPublicCoursesQuery(string? Level)
     : IRequest<ServiceResult<List<PublicCourseCardDto>>>;
 
 public record GetPublicCourseQuery(int CourseId) : IRequest<ServiceResult<PublicCourseDetailDto>>;
+
+public record PlacementClassSelectionDto(int ClassId, string Title, string Level, string TermName,
+    int CourseId, string CourseName, string DeliveryMode, string Format, int SeatsLeft);
+public record GetPlacementClassSelection(int ClassId) : IRequest<ServiceResult<PlacementClassSelectionDto>>;
 
 public record GetPublicTeachersQuery(string? Language) : IRequest<ServiceResult<List<PublicTeacherCardDto>>>;
 

@@ -20,6 +20,7 @@ public class PaymentTransaction : BaseEntity
     public string? ProviderReference { get; private set; }
     public string Status { get; private set; } = "Started";
     public decimal Amount { get; private set; }
+    public decimal? ProviderPayableAmount { get; private set; }
     public string Currency { get; private set; } = FeePlan.DefaultCurrency;
     public DateTime? SettledAt { get; private set; }
     public DateTime? FailedAt { get; private set; }
@@ -58,15 +59,30 @@ public class PaymentTransaction : BaseEntity
         if (string.IsNullOrWhiteSpace(providerReference) || providerReference.Length > ReferenceMaxLength)
             throw new DomainException("Provider reference is invalid.");
         if (Status is "Settled" or "Failed") return;
+        if (ProviderReference != null && ProviderReference != providerReference.Trim())
+            throw new DomainException("Provider reference cannot change.");
         ProviderReference = providerReference.Trim();
         Status = "AwaitingVerification";
+        MarkUpdated(currentUserId);
+    }
+
+    public void RecordProviderPayableAmount(decimal amount, int? currentUserId = null)
+    {
+        if (Status != "AwaitingVerification" || amount < Amount)
+            throw new DomainException("Provider payable amount is invalid.");
+        if (ProviderPayableAmount.HasValue && ProviderPayableAmount != amount)
+            throw new DomainException("Provider payable amount cannot change.");
+        ProviderPayableAmount = amount;
         MarkUpdated(currentUserId);
     }
 
     public bool MarkSettled(string providerReference, int? currentUserId = null)
     {
         if (Status == "Settled") return false;
-        ProviderReference = string.IsNullOrWhiteSpace(providerReference) ? ProviderReference : providerReference.Trim();
+        if (Status != "AwaitingVerification")
+            throw new DomainException("Only an initiated transaction can settle.");
+        if (string.IsNullOrWhiteSpace(providerReference) || providerReference.Trim() != ProviderReference)
+            throw new DomainException("Settlement reference does not match the initiated transaction.");
         Status = "Settled";
         SettledAt = DateTime.UtcNow;
         FailedAt = null;

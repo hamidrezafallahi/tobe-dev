@@ -109,7 +109,7 @@ public class GateBIntegrationTests : IClassFixture<InstituteApiFactory>
     private async Task<int> CreateClassInTermAsync(string token, int teacherUserId, int termId, int capacity)
     {
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"GateB {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

@@ -45,7 +45,10 @@ public static class AgentInterfaceHosting
             {
                 var tools = new McpServerPrimitiveCollection<McpServerTool>();
                 if (workloadReady && http.Request.Path.Value == McpResourceBoundary.WorkloadPath)
+                {
                     await StudioArticleTools.AddAuthorizedTools(http, tools);
+                    await ContentAuthoringTools.AddAuthorizedTools(http, tools);
+                }
                 if (http.Request.Path.Value == Path && config.GetValue<bool>("AgentInterface:Enabled"))
                 {
                     foreach (var name in new[] { nameof(PublicContentTools.SearchVocabulary),
@@ -54,11 +57,11 @@ public static class AgentInterfaceHosting
                             target: null, options: new() { Services = http.RequestServices }));
                     foreach (var name in new[] { nameof(PublicDiscoveryTools.SearchArticles),
                         nameof(PublicDiscoveryTools.ListGrammarLessons), nameof(PublicDiscoveryTools.GetGrammarLesson),
-                        nameof(PublicDiscoveryTools.ListContentLanguages) })
+                        nameof(PublicDiscoveryTools.ListContentLanguages), nameof(PublicDiscoveryTools.GetContentAuthoringSchema) })
                         tools.Add(McpServerTool.Create(typeof(PublicDiscoveryTools).GetMethod(name)!,
                             target: null, options: new() { Services = http.RequestServices }));
                     foreach (var name in new[] { nameof(PublicSiteTools.ListFaqs), nameof(PublicSiteTools.GetCurrentAnnouncement),
-                        nameof(PublicSiteTools.ListTeachers), nameof(PublicSiteTools.GetTeacher), nameof(PublicSiteTools.ListPrograms), nameof(PublicSiteTools.ListProgramClasses), nameof(PublicSiteTools.ListLibrary) })
+                        nameof(PublicSiteTools.ListTeachers), nameof(PublicSiteTools.GetTeacher), nameof(PublicSiteTools.ListCourses), nameof(PublicSiteTools.ListCourseClasses), nameof(PublicSiteTools.ListLibrary) })
                         tools.Add(McpServerTool.Create(typeof(PublicSiteTools).GetMethod(name)!,
                             target: null, options: new() { Services = http.RequestServices }));
                 }
@@ -153,7 +156,8 @@ public static class AgentInterfaceHosting
                     http.Response.StatusCode = 403;
                     return;
                 }
-                var maxBytes = service && app.Configuration.GetValue<bool>(StudioArticleTools.Feature) ? 1024 * 1024 : 32768;
+                var maxBytes = service && (app.Configuration.GetValue<bool>(StudioArticleTools.Feature) ||
+                    app.Configuration.GetValue<bool>(ContentAuthoringTools.Feature)) ? 1024 * 1024 : 32768;
                 var size = http.Features.Get<IHttpMaxRequestBodySizeFeature>();
                 if (size is { IsReadOnly: false }) size.MaxRequestBodySize = maxBytes;
                 if (http.Request.ContentLength > maxBytes)

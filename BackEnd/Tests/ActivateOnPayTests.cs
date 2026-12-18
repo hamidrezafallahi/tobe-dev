@@ -102,7 +102,7 @@ public class ActivateOnPayTests : IClassFixture<ActivateOnPayApiFactory>
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacherId = await FindUserIdAsync(director, "Teacher");
-        var (programId, classId, termId) = await CreateProgramClassAsync(director, teacherId);
+        var (catalogCourseId, classId, termId) = await CreateCatalogClassAsync(director, teacherId);
         var studentId = await CreateStudentAsync(director);
         var enrollmentId = await EnrollAsync(director, classId, studentId);
         Assert.Equal("PendingPayment", await EnrollmentStatusAsync(director, classId, enrollmentId));
@@ -110,10 +110,10 @@ public class ActivateOnPayTests : IClassFixture<ActivateOnPayApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(missing)).StatusCode);
 
         using var defaultFee = AuthedJson(director, HttpMethod.Put, "/api/FeePlans",
-            new { programId, title = "Program default", amount = 500000m });
+            new { courseId = catalogCourseId, title = "Program default", amount = 500000m });
         (await _client.SendAsync(defaultFee)).EnsureSuccessStatusCode();
         using var termFee = AuthedJson(director, HttpMethod.Put, "/api/FeePlans",
-            new { programId, termId, title = "Program term", amount = 600000m });
+            new { courseId = catalogCourseId, termId, title = "Program term", amount = 600000m });
         var feeResponse = await _client.SendAsync(termFee);
         feeResponse.EnsureSuccessStatusCode();
         var feeId = JsonDocument.Parse(await feeResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
@@ -122,7 +122,7 @@ public class ActivateOnPayTests : IClassFixture<ActivateOnPayApiFactory>
         Assert.Equal(600000m, invoice.GetProperty("totalAmount").GetDecimal());
         Assert.Equal(feeId, invoice.GetProperty("lineItems")[0].GetProperty("feePlanId").GetInt32());
         using var revise = AuthedJson(director, HttpMethod.Put, "/api/FeePlans",
-            new { programId, termId, title = "Revised term", amount = 900000m });
+            new { courseId = catalogCourseId, termId, title = "Revised term", amount = 900000m });
         (await _client.SendAsync(revise)).EnsureSuccessStatusCode();
         using var disc = AuthedJson(director, HttpMethod.Put, $"/api/Invoices/{invoiceId}/discount",
             new { discountAmount = 100000m, reason = "Reviewed discount" });
@@ -157,9 +157,9 @@ public class ActivateOnPayTests : IClassFixture<ActivateOnPayApiFactory>
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacherId = await FindUserIdAsync(director, "Teacher");
-        var (programId, classId, _) = await CreateProgramClassAsync(director, teacherId, capacity: 1);
+        var (catalogCourseId, classId, _) = await CreateCatalogClassAsync(director, teacherId, capacity: 1);
         using var tariff = AuthedJson(director, HttpMethod.Put, "/api/FeePlans",
-            new { programId, title = "Program tuition", amount = free ? 0m : 100000m });
+            new { courseId = catalogCourseId, title = "Program tuition", amount = free ? 0m : 100000m });
         (await _client.SendAsync(tariff)).EnsureSuccessStatusCode();
 
         var first = await EnrollAsync(director, classId, await CreateStudentAsync(director));
@@ -184,20 +184,20 @@ public class ActivateOnPayTests : IClassFixture<ActivateOnPayApiFactory>
         Assert.Equal("PendingPayment", await EnrollmentStatusAsync(director, classId, second));
     }
 
-    private async Task<(int CourseId, int ClassId, int TermId)> CreateProgramClassAsync(string token, int teacherId, int capacity = 8)
+    private async Task<(int CourseId, int ClassId, int TermId)> CreateCatalogClassAsync(string token, int teacherId, int capacity = 8)
     {
         var code = $"PD{Guid.NewGuid():N}"[..12];
-        using var program = AuthedJson(token, HttpMethod.Post, "/api/Programs", new { name = code, code });
+        using var program = AuthedJson(token, HttpMethod.Post, "/api/Courses", new { name = code, code });
         var programResponse = await _client.SendAsync(program);
         programResponse.EnsureSuccessStatusCode();
-        var programId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var catalogCourseId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         using var cls = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        { title = code, level = "A2", termId, programId, teacherUserId = teacherId, capacity, plannedSessionCount = 24, sessionDurationMinutes = 90 });
+        { title = code, level = "A2", termId, courseId = catalogCourseId, teacherUserId = teacherId, capacity, plannedSessionCount = 24, sessionDurationMinutes = 90 });
         var classResponse = await _client.SendAsync(cls);
         classResponse.EnsureSuccessStatusCode();
-        return (programId, JsonDocument.Parse(await classResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32(), termId);
+        return (catalogCourseId, JsonDocument.Parse(await classResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32(), termId);
     }
 
     private async Task<int> EnrollAsync(string token, int classId, int studentUserId)
@@ -242,7 +242,7 @@ public class ActivateOnPayTests : IClassFixture<ActivateOnPayApiFactory>
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Aop {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,
@@ -364,7 +364,7 @@ public class ActivateOnPayOffTests : IClassFixture<InstituteApiFactory>
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Off {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

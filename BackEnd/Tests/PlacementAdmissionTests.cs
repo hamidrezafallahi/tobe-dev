@@ -31,11 +31,11 @@ public class PlacementAdmissionTests : IClassFixture<InstituteApiFactory>
         var teacherId = await FindUserIdAsync(director, "Teacher");
         var student = await CreateStudentAsync(director);
         var code = $"PA{Guid.NewGuid():N}"[..12];
-        using var program = AuthedJson(director, HttpMethod.Post, "/api/Programs", new { name = code, code });
+        using var program = AuthedJson(director, HttpMethod.Post, "/api/Courses", new { name = code, code });
         var programResponse = await _client.SendAsync(program);
         programResponse.EnsureSuccessStatusCode();
-        var programId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
-        var classId = await CreateClassAsync(director, teacherId, "C2", programId);
+        var catalogCourseId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var classId = await CreateClassAsync(director, teacherId, "C2", catalogCourseId);
 
         var studentToken = await LoginAsync(student.Email, "Student#12345");
         await SubmitAllCorrectAsync(studentToken);
@@ -46,8 +46,8 @@ public class PlacementAdmissionTests : IClassFixture<InstituteApiFactory>
         var suggested = data.GetProperty("suggestedClasses").EnumerateArray()
             .First(c => c.GetProperty("classId").GetInt32() == classId);
         Assert.Equal("C2", suggested.GetProperty("level").GetString());
-        Assert.Equal(programId, suggested.GetProperty("programId").GetInt32());
-        Assert.Equal(code, suggested.GetProperty("programName").GetString());
+        Assert.Equal(catalogCourseId, suggested.GetProperty("courseId").GetInt32());
+        Assert.Equal(code, suggested.GetProperty("courseName").GetString());
         Assert.False(suggested.GetProperty("alreadyEnrolled").GetBoolean());
 
         using var enroll = AuthedJson(director, HttpMethod.Post, $"/api/Classes/{classId}/enroll", new
@@ -90,7 +90,7 @@ public class PlacementAdmissionTests : IClassFixture<InstituteApiFactory>
         (await _client.SendAsync(submit)).EnsureSuccessStatusCode();
     }
 
-    private async Task<int> CreateClassAsync(string token, int teacherUserId, string level, int? programId = null)
+    private async Task<int> CreateClassAsync(string token, int teacherUserId, string level, int? catalogCourseId = null)
     {
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
@@ -100,9 +100,9 @@ public class PlacementAdmissionTests : IClassFixture<InstituteApiFactory>
             level,
             termId,
             teacherUserId,
-            programId,
-            plannedSessionCount = programId.HasValue ? (int?)24 : null,
-            sessionDurationMinutes = programId.HasValue ? (int?)90 : null,
+            courseId = catalogCourseId ?? (await GetJsonAsync(token, "/api/Courses")).GetProperty("data")[0].GetProperty("id").GetInt32(),
+            plannedSessionCount = 24,
+            sessionDurationMinutes = 90,
             capacity = 10
         });
         var res = await _client.SendAsync(req);

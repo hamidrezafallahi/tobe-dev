@@ -95,6 +95,7 @@ public class JoinClassWaitlistCommandHandler(IUnitOfWork db)
 
 public class AcceptWaitlistOfferCommandHandler(
     IUnitOfWork db,
+    IClassPlanningWriteScope writes,
     INotificationQueue queue,
     LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<AcceptWaitlistOfferCommand, ServiceResult<ClassEnrollmentDto>>
@@ -103,6 +104,7 @@ public class AcceptWaitlistOfferCommandHandler(
         AcceptWaitlistOfferCommand request,
         CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var entry = await db.WaitlistEntries
             .Include(w => w.Class)
             .ThenInclude(c => c.Enrollments)
@@ -161,6 +163,7 @@ public class AcceptWaitlistOfferCommandHandler(
 
         await notifier.WaitlistAcceptedAsync(enrollment, entry.Class, (entry.Student.FirstName + " " + entry.Student.LastName));
 
+        await tx.CommitAsync(cancellationToken);
         return ServiceResult<ClassEnrollmentDto>.Ok(
             EnrollmentMap.ToDto(enrollment, (entry.Student.FirstName + " " + entry.Student.LastName), entry.Student.Email));
     }

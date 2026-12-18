@@ -53,13 +53,13 @@ public sealed class PlacementEnrollmentTools
         new(true, null, new(SiteUrl(config, "/placement-request"), "human_request_only"));
 
     [McpServerTool(Name = "preview_enrollment", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Preview one currently public program class and its current indicative tuition and seats. Does not determine eligibility, reserve a seat, enroll, create an invoice or payment. Complete the request on the official website.")]
+    [Description("Preview one currently public course class and its current indicative tuition and seats. Does not determine eligibility, reserve a seat, enroll, create an invoice or payment. Complete the request on the official website.")]
     public static async Task<DiscoveryResult<EnrollmentPreview>> PreviewEnrollment(ISender sender, IConfiguration config,
-        int programId, int classId, CancellationToken cancellationToken = default)
+        int courseId, int classId, CancellationToken cancellationToken = default)
     {
-        if (programId <= 0 || classId <= 0) return new(false, "invalid", null);
+        if (courseId <= 0 || classId <= 0) return new(false, "invalid", null);
         // Reuse the canonical public catalog and fee resolver. Cursor lookup must match the exact ID.
-        var result = await sender.Send(new ListPublishedProgramClasses(programId, null, classId - 1, 1), cancellationToken);
+        var result = await sender.Send(new ListPublishedCourseClasses(courseId, null, classId - 1, 1), cancellationToken);
         if (!result.Ok) return new(false, result.Error, null);
         var card = result.Data?.Records.SingleOrDefault();
         if (card == null || card.Id != classId) return new(false, "not_found", null);

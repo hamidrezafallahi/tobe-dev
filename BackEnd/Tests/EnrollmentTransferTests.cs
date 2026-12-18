@@ -158,7 +158,10 @@ public class EnrollmentTransferTests : IClassFixture<InstituteApiFactory>
             level = "B1",
             termId,
             teacherUserId,
-            capacity
+            capacity,
+            courseId = (await GetJsonAsync(token, "/api/Courses")).GetProperty("data")[0].GetProperty("id").GetInt32(),
+            plannedSessionCount = 12,
+            sessionDurationMinutes = 90
         });
         var res = await _client.SendAsync(req);
         res.EnsureSuccessStatusCode();

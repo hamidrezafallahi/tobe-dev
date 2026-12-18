@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { catalogClassHref } from "@lib/programSeo";
+import { catalogClassHref } from "@lib/coursePublic";
 import { classModeKeys } from "@components/site/levels";
 import WeekGrid, { addDays, clockHM, levelTone, weekStart, ymd, type WeekEvent } from "@components/ui/WeekGrid";
 import { Chips, Empty, Icon, Lvl, Pill } from "@components/ui/kit";
@@ -43,13 +43,13 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
     day: dayOf(i),
     start: hours(i.startsAtUtc),
     end: hours(i.endsAtUtc),
-    title: i.programName ?? i.courseName ?? i.classTitle,
+    title: i.courseName ?? i.classTitle,
     line: [hhmm(hours(i.startsAtUtc)), i.level, ...modes(i)].join(" · "),
     extra: i.seatsLeft ? t("schedulePage.seatsLeft", { count: i.seatsLeft }) : t("schedulePage.full"),
     tone: i.isLive ? "live" : levelTone(i.level),
     full: i.seatsLeft === 0,
     href: catalogClassHref(i),
-    label: [i.programName ?? i.courseName ?? i.classTitle, i.teacherName ?? "", ...modes(i), i.seatsLeft ? t("schedulePage.seatsLeft", { count: i.seatsLeft }) : t("schedulePage.full")].join(t("fmt.listSep")),
+    label: [i.courseName ?? i.classTitle, i.teacherName ?? "", ...modes(i), i.seatsLeft ? t("schedulePage.seatsLeft", { count: i.seatsLeft }) : t("schedulePage.full")].join(t("fmt.listSep")),
   }));
   const dayLabels = Array.from({ length: 7 }, (_, i) => fmtDate(addDays(start, i), false));
   const dayNums = Array.from({ length: 7 }, (_, i) => fmtIntl(addDays(start, i), { day: "numeric" }));
@@ -136,7 +136,7 @@ export default function ScheduleClient({ initial }: { initial: PublicSchedule | 
                       <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2 }}>
                         <span className="flex items-center gap-2">
                           <Lvl level={i.level} />
-                          <b className="sm">{i.programName ?? i.courseName ?? i.classTitle}</b>
+                          <b className="sm">{i.courseName ?? i.classTitle}</b>
                         </span>
                         <span className="xs mut">{[i.teacherName, ...modes(i)].filter(Boolean).join(" · ")}</span>
                       </span>

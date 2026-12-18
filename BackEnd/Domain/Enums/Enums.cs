@@ -85,7 +85,6 @@ public enum BroadcastAudience
     AllStudents = 1,
     Class = 2,
     Course = 3,
-    Program = 4,
     AllStaff = 5,
     AllTeachers = 6
 }

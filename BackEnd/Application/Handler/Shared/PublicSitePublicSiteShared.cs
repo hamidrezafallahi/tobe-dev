@@ -139,12 +139,7 @@ internal static class PublicSiteMap
     public static IReadOnlyList<int> Breakdown(IReadOnlyCollection<int> ratings) =>
         Enumerable.Range(1, 5).Select(star => ratings.Count(r => r == star)).ToList();
 
-    /// <summary>Latest course-level tuition (not class-specific).</summary>
-    public static async Task<FeePlan?> LatestCourseFeeAsync(IUnitOfWork db, int courseId, CancellationToken ct) =>
-        await db.FeePlans
-            .Where(f => f.CourseId == courseId && f.ClassId == null && f.IsActive)
-            .OrderByDescending(f => f.CreatedAt)
-            .FirstOrDefaultAsync(ct);
+
 }
 
 /// <summary>Who may write a review: logged-in Students; teacher reviews only from that teacher's learners.</summary>

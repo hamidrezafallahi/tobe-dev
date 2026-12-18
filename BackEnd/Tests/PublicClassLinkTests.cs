@@ -184,7 +184,7 @@ public class PublicClassLinkTests : IClassFixture<InstituteApiFactory>
         var termId = (await JsonAsync(await SendAsync(director, HttpMethod.Get, "/api/Terms")))
             .GetProperty("data")[0].GetProperty("id").GetInt32();
         var classId = await PostForIdAsync(director, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, director), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"PL {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

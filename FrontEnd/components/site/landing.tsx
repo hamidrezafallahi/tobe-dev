@@ -199,12 +199,12 @@ const MOTIFS: Array<[RegExp, IconName]> = [
 
 /** Course picture until the panel gives the course one: brand gradient, a motif and the program name. */
 function CourseCover({ c }: { c: PublicCourseCard }) {
-  const text = `${c.name} ${c.programName}`;
+  const text = `${c.name} ${c.code}`;
   const motif = MOTIFS.find(([re]) => re.test(text))?.[1] ?? "globe";
   return (
-    <div className={cx("ccover", lvlTone(c.levelCode))} aria-hidden="true">
+    <div className={cx("ccover", lvlTone((c.levels[0] ?? "")))} aria-hidden="true">
       <Icon name={motif} className="cc-ic" />
-      <b className="lat ltr">{c.programName || c.levelCode}</b>
+      <b className="lat ltr">{c.code || (c.levels[0] ?? "")}</b>
     </div>
   );
 }
@@ -212,20 +212,16 @@ function CourseCover({ c }: { c: PublicCourseCard }) {
 /** Course card of the prototype: picture with a level badge, title, short text and a "view course" link. */
 export async function CourseTile({ c }: { c: PublicCourseCard }) {
   const { t } = await getI18n();
-  const name = levelName(c.levelCode);
+  const name = c.levels.length === 1 ? levelName(c.levels[0]) : null;
   const blurb =
-    c.shortDescription?.trim() ||
-    t("landing.blurb", { program: c.programName, sessions: c.sessionCount ? t("landing.blurbSessions", { count: c.sessionCount }) : "", capacity: c.capacity });
+    c.description?.trim() ||
+    t("landing.blurb", { program: c.code, sessions: c.sessionCount ? t("landing.blurbSessions", { count: c.sessionCount }) : "", capacity: c.capacity });
   return (
     <Link className="ctile" href={`/courses/${c.id}`}>
       <div className="ctile-m">
-        {c.imageUrl ? (
-          <Image src={c.imageUrl} alt={t("landing.courseImage", { name: c.name })} fill sizes="(max-width: 639px) 100vw, (max-width: 1199px) 50vw, 300px" unoptimized />
-        ) : (
-          <CourseCover c={c} />
-        )}
+        <CourseCover c={c} />
         <span className="ctile-b">
-          <span className="ltr">{c.levelCode}</span>
+          <span className="ltr">{c.levels.join(" · ")}</span>
           {name ? ` · ${t(name)}` : null}
         </span>
       </div>

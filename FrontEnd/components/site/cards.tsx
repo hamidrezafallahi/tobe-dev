@@ -16,7 +16,7 @@ export function CourseCard({ c }: { c: PublicCourseCard & { teacherNames?: strin
   return (
     <Link className="ccard" href={`/courses/${c.id}`}>
       <div className="flex items-center gap-3 justify-between">
-        <Lvl level={c.levelCode} />
+        <span className="flex gap-1">{c.levels.map(level => <Lvl key={level} level={level} />)}</span>
         {c.openClassCount > 0 ? (
           <Pill tone="ok" dot>
             {t("cards.openClasses", { count: c.openClassCount })}
@@ -27,7 +27,7 @@ export function CourseCard({ c }: { c: PublicCourseCard & { teacherNames?: strin
       </div>
       <div className="flex flex-col gap-3" style={{ gap: 2 }}>
         <h3 className="h3">{c.name}</h3>
-        <div className="sm mut">{c.programName}</div>
+        <div className="sm mut">{c.code}</div>
       </div>
       <div className="meta">
         {c.sessionCount ? (

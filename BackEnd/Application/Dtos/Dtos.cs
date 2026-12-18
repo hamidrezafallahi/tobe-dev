@@ -915,7 +915,7 @@ public record StartOnlinePaymentResultDto(
     decimal Amount,
     string Currency,
     DateTime ExpiresAt,
-    string SandboxPath);
+    string PaymentUrl);
 
 public record VerifyOnlinePaymentRequest(string Authority, bool Success);
 

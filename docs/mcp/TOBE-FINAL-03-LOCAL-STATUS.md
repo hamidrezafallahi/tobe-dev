@@ -1,3 +1,5 @@
+> Historical checkpoint. Current repair implementation and validation: [consolidated repair report](../implementation/TOBE-FINAL-REPAIR-REPORT.md).
+
 # TOBE-FINAL-03 local implementation status
 
 ## Continued local identity work

@@ -293,7 +293,7 @@ public class ServerPlaybackHubTests : IClassFixture<ServerPlaybackApiFactory>
             .GetProperty("data")[0].GetProperty("id").GetInt32();
         var terms = await JsonAsync(await SendAsync(director, HttpMethod.Get, "/api/Terms"));
         var created = await SendAsync(director, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, director), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"SP {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32(),

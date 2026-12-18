@@ -1,3 +1,4 @@
+using LanguageInstitute.Application.Features.Billing;
 using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -47,13 +48,11 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
             .Where(p => p.IsPublished && teacherIds.Contains(p.UserId))
             .Select(p => new { p.UserId, Name = (p.User.FirstName + " " + p.User.LastName) })
             .ToDictionaryAsync(p => p.UserId, p => p.Name, cancellationToken);
+        var classIds = classes.Select(c => c.Id).ToArray();
         var fees = await db.FeePlans.AsNoTracking()
-            .Where(f => f.ClassId == null && ids.Contains(f.CourseId!.Value) && f.IsActive)
-            .OrderByDescending(f => f.CreatedAt)
+            .Where(f => f.IsActive && ((f.ClassId.HasValue && classIds.Contains(f.ClassId.Value))
+                || (f.CourseId.HasValue && ids.Contains(f.CourseId.Value))))
             .ToListAsync(cancellationToken);
-        var feeByCourse = fees.GroupBy(f => f.CourseId!.Value)
-            .ToDictionary(g => g.Key, g => g.First());
-
         var items = new List<PublicCourseCardDto>();
         foreach (var course in courses)
         {
@@ -63,7 +62,10 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
                 && !levels.Any(l => string.Equals(l, request.Level.Trim(), StringComparison.OrdinalIgnoreCase)))
                 continue;
             var modes = rowClasses.Select(c => c.DeliveryMode.ToString()).Distinct().OrderBy(m => m).ToList();
-            feeByCourse.TryGetValue(course.Id, out var fee);
+            var effectiveFees = rowClasses.Select(c => FeePlanResolver.Resolve(c, fees)).ToArray();
+            var currencies = effectiveFees.Where(f => f.Exists).Select(f => f.Currency).Distinct().ToArray();
+            var fee = currencies.Length == 1 && effectiveFees.All(f => f.Exists)
+                ? effectiveFees.OrderBy(f => f.Amount).FirstOrDefault() : null;
             items.Add(new PublicCourseCardDto(
                 course.Id,
                 course.Name,
@@ -108,9 +110,9 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
             .Where(p => p.IsPublished && teacherIds.Contains(p.UserId) && p.User.IsActive && !p.User.IsDeleted)
             .Select(p => new PublicCourseTeacherDto(p.Id, (p.User.FirstName + " " + p.User.LastName), p.Headline, p.PhotoUrl))
             .ToListAsync(cancellationToken);
-        var teacherByUser = teachers
-            .GroupBy(t => t.FullName)
-            .ToDictionary(g => g.Key, g => g.First().TeacherProfileId);
+        var teacherByUser = await db.TeacherProfiles.AsNoTracking()
+            .Where(p => p.IsPublished && teacherIds.Contains(p.UserId) && p.User.IsActive && !p.User.IsDeleted)
+            .ToDictionaryAsync(p => p.UserId, p => p.Id, cancellationToken);
 
         var classes = new List<PublicClassDto>();
         foreach (var cls in rows)
@@ -130,7 +132,7 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
                 teacherName,
                 cls.Capacity,
                 Math.Max(0, cls.Capacity - active),
-                teacherName is not null && teacherByUser.TryGetValue(teacherName, out var profileId)
+                cls.TeacherUserId is int userId && teacherByUser.TryGetValue(userId, out var profileId)
                     ? profileId : null,
                 slots.GetValueOrDefault(cls.Id) ?? [],
                 cls.CourseId,
@@ -148,7 +150,10 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
                 && r.TeacherUserId != null && teacherIds.Contains(r.TeacherUserId.Value))
             .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
             .ToListAsync(cancellationToken);
-        var courseFee = await PublicSiteMap.LatestCourseFeeAsync(db, course.Id, cancellationToken);
+        var knownFees = classes.Where(c => c.FeeAmount.HasValue).ToArray();
+        var feeCurrencies = knownFees.Select(c => c.FeeCurrency).Distinct().ToArray();
+        var courseFee = knownFees.Length == classes.Count && feeCurrencies.Length == 1
+            ? knownFees.OrderBy(c => c.FeeAmount).FirstOrDefault() : null;
         return ServiceResult<PublicCourseDetailDto>.Ok(new PublicCourseDetailDto(
             course.Id,
             course.Name,
@@ -159,8 +164,8 @@ public class GetPublicCourseQueryHandler(IUnitOfWork db)
             rows.Count == 0 ? null : rows.Max(c => (int?)c.PlannedSessionCount),
             rows.Count == 0 ? 0 : rows.Max(c => c.SessionDurationMinutes),
             rows.Count == 0 ? 0 : rows.Max(c => c.Capacity),
-            courseFee?.Amount,
-            courseFee?.Currency,
+            courseFee?.FeeAmount,
+            courseFee?.FeeCurrency,
             teachers,
             classes,
             PublicSiteMap.Rating(reviews.Select(r => r.Rating).ToList()),

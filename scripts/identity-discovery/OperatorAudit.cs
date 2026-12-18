@@ -37,9 +37,8 @@ internal static class OperatorAudit
         // Metadata only; do not invoke application initializer or EF migrations.
         await using var model=new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connection).Options);
         // This operator mode audits the pre-release baseline, not a migrated database.
-        var expectedMigrations=model.Database.GetMigrations()
-            .Where(m=>string.CompareOrdinal(m,"20261209072319_ContentLanguages")<=0).ToArray();
-        Require(expectedMigrations.Length==56);
+        var expectedMigrations=model.Database.GetMigrations().ToArray();
+        Require(expectedMigrations.Length==1);
         var expectedFks=await File.ReadAllLinesAsync("expected-user-fks.txt",ct);
         Require(expectedFks.Length==35 && expectedFks.Distinct(StringComparer.Ordinal).Count()==35);
 
@@ -102,16 +101,16 @@ internal static class OperatorAudit
         bool catalog;
         await using(var cmd=Command("""
             SELECT (SELECT count(*) FROM pg_attribute WHERE attrelid='public."Users"'::regclass AND NOT attisdropped AND
-                ((attname='Email' AND attnotnull AND format_type(atttypid,atttypmod)='character varying(256)')
-                OR (attname='Phone' AND NOT attnotnull AND format_type(atttypid,atttypmod)='character varying(30)')
+                ((attname='Email' AND NOT attnotnull AND format_type(atttypid,atttypmod)='character varying(256)')
+                OR (attname='Phone' AND attnotnull AND format_type(atttypid,atttypmod)='character varying(16)')
                 OR (attname='Id' AND attnotnull AND attidentity='d' AND atttypid='integer'::regtype)
                 OR (attname='MustChangePassword' AND attnotnull AND atttypid='boolean'::regtype)))=4
             AND (SELECT count(*) FROM pg_index i JOIN pg_class ix ON ix.oid=i.indexrelid
                 JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=i.indkey[0]
                 WHERE i.indrelid='public."Users"'::regclass AND ix.relname='IX_Users_Email'
-                AND i.indisunique AND i.indisvalid AND i.indisready AND i.indpred IS NULL
+                AND NOT i.indisunique AND i.indisvalid AND i.indisready AND i.indpred IS NOT NULL
                 AND i.indexprs IS NULL AND i.indnkeyatts=1 AND i.indnatts=1 AND a.attname='Email')=1
-            AND NOT EXISTS (SELECT 1 FROM pg_index i JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=ANY(i.indkey)
+            AND EXISTS (SELECT 1 FROM pg_index i JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=ANY(i.indkey)
                 WHERE i.indrelid='public."Users"'::regclass AND a.attname='Phone')
             AND to_regclass('public."IdentityChangeRequests"') IS NULL
             AND to_regclass('public."VerifiedUserPhones"') IS NULL
@@ -136,9 +135,7 @@ internal static class OperatorAudit
         }
         await tx.RollbackAsync(ct);
         bool ready=report.States.All(s=>s.Email.Invalid==0 && s.Email.Changed==0 && s.Phone.Invalid==0
-            && s.Phone.Blank==0 && s.Phone.Changed==0 && s.DeletedActiveFlag==0)
-            && report.RawEmail.Groups==0 && report.RawPhone.Groups==0
-            && report.CanonicalEmail.Groups==0 && report.CanonicalPhone.Groups==0;
+            && s.Phone.Blank==0 && s.Phone.Changed==0 && s.DeletedActiveFlag==0);
         return new(captured,server,migrations.Count,fks.Count,catalog,ready,report);
     }
 }

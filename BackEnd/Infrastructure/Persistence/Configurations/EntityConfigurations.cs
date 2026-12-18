@@ -979,7 +979,9 @@ public class PaymentTransactionConfiguration : IEntityTypeConfiguration<PaymentT
         builder.HasOne(x => x.Intent).WithMany().HasForeignKey(x => x.OnlinePaymentIntentId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.IdempotencyKey).IsUnique();
+        builder.Property(x => x.ProviderPayableAmount).HasPrecision(18, 2);
         builder.HasIndex(x => x.Status);
-        builder.HasIndex(x => x.OnlinePaymentIntentId);
+        builder.HasIndex(x => x.OnlinePaymentIntentId).IsUnique();
+        builder.HasIndex(x => new { x.ProviderKey, x.ProviderReference }).IsUnique();
     }
 }

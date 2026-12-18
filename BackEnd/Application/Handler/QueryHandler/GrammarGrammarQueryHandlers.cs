@@ -70,7 +70,7 @@ public class GetGrammarLessonBySlugQueryHandler(IUnitOfWork db)
             lesson.ReadMinutes(),
             relatedCourse?.Id,
             relatedCourse?.Name,
-            GrammarMap.Practice(lesson),
+            Practice: GrammarMap.Practice(lesson),
             LanguageId: lesson.LanguageId);
     }
 }

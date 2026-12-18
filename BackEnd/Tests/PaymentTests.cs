@@ -165,7 +165,10 @@ public class PaymentTests : IClassFixture<InstituteApiFactory>
             level = "B1",
             termId,
             teacherUserId,
-            capacity = 10
+            capacity = 10,
+            courseId = (await GetJsonAsync(token, "/api/Courses")).GetProperty("data")[0].GetProperty("id").GetInt32(),
+            plannedSessionCount = 12,
+            sessionDurationMinutes = 90
         });
         var res = await _client.SendAsync(req);
         res.EnsureSuccessStatusCode();

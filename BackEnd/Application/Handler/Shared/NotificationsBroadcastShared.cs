@@ -19,7 +19,6 @@ internal static class BroadcastAudienceResolver
     public static string NotFoundMessage(BroadcastAudience audience) => audience switch
     {
         BroadcastAudience.Course => "Course not found.",
-        BroadcastAudience.Program => "Program not found.",
         _ => "Class not found."
     };
 

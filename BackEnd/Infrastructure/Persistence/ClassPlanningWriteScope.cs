@@ -31,7 +31,7 @@ public sealed class ClassPlanningWriteScope(AppDbContext db) : IClassPlanningWri
                 await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout='10s'", cancellationToken);
                 await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(20261212, 2003)", cancellationToken);
             }
-            return new Transaction(tx);
+            return new Transaction(tx, db);
         }
         catch
         {
@@ -40,15 +40,21 @@ public sealed class ClassPlanningWriteScope(AppDbContext db) : IClassPlanningWri
         }
     }
 
-    private sealed class Transaction(IDbContextTransaction tx) : IClassPlanningTransaction
+    private sealed class Transaction(IDbContextTransaction tx, AppDbContext db) : IClassPlanningTransaction
     {
         private bool disposed;
-        public Task CommitAsync(CancellationToken cancellationToken) => tx.CommitAsync(cancellationToken);
+        private bool committed;
+        public async Task CommitAsync(CancellationToken cancellationToken)
+        {
+            await tx.CommitAsync(cancellationToken);
+            committed = true;
+        }
         public async ValueTask DisposeAsync()
         {
             if (disposed) return;
             disposed = true;
             await tx.DisposeAsync();
+            if (!committed) db.ChangeTracker.Clear();
         }
     }
 }

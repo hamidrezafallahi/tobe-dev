@@ -58,13 +58,13 @@ public class CreateUserCommandHandler(
         var phone = IdentityNormalizer.Phone(request.Phone, request.PhoneCountryCode);
         if (email.State == IdentityValueState.Invalid || IdentityReservation.IsInternalEmail(email.Canonical))
             return ServiceResult<UserDto>.Failed("Use a valid email address.");
-        if (phone.State != IdentityValueState.Valid)
+        if (phone.State != IdentityValueState.Valid || phone.Canonical is not string canonicalPhone)
             return ServiceResult<UserDto>.Failed("Use a valid phone number.");
         var role = await db.Roles.FirstOrDefaultAsync(r => r.Name == roleName, cancellationToken);
         if (role is null)
             return ServiceResult<UserDto>.Failed("Role not found.");
 
-        var user = User.Create(email.Canonical, "temp", request.FirstName, request.LastName, role.Id, phone.Canonical, request.CurrentUserId,
+        var user = User.Create(email.Canonical, "temp", request.FirstName, request.LastName, role.Id, canonicalPhone, request.CurrentUserId,
             username, foreign);
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password), request.CurrentUserId);
         db.Users.Add(user);

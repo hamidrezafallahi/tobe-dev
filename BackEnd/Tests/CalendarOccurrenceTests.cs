@@ -64,7 +64,7 @@ public class CalendarOccurrenceTests : IClassFixture<InstituteApiFactory>
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Cal {Guid.NewGuid():N}"[..14],
             level = "A2",
             termId,

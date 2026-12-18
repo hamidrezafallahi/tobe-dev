@@ -29,10 +29,10 @@ public class CreateScheduleCommandHandler(IUnitOfWork db, IClassPlanningWriteSco
         if (!await ScheduleWriteAccess.CanManageAsync(db, courseClass, request.CurrentUserId, cancellationToken))
             return ServiceResult<ClassScheduleDto>.Forbidden("Only the assigned teacher or staff can manage weekly schedules.");
 
-        if (courseClass.PlannedSessionCount.HasValue && courseClass.SessionDurationMinutes is int minutes
+        if (courseClass.SessionDurationMinutes is int minutes
             && request.EndTime - request.StartTime != TimeSpan.FromMinutes(minutes))
             return ServiceResult<ClassScheduleDto>.Conflict("Weekly schedule duration must match the class session duration.");
-        if (courseClass.PlannedSessionCount.HasValue && await db.ClassSchedules.AnyAsync(s => s.ClassId == request.ClassId
+        if (await db.ClassSchedules.AnyAsync(s => s.ClassId == request.ClassId
             && s.DayOfWeek == request.DayOfWeek && s.StartTime < request.EndTime && request.StartTime < s.EndTime, cancellationToken))
             return ServiceResult<ClassScheduleDto>.Conflict("Weekly schedules in the same class cannot overlap.");
 
@@ -69,10 +69,10 @@ public class UpdateScheduleCommandHandler(IUnitOfWork db, IClassPlanningWriteSco
             return ServiceResult<ClassScheduleDto>.Forbidden("Only the assigned teacher or staff can manage weekly schedules.");
         if (request.EndTime <= request.StartTime)
             return ServiceResult<ClassScheduleDto>.Failed("End time must be after start time.");
-        if (courseClass?.PlannedSessionCount.HasValue == true && courseClass.SessionDurationMinutes is int minutes
+        if (courseClass != null && courseClass.SessionDurationMinutes is int minutes
             && request.EndTime - request.StartTime != TimeSpan.FromMinutes(minutes))
             return ServiceResult<ClassScheduleDto>.Conflict("Weekly schedule duration must match the class session duration.");
-        if (courseClass?.PlannedSessionCount.HasValue == true && await db.ClassSchedules.AnyAsync(s => s.ClassId == schedule.ClassId
+        if (courseClass != null && await db.ClassSchedules.AnyAsync(s => s.ClassId == schedule.ClassId
             && s.Id != schedule.Id && s.DayOfWeek == request.DayOfWeek && s.StartTime < request.EndTime && request.StartTime < s.EndTime, cancellationToken))
             return ServiceResult<ClassScheduleDto>.Conflict("Weekly schedules in the same class cannot overlap.");
         var conflict = await TeacherScheduleConflictLookup.FindAsync(

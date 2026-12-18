@@ -36,6 +36,7 @@ BackEnd/Api/recordings/
 # Misc
 *.log
 coverage/
+/.artifacts/
 
 # Local SSH keys (never commit)
 tobe-ssh-keygen

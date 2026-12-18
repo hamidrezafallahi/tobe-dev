@@ -21,21 +21,21 @@ import { THEME_COLOR_KEYS, type ThemeColorKey, type ThemePalette } from "@models
 
 export const HEX = /^#[0-9a-fA-F]{6}$/;
 
-/** The palette tobe.css ships with (also the seeded default theme). */
+/** TOBE International Blue, shared with the backend seeded default theme. */
 export const DEFAULT_PALETTE: ThemePalette = {
-  primaryColor: "#0e7a70",
-  secondaryColor: "#0b2340",
-  highlightColor: "#3cc0af",
-  neutralColor: "#f4f6f6",
+  primaryColor: "#04439b",
+  secondaryColor: "#08264f",
+  highlightColor: "#79aef5",
+  neutralColor: "#f5f8fc",
   successColor: "#067647",
   errorColor: "#b42318",
   warningColor: "#a04a05",
-  infoColor: "#16395f",
+  infoColor: "#2563c7",
   surfaceColor: "#ffffff",
-  surfaceMutedColor: "#e8eeef",
-  borderColor: "#dae2e4",
-  textColor: "#13202c",
-  textMutedColor: "#526372",
+  surfaceMutedColor: "#eaf1fc",
+  borderColor: "#d6dfec",
+  textColor: "#172b45",
+  textMutedColor: "#52647d",
 };
 
 /** Starting points in the editor. All keep light surfaces: the stylesheet is designed for a light page. */
@@ -227,16 +227,16 @@ export type ThemeTypographyRow = {
   headingFontWeight?: unknown;
 };
 
-/** Studio defaults: the fonts and sizes the site has always had. */
+/** Typography of the TOBE International Blue default theme. */
 export const DEFAULT_TYPOGRAPHY: ThemeTypographyValue = {
   fontFamily: DEFAULT_FONT_KEY,
   headingFontFamily: DEFAULT_HEADING_FONT_KEY,
-  bodyTextSize: "medium",
-  bodyTextSizePx: null,
-  headingTextSize: "medium",
-  headingTextSizePx: null,
-  bodyFontWeight: null,
-  headingFontWeight: null,
+  bodyTextSize: "custom",
+  bodyTextSizePx: 16,
+  headingTextSize: "custom",
+  headingTextSizePx: 34,
+  bodyFontWeight: 400,
+  headingFontWeight: 700,
 };
 
 /** Typography of an API row for the studio; missing fields (older API) fall back to the defaults. */
@@ -258,8 +258,8 @@ const str = (v: unknown) => (typeof v === "string" ? v : null);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /**
- * CSS for the active theme. Only token groups whose colours differ from the stylesheet are written, so the
- * default theme leaves tobe.css untouched. Values are re-validated: colours as hex, fonts against the catalog (or
+ * CSS for the active theme, or International Blue when no active row is available.
+ * Every colour token is emitted to override the stylesheet's original palette. Values are re-validated: colours as hex, fonts against the catalog (or
  * the uploaded fonts the API listed and toCustomFontOptions validated) and sizes as numbers, so nothing but those
  * reaches the stylesheet. The doubled :root selector wins over tobe.css regardless of stylesheet order.
  * Fonts at their default (Vazirmatn) and sizes at 1 are omitted: the stylesheet then looks as it always did.
@@ -268,9 +268,9 @@ export function themeToCss(
   row: (Partial<Record<ThemeColorKey, unknown>> & ThemeTypographyRow) | null | undefined,
   customFonts: FontOption[] = []
 ): string {
-  if (!row) return "";
+  row ??= DEFAULT_TYPOGRAPHY;
   const p = toPalette(row);
-  const pairs = TOKEN_GROUPS.filter((g) => g.deps.some((k) => p[k] !== DEFAULT_PALETTE[k])).flatMap((g) => g.tokens(p));
+  const pairs = TOKEN_GROUPS.flatMap((g) => g.tokens(p));
   const vars = pairs.filter(([, v]) => HEX.test(v)).map(([k, v]) => `${k}:${v}`);
 
   const bodyKey = str(row.fontFamily);

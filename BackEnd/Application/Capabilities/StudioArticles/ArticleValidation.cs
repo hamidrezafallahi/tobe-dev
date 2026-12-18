@@ -21,7 +21,7 @@ public static partial class ArticleValidation
     private static partial Regex IdPattern();
     [GeneratedRegex(@"\A[0-9a-f]{64}\z", RegexOptions.CultureInvariant)]
     private static partial Regex HashPattern();
-    [GeneratedRegex(@"\A/(?:articles|programs|grammar|teachers)/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A/(?:articles|courses|grammar|teachers)/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex LinkPattern();
 
     public static bool Identifier(string? value) => value is not null && IdPattern().IsMatch(value);

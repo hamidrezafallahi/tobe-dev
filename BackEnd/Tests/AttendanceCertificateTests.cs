@@ -96,7 +96,7 @@ public class AttendanceCertificateTests : IClassFixture<InstituteApiFactory>
         });
         (await _client.SendAsync(mark)).EnsureSuccessStatusCode();
         // Leave others unmarked (= absent for percent) — percent = 1/N * 100
-        // If N==1 from generate, force a second mark as Absent on another? 
+        // If N==1 from generate, force a second mark as Absent on another?
         // GenerateOccurrences returns all generated; with weeksAhead=4 we get multiple.
 
         var pct = 100.0 * 1 / occurrenceIds.Count;
@@ -185,7 +185,7 @@ public class AttendanceCertificateTests : IClassFixture<InstituteApiFactory>
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Cert {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

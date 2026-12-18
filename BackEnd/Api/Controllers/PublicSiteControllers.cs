@@ -18,10 +18,13 @@ internal static class PublicSiteRoles
 [Route("api/[controller]")]
 public class PublicCoursesController(IMediator mediator) : ControllerBase
 {
+    [HttpGet("classes/{classId:int}/placement"), AllowAnonymous]
+    public async Task<IActionResult> Placement(int classId, CancellationToken ct)
+        => (await mediator.Send(new GetPlacementClassSelection(classId), ct)).ToActionResult();
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> List([FromQuery] string? language, [FromQuery] string? level, CancellationToken ct)
-        => (await mediator.Send(new GetPublicCoursesQuery(language, level), ct)).ToActionResult();
+    public async Task<IActionResult> List([FromQuery] string? level, CancellationToken ct)
+        => (await mediator.Send(new GetPublicCoursesQuery(level), ct)).ToActionResult();
 
     [HttpGet("{courseId:int}")]
     [AllowAnonymous]

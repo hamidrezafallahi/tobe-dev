@@ -29,7 +29,7 @@ const DASH = [
   "/dashboard/users",
   "/dashboard/schedules",
   "/dashboard/terms",
-  "/dashboard/programs",
+  "/dashboard/courses",
   "/dashboard/fees",
   "/dashboard/library",
   "/dashboard/grammar",

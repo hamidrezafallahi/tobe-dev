@@ -10,6 +10,9 @@ public static class AgentScopes
     public const string ArticlesRead = "articles.read";
     public const string ArticlesDraftWrite = "articles.draft.write";
     public const string ArticlesPublish = "articles.publish";
+    public const string VocabularyDraftWrite = "vocabulary.draft.write";
+    public const string GrammarDraftWrite = "grammar.draft.write";
+    public static readonly string[] WorkloadScopes = [ArticlesRead, ArticlesDraftWrite, ArticlesPublish, VocabularyDraftWrite, GrammarDraftWrite];
     public const string ProfileRead = "user.profile.read";
     public const string StudentClassesRead = "student.classes.read";
     public const string StudentPlacementRead = "student.placement.read";
@@ -22,7 +25,7 @@ public static class AgentScopes
     public const string TeacherAssignmentsRead = "teacher.assignments.read";
     public const string TeacherGradebookRead = "teacher.gradebook.read";
 
-    public static bool IsWorkloadScope(string scope) => scope is ArticlesRead or ArticlesDraftWrite or ArticlesPublish;
+    public static bool IsWorkloadScope(string scope) => scope is ArticlesRead or ArticlesDraftWrite or ArticlesPublish or VocabularyDraftWrite or GrammarDraftWrite;
     public static bool IsDelegatedScope(string scope) => scope is ProfileRead or StudentClassesRead or StudentPlacementRead or
         StudentAssignmentsRead or StudentProgressRead or StudentInvoicesRead or StudentNotificationsRead or TeacherClassesRead or TeacherAttendanceRead or
         TeacherAssignmentsRead or TeacherGradebookRead;

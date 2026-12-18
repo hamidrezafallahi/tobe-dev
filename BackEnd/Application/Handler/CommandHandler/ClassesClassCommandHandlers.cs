@@ -24,9 +24,9 @@ public class CreateClassCommandValidator : AbstractValidator<CreateClassCommand>
             .WithMessage($"Level must be one of: {string.Join(", ", CefrLevels.Codes)}.");
         RuleFor(x => x.TermId).GreaterThan(0);
         RuleFor(x => x.Capacity).InclusiveBetween(1, 10);
-        RuleFor(x => x.CourseId).GreaterThan(0);
-        RuleFor(x => x.PlannedSessionCount).GreaterThan(0);
-        RuleFor(x => x.SessionDurationMinutes).InclusiveBetween(15, 240);
+        RuleFor(x => x.CourseId).NotNull().GreaterThan(0);
+        RuleFor(x => x.PlannedSessionCount).NotNull().GreaterThan(0);
+        RuleFor(x => x.SessionDurationMinutes).NotNull().InclusiveBetween(15, 240);
         RuleFor(x => x.SyllabusSummary).MaximumLength(2000);
     }
 }
@@ -78,76 +78,6 @@ public class CreateClassCommandHandler(
     }
 }
 
-public class CreateClassFromCourseCommandValidator : AbstractValidator<CreateClassFromCourseCommand>
-{
-    public CreateClassFromCourseCommandValidator()
-    {
-        RuleFor(x => x.CourseId).GreaterThan(0);
-        RuleFor(x => x.TermId).GreaterThan(0);
-        RuleFor(x => x.Title).MaximumLength(200);
-        RuleFor(x => x.Capacity).InclusiveBetween(1, 10).When(x => x.Capacity.HasValue);
-    }
-}
-
-public class CreateClassFromCourseCommandHandler(
-    IUnitOfWork db,
-    LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
-    : IRequestHandler<CreateClassFromCourseCommand, ServiceResult<ClassDto>>
-{
-    public async Task<ServiceResult<ClassDto>> Handle(
-        CreateClassFromCourseCommand request,
-        CancellationToken cancellationToken)
-    {
-        var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == request.CourseId, cancellationToken);
-        if (course is null)
-            return ServiceResult<ClassDto>.Failed("Course not found.");
-        if (!course.IsActive || course.IsDeleted)
-            return ServiceResult<ClassDto>.Failed("Cannot create a class from an inactive course.");
-
-        var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == request.TermId, cancellationToken);
-        if (term is null)
-            return ServiceResult<ClassDto>.Failed("Term not found.");
-
-        if (request.TeacherUserId is int teacherId)
-        {
-            var teacher = await db.Users.Include(u => u.Role)
-                .FirstOrDefaultAsync(u => u.Id == teacherId, cancellationToken);
-            if (teacher is null || teacher.Role.Name != RoleNames.Teacher)
-                return ServiceResult<ClassDto>.Failed("Teacher user is invalid.");
-        }
-
-        Class entity;
-        try
-        {
-            var delivery = ClassOptions.ParseDelivery(request.DeliveryMode) ?? ClassDeliveryMode.Online;
-            var format = ClassOptions.ParseFormat(request.Format) ?? ClassFormat.Group;
-            entity = Class.Create(
-                course.Id,
-                string.IsNullOrWhiteSpace(request.Title) ? course.Name : request.Title,
-                "A1",
-                request.TermId,
-                1,
-                60,
-                request.TeacherUserId,
-                request.Capacity ?? Class.MaxCapacity,
-                request.CurrentUserId,
-                delivery,
-                format,
-                null);
-        }
-        catch (DomainException ex)
-        {
-            return ServiceResult<ClassDto>.Failed(ex.Message);
-        }
-
-        db.Classes.Add(entity);
-        await db.SaveChangesAsync(cancellationToken);
-        await notifier.ClassAssignedToTeacherAsync(entity.Id, entity.Title, entity.TeacherUserId);
-
-        return ServiceResult<ClassDto>.Ok(ClassMap.MapClass(entity, term.Name, term.Code) with { CourseName = course.Name });
-    }
-}
-
 public class UpdateClassCommandHandler(
     IUnitOfWork db,
     LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
@@ -172,8 +102,8 @@ public class UpdateClassCommandHandler(
         if (request.SyllabusSummary is { Length: > 2000 })
             return ServiceResult<ClassDto>.Failed("Class syllabus cannot exceed 2000 characters.");
 
-        if (request.CourseId is int programId && programId != entity.CourseId
-            && !await db.Courses.AnyAsync(p => p.Id == programId && p.IsActive && !p.IsDeleted, cancellationToken))
+        if (request.CourseId is int courseId && courseId != entity.CourseId
+            && !await db.Courses.AnyAsync(p => p.Id == courseId && p.IsActive && !p.IsDeleted, cancellationToken))
             return ServiceResult<ClassDto>.Failed("Active course not found.");
 
         if (request.PlannedSessionCount is int count && count != entity.PlannedSessionCount && count > 0
@@ -182,6 +112,11 @@ public class UpdateClassCommandHandler(
             return ServiceResult<ClassDto>.Conflict("Planned sessions cannot be fewer than existing non-cancelled sessions.");
 
         var previousTeacherId = entity.TeacherUserId;
+        if (request.TeacherUserId is int teacherId && !await db.Users.AnyAsync(
+            u => u.Id == teacherId && u.IsActive && u.Role.Name == RoleNames.Teacher, cancellationToken))
+            return ServiceResult<ClassDto>.Failed("Teacher user is invalid.");
+        if (request.CourseId.HasValue && request.CourseId.Value != entity.CourseId)
+            return ServiceResult<ClassDto>.Conflict("Class course cannot be changed. Create a new class instead.");
         try
         {
             var deliveryMode = ClassOptions.ParseDelivery(request.DeliveryMode);
@@ -197,15 +132,13 @@ public class UpdateClassCommandHandler(
             if (request.PlannedSessionCount.HasValue || request.SessionDurationMinutes.HasValue)
                 entity.UpdateSessionPlan(request.PlannedSessionCount,
                     request.SessionDurationMinutes, request.CurrentUserId);
-            if (request.CourseId.HasValue && request.CourseId.Value != entity.CourseId)
-                return ServiceResult<ClassDto>.Conflict("Class course cannot be changed. Create a new class instead.");
 
             entity.UpdateSyllabus(request.SyllabusSummary, request.CurrentUserId);
 
             if (becomesInPerson)
             {
                 var onlineSlots = await db.ClassSchedules
-                    .Where(s => s.ClassId == entity.Id && (s.RoomOrOnlineNote == "??????" || s.RoomOrOnlineNote == "Online"))
+                    .Where(s => s.ClassId == entity.Id && (s.RoomOrOnlineNote == "آنلاین" || s.RoomOrOnlineNote == "Online"))
                     .ToListAsync(cancellationToken);
                 foreach (var slot in onlineSlots)
                     slot.ClearPlace(request.CurrentUserId);
@@ -246,6 +179,7 @@ public class DeleteClassCommandHandler(IUnitOfWork db, IClassPlanningWriteScope 
 
 public class EnrollStudentCommandHandler(
     IUnitOfWork db,
+    IClassPlanningWriteScope writes,
     LanguageInstitute.Application.Features.Notifications.UserNotifier notifier,
     IOptions<BillingOptions> billing,
     IAuditLogWriter auditLog)
@@ -253,6 +187,7 @@ public class EnrollStudentCommandHandler(
 {
     public async Task<ServiceResult<ClassEnrollmentDto>> Handle(EnrollStudentCommand request, CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var courseClass = await db.Classes
             .Include(c => c.Enrollments)
             .Include(c => c.Term)
@@ -319,12 +254,15 @@ public class EnrollStudentCommandHandler(
 
         await notifier.StudentEnrolledAsync(enrollment, courseClass, student.FullName);
 
+        await tx.CommitAsync(cancellationToken);
+
         return ServiceResult<ClassEnrollmentDto>.Ok(EnrollmentMap.ToDto(enrollment, student.FullName, student.Email));
     }
 }
 
 public class ChangeEnrollmentStatusCommandHandler(
     IUnitOfWork db,
+    IClassPlanningWriteScope writes,
     INotificationQueue queue,
     LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<ChangeEnrollmentStatusCommand, ServiceResult<ClassEnrollmentDto>>
@@ -333,6 +271,7 @@ public class ChangeEnrollmentStatusCommandHandler(
         ChangeEnrollmentStatusCommand request,
         CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var enrollment = await db.ClassEnrollments
             .Include(e => e.Student)
             .Include(e => e.Class)
@@ -385,6 +324,8 @@ public class ChangeEnrollmentStatusCommandHandler(
         if (WaitlistService.FreesCapacity(request.Action))
             await WaitlistService.TryOfferNextAsync(db, enrollment.ClassId, cancellationToken, queue);
 
+        await tx.CommitAsync(cancellationToken);
+
         return ServiceResult<ClassEnrollmentDto>.Ok(
             EnrollmentMap.ToDto(enrollment, (enrollment.Student.FirstName + " " + enrollment.Student.LastName), enrollment.Student.Email));
     }
@@ -392,6 +333,7 @@ public class ChangeEnrollmentStatusCommandHandler(
 
 public class TransferEnrollmentCommandHandler(
     IUnitOfWork db,
+    IClassPlanningWriteScope writes,
     INotificationQueue queue,
     LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<TransferEnrollmentCommand, ServiceResult<EnrollmentTransferResultDto>>
@@ -400,6 +342,7 @@ public class TransferEnrollmentCommandHandler(
         TransferEnrollmentCommand request,
         CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         if (request.TargetClassId <= 0)
             return ServiceResult<EnrollmentTransferResultDto>.Failed("Target class is required.");
 
@@ -480,6 +423,8 @@ public class TransferEnrollmentCommandHandler(
 
         await notifier.EnrollmentTransferredAsync(targetEnrollment, targetClass, (source.Student.FirstName + " " + source.Student.LastName));
         await WaitlistService.TryOfferNextAsync(db, source.ClassId, cancellationToken, queue);
+
+        await tx.CommitAsync(cancellationToken);
 
         return ServiceResult<EnrollmentTransferResultDto>.Ok(new EnrollmentTransferResultDto(
             EnrollmentMap.ToDto(source, (source.Student.FirstName + " " + source.Student.LastName), source.Student.Email),

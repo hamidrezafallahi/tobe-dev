@@ -610,7 +610,7 @@ public class LiveKitTokenEndpointTests : IClassFixture<LiveKitApiFactory>
         var terms = await JsonAsync(await SendAsync(token, HttpMethod.Get, "/api/Terms"));
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         var res = await SendAsync(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"LK {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

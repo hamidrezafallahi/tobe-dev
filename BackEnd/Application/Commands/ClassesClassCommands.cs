@@ -27,16 +27,6 @@ public record CreateClassCommand(
     int? SessionDurationMinutes = null,
     string? SyllabusSummary = null) : IRequest<ServiceResult<ClassDto>>;
 
-public record CreateClassFromCourseCommand(
-    int CourseId,
-    int TermId,
-    int? TeacherUserId,
-    string? Title,
-    int? Capacity,
-    int? CurrentUserId,
-    string? DeliveryMode = null,
-    string? Format = null) : IRequest<ServiceResult<ClassDto>>;
-
 public record UpdateClassCommand(
     int Id,
     string Title,

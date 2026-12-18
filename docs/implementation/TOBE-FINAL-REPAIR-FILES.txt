@@ -1,0 +1,252 @@
+Development workspace: C:/fallahi/tobe-dev
+
+ M BackEnd/Api/AgentInterface/AgentInterfaceHosting.cs
+ M BackEnd/Api/AgentInterface/PlacementEnrollmentTools.cs
+ M BackEnd/Api/AgentInterface/PublicSiteTools.cs
+ M BackEnd/Api/Controllers/FeePlansController.cs
+ M BackEnd/Api/Controllers/GrammarController.cs
+ M BackEnd/Api/Controllers/PublicSiteControllers.cs
+ M BackEnd/Api/Program.cs
+ D BackEnd/Application/Capabilities/PublicContent/PublicProgramDiscovery.cs
+ M BackEnd/Application/Capabilities/StudioArticles/ArticleValidation.cs
+ M BackEnd/Application/Commands/ClassesClassCommands.cs
+ M BackEnd/Application/Dtos/Dtos.cs
+ M BackEnd/Application/Dtos/PublicSiteDtos.cs
+ M BackEnd/Application/Handler/CommandHandler/BillingInvoiceCommandHandlers.cs
+ M BackEnd/Application/Handler/CommandHandler/ClassesClassCommandHandlers.cs
+ M BackEnd/Application/Handler/CommandHandler/GradebookGradebookCommandHandlers.cs
+ M BackEnd/Application/Handler/CommandHandler/IdentityIdentityCommandHandlers.cs
+ M BackEnd/Application/Handler/CommandHandler/NotificationsBroadcastCommandHandlers.cs
+ M BackEnd/Application/Handler/CommandHandler/PublicSitePublicSiteCommandHandlers.cs
+ M BackEnd/Application/Handler/CommandHandler/SchedulesScheduleCommandHandlers.cs
+ M BackEnd/Application/Handler/CommandHandler/UsersUserCommandHandlers.cs
+ M BackEnd/Application/Handler/CommandHandler/WaitlistWaitlistCommandHandlers.cs
+ M BackEnd/Application/Handler/QueryHandler/BillingInvoiceQueryHandlers.cs
+ M BackEnd/Application/Handler/QueryHandler/ClassesClassQueryHandlers.cs
+ M BackEnd/Application/Handler/QueryHandler/ClassroomClassroomQueryHandlers.cs
+ M BackEnd/Application/Handler/QueryHandler/ClassroomGrammarQueryHandlers.cs
+ M BackEnd/Application/Handler/QueryHandler/GrammarGrammarQueryHandlers.cs
+ M BackEnd/Application/Handler/QueryHandler/PlacementPlacementQueryHandlers.cs
+ M BackEnd/Application/Handler/QueryHandler/PublicSitePublicSiteQueryHandlers.cs
+ M BackEnd/Application/Handler/Shared/BillingFeePlanShared.cs
+ M BackEnd/Application/Handler/Shared/NotificationsBroadcastShared.cs
+ M BackEnd/Application/Handler/Shared/PublicSitePublicSiteShared.cs
+ M BackEnd/Application/Queries/PublicSitePublicSiteQueries.cs
+ M BackEnd/Domain/Entities/OnlinePaymentIntent.cs
+ M BackEnd/Domain/Entities/PaymentTransaction.cs
+ M BackEnd/Domain/Enums/Enums.cs
+ M BackEnd/Infrastructure/DependencyInjection.cs
+ M BackEnd/Infrastructure/Persistence/AppDbContext.cs
+ M BackEnd/Infrastructure/Persistence/ClassPlanningWriteScope.cs
+ M BackEnd/Infrastructure/Persistence/Configurations/EntityConfigurations.cs
+ M BackEnd/Infrastructure/Persistence/DatabaseInitializer.cs
+ M BackEnd/Infrastructure/Persistence/UserLifecycleDependencies.cs
+ M BackEnd/Tests/ActivateOnPayTests.cs
+ M BackEnd/Tests/AssignmentDueSoonTests.cs
+ M BackEnd/Tests/AssignmentTests.cs
+ M BackEnd/Tests/AttendanceAutoAssistTests.cs
+ M BackEnd/Tests/AttendanceCertificateTests.cs
+ M BackEnd/Tests/AttendanceManualTests.cs
+ M BackEnd/Tests/AttendanceReportTests.cs
+ M BackEnd/Tests/AuditLogTests.cs
+ M BackEnd/Tests/BreakoutRoomsTests.cs
+ M BackEnd/Tests/CalendarOccurrenceTests.cs
+ M BackEnd/Tests/CatalogTests.cs
+ M BackEnd/Tests/CefrLevelTests.cs
+ M BackEnd/Tests/CertificateVerifyTests.cs
+ M BackEnd/Tests/ChatModerationTests.cs
+ M BackEnd/Tests/ClassAnnouncementTests.cs
+ M BackEnd/Tests/ClassFormatTests.cs
+ M BackEnd/Tests/ClassModuleTests.cs
+ M BackEnd/Tests/ClassTermTests.cs
+ M BackEnd/Tests/ClassroomFixesTests.cs
+ M BackEnd/Tests/ClassroomRejoinTests.cs
+ M BackEnd/Tests/CompletionCertificateTests.cs
+ M BackEnd/Tests/ContentAclTests.cs
+ M BackEnd/Tests/DebtorTests.cs
+ M BackEnd/Tests/DelegatedOAuthTests.cs
+ M BackEnd/Tests/DirectorDashboardTests.cs
+ M BackEnd/Tests/EmailSessionReminderTests.cs
+ M BackEnd/Tests/EnrollmentStatusTests.cs
+ M BackEnd/Tests/EnrollmentTransferTests.cs
+ M BackEnd/Tests/ExternalLinkTests.cs
+ M BackEnd/Tests/FeePlanTests.cs
+ M BackEnd/Tests/FieldSessionJoinTests.cs
+ M BackEnd/Tests/GateAOpsTests.cs
+ M BackEnd/Tests/GateBIntegrationTests.cs
+ M BackEnd/Tests/GateCIntegrationTests.cs
+ M BackEnd/Tests/GateDIntegrationTests.cs
+ M BackEnd/Tests/GateEIntegrationTests.cs
+ M BackEnd/Tests/GradebookCsvTests.cs
+ M BackEnd/Tests/GradebookTests.cs
+ M BackEnd/Tests/GradingTests.cs
+ M BackEnd/Tests/GrammarAuthoringTests.cs
+ M BackEnd/Tests/HomeworkInboxTests.cs
+ M BackEnd/Tests/InAppNotificationTests.cs
+ M BackEnd/Tests/InstituteApiFactory.cs
+ M BackEnd/Tests/InvoiceDebtReminderTests.cs
+ M BackEnd/Tests/InvoiceDiscountTests.cs
+ M BackEnd/Tests/InvoiceOverdueTests.cs
+ M BackEnd/Tests/InvoicePdfTests.cs
+ M BackEnd/Tests/InvoiceTests.cs
+ M BackEnd/Tests/InvoiceVoidTests.cs
+ M BackEnd/Tests/KickLockTests.cs
+ M BackEnd/Tests/LateSubmissionTests.cs
+ M BackEnd/Tests/LibraryShareTests.cs
+ M BackEnd/Tests/LiveKitMediaTests.cs
+ M BackEnd/Tests/LiveSessionAutoCloseTests.cs
+ M BackEnd/Tests/LiveSessionOccurrenceTests.cs
+ M BackEnd/Tests/ModuleContentTests.cs
+ M BackEnd/Tests/MuteControlTests.cs
+ M BackEnd/Tests/NotificationAudienceTests.cs
+ M BackEnd/Tests/NotificationEventTests.cs
+ M BackEnd/Tests/NotificationPreferenceTests.cs
+ M BackEnd/Tests/OccurrenceGeneratorTests.cs
+ M BackEnd/Tests/OnlineGatewayTests.cs
+ M BackEnd/Tests/PaymentTests.cs
+ M BackEnd/Tests/PilotP098Tests.cs
+ M BackEnd/Tests/PlacementAdmissionTests.cs
+ M BackEnd/Tests/ProgressSnapshotTests.cs
+ M BackEnd/Tests/PublicClassLinkTests.cs
+ M BackEnd/Tests/PublicMcpAcceptanceTests.cs
+ M BackEnd/Tests/PublicMcpTests.cs
+ M BackEnd/Tests/PublicSiteTests.cs
+ M BackEnd/Tests/QuestionBankTests.cs
+ M BackEnd/Tests/QuizAttemptTests.cs
+ M BackEnd/Tests/RaiseHandTests.cs
+ M BackEnd/Tests/RateLimitTests.cs
+ M BackEnd/Tests/ReceiptPdfTests.cs
+ M BackEnd/Tests/RecordingMetadataTests.cs
+ M BackEnd/Tests/RedesignFeaturesTests.cs
+ M BackEnd/Tests/RedesignManagementTests.cs
+ M BackEnd/Tests/ServerPlaybackTests.cs
+ M BackEnd/Tests/SessionFilesTests.cs
+ M BackEnd/Tests/SessionQualityTests.cs
+ M BackEnd/Tests/StudentAdmissionReadTests.cs
+ M BackEnd/Tests/StudentInvoiceTests.cs
+ M BackEnd/Tests/StudentPortalReadTests.cs
+ M BackEnd/Tests/SubmissionFileValidationTests.cs
+ M BackEnd/Tests/SubmissionTests.cs
+ M BackEnd/Tests/TeacherPortalReadTests.cs
+ M BackEnd/Tests/TeacherScheduleConflictApiTests.cs
+ M BackEnd/Tests/TermRevenueTests.cs
+ M BackEnd/Tests/WaitingRoomTests.cs
+ M BackEnd/Tests/WaitlistTests.cs
+ M BackEnd/Tests/WebPushNotificationTests.cs
+ M BackEnd/Tests/WhiteboardSyncTests.cs
+ M FrontEnd/app/courses/CoursesClient.tsx
+ M FrontEnd/app/courses/[id]/page.tsx
+ M FrontEnd/app/courses/page.tsx
+ M FrontEnd/app/dashboard/broadcasts/page.tsx
+ M FrontEnd/app/dashboard/classes/[classId]/enrollments/page.tsx
+ M FrontEnd/app/dashboard/classes/page.tsx
+ M FrontEnd/app/dashboard/fees/page.tsx
+ M FrontEnd/app/dashboard/grammar/page.tsx
+ M FrontEnd/app/dashboard/invoices/page.tsx
+ M FrontEnd/app/dashboard/placement-requests/page.tsx
+ M FrontEnd/app/dashboard/placement/admit/page.tsx
+ D FrontEnd/app/dashboard/program-pages/page.tsx
+ D FrontEnd/app/dashboard/programs/page.tsx
+ M FrontEnd/app/dashboard/revenue/page.tsx
+ M FrontEnd/app/grammar/[slug]/page.tsx
+ M FrontEnd/app/page.tsx
+ M FrontEnd/app/placement-request/PlacementRequestClient.tsx
+ M FrontEnd/app/placement-request/page.tsx
+ D FrontEnd/app/programs/ProgramsClient.tsx
+ D FrontEnd/app/programs/[id]/page.tsx
+ D FrontEnd/app/programs/page.tsx
+ M FrontEnd/app/schedule/ScheduleClient.tsx
+ M FrontEnd/app/sitemap.ts
+ M FrontEnd/app/teachers/[id]/page.tsx
+ M FrontEnd/components/shell/DashShell.tsx
+ M FrontEnd/components/shell/PublicHeader.tsx
+ M FrontEnd/components/shell/PublicShell.tsx
+ M FrontEnd/components/site/cards.tsx
+ M FrontEnd/components/site/landing.tsx
+ M FrontEnd/lib/classPlan.ts
+ M FrontEnd/lib/feePlanForm.ts
+ D FrontEnd/lib/grammarProgramForm.ts
+ M FrontEnd/lib/i18n/dict/core.ts
+ M FrontEnd/lib/i18n/dict/dash2.ts
+ M FrontEnd/lib/i18n/dict/errors.ts
+ M FrontEnd/lib/i18n/dict/programPublic.ts
+ D FrontEnd/lib/legacyCourseRedirects.ts
+ D FrontEnd/lib/programPublic.ts
+ D FrontEnd/lib/programSeo.ts
+ M FrontEnd/models/index.ts
+ M FrontEnd/models/redesign.ts
+ M FrontEnd/scripts/billing-browser-smoke.mjs
+ M FrontEnd/scripts/class-plan-unit.mjs
+ M FrontEnd/scripts/fee-plan-unit.mjs
+ D FrontEnd/scripts/final-legacy-route-http-smoke.mjs
+ M FrontEnd/scripts/grammar-program-unit.mjs
+ D FrontEnd/scripts/program-public-browser-smoke.mjs
+ M FrontEnd/scripts/program-public-unit.mjs
+ D FrontEnd/scripts/program-seo-fixture.mjs
+ D FrontEnd/scripts/program-seo-http-smoke.mjs
+ D FrontEnd/scripts/program-seo-unit.mjs
+ M FrontEnd/scripts/responsive-mobile-smoke.mjs
+ M FrontEnd/scripts/scheduling-browser-smoke.mjs
+ M docker/nginx/conf.d/production.conf
+ M docs/mcp/TOBE-FINAL-03-LOCAL-STATUS.md
+ M scripts/identity-discovery/AuthorizationFixture.cs
+ M scripts/identity-discovery/CanonicalFixture.cs
+ M scripts/identity-discovery/ClassPlanningFixture.cs
+ D scripts/identity-discovery/DirectProgramClassFixture.cs
+ M scripts/identity-discovery/IdentityChangeFixture.cs
+ M scripts/identity-discovery/IdentityFixture.csproj
+ D scripts/identity-discovery/LegacyFeeCutoverFixture.cs
+ D scripts/identity-discovery/MigrationRehearsal.cs
+ M scripts/identity-discovery/OperatorAudit.cs
+ M scripts/identity-discovery/Program.cs
+ D scripts/identity-discovery/ProgramFeeMigrationFixture.cs
+ D scripts/identity-discovery/ProgramPublicCatalogFixture.cs
+ D scripts/identity-discovery/ReviewedCutoverFixture.cs
+ D scripts/identity-discovery/StudioArticleMigrationFixture.cs
+ M scripts/identity-discovery/expected-user-fks.txt
+ D scripts/identity-discovery/fixture.sql
+ D scripts/identity-discovery/migration-candidate/down.sql
+ D scripts/identity-discovery/migration-candidate/up.sql
+ M scripts/identity-discovery/validate.sh
+ D scripts/legacy-fee-migration/CutoverReadiness.cs
+ D scripts/legacy-fee-migration/CutoverReconciliation.cs
+ D scripts/legacy-fee-migration/FeeMigrationPlanner.cs
+ D scripts/legacy-fee-migration/FeeReportReader.cs
+ D scripts/legacy-fee-migration/FeeSnapshotReader.cs
+ D scripts/legacy-fee-migration/FinalSchemaRehearsal.cs
+ D scripts/legacy-fee-migration/LegacyCutover.cs
+ D scripts/legacy-fee-migration/LegacyFeeMigration.csproj
+ D scripts/legacy-fee-migration/Program.cs
+ D scripts/legacy-fee-migration/README.md
+ D scripts/legacy-fee-migration/ReviewedCutover.cs
+ D scripts/legacy-fee-migration/ReviewedRouteManifest.cs
+?? BackEnd/Api/Controllers/PaymentProvidersController.cs
+?? BackEnd/Api/Controllers/PaymentWebhookController.cs
+?? BackEnd/Application/Capabilities/PublicContent/PublicCourseDiscovery.cs
+?? BackEnd/Application/Commands/PaymentProviderCommands.cs
+?? BackEnd/Application/Commands/PaymentWebhookCommand.cs
+?? BackEnd/Application/Commands/ReconcilePaymentsCommand.cs
+?? BackEnd/Application/Common/Interfaces/IPaymentProvider.cs
+?? BackEnd/Application/Common/Interfaces/IPaymentSettingsProtector.cs
+?? BackEnd/Application/Handler/QueryHandler/PlacementClassSelectionHandler.cs
+?? BackEnd/Infrastructure/Persistence/AppDbContextDesignTimeFactory.cs
+?? BackEnd/Infrastructure/Persistence/Migrations/Application/20261218124742_CourseClassBaseline.Designer.cs
+?? BackEnd/Infrastructure/Persistence/Migrations/Application/20261218124742_CourseClassBaseline.cs
+?? BackEnd/Infrastructure/Persistence/Migrations/Application/AppDbContextModelSnapshot.cs
+?? BackEnd/Infrastructure/Services/KartikPaymentProvider.cs
+?? BackEnd/Infrastructure/Services/KartikWebhookAuthenticator.cs
+?? BackEnd/Infrastructure/Services/PaymentSettingsProtector.cs
+?? BackEnd/Tests/PaymentSettlementInvariantTests.cs
+?? BackEnd/Tests/TestCatalog.cs
+?? FrontEnd/app/dashboard/courses/page.tsx
+?? FrontEnd/app/dashboard/payment-providers/page.tsx
+?? FrontEnd/app/dashboard/payments/callback/page.tsx
+?? FrontEnd/lib/coursePublic.ts
+?? FrontEnd/lib/grammarCourseForm.ts
+?? docs/implementation/TOBE-FINAL-BASELINE.sql
+?? docs/implementation/TOBE-FINAL-REPAIR-FILES.txt
+?? docs/implementation/TOBE-FINAL-REPAIR-REPORT.md
+?? docs/implementation/TOBE-LOCAL-CONTAINER-VALIDATION.md
+
+Production configuration workspace:
+ M C:/fallahi/tobe-prod/docker/nginx/conf.d/production.conf

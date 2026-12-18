@@ -36,8 +36,8 @@ export default function DashboardRevenuePage() {
   const url = termId ? `Invoices/revenue?termId=${termId}${from ? `&from=${from}` : ""}${to ? `&to=${to}` : ""}` : null;
   const { currentData: r, isLoading, isFetching, error, refetch } = useApi<TermRevenueReport>(canView ? url : null, { id: `revenue-${termId}-${from}-${to}`, fresh: true });
   const cur = currencyLabel(r?.currency);
-  const programs = r?.byProgram ?? [];
-  const label = (p: (typeof programs)[number]) => p.programId == null ? t("revenue.unassignedProgram") : p.programName ?? `#${p.programId}`;
+  const programs = r?.byCourse ?? [];
+  const label = (p: (typeof programs)[number]) => p.courseId == null ? t("revenue.unassignedProgram") : p.courseName ?? `#${p.courseId}`;
   const max = Math.max(1, ...programs.map((c) => (c.collected + c.outstanding) / 1_000_000));
 
   function pickTerm(id: string) {
@@ -50,7 +50,7 @@ export default function DashboardRevenuePage() {
   }
   function exportCsv() {
     if (!r) return;
-    const rows = [["Program ID", "Program", "Invoiced", "Collected", "Outstanding", "Invoices"], ...programs.map((c) => [c.programId ?? "", label(c), c.invoiced, c.collected, c.outstanding, c.invoiceCount])];
+    const rows = [["Course ID", "Course", "Invoiced", "Collected", "Outstanding", "Invoices"], ...programs.map((c) => [c.courseId ?? "", label(c), c.invoiced, c.collected, c.outstanding, c.invoiceCount])];
     const blob = new Blob(["﻿" + rows.map((x) => x.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -111,11 +111,11 @@ export default function DashboardRevenuePage() {
               </div>
 
               <p className="xs mut">{t("revenue.periodNote")}</p>
-              {r.byProgram == null ? <ErrorNote text={t("revenue.programDataUnavailable")} onRetry={() => void refetch()} /> : null}
+              {r.byCourse == null ? <ErrorNote text={t("revenue.programDataUnavailable")} onRetry={() => void refetch()} /> : null}
               {programs.length ? (
                 <section className="card flex flex-col gap-4">
                   <div className="flex items-center gap-3 justify-between flex-wrap">
-                    <b className="h3">{t("revenue.byProgram")}</b>
+                    <b className="h3">{t("revenue.byCourse")}</b>
                     <span className="flex items-center gap-4 xs mut">
                       <span className="flex items-center gap-1">
                         <i style={{ width: 12, height: 12, borderRadius: 3, background: "var(--teal)" }} />
@@ -139,10 +139,10 @@ export default function DashboardRevenuePage() {
 
               <DataTable
                 rows={programs}
-                rowKey={(c) => c.programId ?? "unassigned"}
+                rowKey={(c) => c.courseId ?? "unassigned"}
                 empty={<p className="sm mut">{t("revenue.noInvoices")}</p>}
                 columns={[
-                  { header: t("revenue.colProgram"), cell: (c) => <b data-testid={`revenue-program-${c.programId ?? "unassigned"}`} className="sm">{label(c)}</b> },
+                  { header: t("revenue.colProgram"), cell: (c) => <b data-testid={`revenue-course-${c.courseId ?? "unassigned"}`} className="sm">{label(c)}</b> },
                   { header: t("revenue.invoiced"), end: true, cell: (c) => <span className="tabular-nums">{M(c.invoiced)}</span> },
                   { header: t("revenue.collected"), end: true, cell: (c) => <span className="tabular-nums">{M(c.collected)}</span> },
                   { header: t("revenue.remaining"), end: true, cell: (c) => <span className="tabular-nums">{M(c.outstanding)}</span> },

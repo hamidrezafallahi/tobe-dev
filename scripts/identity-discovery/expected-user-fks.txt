@@ -9,7 +9,7 @@ ClassAnnouncements|AuthorUserId|r
 ClassAssignments|CreatedByTeacherUserId|r
 ClassEnrollments|StudentUserId|r
 ClassQuizzes|CreatedByTeacherUserId|r
-CourseClasses|TeacherUserId|n
+Classes|TeacherUserId|n
 EmailNotificationLogs|UserId|c
 InAppNotifications|UserId|c
 Invoices|StudentUserId|r

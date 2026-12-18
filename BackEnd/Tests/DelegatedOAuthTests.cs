@@ -88,8 +88,11 @@ public sealed class DelegatedOAuthTests : IClassFixture<InstituteApiFactory>
             db.RefreshTokens.Add(teacherSession);
             db.AcademicTerms.Add(term);
             await db.SaveChangesAsync();
-            var teacherClass = Class.Create("MCP own teaching class", "A1", term.Id, teacher.Id, 8);
-            var foreignTeacherClass = Class.Create("MCP foreign teaching class", "A1", term.Id, null, 8);
+        var catalogCourse = Course.Create(Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        db.Courses.Add(catalogCourse);
+        await db.SaveChangesAsync();
+            var teacherClass = Class.Create(catalogCourse.Id, "MCP own teaching class", "A1", term.Id, 12, 90, teacher.Id, 8);
+            var foreignTeacherClass = Class.Create(catalogCourse.Id, "MCP foreign teaching class", "A1", term.Id, 12, 90, null, 8);
             db.Classes.AddRange(teacherClass, foreignTeacherClass);
             await db.SaveChangesAsync();
             teacherId = teacher.Id; teacherSessionId = teacherSession.Id;

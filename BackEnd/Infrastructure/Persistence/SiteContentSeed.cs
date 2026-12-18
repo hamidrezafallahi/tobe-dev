@@ -7,8 +7,8 @@ namespace LanguageInstitute.Infrastructure.Persistence;
 
 /// <summary>
 /// Starting content for the site settings screens. Each table is seeded only while it is empty, so anything the
-/// director edits or deletes stays that way. Nothing here changes how the live site looks on its own:
-/// the default theme is the palette tobe.css already uses, the announcement bar starts hidden, and in Production
+/// director edits or deletes stays that way. The default theme uses TOBE International Blue,
+/// the announcement bar starts hidden, and in Production
 /// the FAQ answers start as drafts until someone publishes them from /dashboard/faqs.
 /// </summary>
 internal static class SiteContentSeed
@@ -35,7 +35,8 @@ internal static class SiteContentSeed
     {
         if (!await db.ThemeSettings.IgnoreQueryFilters().AnyAsync())
         {
-            db.ThemeSettings.Add(ThemeSetting.Create("tobe · پیش‌فرض", ThemeSetting.DefaultPalette, currentUserId: null));
+            db.ThemeSettings.Add(ThemeSetting.Create("اصلی", ThemeSetting.DefaultPalette, currentUserId: null,
+                typography: new ThemeTypography(ThemeTextSizes.Custom, 16, ThemeTextSizes.Custom, 34, 400, 700)));
             await db.SaveChangesAsync();
             logger.LogInformation("Seeded default site theme");
         }

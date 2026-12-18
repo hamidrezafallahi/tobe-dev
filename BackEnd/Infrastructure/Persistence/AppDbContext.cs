@@ -162,7 +162,7 @@ public sealed class AppDbContext : DbContext
         ApplySoftDeleteFilter<CustomFont>(modelBuilder);
         ApplySoftDeleteFilter<Faq>(modelBuilder);
         ApplySoftDeleteFilter<ContactRequest>(modelBuilder);
-        ApplySoftDeleteFilter<SiteFeedback>(modelBuilder);
+
         ApplySoftDeleteFilter<VocabularyWord>(modelBuilder);
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

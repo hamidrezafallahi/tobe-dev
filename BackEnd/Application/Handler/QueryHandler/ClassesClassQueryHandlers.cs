@@ -1,3 +1,4 @@
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
@@ -30,7 +31,7 @@ public class GetClassesQueryHandler(IUnitOfWork db) : IRequestHandler<GetClasses
                 c.TeacherUserId,
                 c.Teacher != null ? (c.Teacher.FirstName + " " + c.Teacher.LastName) : null,
                 c.IsActive,
-                c.Enrollments.Count(e => e.CountsTowardCapacity),
+                c.Enrollments.Count(e => e.Status == EnrollmentStatus.Active),
                 c.TermId,
                 c.Term.Name,
                 c.Term.Code,

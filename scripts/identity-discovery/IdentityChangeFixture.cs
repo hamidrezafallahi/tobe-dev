@@ -21,7 +21,7 @@ internal static class IdentityChangeFixture
     public static async Task RunAsync(string connection)
     {
         var cs=new NpgsqlConnectionStringBuilder(connection);
-        Require(cs.Host=="127.0.0.1" && cs.Database=="tobe_identity_restore_fixture" && cs.Username=="postgres","isolated target");
+        Require(cs.Host=="127.0.0.1" && cs.Database=="tobe_identity_fixture" && cs.Username=="postgres","isolated target");
         var config=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{
             ["UserLifecycle:HardDeleteEnabled"]="true",
             ["Jwt:Key"]=Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
@@ -48,12 +48,12 @@ internal static class IdentityChangeFixture
         await using(var scope=root.CreateAsyncScope())
         {
             var p=scope.ServiceProvider;var db=p.GetRequiredService<AppDbContext>();
-            Require(await db.Set<User>().IgnoreQueryFilters().CountAsync()==14,"expected authorization fixture rows");
+            Require(await db.Set<User>().IgnoreQueryFilters().CountAsync()==12,"expected authorization fixture rows");
             var roles=await db.Set<Role>().ToDictionaryAsync(r=>r.Name,r=>r.Id);
             var hash=p.GetRequiredService<IPasswordHasherService>();
             User Add(string email,string role)
             {
-                var u=User.Create(email,"temp","Synthetic admin-edit user",roles[role]);
+                var u=User.Create(email,"temp","Synthetic admin-edit user","Fixture",roles[role],"+12025550123");
                 u.SetPasswordHash(hash.HashPassword(u,Password));db.Set<User>().Add(u);return u;
             }
             var a=Add("change-actor@example.invalid","Developer");
@@ -72,7 +72,7 @@ internal static class IdentityChangeFixture
         async Task<ServiceResponse> Edit(int id,string? email,string? mobile,string? password=null)
             => await Run(async p=>(ServiceResponse)await new UpdateUserCommandHandler(p.GetRequiredService<IUnitOfWork>(),
                 p.GetRequiredService<IPasswordHasherService>(),p.GetRequiredService<IAuditLogWriter>(),p.GetRequiredService<IUserManagementWriteScope>())
-                .Handle(new UpdateUserCommand(id,null,mobile,null,null,password,actor,Email:email),default));
+                .Handle(new UpdateUserCommand(id,null,null,mobile,null,null,password,actor,Email:email,EmailSpecified:email != null,PhoneSpecified:mobile != null),default));
         const string replacement="Replacement#12345";
         Require((await Login(original)).IsSuccess,"initial email login");
         Require((await Login(phone)).StatusCode==401,"unknown phone rejected");
@@ -85,13 +85,16 @@ internal static class IdentityChangeFixture
             Require(await db.Set<AuditLog>().AnyAsync(a=>a.EntityId==target && a.Action=="UserContactChanged"),"atomic audit");
             return true;
         });
-        Require((await Edit(emailTarget,newEmail,null)).StatusCode==409,"duplicate email rejected");
+        Require((await Edit(emailTarget,newEmail,null)).IsSuccess,"shared email allowed");
+        Require((await Edit(emailTarget,"change-email@example.invalid",null)).IsSuccess,"restore distinct email for phone ambiguity case");
         Require((await Login(original,replacement)).StatusCode==401,"old email rejected");
         Require((await Login(newEmail)).StatusCode==401,"old password rejected");
         Require((await Login(newEmail,replacement)).IsSuccess,"new email and password login");
         Require((await Login("09121234569",replacement)).IsSuccess,"canonical phone and password login");
         Require((await Edit(emailTarget,null,phone)).IsSuccess,"shared phone allowed");
-        Require((await Login("09121234569",replacement)).StatusCode==401,"ambiguous phone rejected");
+        Require((await Login("09121234569",replacement)).IsSuccess,"shared phone with distinct passwords identifies one account");
+        Require((await Edit(emailTarget,null,phone,replacement)).IsSuccess,"assign identical password for ambiguous phone case");
+        Require((await Login("09121234569",replacement)).StatusCode==401,"ambiguous password match rejected");
         Require((await Login(newEmail,replacement)).IsSuccess,"email login remains independent");
         Console.WriteLine("T03_DIRECT_ADMIN_EDIT_T04_LOGIN_COMPLETE: stable ID, duplicate conflict, atomic audit/revocation, phone/email login");
         // Test actual hard-delete service only on synthetic rows in the isolated restored database.
@@ -119,7 +122,7 @@ internal static class IdentityChangeFixture
                 await using var cmd = new NpgsqlCommand(statement,drift);
                 await cmd.ExecuteNonQueryAsync();
             }
-            await Execute("""ALTER TABLE public."CourseClasses" ADD COLUMN "SyntheticUnknownColumn" integer""");
+            await Execute("""ALTER TABLE public."Classes" ADD COLUMN "SyntheticUnknownColumn" integer""");
             try
             {
                 var denied = await HardDelete(other,true);
@@ -127,37 +130,10 @@ internal static class IdentityChangeFixture
             }
             finally
             {
-                await Execute("""ALTER TABLE public."CourseClasses" DROP COLUMN "SyntheticUnknownColumn" """);
+                await Execute("""ALTER TABLE public."Classes" DROP COLUMN "SyntheticUnknownColumn" """);
             }
         }
         Console.WriteLine("PG_HARD_DELETE_UNKNOWN_SCHEMA_REJECTED");
-        // The archive stores historical JSON actor IDs; an empty reviewed table is safe,
-        // but populated archive data has no approved hard-delete dependency policy yet.
-        await using (var archive = new NpgsqlConnection(connection))
-        {
-            await archive.OpenAsync();
-            async Task Execute(string statement)
-            {
-                await using var cmd = new NpgsqlCommand(statement, archive);
-                await cmd.ExecuteNonQueryAsync();
-            }
-            await Execute("""
-                INSERT INTO public."LegacyCourseCutoverArchive" ("SourceKind","SourceId","ReviewFingerprint","Payload")
-                VALUES ('SyntheticIdentityGuard',1,repeat('a',64),'{}'::jsonb)
-                """);
-            try
-            {
-                var denied = await HardDelete(other,true);
-                Require(denied.StatusCode==503,$"populated archive fails closed (actual {denied.StatusCode})");
-            }
-            finally
-            {
-                await Execute("""
-                    DELETE FROM public."LegacyCourseCutoverArchive" WHERE "SourceKind"='SyntheticIdentityGuard' AND "SourceId"=1
-                    """);
-            }
-        }
-        Console.WriteLine("PG_HARD_DELETE_POPULATED_ARCHIVE_REJECTED");
         var protectedResult = await HardDelete(target,true);
         Require(protectedResult.StatusCode==409,$"protected audit actor (actual {protectedResult.StatusCode})");
         var cleanResult = await HardDelete(other,true);

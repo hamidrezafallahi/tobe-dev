@@ -35,7 +35,7 @@ public class RegisterStudentCommandHandler(
         var email = IdentityNormalizer.Email(request.Email);
         var phone = IdentityNormalizer.Phone(request.Phone, request.PhoneCountryCode);
         if (email.State == IdentityValueState.Invalid || IdentityReservation.IsInternalEmail(email.Canonical)
-            || phone.State != IdentityValueState.Valid)
+            || phone.State != IdentityValueState.Valid || phone.Canonical is not string canonicalPhone)
             return ServiceResult<AuthTokensDto>.Failed(rejected);
 
         // Serialize with admin creation and management writes; deleted accounts do not reserve identities.
@@ -51,7 +51,7 @@ public class RegisterStudentCommandHandler(
         if (studentRole is null)
             return ServiceResult<AuthTokensDto>.Failed("Student role is not configured.");
 
-        var user = User.Create(email.Canonical, "temp", request.FirstName, request.LastName, studentRole.Id, phone.Canonical,
+        var user = User.Create(email.Canonical, "temp", request.FirstName, request.LastName, studentRole.Id, canonicalPhone,
             username: username, isForeignNational: foreign);
         user.SetPasswordHash(passwordHasher.HashPassword(user, request.Password));
         db.Users.Add(user);

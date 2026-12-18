@@ -250,8 +250,6 @@ export interface TeacherDashboard {
 
 export interface PublicScheduleItem {
   occurrenceId: number;
-  programId?: number | null;
-  programName?: string | null;
   classId: number;
   classTitle: string;
   level: string;
@@ -343,15 +341,17 @@ export interface GrammarLessonFull {
   relatedCourseId?: number | null;
   relatedCourseName?: string | null;
   relatedCourseLevel?: string | null;
-  relatedProgramId?: number | null;
-  relatedProgramName?: string | null;
-  relatedProgramIsPublic?: boolean;
   practice?: GrammarPractice[] | null;
   previous?: { slug: string; title: string; level: string } | null;
   next?: { slug: string; title: string; level: string } | null;
 }
 
 export interface PublicCourseClassFull {
+  sessionCount?: number | null;
+  durationMinutes?: number | null;
+  syllabusSummary?: string | null;
+  feeAmount?: number | null;
+  feeCurrency?: string | null;
   id: number;
   title: string;
   level: string;
@@ -362,8 +362,6 @@ export interface PublicCourseClassFull {
   slots?: ClassSlot[] | null;
   courseId?: number | null;
   courseName?: string | null;
-  programId?: number | null;
-  programName?: string | null;
   deliveryMode?: string;
   format?: string;
 }

@@ -141,7 +141,7 @@ public record ReviewAdminDto(
     int Id,
     string TargetType,
     int? TeacherUserId,
-    int? TeacherName,
+    string? TeacherName,
     int AuthorUserId,
     string AuthorFullName,
     string AuthorDisplayName,

@@ -182,7 +182,7 @@ public class GateDIntegrationTests : IClassFixture<InstituteApiFactory>
     private async Task<int> CreateClassAsync(string token, int teacherUserId, int termId)
     {
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"GateD {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

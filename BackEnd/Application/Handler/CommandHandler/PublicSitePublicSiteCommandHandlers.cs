@@ -165,12 +165,9 @@ public class CreatePlacementRequestCommandHandler(
             Class? selected = null;
             if (request.RequestedClassId is int requestedClassId)
             {
-                selected = await db.Classes
-                    .Include(c => c.Course)
-                    .Include(c => c.Term)
+                selected = await PublicCourseCatalog.OpenClasses(db, DateOnly.FromDateTime(DateTime.UtcNow))
                     .Include(c => c.Enrollments)
-                    .FirstOrDefaultAsync(c => c.Id == requestedClassId && c.IsActive && !c.IsDeleted
-                        && c.Term.Status != AcademicTermStatus.Closed && c.Term.EndDate >= DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken);
+                    .FirstOrDefaultAsync(c => c.Id == requestedClassId, cancellationToken);
                 if (selected is null)
                     return ServiceResult<PlacementRequestCreatedDto>.Conflict("Class is no longer available for public placement.");
                 var seatsLeft = Math.Max(0, selected.Capacity - selected.Enrollments.Count(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active));

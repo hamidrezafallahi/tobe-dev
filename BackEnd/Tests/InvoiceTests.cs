@@ -133,21 +133,21 @@ public class InvoiceTests : IClassFixture<InstituteApiFactory>
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacherId = await FindUserIdAsync(director, "Teacher");
         var code = $"PI{Guid.NewGuid():N}"[..12];
-        using var program = AuthedJson(director, HttpMethod.Post, "/api/Programs", new { name = code, code });
+        using var program = AuthedJson(director, HttpMethod.Post, "/api/Courses", new { name = code, code });
         var programResponse = await _client.SendAsync(program);
         programResponse.EnsureSuccessStatusCode();
-        var programId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var catalogCourseId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
         var terms = await GetJsonAsync(director, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         using var cls = AuthedJson(director, HttpMethod.Post, "/api/Classes", new
         {
-            title = code, level = "A2", termId, programId, teacherUserId = teacherId, capacity = 8,
+            title = code, level = "A2", termId, courseId = catalogCourseId, teacherUserId = teacherId, capacity = 8,
             plannedSessionCount = 24, sessionDurationMinutes = 90
         });
         var classResponse = await _client.SendAsync(cls);
         classResponse.EnsureSuccessStatusCode();
         var classId = JsonDocument.Parse(await classResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
-        using var tariff = AuthedJson(director, HttpMethod.Put, "/api/FeePlans", new { programId, title = "Original tuition", amount = 1000000 });
+        using var tariff = AuthedJson(director, HttpMethod.Put, "/api/FeePlans", new { courseId = catalogCourseId, title = "Original tuition", amount = 1000000 });
         var feeResponse = await _client.SendAsync(tariff);
         feeResponse.EnsureSuccessStatusCode();
         var feeId = JsonDocument.Parse(await feeResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
@@ -170,7 +170,7 @@ public class InvoiceTests : IClassFixture<InstituteApiFactory>
         { amount = 250000, method = "Cash", referenceCode = "PC03A-fixture" });
         (await _client.SendAsync(receipt)).EnsureSuccessStatusCode();
         var before = (await GetJsonAsync(director, $"/api/Invoices/{invoiceId}")).GetProperty("data");
-        using var revise = AuthedJson(director, HttpMethod.Put, "/api/FeePlans", new { programId, title = "Revised tuition", amount = 1800000 });
+        using var revise = AuthedJson(director, HttpMethod.Put, "/api/FeePlans", new { courseId = catalogCourseId, title = "Revised tuition", amount = 1800000 });
         (await _client.SendAsync(revise)).EnsureSuccessStatusCode();
         var after = (await GetJsonAsync(director, $"/api/Invoices/{invoiceId}")).GetProperty("data");
         foreach (var key in new[] { "totalAmount", "netAmount", "paidAmount", "remainingAmount", "status", "lineItems", "payments" })
@@ -229,29 +229,24 @@ public class InvoiceTests : IClassFixture<InstituteApiFactory>
         int teacherUserId)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        using var createProgram = AuthedJson(token, HttpMethod.Post, "/api/Programs", new
+        using var createProgram = AuthedJson(token, HttpMethod.Post, "/api/Courses", new
         {
             name = $"Inv {suffix}",
             code = $"I{suffix}"[..8]
         });
-        var programId = JsonDocument.Parse(await (await _client.SendAsync(createProgram)).Content.ReadAsStringAsync())
+        var catalogCourseId = JsonDocument.Parse(await (await _client.SendAsync(createProgram)).Content.ReadAsStringAsync())
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
 
         using var createCourse = AuthedJson(token, HttpMethod.Post, "/api/Courses", new
-        {
-            programId,
-            name = "Invoice Course",
-            levelCode = "B1",
-            defaultCapacity = 8,
-            defaultDurationMinutes = 60
-        });
+        { code = Guid.NewGuid().ToString("N"),
+
+            name = $"Invoice Course {suffix}"});
         var courseId = JsonDocument.Parse(await (await _client.SendAsync(createCourse)).Content.ReadAsStringAsync())
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
 
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
-        using var createClass = AuthedJson(token, HttpMethod.Post, $"/api/Courses/{courseId}/classes", new
-        {
+        using var createClass = AuthedJson(token, HttpMethod.Post, "/api/Classes", new { courseId = courseId, title = "Fixture class", level = "B1", capacity = 8, plannedSessionCount = 12, sessionDurationMinutes = 60,
             termId,
             teacherUserId
         });
@@ -265,7 +260,7 @@ public class InvoiceTests : IClassFixture<InstituteApiFactory>
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Inv {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

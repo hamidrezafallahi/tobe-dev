@@ -60,8 +60,8 @@ public class GetGrammarBankLessonQueryHandler(IUnitOfWork db)
             return ServiceResult<GrammarLessonDto>.NotFound("Lesson not found.");
 
         var query = db.GrammarLessons.AsNoTracking()
-            .Include(l => l.PracticeQuestions).Include(l => l.RelatedProgram).AsQueryable();
-        if (db.Classes.HasLegacyCourseLink) query = query.Include(l => l.RelatedCourse);
+            .Include(l => l.PracticeQuestions).Include(l => l.RelatedCourse).AsQueryable();
+
         var lesson = await query.FirstOrDefaultAsync(l => l.Id == lessonId, cancellationToken);
         return lesson is null
             ? ServiceResult<GrammarLessonDto>.NotFound("Lesson not found.")

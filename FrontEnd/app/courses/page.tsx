@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { permanentRedirect } from "next/navigation";
-import { retiredCatalogHref } from "@lib/programSeo";
 
 import PublicShell from "@components/shell/PublicShell";
 import { JsonLd } from "@components/site/blocks";
@@ -9,7 +8,6 @@ import { Crumbs } from "@components/ui/kit";
 import { siteBaseUrl } from "@lib/api";
 import { getI18n } from "@lib/i18n/server";
 import { serverGet } from "@lib/serverApi";
-import { legacyRedirectMap, finalLegacyManifest } from "@lib/legacyCourseRedirects";
 import type { PublicCourseCard } from "@models/index";
 import type { PublicSchedule } from "@models/redesign";
 
@@ -27,14 +25,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CoursesPage({ searchParams }: { searchParams: Promise<{ level?: string; lang?: string }> }) {
-  if (await finalLegacyManifest()) permanentRedirect(retiredCatalogHref(await searchParams));
   const [courses, schedule, sp] = await Promise.all([
     serverGet<PublicCourseCard[]>("PublicCourses",0),
     serverGet<PublicSchedule>("PublicSchedule"),
     searchParams,
   ]);
-  const redirected=await legacyRedirectMap(courses);
-  const list = (courses ?? []).filter(c=>!redirected.has(c.id));
+  const list = (courses ?? []);
   const { t } = await getI18n();
 
   return (
@@ -51,14 +47,14 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
           <Crumbs items={[[t("crumbs.home"), "/"], [t("coursesPage.crumb")]]} />
           <div className="flex flex-col gap-2">
             <h1 className="h1">{t("coursesPage.h1")}</h1>
-            <Link href="/programs" className="btn sec self-start">{t("programPublic.title")}</Link>
+            <Link href="/courses" className="btn sec self-start">{t("programPublic.title")}</Link>
             <p className="lead">
               {schedule?.termName ? t("coursesPage.leadTerm", { term: schedule.termName }) : t("coursesPage.leadNoTerm")} {t("coursesPage.leadCompare")}
             </p>
           </div>
         </div>
       </section>
-      <CoursesClient courses={list} initialLevel={sp.level ?? null} initialLanguage={sp.lang ?? null} />
+      <CoursesClient courses={list} initialLevel={sp.level ?? null} />
     </PublicShell>
   );
 }

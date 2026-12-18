@@ -17,26 +17,23 @@ internal static class FeePlanResolver
         Class courseClass,
         CancellationToken cancellationToken)
     {
-        var classPlan = await db.FeePlans
-            .FirstOrDefaultAsync(p => p.ClassId == courseClass.Id, cancellationToken);
-        if (classPlan is not null)
-            return Map(courseClass.Id, classPlan, SourceClass);
-
-        var termPlan = await db.FeePlans.FirstOrDefaultAsync(
-            p => p.CourseId == courseClass.CourseId && p.TermId == courseClass.TermId,
-            cancellationToken);
-        if (termPlan is not null)
-            return Map(courseClass.Id, termPlan, SourceCourseTerm);
-
-        var courseDefault = await db.FeePlans.FirstOrDefaultAsync(
-            p => p.CourseId == courseClass.CourseId && p.TermId == null,
-            cancellationToken);
-        if (courseDefault is not null)
-            return Map(courseClass.Id, courseDefault, SourceCourse);
-
-        return new ResolvedFeePlanDto(courseClass.Id, false, null, null, null, null, SourceNone);
+        var plans = await db.FeePlans.AsNoTracking()
+            .Where(p => p.IsActive && (p.ClassId == courseClass.Id || p.CourseId == courseClass.CourseId))
+            .ToListAsync(cancellationToken);
+        return Resolve(courseClass, plans);
     }
 
+    internal static ResolvedFeePlanDto Resolve(Class courseClass, IEnumerable<FeePlan> plans)
+    {
+        var active = plans.Where(p => p.IsActive && !p.IsDeleted).ToArray();
+        var plan = active.FirstOrDefault(p => p.ClassId == courseClass.Id);
+        if (plan != null) return Map(courseClass.Id, plan, SourceClass);
+        plan = active.FirstOrDefault(p => p.CourseId == courseClass.CourseId && p.TermId == courseClass.TermId);
+        if (plan != null) return Map(courseClass.Id, plan, SourceCourseTerm);
+        plan = active.FirstOrDefault(p => p.CourseId == courseClass.CourseId && p.TermId == null);
+        return plan == null ? new ResolvedFeePlanDto(courseClass.Id, false, null, null, null, null, SourceNone)
+            : Map(courseClass.Id, plan, SourceCourse);
+    }
     private static ResolvedFeePlanDto Map(int classId, FeePlan plan, string source) =>
         new(classId, true, plan.Id, plan.Amount, plan.Currency, plan.Title, source);
 }
@@ -56,7 +53,6 @@ internal static class FeePlanMapper
             plan.Amount,
             plan.Currency,
             plan.ClassId is > 0 ? FeePlanResolver.SourceClass
-                : plan.TermId is > 0 ? FeePlanResolver.SourceCourseTerm
                 : FeePlanResolver.SourceCourse);
 
     public static async Task<FeePlanDto> LoadAsync(IUnitOfWork db, int id, CancellationToken cancellationToken)

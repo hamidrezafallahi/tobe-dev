@@ -16,8 +16,6 @@ public class UpsertGradebookWeightsCommandHandler(IUnitOfWork db)
         UpsertGradebookWeightsCommand request,
         CancellationToken cancellationToken)
     {
-        if (!db.Classes.HasLegacyCourseLink && request.CourseId.HasValue)
-            return ServiceResult<GradebookWeightsDto>.Conflict("Historical course weights are immutable. Use a Class.");
         var hasClass = request.ClassId is > 0;
         var hasCourse = request.CourseId is > 0;
         if (hasClass == hasCourse)

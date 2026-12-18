@@ -162,21 +162,15 @@ export default async function GrammarLessonPage({ params }: { params: Promise<{ 
                 <span className="sm">
                   {lesson.relatedCourseId && lesson.relatedCourseName
                     ? t("lessonPage.classCourse", { course: lesson.relatedCourseName })
-                    : lesson.relatedProgramIsPublic && lesson.relatedProgramName
-                      ? t("lessonPage.classProgram", { program: lesson.relatedProgramName })
-                      : t("lessonPage.classAny")}
+                    : t("lessonPage.classAny")}
                 </span>
               </div>
               {lesson.relatedCourseId ? (
                 <Link className="btn pri" href={`/courses/${lesson.relatedCourseId}`}>
                   {t("lessonPage.seeCourse", { level: lesson.relatedCourseLevel ?? lesson.level })}
                 </Link>
-              ) : lesson.relatedProgramIsPublic && lesson.relatedProgramId ? (
-                <Link className="btn pri" href={`/programs/${lesson.relatedProgramId}`}>
-                  {t("lessonPage.seeProgram")}
-                </Link>
               ) : (
-                <Link className="btn pri" href={`/programs?level=${encodeURIComponent(lesson.level)}`}>
+                <Link className="btn pri" href={`/courses?level=${encodeURIComponent(lesson.level)}`}>
                   {t("lessonPage.levelPrograms", { level: lesson.level })}
                 </Link>
               )}

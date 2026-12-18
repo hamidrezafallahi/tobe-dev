@@ -76,7 +76,7 @@ public class ClassroomRejoinTests : IClassFixture<InstituteApiFactory>
 
         var termId = (await GetJsonAsync(director, "/api/Terms")).GetProperty("data")[0].GetProperty("id").GetInt32();
         var classId = await PostForIdAsync(director, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, director), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"RJ {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

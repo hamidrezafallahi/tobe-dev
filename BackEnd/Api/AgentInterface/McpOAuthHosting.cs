@@ -79,7 +79,7 @@ public static class McpOAuthHosting
                     o.UseAspNetCore().EnableAuthorizationEndpointPassthrough();
                 }
                 o.RegisterResources(resource);
-                o.RegisterScopes(AgentScopes.ArticlesRead, AgentScopes.ArticlesDraftWrite, AgentScopes.ArticlesPublish);
+                o.RegisterScopes(AgentScopes.WorkloadScopes);
                 o.SetAccessTokenLifetime(TimeSpan.FromMinutes(5));
                 if (env.IsDevelopment()) o.AddEphemeralEncryptionKey().AddEphemeralSigningKey();
                 else o.AddSigningCertificate(signing!).AddEncryptionCertificate(encryption!);
@@ -182,7 +182,7 @@ public static class McpOAuthHosting
         {
             resource = McpResourceBoundary.Resource(app.Configuration, McpResourceKind.Workload),
             authorization_servers = new[] { Issuer(app.Configuration).AbsoluteUri },
-            scopes_supported = new[] { AgentScopes.ArticlesRead, AgentScopes.ArticlesDraftWrite, AgentScopes.ArticlesPublish },
+            scopes_supported = AgentScopes.WorkloadScopes,
             bearer_methods_supported = new[] { "header" }
         })).AllowAnonymous();
     }
