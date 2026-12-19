@@ -20,13 +20,13 @@ const ICON: Record<ReturnType<typeof mediaKind>, Parameters<typeof Icon>[0]["nam
   sheet: "note",
 };
 
-export default function LibraryClient() {
+export default function LibraryClient({ initial }: { initial?: LibraryCatalogItem[] }) {
   const { t, fmtDate, fileSize } = useI18n();
   const { data, isLoading, error, refetch } = useApi<LibraryCatalogItem[]>("Library/catalog", { id: "catalog" });
   const [kind, setKind] = useState<Kind>("all");
   const [q, setQ] = useState("");
   const [playing, setPlaying] = useState<number | null>(null);
-  const items = useMemo(() => data ?? [], [data]);
+  const items = useMemo(() => data ?? initial ?? [], [data, initial]);
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: items.length };
     items.forEach((i) => {
@@ -50,7 +50,7 @@ export default function LibraryClient() {
           </div>
           <SearchBox value={q} onChange={setQ} placeholder={t("libraryPage.search")} />
         </div>
-        {isLoading ? (
+        {isLoading && !items.length ? (
           <LoadingCards n={3} />
         ) : error ? (
           <ErrorNote text={error} onRetry={() => void refetch()} />

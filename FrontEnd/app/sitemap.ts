@@ -16,13 +16,13 @@ const STATIC: Array<[path: string, priority: number, freq: MetadataRoute.Sitemap
   ["/placement-request", 0.8, "monthly"],
   ["/grammar", 0.9, "weekly"],
   ["/vocabulary", 0.8, "weekly"],
-  ["/vocabulary/practice", 0.7, "monthly"],
   ["/articles", 0.8, "weekly"],
   ["/teachers", 0.7, "monthly"],
   ["/about", 0.5, "yearly"],
   ["/faq", 0.5, "monthly"],
   ["/contact", 0.5, "yearly"],
   ["/library", 0.4, "monthly"],
+  ["/developers/mcp", 0.4, "monthly"],
 ];
 
 const date = (v?: string | null) => (v ? new Date(v) : undefined);

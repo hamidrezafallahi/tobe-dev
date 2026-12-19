@@ -50,6 +50,17 @@ public sealed class McpOAuthTests
         var services = new ServiceCollection();
         Assert.Throws<InvalidOperationException>(() => McpOAuthHosting.AddWorkload(services, config, builder.Environment));
         Assert.Empty(services);
+
+        var opted = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["McpIdentity:Enabled"] = "true", ["AgentInterface:ServiceEnabled"] = "true",
+            ["AgentInterface:ProductionEnabled"] = "true", ["McpIdentity:ProductionEnabled"] = "true",
+            ["AgentInterface:PublicOrigin"] = "https://localhost/",
+            ["McpIdentity:Issuer"] = "https://localhost/api/mcp-identity/",
+            ["ConnectionStrings:McpIdentity"] = "Host=localhost;Database=mcp_identity",
+            ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=school"
+        }).Build();
+        Assert.Throws<InvalidOperationException>(() => McpOAuthHosting.AddWorkload(new ServiceCollection(), opted, builder.Environment));
     }
 
     [McpOAuthPostgresFact]

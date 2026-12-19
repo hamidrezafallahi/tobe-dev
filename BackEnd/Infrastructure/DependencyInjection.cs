@@ -23,9 +23,23 @@ public static class DependencyInjection
         services.AddScoped<ISurveySubmissionRepository, SurveySubmissionRepository>();
         AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
-        services.AddDbContext<AppDbContext>(options =>
+        services.AddMemoryCache();
+        services.AddHttpClient(LanguageInstitute.Infrastructure.Services.IndexNowService.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(configuration.GetValue("IndexNow:TimeoutSeconds", 10));
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("TOBE-IndexNow/1.0");
+        });
+        services.AddSingleton<LanguageInstitute.Infrastructure.Services.IndexNowDispatchQueue>();
+        services.AddSingleton<LanguageInstitute.Infrastructure.Services.IndexNowService>();
+        services.AddScoped<LanguageInstitute.Application.Common.Interfaces.IIndexNowNotifier, LanguageInstitute.Infrastructure.Services.IndexNowNotifier>();
+        services.AddScoped<IndexNowSaveChangesInterceptor>();
+        services.AddScoped<IndexNowTransactionInterceptor>();
+        services.AddDbContext<AppDbContext>((sp, options) =>
         {
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"));
+            options.AddInterceptors(
+                sp.GetRequiredService<IndexNowSaveChangesInterceptor>(),
+                sp.GetRequiredService<IndexNowTransactionInterceptor>());
             // Model drift must fail startup; do not suppress PendingModelChangesWarning.
         });
 

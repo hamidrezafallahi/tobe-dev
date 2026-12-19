@@ -35,9 +35,13 @@ public static class McpOAuthHosting
         if (!enabled || !workload)
             throw new InvalidOperationException("Staged MCP identity requires explicit workload activation.");
         if (delegated) _ = DelegatedOAuth.ConsentOrigin(config);
-        // This is a staged foundation, not a production release; even ProductionEnabled cannot override.
         if (!env.IsDevelopment() && !env.IsStaging())
-            throw new InvalidOperationException("Workload OAuth is limited to Development/Staging.");
+        {
+            if (!env.IsProduction()
+                || !config.GetValue<bool>("AgentInterface:ProductionEnabled")
+                || !config.GetValue<bool>("McpIdentity:ProductionEnabled"))
+                throw new InvalidOperationException("Workload OAuth requires Development/Staging or explicit Production opt-in.");
+        }
         var connection = McpIdentityDbContext.RequireSeparateDatabase(
             config.GetConnectionString("McpIdentity"), config.GetConnectionString("DefaultConnection"));
         var issuer = Issuer(config);

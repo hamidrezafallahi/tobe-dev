@@ -40,6 +40,14 @@ export async function generateMetadata(): Promise<Metadata> {
     description:
       "کلاس زبان آنلاین و زنده در گروه‌های حداکثر ۱۰ نفره، با تعیین سطح رایگان، درس‌های گرامر، کتابخانهٔ چندرسانه‌ای و گواهی قابل استعلام.",
     openGraph: { type: "website", locale: "fa_IR", siteName },
+    verification: {
+      ...(process.env.GOOGLE_SITE_VERIFICATION?.trim()
+        ? { google: process.env.GOOGLE_SITE_VERIFICATION.trim() }
+        : {}),
+      ...(process.env.BING_SITE_VERIFICATION?.trim()
+        ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION.trim() } }
+        : {}),
+    },
     applicationName: siteName,
     appleWebApp: { capable: true, title: "tobe", statusBarStyle: "default" },
     icons: { apple: "/icons/apple-touch-icon.png" },

@@ -38,6 +38,10 @@ const nextConfig: NextConfig = {
 
     return [
       {
+        source: "/:key([A-Za-z0-9-]{8,128}).txt",
+        destination: "/indexnow-key/:key",
+      },
+      {
         source: "/uploads/:path*",
         destination: `${apiOrigin}/uploads/:path*`,
       },

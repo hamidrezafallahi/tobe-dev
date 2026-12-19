@@ -149,7 +149,7 @@ public static class AgentInterfaceHosting
                 if (!http.Request.IsHttps ||
                     !string.Equals(http.Request.Host.Host, expected.Host, StringComparison.OrdinalIgnoreCase) ||
                     (http.Request.Host.Port ?? 443) != expected.Port ||
-                    http.Request.Headers.ContainsKey("Origin") ||
+                    !OriginAllowed(http, expected) ||
                     (!service && !user && http.Request.Headers.ContainsKey("Authorization")) ||
                     http.Request.Query.ContainsKey("access_token"))
                 {
@@ -190,4 +190,13 @@ public static class AgentInterfaceHosting
 
     public static void MapPublic(WebApplication app) =>
         app.MapMcp(Path).AllowAnonymous().RequireRateLimiting(Policy);
+
+    internal static bool OriginAllowed(HttpContext http, Uri expected)
+    {
+        if (!http.Request.Headers.TryGetValue("Origin", out var origin) || origin.Count == 0)
+            return true;
+        var value = origin.ToString().Trim().TrimEnd('/');
+        var allowed = expected.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+        return string.Equals(value, allowed, StringComparison.OrdinalIgnoreCase);
+    }
 }

@@ -15,6 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t("vocabPractice.title"),
     description: t("vocabPractice.description"),
     alternates: { canonical: "/vocabulary/practice" },
+    robots: { index: false, follow: true },
   };
 }
 

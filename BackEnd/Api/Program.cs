@@ -27,8 +27,12 @@ public class Program
 
         builder.Services.Configure<ForwardedHeadersOptions>(options =>
         {
-            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
             options.ForwardLimit = 1;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+            foreach (var network in Api.Security.InternalNetworks.All)
+                options.KnownIPNetworks.Add(network);
             foreach (var address in builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [])
                 options.KnownProxies.Add(IPAddress.Parse(address));
         });
@@ -72,6 +76,8 @@ public class Program
             builder.Services.AddHostedService<SessionStartReminderHostedService>();
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.Services.AddHostedService<NotificationSweepHostedService>();
+        if (!builder.Environment.IsEnvironment("Testing"))
+            builder.Services.AddHostedService<LanguageInstitute.Infrastructure.Services.IndexNowDispatchHostedService>();
         builder.Services.AddSingleton<SessionAccessHubFilter>();
         builder.Services.AddSignalR(options => { options.AddFilter<HubErrorFilter>(); options.AddFilter<SessionAccessHubFilter>(); });
         builder.Services.AddHealthChecks();

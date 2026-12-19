@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import PublicShell from "@components/shell/PublicShell";
+import { JsonLd } from "@components/site/blocks";
 import { contactDetails } from "@components/site/contact";
 import { Crumbs, Icon, type IconName } from "@components/ui/kit";
+import { siteBaseUrl, siteName } from "@lib/api";
 import { getI18n } from "@lib/i18n/server";
+import { organizationLd } from "@lib/jsonld";
 
 import ContactClient from "./ContactClient";
 
@@ -28,6 +31,26 @@ export default async function ContactPage() {
 
   return (
     <PublicShell active="contact">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "ContactPage",
+          name: t("contactPage.title"),
+          url: `${siteBaseUrl}/contact`,
+          about: organizationLd(),
+          ...(contact.email || contact.phone
+            ? {
+                mainEntity: {
+                  "@type": "EducationalOrganization",
+                  name: siteName,
+                  url: siteBaseUrl,
+                  ...(contact.email && contact.email.includes("@") ? { email: contact.email } : {}),
+                  ...(contact.phone && /\d/.test(contact.phone) ? { telephone: contact.phone } : {}),
+                },
+              }
+            : {}),
+        }}
+      />
       <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">
         <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-2">
           <Crumbs items={[[t("crumbs.home"), "/"], [t("contactPage.title")]]} />

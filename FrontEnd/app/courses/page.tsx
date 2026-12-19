@@ -39,7 +39,13 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
         data={{
           "@context": "https://schema.org",
           "@type": "ItemList",
-          itemListElement: list.map((c, i) => ({ "@type": "ListItem", position: i + 1, url: `${siteBaseUrl}/courses/${c.id}`, name: c.name })),
+          itemListElement: list.map((c, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            url: `${siteBaseUrl}/courses/${c.id}`,
+            name: c.name,
+            item: { "@type": "Course", name: c.name, url: `${siteBaseUrl}/courses/${c.id}`, courseCode: c.code },
+          })),
         }}
       />
       <section className="border-b border-(--line) bg-(--card) pt-7 pb-[22px] sm:pt-12 sm:pb-8">

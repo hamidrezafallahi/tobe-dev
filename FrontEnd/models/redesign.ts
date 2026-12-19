@@ -356,6 +356,8 @@ export interface PublicCourseClassFull {
   title: string;
   level: string;
   termName: string;
+  termStartDate?: string;
+  termEndDate?: string;
   teacherName?: string | null;
   capacity: number;
   seatsLeft: number;
