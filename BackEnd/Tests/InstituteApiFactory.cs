@@ -18,8 +18,6 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
         Path.GetTempPath(),
         $"li-w0-{Guid.NewGuid():N}.sqlite");
 
-    private SqliteConnection? _finalConnection;
-    protected virtual bool UseFinalProgramModel => false;
 
     public FakeEmailSender EmailSender { get; } = new();
 
@@ -55,33 +53,13 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
                     || d.ServiceType == typeof(IUnitOfWork)
                     || d.ServiceType == typeof(DbContextOptions<AppDbContext>)
                     || d.ServiceType == typeof(IDbContextOptionsConfiguration<AppDbContext>)
-                    || d.ServiceType == typeof(FinalProgramDbContext)
-                    || d.ServiceType == typeof(DbContextOptions<FinalProgramDbContext>)
-                    || d.ServiceType == typeof(IDbContextOptionsConfiguration<FinalProgramDbContext>)
                     || d.ServiceType == typeof(IEmailSender)
                     || d.ServiceType == typeof(ISmsSender))
                 .ToList();
             foreach (var d in remove)
                 services.Remove(d);
 
-            if (UseFinalProgramModel)
-            {
-                _finalConnection = new SqliteConnection($"Data Source={_dbPath}");
-                _finalConnection.Open();
-                // SQLite provider equivalents for the existing PostgreSQL scope checks.
-                _finalConnection.CreateFunction<int?, int?, int>("num_nonnulls",
-                    (a, b) => (a.HasValue ? 1 : 0) + (b.HasValue ? 1 : 0), isDeterministic: true);
-                _finalConnection.CreateFunction<int?, int?, int?, int>("num_nonnulls",
-                    (a, b, c) => (a.HasValue ? 1 : 0) + (b.HasValue ? 1 : 0) + (c.HasValue ? 1 : 0), isDeterministic: true);
-                services.AddDbContext<AppDbContext, FinalProgramDbContext>(options => options.UseSqlite(_finalConnection));
-            }
-            else
-            {
-                // Pre-cutover regression fixtures only; neither repository is registered by the real API.
-                services.AddDbContext<AppDbContext>(options => options.UseSqlite($"Data Source={_dbPath}"));
-                services.AddScoped<ICourseRepository, Infrastructure.Repository.CourseRepository>();
-                services.AddScoped<ICoursePublicProfileRepository, Infrastructure.Repository.CoursePublicProfileRepository>();
-            }
+            services.AddDbContext<AppDbContext>(options => options.UseSqlite($"Data Source={_dbPath}"));
             services.AddScoped<IUnitOfWork, Infrastructure.Repository.UnitOfWork>();
             services.AddSingleton(EmailSender);
             services.AddSingleton<IEmailSender>(sp => sp.GetRequiredService<FakeEmailSender>());
@@ -93,7 +71,7 @@ public class InstituteApiFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing) _finalConnection?.Dispose();
+
         try
         {
             if (File.Exists(_dbPath))

@@ -19,7 +19,7 @@ import type { TokenPayload } from "@models/index";
  */
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as { token?: string; fullName?: string };
+    const body = (await req.json()) as { token?: string; firstName?: string; lastName?: string; phone?: string; isForeignNational?: boolean; phoneCountryCode?: string };
     const token = String(body.token ?? "").trim();
     if (!token) return routeFailure("Guest join", 400, "this_class_link_is_not_valid");
 
@@ -31,7 +31,8 @@ export async function POST(req: Request) {
     const response = await fetch(`${serverApiBaseUrl}/LiveSessions/public/${encodeURIComponent(token)}/guest`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ fullName: String(body.fullName ?? "") }),
+      body: JSON.stringify({ firstName: body.firstName, lastName: body.lastName, phone: body.phone,
+        isForeignNational: body.isForeignNational, phoneCountryCode: body.phoneCountryCode }),
       cache: "no-store",
     });
 

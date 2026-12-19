@@ -66,7 +66,7 @@ public class ClassTermTests : IClassFixture<InstituteApiFactory>
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
 
         using var createClass = AuthedJson(director, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, director), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = "Closed-term class",
             level = "A2",
             termId,

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 using System.Text;
 using Api.Hubs;
 using Api.AgentInterface;
@@ -23,6 +25,13 @@ public class Program
         if (!builder.Environment.IsEnvironment("Testing"))
             builder.WebHost.UseUrls("http://0.0.0.0:8080");
 
+        builder.Services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.ForwardLimit = 1;
+            foreach (var address in builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [])
+                options.KnownProxies.Add(IPAddress.Parse(address));
+        });
         builder.Services.AddControllers();
         builder.Services.AddApiErrorResponses();
         builder.Services.AddEndpointsApiExplorer();
@@ -144,6 +153,7 @@ public class Program
         var delegatedMcpEnabled = workloadMcpEnabled && DelegatedOAuth.Enabled(builder.Configuration);
         var mcpTransportEnabled = AgentInterfaceHosting.AddPublic(builder.Services, builder.Configuration, builder.Environment, workloadMcpEnabled, delegatedMcpEnabled);
         var app = builder.Build();
+        app.UseForwardedHeaders();
         if (await DelegatedOAuth.TryRunOperatorAsync(app)) return;
         if (await WorkloadClients.TryRunOperatorAsync(app, workloadMcpEnabled)) return;
         if (workloadMcpEnabled)

@@ -5,11 +5,9 @@ namespace LanguageInstitute.Application.Dtos;
 public record PublicCourseCardDto(
     int Id,
     string Name,
-    string ProgramName,
-    string LevelCode,
-    string Language,
-    string? ShortDescription,
-    string? ImageUrl,
+    string Code,
+    string? Description,
+    IReadOnlyList<string> Levels,
     IReadOnlyList<string> TeachingModes,
     int? SessionCount,
     int DurationMinutes,
@@ -17,24 +15,30 @@ public record PublicCourseCardDto(
     decimal? FeeAmount,
     string? FeeCurrency,
     int OpenClassCount,
-    IReadOnlyList<string>? TeacherNames = null,
-    int SortOrder = 0, int? ProgramId = null);
+    IReadOnlyList<string>? TeacherNames = null);
 
 public record PublicCourseTeacherDto(int TeacherProfileId, string FullName, string? Headline, string? PhotoUrl);
 
-public record PublicCourseClassDto(
+public record PublicClassDto(
     int Id,
     string Title,
     string Level,
     string TermName,
+    DateOnly TermStartDate,
+    DateOnly TermEndDate,
     string? TeacherName,
     int Capacity,
     int SeatsLeft,
+    int? TeacherProfileId = null,
     IReadOnlyList<ClassSlotDto>? Slots = null,
-    int? CourseId = null,
-    string? CourseName = null,
+    int CourseId = 0,
     string DeliveryMode = "Online",
-    string Format = "Group", int? ProgramId = null, string? ProgramName = null);
+    string Format = "Group",
+    int? SessionCount = null,
+    int? DurationMinutes = null,
+    string? SyllabusSummary = null,
+    decimal? FeeAmount = null,
+    string? FeeCurrency = null);
 
 /// <summary>Weekly slot of a class (DayOfWeek: 0 = Sunday … 6 = Saturday; times HH:mm, Tehran local).</summary>
 public record ClassSlotDto(int DayOfWeek, string Start, string End);
@@ -42,16 +46,9 @@ public record ClassSlotDto(int DayOfWeek, string Start, string End);
 public record PublicCourseDetailDto(
     int Id,
     string Name,
-    string ProgramName,
-    string? ProgramDescription,
-    string LevelCode,
-    string Language,
-    string? ShortDescription,
+    string Code,
     string? Description,
-    IReadOnlyList<string> Highlights,
-    string? Audience,
-    string? SyllabusSummary,
-    string? ImageUrl,
+    IReadOnlyList<string> Levels,
     IReadOnlyList<string> TeachingModes,
     int? SessionCount,
     int DurationMinutes,
@@ -59,29 +56,9 @@ public record PublicCourseDetailDto(
     decimal? FeeAmount,
     string? FeeCurrency,
     IReadOnlyList<PublicCourseTeacherDto> Teachers,
-    IReadOnlyList<PublicCourseClassDto> OpenClasses,
+    IReadOnlyList<PublicClassDto> OpenClasses,
     RatingSummaryDto? Rating = null,
-    IReadOnlyList<PublicReviewDto>? Reviews = null, int? ProgramId = null);
-
-/// <summary>Staff view: every catalog course + its public profile (if any).</summary>
-public record CoursePublicProfileAdminDto(
-    int CourseId,
-    string CourseName,
-    string ProgramName,
-    string LevelCode,
-    bool CourseIsActive,
-    bool HasProfile,
-    string? Language,
-    string? ShortDescription,
-    string? Description,
-    string? Highlights,
-    string? Audience,
-    string? ImageUrl,
-    IReadOnlyList<string> TeachingModes,
-    bool IsPublished,
-    int SortOrder);
-
-// ---------- Public site: teachers ----------
+    IReadOnlyList<PublicReviewDto>? Reviews = null);
 
 public record TeacherLanguageDto(string Language, IReadOnlyList<string> Levels);
 
@@ -98,7 +75,7 @@ public record PublicTeacherCardDto(
     RatingSummaryDto Rating,
     int SortOrder = 0);
 
-public record TeacherCourseDto(int? CourseId, string Name, string Level, bool IsPublicCourse, int? ProgramId = null);
+public record TeacherCourseDto(int CourseId, string Name, string Level, bool IsPublicCourse);
 
 public record PublicReviewDto(
     int Id,
@@ -122,7 +99,7 @@ public record PublicTeacherDetailDto(
     RatingSummaryDto Rating,
     IReadOnlyList<PublicReviewDto> Reviews,
     string? IntroVideoUrl = null,
-    IReadOnlyList<PublicCourseClassDto>? OpenClasses = null,
+    IReadOnlyList<PublicClassDto>? OpenClasses = null,
     IReadOnlyList<int>? RatingBreakdown = null);
 
 /// <summary>Staff view: every Teacher user + profile (if any).</summary>
@@ -199,7 +176,8 @@ public record PlacementRequestDto(
     DateTime? UpdatedAt,
     int? RequestedClassId = null,
     string? RequestedClassTitle = null,
-    int? RequestedProgramId = null, string? RequestedProgramName = null);
+    int? RequestedCourseId = null,
+    string? RequestedCourseName = null);
 
 public record ReviewAdminPageDto(
     IReadOnlyList<ReviewAdminDto> Records,

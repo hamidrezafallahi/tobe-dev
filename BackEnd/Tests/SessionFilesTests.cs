@@ -168,7 +168,7 @@ public class SessionFilesTests : IClassFixture<InstituteApiFactory>
         var termId = (await JsonAsync(await SendAsync(director, HttpMethod.Get, "/api/Terms")))
             .GetProperty("data")[0].GetProperty("id").GetInt32();
         var classId = await PostForIdAsync(director, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, director), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"SF {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,
@@ -183,13 +183,17 @@ public class SessionFilesTests : IClassFixture<InstituteApiFactory>
     {
         var email = $"sf{Guid.NewGuid():N}"[..12] + "@institute.local";
         var id = await PostForIdAsync(director, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "Files Student",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Files",
+    lastName = "Student",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         if (classId is int cid)
             (await SendAsync(director, HttpMethod.Post, $"/api/Classes/{cid}/enroll", new { studentUserId = id })).EnsureSuccessStatusCode();
         return await LoginAsync(email, "Student#12345");

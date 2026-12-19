@@ -8,7 +8,7 @@ public interface IUnitOfWork
     IRoleRepository Roles { get; }
     IUserRepository Users { get; }
     IRefreshTokenRepository RefreshTokens { get; }
-    ICourseClassRepository CourseClasses { get; }
+    IClassRepository Classes { get; }
     IClassEnrollmentRepository ClassEnrollments { get; }
     IEnrollmentStatusChangeRepository EnrollmentStatusChanges { get; }
     IClassScheduleRepository ClassSchedules { get; }
@@ -34,7 +34,6 @@ public interface IUnitOfWork
     IQuestionBankItemRepository QuestionBankItems { get; }
     IQuestionBankChoiceRepository QuestionBankChoices { get; }
     IAcademicTermRepository AcademicTerms { get; }
-    IAcademicProgramRepository AcademicPrograms { get; }
     ICourseRepository Courses { get; }
     IPlacementTestRepository PlacementTests { get; }
     IPlacementQuestionRepository PlacementQuestions { get; }
@@ -57,11 +56,12 @@ public interface IUnitOfWork
     ICreditNoteRepository CreditNotes { get; }
     IInvoiceVoidChangeRepository InvoiceVoidChanges { get; }
     IOnlinePaymentIntentRepository OnlinePaymentIntents { get; }
+    IPaymentProviderSettingRepository PaymentProviderSettings { get; }
+    IPaymentTransactionRepository PaymentTransactions { get; }
     IAuditLogRepository AuditLogs { get; }
     ICertificateRepository Certificates { get; }
     ITeacherProfileRepository TeacherProfiles { get; }
     ITeacherProfileLanguageRepository TeacherProfileLanguages { get; }
-    ICoursePublicProfileRepository CoursePublicProfiles { get; }
     IReviewRepository Reviews { get; }
     IPlacementRequestRepository PlacementRequests { get; }
     ILiveSessionAgendaItemRepository LiveSessionAgendaItems { get; }

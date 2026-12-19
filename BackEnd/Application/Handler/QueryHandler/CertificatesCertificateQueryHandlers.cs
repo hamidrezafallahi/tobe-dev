@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
 using LanguageInstitute.Application.Dtos;
@@ -46,7 +46,7 @@ public class GetCertificateEligibilityQueryHandler(
         GetCertificateEligibilityQuery request,
         CancellationToken cancellationToken)
     {
-        if (!await db.CourseClasses.AnyAsync(c => c.Id == request.ClassId, cancellationToken))
+        if (!await db.Classes.AnyAsync(c => c.Id == request.ClassId, cancellationToken))
             return ServiceResult<List<CertificateEligibilityDto>>.NotFound("Class not found.");
 
         var required = Math.Clamp(options.Value.MinAttendancePercent, 1, 100);
@@ -54,7 +54,7 @@ public class GetCertificateEligibilityQueryHandler(
             .Include(e => e.Student)
             .Where(e => e.ClassId == request.ClassId
                 && (e.Status == EnrollmentStatus.Active || e.Status == EnrollmentStatus.Completed))
-            .OrderBy(e => e.Student.FullName)
+            .OrderBy(e => (e.Student.FirstName + " " + e.Student.LastName))
             .ToListAsync(cancellationToken);
 
         var issued = await db.Certificates
@@ -97,7 +97,7 @@ public class GetCompletionEligibilityQueryHandler(
         GetCompletionEligibilityQuery request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
+        var courseClass = await db.Classes.FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<List<CompletionEligibilityDto>>.NotFound("Class not found.");
 
@@ -108,7 +108,7 @@ public class GetCompletionEligibilityQueryHandler(
             .Include(e => e.Student)
             .Where(e => e.ClassId == request.ClassId
                 && (e.Status == EnrollmentStatus.Active || e.Status == EnrollmentStatus.Completed))
-            .OrderBy(e => e.Student.FullName)
+            .OrderBy(e => (e.Student.FirstName + " " + e.Student.LastName))
             .ToListAsync(cancellationToken);
 
         var issued = await db.Certificates

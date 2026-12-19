@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 
+import PhoneCountrySelect from "@components/site/PhoneCountrySelect";
 import DashShell from "@components/shell/DashShell";
 import DataTable from "@components/ui/DataTable";
 import { Av, Empty, ErrorNote, Field, Icon, LoadingCards, PageHead, Pill, SearchBox, Seg, Switch, Tabs } from "@components/ui/kit";
@@ -9,15 +10,15 @@ import { Drawer, useToast } from "@components/ui/overlay";
 import { identityRequest, leaveChangedSession } from "@lib/identityClient";
 import { downloadApiFile } from "@lib/download";
 import { errorText, type ApiFailure } from "@lib/errors";
-import { userPhoneForApi, userPhoneInput, toLatinDigits } from "@lib/fa";
+import { userPhoneInput, toLatinDigits } from "@lib/fa";
 import { useI18n } from "@lib/i18n/useI18n";
 import { isIranianNationalCode, isForeignUsername, normalizeLoginName } from "@lib/loginName";
 import { useAction, useApi } from "@lib/useApi";
 import { canAssignRole, hasDirectorAccess, hasStaffAccess } from "@lib/utils";
 import { useAppSelector } from "@store/index";
 
-type User = { id: number; email: string; fullName: string; phone?: string | null; role: string; isActive: boolean; mustChangePassword: boolean; isDeleted?: boolean; deletedAt?: string | null };
-type Form = { id?: number; fullName: string; email: string; phone: string; role: string; password: string; isActive: boolean; isForeignNational?: boolean; username?: string; identityEnabled?: boolean; originalUsername?: string | null; originalNationality?: boolean | null };
+type User = { id: number; email: string; fullName: string; firstName: string; lastName: string; phone?: string | null; role: string; isActive: boolean; mustChangePassword: boolean; isDeleted?: boolean; deletedAt?: string | null };
+type Form = { id?: number; firstName: string; lastName: string; phoneCountryCode?: string; email: string; phone: string; role: string; password: string; isActive: boolean; isForeignNational?: boolean; username?: string; identityEnabled?: boolean; originalUsername?: string | null; originalNationality?: boolean | null };
 type Status = "all" | "active" | "inactive" | "must" | "deleted";
 type DeletedPage = { items: User[]; total: number; page: number; take: number };
 type SensitiveAction = { user: User; type: "permanent" };
@@ -83,8 +84,8 @@ export default function UsersPage() {
         toast(r.ok ? t("identityAdmin.identityReadFailed") : r.error, true);
         return;
       }
-      setForm({ id:u.id, fullName:u.fullName, email:u.email, phone:userPhoneInput(u.phone??""), role:u.role, password:"", isActive:u.isActive,
-        identityEnabled: r.data.isForeignNational !== null && r.data.username !== null,
+      setForm({ id:u.id, firstName:u.firstName, lastName:u.lastName, phoneCountryCode:"IR", email:u.email, phone:userPhoneInput(u.phone??""), role:u.role, password:"", isActive:u.isActive,
+        identityEnabled: r.data.isForeignNational !== null,
         isForeignNational: r.data.isForeignNational ?? false, username:r.data.username ?? "",
         originalUsername:r.data.username, originalNationality:r.data.isForeignNational });
     } finally { setSecretBusy(false); }
@@ -94,14 +95,14 @@ export default function UsersPage() {
     e.preventDefault();
     if (!form) return;
     if(secretBusy) return;
-    const phone = userPhoneForApi(form.phone);
-    if ((!form.id || form.identityEnabled) && !(form.isForeignNational
+    const phone = toLatinDigits(form.phone).trim();
+    if ((!form.id || form.identityEnabled) && (form.username ?? "").trim() && !(form.isForeignNational
       ? isForeignUsername(form.username ?? "") : isIranianNationalCode(form.username ?? ""))) {
       toast(t(form.isForeignNational ? "identityAdmin.usernameInvalid" : "identityAdmin.nationalCodeInvalid"), true);
       return;
     }
-    if (!form.email.trim() && form.id && !form.identityEnabled) {
-      toast(t("errors.email_or_username_is_required"), true);
+    if (!phone) {
+      toast(t("registration.invalidPhone"), true);
       return;
     }
     if (form.password && (form.password.trim().length === 0 || form.password.length < 8 || form.password.length > 256)) {
@@ -113,17 +114,17 @@ export default function UsersPage() {
       const self = form.id === Number(me?.id);
       const emailChanged = Boolean(editingUser && form.email.trim().toLowerCase() !== editingUser.email.trim().toLowerCase());
       const phoneChanged = Boolean(editingUser && form.phone !== userPhoneInput(editingUser.phone ?? ""));
-      const username = normalizeLoginName(form.username ?? "");
+      const username = normalizeLoginName(form.username ?? "") || null;
       const loginIdentityChanged = Boolean(form.id && form.identityEnabled &&
         (username !== form.originalUsername || (form.isForeignNational ?? false) !== form.originalNationality));
       const body = form.id
-        ? { fullName:form.fullName.trim(), ...(emailChanged ? { email:form.email.trim() } : {}),
+        ? { firstName:form.firstName.trim(),lastName:form.lastName.trim(),phoneCountryCode:form.phoneCountryCode ?? "IR", ...(emailChanged ? { email:form.email.trim() } : {}),
             ...(phoneChanged ? { phone } : {}),
             ...(loginIdentityChanged ? { username, isForeignNational: form.isForeignNational ?? false } : {}),
             ...(self ? {} : {role:form.role,isActive:form.isActive,
             ...(form.password ? { newPassword:form.password } : {})}) }
-        : { fullName:form.fullName.trim(),email:form.email.trim(),password:form.password,role:form.role,phone,
-            isForeignNational: form.isForeignNational ?? false, username: normalizeLoginName(form.username ?? "") };
+        : { firstName:form.firstName.trim(),lastName:form.lastName.trim(),phoneCountryCode:form.phoneCountryCode ?? "IR",email:form.email.trim(),password:form.password,role:form.role,phone,
+            isForeignNational: form.isForeignNational ?? false, username: normalizeLoginName(form.username ?? "") || null };
       const r=await identityRequest(form.id ? `Users/${form.id}` : "Users",locale,body,form.id?"PUT":"POST");
       if(r.ok) {
         toast(form.id?t("usersAdmin.updated"):t("usersAdmin.created"));
@@ -224,7 +225,7 @@ export default function UsersPage() {
               <Icon name="upload" size="s" />
               {t("usersAdmin.importExcel")}
             </button>
-            <button type="button" className="btn pri" onClick={() => setForm({ fullName: "", email: "", phone: "", isForeignNational: false, username: "", role: tab !== "all" && canAssignRole(myRole, tab) ? tab : "Student", password: genPassword(), isActive: true })}>
+            <button type="button" className="btn pri" onClick={() => setForm({ firstName: "", lastName: "", phoneCountryCode: "IR", email: "", phone: "", isForeignNational: false, username: "", role: tab !== "all" && canAssignRole(myRole, tab) ? tab : "Student", password: genPassword(), isActive: true })}>
               <Icon name="plus" size="s" />
               {t("usersAdmin.new")}
             </button>
@@ -401,8 +402,11 @@ export default function UsersPage() {
       >
         {form ? (
           <form method="post" id="user-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
-            <Field label={t("usersAdmin.fullName")}>
-              <input className="inp" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} maxLength={150} required autoFocus />
+            <Field label={t("registration.firstName")}>
+              <input className="inp" value={form.firstName} onChange={e => setForm({ ...form, firstName: e.target.value })} maxLength={100} required autoFocus autoComplete="given-name" />
+            </Field>
+            <Field label={t("registration.lastName")}>
+              <input className="inp" value={form.lastName} onChange={e => setForm({ ...form, lastName: e.target.value })} maxLength={100} required autoComplete="family-name" />
             </Field>
             {form.id && form.originalNationality == null && <label className="flex items-center gap-2 sm">
               <input type="checkbox" checked={form.identityEnabled ?? false}
@@ -415,10 +419,10 @@ export default function UsersPage() {
                   onChange={e => setForm({ ...form, isForeignNational: e.target.checked, username: "" })} />
                 {t("identityAdmin.foreignNational")}
               </label>
-              <Field label={t(form.isForeignNational ? "identityAdmin.username" : "identityAdmin.nationalCode")}
+              <Field optional label={t(form.isForeignNational ? "identityAdmin.username" : "identityAdmin.nationalCode")}
                 hint={t(form.isForeignNational ? "identityAdmin.usernameHint" : "identityAdmin.nationalCodeHint")}>
                 <input className="inp ltr" dir="ltr" type="text" autoComplete="off" spellCheck={false}
-                  inputMode={form.isForeignNational ? "text" : "numeric"} required
+                  inputMode={form.isForeignNational ? "text" : "numeric"}
                   maxLength={form.isForeignNational ? 64 : 10} value={form.username ?? ""}
                   aria-invalid={Boolean(form.username) && !(form.isForeignNational ? isForeignUsername(form.username ?? "") : isIranianNationalCode(form.username ?? ""))}
                   onChange={e => setForm({ ...form, username: toLatinDigits(e.target.value) })} />
@@ -428,8 +432,9 @@ export default function UsersPage() {
               <Field label={t("usersAdmin.email")} optional>
                 <input className="inp ltr" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} maxLength={256} placeholder="name@example.com" />
               </Field>
-              <Field label={t("usersAdmin.phone")} hint={t("usersAdmin.mobileHint")} optional>
-                <input className="inp ltr" dir="ltr" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: userPhoneInput(e.target.value) })} placeholder="+98 912 *** ****" maxLength={128} />
+              <Field label={t("usersAdmin.phone")} hint={t("usersAdmin.mobileHint")}>
+                <PhoneCountrySelect value={form.phoneCountryCode ?? "IR"} onChange={phoneCountryCode => setForm({ ...form, phoneCountryCode })} />
+                <input className="inp ltr" dir="ltr" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: toLatinDigits(e.target.value) })} placeholder="+98 912 *** ****" maxLength={128} required />
               </Field>
             </div>
             {Number(me?.id)!==form.id && <div className="flex flex-col gap-2">

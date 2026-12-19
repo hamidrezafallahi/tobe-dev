@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
@@ -19,7 +19,7 @@ public class GetClassWaitlistQueryHandler(IUnitOfWork db, INotificationQueue que
         GetClassWaitlistQuery request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<List<WaitlistEntryDto>>.NotFound("Class not found.");

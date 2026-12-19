@@ -67,6 +67,15 @@ public class OnlinePaymentIntent : BaseEntity
         MarkUpdated(currentUserId);
     }
 
+    public void MarkProviderVerifiedPaid(int? currentUserId = null)
+    {
+        if (Status != OnlinePaymentIntentStatus.Pending)
+            throw new DomainException("Only pending intents can settle.");
+        Status = OnlinePaymentIntentStatus.Paid;
+        CompletedAt = DateTime.UtcNow;
+        MarkUpdated(currentUserId);
+    }
+
     public void MarkFailed(int? currentUserId = null)
     {
         EnsurePayable();

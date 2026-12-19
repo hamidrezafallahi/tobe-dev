@@ -255,12 +255,12 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                   <Link
                     key={k.id}
                     className="flex items-start gap-4"
-                    href={k.courseId ? `/courses/${k.courseId}` : k.programId ? `/programs/${k.programId}#class-${k.id}` : "/schedule"}
+                    href={k.courseId ? `/courses/${k.courseId}` : "/schedule"}
                     style={{ padding: 12, borderRadius: 12, background: "var(--paper)" }}
                   >
                     <Lvl level={k.level} />
                     <span className="flex flex-col gap-3 min-w-0 flex-1" style={{ gap: 2 }}>
-                      <b className="sm">{k.programName ?? k.courseName ?? k.title}</b>
+                      <b className="sm">{k.courseName ?? k.title}</b>
                       <span className="xs mut tabular-nums">{[k.slots?.length ? fmtSlots(k.slots) : k.termName, ...classModeKeys(k).map((m) => t(m))].join(" · ")}</span>
                     </span>
                     <Pill tone={k.seatsLeft < 3 ? "warn" : "teal"}>{k.seatsLeft > 0 ? t("teacherPage.seats", { count: k.seatsLeft }) : t("teacherPage.full")}</Pill>

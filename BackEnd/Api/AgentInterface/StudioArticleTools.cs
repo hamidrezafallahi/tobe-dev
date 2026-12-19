@@ -45,7 +45,8 @@ public static class StudioArticleTools
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = false, NumberHandling = JsonNumberHandling.Strict,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 32
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, MaxDepth = 32,
+        TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver()
     };
     private static readonly (string Method, string Scope)[] Allowed =
     [

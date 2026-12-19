@@ -34,7 +34,7 @@ internal static class ClassPlanningFixture
     public static async Task RunAsync(string connection, string expectedHead)
     {
         var settings = new NpgsqlConnectionStringBuilder(connection);
-        Require(settings.Host == "127.0.0.1" && settings.Database == "tobe_identity_restore_fixture"
+        Require(settings.Host == "127.0.0.1" && settings.Database == "tobe_identity_fixture"
             && settings.Username == "postgres", "fixed disposable target");
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(40));
         var ct = deadline.Token;
@@ -42,7 +42,7 @@ internal static class ClassPlanningFixture
         services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connection));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
-        services.AddScoped<ICourseClassRepository, CourseClassRepository>();
+        services.AddScoped<IClassRepository, ClassRepository>();
         services.AddScoped<IClassScheduleRepository, ClassScheduleRepository>();
         services.AddScoped<IClassSessionOccurrenceRepository, ClassSessionOccurrenceRepository>();
         services.AddScoped<IClassPlanningWriteScope, ClassPlanningWriteScope>();
@@ -56,14 +56,13 @@ internal static class ClassPlanningFixture
                 "restored current migration head");
             actorId = await db.Users.Where(u => u.IsActive && !u.IsDeleted && u.Role.Name == RoleNames.Director)
                 .Select(u => u.Id).FirstAsync(ct);
-            var program = AcademicProgram.Create("Synthetic PC02C", "PC02CFIXTURE");
+            var program = Course.Create("Synthetic PC02C", "PC02CFIXTURE");
             var term = AcademicTerm.Create("Synthetic PC02C", "PC02CFIXTURE", start, start.AddDays(35));
-            db.AcademicPrograms.Add(program);
+            db.Courses.Add(program);
             db.AcademicTerms.Add(term);
             await db.SaveChangesAsync(ct);
-            var cls = CourseClass.Create("Synthetic PC02C", "A2", term.Id,
-                programId: program.Id, plannedSessionCount: 3, sessionDurationMinutes: 90);
-            db.CourseClasses.Add(cls);
+            var cls = Class.Create(program.Id, "Synthetic PC02C", "A2", term.Id, 3, 90);
+            db.Classes.Add(cls);
             await db.SaveChangesAsync(ct);
             classId = cls.Id;
             db.ClassSchedules.Add(ClassSchedule.Create(classId, start.DayOfWeek, new TimeOnly(10, 0), new TimeOnly(11, 30)));

@@ -129,11 +129,17 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
         // Isolate this teacher from other schedule fixtures; keep the actual conflict rule.
         var suffix = Guid.NewGuid().ToString("N");
         using var teacher = AuthedJson(director, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{suffix}",
-            email = $"occmine{suffix}@institute.local", fullName = "Occurrence Mine Teacher",
-            password = "Teacher#12345", role = "Teacher"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{suffix}",
+    email = $"occmine{suffix}@institute.local",
+    firstName = "Occurrence",
+    lastName = "Mine Teacher",
+    password = "Teacher#12345",
+    role = "Teacher",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         using var teacherResponse = await _client.SendAsync(teacher);
         Assert.True(teacherResponse.IsSuccessStatusCode, await teacherResponse.Content.ReadAsStringAsync());
         var teacherId = JsonDocument.Parse(await teacherResponse.Content.ReadAsStringAsync())
@@ -173,14 +179,17 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
         // Use an isolated teacher so this fixed slot cannot collide with other fixture classes.
         var suffix = Guid.NewGuid().ToString("N");
         using var teacher = AuthedJson(director, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true,
-            username = $"fixture.{suffix}",
-            email = $"occ{suffix}@institute.local",
-            fullName = "Occurrence List Teacher",
-            password = "Teacher#12345",
-            role = "Teacher"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{suffix}",
+    email = $"occ{suffix}@institute.local",
+    firstName = "Occurrence",
+    lastName = "List Teacher",
+    password = "Teacher#12345",
+    role = "Teacher",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         using var teacherResponse = await _client.SendAsync(teacher);
         Assert.True(teacherResponse.IsSuccessStatusCode, await teacherResponse.Content.ReadAsStringAsync());
         var teacherId = JsonDocument.Parse(await teacherResponse.Content.ReadAsStringAsync())
@@ -330,12 +339,12 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
         var termResponse = await _client.SendAsync(term);
         termResponse.EnsureSuccessStatusCode();
         var termId = JsonDocument.Parse(await termResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
-        using var program = AuthedJson(token, HttpMethod.Post, "/api/Programs", new { name = code, code });
+        using var program = AuthedJson(token, HttpMethod.Post, "/api/Courses", new { name = code, code });
         var programResponse = await _client.SendAsync(program);
         programResponse.EnsureSuccessStatusCode();
-        var programId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+        var catalogCourseId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
         using var create = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        { title = code, level = "A2", termId, programId, capacity = 8, plannedSessionCount = count, sessionDurationMinutes = 90 });
+        { title = code, level = "A2", termId, courseId = catalogCourseId, capacity = 8, plannedSessionCount = count, sessionDurationMinutes = 90 });
         var response = await _client.SendAsync(create);
         response.EnsureSuccessStatusCode();
         return (JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32(), termId);
@@ -361,7 +370,7 @@ public class OccurrenceGeneratorTests : IClassFixture<InstituteApiFactory>
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Occ {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

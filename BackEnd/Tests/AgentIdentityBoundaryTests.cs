@@ -77,7 +77,7 @@ public sealed class AgentIdentityBoundaryTests : IClassFixture<InstituteApiFacto
         var marker = "mcp." + Guid.NewGuid().ToString("N");
         var studentRole = await db.Users.Where(u => u.Role.Name == "Student").Select(u => u.RoleId).FirstAsync();
         var teacherRole = await db.Users.Where(u => u.Role.Name == "Teacher").Select(u => u.RoleId).FirstAsync();
-        var user = User.Create(null, "synthetic-hash", "MCP identity fixture", studentRole, username: marker, isForeignNational: true);
+        var user = User.Create(null, "synthetic-hash", "MCP", "identity fixture", studentRole, phone: "+12025550123", username: marker, isForeignNational: true);
         db.Users.Add(user);
         await db.SaveChangesAsync();
         var initial = await sender.Send(new ResolveAgentUser(user.Id));

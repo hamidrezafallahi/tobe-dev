@@ -110,7 +110,17 @@ public class NotificationEventTests : IClassFixture<WebPushApiFactory>
         var name = $"Newcomer {Guid.NewGuid():N}"[..16];
         DrainQueue();
 
-        var res = await _client.PostAsJsonAsync("/api/Identity/register", new { email, password = StudentPassword, fullName = name, isForeignNational = true, username = $"public.{Guid.NewGuid():N}" });
+        var res = await _client.PostAsJsonAsync("/api/Identity/register", new
+{
+    email,
+    password = StudentPassword,
+    firstName = (name).Split(' ', 2)[0],
+    lastName = (name).Contains(' ') ? (name)[((name).IndexOf(' ') + 1)..] : "Fixture",
+    isForeignNational = true,
+    username = $"public.{Guid.NewGuid():N}",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         res.EnsureSuccessStatusCode();
 
         var staffId = await UserIdAsync("staff@institute.local");
@@ -396,17 +406,17 @@ public class NotificationEventTests : IClassFixture<WebPushApiFactory>
         var director = await LoginAsync("director@institute.local", Admin);
         var teacherId = await UserIdAsync("teacher@institute.local");
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var program = await PostAsync(director, "/api/Programs", new { name = $"Prog {suffix}", code = $"E{suffix}" });
+        var program = await PostAsync(director, "/api/Courses", new { name = $"Prog {suffix}", code = $"E{suffix}" });
         program.EnsureSuccessStatusCode();
-        var programId = IdOf(await program.Content.ReadAsStringAsync());
+        var catalogCourseId = IdOf(await program.Content.ReadAsStringAsync());
         var courseName = $"Course {suffix}";
-        var course = await PostAsync(director, "/api/Courses", new { programId, name = courseName, levelCode = "B1", defaultCapacity = 10, defaultDurationMinutes = 90 });
+        var course = await PostAsync(director, "/api/Courses", new { code = Guid.NewGuid().ToString("N"),   name = courseName});
         course.EnsureSuccessStatusCode();
         var courseId = IdOf(await course.Content.ReadAsStringAsync());
 
         var termId = (await GetDataAsync(director, "/api/Terms"))[0].GetProperty("id").GetInt32();
         var classTitle = $"Class {suffix}";
-        var cls = await PostAsync(director, $"/api/Courses/{courseId}/classes", new { termId, teacherUserId = teacherId, title = classTitle, capacity = 10 });
+        var cls = await PostAsync(director, "/api/Classes", new { courseId = courseId, level = "B1", plannedSessionCount = 12, sessionDurationMinutes = 60,  termId, teacherUserId = teacherId, title = classTitle, capacity = 10 });
         cls.EnsureSuccessStatusCode();
         var classId = IdOf(await cls.Content.ReadAsStringAsync());
 
@@ -488,7 +498,18 @@ public class NotificationEventTests : IClassFixture<WebPushApiFactory>
     {
         var email = $"evt{Guid.NewGuid():N}"[..12] + "@institute.local";
         var name = $"Learner {Guid.NewGuid():N}"[..16];
-        var res = await PostAsync(token, "/api/Users", new { isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}", email, fullName = name, password = StudentPassword, role = "Student" });
+        var res = await PostAsync(token, "/api/Users", new
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = (name).Split(' ', 2)[0],
+    lastName = (name).Contains(' ') ? (name)[((name).IndexOf(' ') + 1)..] : "Fixture",
+    password = StudentPassword,
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         res.EnsureSuccessStatusCode();
         return (IdOf(await res.Content.ReadAsStringAsync()), email, name);
     }

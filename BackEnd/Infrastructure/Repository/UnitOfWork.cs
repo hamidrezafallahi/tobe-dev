@@ -11,7 +11,7 @@ public sealed class UnitOfWork(IServiceProvider services) : IUnitOfWork
     public IRoleRepository Roles => services.GetRequiredService<IRoleRepository>();
     public IUserRepository Users => services.GetRequiredService<IUserRepository>();
     public IRefreshTokenRepository RefreshTokens => services.GetRequiredService<IRefreshTokenRepository>();
-    public ICourseClassRepository CourseClasses => services.GetRequiredService<ICourseClassRepository>();
+    public IClassRepository Classes => services.GetRequiredService<IClassRepository>();
     public IClassEnrollmentRepository ClassEnrollments => services.GetRequiredService<IClassEnrollmentRepository>();
     public IEnrollmentStatusChangeRepository EnrollmentStatusChanges => services.GetRequiredService<IEnrollmentStatusChangeRepository>();
     public IClassScheduleRepository ClassSchedules => services.GetRequiredService<IClassScheduleRepository>();
@@ -25,7 +25,6 @@ public sealed class UnitOfWork(IServiceProvider services) : IUnitOfWork
     public ITagRepository Tags => services.GetRequiredService<ITagRepository>();
     public ITeacherProfileRepository TeacherProfiles => services.GetRequiredService<ITeacherProfileRepository>();
     public ITeacherProfileLanguageRepository TeacherProfileLanguages => services.GetRequiredService<ITeacherProfileLanguageRepository>();
-    public ICoursePublicProfileRepository CoursePublicProfiles => services.GetRequiredService<ICoursePublicProfileRepository>();
     public IReviewRepository Reviews => services.GetRequiredService<IReviewRepository>();
     public IPlacementRequestRepository PlacementRequests => services.GetRequiredService<IPlacementRequestRepository>();
     public ILiveSessionAgendaItemRepository LiveSessionAgendaItems => services.GetRequiredService<ILiveSessionAgendaItemRepository>();
@@ -59,7 +58,6 @@ public sealed class UnitOfWork(IServiceProvider services) : IUnitOfWork
     public IQuestionBankItemRepository QuestionBankItems => services.GetRequiredService<IQuestionBankItemRepository>();
     public IQuestionBankChoiceRepository QuestionBankChoices => services.GetRequiredService<IQuestionBankChoiceRepository>();
     public IAcademicTermRepository AcademicTerms => services.GetRequiredService<IAcademicTermRepository>();
-    public IAcademicProgramRepository AcademicPrograms => services.GetRequiredService<IAcademicProgramRepository>();
     public ICourseRepository Courses => services.GetRequiredService<ICourseRepository>();
     public IPlacementTestRepository PlacementTests => services.GetRequiredService<IPlacementTestRepository>();
     public IPlacementQuestionRepository PlacementQuestions => services.GetRequiredService<IPlacementQuestionRepository>();
@@ -82,6 +80,8 @@ public sealed class UnitOfWork(IServiceProvider services) : IUnitOfWork
     public ICreditNoteRepository CreditNotes => services.GetRequiredService<ICreditNoteRepository>();
     public IInvoiceVoidChangeRepository InvoiceVoidChanges => services.GetRequiredService<IInvoiceVoidChangeRepository>();
     public IOnlinePaymentIntentRepository OnlinePaymentIntents => services.GetRequiredService<IOnlinePaymentIntentRepository>();
+    public IPaymentProviderSettingRepository PaymentProviderSettings => services.GetRequiredService<IPaymentProviderSettingRepository>();
+    public IPaymentTransactionRepository PaymentTransactions => services.GetRequiredService<IPaymentTransactionRepository>();
     public IAuditLogRepository AuditLogs => services.GetRequiredService<IAuditLogRepository>();
     public ICertificateRepository Certificates => services.GetRequiredService<ICertificateRepository>();
 

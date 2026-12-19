@@ -547,13 +547,17 @@ public class RedesignFeaturesTests : IClassFixture<InstituteApiFactory>
     {
         var email = $"rd{Guid.NewGuid():N}"[..12] + "@institute.local";
         var json = await SendAsync(token, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "Redesign Student",
-            password = StudentPw,
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Redesign",
+    lastName = "Student",
+    password = StudentPw,
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         return json.GetProperty("data").GetProperty("id").GetInt32();
     }
 
@@ -565,7 +569,7 @@ public class RedesignFeaturesTests : IClassFixture<InstituteApiFactory>
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         var json = await SendAsync(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"RD {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

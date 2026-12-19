@@ -19,7 +19,6 @@ internal static class BroadcastAudienceResolver
     public static string NotFoundMessage(BroadcastAudience audience) => audience switch
     {
         BroadcastAudience.Course => "Course not found.",
-        BroadcastAudience.Program => "Program not found.",
         _ => "Class not found."
     };
 
@@ -53,7 +52,7 @@ internal static class BroadcastAudienceResolver
 
             case BroadcastAudience.Class:
             {
-                var name = await db.CourseClasses.Where(c => c.Id == targetId)
+                var name = await db.Classes.Where(c => c.Id == targetId)
                     .Select(c => c.Title).FirstOrDefaultAsync(cancellationToken);
                 if (name is null)
                     return new BroadcastRecipients(false, [], null);
@@ -64,7 +63,6 @@ internal static class BroadcastAudienceResolver
 
             case BroadcastAudience.Course:
             {
-                if (!db.CourseClasses.HasLegacyCourseLink) return new(false, [], null);
                 var name = await db.Courses.Where(c => c.Id == targetId)
                     .Select(c => c.Name).FirstOrDefaultAsync(cancellationToken);
                 if (name is null)
@@ -76,15 +74,12 @@ internal static class BroadcastAudienceResolver
 
             default:
             {
-                var name = await db.AcademicPrograms.Where(p => p.Id == targetId)
+                var name = await db.Courses.Where(p => p.Id == targetId)
                     .Select(p => p.Name).FirstOrDefaultAsync(cancellationToken);
                 if (name is null)
                     return new BroadcastRecipients(false, [], null);
-                var enrollments = NotificationFanOut.ReachableEnrollments(db);
-                enrollments = db.CourseClasses.HasLegacyCourseLink
-                    ? enrollments.Where(e => e.Class.ProgramId == targetId
-                        || (e.Class.ProgramId == null && e.Class.Course != null && e.Class.Course.ProgramId == targetId))
-                    : enrollments.Where(e => e.Class.ProgramId == targetId);
+                var enrollments = NotificationFanOut.ReachableEnrollments(db)
+                    .Where(e => e.Class.CourseId == targetId);
                 return new BroadcastRecipients(true, await StudentsAsync(enrollments, cancellationToken), name);
             }
         }

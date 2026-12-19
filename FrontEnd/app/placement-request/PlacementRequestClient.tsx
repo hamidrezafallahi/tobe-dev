@@ -11,7 +11,7 @@ import { toLatinDigits } from "@lib/fa";
 import type { MessageKey } from "@lib/i18n/messages";
 import { useI18n } from "@lib/i18n/useI18n";
 import { publicContactPhoneForApi } from "@lib/fa";
-import type { PlacementClass } from "@lib/programPublic";
+import type { PlacementClass } from "@lib/coursePublic";
 import { useCUDDataMutation } from "@services/apiService";
 
 /* Values sent to the API stay Persian (reception reads them); only their labels follow the UI language. */
@@ -70,7 +70,7 @@ export default function PlacementRequestClient({ languages, selection, invalidSe
     phone: "",
     age: "",
     email: "",
-    language: selection?.language ?? langOptions[0]?.language ?? "انگلیسی",
+    language: langOptions[0]?.language ?? "انگلیسی",
     level: "?",
     mode: "Group",
     times: [],
@@ -132,7 +132,7 @@ export default function PlacementRequestClient({ languages, selection, invalidSe
         phone,
         email: f.email.trim() || null,
         age: Number(toLatinDigits(f.age.trim())),
-        language: selection?.language ?? f.language,
+        language: f.language,
         currentLevel: f.level === "?" ? null : f.level,
         preferredMode: f.mode,
         preferredTime: f.times.length ? f.times.join("، ") : null,
@@ -179,7 +179,7 @@ export default function PlacementRequestClient({ languages, selection, invalidSe
           </dl>
         </div>
         <div className="flex items-center flex-wrap gap-2" style={{ justifyContent: "center" }}>
-          <Link className="btn pri" href="/programs">
+          <Link className="btn pri" href="/courses">
             {t("placementForm.seeCourses")}
           </Link>
           <button
@@ -211,8 +211,8 @@ export default function PlacementRequestClient({ languages, selection, invalidSe
     >
       <Steps labels={[t("placementForm.stepInfo"), t("placementForm.stepLanguage"), t("placementForm.stepMode")]} current={step} />
       <div className="m-0 h-px border-0 bg-(--line-2)" />
-      {invalidSelection ? <div className="note warn flex flex-col gap-2" role="alert"><span>{t("programPublic.selectionUnavailable")}</span><Link className="btn sec" href="/placement-request">{t("programPublic.generalRequest")}</Link><Link href="/programs" className="lnk">{t("programPublic.title")}</Link></div> : null}
-      {selection ? <div className="well flex flex-col gap-2" data-testid="selected-placement-class"><b>{selection.title} · {selection.level}</b><span>{selection.programName ?? selection.language} · {selection.termName}</span><span className="sm mut">{t("programPublic.requestNote")}</span><Link className="lnk" href="/placement-request">{t("programPublic.generalRequest")}</Link></div> : null}
+      {invalidSelection ? <div className="note warn flex flex-col gap-2" role="alert"><span>{t("programPublic.selectionUnavailable")}</span><Link className="btn sec" href="/placement-request">{t("programPublic.generalRequest")}</Link><Link href="/courses" className="lnk">{t("programPublic.title")}</Link></div> : null}
+      {selection ? <div className="well flex flex-col gap-2" data-testid="selected-placement-class"><b>{selection.title} · {selection.level}</b><span>{selection.courseName} · {selection.termName}</span><span className="sm mut">{t("programPublic.requestNote")}</span><Link className="lnk" href="/placement-request">{t("programPublic.generalRequest")}</Link></div> : null}
 
       {step === 1 ? (
         <div className="fgrid">
@@ -241,7 +241,7 @@ export default function PlacementRequestClient({ languages, selection, invalidSe
           <div className="flex flex-col gap-2">
             <span className="lbl">{t("placementForm.wantedLanguage")}</span>
             <div className="opts" role="radiogroup" aria-label={t("placementForm.wantedLanguage")}>
-              {(selection ? [{language:selection.language,count:0,label:undefined}] : langOptions).map((l) => (
+              {langOptions.map((l) => (
                 <button key={l.language} type="button" role="radio" aria-checked={f.language === l.language} className={cx("opt-c", f.language === l.language && "on")} onClick={() => set("language", l.language)}>
                   <span className="rad" />
                   <span className="min-w-0 flex-1">{l.label ? t(l.label) : l.language}</span>
@@ -302,7 +302,7 @@ export default function PlacementRequestClient({ languages, selection, invalidSe
       {serverError ? (
         <div className="note bad" role="alert">
           <Icon name="alert" />
-          <span className="sm">{serverError}</span>{selection?<Link className="lnk" href="/programs">{t("programPublic.title")}</Link>:null}
+          <span className="sm">{serverError}</span>{selection?<Link className="lnk" href="/courses">{t("programPublic.title")}</Link>:null}
         </div>
       ) : null}
 

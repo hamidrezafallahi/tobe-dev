@@ -80,8 +80,15 @@ public sealed class PublicMcpTests
         var transport = new HttpClientTransport(new() { Endpoint = new Uri("https://localhost/mcp"), Name = "Tobe-CI" }, http);
         await using var client = await McpClient.CreateAsync(transport);
         var tools = await client.ListToolsAsync();
-        Assert.Equal(new[] { "get_article", "get_content_language", "get_current_announcement", "get_grammar_lesson", "get_teacher", "list_content_languages", "list_faqs", "list_grammar_lessons", "list_program_classes", "list_programs", "list_public_library", "list_teachers", "search_articles", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
+        Assert.Equal(new[] { "get_article", "get_content_authoring_schema", "get_content_language", "get_current_announcement", "get_grammar_lesson", "get_teacher", "list_content_languages", "list_course_classes", "list_courses", "list_faqs", "list_grammar_lessons", "list_public_library", "list_teachers", "search_articles", "search_vocabulary" }, tools.Select(t => t.Name).Order().ToArray());
         Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint == true));
+        var schemas = await client.CallToolAsync("get_content_authoring_schema", new Dictionary<string, object?>());
+        Assert.NotEqual(true, schemas.IsError);
+        var schemaJson = JsonSerializer.Serialize(schemas);
+        Assert.Contains("create_article_draft", schemaJson);
+        Assert.Contains("create_vocabulary_draft", schemaJson);
+        Assert.Contains("create_grammar_draft", schemaJson);
+        Assert.Contains("inputSchema", schemaJson);
         var result = await client.CallToolAsync("search_vocabulary", new Dictionary<string, object?> { ["query"] = "fixture", ["limit"] = 2 });
         Assert.NotEqual(true, result.IsError);
         var json = JsonSerializer.Serialize(result);

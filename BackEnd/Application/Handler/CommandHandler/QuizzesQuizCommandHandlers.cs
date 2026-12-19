@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -28,7 +28,7 @@ public class CreateClassQuizCommandHandler(IUnitOfWork db)
         CreateClassQuizCommand request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<ClassQuizDetailDto>.NotFound("Class not found.");

@@ -38,25 +38,8 @@ public class CefrLevelTests : IClassFixture<InstituteApiFactory>
             title = "Freeform level class",
             level = "Beginner",
             termId,
-            capacity = 10
-        });
-        var res = await _client.SendAsync(req);
-        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
-    }
-
-    [Fact]
-    public async Task P016_Freeform_course_level_is_rejected()
-    {
-        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
-        var programs = await GetJsonAsync(director, "/api/Programs");
-        var programId = programs.GetProperty("data")[0].GetProperty("id").GetInt32();
-        using var req = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
-        {
-            programId,
-            name = $"Freeform {Guid.NewGuid():N}"[..12],
-            levelCode = "Intermediate",
-            defaultCapacity = 10,
-            defaultDurationMinutes = 90
+            capacity = 10,
+            courseId = (await GetJsonAsync(director,"/api/Courses")).GetProperty("data")[0].GetProperty("id").GetInt32(), plannedSessionCount = 12, sessionDurationMinutes = 60
         });
         var res = await _client.SendAsync(req);
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
@@ -72,7 +55,8 @@ public class CefrLevelTests : IClassFixture<InstituteApiFactory>
             title = "Normalized CEFR class",
             level = "b1+",
             termId,
-            capacity = 8
+            capacity = 8,
+            courseId = (await GetJsonAsync(director,"/api/Courses")).GetProperty("data")[0].GetProperty("id").GetInt32(), plannedSessionCount = 12, sessionDurationMinutes = 60
         });
         var res = await _client.SendAsync(req);
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
@@ -90,7 +74,8 @@ public class CefrLevelTests : IClassFixture<InstituteApiFactory>
             title = "Pre A1 class",
             level = "pre a1",
             termId,
-            capacity = 10
+            capacity = 10,
+            courseId = (await GetJsonAsync(director,"/api/Courses")).GetProperty("data")[0].GetProperty("id").GetInt32(), plannedSessionCount = 12, sessionDurationMinutes = 60
         });
         var res = await _client.SendAsync(req);
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);

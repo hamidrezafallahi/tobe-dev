@@ -57,7 +57,7 @@ public class InAppNotification : BaseEntity
     public const string EntityReview = "Review";
     public const string EntityClassEnrollment = "ClassEnrollment";
     public const string EntityPaymentRecord = "PaymentRecord";
-    public const string EntityCourseClass = "CourseClass";
+    public const string EntityClass = "Class";
     public const string EntityLiveSession = "LiveSession";
     public const string EntityAttendanceRecord = "AttendanceRecord";
     public const string EntityAssignmentSubmission = "AssignmentSubmission";

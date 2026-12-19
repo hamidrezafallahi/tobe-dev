@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common;
@@ -29,7 +29,7 @@ public class JoinClassWaitlistCommandHandler(IUnitOfWork db)
         JoinClassWaitlistCommand request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .Include(c => c.Term)
             .Include(c => c.Enrollments)
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
@@ -95,6 +95,7 @@ public class JoinClassWaitlistCommandHandler(IUnitOfWork db)
 
 public class AcceptWaitlistOfferCommandHandler(
     IUnitOfWork db,
+    IClassPlanningWriteScope writes,
     INotificationQueue queue,
     LanguageInstitute.Application.Features.Notifications.UserNotifier notifier)
     : IRequestHandler<AcceptWaitlistOfferCommand, ServiceResult<ClassEnrollmentDto>>
@@ -103,6 +104,7 @@ public class AcceptWaitlistOfferCommandHandler(
         AcceptWaitlistOfferCommand request,
         CancellationToken cancellationToken)
     {
+        await using var tx = await writes.BeginAsync(cancellationToken);
         var entry = await db.WaitlistEntries
             .Include(w => w.Class)
             .ThenInclude(c => c.Enrollments)
@@ -159,10 +161,11 @@ public class AcceptWaitlistOfferCommandHandler(
         db.ClassEnrollments.Add(enrollment);
         await db.SaveChangesAsync(cancellationToken);
 
-        await notifier.WaitlistAcceptedAsync(enrollment, entry.Class, entry.Student.FullName);
+        await notifier.WaitlistAcceptedAsync(enrollment, entry.Class, (entry.Student.FirstName + " " + entry.Student.LastName));
 
+        await tx.CommitAsync(cancellationToken);
         return ServiceResult<ClassEnrollmentDto>.Ok(
-            EnrollmentMap.ToDto(enrollment, entry.Student.FullName, entry.Student.Email));
+            EnrollmentMap.ToDto(enrollment, (entry.Student.FirstName + " " + entry.Student.LastName), entry.Student.Email));
     }
 }
 

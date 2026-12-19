@@ -32,7 +32,7 @@ public class GetRecentPlacementAttemptsQueryHandler(IUnitOfWork db)
             .Select(a => new RecentPlacementAttemptDto(
                 a.Id,
                 a.UserId,
-                a.User.FullName,
+                (a.User.FirstName + " " + a.User.LastName),
                 a.User.Email ?? "",
                 a.User.Phone,
                 a.RecommendedLevel,

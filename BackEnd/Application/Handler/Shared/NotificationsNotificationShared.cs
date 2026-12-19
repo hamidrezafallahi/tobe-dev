@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -25,7 +25,7 @@ internal static class NotificationFanOut
         IUnitOfWork db,
         INotificationQueue queue,
         ClassAnnouncement announcement,
-        CourseClass courseClass,
+        Class courseClass,
         CancellationToken cancellationToken)
     {
         var studentIds = await ReachableEnrollments(db)
@@ -330,7 +330,7 @@ internal static class NotificationSync
         CancellationToken cancellationToken)
     {
         var role = user.Role.Name;
-        var classQuery = db.CourseClasses.AsQueryable();
+        var classQuery = db.Classes.AsQueryable();
         if (role.Equals(RoleNames.Student, StringComparison.OrdinalIgnoreCase))
         {
             classQuery = classQuery.Where(c => c.Enrollments.Any(e =>

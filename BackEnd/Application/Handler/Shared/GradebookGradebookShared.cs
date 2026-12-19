@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Common;
@@ -13,7 +13,7 @@ internal static class GradebookAuth
 {
     public static async Task<string?> CanViewAsync(
         IUnitOfWork db,
-        CourseClass courseClass,
+        Class courseClass,
         int currentUserId,
         CancellationToken cancellationToken)
     {
@@ -64,7 +64,7 @@ public static class GradebookWeightResolver
 
     public static async Task<ResolvedWeights> ResolveAsync(
         IUnitOfWork db,
-        CourseClass courseClass,
+        Class courseClass,
         CancellationToken cancellationToken)
     {
         var classPolicy = await db.GradebookWeightPolicies

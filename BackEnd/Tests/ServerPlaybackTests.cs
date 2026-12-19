@@ -293,7 +293,7 @@ public class ServerPlaybackHubTests : IClassFixture<ServerPlaybackApiFactory>
             .GetProperty("data")[0].GetProperty("id").GetInt32();
         var terms = await JsonAsync(await SendAsync(director, HttpMethod.Get, "/api/Terms"));
         var created = await SendAsync(director, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, director), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"SP {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32(),
@@ -305,13 +305,17 @@ public class ServerPlaybackHubTests : IClassFixture<ServerPlaybackApiFactory>
 
         var email = $"sp{Guid.NewGuid():N}"[..12] + "@institute.local";
         var user = await SendAsync(director, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "Server Playback Student",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Server",
+    lastName = "Playback Student",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         user.EnsureSuccessStatusCode();
         var studentId = (await JsonAsync(user)).GetProperty("data").GetProperty("id").GetInt32();
         (await SendAsync(director, HttpMethod.Post, $"/api/Classes/{classId}/enroll", new { studentUserId = studentId })).EnsureSuccessStatusCode();

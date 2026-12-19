@@ -53,21 +53,21 @@ public class ThemeSetting : BaseEntity
     /// <summary>Weight of headings (100…1000 in steps of 100); null keeps the designed weights.</summary>
     public int? HeadingFontWeight { get; private set; }
 
-    /// <summary>The palette the site was designed with (tobe.css); used for the seeded default theme.</summary>
+    /// <summary>TOBE International Blue; kept in sync with FrontEnd/lib/theme.ts.</summary>
     public static ThemePalette DefaultPalette { get; } = new(
-        Primary: "#0e7a70",
-        Secondary: "#0b2340",
-        Highlight: "#3cc0af",
-        Neutral: "#f4f6f6",
+        Primary: "#04439b",
+        Secondary: "#08264f",
+        Highlight: "#79aef5",
+        Neutral: "#f5f8fc",
         Success: "#067647",
         Error: "#b42318",
         Warning: "#a04a05",
-        Info: "#16395f",
+        Info: "#2563c7",
         Surface: "#ffffff",
-        SurfaceMuted: "#e8eeef",
-        Border: "#dae2e4",
-        Text: "#13202c",
-        TextMuted: "#526372");
+        SurfaceMuted: "#eaf1fc",
+        Border: "#d6dfec",
+        Text: "#172b45",
+        TextMuted: "#52647d");
 
     public static bool IsValidHex(string? value) =>
         !string.IsNullOrWhiteSpace(value) && HexColor.IsMatch(value.Trim());

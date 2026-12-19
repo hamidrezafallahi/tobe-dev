@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -26,7 +26,7 @@ internal static class QuizAuth
 {
     public static async Task<string?> CanManageAsync(
         IUnitOfWork db,
-        CourseClass courseClass,
+        Class courseClass,
         int currentUserId,
         CancellationToken cancellationToken)
     {
@@ -52,7 +52,7 @@ internal static class QuizAuth
         int currentUserId,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == classId, cancellationToken);
+        var courseClass = await db.Classes.FirstOrDefaultAsync(c => c.Id == classId, cancellationToken);
         if (courseClass is null)
             return new QuizViewAccess(ServiceResult<object>.NotFound("Class not found."), false);
 

@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using LanguageInstitute.Application.Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
@@ -114,7 +114,7 @@ internal static class StudentFinalGrade
 
     public static async Task<Snapshot> ComputeAsync(
         IUnitOfWork db,
-        CourseClass courseClass,
+        Class courseClass,
         int studentUserId,
         CancellationToken cancellationToken)
     {

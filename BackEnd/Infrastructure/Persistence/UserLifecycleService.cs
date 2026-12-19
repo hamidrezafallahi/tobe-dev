@@ -43,7 +43,7 @@ public sealed class UserLifecycleService(AppDbContext context,IUnitOfWork db,IUs
         };
         int total=await query.CountAsync(ct);
         var items=await query.OrderByDescending(u=>u.Id).Skip((page-1)*take).Take(take)
-            .Select(u=>new ManagedUser(u.Id,u.Email ?? "",u.FullName,u.Phone,u.Role.Name,u.IsActive && !u.IsDeleted,u.IsDeleted,u.DeletedAt))
+            .Select(u=>new ManagedUser(u.Id,u.Email ?? "",(u.FirstName + " " + u.LastName),u.Phone,u.Role.Name,u.IsActive && !u.IsDeleted,u.IsDeleted,u.DeletedAt))
             .ToListAsync(ct);
         return ServiceResult<ManagedUserPage>.Ok(new(items,total,page,take));
     }
@@ -77,10 +77,8 @@ public sealed class UserLifecycleService(AppDbContext context,IUnitOfWork db,IUs
             await LoginNamePolicy.IsTakenAsync(db,target.Username,targetId,ct))
             return ServiceResult<object>.Conflict("Username is already registered.");
         var email=IdentityNormalizer.Email(target.Email);var phone=IdentityNormalizer.Phone(target.Phone);
-        if(email.State==IdentityValueState.Invalid || (email.State==IdentityValueState.Missing && target.Username is null) || phone.State==IdentityValueState.Invalid)
+        if(email.State==IdentityValueState.Invalid || phone.State!=IdentityValueState.Valid)
             return ServiceResult<object>.Conflict("Identity requires manual review.");
-        var conflict=await IdentityReservation.CheckAsync(db,email.Canonical,null,targetId,ct);
-        if(conflict!=IdentityConflict.None) return ServiceResult<object>.Failed("Identity requires manual review.",conflict==IdentityConflict.CapacityExceeded?503:409);
         bool before=target.IsActive;
         target.RestoreInactive(actor!.Id);
         await IdentitySessions.RevokeAllAsync(db,targetId,actor.Id,ct);

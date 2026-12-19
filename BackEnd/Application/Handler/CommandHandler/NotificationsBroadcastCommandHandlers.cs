@@ -31,8 +31,6 @@ public class SendNotificationBroadcastCommandHandler(IUnitOfWork db, INotificati
         if (!BroadcastAudienceResolver.TryParse(request.Audience, out var audience))
             return ServiceResult<NotificationBroadcastDto>.Failed(BroadcastAudienceResolver.InvalidAudience);
 
-        if (!db.CourseClasses.HasLegacyCourseLink && audience == BroadcastAudience.Course)
-            return ServiceResult<NotificationBroadcastDto>.Conflict("Course broadcasts are retired. Select Program or Class.");
         var recipients = await BroadcastAudienceResolver.ResolveAsync(
             db, audience, request.TargetId, request.CurrentUserId, cancellationToken);
         if (!recipients.TargetFound)
@@ -79,7 +77,7 @@ public class SendNotificationBroadcastCommandHandler(IUnitOfWork db, INotificati
             RelatedEntityType: InAppNotification.EntityNotificationBroadcast, RelatedEntityId: broadcast.Id));
 
         var authorName = await db.Users.Where(u => u.Id == request.CurrentUserId)
-            .Select(u => u.FullName).FirstAsync(cancellationToken);
+            .Select(u => (u.FirstName + " " + u.LastName)).FirstAsync(cancellationToken);
         return ServiceResult<NotificationBroadcastDto>.Ok(new NotificationBroadcastDto(
             broadcast.Id,
             broadcast.Audience.ToString(),

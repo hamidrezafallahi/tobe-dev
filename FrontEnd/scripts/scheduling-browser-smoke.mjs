@@ -16,8 +16,8 @@ const token = (await api("/Identity/login", "POST", { email:"director@institute.
 const date = days => new Date(Date.now() + days*86400000).toISOString().slice(0,10);
 const start = date(2), end = date(30);
 const term = await api("/Terms","POST",{ name:"PC02D browser term",code:"PC02DBROWSER",startDate:start,endDate:end },token);
-const program = await api("/Programs","POST",{name:"PC02D browser program",code:"PC02DBROWSER"},token);
-const cls = await api("/Classes","POST",{title:"PC02D browser class",level:"A2",termId:term.id,programId:program.id,capacity:8,plannedSessionCount:2,sessionDurationMinutes:90},token);
+const program = await api("/Courses","POST",{name:"PC02D browser program",code:"PC02DBROWSER"},token);
+const cls = await api("/Classes","POST",{title:"PC02D browser class",level:"A2",termId:term.id,courseId:program.id,capacity:8,plannedSessionCount:2,sessionDurationMinutes:90},token);
 await api("/Schedules","POST",{classId:cls.id,dayOfWeek:new Date(start+"T00:00:00Z").getUTCDay(),startTime:"10:00:00",endTime:"11:30:00"},token);
 const browser = await chromium.launch({ headless:true });
 try {

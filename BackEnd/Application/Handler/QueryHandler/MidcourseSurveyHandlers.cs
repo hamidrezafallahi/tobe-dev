@@ -65,7 +65,7 @@ public sealed class MidcourseSurveyHandlers(IUnitOfWork db, UserNotifier notifie
 
     public async Task<ServiceResult<SurveyFormDto>> Handle(ConfigureMidcourseSurvey request, CancellationToken ct)
     {
-        if (!await db.CourseClasses.AnyAsync(c => c.Id == request.ClassId, ct))
+        if (!await db.Classes.AnyAsync(c => c.Id == request.ClassId, ct))
             return ServiceResult<SurveyFormDto>.NotFound("Class not found.");
         var survey = await FindAsync(request.ClassId, ct);
         var isNew = survey is null;
@@ -136,7 +136,7 @@ public sealed class MidcourseSurveyHandlers(IUnitOfWork db, UserNotifier notifie
     {
         var viewer = await db.Users.Where(u => u.Id == request.UserId).Select(u => u.Role.Name).SingleOrDefaultAsync(ct);
         var isStaff = RoleNames.HasStaffAccess(viewer ?? "");
-        if (!isStaff && !await db.CourseClasses.AnyAsync(c => c.Id == request.ClassId && c.TeacherUserId == request.UserId, ct))
+        if (!isStaff && !await db.Classes.AnyAsync(c => c.Id == request.ClassId && c.TeacherUserId == request.UserId, ct))
             return ServiceResult<SurveyResultsDto>.Forbidden("Only the class teacher or staff can read survey results.");
         var survey = await FindAsync(request.ClassId, ct);
         if (survey is null) return ServiceResult<SurveyResultsDto>.NotFound("Survey not found.");
@@ -161,7 +161,7 @@ public sealed class MidcourseSurveyHandlers(IUnitOfWork db, UserNotifier notifie
             var (page, size) = Page(request.Page, request.PageSize, submissions.Count);
             var detail = await rows.Include(s => s.Student).OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id)
                 .Skip((page - 1) * size).Take(size).ToListAsync(ct);
-            students = new(detail.Select(s => new SurveyStudentResult(s.StudentId, s.Student.FullName, s.Answers())).ToArray(),
+            students = new(detail.Select(s => new SurveyStudentResult(s.StudentId, (s.Student.FirstName + " " + s.Student.LastName), s.Answers())).ToArray(),
                 submissions.Count, page, size);
         }
         return ServiceResult<SurveyResultsDto>.Ok(new(submissions.Count, results, students));

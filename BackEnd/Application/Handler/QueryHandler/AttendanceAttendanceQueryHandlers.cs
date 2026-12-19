@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -31,7 +31,7 @@ public class GetOccurrenceAttendanceQueryHandler(IUnitOfWork db)
         var activeEnrollments = await db.ClassEnrollments
             .Include(e => e.Student)
             .Where(e => e.ClassId == occurrence.ClassId && e.Status == EnrollmentStatus.Active)
-            .OrderBy(e => e.Student.FullName)
+            .OrderBy(e => (e.Student.FirstName + " " + e.Student.LastName))
             .ToListAsync(cancellationToken);
 
         var marks = await db.AttendanceRecords
@@ -44,7 +44,7 @@ public class GetOccurrenceAttendanceQueryHandler(IUnitOfWork db)
             byStudent.TryGetValue(e.StudentUserId, out var mark);
             return new AttendanceRosterRowDto(
                 e.StudentUserId,
-                e.Student.FullName,
+                (e.Student.FirstName + " " + e.Student.LastName),
                 e.Student.Email ?? "",
                 mark?.Id,
                 mark?.Status.ToString(),

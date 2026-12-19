@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -42,8 +42,7 @@ public class CreateGrammarLessonCommandHandler(IUnitOfWork db)
             return ServiceResult<GrammarLessonDto>.Failed("Slug already exists.");
 
         // Validate and assign the association before the first insert.
-        var linkError = await GrammarExtras.ApplyLinkAsync(db, lesson, request.RelatedCourseId,
-            request.RelatedProgramId, preserveLegacy: false, request.CurrentUserId, cancellationToken);
+        var linkError = await GrammarExtras.ApplyLinkAsync(db, lesson, request.RelatedCourseId, request.CurrentUserId, cancellationToken);
         if (linkError is not null)
             return ServiceResult<GrammarLessonDto>.Failed(linkError);
 
@@ -62,9 +61,10 @@ public class UpdateGrammarLessonCommandHandler(IUnitOfWork db)
 {
     public async Task<ServiceResult<GrammarLessonDto>> Handle(UpdateGrammarLessonCommand request, CancellationToken cancellationToken)
     {
-        var query = db.GrammarLessons.Include(l => l.PracticeQuestions).Include(l => l.RelatedProgram).AsQueryable();
-        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(l => l.RelatedCourse);
-        var lesson = await query.FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
+        var lesson = await db.GrammarLessons
+            .Include(l => l.PracticeQuestions)
+            .Include(l => l.RelatedCourse)
+            .FirstOrDefaultAsync(l => l.Id == request.Id, cancellationToken);
         if (lesson is null)
             return ServiceResult<GrammarLessonDto>.Failed("Lesson not found.");
 
@@ -87,8 +87,7 @@ public class UpdateGrammarLessonCommandHandler(IUnitOfWork db)
         if (await db.GrammarLessons.AnyAsync(l => l.Slug == lesson.Slug && l.Id != lesson.Id, cancellationToken))
             return ServiceResult<GrammarLessonDto>.Failed("Slug already exists.");
 
-        var linkError = await GrammarExtras.ApplyLinkAsync(db, lesson, request.RelatedCourseId,
-            request.RelatedProgramId, preserveLegacy: false, request.CurrentUserId, cancellationToken);
+        var linkError = await GrammarExtras.ApplyLinkAsync(db, lesson, request.RelatedCourseId, request.CurrentUserId, cancellationToken);
         if (linkError is not null)
             return ServiceResult<GrammarLessonDto>.Failed(linkError);
         var extrasError = GrammarExtras.ApplyPractice(lesson, request.Practice, request.CurrentUserId);
@@ -102,60 +101,29 @@ public class UpdateGrammarLessonCommandHandler(IUnitOfWork db)
 
 internal static class GrammarExtras
 {
-    // Null program ID means preserve existing selection. Zero explicitly clears a direct-only
-    // association. A reviewed legacy association cannot be silently removed or reassigned.
     public static async Task<string?> ApplyLinkAsync(IUnitOfWork db, GrammarLesson lesson,
-        int? courseId, int? programId, bool preserveLegacy, int? actor, CancellationToken ct)
+        int? courseId, int? actor, CancellationToken ct)
     {
-        if (programId is < 0 || courseId is < 0)
+        if (courseId is < 0)
             return "Related catalog ID is invalid.";
-        if (programId.HasValue && courseId.HasValue)
-            return "Provide either relatedProgramId or relatedCourseId.";
-        preserveLegacy = preserveLegacy || !db.CourseClasses.HasLegacyCourseLink;
-        if (preserveLegacy && courseId.HasValue)
-            return "Course grammar links are retired. Use relatedProgramId.";
 
         try
         {
-            if (programId is int targetId)
+            if (courseId is null)
+                return null;
+
+            if (courseId == 0)
             {
-                if (targetId == 0)
-                {
-                    lesson.SetRelatedProgram(null, actor);
-                    return null;
-                }
-                var program = await db.AcademicPrograms.FirstOrDefaultAsync(p => p.Id == targetId &&
-                    p.IsActive && !p.IsDeleted, ct);
-                if (program is null) return "Active related program not found.";
-                var language = await db.ContentLanguages.Where(l => l.Id == lesson.LanguageId)
-                    .Select(l => l.Name).FirstOrDefaultAsync(ct);
-                if (language is null || (program.PublicLanguage is not null &&
-                    !string.Equals(program.PublicLanguage.Trim(), language.Trim(), StringComparison.OrdinalIgnoreCase)))
-                    return "Related program language must match the lesson language.";
-                if (lesson.RelatedCourseId is int legacyId)
-                {
-                    var legacy = await db.Courses.FirstOrDefaultAsync(c => c.Id == legacyId, ct);
-                    if (legacy is null || legacy.ProgramId != targetId ||
-                        !string.Equals(legacy.LevelCode, lesson.Level, StringComparison.OrdinalIgnoreCase))
-                        return "Review the legacy course mapping before changing its program.";
-                }
-                lesson.SetRelatedProgram(program, actor);
+                lesson.SetRelatedCourse(null, actor);
                 return null;
             }
 
-            // Old clients can still manage unreviewed Course links in compatibility mode.
-            // Never clear a reviewed or Program-only link because an older client omitted it.
-            if (lesson.RelatedProgramId.HasValue)
-            {
-                if (courseId.HasValue && courseId != lesson.RelatedCourseId)
-                    return "Review the existing program association before changing its legacy course.";
-                return null;
-            }
-            // Omitted legacy input must not detach a historical link during the UI cutover.
-            if (preserveLegacy || courseId is null) return null;
-            if (courseId is > 0 && !await db.Courses.AnyAsync(c => c.Id == courseId, ct))
-                return "Related course not found.";
-            lesson.SetRelatedCourse(courseId, actor);
+            var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == courseId &&
+                c.IsActive && !c.IsDeleted, ct);
+            if (course is null)
+                return "Active related course not found.";
+
+            lesson.SetRelatedCourse(course.Id, actor);
             return null;
         }
         catch (LanguageInstitute.Domain.Common.DomainException ex) { return ex.Message; }
@@ -175,9 +143,10 @@ internal static class GrammarExtras
 
     public static async Task<GrammarLessonDto> LoadMapAsync(IUnitOfWork db, int id, CancellationToken ct)
     {
-        var query = db.GrammarLessons.AsNoTracking().Include(l => l.PracticeQuestions).Include(l => l.RelatedProgram).AsQueryable();
-        if (db.CourseClasses.HasLegacyCourseLink) query = query.Include(l => l.RelatedCourse);
-        var row = await query.SingleAsync(l => l.Id == id, ct);
+        var row = await db.GrammarLessons.AsNoTracking()
+            .Include(l => l.PracticeQuestions)
+            .Include(l => l.RelatedCourse)
+            .SingleAsync(l => l.Id == id, ct);
         var language = await db.ContentLanguages.Where(l => l.Id == row.LanguageId).Select(l => l.Name).FirstOrDefaultAsync(ct);
         return GetGrammarLessonBySlugQueryHandler.Map(row, languageName: language);
     }

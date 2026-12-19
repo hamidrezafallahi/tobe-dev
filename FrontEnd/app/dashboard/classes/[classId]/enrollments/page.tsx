@@ -178,8 +178,8 @@ export default function ClassEnrollmentsPage() {
   }
   async function gateway() {
     if (!inv) return;
-    const r = await run<{ sandboxPath: string }>(`Invoices/${inv.id}/gateway/start`, "POST", {});
-    if (r.ok && r.data?.sandboxPath) router.push(r.data.sandboxPath);
+    const r = await run<{ paymentUrl: string }>(`Invoices/${inv.id}/gateway/start`, "POST", {});
+    if (r.ok && r.data?.paymentUrl) window.location.assign(r.data.paymentUrl);
   }
   async function cancelWaitlist(id: number) {
     const r = await run(`Waitlist/${id}/cancel`, "POST", {}, t("enrollPage.leftQueue"));

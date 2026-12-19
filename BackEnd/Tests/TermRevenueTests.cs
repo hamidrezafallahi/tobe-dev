@@ -106,7 +106,7 @@ public class TermRevenueTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task Program_revenue_groups_direct_and_legacy_classes_without_losing_unassigned_invoices()
+    public async Task Course_revenue_groups_all_class_invoices_without_losing_totals()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var termId = await CreateTermAsync(director);
@@ -120,18 +120,17 @@ public class TermRevenueTests : IClassFixture<InstituteApiFactory>
             return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data");
         }
 
-        var programId = (await Send(HttpMethod.Post, "/api/Programs", new { name = code, code })).GetProperty("id").GetInt32();
+        var catalogCourseId = (await Send(HttpMethod.Post, "/api/Courses", new { name = code, code })).GetProperty("id").GetInt32();
         var directId = (await Send(HttpMethod.Post, "/api/Classes", new
         {
-            title = "Direct " + code, level = "A2", termId, programId, teacherUserId = teacherId, capacity = 8,
+            title = "Direct " + code, level = "A2", termId, courseId = catalogCourseId, teacherUserId = teacherId, capacity = 8,
             plannedSessionCount = 24, sessionDurationMinutes = 90
         })).GetProperty("id").GetInt32();
         var courseId = (await Send(HttpMethod.Post, "/api/Courses", new
-        { programId, name = "Legacy " + code, levelCode = "A1", defaultCapacity = 8, defaultDurationMinutes = 90 })).GetProperty("id").GetInt32();
-        var legacyId = (await Send(HttpMethod.Post, $"/api/Courses/{courseId}/classes",
-            new { termId, teacherUserId = teacherId })).GetProperty("id").GetInt32();
+        { code = "SECOND" + code, name = "Second " + code})).GetProperty("id").GetInt32();
+        var legacyId = (await Send(HttpMethod.Post, "/api/Classes", new { courseId = courseId, title = "Fixture class", level = "B1", capacity = 8, plannedSessionCount = 12, sessionDurationMinutes = 60,  termId, teacherUserId = teacherId })).GetProperty("id").GetInt32();
         var unassigned = await CreateClassAsync(director, teacherId, termId);
-        await Send(HttpMethod.Put, "/api/FeePlans", new { programId, title = "Program fee", amount = 1000000m });
+        await Send(HttpMethod.Put, "/api/FeePlans", new { courseId = catalogCourseId, title = "Program fee", amount = 1000000m });
         await Send(HttpMethod.Put, "/api/FeePlans", new { courseId, title = "Legacy fee", amount = 700000m });
         await Send(HttpMethod.Put, "/api/FeePlans", new { classId = unassigned, title = "Unassigned fee", amount = 300000m });
         async Task<int> Issue(int classId)
@@ -151,31 +150,31 @@ public class TermRevenueTests : IClassFixture<InstituteApiFactory>
         Assert.Equal(1100000m, report.GetProperty("paidTotal").GetDecimal());
         Assert.Equal(800000m, report.GetProperty("outstandingTotal").GetDecimal());
         Assert.Equal(100000m, report.GetProperty("discountTotal").GetDecimal());
-        var groups = report.GetProperty("byProgram").EnumerateArray().ToArray();
-        Assert.Equal(2, groups.Length);
-        var group = groups.Single(x => x.GetProperty("programId").ValueKind == JsonValueKind.Number);
-        Assert.Equal(programId, group.GetProperty("programId").GetInt32());
-        Assert.Equal(code, group.GetProperty("programName").GetString());
-        Assert.Equal(1600000m, group.GetProperty("invoiced").GetDecimal());
-        Assert.Equal(1100000m, group.GetProperty("collected").GetDecimal());
+        var groups = report.GetProperty("byCourse").EnumerateArray().ToArray();
+        Assert.Equal(3, groups.Length);
+        var group = groups.Single(x => x.GetProperty("courseId").GetInt32() == catalogCourseId);
+        Assert.Equal(catalogCourseId, group.GetProperty("courseId").GetInt32());
+        Assert.Equal(code, group.GetProperty("courseName").GetString());
+        Assert.Equal(900000m, group.GetProperty("invoiced").GetDecimal());
+        Assert.Equal(400000m, group.GetProperty("collected").GetDecimal());
         Assert.Equal(500000m, group.GetProperty("outstanding").GetDecimal());
-        Assert.Equal(2, group.GetProperty("invoiceCount").GetInt32());
-        var other = groups.Single(x => x.GetProperty("programId").ValueKind == JsonValueKind.Null);
+        Assert.Equal(1, group.GetProperty("invoiceCount").GetInt32());
+        var other = groups.Single(x => x.GetProperty("outstanding").GetDecimal() == 300000m);
         Assert.Equal(300000m, other.GetProperty("outstanding").GetDecimal());
         Assert.Equal(report.GetProperty("invoiceCount").GetInt32(), groups.Sum(g => g.GetProperty("invoiceCount").GetInt32()));
         Assert.Equal(report.GetProperty("invoicedTotal").GetDecimal(), groups.Sum(g => g.GetProperty("invoiced").GetDecimal()));
         Assert.Equal(report.GetProperty("outstandingTotal").GetDecimal(), groups.Sum(g => g.GetProperty("outstanding").GetDecimal()));
-        Assert.True(report.GetProperty("byCourse").GetArrayLength() > 0); // transition compatibility
+        Assert.True(report.GetProperty("byCourse").GetArrayLength() > 0);
 
         var outside = (await GetJsonAsync(director, $"/api/Invoices/revenue?termId={termId}&from=2000-01-01&to=2000-01-31")).GetProperty("data");
         Assert.Equal(0m, outside.GetProperty("paidTotal").GetDecimal());
-        Assert.True(JsonElement.DeepEquals(report.GetProperty("byProgram"), outside.GetProperty("byProgram")));
+        Assert.True(JsonElement.DeepEquals(report.GetProperty("byCourse"), outside.GetProperty("byCourse")));
         await Send(HttpMethod.Post, $"/api/Invoices/{directInvoice}/void", new { reason = "Credit test" });
         var afterVoid = (await GetJsonAsync(director, $"/api/Invoices/revenue?termId={termId}")).GetProperty("data");
         Assert.Equal(400000m, afterVoid.GetProperty("creditNoteTotal").GetDecimal());
         Assert.Equal(700000m, afterVoid.GetProperty("netTotal").GetDecimal());
         Assert.Equal(1000000m, afterVoid.GetProperty("invoicedTotal").GetDecimal());
-        var remainingGroup = afterVoid.GetProperty("byProgram").EnumerateArray().Single(x => x.GetProperty("programId").ValueKind == JsonValueKind.Number);
+        var remainingGroup = afterVoid.GetProperty("byCourse").EnumerateArray().Single(x => x.GetProperty("courseId").GetInt32() == courseId);
         Assert.Equal(700000m, remainingGroup.GetProperty("invoiced").GetDecimal());
         Assert.Equal(1, remainingGroup.GetProperty("invoiceCount").GetInt32());
     }
@@ -232,13 +231,17 @@ public class TermRevenueTests : IClassFixture<InstituteApiFactory>
     {
         var email = $"rev{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "Rev Student",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Rev",
+    lastName = "Student",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         var res = await _client.SendAsync(req);
         res.EnsureSuccessStatusCode();
         return JsonDocument.Parse(await res.Content.ReadAsStringAsync())
@@ -248,7 +251,7 @@ public class TermRevenueTests : IClassFixture<InstituteApiFactory>
     private async Task<int> CreateClassAsync(string token, int teacherUserId, int termId)
     {
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Rev {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

@@ -317,7 +317,7 @@ public class NotificationPreferenceTests : IClassFixture<WebPushApiFactory>
         var teacherId = (await GetDataAsync(director, "/api/Users?role=Teacher"))[0].GetProperty("id").GetInt32();
         var termId = (await GetDataAsync(director, "/api/Terms"))[0].GetProperty("id").GetInt32();
         var created = await PostAsync(director, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, director), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Prefs {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,
@@ -342,7 +342,18 @@ public class NotificationPreferenceTests : IClassFixture<WebPushApiFactory>
     private async Task<(int Id, string Email)> CreateStudentAsync(string token)
     {
         var email = $"pref{Guid.NewGuid():N}"[..12] + "@institute.local";
-        var res = await PostAsync(token, "/api/Users", new { isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}", email, fullName = "Prefs Student", password = StudentPassword, role = "Student" });
+        var res = await PostAsync(token, "/api/Users", new
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Prefs",
+    lastName = "Student",
+    password = StudentPassword,
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         res.EnsureSuccessStatusCode();
         return (IdOf(await res.Content.ReadAsStringAsync()), email);
     }

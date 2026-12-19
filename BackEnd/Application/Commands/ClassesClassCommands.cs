@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
@@ -22,20 +22,10 @@ public record CreateClassCommand(
     int? CurrentUserId,
     string? DeliveryMode = null,
     string? Format = null,
-    int? ProgramId = null,
+    int? CourseId = null,
     int? PlannedSessionCount = null,
     int? SessionDurationMinutes = null,
-    string? SyllabusSummary = null) : IRequest<ServiceResult<CourseClassDto>>;
-
-public record CreateClassFromCourseCommand(
-    int CourseId,
-    int TermId,
-    int? TeacherUserId,
-    string? Title,
-    int? Capacity,
-    int? CurrentUserId,
-    string? DeliveryMode = null,
-    string? Format = null) : IRequest<ServiceResult<CourseClassDto>>;
+    string? SyllabusSummary = null) : IRequest<ServiceResult<ClassDto>>;
 
 public record UpdateClassCommand(
     int Id,
@@ -48,10 +38,10 @@ public record UpdateClassCommand(
     int? CurrentUserId,
     string? DeliveryMode = null,
     string? Format = null,
-    int? ProgramId = null,
+    int? CourseId = null,
     int? PlannedSessionCount = null,
     int? SessionDurationMinutes = null,
-    string? SyllabusSummary = null) : IRequest<ServiceResult<CourseClassDto>>;
+    string? SyllabusSummary = null) : IRequest<ServiceResult<ClassDto>>;
 
 public record DeleteClassCommand(int Id, int? CurrentUserId) : IRequest<ServiceResult<object>>;
 

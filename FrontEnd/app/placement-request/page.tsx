@@ -7,7 +7,7 @@ import type { MessageKey } from "@lib/i18n/messages";
 import { getI18n } from "@lib/i18n/server";
 import { serverGet, serverGetRecord } from "@lib/serverApi";
 import type { PublicCourseCard } from "@models/index";
-import { parsePublicClassId, type ProgramCard, type PlacementClass } from "@lib/programPublic";
+import { parsePublicClassId, type PlacementClass } from "@lib/coursePublic";
 
 import PlacementRequestClient from "./PlacementRequestClient";
 
@@ -25,18 +25,12 @@ export const revalidate = 600;
 export default async function PlacementRequestPage({searchParams}:{searchParams:Promise<{classId?:string}>}) {
   const sp=await searchParams;
   const classId=parsePublicClassId(sp.classId);
-  const [courses,programs,selection]=await Promise.all([
+  const [courses,selection]=await Promise.all([
     serverGet<PublicCourseCard[]>("PublicCourses"),
-    serverGet<ProgramCard[]>("PublicPrograms",0),
-    classId===null?Promise.resolve(null):serverGetRecord<PlacementClass>(`PublicPrograms/classes/${classId}/placement`,0)
+    classId===null?Promise.resolve(null):serverGetRecord<PlacementClass>(`PublicCourses/classes/${classId}/placement`,0)
   ]);
   const { t, num } = await getI18n();
-  const languages = Object.entries(
-    [...(programs??[]),...(courses??[])].reduce<Record<string, number>>((acc, c) => {
-      if (c.language) acc[c.language] = (acc[c.language] ?? 0) + 1;
-      return acc;
-    }, {})
-  ).map(([language, count]) => ({ language, count }));
+  const languages: Array<{language:string;count:number}> = [];
 
   return (
     <PublicShell active="placement">

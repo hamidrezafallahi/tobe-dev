@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -29,7 +29,7 @@ public class CreateClassAnnouncementCommandHandler(IUnitOfWork db, INotification
         CreateClassAnnouncementCommand request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<ClassAnnouncementDto>.NotFound("Class not found.");

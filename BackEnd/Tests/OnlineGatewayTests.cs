@@ -36,7 +36,7 @@ public class OnlineGatewayTests : IClassFixture<OnlineGatewayApiFactory>
         var authority = startData.GetProperty("authority").GetString()!;
         Assert.StartsWith("SBX", authority);
         Assert.Equal(250_000, startData.GetProperty("amount").GetDecimal());
-        Assert.Contains(authority, startData.GetProperty("sandboxPath").GetString());
+        Assert.Contains(authority, startData.GetProperty("paymentUrl").GetString());
 
         using var verify = AuthedJson(director, HttpMethod.Post, "/api/Invoices/gateway/verify", new
         {
@@ -90,22 +90,22 @@ public class OnlineGatewayTests : IClassFixture<OnlineGatewayApiFactory>
     private async Task<int> IssueInvoiceAsync(string token, decimal amount, bool fromProgram = false)
     {
         var teacherId = await FindUserIdAsync(token, "Teacher");
-        int? programId = null;
+        int? catalogCourseId = null;
         if (fromProgram)
         {
             var code = $"PG{Guid.NewGuid():N}"[..12];
-            using var program = AuthedJson(token, HttpMethod.Post, "/api/Programs", new { name = code, code });
+            using var program = AuthedJson(token, HttpMethod.Post, "/api/Courses", new { name = code, code });
             var created = await _client.SendAsync(program);
             created.EnsureSuccessStatusCode();
-            programId = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
+            catalogCourseId = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
         }
-        var classId = await CreateClassAsync(token, teacherId, programId);
+        var classId = await CreateClassAsync(token, teacherId, catalogCourseId);
         var student = await CreateStudentAsync(token);
         await EnrollAsync(token, classId, student);
         using var fee = AuthedJson(token, HttpMethod.Put, "/api/FeePlans", new
         {
             classId = fromProgram ? (int?)null : classId,
-            programId,
+            courseId = catalogCourseId ?? await TestCatalog.SeedCourseIdAsync(_client, token),
             title = "Gw fee",
             amount
         });
@@ -129,20 +129,24 @@ public class OnlineGatewayTests : IClassFixture<OnlineGatewayApiFactory>
     {
         var email = $"gw{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "Gw Student",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Gw",
+    lastName = "Student",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         var res = await _client.SendAsync(req);
         res.EnsureSuccessStatusCode();
         return JsonDocument.Parse(await res.Content.ReadAsStringAsync())
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
     }
 
-    private async Task<int> CreateClassAsync(string token, int teacherUserId, int? programId = null)
+    private async Task<int> CreateClassAsync(string token, int teacherUserId, int? catalogCourseId = null)
     {
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
@@ -152,9 +156,9 @@ public class OnlineGatewayTests : IClassFixture<OnlineGatewayApiFactory>
             level = "B1",
             termId,
             teacherUserId,
-            programId,
-            plannedSessionCount = programId.HasValue ? (int?)24 : null,
-            sessionDurationMinutes = programId.HasValue ? (int?)90 : null,
+            courseId = catalogCourseId,
+            plannedSessionCount = 24,
+            sessionDurationMinutes = 90,
             capacity = 10
         });
         var res = await _client.SendAsync(req);
@@ -221,7 +225,7 @@ public class OnlineGatewayOffTests : IClassFixture<InstituteApiFactory>
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         using var cls = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Off {Guid.NewGuid():N}"[..14],
             level = "A2",
             termId,
@@ -232,13 +236,17 @@ public class OnlineGatewayOffTests : IClassFixture<InstituteApiFactory>
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
         var email = $"off{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var user = AuthedJson(token, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "Off Student",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Off",
+    lastName = "Student",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         var studentId = JsonDocument.Parse(await (await _client.SendAsync(user)).Content.ReadAsStringAsync())
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
         using var enroll = AuthedJson(token, HttpMethod.Post, $"/api/Classes/{classId}/enroll", new { studentUserId = studentId });

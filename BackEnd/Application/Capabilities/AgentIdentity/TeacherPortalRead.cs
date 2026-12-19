@@ -39,7 +39,7 @@ public sealed class TeacherPortalReadHandler(IUnitOfWork db, ISender sender) :
     IRequestHandler<ListAgentTeachingGradebook, DiscoveryResult<DiscoveryPage<TeacherGradeCard>>>
 {
     private static bool Valid(int teacher, int afterId, int limit) => teacher > 0 && DiscoveryRules.Page(afterId, limit);
-    private IQueryable<CourseClass> Assigned(int teacher) => db.CourseClasses.AsNoTracking()
+    private IQueryable<Class> Assigned(int teacher) => db.Classes.AsNoTracking()
         .Where(c => !c.IsDeleted && c.TeacherUserId == teacher &&
             db.Users.Any(u => u.Id == teacher && u.IsActive && !u.IsDeleted && !u.MustChangePassword &&
                 u.Role.Name == "Teacher" && u.Role.IsActive && !u.Role.IsDeleted));
@@ -50,7 +50,7 @@ public sealed class TeacherPortalReadHandler(IUnitOfWork db, ISender sender) :
     {
         var row = await db.Users.AsNoTracking().Where(u => u.Id == r.TeacherId && !u.IsDeleted && u.IsActive &&
             !u.MustChangePassword && u.Role.Name == "Teacher" && u.Role.IsActive && !u.Role.IsDeleted)
-            .Select(u => new TeacherProfileCard(u.FullName, u.Role.Name)).SingleOrDefaultAsync(ct);
+            .Select(u => new TeacherProfileCard((u.FirstName + " " + u.LastName), u.Role.Name)).SingleOrDefaultAsync(ct);
         return row == null ? Missing<TeacherProfileCard>() : new(true, null, row);
     }
 
@@ -70,7 +70,7 @@ public sealed class TeacherPortalReadHandler(IUnitOfWork db, ISender sender) :
         if (!await classes.AnyAsync(ct)) return Missing<DiscoveryPage<TeacherRosterCard>>();
         var rows = await db.ClassEnrollments.AsNoTracking().Where(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active &&
             e.Id > r.AfterId && classes.Any(c => c.Id == e.ClassId)).OrderBy(e => e.Id).Take(r.Limit + 1)
-            .Select(e => new { e.Id, e.StudentUserId, e.Student.FullName }).ToListAsync(ct);
+            .Select(e => new { e.Id, e.StudentUserId, FullName = (e.Student.FirstName + " " + e.Student.LastName) }).ToListAsync(ct);
         return DiscoveryRules.PageOf(rows.Select(e => new TeacherRosterCard(e.Id, e.StudentUserId, Clip(e.FullName))).ToList(), r.Limit, e => e.Id);
     }
 
@@ -107,7 +107,7 @@ public sealed class TeacherPortalReadHandler(IUnitOfWork db, ISender sender) :
         if (!await occurrences.AnyAsync(ct)) return Missing<DiscoveryPage<TeacherAttendanceCard>>();
         var rows = await db.ClassEnrollments.AsNoTracking().Where(e => !e.IsDeleted && e.Status == EnrollmentStatus.Active &&
             e.Id > r.AfterId && occurrences.Any(o => o.ClassId == e.ClassId)).OrderBy(e => e.Id).Take(r.Limit + 1)
-            .Select(e => new { e.Id, e.StudentUserId, e.Student.FullName }).ToListAsync(ct);
+            .Select(e => new { e.Id, e.StudentUserId, FullName = (e.Student.FirstName + " " + e.Student.LastName) }).ToListAsync(ct);
         var students = rows.Select(e => e.StudentUserId).ToArray();
         var marks = await db.AttendanceRecords.AsNoTracking().Where(a => !a.IsDeleted &&
             a.OccurrenceId == r.OccurrenceId && students.Contains(a.StudentUserId) && occurrences.Any(o => o.Id == a.OccurrenceId))
@@ -138,7 +138,7 @@ public sealed class TeacherPortalReadHandler(IUnitOfWork db, ISender sender) :
         var rows = await db.AssignmentSubmissions.AsNoTracking().Where(s => !s.IsDeleted && s.Id > r.AfterId &&
             s.Status != SubmissionStatus.Draft && assignments.Any(a => a.Id == s.AssignmentId))
             .OrderBy(s => s.Id).Take(r.Limit + 1)
-            .Select(s => new { s.Id, s.StudentUserId, s.Student.FullName, s.SubmittedAt, s.Status, s.Score }).ToListAsync(ct);
+            .Select(s => new { s.Id, s.StudentUserId, FullName = (s.Student.FirstName + " " + s.Student.LastName), s.SubmittedAt, s.Status, s.Score }).ToListAsync(ct);
         return DiscoveryRules.PageOf(rows.Select(s => new TeacherSubmissionCard(s.Id, s.StudentUserId, Clip(s.FullName),
             s.SubmittedAt, s.Status.ToString(), s.Score)).ToList(), r.Limit, s => s.Id);
     }

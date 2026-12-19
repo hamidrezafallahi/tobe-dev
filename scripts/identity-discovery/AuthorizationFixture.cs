@@ -36,7 +36,7 @@ internal static class AuthorizationFixture
         CancellationToken ct=default)
         => AsResponse(new UpdateUserCommandHandler(services.GetRequiredService<IUnitOfWork>(),
             services.GetRequiredService<IPasswordHasherService>(),services.GetRequiredService<IAuditLogWriter>(),writes)
-            .Handle(new UpdateUserCommand(target,name,phone,role,active,null,actor),ct));
+            .Handle(new UpdateUserCommand(target,name,null,phone,role,active,null,actor),ct));
 
     private static Task<ServiceResponse> Delete(IServiceProvider services,IUserManagementWriteScope writes,int? actor,int target,CancellationToken ct)
         => AsResponse(new DeleteUserCommandHandler(services.GetRequiredService<IUnitOfWork>(),writes)
@@ -45,7 +45,7 @@ internal static class AuthorizationFixture
     private static Task<ServiceResponse> Create(IServiceProvider services,IUserManagementWriteScope writes,int? actor,CancellationToken ct)
         => AsResponse(new CreateUserCommandHandler(services.GetRequiredService<IUnitOfWork>(),
             services.GetRequiredService<IPasswordHasherService>(),writes)
-            .Handle(new CreateUserCommand("denied-fixture@example.invalid","Fixture#12345","Denied","Student",null,actor,true,"fixture.denied"),ct));
+            .Handle(new CreateUserCommand("denied-fixture@example.invalid","Fixture#12345","Denied","Fixture","Student","+12025550123",actor,true,"fixture.denied"),ct));
     private static async Task<ServiceResponse> AsResponse<T>(Task<T> task) where T:ServiceResponse => await task;
 
     private static async Task<(ServiceResponse First,ServiceResponse Second)> Race(
@@ -97,17 +97,16 @@ internal static class AuthorizationFixture
     public static async Task RunAsync(string connection)
     {
         var builder=new NpgsqlConnectionStringBuilder(connection);
-        Require(builder.Host=="127.0.0.1" && builder.Database=="tobe_identity_restore_fixture" && builder.Username=="postgres","fixed fixture target");
+        Require(builder.Host=="127.0.0.1" && builder.Database=="tobe_identity_fixture" && builder.Username=="postgres","fixed fixture target");
         await using(var guard=new NpgsqlConnection(connection))
         {
             await guard.OpenAsync();
             await using var check=new NpgsqlCommand("""
-                SELECT current_database()='tobe_identity_restore_fixture'
+                SELECT current_database()='tobe_identity_fixture'
                   AND current_user='postgres'
-                  AND (SELECT count(*) FROM public."__EFMigrationsHistory")=56
-                  AND (SELECT count(*) FROM public."Users")=7
-                  AND to_regclass('public."IX_Users_Phone"') IS NULL
-                  AND NOT EXISTS (SELECT 1 FROM public."Roles" WHERE "Name" IN ('Director','Developer','Staff','Teacher'))
+                  AND (SELECT count(*) FROM public."__EFMigrationsHistory")=1
+                  AND (SELECT count(*) FROM public."Users")=5
+                  AND EXISTS (SELECT 1 FROM public."Roles" WHERE "Name" IN ('Director','Developer','Staff','Teacher'))
                 """,guard);
             Require(await check.ExecuteScalarAsync() is true,"restored baseline guard");
         }
@@ -130,18 +129,22 @@ internal static class AuthorizationFixture
         await using(var scope=root.CreateAsyncScope())
         {
             var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var roles=new[]{"Director","Developer","Staff","Teacher"}.Select(x=>Role.Create(x)).ToArray();
-            db.Set<Role>().AddRange(roles); await db.SaveChangesAsync();
+            var roleNames = new[]{"Director","Developer","Staff","Teacher"};
+            var allRoles = await db.Set<Role>().ToListAsync();
+            var roles = roleNames.Select(name => allRoles.Single(r => r.Name == name)).ToArray();
+            foreach(var seededDirector in await db.Set<User>().Where(u=>u.Role.Name=="Director").ToListAsync())
+                seededDirector.SetActive(false);
+            await db.SaveChangesAsync();
             directorRole=roles[0].Id; developerRole=roles[1].Id; staffRole=roles[2].Id; teacherRole=roles[3].Id;
             studentRole=await db.Set<Role>().Where(r=>r.Name=="Student").Select(r=>r.Id).SingleAsync();
             int guestRole=await db.Set<Role>().Where(r=>r.Name=="Guest").Select(r=>r.Id).SingleAsync();
-            var users=new[]{User.Create("pg-dev@example.invalid","fixture","Developer",developerRole),
-                User.Create("pg-staff@example.invalid","fixture","Staff",staffRole),
-                User.Create("pg-student@example.invalid","fixture","Student",studentRole),
-                User.Create("pg-guest@guest.invalid","fixture","Guest",guestRole),
-                User.Create("pg-director-a@example.invalid","fixture","Director A",directorRole),
-                User.Create("pg-director-b@example.invalid","fixture","Director B",directorRole),
-                User.Create("pg-teacher@example.invalid","fixture","Teacher",teacherRole)};
+            var users=new[]{User.Create("pg-dev@example.invalid","fixture","Developer","Fixture",developerRole,"+12025550123"),
+                User.Create("pg-staff@example.invalid","fixture","Staff","Fixture",staffRole,"+12025550123"),
+                User.Create("pg-student@example.invalid","fixture","Student","Fixture",studentRole,"+12025550123"),
+                User.Create("pg-guest@guest.invalid","fixture","Guest","Fixture",guestRole,"+12025550123"),
+                User.Create("pg-director-a@example.invalid","fixture","Director A","Fixture",directorRole,"+12025550123"),
+                User.Create("pg-director-b@example.invalid","fixture","Director B","Fixture",directorRole,"+12025550123"),
+                User.Create("pg-teacher@example.invalid","fixture","Teacher","Fixture",teacherRole,"+12025550123")};
             db.Set<User>().AddRange(users); await db.SaveChangesAsync();
             (developer,staff,student,guest,firstDirector,secondDirector,teacher)=(users[0].Id,users[1].Id,users[2].Id,users[3].Id,users[4].Id,users[5].Id,users[6].Id);
         }
@@ -161,7 +164,7 @@ internal static class AuthorizationFixture
         {
             await using var scope=root.CreateAsyncScope();
             var row=await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<User>().IgnoreQueryFilters().SingleAsync(u=>u.Id==id);
-            Require(row.IsActive==active && row.IsDeleted==deleted && row.RoleId==roleId && row.FullName==name,"persisted state");
+            Require(row.IsActive==active && row.IsDeleted==deleted && row.RoleId==roleId && row.FirstName==name && row.LastName=="Fixture","persisted state");
         }
         Require((await Run((s,w,c)=>Update(s,w,null,student,name:"Denied",ct:c))).StatusCode==403,"missing actor");
         Require((await Run((s,w,c)=>Update(s,w,int.MaxValue,student,name:"Denied",ct:c))).StatusCode==403,"unknown actor");

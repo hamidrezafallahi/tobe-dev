@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Common;
@@ -16,7 +16,7 @@ public class GetClassGradebookQueryHandler(IUnitOfWork db)
         GetClassGradebookQuery request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<ClassGradebookDto>.NotFound("Class not found.");
@@ -32,8 +32,8 @@ public class GetClassGradebookQueryHandler(IUnitOfWork db)
             .Include(e => e.Student)
             .Where(e => e.ClassId == request.ClassId
                 && (e.Status == EnrollmentStatus.Active || e.Status == EnrollmentStatus.Completed))
-            .OrderBy(e => e.Student.FullName)
-            .Select(e => new { e.StudentUserId, e.Student.FullName, e.Student.Email, e.Status })
+            .OrderBy(e => (e.Student.FirstName + " " + e.Student.LastName))
+            .Select(e => new { e.StudentUserId, FullName = (e.Student.FirstName + " " + e.Student.LastName), e.Student.Email, e.Status })
             .ToListAsync(cancellationToken);
 
         var occurrences = await db.ClassSessionOccurrences

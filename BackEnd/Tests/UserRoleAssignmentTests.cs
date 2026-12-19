@@ -33,13 +33,17 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
     {
         var caller = await LoginAsync(callerEmail, "ChangeMe!123");
         using var req = AuthedJson(caller, HttpMethod.Post, "/api/Users", new
-        {
-            email = $"ra{Guid.NewGuid():N}"[..12] + "@institute.local",
-            fullName = "Role Assignment",
-            password = "Account#12345",
-            isForeignNational=true, username=$"fixture.{Guid.NewGuid():N}",
-            role
-        });
+{
+    email = $"ra{Guid.NewGuid():N}"[..12] + "@institute.local",
+    firstName = "Role",
+    lastName = "Assignment",
+    password = "Account#12345",
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    role,
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         Assert.Equal(expected, (await _client.SendAsync(req)).StatusCode);
     }
 
@@ -56,13 +60,15 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         var studentId = await CreateUserAsync(director, "Student");
 
         using var req = AuthedJson(caller, HttpMethod.Put, $"/api/Users/{studentId}", new
-        {
-            fullName = "Promoted",
-            phone = (string?)null,
-            role,
-            isActive = true,
-            newPassword = (string?)null
-        });
+{
+    firstName = "Promoted",
+    lastName = "Fixture",
+    phone = (string? )null,
+    role,
+    isActive = true,
+    newPassword = (string? )null,
+    phoneCountryCode = "IR"
+});
         Assert.Equal(expected, (await _client.SendAsync(req)).StatusCode);
 
         var user = await GetJsonAsync(director, $"/api/Users/{studentId}");
@@ -77,13 +83,15 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         var targetId = await CreateUserAsync(director, "Director");
 
         using var reset = AuthedJson(staff, HttpMethod.Put, $"/api/Users/{targetId}", new
-        {
-            fullName = "Target Director",
-            phone = (string?)null,
-            role = "Director",
-            isActive = true,
-            newPassword = "Takeover#12345"
-        });
+{
+    firstName = "Target",
+    lastName = "Director",
+    phone = (string? )null,
+    role = "Director",
+    isActive = true,
+    newPassword = "Takeover#12345",
+    phoneCountryCode = "IR"
+});
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(reset)).StatusCode);
 
         using var delete = new HttpRequestMessage(HttpMethod.Delete, $"/api/Users/{targetId}");
@@ -102,13 +110,15 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
         var studentId = await CreateUserAsync(director, "Student");
 
         using var req = AuthedJson(staff, HttpMethod.Put, $"/api/Users/{studentId}", new
-        {
-            fullName = "Renamed Student",
-            phone = (string?)null,
-            role = "Student",
-            isActive = true,
-            newPassword = "Student#54321"
-        });
+{
+    firstName = "Renamed",
+    lastName = "Student",
+    phone = (string? )null,
+    role = "Student",
+    isActive = true,
+    newPassword = "Student#54321",
+    phoneCountryCode = "IR"
+});
         (await _client.SendAsync(req)).EnsureSuccessStatusCode();
     }
 
@@ -316,13 +326,17 @@ public class UserRoleAssignmentTests : IClassFixture<InstituteApiFactory>
     private async Task<int> CreateUserAsync(string token, string role)
     {
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
-        {
-            email = $"ra{Guid.NewGuid():N}"[..12] + "@institute.local",
-            fullName = $"Target {role}",
-            password = "Account#12345",
-            isForeignNational=true, username=$"fixture.{Guid.NewGuid():N}",
-            role
-        });
+{
+    email = $"ra{Guid.NewGuid():N}"[..12] + "@institute.local",
+    firstName = ($"Target {role}").Split(' ', 2)[0],
+    lastName = ($"Target {role}").Contains(' ') ? ($"Target {role}")[(($"Target {role}").IndexOf(' ') + 1)..] : "Fixture",
+    password = "Account#12345",
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    role,
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         var res = await _client.SendAsync(req);
         res.EnsureSuccessStatusCode();
         return JsonDocument.Parse(await res.Content.ReadAsStringAsync())

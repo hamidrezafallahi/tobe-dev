@@ -9,7 +9,7 @@ public class ClassSessionOccurrence : BaseEntity
     private ClassSessionOccurrence() { }
 
     public int ClassId { get; private set; }
-    public CourseClass Class { get; private set; } = null!;
+    public Class Class { get; private set; } = null!;
     public DateTime StartsAtUtc { get; private set; }
     public DateTime EndsAtUtc { get; private set; }
     public int SequenceNo { get; private set; }

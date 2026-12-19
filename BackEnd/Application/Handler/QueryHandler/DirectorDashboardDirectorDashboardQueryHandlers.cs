@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
 using LanguageInstitute.Domain.Entities;
@@ -26,7 +26,7 @@ public class GetDirectorDashboardQueryHandler(IUnitOfWork db)
         if (term is null)
             return ServiceResult<DirectorDashboardDto>.NotFound("Term not found.");
 
-        var classes = await db.CourseClasses
+        var classes = await db.Classes
             .Where(c => c.TermId == term.Id)
             .OrderBy(c => c.Title)
             .ToListAsync(cancellationToken);

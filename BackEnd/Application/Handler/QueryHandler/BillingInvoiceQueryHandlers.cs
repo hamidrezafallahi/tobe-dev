@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
 using LanguageInstitute.Application.Dtos;
@@ -11,16 +11,17 @@ using Microsoft.Extensions.Options;
 
 namespace LanguageInstitute.Application.Features.Billing;
 
-public class GetBillingPolicyQueryHandler(IOptions<BillingOptions> billing)
+public class GetBillingPolicyQueryHandler(IOptions<BillingOptions> billing, IUnitOfWork db)
     : IRequestHandler<GetBillingPolicyQuery, ServiceResult<BillingPolicyDto>>
 {
-    public Task<ServiceResult<BillingPolicyDto>> Handle(
+    public async Task<ServiceResult<BillingPolicyDto>> Handle(
         GetBillingPolicyQuery request,
         CancellationToken cancellationToken)
-        => Task.FromResult(ServiceResult<BillingPolicyDto>.Ok(
+        => ServiceResult<BillingPolicyDto>.Ok(
             new BillingPolicyDto(
                 billing.Value.ActivateOnPay,
-                billing.Value.OnlineGatewayEnabled)));
+                billing.Value.OnlineGatewayEnabled || await db.PaymentProviderSettings.AsNoTracking().AnyAsync(
+                    p => p.IsEnabled && p.IsActive && p.EncryptedSettings != null && p.ConfiguredAt != null, cancellationToken)));
 }
 
 public class GetMyInvoicesQueryHandler(IUnitOfWork db)
@@ -98,7 +99,7 @@ public class GetInvoicesQueryHandler(IUnitOfWork db)
         {
             var term = request.Q.Trim().ToLower();
             query = query.Where(i =>
-                i.Student.FullName.ToLower().Contains(term)
+                (i.Student.FirstName + " " + i.Student.LastName).ToLower().Contains(term)
                 || (i.Student.Email != null && i.Student.Email.ToLower().Contains(term))
                 || (i.Enrollment != null && i.Enrollment.Class.Title.ToLower().Contains(term)));
         }
@@ -231,7 +232,7 @@ public class GetTermRevenueQueryHandler(IUnitOfWork db)
                     .ThenInclude(c => c.Course)
             .Include(i => i.Enrollment)
                 .ThenInclude(e => e!.Class)
-                    .ThenInclude(c => c.Program)
+                    .ThenInclude(c => c.Course)
             .Where(i => i.Enrollment != null
                 && i.Enrollment.Class.TermId == term.Id
                 && i.Status != InvoiceStatus.Void
@@ -239,28 +240,15 @@ public class GetTermRevenueQueryHandler(IUnitOfWork db)
             .ToListAsync(cancellationToken);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var byCourse = invoices
-            .GroupBy(i => i.Enrollment!.Class.Course?.Name ?? i.Enrollment!.Class.Title)
+            .GroupBy(i => i.Enrollment!.Class.CourseId)
             .Select(g => new TermRevenueCourseDto(
                 g.Key,
+                g.First().Enrollment!.Class.Course.Name,
                 g.Sum(i => i.NetAmount),
                 g.Sum(i => i.PaidAmount),
                 g.Sum(i => Math.Max(0, i.RemainingAmount)),
                 g.Count()))
-            .OrderByDescending(c => c.Invoiced)
-            .ToList();
-
-        // Group by stable program identity, not display name or course/class title.
-        // Keep the null group explicit so all term invoices remain represented.
-        var byProgram = invoices
-            .GroupBy(i => i.Enrollment!.Class.ProgramId)
-            .Select(g => new TermRevenueProgramDto(
-                g.Key,
-                g.First().Enrollment!.Class.Program?.Name,
-                g.Sum(i => i.NetAmount),
-                g.Sum(i => i.PaidAmount),
-                g.Sum(i => Math.Max(0, i.RemainingAmount)),
-                g.Count()))
-            .OrderByDescending(g => g.Invoiced).ThenBy(g => g.ProgramId)
+            .OrderByDescending(g => g.Invoiced).ThenBy(g => g.CourseId)
             .ToList();
 
         return ServiceResult<TermRevenueReportDto>.Ok(new TermRevenueReportDto(
@@ -282,7 +270,7 @@ public class GetTermRevenueQueryHandler(IUnitOfWork db)
             invoices.Where(i => i.RemainingAmount > 0 && (i.Status == InvoiceStatus.Overdue || i.DueDate < today)).Sum(i => i.RemainingAmount),
             invoices.Sum(i => i.DiscountAmount),
             invoices.Count(i => i.DiscountAmount > 0),
-            byCourse, byProgram));
+            byCourse));
     }
 }
 

@@ -8,13 +8,7 @@ public interface ISurveySubmissionRepository : IRepository<SurveySubmission> { }
 public interface IRoleRepository : IRepository<Role> { }
 public interface IUserRepository : IRepository<User> { }
 public interface IRefreshTokenRepository : IRepository<RefreshToken> { }
-public interface ICourseClassRepository : IRepository<CourseClass>
-{
-    // Persistence owns the transitional storage detail; direct Program consumers
-    // must not query an operational Course column on the final model.
-    bool HasLegacyCourseLink { get; }
-    IQueryable<CourseClass> DirectProgramClasses();
-}
+public interface IClassRepository : IRepository<Class> { }
 public interface IClassEnrollmentRepository : IRepository<ClassEnrollment> { }
 public interface IEnrollmentStatusChangeRepository : IRepository<EnrollmentStatusChange> { }
 public interface IClassScheduleRepository : IRepository<ClassSchedule> { }
@@ -28,7 +22,6 @@ public interface IArticleRepository : IRepository<Article> { }
 public interface ITagRepository : IRepository<Tag> { }
 public interface ITeacherProfileRepository : IRepository<TeacherProfile> { }
 public interface ITeacherProfileLanguageRepository : IRepository<TeacherProfileLanguage> { }
-public interface ICoursePublicProfileRepository : IRepository<CoursePublicProfile> { }
 public interface IReviewRepository : IRepository<Review> { }
 public interface IPlacementRequestRepository : IRepository<PlacementRequest> { }
 public interface IChatMessageRepository : IRepository<ChatMessage> { }
@@ -45,7 +38,6 @@ public interface IQuizAttemptAnswerRepository : IRepository<QuizAttemptAnswer> {
 public interface IQuestionBankItemRepository : IRepository<QuestionBankItem> { }
 public interface IQuestionBankChoiceRepository : IRepository<QuestionBankChoice> { }
 public interface IAcademicTermRepository : IRepository<AcademicTerm> { }
-public interface IAcademicProgramRepository : IRepository<AcademicProgram> { }
 public interface ICourseRepository : IRepository<Course> { }
 public interface IPlacementTestRepository : IRepository<PlacementTest> { }
 public interface IPlacementQuestionRepository : IRepository<PlacementQuestion> { }
@@ -68,6 +60,8 @@ public interface IInvoiceDiscountChangeRepository : IRepository<InvoiceDiscountC
 public interface ICreditNoteRepository : IRepository<CreditNote> { }
 public interface IInvoiceVoidChangeRepository : IRepository<InvoiceVoidChange> { }
 public interface IOnlinePaymentIntentRepository : IRepository<OnlinePaymentIntent> { }
+public interface IPaymentProviderSettingRepository : IRepository<PaymentProviderSetting> { }
+public interface IPaymentTransactionRepository : IRepository<PaymentTransaction> { }
 public interface IAuditLogRepository : IRepository<AuditLog> { }
 public interface ICertificateRepository : IRepository<Certificate> { }
 public interface ILiveSessionAgendaItemRepository : IRepository<LiveSessionAgendaItem> { }

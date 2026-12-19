@@ -3,3 +3,7 @@
 **/.vs/
 **/*.user
 **/TestResults/
+.env
+.env.*
+**/.env
+**/.env.*

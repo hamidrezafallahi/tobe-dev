@@ -21,20 +21,6 @@ public record UpsertTeacherProfileCommand(
     int CurrentUserId,
     string? IntroVideoUrl = null) : IRequest<ServiceResult<TeacherProfileAdminDto>>;
 
-/// <summary>Staff creates or updates the public marketing info of a catalog Course.</summary>
-public record UpsertCoursePublicProfileCommand(
-    int CourseId,
-    string Language,
-    string? ShortDescription,
-    string? Description,
-    string? Highlights,
-    string? Audience,
-    string? ImageUrl,
-    IReadOnlyList<string>? TeachingModes,
-    bool IsPublished,
-    int SortOrder,
-    int CurrentUserId) : IRequest<ServiceResult<CoursePublicProfileAdminDto>>;
-
 /// <summary>Logged-in Student submits (or edits) a review. TeacherProfileId set ⇒ teacher review; null ⇒ institute.</summary>
 public record SubmitReviewCommand(
     int? TeacherProfileId,

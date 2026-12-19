@@ -1090,7 +1090,7 @@ public partial class ClassroomHub(
         var peerUserIds = admittedPeers.Select(kv => kv.Value.UserId).Distinct().ToList();
         var users = await db.Users.AsNoTracking()
             .Where(u => peerUserIds.Contains(u.Id))
-            .Select(u => new { u.Id, u.FullName })
+            .Select(u => new { u.Id, FullName = (u.FirstName + " " + u.LastName) })
             .ToListAsync();
 
         var peers = admitted
@@ -1123,7 +1123,7 @@ public partial class ClassroomHub(
         var waitingUserIds = waiting.Select(kv => kv.Value.UserId).Distinct().ToList();
         var waitingUsers = await db.Users.AsNoTracking()
             .Where(u => waitingUserIds.Contains(u.Id))
-            .Select(u => new { u.Id, u.FullName })
+            .Select(u => new { u.Id, FullName = (u.FirstName + " " + u.LastName) })
             .ToListAsync();
         var waitingParticipants = admitted && userId == session.TeacherUserId
             ? waiting
@@ -1191,7 +1191,7 @@ public partial class ClassroomHub(
             .ThenByDescending(m => m.Id)
             .Take(ChatHistoryTake)
             .Select(m => new ChatMessageDto(
-                m.Id, m.LiveSessionId, m.UserId, m.User.FullName,
+                m.Id, m.LiveSessionId, m.UserId, (m.User.FirstName + " " + m.User.LastName),
                 m.IsHidden ? string.Empty : m.Body, m.SentAt, m.IsHidden))
             .ToListAsync();
         recent.Reverse();

@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common;
 using LanguageInstitute.Application.Common.Interfaces;
@@ -105,7 +105,7 @@ public class MarkAttendanceCommandHandler(
             record.OccurrenceId,
             occurrence.ClassId,
             record.StudentUserId,
-            enrollment.Student.FullName,
+            (enrollment.Student.FirstName + " " + enrollment.Student.LastName),
             enrollment.Student.Email ?? "",
             record.Status.ToString(),
             record.Source.ToString(),

@@ -14,8 +14,7 @@ import { renderLesson } from "@lib/grammarMd";
 import { useAction, useApi } from "@lib/useApi";
 import { hasStaffAccess } from "@lib/utils";
 import { CEFR_LEVELS, libraryDownloadUrl } from "@models/index";
-import type { ProgramCard, ProgramProfile } from "@lib/programPublic";
-import { grammarProgramPayload, grammarProgramOptions } from "@lib/grammarProgramForm";
+import { grammarCoursePayload } from "@lib/grammarCourseForm";
 import type { GrammarLessonFull, GrammarListItem } from "@models/redesign";
 import { useAppSelector } from "@store/index";
 
@@ -30,13 +29,11 @@ type Form = {
   contentMd: string;
   pdfPath: string;
   isPublished: boolean;
-  relatedProgramId: string;
-  originalProgramId: string;
-  legacyCourseId: number | null;
-  legacyCourseName: string | null;
+  relatedCourseId: string;
+  originalCourseId: string;
   practice: Practice[];
 };
-const blank = (): Form => ({ title: "", slug: "", summary: "", level: "B1", languageId: ENGLISH_LANGUAGE_ID, contentMd: "## کِی استفاده می‌کنیم؟\n\n## ساختار\n\n> \n\n## مثال‌ها\n\n- \n\n## اشتباه‌های رایج فارسی‌زبان‌ها\n\n- ", pdfPath: "", isPublished: false, relatedProgramId: "", originalProgramId: "", legacyCourseId: null, legacyCourseName: null, practice: [] });
+const blank = (): Form => ({ title: "", slug: "", summary: "", level: "B1", languageId: ENGLISH_LANGUAGE_ID, contentMd: "## کِی استفاده می‌کنیم؟\n\n## ساختار\n\n> \n\n## مثال‌ها\n\n- \n\n## اشتباه‌های رایج فارسی‌زبان‌ها\n\n- ", pdfPath: "", isPublished: false, relatedCourseId: "", originalCourseId: "",  practice: [] });
 const slugify = (s: string) =>
   s
     .normalize("NFD")
@@ -58,8 +55,7 @@ export default function GrammarAdminPage() {
   const toast = useToast();
   const list = useApi<GrammarListItem[]>("Grammar/admin/all", { id: "grammar-admin" });
   const languages = useContentLanguages().data;
-  const publishedPrograms = useApi<ProgramCard[]>(staff ? null : "PublicPrograms", { id: "public-programs" });
-  const adminPrograms = useApi<ProgramProfile[]>(staff ? "PublicPrograms/admin" : null, { id: "program-pages-admin" });
+  const courses = useApi<{id:number;name:string;isActive:boolean}[]>("Courses", { id: "courses" });
   const { run, busy } = useAction();
   const [selectedId, setSelectedId] = useState<number | "new" | null>(null);
   const full = useApi<GrammarLessonFull>(typeof selectedId === "number" ? `Grammar/admin/${selectedId}` : null, { id: `grammar-edit-${selectedId}` });
@@ -98,17 +94,14 @@ export default function GrammarAdminPage() {
       contentMd: l.contentMd ?? "",
       pdfPath: l.pdfPath ?? "",
       isPublished: l.isPublished,
-      relatedProgramId: l.relatedProgramId ? String(l.relatedProgramId) : "",
-      originalProgramId: l.relatedProgramId ? String(l.relatedProgramId) : "",
-      legacyCourseId: l.relatedCourseId ?? null,
-      legacyCourseName: l.relatedCourseName ?? null,
+      relatedCourseId: l.relatedCourseId ? String(l.relatedCourseId) : "",
+      originalCourseId: l.relatedCourseId ? String(l.relatedCourseId) : "",
       practice: (l.practice ?? []).map((p) => ({ prompt: p.prompt, options: [...p.options], correctIndex: p.correctIndex, explanation: p.explanation ?? "" })),
     });
   }, [full.data, selectedId]);
 
-  const programQuery = staff ? adminPrograms : publishedPrograms;
-  const programOptions = grammarProgramOptions(staff ? (adminPrograms.data ?? []).map(p => ({ id: p.programId, name: p.programName, language: p.language, active: p.programIsActive })) : (publishedPrograms.data ?? []).map(p => ({ id: p.id, name: p.name, language: p.language, active: true })),
-    languages?.find(l => l.id === form?.languageId)?.name ?? null);
+  const programQuery = courses;
+  const programOptions = (courses.data ?? []).filter(c => c.isActive);
   const preview = useMemo(() => (form && mode === "p" ? renderLesson(form.contentMd).html : ""), [form, mode]);
 
   function insert(before: string, after = "") {
@@ -148,8 +141,8 @@ export default function GrammarAdminPage() {
     if (!form.title.trim() || !form.slug.trim() || !form.summary.trim()) return toast(t("gadmin.required"), true);
     const bad = form.practice.findIndex((p) => !p.prompt.trim() || p.options.filter((o) => o.trim()).length < 2 || !p.options[p.correctIndex]?.trim());
     if (bad >= 0) return toast(t("gadmin.practiceIncomplete", { n: bad + 1 }), true);
-    const association = grammarProgramPayload(form);
-    if (association === null || (form.relatedProgramId !== form.originalProgramId && form.relatedProgramId && !programOptions.some(p => String(p.id) === form.relatedProgramId))) return toast(t("gadmin.programInvalid"), true);
+    const association = grammarCoursePayload(form);
+    if (association === null || (form.relatedCourseId !== form.originalCourseId && form.relatedCourseId && !programOptions.some(p => String(p.id) === form.relatedCourseId))) return toast(t("gadmin.programInvalid"), true);
     const body = {
       title: form.title.trim(),
       slug: form.slug.trim(),
@@ -344,13 +337,12 @@ export default function GrammarAdminPage() {
 
               <div className="fgrid">
                 <Field label={t("gadmin.related")} hint={t("gadmin.relatedHint")} optional>
-                  <select data-testid="grammar-program" className="inp" value={form.relatedProgramId} disabled={busy || form.legacyCourseId !== null || programQuery.isLoading || Boolean(programQuery.error)}
-                    onChange={(e) => setForm({ ...form, relatedProgramId: e.target.value })}>
+                  <select data-testid="grammar-program" className="inp" value={form.relatedCourseId} disabled={busy || programQuery.isLoading || Boolean(programQuery.error)}
+                    onChange={(e) => setForm({ ...form, relatedCourseId: e.target.value })}>
                     <option value="">{t("gadmin.noLink")}</option>
-                    {form.relatedProgramId && !programOptions.some(p => String(p.id) === form.relatedProgramId) ? <option value={form.relatedProgramId}>#{form.relatedProgramId}</option> : null}
+                    {form.relatedCourseId && !programOptions.some(p => String(p.id) === form.relatedCourseId) ? <option value={form.relatedCourseId}>#{form.relatedCourseId}</option> : null}
                     {programOptions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
-                  {form.legacyCourseId !== null ? <p className="xs mut">{t("gadmin.legacyLink", { name: form.legacyCourseName ?? String(form.legacyCourseId) })}</p> : null}
                   {programQuery.error ? <ErrorNote text={programQuery.error} onRetry={() => void programQuery.refetch()} /> : null}
                 </Field>
                 <div className="flex flex-col gap-2">

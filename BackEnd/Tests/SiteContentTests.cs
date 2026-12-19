@@ -78,14 +78,14 @@ public class SiteContentTests : IClassFixture<InstituteApiFactory>
     public async Task Contact_request_is_anonymous_normalized_and_reviewed_by_staff()
     {
         var create = await _client.PostAsJsonAsync("/api/ContactRequests", new
-        {
-            firstName = "نیما",
-            lastName = "آزمونی",
-            phoneNumber = "۰۹۱۲ ۷۷۷ ۶۶۵۵",
-            email = "Nima@Example.com",
-            preferredContactTime = "عصرها",
-            message = "کلاس عصر دارید؟"
-        });
+{
+    firstName = "نیما",
+    lastName = "آزمونی",
+    phoneNumber = "۰۹۱۲ ۷۷۷ ۶۶۵۵",
+    email = "Nima@Example.com",
+    preferredContactTime = "عصرها",
+    message = "کلاس عصر دارید؟"
+});
         var created = await DataAsync(create);
         var id = created.GetProperty("id").GetInt32();
         Assert.True(id > 0);
@@ -120,8 +120,12 @@ public class SiteContentTests : IClassFixture<InstituteApiFactory>
     [InlineData("۰۰۳۷۴ ۷۷ ۱۲۳۴۵۶", "+37477123456")]
     public async Task Contact_request_accepts_international_contact_numbers(string input,string canonical)
     {
-        var created=await DataAsync(await _client.PostAsJsonAsync("/api/ContactRequests",new {
-            firstName="Global",lastName="Fixture",phoneNumber=input }));
+        var created=await DataAsync(await _client.PostAsJsonAsync("/api/ContactRequests",new
+{
+    firstName = "Global",
+    lastName = "Fixture",
+    phoneNumber = input
+}));
         var id=created.GetProperty("id").GetInt32();
         var staff=await LoginAsync("staff@institute.local");
         var row=await GetOkAsync(staff,$"/api/ContactRequests/{id}");
@@ -135,17 +139,36 @@ public class SiteContentTests : IClassFixture<InstituteApiFactory>
         var before = (await GetOkAsync(staff, "/api/ContactRequests?pageSize=1")).GetProperty("totalCount").GetInt32();
 
         var bot = await DataAsync(await _client.PostAsJsonAsync("/api/ContactRequests", new
-        {
-            firstName = "Bot", lastName = "Bot", phoneNumber = "09120000000", website = "http://spam.example"
-        }));
+{
+    firstName = "Bot",
+    lastName = "Bot",
+    phoneNumber = "09120000000",
+    website = "http://spam.example"
+}));
         Assert.Equal(0, bot.GetProperty("id").GetInt32());
         Assert.Equal(before, (await GetOkAsync(staff, "/api/ContactRequests?pageSize=1")).GetProperty("totalCount").GetInt32());
 
-        var badPhone = await _client.PostAsJsonAsync("/api/ContactRequests", new { firstName = "سارا", lastName = "کریمی", phoneNumber = "12345" });
+        var badPhone = await _client.PostAsJsonAsync("/api/ContactRequests", new
+{
+    firstName = "سارا",
+    lastName = "کریمی",
+    phoneNumber = "12345"
+});
         Assert.Equal(HttpStatusCode.BadRequest, badPhone.StatusCode);
-        var badName = await _client.PostAsJsonAsync("/api/ContactRequests", new { firstName = "س", lastName = "کریمی", phoneNumber = "09121112233" });
+        var badName = await _client.PostAsJsonAsync("/api/ContactRequests", new
+{
+    firstName = "س",
+    lastName = "کریمی",
+    phoneNumber = "09121112233"
+});
         Assert.Equal(HttpStatusCode.BadRequest, badName.StatusCode);
-        var badEmail = await _client.PostAsJsonAsync("/api/ContactRequests", new { firstName = "سارا", lastName = "کریمی", phoneNumber = "09121112233", email = "not-an-email" });
+        var badEmail = await _client.PostAsJsonAsync("/api/ContactRequests", new
+{
+    firstName = "سارا",
+    lastName = "کریمی",
+    phoneNumber = "09121112233",
+    email = "not-an-email"
+});
         Assert.Equal(HttpStatusCode.BadRequest, badEmail.StatusCode);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/ContactRequests")).StatusCode);

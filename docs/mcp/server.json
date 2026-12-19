@@ -1,0 +1,10 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.hamidrezafallahi/tobe",
+  "title": "TOBE Language Institute",
+  "description": "Language learning content and authorized educational services over remote MCP.",
+  "version": "0.1.0",
+  "websiteUrl": "https://2blanguage.com/developers/mcp",
+  "repository": { "url": "https://github.com/hamidrezafallahi/tobe-dev", "source": "github" },
+  "remotes": [{ "type": "streamable-http", "url": "https://2blanguage.com/mcp" }]
+}

@@ -734,6 +734,8 @@ export interface PlacementAttemptItem {
 }
 
 export interface PlacementClassSuggestion {
+  courseId?: number | null;
+  courseName?: string | null;
   classId: number;
   title: string;
   level: string;
@@ -742,8 +744,6 @@ export interface PlacementClassSuggestion {
   seatsRemaining: number;
   alreadyEnrolled: boolean;
   termClosed: boolean;
-  programId?: number | null;
-  programName?: string | null;
   termName?: string | null;
   deliveryMode?: string;
   format?: string;
@@ -775,7 +775,7 @@ export interface NotificationPreferenceItem {
   pushEnabled: boolean;
 }
 
-export type BroadcastAudience = "AllUsers" | "AllStudents" | "AllTeachers" | "AllStaff" | "Class" | "Course" | "Program";
+export type BroadcastAudience = "AllUsers" | "AllStudents" | "AllTeachers" | "AllStaff" | "Class" | "Course";
 
 export interface NotificationBroadcastItem {
   id: number;
@@ -836,13 +836,11 @@ export interface WaitlistEntryItem {
   expiresAt?: string | null;
 }
 
-export type FeePlanScope = "Program" | "Course" | "Class";
-export type FeePlanSource = "None" | "Class" | "ProgramTerm" | "Program" | "CourseTerm" | "Course";
+export type FeePlanScope = "Course" | "Class";
+export type FeePlanSource = "None" | "Class" | "CourseTerm" | "Course";
 
 export interface FeePlanItem {
   id: number;
-  programId?: number | null;
-  programName?: string | null;
   courseId?: number | null;
   courseName?: string | null;
   classId?: number | null;
@@ -852,7 +850,7 @@ export interface FeePlanItem {
   title: string;
   amount: number;
   currency: string;
-  scope: FeePlanScope | string | "ArchivedCourse";
+  scope: FeePlanScope | string;
   archivedCourseId?: number | null;
 }
 
@@ -987,9 +985,7 @@ export interface TermRevenueReport {
   overdueTotal?: number;
   discountTotal?: number;
   discountCount?: number;
-  /** Temporary legacy compatibility until PC-06. */
-  byCourse?: Array<{ courseName: string; invoiced: number; collected: number; outstanding: number; invoiceCount: number }> | null;
-  byProgram?: Array<{ programId: number | null; programName: string | null; invoiced: number; collected: number; outstanding: number; invoiceCount: number }> | null;
+  byCourse?: Array<{ courseId: number | null; courseName: string | null; invoiced: number; collected: number; outstanding: number; invoiceCount: number }> | null;
 }
 
 // ─── Public site: courses, teachers, reviews, placement requests ────────────
@@ -1015,24 +1011,10 @@ export interface RatingSummary {
 }
 
 export interface PublicCourseCard {
-  id: number;
-  programId?: number | null;
-  name: string;
-  programName: string;
-  levelCode: string;
-  language: string;
-  shortDescription?: string | null;
-  imageUrl?: string | null;
-  teachingModes: TeachingMode[];
-  sessionCount?: number | null;
-  durationMinutes: number;
-  capacity: number;
-  feeAmount?: number | null;
-  feeCurrency?: string | null;
-  openClassCount: number;
-  sortOrder?: number;
+  id: number; name: string; code: string; description?: string | null; levels: string[];
+  teachingModes: TeachingMode[]; sessionCount?: number | null; durationMinutes: number; capacity: number;
+  feeAmount?: number | null; feeCurrency?: string | null; openClassCount: number; teacherNames?: string[] | null;
 }
-
 export interface PublicCourseTeacher {
   teacherProfileId: number;
   fullName: string;
@@ -1050,30 +1032,12 @@ export interface PublicCourseClass {
   seatsLeft: number;
 }
 
-export interface PublicCourseDetail {
-  id: number;
-  programId?: number | null;
-  name: string;
-  programName: string;
-  programDescription?: string | null;
-  levelCode: string;
-  language: string;
-  shortDescription?: string | null;
-  description?: string | null;
-  highlights: string[];
-  audience?: string | null;
-  syllabusSummary?: string | null;
-  imageUrl?: string | null;
-  teachingModes: TeachingMode[];
-  sessionCount?: number | null;
-  durationMinutes: number;
-  capacity: number;
-  feeAmount?: number | null;
-  feeCurrency?: string | null;
+export interface PublicCourseDetail extends Omit<PublicCourseCard, "openClassCount"> {
+  rating?: RatingSummary | null;
+  reviews?: PublicReview[] | null;
   teachers: PublicCourseTeacher[];
-  openClasses: PublicCourseClass[];
+  openClasses: import("./redesign").PublicCourseClassFull[];
 }
-
 export interface TeacherLanguage {
   language: string;
   levels: string[];
@@ -1210,8 +1174,8 @@ export interface PlacementRequestItem {
   updatedAt?: string | null;
   requestedClassId?: number | null;
   requestedClassTitle?: string | null;
-  requestedProgramId?: number | null;
-  requestedProgramName?: string | null;
+  requestedCourseId?: number | null;
+  requestedCourseName?: string | null;
 }
 
 export interface PlacementRequestList {

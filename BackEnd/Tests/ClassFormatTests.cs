@@ -79,15 +79,15 @@ public class ClassFormatTests : IClassFixture<InstituteApiFactory>
         var (termId, teacherId) = await ContextAsync(director);
         var courseId = await CreateCourseAsync(director);
 
-        var group = await PostClassFromCourseAsync(director, courseId, termId, teacherId);
+        var group = await PostConfiguredClassAsync(director, courseId, termId, teacherId);
         Assert.Equal(8, group.GetProperty("capacity").GetInt32());
 
-        var semi = await PostClassFromCourseAsync(director, courseId, termId, teacherId, "InPerson", "SemiPrivate");
+        var semi = await PostConfiguredClassAsync(director, courseId, termId, teacherId, "InPerson", "SemiPrivate");
         Assert.Equal(4, semi.GetProperty("capacity").GetInt32());
         Assert.Equal("InPerson", semi.GetProperty("deliveryMode").GetString());
         Assert.Equal("SemiPrivate", semi.GetProperty("format").GetString());
 
-        var one = await PostClassFromCourseAsync(director, courseId, termId, teacherId, format: "Private");
+        var one = await PostConfiguredClassAsync(director, courseId, termId, teacherId, format: "Private");
         Assert.Equal(1, one.GetProperty("capacity").GetInt32());
         Assert.Equal("Online", one.GetProperty("deliveryMode").GetString());
     }
@@ -259,25 +259,16 @@ public class ClassFormatTests : IClassFixture<InstituteApiFactory>
         var (_, teacherId) = await ContextAsync(director);
         var termId = await CreateCurrentTermAsync(director);
         var courseId = await CreateCourseAsync(director);
-        using var publish = AuthedJson(director, HttpMethod.Put, $"/api/PublicCourses/{courseId}/profile", new
-        {
-            language = "English",
-            shortDescription = "Short",
-            teachingModes = new[] { "Group", "InPerson" },
-            isPublished = true
-        });
-        (await _client.SendAsync(publish)).EnsureSuccessStatusCode();
-
-        var group = (await PostClassFromCourseAsync(director, courseId, termId, teacherId)).GetProperty("id").GetInt32();
-        var semi = (await PostClassFromCourseAsync(director, courseId, termId, teacherId, "InPerson", "SemiPrivate")).GetProperty("id").GetInt32();
-        var one = (await PostClassFromCourseAsync(director, courseId, termId, teacherId, format: "Private")).GetProperty("id").GetInt32();
+        var group = (await PostConfiguredClassAsync(director, courseId, termId, teacherId)).GetProperty("id").GetInt32();
+        var semi = (await PostConfiguredClassAsync(director, courseId, termId, teacherId, "InPerson", "SemiPrivate")).GetProperty("id").GetInt32();
+        var one = (await PostConfiguredClassAsync(director, courseId, termId, teacherId, format: "Private")).GetProperty("id").GetInt32();
         foreach (var classId in new[] { group, semi, one })
             await SeedOccurrenceAsync(classId, DateTime.UtcNow.AddHours(2));
 
         var card = (await GetAnonAsync("/api/PublicCourses")).GetProperty("data").EnumerateArray()
             .Single(c => c.GetProperty("id").GetInt32() == courseId);
         Assert.Equal(2, card.GetProperty("openClassCount").GetInt32());
-        Assert.Equal(["InPerson", "Group"], card.GetProperty("teachingModes").EnumerateArray().Select(m => m.GetString()));
+        Assert.Equal(["InPerson", "Online"], card.GetProperty("teachingModes").EnumerateArray().Select(m => m.GetString()));
 
         var open = (await GetAnonAsync($"/api/PublicCourses/{courseId}")).GetProperty("data").GetProperty("openClasses")
             .EnumerateArray().ToList();
@@ -320,14 +311,15 @@ public class ClassFormatTests : IClassFixture<InstituteApiFactory>
     {
         var before = _factory.SmsSender.Sent.Count;
         var res = await _client.PostAsJsonAsync("/api/PlacementRequests", new
-        {
-            firstName = "Sara",
-            lastName = "Ahmadi",
-            phone = "09121112233",
-            age = 30,
-            language = "English",
-            preferredMode = "InPerson"
-        });
+{
+    firstName = "Sara",
+    lastName = "Ahmadi",
+    phone = "09121112233",
+    age = 30,
+    language = "English",
+    preferredMode = "InPerson",
+    phoneCountryCode = "IR"
+});
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Contains("حضوری", _factory.SmsSender.Sent.Skip(before).Single().Text);
 
@@ -367,22 +359,18 @@ public class ClassFormatTests : IClassFixture<InstituteApiFactory>
     private async Task<int> CreateCourseAsync(string token)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        using var program = AuthedJson(token, HttpMethod.Post, "/api/Programs", new
+        using var program = AuthedJson(token, HttpMethod.Post, "/api/Courses", new
         {
             name = $"Format {suffix}",
             code = $"FM{suffix}"[..8],
             description = "Class format program"
         });
-        var programId = Data(await _client.SendAsync(program)).GetProperty("id").GetInt32();
+        var catalogCourseId = Data(await _client.SendAsync(program)).GetProperty("id").GetInt32();
 
         using var course = AuthedJson(token, HttpMethod.Post, "/api/Courses", new
-        {
-            programId,
-            name = $"Course {suffix}",
-            levelCode = "B1",
-            defaultCapacity = 8,
-            defaultDurationMinutes = 90
-        });
+        { code = Guid.NewGuid().ToString("N"),
+
+            name = $"Course {suffix}"});
         return Data(await _client.SendAsync(course)).GetProperty("id").GetInt32();
     }
 
@@ -390,7 +378,7 @@ public class ClassFormatTests : IClassFixture<InstituteApiFactory>
         string token, int termId, int teacherId, string? deliveryMode = null, string? format = null, int capacity = 10)
     {
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Format {Guid.NewGuid():N}"[..17],
             level = "B1",
             termId,
@@ -402,11 +390,10 @@ public class ClassFormatTests : IClassFixture<InstituteApiFactory>
         return await _client.SendAsync(req);
     }
 
-    private async Task<JsonElement> PostClassFromCourseAsync(
+    private async Task<JsonElement> PostConfiguredClassAsync(
         string token, int courseId, int termId, int teacherId, string? deliveryMode = null, string? format = null)
     {
-        using var req = AuthedJson(token, HttpMethod.Post, $"/api/Courses/{courseId}/classes", new
-        {
+        using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new { courseId = courseId, title = "Fixture class", level = "B1", capacity = format == "Private" ? 1 : format == "SemiPrivate" ? 4 : 8, plannedSessionCount = 12, sessionDurationMinutes = 60,
             termId,
             teacherUserId = teacherId,
             deliveryMode,
@@ -441,13 +428,17 @@ public class ClassFormatTests : IClassFixture<InstituteApiFactory>
     private async Task<int> CreateStudentAsync(string token)
     {
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email = $"fmt{Guid.NewGuid():N}"[..12] + "@institute.local",
-            fullName = "Format Student",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email = $"fmt{Guid.NewGuid():N}"[..12] + "@institute.local",
+    firstName = "Format",
+    lastName = "Student",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         return Data(await _client.SendAsync(req)).GetProperty("id").GetInt32();
     }
 

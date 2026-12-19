@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -22,17 +22,17 @@ public class CreateScheduleCommandHandler(IUnitOfWork db, IClassPlanningWriteSco
     public async Task<ServiceResult<ClassScheduleDto>> Handle(CreateScheduleCommand request, CancellationToken cancellationToken)
     {
         await using var tx = await writes.BeginAsync(cancellationToken);
-        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
+        var courseClass = await db.Classes.FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<ClassScheduleDto>.Failed("Class not found.");
 
         if (!await ScheduleWriteAccess.CanManageAsync(db, courseClass, request.CurrentUserId, cancellationToken))
             return ServiceResult<ClassScheduleDto>.Forbidden("Only the assigned teacher or staff can manage weekly schedules.");
 
-        if (courseClass.PlannedSessionCount.HasValue && courseClass.SessionDurationMinutes is int minutes
+        if (courseClass.SessionDurationMinutes is int minutes
             && request.EndTime - request.StartTime != TimeSpan.FromMinutes(minutes))
             return ServiceResult<ClassScheduleDto>.Conflict("Weekly schedule duration must match the class session duration.");
-        if (courseClass.PlannedSessionCount.HasValue && await db.ClassSchedules.AnyAsync(s => s.ClassId == request.ClassId
+        if (await db.ClassSchedules.AnyAsync(s => s.ClassId == request.ClassId
             && s.DayOfWeek == request.DayOfWeek && s.StartTime < request.EndTime && request.StartTime < s.EndTime, cancellationToken))
             return ServiceResult<ClassScheduleDto>.Conflict("Weekly schedules in the same class cannot overlap.");
 
@@ -64,15 +64,15 @@ public class UpdateScheduleCommandHandler(IUnitOfWork db, IClassPlanningWriteSco
         if (schedule is null)
             return ServiceResult<ClassScheduleDto>.Failed("Schedule not found.");
 
-        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == schedule.ClassId, cancellationToken);
+        var courseClass = await db.Classes.FirstOrDefaultAsync(c => c.Id == schedule.ClassId, cancellationToken);
         if (!await ScheduleWriteAccess.CanManageAsync(db, courseClass, request.CurrentUserId, cancellationToken))
             return ServiceResult<ClassScheduleDto>.Forbidden("Only the assigned teacher or staff can manage weekly schedules.");
         if (request.EndTime <= request.StartTime)
             return ServiceResult<ClassScheduleDto>.Failed("End time must be after start time.");
-        if (courseClass?.PlannedSessionCount.HasValue == true && courseClass.SessionDurationMinutes is int minutes
+        if (courseClass != null && courseClass.SessionDurationMinutes is int minutes
             && request.EndTime - request.StartTime != TimeSpan.FromMinutes(minutes))
             return ServiceResult<ClassScheduleDto>.Conflict("Weekly schedule duration must match the class session duration.");
-        if (courseClass?.PlannedSessionCount.HasValue == true && await db.ClassSchedules.AnyAsync(s => s.ClassId == schedule.ClassId
+        if (courseClass != null && await db.ClassSchedules.AnyAsync(s => s.ClassId == schedule.ClassId
             && s.Id != schedule.Id && s.DayOfWeek == request.DayOfWeek && s.StartTime < request.EndTime && request.StartTime < s.EndTime, cancellationToken))
             return ServiceResult<ClassScheduleDto>.Conflict("Weekly schedules in the same class cannot overlap.");
         var conflict = await TeacherScheduleConflictLookup.FindAsync(
@@ -101,7 +101,7 @@ public class DeleteScheduleCommandHandler(IUnitOfWork db, IClassPlanningWriteSco
         if (schedule is null)
             return ServiceResult<object>.Failed("Schedule not found.");
 
-        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == schedule.ClassId, cancellationToken);
+        var courseClass = await db.Classes.FirstOrDefaultAsync(c => c.Id == schedule.ClassId, cancellationToken);
         if (!await ScheduleWriteAccess.CanManageAsync(db, courseClass, request.CurrentUserId, cancellationToken))
             return ServiceResult<object>.Forbidden("Only the assigned teacher or staff can manage weekly schedules.");
         schedule.Delete(request.CurrentUserId);
@@ -115,7 +115,7 @@ public class DeleteScheduleCommandHandler(IUnitOfWork db, IClassPlanningWriteSco
 
 internal static class ScheduleWriteAccess
 {
-    internal static async Task<bool> CanManageAsync(IUnitOfWork db, CourseClass? cls, int? actorId, CancellationToken ct)
+    internal static async Task<bool> CanManageAsync(IUnitOfWork db, Class? cls, int? actorId, CancellationToken ct)
     {
         if (cls is null || actorId is null) return false;
         var actor = await db.Users.Include(u => u.Role)

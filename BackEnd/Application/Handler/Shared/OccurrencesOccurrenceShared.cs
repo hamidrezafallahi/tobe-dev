@@ -12,7 +12,7 @@ internal static class ClassOccurrenceMaterializer
 {
     // All callers hold the database planning lock before loading class, term and schedules.
     public static async Task<ServiceResult<GenerateOccurrencesResultDto>> MaterializeAsync(
-        IUnitOfWork db, CourseClass courseClass, IReadOnlyList<ClassSchedule> schedules,
+        IUnitOfWork db, Class courseClass, IReadOnlyList<ClassSchedule> schedules,
         int weeksAhead, DateOnly? requestedStart, int? currentUserId, CancellationToken cancellationToken)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -20,7 +20,7 @@ internal static class ClassOccurrenceMaterializer
         if (weeksAhead is < 1 or > 12 || fromDate < today || fromDate > DateOnly.MaxValue.AddDays(-84))
             return ServiceResult<GenerateOccurrencesResultDto>.Failed("Choose a non-past UTC start date and a window of 1 to 12 weeks.");
         var plannedCount = courseClass.PlannedSessionCount;
-        var bounded = plannedCount.HasValue;
+        var bounded = plannedCount > 0;
         if (bounded)
         {
             if (!courseClass.IsActive || courseClass.Term is null || courseClass.Term.Status == AcademicTermStatus.Closed)
@@ -41,7 +41,7 @@ internal static class ClassOccurrenceMaterializer
         var existingStarts = existing.Select(o => o.StartsAtUtc).ToHashSet();
         var counted = existing.Where(o => !o.IsDeleted && o.Status != OccurrenceStatus.Cancelled).ToList();
         var nonCancelled = counted.Count;
-        var remaining = plannedCount.HasValue ? Math.Max(0, plannedCount.Value - nonCancelled) : int.MaxValue;
+        var remaining = bounded ? Math.Max(0, plannedCount - nonCancelled) : int.MaxValue;
         var maxSeq = existing.Select(o => o.SequenceNo).DefaultIfEmpty(0).Max();
 
         IReadOnlyList<SessionOccurrenceGenerator.PlannedSlot> planned;
@@ -75,7 +75,7 @@ internal static class ClassOccurrenceMaterializer
                 continue;
             if (bounded)
             {
-                if (courseClass.SessionDurationMinutes is int minutes && slot.EndsAtUtc - slot.StartsAtUtc != TimeSpan.FromMinutes(minutes))
+                if (courseClass.SessionDurationMinutes is int minutes && minutes > 0 && slot.EndsAtUtc - slot.StartsAtUtc != TimeSpan.FromMinutes(minutes))
                     return ServiceResult<GenerateOccurrencesResultDto>.Conflict("Weekly schedule duration must match the class session duration.");
                 if (counted.Concat(created).Concat(teacherBookings).Any(o => o.StartsAtUtc < slot.EndsAtUtc && slot.StartsAtUtc < o.EndsAtUtc))
                     return ServiceResult<GenerateOccurrencesResultDto>.Conflict("A planned session overlaps an existing class or teacher session.");

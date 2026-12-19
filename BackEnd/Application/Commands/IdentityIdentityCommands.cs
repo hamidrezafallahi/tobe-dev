@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -9,8 +9,8 @@ using System.Security.Claims;
 
 namespace LanguageInstitute.Application.Features.Identity;
 
-public record RegisterStudentCommand(string? Email, string Password, string FullName, string? Phone,
-    bool? IsForeignNational = null, string? Username = null)
+public record RegisterStudentCommand(string? Email, string Password, string FirstName, string LastName, string? Phone,
+    bool? IsForeignNational = null, string? Username = null, string? PhoneCountryCode = null)
     : IRequest<ServiceResult<AuthTokensDto>>;
 
 public record LoginCommand(string Identifier, string Password) : IRequest<ServiceResult<AuthTokensDto>>;

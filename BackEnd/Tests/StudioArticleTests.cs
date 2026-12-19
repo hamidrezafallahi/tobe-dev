@@ -27,8 +27,8 @@ public sealed class StudioArticleTests : IClassFixture<InstituteApiFactory>
         var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();
         var role = await db.Users.Where(u => u.Role.Name == "Teacher").Select(u => u.RoleId).FirstAsync();
-        var author = User.Create(null, "synthetic-hash", "Studio fixture author", role,
-            username: "studio." + Guid.NewGuid().ToString("N"), isForeignNational: true);
+        var author = User.Create(null, "synthetic-hash", "Studio", "fixture author", role,
+            phone: "+12025550123", username: "studio." + Guid.NewGuid().ToString("N"), isForeignNational: true);
         db.Users.Add(author);
         await db.SaveChangesAsync();
         using var signing = RSA.Create(2048);
@@ -150,8 +150,8 @@ public sealed class StudioArticleTests : IClassFixture<InstituteApiFactory>
         if (director == 0)
         {
             var directorRole = await db.Roles.Where(r=>r.Name=="Director").Select(r=>r.Id).SingleAsync();
-            var actor = User.Create(null, "synthetic-hash", "Studio fixture director", directorRole,
-                username: "director." + Guid.NewGuid().ToString("N"), isForeignNational: true);
+            var actor = User.Create(null, "synthetic-hash", "Studio", "fixture director", directorRole,
+                phone: "+12025550123", username: "director." + Guid.NewGuid().ToString("N"), isForeignNational: true);
             db.Users.Add(actor);
             await db.SaveChangesAsync();
             director = actor.Id;

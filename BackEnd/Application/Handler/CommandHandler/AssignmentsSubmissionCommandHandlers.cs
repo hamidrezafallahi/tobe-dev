@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -87,7 +87,7 @@ public class UpsertAssignmentSubmissionCommandHandler(
                 .Select(a => new { a.Class })
                 .FirstAsync(cancellationToken);
             var studentName = await db.Users.Where(u => u.Id == request.CurrentUserId)
-                .Select(u => u.FullName)
+                .Select(u => (u.FirstName + " " + u.LastName))
                 .FirstAsync(cancellationToken);
             await notifier.AssignmentSubmittedAsync(entity, assignment, details.Class, studentName);
         }

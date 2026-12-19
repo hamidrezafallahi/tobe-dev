@@ -48,7 +48,16 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     {
         var email=$"edit-{Guid.NewGuid():N}@institute.local";
         if (phone is not null) phone = $"+1202555{Interlocked.Increment(ref _phoneSequence):D4}";
-        using var r=await Send(token,HttpMethod.Post,"/api/Users",new { email, password=Password, fullName="Original", role, phone, isForeignNational=true,username=$"fixture.{Guid.NewGuid():N}" });
+        using var r=await Send(token,HttpMethod.Post,"/api/Users",new
+{
+    email,
+    password = Password,
+    firstName = "Original",
+    lastName = "Fixture",
+    role,
+    phone,
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}"});
         r.EnsureSuccessStatusCode();
         using var doc=JsonDocument.Parse(await r.Content.ReadAsStringAsync());
         return (doc.RootElement.GetProperty("data").GetProperty("id").GetInt32(),email,phone);
@@ -86,9 +95,16 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         var director = await Director();
         var email = $"national-{Guid.NewGuid():N}@institute.local";
         async Task<HttpResponseMessage> Add(string address, bool foreign, string username)
-            => await Send(director, HttpMethod.Post, "/api/Users", new {
-                email=address, password=Password, fullName="Synthetic identity fixture", role="Student",
-                isForeignNational=foreign, username });
+            => await Send(director, HttpMethod.Post, "/api/Users", new
+{
+    email = address,
+    password = Password,
+    firstName = "Synthetic",
+    lastName = "identity fixture",
+    role = "Student",
+    isForeignNational = foreign,
+    username
+});
         using var invalid = await Add(email, false, "0123456780");
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         using var created = await Add(email, false, "۰۱۲۳۴۵۶۷۸۹");
@@ -148,9 +164,17 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         var name2 = $"second.{Guid.NewGuid():N}";
         async Task<int> Add(string username)
         {
-            using var r=await Send(director,HttpMethod.Post,"/api/Users",new {
-                email=(string?)null, password=Password, fullName="Optional email fixture", role="Student",
-                phone="+12025550129", isForeignNational=true, username });
+            using var r=await Send(director,HttpMethod.Post,"/api/Users",new
+{
+    email = (string? )null,
+    password = Password,
+    firstName = "Optional",
+    lastName = "email fixture",
+    role = "Student",
+    phone = "+12025550129",
+    isForeignNational = true,
+    username
+});
             r.EnsureSuccessStatusCode();
             using var doc=JsonDocument.Parse(await r.Content.ReadAsStringAsync());
             return doc.RootElement.GetProperty("data").GetProperty("id").GetInt32();
@@ -167,7 +191,7 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         {
             var seedDb=seedScope.ServiceProvider.GetRequiredService<AppDbContext>();
             var roleId=await seedDb.Set<Role>().Where(r=>r.Name=="Student").Select(r=>r.Id).SingleAsync();
-            var legacyUser=User.Create(legacyEmail,"temp","Legacy fixture",roleId);
+            var legacyUser=User.Create(legacyEmail, "temp", "Legacy", "fixture", roleId, phone: "+12025550123");
             var hasher=seedScope.ServiceProvider.GetRequiredService<LanguageInstitute.Application.Common.Interfaces.IPasswordHasherService>();
             legacyUser.SetPasswordHash(hasher.HashPassword(legacyUser,Password));
             seedDb.Set<User>().Add(legacyUser);
@@ -199,11 +223,29 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     public async Task Public_registration_with_valid_username_can_omit_email_but_not_both()
     {
         var username=$"public.{Guid.NewGuid():N}";
-        using var missing=await Send(null,HttpMethod.Post,"/api/Identity/register",new { password=Password,fullName="Fixture" });
+        using var missing=await Send(null,HttpMethod.Post,"/api/Identity/register",new
+{
+    password = Password,
+    firstName = "Fixture",
+    lastName = "Fixture"
+});
         Assert.Equal(HttpStatusCode.BadRequest,missing.StatusCode);
-        using var legacyEmailOnly=await Send(null,HttpMethod.Post,"/api/Identity/register",new { email=$"legacy-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Fixture" });
+        using var legacyEmailOnly=await Send(null,HttpMethod.Post,"/api/Identity/register",new
+{
+    email = $"legacy-{Guid.NewGuid():N}@institute.local",
+    password = Password,
+    firstName = "Fixture",
+    lastName = "Fixture"
+});
         Assert.Equal(HttpStatusCode.BadRequest,legacyEmailOnly.StatusCode);
-        using var registered=await Send(null,HttpMethod.Post,"/api/Identity/register",new { password=Password,fullName="Fixture",isForeignNational=true,username });
+        using var registered=await Send(null,HttpMethod.Post,"/api/Identity/register",new
+{
+    password = Password,
+    firstName = "Fixture",
+    lastName = "Fixture",
+    isForeignNational = true,
+    username
+});
         registered.EnsureSuccessStatusCode();
         Assert.NotEmpty(await Login(username));
     }
@@ -211,8 +253,15 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     [Fact]
     public async Task Public_registration_validates_iranian_code_and_accepts_international_phone()
     {
-        using var bad=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
-            password=Password,fullName="Fixture",isForeignNational=false,username="0234567890",phone="+12025550123" });
+        using var bad=await Send(null,HttpMethod.Post,"/api/Identity/register",new
+{
+    password = Password,
+    firstName = "Fixture",
+    lastName = "Fixture",
+    isForeignNational = false,
+    username = "0234567890",
+    phone = "+12025550123"
+});
         Assert.Equal(HttpStatusCode.BadRequest,bad.StatusCode);
         // Synthetic checksum-valid value (distinct from the administrative test).
         const string nationalCode="0234567891";
@@ -221,12 +270,25 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         int sum=prefix.Select((c,i)=>(c-'0')*(10-i)).Sum();
         int remainder=sum%11;
         string valid=prefix+(remainder<2?remainder:11-remainder);
-        using var registered=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
-            password=Password,fullName="Fixture",isForeignNational=false,username=valid,phone="+1 (202) 555-0123" });
+        using var registered=await Send(null,HttpMethod.Post,"/api/Identity/register",new
+{
+    password = Password,
+    firstName = "Fixture",
+    lastName = "Fixture",
+    isForeignNational = false,
+    username = valid,
+    phone = "+1 (202) 555-0123"
+});
         registered.EnsureSuccessStatusCode();
         Assert.NotEmpty(await Login(valid));
-        using var duplicate=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
-            password=Password,fullName="Another fixture",isForeignNational=false,username=valid });
+        using var duplicate=await Send(null,HttpMethod.Post,"/api/Identity/register",new
+{
+    password = Password,
+    firstName = "Another",
+    lastName = "fixture",
+    isForeignNational = false,
+    username = valid
+});
         Assert.Equal(HttpStatusCode.BadRequest,duplicate.StatusCode);
         using var scope=_factory.Services.CreateScope();
         var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -240,8 +302,14 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     public async Task Admin_create_requires_identity_even_with_email()
     {
         var director=await Director();
-        using var rejected=await Send(director,HttpMethod.Post,"/api/Users",new {
-            email=$"missing-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Fixture",role="Student" });
+        using var rejected=await Send(director,HttpMethod.Post,"/api/Users",new
+{
+    email = $"missing-{Guid.NewGuid():N}@institute.local",
+    password = Password,
+    firstName = "Fixture",
+    lastName = "Fixture",
+    role = "Student"
+});
         Assert.Equal(HttpStatusCode.BadRequest,rejected.StatusCode);
     }
 
@@ -250,9 +318,16 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     {
         // Standard fixture has no registration feature flag.
         var name=$"public.{Guid.NewGuid():N}";
-        using var response=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
-            fullName="Fixture", password=Password, isForeignNational=true, username=name,
-            role="Director", isActive=true });
+        using var response=await Send(null,HttpMethod.Post,"/api/Identity/register",new
+{
+    firstName = "Fixture",
+    lastName = "Fixture",
+    password = Password,
+    isForeignNational = true,
+    username = name,
+    role = "Director",
+    isActive = true
+});
         response.EnsureSuccessStatusCode();
         using var payload=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.False(string.IsNullOrEmpty(payload.RootElement.GetProperty("data").GetProperty("accessToken").GetString()));
@@ -269,12 +344,13 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         var options=new JsonSerializerOptions(JsonSerializerDefaults.Web);
         var omitted=JsonSerializer.Deserialize<UpdateUserRequest>("{}",options)!;
         Assert.False(omitted.PhoneSpecified); Assert.False(omitted.EmailSpecified);
-        Assert.False(omitted.IsActiveSpecified); Assert.False(omitted.FullNameSpecified);
+        Assert.False(omitted.IsActiveSpecified); Assert.False(omitted.FirstNameSpecified); Assert.False(omitted.LastNameSpecified);
         var explicitFields=JsonSerializer.Deserialize<UpdateUserRequest>(
-            "{\"phone\":null,\"email\":null,\"fullName\":null,\"isActive\":false,\"phoneSpecified\":false}",options)!;
+            "{\"phone\":null,\"email\":null,\"firstName\":null,\"lastName\":null,\"isActive\":false,\"phoneSpecified\":false}",options)!;
         Assert.True(explicitFields.PhoneSpecified); Assert.Null(explicitFields.Phone);
         Assert.True(explicitFields.EmailSpecified); Assert.Null(explicitFields.Email);
-        Assert.True(explicitFields.FullNameSpecified); Assert.Null(explicitFields.FullName);
+        Assert.True(explicitFields.FirstNameSpecified); Assert.Null(explicitFields.FirstName);
+        Assert.True(explicitFields.LastNameSpecified); Assert.Null(explicitFields.LastName);
         Assert.True(explicitFields.IsActiveSpecified); Assert.Equal(false,explicitFields.IsActive);
     }
 
@@ -282,14 +358,30 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
     public async Task Omitted_fields_preserve_state_and_phone_legacy_echo_is_compatible()
     {
         var director=await Director(); var target=await Create(director,phone:"09121234567");
-        await Check(director,target.Id,new { fullName="Renamed" },HttpStatusCode.OK);
+        await Check(director,target.Id,new
+{
+    firstName = "Renamed",
+    lastName = "Fixture"
+},HttpStatusCode.OK);
         var u=await Get(director,target.Id);
         Assert.True(u.GetProperty("isActive").GetBoolean());
         Assert.Equal(target.Phone,u.GetProperty("phone").GetString());
         Assert.Equal(target.Email,u.GetProperty("email").GetString());
-        await Check(director,target.Id,new { fullName="Legacy", phone=target.Phone, role="Student", isActive=true, newPassword=(string?)null },HttpStatusCode.OK);
+        await Check(director,target.Id,new
+{
+    firstName = "Legacy",
+    lastName = "Fixture",
+    phone = target.Phone,
+    role = "Student",
+    isActive = true,
+    newPassword = (string? )null
+},HttpStatusCode.OK);
         await Check(director,target.Id,new { isActive=false },HttpStatusCode.OK);
-        await Check(director,target.Id,new { fullName="Inactive remains" },HttpStatusCode.OK);
+        await Check(director,target.Id,new
+{
+    firstName = "Inactive",
+    lastName = "remains"
+},HttpStatusCode.OK);
         Assert.False((await Get(director,target.Id)).GetProperty("isActive").GetBoolean());
     }
 
@@ -321,7 +413,14 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         var email=$"updated-{Guid.NewGuid():N}@institute.local";
         var phone=$"+1202555{Interlocked.Increment(ref _phoneSequence):D4}";
         const string password="Replacement#12345";
-        await Check(actor,target.Id,new { fullName="Changed",email,phone,newPassword=password },HttpStatusCode.OK);
+        await Check(actor,target.Id,new
+{
+    firstName = "Changed",
+    lastName = "Fixture",
+    email,
+    phone,
+    newPassword = password
+},HttpStatusCode.OK);
         var changed=await Get(actor,target.Id);
         Assert.Equal(target.Id,changed.GetProperty("id").GetInt32());
         Assert.Equal(email,changed.GetProperty("email").GetString());
@@ -346,7 +445,13 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         var director=await Director();
         var target=await Create(director,phone:"fixture");
         var other=await Create(director,phone:"fixture");
-        await Check(director,target.Id,new { email=other.Email,fullName="Denied",newPassword="Replacement#12345" },HttpStatusCode.Conflict);
+        await Check(director,target.Id,new
+{
+    email = other.Email,
+    firstName = "Denied",
+    lastName = "Fixture",
+    newPassword = "Replacement#12345"
+},HttpStatusCode.Conflict);
         var row=await Get(director,target.Id);
         Assert.Equal(target.Email,row.GetProperty("email").GetString());
         Assert.Equal(target.Phone,row.GetProperty("phone").GetString());
@@ -398,8 +503,19 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         if(state=="inactive") await Check(director,actor.Id,new { isActive=false },HttpStatusCode.OK);
         else if(state=="demoted") await Check(director,actor.Id,new { role="Student" },HttpStatusCode.OK);
         else { using var del=await Send(director,HttpMethod.Delete,$"/api/Users/{actor.Id}"); del.EnsureSuccessStatusCode(); }
-        await Check(stale,target.Id,new { fullName="Denied" },HttpStatusCode.Unauthorized);
-        using var create=await Send(stale,HttpMethod.Post,"/api/Users",new { email=$"denied-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Denied",role="Student" });
+        await Check(stale,target.Id,new
+{
+    firstName = "Denied",
+    lastName = "Fixture"
+},HttpStatusCode.Unauthorized);
+        using var create=await Send(stale,HttpMethod.Post,"/api/Users",new
+{
+    email = $"denied-{Guid.NewGuid():N}@institute.local",
+    password = Password,
+    firstName = "Denied",
+    lastName = "Fixture",
+    role = "Student"
+});
         Assert.Equal(HttpStatusCode.Unauthorized,create.StatusCode);
         using var delete=await Send(stale,HttpMethod.Delete,$"/api/Users/{target.Id}");
         Assert.Equal(HttpStatusCode.Unauthorized,delete.StatusCode);
@@ -412,9 +528,23 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         var director=await Director(); var actor=await Create(director,"Staff");
         var staff=await Login(actor.Email); var target=await Create(director);
         var higher=await Create(director,"Director");
-        await Check(null,target.Id,new { fullName="Denied" },HttpStatusCode.Unauthorized);
-        await Check(staff,higher.Id,new { role="Student",fullName="Denied" },HttpStatusCode.Forbidden);
-        await Check(staff,target.Id,new { role="Director",fullName="Denied" },HttpStatusCode.Forbidden);
+        await Check(null,target.Id,new
+{
+    firstName = "Denied",
+    lastName = "Fixture"
+},HttpStatusCode.Unauthorized);
+        await Check(staff,higher.Id,new
+{
+    role = "Student",
+    firstName = "Denied",
+    lastName = "Fixture"
+},HttpStatusCode.Forbidden);
+        await Check(staff,target.Id,new
+{
+    role = "Director",
+    firstName = "Denied",
+    lastName = "Fixture"
+},HttpStatusCode.Forbidden);
         await Check(director,higher.Id,new { role="Developer" },HttpStatusCode.Forbidden);
         Assert.Equal("Original",(await Get(director,target.Id)).GetProperty("fullName").GetString());
         // Director self-management is tested against a separate Director, not the shared seeded account.
@@ -459,7 +589,16 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         var secondEmail=$"sibling-{Guid.NewGuid():N}@institute.local";
         const string phone="+989121234567";
         async Task<HttpResponseMessage> Add(string address,string? number,string password=Password)
-            => await Send(director,HttpMethod.Post,"/api/Users",new { email=address, password, fullName="Shared contact fixture", role="Student", phone=number, isForeignNational=true,username=$"fixture.{Guid.NewGuid():N}" });
+            => await Send(director,HttpMethod.Post,"/api/Users",new
+{
+    email = address,
+    password,
+    firstName = "Shared",
+    lastName = "contact fixture",
+    role = "Student",
+    phone = number,
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}"});
         async Task<int> Id(HttpResponseMessage response)
         {
             response.EnsureSuccessStatusCode();
@@ -484,11 +623,25 @@ public class UserEditingContractTests : IClassFixture<InstituteApiFactory>
         Assert.NotEqual(firstId,replacementId);
         using var blockedRestore=await Send(director,HttpMethod.Post,$"/api/Users/lifecycle/{firstId}/restore");
         Assert.Equal(HttpStatusCode.Conflict,blockedRestore.StatusCode);
-        using var publicSibling=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
-            email=$"public-{Guid.NewGuid():N}@institute.local",password=Password,fullName="Fixture",phone="09121234567",isForeignNational=true,username=$"public.{Guid.NewGuid():N}" });
+        using var publicSibling=await Send(null,HttpMethod.Post,"/api/Identity/register",new
+{
+    email = $"public-{Guid.NewGuid():N}@institute.local",
+    password = Password,
+    firstName = "Fixture",
+    lastName = "Fixture",
+    phone = "09121234567",
+    isForeignNational = true,
+    username = $"public.{Guid.NewGuid():N}"});
         publicSibling.EnsureSuccessStatusCode();
-        using var publicConflict=await Send(null,HttpMethod.Post,"/api/Identity/register",new {
-            email,password=Password,fullName="Fixture",phone="09121234567",isForeignNational=true,username=$"public.{Guid.NewGuid():N}" });
+        using var publicConflict=await Send(null,HttpMethod.Post,"/api/Identity/register",new
+{
+    email,
+    password = Password,
+    firstName = "Fixture",
+    lastName = "Fixture",
+    phone = "09121234567",
+    isForeignNational = true,
+    username = $"public.{Guid.NewGuid():N}"});
         Assert.Equal(HttpStatusCode.BadRequest,publicConflict.StatusCode);
         using var oldLogin=await Send(null,HttpMethod.Post,"/api/Identity/login",new { identifier=email,password=Password });
         Assert.Equal(HttpStatusCode.Unauthorized,oldLogin.StatusCode);

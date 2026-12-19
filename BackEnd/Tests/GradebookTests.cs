@@ -86,13 +86,17 @@ public class GradebookTests : IClassFixture<InstituteApiFactory>
 
         var otherEmail = $"gb{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var createUser = AuthedJson(director, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email = otherEmail,
-            fullName = "Other Teacher",
-            password = "Teacher#12345",
-            role = "Teacher"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email = otherEmail,
+    firstName = "Other",
+    lastName = "Teacher",
+    password = "Teacher#12345",
+    role = "Teacher",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         (await _client.SendAsync(createUser)).EnsureSuccessStatusCode();
         var otherTeacher = await LoginAsync(otherEmail, "Teacher#12345");
 
@@ -170,29 +174,24 @@ public class GradebookTests : IClassFixture<InstituteApiFactory>
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        using var createProgram = AuthedJson(director, HttpMethod.Post, "/api/Programs", new
+        using var createProgram = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
         {
             name = $"GbP {suffix}",
             code = $"G{suffix}"[..8]
         });
-        var programId = JsonDocument.Parse(await (await _client.SendAsync(createProgram)).Content.ReadAsStringAsync())
+        var catalogCourseId = JsonDocument.Parse(await (await _client.SendAsync(createProgram)).Content.ReadAsStringAsync())
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
 
         using var createCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
-        {
-            programId,
-            name = "GB Course",
-            levelCode = "B1",
-            defaultCapacity = 8,
-            defaultDurationMinutes = 60
-        });
+        { code = Guid.NewGuid().ToString("N"),
+
+            name = $"GB Course {suffix}"});
         var courseId = JsonDocument.Parse(await (await _client.SendAsync(createCourse)).Content.ReadAsStringAsync())
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
 
         var terms = await GetJsonAsync(director, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
-        using var createClass = AuthedJson(director, HttpMethod.Post, $"/api/Courses/{courseId}/classes", new
-        {
+        using var createClass = AuthedJson(director, HttpMethod.Post, "/api/Classes", new { courseId = courseId, title = "Fixture class", level = "B1", capacity = 8, plannedSessionCount = 12, sessionDurationMinutes = 60,
             termId
         });
         var classId = JsonDocument.Parse(await (await _client.SendAsync(createClass)).Content.ReadAsStringAsync())
@@ -255,22 +254,18 @@ public class GradebookTests : IClassFixture<InstituteApiFactory>
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacher = await LoginAsync("teacher@institute.local", "ChangeMe!123");
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        using var createProgram = AuthedJson(director, HttpMethod.Post, "/api/Programs", new
+        using var createProgram = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
         {
             name = $"GbT {suffix}",
             code = $"T{suffix}"[..8]
         });
-        var programId = JsonDocument.Parse(await (await _client.SendAsync(createProgram)).Content.ReadAsStringAsync())
+        var catalogCourseId = JsonDocument.Parse(await (await _client.SendAsync(createProgram)).Content.ReadAsStringAsync())
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
 
         using var createCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses", new
-        {
-            programId,
-            name = "GB Teacher Course",
-            levelCode = "B1",
-            defaultCapacity = 8,
-            defaultDurationMinutes = 60
-        });
+        { code = Guid.NewGuid().ToString("N"),
+
+            name = "GB Teacher Course"});
         var courseId = JsonDocument.Parse(await (await _client.SendAsync(createCourse)).Content.ReadAsStringAsync())
             .RootElement.GetProperty("data").GetProperty("id").GetInt32();
 
@@ -314,7 +309,7 @@ public class GradebookTests : IClassFixture<InstituteApiFactory>
         var terms = await GetJsonAsync(token, "/api/Terms");
         var termId = terms.GetProperty("data")[0].GetProperty("id").GetInt32();
         using var req = AuthedJson(token, HttpMethod.Post, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"Gb {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,

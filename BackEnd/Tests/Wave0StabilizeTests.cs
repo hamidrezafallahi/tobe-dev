@@ -233,13 +233,15 @@ public class Wave0StabilizeTests : IClassFixture<InstituteApiFactory>
         using var req = new HttpRequestMessage(HttpMethod.Post, "/api/Users")
         {
             Content = JsonContent.Create(new
-            {
-                email,
-                password = "Student#12345",
-                fullName = "Test Student",
-                role = "Student",
-                phone = (string?)null
-            })
+{
+    email,
+    password = "Student#12345",
+    firstName = "Test",
+    lastName = "Student",
+    role = "Student",
+    phone = (string? )null,
+    phoneCountryCode = "IR"
+})
         };
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var res = await _client.SendAsync(req);

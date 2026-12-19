@@ -36,7 +36,12 @@ BackEnd/Api/recordings/
 # Misc
 *.log
 coverage/
+<<<<<<< HEAD
 .gitsecret
+=======
+/.artifacts/
+
+>>>>>>> df1fe3e78064fbb3bd8046b6ca6ea4a6e6754eba
 # Local SSH keys (never commit)
 tobe-ssh-keygen
 tobe-ssh-keygen.pub

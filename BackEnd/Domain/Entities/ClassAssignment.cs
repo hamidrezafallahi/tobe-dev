@@ -12,7 +12,7 @@ public class ClassAssignment : BaseEntity
     private ClassAssignment() { }
 
     public int ClassId { get; private set; }
-    public CourseClass Class { get; private set; } = null!;
+    public Class Class { get; private set; } = null!;
     public int? ModuleId { get; private set; }
     public ClassModule? Module { get; private set; }
     public string Title { get; private set; } = string.Empty;

@@ -73,13 +73,17 @@ public class GrammarAuthoringTests : IClassFixture<InstituteApiFactory>
 
         var otherEmail = $"gth{Guid.NewGuid():N}"[..12] + "@institute.local";
         using var createUser = AuthedJson(director, HttpMethod.Post, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email = otherEmail,
-            fullName = "Other Grammar Teacher",
-            password = "Teacher#12345",
-            role = "Teacher"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email = otherEmail,
+    firstName = "Other",
+    lastName = "Grammar Teacher",
+    password = "Teacher#12345",
+    role = "Teacher",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         (await _client.SendAsync(createUser)).EnsureSuccessStatusCode();
         var other = await LoginAsync(otherEmail, "Teacher#12345");
 
@@ -99,17 +103,11 @@ public class GrammarAuthoringTests : IClassFixture<InstituteApiFactory>
     }
 
     [Fact]
-    public async Task PC06B_Omitted_legacy_link_preserves_unreviewed_course_in_compatibility_mode()
+    public async Task Omitted_course_link_preserves_existing_association()
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var tag = Guid.NewGuid().ToString("N")[..8];
-        using var createProgram = AuthedJson(director, HttpMethod.Post, "/api/Programs",
-            new { name = "Grammar legacy " + tag, code = tag });
-        var programResponse = await _client.SendAsync(createProgram);
-        programResponse.EnsureSuccessStatusCode();
-        var programId = JsonDocument.Parse(await programResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();
-        using var createCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses",
-            new { programId, name = "Legacy " + tag, levelCode = "B1" });
+        using var createCourse = AuthedJson(director, HttpMethod.Post, "/api/Courses", new { name = "Grammar " + tag, code = tag });
         var courseResponse = await _client.SendAsync(createCourse);
         courseResponse.EnsureSuccessStatusCode();
         var courseId = JsonDocument.Parse(await courseResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("id").GetInt32();

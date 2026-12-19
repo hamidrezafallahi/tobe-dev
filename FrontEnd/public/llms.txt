@@ -1,0 +1,18 @@
+# TOBE / 2b Language
+
+> International language education and published learning content.
+
+Website: https://2blanguage.com
+Documentation: https://2blanguage.com/developers/mcp
+Public MCP: https://2blanguage.com/mcp (anonymous published content)
+Delegated MCP: https://2blanguage.com/mcp/user (OAuth PKCE, consent, roles and scopes)
+Workload MCP: https://2blanguage.com/mcp/service (approved OAuth client_credentials clients)
+
+Transport: Streamable HTTP. No proprietary plugin required.
+Use a standard MCP SDK and the supported protocol lifecycle. Discover authorized tools with tools/list, follow nextCursor until absent, read descriptions and schemas, then use tools/call. Do not hardcode a tool inventory. Refresh discovery after identity or permission changes.
+Capabilities: vocabulary, grammar, articles, site information, course catalog; authorized student and teacher services and approved content workflows.
+Content input discovery: call get_content_authoring_schema on public MCP; actual authorized tools/list provides inputSchema.
+Workload drafts: create_article_draft (articles.draft.write), create_vocabulary_draft (vocabulary.draft.write), create_grammar_draft (grammar.draft.write). articles.read is also required for workload admission. Vocabulary/grammar creation requires an operator-mapped active author and always remains unpublished for staff review. Article publication requires independent signed approval.
+Content authoring contract: https://github.com/hamidrezafallahi/tobe-dev/blob/master/docs/mcp/CONTENT-AUTHORING.md
+Protected resource metadata: /.well-known/oauth-protected-resource/mcp/user and /.well-known/oauth-protected-resource/mcp/service.
+Protected endpoint activation and production acceptance remain pending. This document supplements MCP; it is not a registration API.

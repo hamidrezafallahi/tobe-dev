@@ -339,7 +339,7 @@ export default function PlacementAdmitPage() {
                         return (
                           <span className="flex flex-col gap-3" style={{ gap: 0 }}>
                             <b className="sm">{c.title}</b>
-                            {c.programName?<span className="xs mut">{c.programName}</span>:null}{c.classId===requestedClassId?<Pill tone="teal">{t("programPublic.requested")}</Pill>:null}
+                            {c.courseName?<span className="xs mut">{c.courseName}</span>:null}{c.classId===requestedClassId?<Pill tone="teal">{t("programPublic.requested")}</Pill>:null}
                             {c.termName || classModeKeys(c).length ? (
                               <span className="xs mut">{[c.termName, ...classModeKeys(c).map((k) => t(k))].filter(Boolean).join(" · ")}</span>
                             ) : null}

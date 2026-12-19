@@ -8,7 +8,7 @@ public class ClassEnrollment : BaseEntity
     private ClassEnrollment() { }
 
     public int ClassId { get; private set; }
-    public CourseClass Class { get; private set; } = null!;
+    public Class Class { get; private set; } = null!;
     public int StudentUserId { get; private set; }
     public User Student { get; private set; } = null!;
     public EnrollmentStatus Status { get; private set; } = EnrollmentStatus.Active;

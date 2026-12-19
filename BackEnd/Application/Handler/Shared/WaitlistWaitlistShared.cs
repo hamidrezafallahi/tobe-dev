@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
@@ -61,7 +61,7 @@ internal static class WaitlistService
     {
         await ExpireOffersAsync(db, classId, cancellationToken);
 
-        var courseClass = await db.CourseClasses
+        var courseClass = await db.Classes
             .Include(c => c.Term)
             .Include(c => c.Enrollments)
             .FirstOrDefaultAsync(c => c.Id == classId, cancellationToken);
@@ -103,7 +103,7 @@ internal static class WaitlistService
     private static async Task NotifyWaitlistOfferedAsync(
         IUnitOfWork db,
         WaitlistEntry entry,
-        CourseClass courseClass,
+        Class courseClass,
         INotificationQueue? queue,
         CancellationToken cancellationToken)
     {

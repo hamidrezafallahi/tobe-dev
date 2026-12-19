@@ -62,7 +62,7 @@ public class ListSessionRecordingsQueryHandler(IUnitOfWork db)
                 r.LiveSession.ClassId,
                 r.LiveSession.Class.Title,
                 r.LiveSession.Class.Level,
-                r.LiveSession.Teacher.FullName,
+                (r.LiveSession.Teacher.FirstName + " " + r.LiveSession.Teacher.LastName),
                 r.LiveSession.StartedAt,
                 r.StartedAt,
                 r.EndedAt,

@@ -26,8 +26,7 @@ internal static class UsersWorkbookImport
     internal const int MaxFileBytes = 2 * 1024 * 1024;
     private const int MaxRows = 500;
     private const int MaxExpandedBytes = 16 * 1024 * 1024;
-    internal static readonly string[] Headers = ["ID", "FullName", "Email", "Phone", "Role", "Password", "IsActive", "IsForeignNational", "Username"];
-    private static readonly string[] LegacyHeaders = Headers[..7];
+    internal static readonly string[] Headers = ["ID", "FirstName", "LastName", "Email", "Phone", "Role", "Password", "IsActive", "IsForeignNational", "Username", "PhoneCountryCode"];
     internal static readonly string[] ExportHeaders = [..Headers, "MustChangePassword"];
 
     public static async Task<ServiceResult<UsersImportResult>> RunAsync(
@@ -85,17 +84,17 @@ internal static class UsersWorkbookImport
             if (row.Id is int id)
             {
                 result = await sender.Send(new UpdateUserCommand(
-                    id, row.FullName, row.Phone, row.Role, row.IsActive, row.Password, actorId,
+                    id, row.FirstName, row.LastName, row.Phone, row.Role, row.IsActive, row.Password, actorId,
                     KeepEmptyProfileFields: true, Email: row.Email,
-                    IsForeignNational: row.IsForeignNational, Username: row.Username), ct);
+                    IsForeignNational: row.IsForeignNational, Username: row.Username, PhoneCountryCode: row.PhoneCountryCode), ct);
             }
             else
             {
                 try
                 {
                     result = await sender.Send(new CreateUserCommand(
-                        row.Email, row.Password ?? "", row.FullName ?? "", row.Role ?? "", row.Phone, actorId,
-                        row.IsForeignNational, row.Username), ct);
+                        row.Email, row.Password ?? "", row.FirstName ?? "", row.LastName ?? "", row.Role ?? "", row.Phone, actorId,
+                        row.IsForeignNational, row.Username, row.PhoneCountryCode), ct);
                 }
                 catch (DbUpdateException ex) when (ex.IsUniqueViolation())
                 {
@@ -134,7 +133,6 @@ internal static class UsersWorkbookImport
         var actualHeaders = header.Values.TakeWhile(value => value is not null).ToArray();
         if (header.Invalid || header.Values.Skip(actualHeaders.Length).Any(value => value is not null) ||
             !(Headers.SequenceEqual(actualHeaders, StringComparer.OrdinalIgnoreCase) ||
-              LegacyHeaders.SequenceEqual(actualHeaders, StringComparer.OrdinalIgnoreCase) ||
               ExportHeaders.SequenceEqual(actualHeaders, StringComparer.OrdinalIgnoreCase)))
             throw new WorkbookFormatException("Use the column headings from the Excel template.");
         int columnCount = actualHeaders.Length;
@@ -200,11 +198,11 @@ internal static class UsersWorkbookImport
             next = column + 1;
             // Do not guess missing leading zeros or silently accept Excel scientific notation.
             // Username and phone are identifiers, not numeric quantities.
-            if (row.RowIndex?.Value != 1 && (column == 8 || column == 3) && !string.IsNullOrWhiteSpace(value) &&
+            if (row.RowIndex?.Value != 1 && (column == 9 || column == 4) && !string.IsNullOrWhiteSpace(value) &&
                 cell.DataType?.Value != CellValues.InlineString && cell.DataType?.Value != CellValues.SharedString && cell.DataType?.Value != CellValues.String)
                 return (values, true);
             if (!string.IsNullOrWhiteSpace(value))
-                values[column] = column == 5 && row.RowIndex?.Value != 1 ? value : value.Trim();
+                values[column] = column == 6 && row.RowIndex?.Value != 1 ? value : value.Trim();
         }
         return (values, false);
     }
@@ -231,12 +229,14 @@ internal static class UsersWorkbookImport
         public int? Id { get; private set; }
         public bool? IsActive { get; private set; }
         public bool? IsForeignNational { get; private set; }
-        public string? Username => values[8];
-        public string? FullName => values[1];
-        public string? Email => values[2];
-        public string? Phone => values[3] is { } phone ? LatinDigits(phone) : null;
-        public string? Role => values[4];
-        public string? Password => values[5];
+        public string? Username => values[9];
+        public string? FirstName => values[1];
+        public string? LastName => values[2];
+        public string? PhoneCountryCode => values[10];
+        public string? Email => values[3];
+        public string? Phone => values[4] is { } phone ? LatinDigits(phone) : null;
+        public string? Role => values[5];
+        public string? Password => values[6];
 
         public string? Validate(int? actorId, HashSet<int> seenIds)
         {
@@ -250,11 +250,13 @@ internal static class UsersWorkbookImport
                 if (seenIds.Contains(id))
                     return "ID is repeated in the Excel workbook.";
             }
-            if (FullName?.Length > 200 || Email?.Length > 256 || Phone?.Length > 128)
+            if (FirstName?.Length > 100 || LastName?.Length > 100 || Email?.Length > 256 || Phone?.Length > 128)
                 return "The name, email or phone is too long.";
+            if (Id is null && (string.IsNullOrWhiteSpace(FirstName) || string.IsNullOrWhiteSpace(LastName)))
+                return "First name and last name are required (maximum 100 characters each).";
             if (Password is { Length: < 8 or > 256 })
                 return "Use a password between 8 and 256 characters.";
-            if (values[6] is { } activeText)
+            if (values[7] is { } activeText)
             {
                 if (!bool.TryParse(activeText, out var active))
                     return "Use TRUE or FALSE for IsActive.";
@@ -264,7 +266,7 @@ internal static class UsersWorkbookImport
                     return "You cannot deactivate your own account.";
                 IsActive = active;
             }
-            if (values[7] is { } foreignText)
+            if (values[8] is { } foreignText)
             {
                 if (!bool.TryParse(foreignText, out var foreign))
                     return "Use TRUE or FALSE for IsForeignNational.";
@@ -274,7 +276,7 @@ internal static class UsersWorkbookImport
             {
                 if (IsForeignNational is not bool foreign)
                     return "Choose nationality.";
-                if (LoginNamePolicy.Username(Username, foreign).State != IdentityValueState.Valid)
+                if (LoginNamePolicy.Username(Username, foreign).State == IdentityValueState.Invalid)
                     return foreign ? "Use a valid username." : "Use a valid national code.";
             }
             // MustChangePassword is a read-only export column; never use it to update an account.

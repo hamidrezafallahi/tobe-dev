@@ -246,7 +246,7 @@ public record PublicScheduleItemDto(
     int SeatsLeft,
     bool IsLive,
     string DeliveryMode = "Online",
-    string Format = "Group", int? ProgramId = null, string? ProgramName = null);
+    string Format = "Group");
 
 public record PublicScheduleDto(
     DateTime FromUtc,

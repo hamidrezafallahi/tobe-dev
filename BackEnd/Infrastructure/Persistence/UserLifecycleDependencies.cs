@@ -21,7 +21,7 @@ internal sealed class UserLifecycleDependencies(AppDbContext db, UserLifecycleSq
         "ClassAssignments|CreatedByTeacherUserId|r",
         "ClassEnrollments|StudentUserId|r",
         "ClassQuizzes|CreatedByTeacherUserId|r",
-        "CourseClasses|TeacherUserId|n",
+        "Classes|TeacherUserId|n",
         "EmailNotificationLogs|UserId|c",
         "InAppNotifications|UserId|c",
         "Invoices|StudentUserId|r",
@@ -57,13 +57,6 @@ internal sealed class UserLifecycleDependencies(AppDbContext db, UserLifecycleSq
         var expected=db.Model.GetRelationalModel().Tables.ToDictionary(t=>t.Name,
             t=>t.Columns.Select(c=>c.Name).ToHashSet(StringComparer.Ordinal),StringComparer.Ordinal);
         expected["__EFMigrationsHistory"]=new(StringComparer.Ordinal) {"MigrationId","ProductVersion"};
-        // PC05B archive is SQL-owned, not an EF entity. Require its exact reviewed columns
-        // whenever the matching grammar Program column is in the current EF model.
-        const string archive = "LegacyCourseCutoverArchive";
-        bool archiveExpected = expected.TryGetValue("GrammarLessons", out var grammarColumns)
-            && grammarColumns.Contains("RelatedProgramId");
-        if (archiveExpected)
-            expected[archive]=new(StringComparer.Ordinal) {"SourceKind","SourceId","ReviewFingerprint","Payload","CapturedAt"};
         bool staged;
         await using(var probe=store.Command("""
             SELECT to_regclass('public."IdentityChangeRequests"') IS NOT NULL OR to_regclass('public."VerifiedUserPhones"') IS NOT NULL
@@ -101,17 +94,6 @@ internal sealed class UserLifecycleDependencies(AppDbContext db, UserLifecycleSq
         }
         if(columns.Count!=expected.Count || expected.Any(t=>!columns.TryGetValue(t.Key,out var set)||!set.SetEquals(t.Value)))
             return HardDeleteDecision.Unavailable;
-        // Archived JSON can contain historical actor IDs that cannot be covered by the
-        // relational column scan. Until its semantic dependency policy is reviewed at
-        // cutover, a populated archive blocks hard deletion for every account.
-        if (archiveExpected)
-        {
-            await using var archiveProbe = store.Command("""
-                SELECT EXISTS (SELECT 1 FROM public."LegacyCourseCutoverArchive")
-                """);
-            if (await archiveProbe.ExecuteScalarAsync(ct) is true)
-                return HardDeleteDecision.Unavailable;
-        }
         await using(var cmd=store.Command("""
             SELECT EXISTS (
               SELECT 1 FROM pg_catalog.pg_trigger g JOIN pg_catalog.pg_class c ON c.oid=g.tgrelid

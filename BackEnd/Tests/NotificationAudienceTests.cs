@@ -55,9 +55,7 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
     [Theory]
     [InlineData("Class", true, false, false, false)]
     [InlineData("Course", true, true, false, false)]
-    [InlineData("Program", true, true, false, false)]
-    [InlineData("Course", true, true, false, true)]
-    [InlineData("Program", true, true, true, true)]
+    [InlineData("Course", true, true, true, true)]
     public async Task Broadcast_reaches_only_the_chosen_group(string audience, bool a, bool b, bool outsider, bool includeDirectClass)
     {
         var f = await ArrangeAsync();
@@ -66,11 +64,11 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
         if (includeDirectClass)
         {
             var teacherId = (await GetDataAsync(director, "/api/Users?role=Teacher"))[0].GetProperty("id").GetInt32();
-            var classId = await CreateClassAsync(director, teacherId, null, f.ProgramId);
+            var classId = await CreateClassAsync(director, teacherId, null, f.CourseId);
             (await PostAsync(director, $"/api/Classes/{classId}/enroll", new { studentUserId = f.Outsider.Id })).EnsureSuccessStatusCode();
             unrelated = await CreateStudentAsync(director);
         }
-        var targetId = audience switch { "Class" => f.ClassA, "Course" => f.CourseId, _ => f.ProgramId };
+        var targetId = audience switch { "Class" => f.ClassA, "Course" => f.CourseId, _ => f.CourseId };
         var marker = Marker();
 
         var count = await GetDataAsync(director, $"/api/NotificationBroadcasts/audience-count?audience={audience}&targetId={targetId}");
@@ -138,7 +136,18 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var colleague = $"col{Guid.NewGuid():N}"[..12] + "@institute.local";
-        (await PostAsync(director, "/api/Users", new { isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}", email = colleague, fullName = "Colleague", password = Password, role = "Staff" })).EnsureSuccessStatusCode();
+        (await PostAsync(director, "/api/Users", new
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email = colleague,
+    firstName = "Colleague",
+    lastName = "Fixture",
+    password = Password,
+    role = "Staff",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+})).EnsureSuccessStatusCode();
         var staff = await LoginAsync("staff@institute.local", "ChangeMe!123");
         var marker = Marker();
 
@@ -194,7 +203,6 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
     [InlineData("99", null)]
     [InlineData("Class", null)]
     [InlineData("Course", 999999)]
-    [InlineData("Program", 999999)]
     public async Task Broadcast_rejects_a_bad_audience_or_target(string audience, int? targetId)
     {
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
@@ -212,7 +220,7 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
         Assert.NotEqual(HttpStatusCode.OK, res.StatusCode);
     }
 
-    private sealed record Fixture(int ProgramId, int CourseId, int ClassA, (int Id, string Email) StudentA, (int Id, string Email) StudentB, (int Id, string Email) Outsider);
+    private sealed record Fixture(int CatalogCourseId, int CourseId, int ClassA, (int Id, string Email) StudentA, (int Id, string Email) StudentB, (int Id, string Email) Outsider);
 
     /// <summary>A program with one course and two classes; one student in each class and one in no class.</summary>
     private async Task<Fixture> ArrangeAsync()
@@ -220,10 +228,10 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
         var director = await LoginAsync("director@institute.local", "ChangeMe!123");
         var teacherId = (await GetDataAsync(director, "/api/Users?role=Teacher"))[0].GetProperty("id").GetInt32();
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var program = await PostAsync(director, "/api/Programs", new { name = $"Prog {suffix}", code = $"P{suffix}" });
+        var program = await PostAsync(director, "/api/Courses", new { name = $"Prog {suffix}", code = $"P{suffix}" });
         program.EnsureSuccessStatusCode();
-        var programId = Id(await program.Content.ReadAsStringAsync());
-        var course = await PostAsync(director, "/api/Courses", new { programId, name = $"Course {suffix}", levelCode = "B1", defaultCapacity = 10, defaultDurationMinutes = 90 });
+        var catalogCourseId = Id(await program.Content.ReadAsStringAsync());
+        var course = await PostAsync(director, "/api/Courses", new { code = Guid.NewGuid().ToString("N"),   name = $"Course {suffix}"});
         course.EnsureSuccessStatusCode();
         var courseId = Id(await course.Content.ReadAsStringAsync());
 
@@ -234,7 +242,7 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
         var outsider = await CreateStudentAsync(director);
         (await PostAsync(director, $"/api/Classes/{classA}/enroll", new { studentUserId = studentA.Id })).EnsureSuccessStatusCode();
         (await PostAsync(director, $"/api/Classes/{classB}/enroll", new { studentUserId = studentB.Id })).EnsureSuccessStatusCode();
-        return new Fixture(programId, courseId, classA, studentA, studentB, outsider);
+        return new Fixture(courseId, courseId, classA, studentA, studentB, outsider);
     }
 
     private static string Marker() => $"m{Guid.NewGuid():N}";
@@ -242,15 +250,15 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
     private static int Id(string json) =>
         JsonDocument.Parse(json).RootElement.GetProperty("data").GetProperty("id").GetInt32();
 
-    private async Task<int> CreateClassAsync(string token, int teacherUserId, int? courseId, int? programId = null)
+    private async Task<int> CreateClassAsync(string token, int teacherUserId, int? courseId, int? catalogCourseId = null)
     {
         var termId = (await GetDataAsync(token, "/api/Terms"))[0].GetProperty("id").GetInt32();
         var title = $"Aud {Guid.NewGuid():N}"[..14];
-        var res = programId is int directProgramId
-            ? await PostAsync(token, "/api/Classes", new { title, level = "B1", termId, teacherUserId, capacity = 10, programId = directProgramId, plannedSessionCount = 12, sessionDurationMinutes = 90 })
+        var res = catalogCourseId is int directCourseId
+            ? await PostAsync(token, "/api/Classes", new { title, level = "B1", termId, teacherUserId, capacity = 10, courseId = directCourseId, plannedSessionCount = 12, sessionDurationMinutes = 90 })
             : courseId is null
-            ? await PostAsync(token, "/api/Classes", new { title, level = "B1", termId, teacherUserId, capacity = 10 })
-            : await PostAsync(token, $"/api/Courses/{courseId}/classes", new { termId, teacherUserId, title, capacity = 10 });
+            ? await PostAsync(token, "/api/Classes", new {courseId = await TestCatalog.SeedCourseIdAsync(_client, token), plannedSessionCount = 12, sessionDurationMinutes = 60,  title, level = "B1", termId, teacherUserId, capacity = 10 })
+            : await PostAsync(token, "/api/Classes", new { courseId = courseId, level = "B1", plannedSessionCount = 12, sessionDurationMinutes = 60,  termId, teacherUserId, title, capacity = 10 });
         res.EnsureSuccessStatusCode();
         return Id(await res.Content.ReadAsStringAsync());
     }
@@ -258,7 +266,18 @@ public class NotificationAudienceTests : IClassFixture<InstituteApiFactory>
     private async Task<(int Id, string Email)> CreateStudentAsync(string token)
     {
         var email = $"stu{Guid.NewGuid():N}"[..12] + "@institute.local";
-        var res = await PostAsync(token, "/api/Users", new { isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}", email, fullName = "Audience Student", password = Password, role = "Student" });
+        var res = await PostAsync(token, "/api/Users", new
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Audience",
+    lastName = "Student",
+    password = Password,
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         res.EnsureSuccessStatusCode();
         return (Id(await res.Content.ReadAsStringAsync()), email);
     }

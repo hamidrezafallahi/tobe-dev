@@ -8,10 +8,8 @@ public class GradebookWeightPolicy : BaseEntity
     private GradebookWeightPolicy() { }
 
     public int? ClassId { get; private set; }
-    public CourseClass? Class { get; private set; }
+    public Class? Class { get; private set; }
     public int? CourseId { get; private set; }
-    /// <summary>Immutable historical scope in the final Program schema; never an operational Course reference.</summary>
-    public int? ArchivedCourseId { get; private set; }
     public Course? Course { get; private set; }
     public int AttendancePercent { get; private set; }
     public int HomeworkPercent { get; private set; }
@@ -65,7 +63,6 @@ public class GradebookWeightPolicy : BaseEntity
         int quizzesPercent,
         int? currentUserId = null)
     {
-        if (ArchivedCourseId.HasValue) throw new DomainException("Historical grade weights are immutable.");
         EnsureValid(attendancePercent, homeworkPercent, quizzesPercent);
         AttendancePercent = attendancePercent;
         HomeworkPercent = homeworkPercent;

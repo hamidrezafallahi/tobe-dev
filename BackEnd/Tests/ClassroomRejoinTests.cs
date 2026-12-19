@@ -76,7 +76,7 @@ public class ClassroomRejoinTests : IClassFixture<InstituteApiFactory>
 
         var termId = (await GetJsonAsync(director, "/api/Terms")).GetProperty("data")[0].GetProperty("id").GetInt32();
         var classId = await PostForIdAsync(director, "/api/Classes", new
-        {
+        {courseId = await TestCatalog.SeedCourseIdAsync(_client, director), plannedSessionCount = 12, sessionDurationMinutes = 60,
             title = $"RJ {Guid.NewGuid():N}"[..14],
             level = "B1",
             termId,
@@ -86,13 +86,17 @@ public class ClassroomRejoinTests : IClassFixture<InstituteApiFactory>
 
         var email = $"rj{Guid.NewGuid():N}"[..12] + "@institute.local";
         var studentId = await PostForIdAsync(director, "/api/Users", new
-        {
-            isForeignNational = true, username = $"fixture.{Guid.NewGuid():N}",
-            email,
-            fullName = "Rejoin Student",
-            password = "Student#12345",
-            role = "Student"
-        });
+{
+    isForeignNational = true,
+    username = $"fixture.{Guid.NewGuid():N}",
+    email,
+    firstName = "Rejoin",
+    lastName = "Student",
+    password = "Student#12345",
+    role = "Student",
+    phone = "+12025550123",
+    phoneCountryCode = "IR"
+});
         using (var enroll = AuthedJson(director, HttpMethod.Post, $"/api/Classes/{classId}/enroll", new { studentUserId = studentId }))
             (await _client.SendAsync(enroll)).EnsureSuccessStatusCode();
         var student = await LoginAsync(email, "Student#12345");

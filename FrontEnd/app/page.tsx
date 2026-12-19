@@ -6,9 +6,7 @@ import FaqList from "@components/site/FaqList";
 import { ArticleCard, BannerScene, BlogCard, CourseTile, HeroScene, SectionHead } from "@components/site/landing";
 import { classModeKeys } from "@components/site/levels";
 import { Bar, Icon, Lvl, Pill, Stars, type IconName } from "@components/ui/kit";
-import { catalogClassHref } from "@lib/programSeo";
-import { legacyRedirectMap } from "@lib/legacyCourseRedirects";
-import type { ProgramCard } from "@lib/programPublic";
+import { catalogClassHref } from "@lib/coursePublic";
 import { siteBaseUrl, siteName } from "@lib/api";
 import type { MessageKey } from "@lib/i18n/messages";
 import { getI18n } from "@lib/i18n/server";
@@ -21,7 +19,7 @@ import type { GrammarListItem, PublicSchedule, PublicScheduleItem } from "@model
 export const revalidate = 300;
 
 const HIGHLIGHTS: Array<[IconName, MessageKey, MessageKey, string]> = [
-  ["monitorPlay", "homePage.hl.onlineT", "homePage.hl.onlineS", "/programs"],
+  ["monitorPlay", "homePage.hl.onlineT", "homePage.hl.onlineS", "/courses"],
   ["user", "homePage.hl.teachersT", "homePage.hl.teachersS", "/teachers"],
   ["note", "homePage.hl.grammarT", "homePage.hl.grammarS", "/grammar"],
   ["star", "homePage.hl.supportT", "homePage.hl.supportS", "/contact"],
@@ -45,7 +43,7 @@ const FEATURES: Array<[IconName, MessageKey, MessageKey]> = [
 
 export default async function HomePage() {
   const { t, num, fmtTime, fmtWeekday, list } = await getI18n();
-  const [courses, teachers, reviews, schedule, grammar, faqs, articles, programs] = await Promise.all([
+  const [courses, teachers, reviews, schedule, grammar, faqs, articles] = await Promise.all([
     serverGet<PublicCourseCard[]>("PublicCourses",0),
     serverGet<PublicTeacherCard[]>("Teachers"),
     serverGet<InstituteReviews>("Reviews/institute?take=3"),
@@ -53,15 +51,13 @@ export default async function HomePage() {
     serverGet<GrammarListItem[]>("Grammar"),
     getPublishedFaqs(5),
     serverGet<ArticleSummary[]>("Articles"),
-    serverGet<ProgramCard[]>("PublicPrograms",0),
   ]);
   // Newest blog articles first, topped up with grammar lessons so the row always has three cards.
   const latestArticles = (articles ?? []).slice(0, 3);
   const fillGrammar = (grammar ?? []).slice(0, 3 - latestArticles.length);
 
-  const redirected=await legacyRedirectMap(courses,programs);
-  const topPrograms=[...(programs??[])].sort((a,b)=>b.openClassCount-a.openClassCount||a.sortOrder-b.sortOrder||a.id-b.id).slice(0,4);
-  const topCourses = [...(courses ?? [])].filter(c=>!redirected.has(c.id)).sort((a, b) => b.openClassCount - a.openClassCount).slice(0, 4);
+  const topPrograms=[...(courses??[])].sort((a,b)=>b.openClassCount-a.openClassCount||a.id-b.id||a.id-b.id).slice(0,4);
+  const topCourses = [...(courses ?? [])].sort((a, b) => b.openClassCount - a.openClassCount).slice(0, 4);
   const weekClasses = Object.values(
     (schedule?.items ?? [])
       .filter((i) => i.seatsLeft > 0 && new Date(i.endsAtUtc).getTime() > Date.now())
@@ -82,7 +78,7 @@ export default async function HomePage() {
           <Link className="btn pri rnd block" href="/placement-request">
             {t("homePage.ctaPlacement")}
           </Link>
-          <Link className="btn sec rnd" href="/programs">
+          <Link className="btn sec rnd" href="/courses">
             {t("homePage.ctaCourses")}
           </Link>
         </>
@@ -120,7 +116,7 @@ export default async function HomePage() {
                 {t("homePage.start")}
                 <Icon name="arrowL" />
               </Link>
-              <Link className="btn rnd onnavy lg" href="/programs">
+              <Link className="btn rnd onnavy lg" href="/courses">
                 {t("homePage.seeCourses")}
               </Link>
             </div>
@@ -155,7 +151,7 @@ export default async function HomePage() {
       </section>
 
       {topPrograms.length > 0 ? (
-        <section className="py-11 sm:py-15 desktop:py-14 lsect"><div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6"><SectionHead title={t("programPublic.title")} id="program-h" href="/programs"/><div className="grid grid-cols-1 sm:grid-cols-2 desktop:grid-cols-4 gap-4">{topPrograms.map(p=><Link className="card hov flex flex-col gap-2 min-w-0" key={p.id} href={`/programs/${p.id}`}><span className="xs mut">{p.language}</span><b className="h3 break-words">{p.name}</b>{p.shortDescription?<p className="sm break-words">{p.shortDescription}</p>:null}<div className="flex flex-wrap gap-1">{p.levels.map(l=><Lvl key={l} level={l}/>)}</div><span className="sm mut">{t("programPublic.openCount",{count:p.openClassCount})}</span></Link>)}</div></div></section>
+        <section className="py-11 sm:py-15 desktop:py-14 lsect"><div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 flex flex-col gap-6"><SectionHead title={t("programPublic.title")} id="program-h" href="/courses"/><div className="grid grid-cols-1 sm:grid-cols-2 desktop:grid-cols-4 gap-4">{topPrograms.map(p=><Link className="card hov flex flex-col gap-2 min-w-0" key={p.id} href={`/courses/${p.id}`}><span className="xs mut">{p.code}</span><b className="h3 break-words">{p.name}</b>{p.description?<p className="sm break-words">{p.description}</p>:null}<div className="flex flex-wrap gap-1">{p.levels.map(l=><Lvl key={l} level={l}/>)}</div><span className="sm mut">{t("programPublic.openCount",{count:p.openClassCount})}</span></Link>)}</div></div></section>
       ) : null}
       {topCourses.length > 0 ? (
         <section className="py-11 sm:py-15 desktop:py-14 lsect" aria-labelledby="pop-h">
@@ -181,7 +177,7 @@ export default async function HomePage() {
           />
           <div className="ladder">
             {CANDO.map(([l, n, p], i) => (
-              <Link key={l} className="rung" href={`/programs?level=${l}`} style={{ minHeight: 170 + i * 26 }}>
+              <Link key={l} className="rung" href={`/courses?level=${l}`} style={{ minHeight: 170 + i * 26 }}>
                 <span className="rl" style={{ color: i < 2 ? "var(--teal-7)" : i < 4 ? "var(--navy)" : "var(--ink)" }}>
                   {l}
                 </span>
@@ -205,7 +201,7 @@ export default async function HomePage() {
                     <Lvl level={c.level} />
                     <Pill tone={c.seatsLeft < 2 ? "warn" : "teal"}>{t("homePage.seatsLeft", { count: c.seatsLeft })}</Pill>
                   </div>
-                  <b>{c.programName ?? c.courseName ?? c.classTitle}</b>
+                  <b>{c.courseName ?? c.classTitle}</b>
                   <span className="sm mut flex items-center gap-1">
                     <Icon name="clock" size="s" />
                     <span className="tabular-nums">

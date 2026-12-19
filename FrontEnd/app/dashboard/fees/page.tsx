@@ -13,7 +13,7 @@ import { useAction, useApi } from "@lib/useApi";
 import type { FeePlanItem, ResolvedFeePlan } from "@models/index";
 
 type Program = { id: number; name: string; isActive: boolean };
-type ClassRow = { id: number; title: string; courseName?: string | null; programName?: string | null; courseId?: number | null; programId?: number | null; level?: string; termName?: string | null };
+type ClassRow = { id: number; title: string; courseName?: string | null; courseId?: number | null; level?: string; termName?: string | null };
 type Term = { id: number; name: string };
 
 const SOURCE_KEY: Record<string, MessageKey> = { Class: "fees.source.Class", ProgramTerm: "fees.source.ProgramTerm", Program: "fees.source.Program", CourseTerm: "fees.source.CourseTerm", Course: "fees.source.Course", None: "fees.source.None" };
@@ -24,7 +24,7 @@ export default function FeesPage() {
   const formatAmount = (n: number) => new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", { maximumFractionDigits: 2 }).format(n);
   const money = (n?: number | null, currency?: string | null) => n == null ? "—" : `${formatAmount(n)} ${currencyLabel(currency)}`;
   const plans = useApi<FeePlanItem[]>("FeePlans", { id: "fee-plans", fresh: true });
-  const programs = useApi<Program[]>("Programs", { id: "programs" });
+  const programs = useApi<Program[]>("Courses", { id: "programs" });
   const classes = useApi<ClassRow[]>("Classes", { id: "classes-all" });
   const terms = useApi<Term[]>("Terms", { id: "terms" });
   const policy = useApi<{ activateOnPay: boolean; onlineGatewayEnabled: boolean }>("Invoices/billing-policy", { id: "billing-policy" });
@@ -49,17 +49,17 @@ export default function FeesPage() {
   }, []);
 
   const allPlans = plans.data ?? [];
-  const rows = allPlans.filter(p => (filter === "all" ? feeScope(p) !== "course" : feeScope(p) === filter)
-    && (!q.trim() || [p.title, p.programName, p.courseName, p.classTitle, p.termName].join(" ").toLowerCase().includes(q.trim().toLowerCase())));
+  const rows = allPlans.filter(p => (filter === "all" || feeScope(p) === filter)
+    && (!q.trim() || [p.title, p.courseName, p.classTitle, p.termName].join(" ").toLowerCase().includes(q.trim().toLowerCase())));
   const legacyCount = allPlans.filter(p => feeScope(p) === "course").length;
   const currentClass = (classes.data ?? []).find(c => String(c.id) === resolveId);
-  const selectedProgram = form && (programs.data ?? []).find(p => String(p.id) === form.programId);
+  const selectedProgram = form && (programs.data ?? []).find(p => String(p.id) === form.courseId);
   const selectedClass = form && (classes.data ?? []).find(p => String(p.id) === form.classId);
   const match = form ? matchingFee(form, allPlans) : undefined;
   const matchVersion = match ? JSON.stringify([match.id, match.title, match.amount, match.currency]) : null;
   const confirmReplace = matchVersion !== null && confirmedVersion === matchVersion;
   const payload = form ? feePayload(form) : null;
-  const scopeReady = Boolean(form && (form.scope === "program" ? selectedProgram && !programs.error
+  const scopeReady = Boolean(form && (form.scope === "course" ? selectedProgram && !programs.error
     : form.scope === "class" && selectedClass && !classes.error)
     && (form.scope === "class" || !form.termId || (!terms.error && (terms.data ?? []).some(t => String(t.id) === form.termId))));
   const canSave = Boolean(payload && scopeReady && !plans.error && !plans.isFetching && plans.data
@@ -81,7 +81,7 @@ export default function FeesPage() {
     }
   }
   const edit = (p: FeePlanItem) => changeForm(editFeeForm(p));
-  const scopeKey = (p: FeePlanItem): MessageKey => p.scope === "Class" ? "fees.scopeClass" : p.scope === "Program"
+  const scopeKey = (p: FeePlanItem): MessageKey => p.scope === "Class" ? "fees.scopeClass" : p.scope === "Course"
     ? (p.termId == null ? "fees.scopeProgram" : "fees.scopeProgramTerm") : "fees.scopeCourse";
   const amount = form ? parseFeeAmount(form.amount) : null;
 
@@ -119,14 +119,12 @@ export default function FeesPage() {
               <span className="sr-only">{t("fees.colScope")}</span>
               <select data-testid="fee-filter" className="inp" value={filter} onChange={e => setFilter(e.target.value as FeeFilter)}>
                 <option value="all">{t("fees.modernPlans")}</option>
-                <option value="program">{t("fees.scopeProgram")}</option>
+                <option value="course">{t("fees.scopeProgram")}</option>
                 <option value="class">{t("fees.scopeClass")}</option>
-                <option value="course">{t("fees.legacyPlans")} ({legacyCount})</option>
               </select>
             </label>
             <SearchBox value={q} onChange={setQ} placeholder={t("fees.search")} className="search" />
           </div>
-          {filter === "course" ? <div className="note sm flex flex-wrap gap-2"><span className="flex-1">{t("fees.legacyNote")}</span></div> : null}
           <DataTable
             resetKey={filter + q}
             rows={rows}
@@ -138,7 +136,7 @@ export default function FeesPage() {
                 header: t("fees.colName"),
                 cell: (p) => (
                   <span className="flex flex-col gap-3" style={{ gap: 0 }}>
-                    <b className="sm">{p.classTitle ?? p.programName ?? p.courseName ?? (p.archivedCourseId != null ? `#${p.archivedCourseId}` : "—")}</b>
+                    <b className="sm">{p.classTitle ?? p.courseName ?? "—"}</b>
                     {p.title ? <span className="xs mut">{p.title}</span> : null}
                   </span>
                 ),
@@ -149,7 +147,7 @@ export default function FeesPage() {
                 header: "",
                 end: true,
                 cell: (p) => (
-                  <button type="button" data-testid={`edit-fee-${p.id}`} className="btn ghost xs" disabled={!feeScope(p) || feeScope(p) === "course"} onClick={() => edit(p)}>
+                  <button type="button" data-testid={`edit-fee-${p.id}`} className="btn ghost xs" disabled={!feeScope(p)} onClick={() => edit(p)}>
                     {t("fees.edit")}
                   </button>
                 ),
@@ -165,13 +163,12 @@ export default function FeesPage() {
                 {(classes.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
-                    {[c.programName ?? c.courseName, c.level, c.termName].filter(Boolean).map(v => ` · ${v}`).join("")}
+                    {[c.courseName, c.level, c.termName].filter(Boolean).map(v => ` · ${v}`).join("")}
                   </option>
                 ))}
               </select>
             </label>
             {classes.error ? <ErrorNote text={classes.error} onRetry={() => void classes.refetch()} /> : null}
-            {currentClass?.courseId != null ? <p className="xs mut">{t("fees.legacyResolveNote")}</p> : null}
             {resolveId && resolved.error ? <ErrorNote text={resolved.error} onRetry={() => void resolved.refetch()} /> : null}
             {resolveId && resolved.isFetching ? <LoadingCards n={1} /> : null}
             {resolveId && !resolved.isFetching && !resolved.error && effective ? (
@@ -205,17 +202,17 @@ export default function FeesPage() {
       >
         {form ? (
           <form id="fee-form" className="flex flex-col gap-4" onSubmit={(e) => void save(e)}>
-            {form.id ? <p className="well sm">{t("fees.editScopeLocked")}</p> : form.scope === "course" ? <p className="note warn sm">{t("fees.legacyNote")}</p> : (
-              <Seg<"program" | "class">
-                items={[{ value: "program", label: t("fees.programFee") }, { value: "class", label: t("fees.classFee") }]}
+            {form.id ? <p className="well sm">{t("fees.editScopeLocked")}</p> : (
+              <Seg<"course" | "class">
+                items={[{ value: "course", label: t("fees.programFee") }, { value: "class", label: t("fees.classFee") }]}
                 value={form.scope}
                 onChange={v => changeForm({ ...newFeeForm(v), title: form.title, amount: form.amount })}
                 label={t("fees.colScope")} stretch
               />
             )}
-            {form.scope === "program" ? (
+            {form.scope === "course" ? (
               <Field label={t("fees.program")}>
-                <select data-testid="fee-program" className="inp" value={form.programId} disabled={Boolean(form.id) || busy || !!programs.error} onChange={e => changeForm({ ...form, programId: e.target.value })} required>
+                <select data-testid="fee-program" className="inp" value={form.courseId} disabled={Boolean(form.id) || busy || !!programs.error} onChange={e => changeForm({ ...form, courseId: e.target.value })} required>
                   <option value="">{t("fees.pickProgram")}</option>
                   {(programs.data ?? []).map(p => <option key={p.id} value={p.id}>{p.name}{p.isActive ? "" : t("classesAdmin.inactiveParen")}</option>)}
                 </select>
@@ -225,7 +222,7 @@ export default function FeesPage() {
               <Field label={t("fees.class")}>
                 <select data-testid="fee-class" className="inp" value={form.classId} disabled={Boolean(form.id) || busy || !!classes.error} onChange={e => changeForm({ ...form, classId: e.target.value })} required>
                   <option value="">{t("fees.pickClass")}</option>
-                  {(classes.data ?? []).map(c => <option key={c.id} value={c.id}>{[c.title, c.programName ?? c.courseName, c.level, c.termName].filter(Boolean).join(" · ")}</option>)}
+                  {(classes.data ?? []).map(c => <option key={c.id} value={c.id}>{[c.title, c.courseName, c.level, c.termName].filter(Boolean).join(" · ")}</option>)}
                 </select>
                 {classes.error ? <ErrorNote text={classes.error} onRetry={() => void classes.refetch()} /> : null}
               </Field>
@@ -239,7 +236,7 @@ export default function FeesPage() {
                 {terms.error ? <ErrorNote text={terms.error} onRetry={() => void terms.refetch()} /> : null}
               </Field>
             ) : null}
-            {form.scope === "program" ? <p className="xs mut">{t(form.termId ? "fees.programTermHint" : "fees.programDefaultHint")}</p> : null}
+            {form.scope === "course" ? <p className="xs mut">{t(form.termId ? "fees.programTermHint" : "fees.programDefaultHint")}</p> : null}
             <Field label={t("fees.titleLabel")} hint={t("fees.titleHint")}>
               <input data-testid="fee-title" className="inp" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} maxLength={200} required />
             </Field>

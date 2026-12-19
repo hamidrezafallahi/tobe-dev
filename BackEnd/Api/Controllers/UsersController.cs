@@ -46,17 +46,17 @@ public class UsersController(IMediator mediator, IServiceScopeFactory scopeFacto
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateUserRequest request, CancellationToken ct)
         => (await mediator.Send(new CreateUserCommand(
-            request.Email, request.Password, request.FullName, request.Role, request.Phone, User.GetUserId(), request.IsForeignNational, request.Username), ct))
+            request.Email, request.Password, request.FirstName, request.LastName, request.Role, request.Phone, User.GetUserId(), request.IsForeignNational, request.Username, request.PhoneCountryCode), ct))
             .ToActionResult();
 
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateUserRequest request, CancellationToken ct)
         => (await mediator.Send(new UpdateUserCommand(
-            id, request.FullName, request.Phone, request.Role, request.IsActive, request.NewPassword, User.GetUserId(),
+            id, request.FirstName, request.LastName, request.Phone, request.Role, request.IsActive, request.NewPassword, User.GetUserId(),
             Email: request.Email, EmailSpecified: request.EmailSpecified, PhoneSpecified: request.PhoneSpecified,
-            FullNameSpecified: request.FullNameSpecified, IsActiveSpecified: request.IsActiveSpecified,
+            FirstNameSpecified: request.FirstNameSpecified, LastNameSpecified: request.LastNameSpecified, IsActiveSpecified: request.IsActiveSpecified,
             IsForeignNational: request.IsForeignNational, Username: request.Username,
-            LoginIdentitySpecified: request.LoginIdentitySpecified), ct))
+            LoginIdentitySpecified: request.LoginIdentitySpecified, PhoneCountryCode: request.PhoneCountryCode), ct))
             .ToActionResult();
 
     [HttpDelete("{id:int}")]
@@ -75,24 +75,27 @@ public class UsersController(IMediator mediator, IServiceScopeFactory scopeFacto
 /// <summary>Excel workbook containing the users to create or update.</summary>
 public sealed record ImportUsersRequest(IFormFile File);
 
-public record CreateUserRequest(string? Email, string Password, string FullName, string Role, string? Phone,
-    bool? IsForeignNational = null, string? Username = null);
-// Preserve the legacy JSON names, but track explicit null separately from omission.
+public record CreateUserRequest(string? Email, string Password, string FirstName, string LastName, string Role, string? Phone,
+    bool? IsForeignNational = null, string? Username = null, string? PhoneCountryCode = null);
+// Track explicit null separately from omitted profile fields.
 public sealed class UpdateUserRequest
 {
-    private string? _fullName, _email, _phone;
+    private string? _firstName, _lastName, _email, _phone;
     private bool? _isActive, _isForeignNational;
     private string? _username;
     public bool? IsForeignNational { get => _isForeignNational; init { _isForeignNational = value; LoginIdentitySpecified = true; } }
     public string? Username { get => _username; init { _username = value; LoginIdentitySpecified = true; } }
     [JsonIgnore] public bool LoginIdentitySpecified { get; private set; }
-    public string? FullName { get => _fullName; init { _fullName = value; FullNameSpecified = true; } }
+    public string? FirstName { get => _firstName; init { _firstName = value; FirstNameSpecified = true; } }
+    public string? LastName { get => _lastName; init { _lastName = value; LastNameSpecified = true; } }
     public string? Email { get => _email; init { _email = value; EmailSpecified = true; } }
     public string? Phone { get => _phone; init { _phone = value; PhoneSpecified = true; } }
     public bool? IsActive { get => _isActive; init { _isActive = value; IsActiveSpecified = true; } }
     public string? Role { get; init; }
     public string? NewPassword { get; init; }
-    [JsonIgnore] public bool FullNameSpecified { get; private set; }
+    public string? PhoneCountryCode { get; init; }
+    [JsonIgnore] public bool FirstNameSpecified { get; private set; }
+    [JsonIgnore] public bool LastNameSpecified { get; private set; }
     [JsonIgnore] public bool EmailSpecified { get; private set; }
     [JsonIgnore] public bool PhoneSpecified { get; private set; }
     [JsonIgnore] public bool IsActiveSpecified { get; private set; }

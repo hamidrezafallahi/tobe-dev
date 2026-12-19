@@ -102,7 +102,8 @@ public sealed class McpOAuthTests
             await db.Database.MigrateAsync();
             Assert.Empty(await db.Database.GetPendingMigrationsAsync());
             var manager = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
-            await manager.CreateAsync(WorkloadClients.Descriptor(id, secret, [AgentScopes.ArticlesRead], resource));
+            await manager.CreateAsync(WorkloadClients.Descriptor(id, secret,
+                [AgentScopes.ArticlesRead, AgentScopes.VocabularyDraftWrite, AgentScopes.GrammarDraftWrite], resource));
         }
         await app.StartAsync();
         using var http = app.GetTestClient();
@@ -146,6 +147,8 @@ public sealed class McpOAuthTests
         Assert.False(invalidSecret.IsSuccessStatusCode);
         using var ungranted = await Exchange(scopes: AgentScopes.ArticlesRead + " " + AgentScopes.ArticlesPublish);
         Assert.False(ungranted.IsSuccessStatusCode);
+        Assert.Contains(AgentScopes.VocabularyDraftWrite, meta.RootElement.GetProperty("scopes_supported").EnumerateArray().Select(s => s.GetString()));
+        Assert.Contains(AgentScopes.GrammarDraftWrite, meta.RootElement.GetProperty("scopes_supported").EnumerateArray().Select(s => s.GetString()));
         using var good = await Exchange();
         Assert.Equal(HttpStatusCode.OK, good.StatusCode);
         using var json = JsonDocument.Parse(await good.Content.ReadAsStringAsync());
@@ -173,6 +176,9 @@ public sealed class McpOAuthTests
             Assert.InRange(created.Value, DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddSeconds(5));
             Assert.InRange(expires.Value - created.Value, TimeSpan.FromSeconds(299), TimeSpan.FromSeconds(301));
         }
+        using var authoring = await Exchange(scopes: string.Join(" ", AgentScopes.ArticlesRead,
+            AgentScopes.VocabularyDraftWrite, AgentScopes.GrammarDraftWrite));
+        Assert.Equal(HttpStatusCode.OK, authoring.StatusCode);
         using var publicDenied = await Raw("/mcp", token);
         Assert.Equal(HttpStatusCode.Forbidden, publicDenied.StatusCode);
         using var userDenied = await Raw("/mcp/user", token);

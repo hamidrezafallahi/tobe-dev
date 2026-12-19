@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Dtos;
@@ -17,7 +17,7 @@ public class GetClassOccurrencesQueryHandler(IUnitOfWork db)
         GetClassOccurrencesQuery request,
         CancellationToken cancellationToken)
     {
-        var courseClass = await db.CourseClasses.FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
+        var courseClass = await db.Classes.FirstOrDefaultAsync(c => c.Id == request.ClassId, cancellationToken);
         if (courseClass is null)
             return ServiceResult<List<ClassSessionOccurrenceDto>>.NotFound("Class not found.");
 
@@ -49,7 +49,7 @@ public class GetMyOccurrencesQueryHandler(IUnitOfWork db)
             return ServiceResult<List<ClassSessionOccurrenceDto>>.NotFound("User not found.");
 
         var role = user.Role.Name;
-        var classQuery = db.CourseClasses.AsQueryable();
+        var classQuery = db.Classes.AsQueryable();
         if (role.Equals(RoleNames.Student, StringComparison.OrdinalIgnoreCase))
         {
             classQuery = classQuery.Where(c => c.Enrollments.Any(e =>
@@ -119,7 +119,7 @@ public class GetClassPlanningSummaryQueryHandler(IUnitOfWork db)
             return ServiceResult<ClassPlanningSummaryDto>.Forbidden("Only active staff or the assigned teacher can view the class plan.");
 
         var staff = RoleNames.HasStaffAccess(actor.Role.Name);
-        var row = await db.CourseClasses.AsNoTracking()
+        var row = await db.Classes.AsNoTracking()
             .Where(c => c.Id == request.ClassId && (staff || c.TeacherUserId == actor.Id))
             .Select(c => new
             {

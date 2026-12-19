@@ -36,7 +36,7 @@ public static class DatabaseErrorMapper
         ["IX_ClassModules_ClassId_SortOrder"] = "The order of the modules changed meanwhile. Reload the page and try again.",
         ["IX_ClassSessionOccurrences_ClassId_StartsAtUtc"] = "This class already has a session at this time.",
         ["IX_CoursePublicProfiles_CourseId"] = "This course already has a public page.",
-        ["IX_Courses_ProgramId_Name"] = "Course name already exists in this program.",
+        ["IX_Courses_CourseId_Name"] = "Course name already exists in this program.",
         ["IX_FeePlans_ClassId"] = "A fee plan already exists for this class.",
         ["IX_FeePlans_CourseId"] = "A fee plan already exists for this course.",
         ["IX_ContentLanguages_NormalizedName"] = "This language already exists.",

@@ -1,4 +1,4 @@
-﻿using Common;
+using Common;
 using FluentValidation;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Application.Common.Settings;
@@ -13,9 +13,9 @@ using Microsoft.Extensions.Options;
 
 namespace LanguageInstitute.Application.Features.Classes;
 
-public record GetClassesQuery : IRequest<ServiceResult<List<CourseClassDto>>>;
+public record GetClassesQuery : IRequest<ServiceResult<List<ClassDto>>>;
 
-public record GetClassByIdQuery(int Id) : IRequest<ServiceResult<CourseClassDto>>;
+public record GetClassByIdQuery(int Id) : IRequest<ServiceResult<ClassDto>>;
 
 public record GetClassEnrollmentsQuery(int ClassId, string? Status)
     : IRequest<ServiceResult<List<ClassEnrollmentDto>>>;

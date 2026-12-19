@@ -8,6 +8,9 @@ using LanguageInstitute.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace LanguageInstitute.Infrastructure;
 
@@ -20,7 +23,7 @@ public static class DependencyInjection
         services.AddScoped<ISurveySubmissionRepository, SurveySubmissionRepository>();
         AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
-        services.AddDbContext<AppDbContext, FinalProgramDbContext>(options =>
+        services.AddDbContext<AppDbContext>(options =>
         {
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"));
             // Model drift must fail startup; do not suppress PendingModelChangesWarning.
@@ -36,7 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-        services.AddScoped<ICourseClassRepository, CourseClassRepository>();
+        services.AddScoped<IClassRepository, ClassRepository>();
         services.AddScoped<IClassEnrollmentRepository, ClassEnrollmentRepository>();
         services.AddScoped<IEnrollmentStatusChangeRepository, EnrollmentStatusChangeRepository>();
         services.AddScoped<IClassScheduleRepository, ClassScheduleRepository>();
@@ -83,7 +86,7 @@ public static class DependencyInjection
         services.AddScoped<IQuestionBankItemRepository, QuestionBankItemRepository>();
         services.AddScoped<IQuestionBankChoiceRepository, QuestionBankChoiceRepository>();
         services.AddScoped<IAcademicTermRepository, AcademicTermRepository>();
-        services.AddScoped<IAcademicProgramRepository, AcademicProgramRepository>();
+        services.AddScoped<ICourseRepository, CourseRepository>();
         services.AddScoped<IPlacementTestRepository, PlacementTestRepository>();
         services.AddScoped<IPlacementQuestionRepository, PlacementQuestionRepository>();
         services.AddScoped<IPlacementChoiceRepository, PlacementChoiceRepository>();
@@ -108,6 +111,14 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<ICertificateRepository, CertificateRepository>();
         services.AddScoped<IAuditLogWriter, AuditLogWriter>();
+        services.AddSingleton<IPaymentWebhookAuthenticator, KartikWebhookAuthenticator>();
+        var dataProtection = services.AddDataProtection().SetApplicationName("TOBE");
+        if (configuration["DataProtection:KeyRingPath"] is { Length: > 0 } keyRingPath)
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keyRingPath));
+        services.AddHttpClient<IPaymentProvider, KartikPaymentProvider>(client => client.Timeout = TimeSpan.FromSeconds(7));
+        services.AddScoped<IPaymentSettingsProtector, PaymentSettingsProtector>();
+        services.AddScoped<IPaymentProviderSettingRepository, PaymentProviderSettingRepository>();
+        services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
         services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<IPasswordHasherService, PasswordHasherService>();
         services.AddScoped<ISubmissionFileStore, LocalSubmissionFileStore>();
@@ -122,6 +133,7 @@ public static class DependencyInjection
         services.AddSingleton<ICertificatePdfGenerator, QuestCertificatePdfGenerator>();
 
         services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.SectionName));
+        services.AddSingleton<IPostConfigureOptions<BillingOptions>, SandboxBillingEnvironmentPolicy>();
         services.Configure<CertificateOptions>(configuration.GetSection(CertificateOptions.SectionName));
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
         services.Configure<RateLimitingOptions>(configuration.GetSection(RateLimitingOptions.SectionName));
@@ -145,5 +157,14 @@ public static class DependencyInjection
             services.AddScoped<IEmailSender, NullEmailSender>();
 
         return services;
+    }
+}
+
+// The current gateway implementation is synthetic. No configuration flag may enable it in production.
+internal sealed class SandboxBillingEnvironmentPolicy(IHostEnvironment environment) : IPostConfigureOptions<BillingOptions>
+{
+    public void PostConfigure(string? name, BillingOptions options)
+    {
+        if (environment.IsProduction()) options.OnlineGatewayEnabled = false;
     }
 }

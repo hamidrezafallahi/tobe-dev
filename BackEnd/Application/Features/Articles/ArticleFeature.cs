@@ -225,8 +225,8 @@ public class GetArticleAuthorsQueryHandler(IUnitOfWork db)
     {
         var rows = await db.Users
             .Where(u => u.IsActive && ArticleRules.AuthorRoles.Contains(u.Role.Name))
-            .OrderBy(u => u.FullName)
-            .Select(u => new ArticleAuthorOptionDto(u.Id, u.FullName, u.Role.Name))
+            .OrderBy(u => (u.FirstName + " " + u.LastName))
+            .Select(u => new ArticleAuthorOptionDto(u.Id, (u.FirstName + " " + u.LastName), u.Role.Name))
             .ToListAsync(ct);
         return ServiceResult<List<ArticleAuthorOptionDto>>.Ok(rows);
     }

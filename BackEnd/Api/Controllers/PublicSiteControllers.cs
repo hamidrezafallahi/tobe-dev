@@ -18,40 +18,19 @@ internal static class PublicSiteRoles
 [Route("api/[controller]")]
 public class PublicCoursesController(IMediator mediator) : ControllerBase
 {
+    [HttpGet("classes/{classId:int}/placement"), AllowAnonymous]
+    public async Task<IActionResult> Placement(int classId, CancellationToken ct)
+        => (await mediator.Send(new GetPlacementClassSelection(classId), ct)).ToActionResult();
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> List([FromQuery] string? language, [FromQuery] string? level, CancellationToken ct)
-        => (await mediator.Send(new GetPublicCoursesQuery(language, level), ct)).ToActionResult();
+    public async Task<IActionResult> List([FromQuery] string? level, CancellationToken ct)
+        => (await mediator.Send(new GetPublicCoursesQuery(level), ct)).ToActionResult();
 
     [HttpGet("{courseId:int}")]
     [AllowAnonymous]
     public async Task<IActionResult> Get(int courseId, CancellationToken ct)
         => (await mediator.Send(new GetPublicCourseQuery(courseId), ct)).ToActionResult();
 
-    [HttpGet("admin")]
-    [Authorize(Roles = PublicSiteRoles.Staff)]
-    public async Task<IActionResult> Admin(CancellationToken ct)
-        => (await mediator.Send(new GetCoursePublicProfilesAdminQuery(), ct)).ToActionResult();
-
-    [HttpPut("{courseId:int}/profile")]
-    [Authorize(Roles = PublicSiteRoles.Staff)]
-    public async Task<IActionResult> Upsert(int courseId, [FromBody] UpsertCoursePublicProfileRequest request, CancellationToken ct)
-    {
-        var userId = User.GetUserId();
-        if (userId is null) return Unauthorized();
-        return (await mediator.Send(new UpsertCoursePublicProfileCommand(
-            courseId,
-            request.Language,
-            request.ShortDescription,
-            request.Description,
-            request.Highlights,
-            request.Audience,
-            request.ImageUrl,
-            request.TeachingModes,
-            request.IsPublished,
-            request.SortOrder,
-            userId.Value), ct)).ToActionResult();
-    }
 }
 
 /// <summary>Public teacher directory + Staff editing of teacher profiles.</summary>
@@ -203,17 +182,6 @@ public class PlacementRequestsController(IMediator mediator) : ControllerBase
             id, request.Status ?? string.Empty, request.StaffNote, userId.Value), ct)).ToActionResult();
     }
 }
-
-public record UpsertCoursePublicProfileRequest(
-    string Language,
-    string? ShortDescription,
-    string? Description,
-    string? Highlights,
-    string? Audience,
-    string? ImageUrl,
-    List<string>? TeachingModes,
-    bool IsPublished,
-    int SortOrder = 0);
 
 public record TeacherLanguageRequest(string Language, List<string>? Levels);
 
