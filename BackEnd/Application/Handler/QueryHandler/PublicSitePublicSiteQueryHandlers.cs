@@ -81,7 +81,10 @@ public class GetPublicCoursesQueryHandler(IUnitOfWork db)
                 rowClasses.Length,
                 rowClasses.Select(c => c.TeacherUserId.HasValue
                     ? teacherNames.GetValueOrDefault(c.TeacherUserId.Value) : null)
-                    .Where(n => n is not null).Cast<string>().Distinct().ToList()));
+                    .Where(n => n is not null).Cast<string>().Distinct().ToList(),
+                new[] { course.UpdatedAt ?? course.CreatedAt }
+                    .Concat(rowClasses.SelectMany(c => new[] { c.UpdatedAt ?? c.CreatedAt, c.Term.UpdatedAt ?? c.Term.CreatedAt, c.Teacher!.UpdatedAt ?? c.Teacher.CreatedAt }))
+                    .Concat(fees.Where(f => f.CourseId == course.Id || rowClasses.Any(c => c.Id == f.ClassId)).Select(f => f.UpdatedAt ?? f.CreatedAt)).Max()));
         }
         return ServiceResult<List<PublicCourseCardDto>>.Ok(items);
     }
@@ -216,7 +219,9 @@ public class GetPublicTeachersQueryHandler(IUnitOfWork db)
                 TeachingModeNames.ToNames(p.TeachingModes),
                 PublicSiteMap.Languages(p),
                 PublicSiteMap.Rating(byTeacher.GetValueOrDefault(p.UserId) ?? []),
-                p.SortOrder))
+                p.SortOrder,
+                new[] { p.UpdatedAt ?? p.CreatedAt, p.User.UpdatedAt ?? p.User.CreatedAt }
+                    .Concat(p.Languages.Select(l => l.UpdatedAt ?? l.CreatedAt)).Max()))
             .ToList();
 
         return ServiceResult<List<PublicTeacherCardDto>>.Ok(items);

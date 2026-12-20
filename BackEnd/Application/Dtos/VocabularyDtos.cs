@@ -25,4 +25,5 @@ public record VocabularyListDto(
     int TotalCount,
     int PageNumber,
     int PageSize,
-    IReadOnlyList<VocabularyLevelCountDto> LevelCounts);
+    IReadOnlyList<VocabularyLevelCountDto> LevelCounts,
+    DateTime? LastModified = null);

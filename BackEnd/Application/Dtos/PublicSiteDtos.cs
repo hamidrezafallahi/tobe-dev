@@ -15,7 +15,8 @@ public record PublicCourseCardDto(
     decimal? FeeAmount,
     string? FeeCurrency,
     int OpenClassCount,
-    IReadOnlyList<string>? TeacherNames = null);
+    IReadOnlyList<string>? TeacherNames = null,
+    DateTime? LastModified = null);
 
 public record PublicCourseTeacherDto(int TeacherProfileId, string FullName, string? Headline, string? PhotoUrl);
 
@@ -73,7 +74,8 @@ public record PublicTeacherCardDto(
     IReadOnlyList<string> TeachingModes,
     IReadOnlyList<TeacherLanguageDto> Languages,
     RatingSummaryDto Rating,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    DateTime? LastModified = null);
 
 public record TeacherCourseDto(int CourseId, string Name, string Level, bool IsPublicCourse);
 

@@ -99,7 +99,8 @@ public record FaqDto(
     bool IsActive,
     string Question,
     string Answer,
-    int DisplayOrder);
+    int DisplayOrder,
+    DateTime? LastModified = null);
 
 // ---------- contact requests ----------
 

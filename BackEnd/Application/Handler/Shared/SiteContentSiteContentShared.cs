@@ -16,7 +16,7 @@ internal static class SiteContentMap
     public static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
     public static DateTime? Utc(DateTime? value) => value is null ? null : Utc(value.Value);
 
-    public static FaqDto ToDto(Faq f) => new(f.Id, f.IsActive, f.Question, f.Answer, f.DisplayOrder);
+    public static FaqDto ToDto(Faq f) => new(f.Id, f.IsActive, f.Question, f.Answer, f.DisplayOrder, f.UpdatedAt ?? f.CreatedAt);
 
     public static SiteFeedbackDto ToDto(SiteFeedback f) => new(f.Id, f.Message, f.SubmittedOn);
 

@@ -323,7 +323,8 @@ public record GrammarLessonListDto(
     int ReadMinutes = 1,
     bool HasPdf = false,
     int PracticeCount = 0,
-    int LanguageId = 1);
+    int LanguageId = 1,
+    DateTime? LastModified = null);
 
 public record GrammarLessonDto(
     int Id,

@@ -14,9 +14,11 @@ async function read<T>(path: string, revalidate: number): Promise<{ status: numb
  * Server-side GET against the API for public (SEO) list pages. Returns null on any failure so the page
  * still renders (the HTML stays crawlable; data fills in on the next revalidation).
  */
-export async function serverGet<T>(path: string, revalidate = 120): Promise<T | null> {
+export async function serverGet<T>(path: string, revalidate = 120, missingFallback?: T): Promise<T | null> {
   try {
     const { status, data } = await read<T>(path, revalidate);
+    // Optional features may be absent on older releases; real outages must still fail closed.
+    if (status === 404 && missingFallback !== undefined) return missingFallback;
     if (status >= 500) console.error(`serverGet ${path}: API answered ${status}`);
     return data;
   } catch (err) {

@@ -13,6 +13,7 @@ export interface Faq {
   question: string;
   answer: string;
   displayOrder: number;
+  lastModified?: string | null;
 }
 
 export interface ContactRequest {

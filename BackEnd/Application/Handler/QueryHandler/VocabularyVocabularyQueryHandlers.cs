@@ -56,6 +56,7 @@ public class GetVocabularyWordsQueryHandler(IUnitOfWork db)
             query = query.Where(w => w.Level == level);
 
         var total = await query.CountAsync(cancellationToken);
+        var lastModified = await query.Select(w => (DateTime?)(w.UpdatedAt ?? w.CreatedAt)).MaxAsync(cancellationToken);
 
         var words = await query
             .OrderByDescending(w => w.CreatedAt)
@@ -70,6 +71,6 @@ public class GetVocabularyWordsQueryHandler(IUnitOfWork db)
 
         return ServiceResult<VocabularyListDto>.Ok(new VocabularyListDto(
             rows, total, page, size,
-            levelCounts.OrderBy(c => c.Level is null).ThenBy(c => c.Level).ToList()));
+            levelCounts.OrderBy(c => c.Level is null).ThenBy(c => c.Level).ToList(), lastModified));
     }
 }

@@ -81,7 +81,8 @@ internal static class GrammarMap
         l.Id, l.Title, l.Slug, l.Summary, l.Level, l.IsPublished, l.ContentMd,
         l.ReadMinutes(),
         !string.IsNullOrWhiteSpace(l.PdfPath),
-        l.PracticeQuestions.Count(q => !q.IsDeleted), l.LanguageId);
+        l.PracticeQuestions.Count(q => !q.IsDeleted), l.LanguageId,
+        new[] { l.UpdatedAt ?? l.CreatedAt }.Concat(l.PracticeQuestions.Select(q => q.UpdatedAt ?? q.CreatedAt)).Max());
 
     public static List<GrammarPracticeDto> Practice(GrammarLesson lesson) =>
         lesson.PracticeQuestions
