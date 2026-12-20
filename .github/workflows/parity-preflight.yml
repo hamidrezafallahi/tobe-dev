@@ -1,0 +1,40 @@
+name: Inspect Parity Release Configuration
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/parity-preflight.yml']
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect non-secret feature flags and key consistency
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          script: |
+            set -eu
+            cd /opt/tobe-prod
+            git log -1 --format='%H %s'
+            git diff --name-only HEAD
+            python3 - <<'PY'
+            import json,subprocess,re
+            from pathlib import Path
+            def environment(name):
+                data=json.loads(subprocess.check_output(['docker','inspect',name],text=True))[0]
+                return dict(x.split('=',1) for x in data['Config']['Env'] if '=' in x)
+            backend=environment('institute-backend-prod');frontend=environment('institute-frontend-prod')
+            flags=['AgentInterface__Enabled','AgentInterface__ProductionEnabled','AgentInterface__PublicOrigin','AgentInterface__ServiceEnabled','AgentInterface__UserEnabled','McpIdentity__Enabled','McpIdentity__ProductionEnabled','IndexNow__Enabled','IndexNow__SiteUrl']
+            print('Public feature flags:',json.dumps({key:backend.get(key) for key in flags}))
+            bk=backend.get('IndexNow__Key','').strip();fk=frontend.get('INDEXNOW_KEY','').strip()
+            print('Key state:',json.dumps({'backendConfigured':bool(re.fullmatch('[A-Za-z0-9-]{8,128}',bk)),'frontendConfigured':bool(re.fullmatch('[A-Za-z0-9-]{8,128}',fk)),'keysMatch':bool(bk and bk==fk),'matchesExistingPublicKey':bk=='1498f1100a2d4c8dac63436b6227d66b'}))
+            private=Path('.env.mcp')
+            values=dict(line.split('=',1) for line in private.read_text().splitlines() if '=' in line and not line.lstrip().startswith('#')) if private.exists() else {}
+            allowed=['AgentInterface__Enabled','AgentInterface__ProductionEnabled','AgentInterface__PublicOrigin','AgentInterface__ServiceEnabled','AgentInterface__UserEnabled','McpIdentity__Enabled','IndexNow__Enabled']
+            print('Private env file exists:',private.exists())
+            print('Non-secret explicit overrides:',json.dumps({key:values.get(key) for key in allowed if key in values}))
+            PY
