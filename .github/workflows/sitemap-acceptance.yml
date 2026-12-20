@@ -12,14 +12,20 @@ jobs:
   verify-sitemap:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - name: Fast-forward reviewed ops configuration and verify sitemap
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          OPS_READ_TOKEN: ${{ github.token }}
+          OPS_READ_USER: ${{ github.actor }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.VPS_PORT }}
+          envs: OPS_READ_TOKEN,OPS_READ_USER
           script: |
             set -eu
             cd /opt/tobe-prod
@@ -34,7 +40,14 @@ jobs:
             # The normal deploy pull warned; use the requested canonical Gitea repo explicitly.
             # Refuse divergence, unexpected remote revisions and overlapping local edits.
             expected=db5d5790fc5cb4dbf89264f0ee0bef8d44da6c6e
-            GIT_TERMINAL_PROMPT=0 git -c credential.helper= fetch https://git.rooshakshop.ir/hamidreza/tobe-prod.git master
+            test -n "${OPS_READ_TOKEN:-}"
+            # Authentication is process-local: never persist the CI token in git config or URLs.
+            ops_auth="$(printf '%s' "$OPS_READ_USER:$OPS_READ_TOKEN" | base64 | tr -d '\n')"
+            GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 \
+              GIT_CONFIG_KEY_0=http.https://git.rooshakshop.ir/.extraHeader \
+              GIT_CONFIG_VALUE_0="Authorization: Basic $ops_auth" \
+              git -c credential.helper= fetch https://git.rooshakshop.ir/hamidreza/tobe-prod.git master
+            unset ops_auth OPS_READ_TOKEN OPS_READ_USER
             test "$(git rev-parse FETCH_HEAD)" = "$expected"
             git merge-base --is-ancestor HEAD "$expected"
             git merge --ff-only "$expected"
