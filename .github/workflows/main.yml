@@ -47,8 +47,8 @@ jobs:
             NEXT_PUBLIC_SITE_URL=https://2blanguage.com
             NEXT_PUBLIC_SITE_NAME=کالج زبان tobe
             INTERNAL_SERVER_SIDE_API_URL=http://backend:8080
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # cache-from: type=gha
+          # cache-to: type=gha,mode=max
           provenance: false
           sbom: false
 
@@ -70,8 +70,8 @@ jobs:
           push: true
           tags: |
             ${{ secrets.DOCKER_USERNAME }}/institute-backend:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # cache-from: type=gha
+          # cache-to: type=gha,mode=max
           provenance: false
           sbom: false
 
@@ -95,8 +95,8 @@ jobs:
           push: true
           tags: |
             ${{ secrets.DOCKER_USERNAME }}/institute-media-bot:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # cache-from: type=gha
+          # cache-to: type=gha,mode=max
           provenance: false
           sbom: false
 
