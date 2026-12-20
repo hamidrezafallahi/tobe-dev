@@ -1,7 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using LanguageInstitute.Application.Common.IndexNow;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -12,11 +11,9 @@ public sealed class IndexNowService(
     IHttpClientFactory httpClientFactory,
     IConfiguration configuration,
     IHostEnvironment environment,
-    IMemoryCache cache,
     ILogger<IndexNowService> logger)
 {
     public const string HttpClientName = "IndexNow";
-    private static readonly TimeSpan DuplicateWindow = TimeSpan.FromMinutes(2);
     public const int MaxBatch = 100;
 
     public bool IsConfigured
@@ -62,9 +59,7 @@ public sealed class IndexNowService(
                 continue;
             }
 
-            if (cache.TryGetValue("indexnow:" + normalized, out _))
-                continue;
-            accepted.Add(normalized);
+            if (!accepted.Contains(normalized, StringComparer.Ordinal)) accepted.Add(normalized);
         }
 
         if (accepted.Count == 0)
@@ -105,8 +100,6 @@ public sealed class IndexNowService(
             var status = (int)response.StatusCode;
             if (IndexNowUrlPolicy.IsAcceptedStatus(status))
             {
-                foreach (var url in batch)
-                    cache.Set("indexnow:" + url, true, DuplicateWindow);
 
                 logger.LogInformation(
                     "IndexNow accepted {Count} URL(s) with HTTP {StatusCode}. Acceptance is a receipt, not proof of indexing.",
@@ -125,6 +118,7 @@ public sealed class IndexNowService(
                 "IndexNow rejected {Count} URL(s) with HTTP {StatusCode}. The notification will not be retried.",
                 batch.Length,
                 status);
+            throw new IndexNowRejectedException(status);
         }
     }
 
@@ -142,4 +136,9 @@ public sealed class IndexNowService(
         [JsonPropertyName("urlList")]
         public List<string> UrlList { get; set; } = [];
     }
+}
+
+public sealed class IndexNowRejectedException(int status) : Exception($"IndexNow rejected HTTP {status}.")
+{
+    public int Status { get; } = status;
 }

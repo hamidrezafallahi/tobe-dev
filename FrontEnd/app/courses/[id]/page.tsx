@@ -1,12 +1,12 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PublicShell from "@components/shell/PublicShell";
 import { JsonLd, ReviewCard } from "@components/site/blocks";
 import { Crumbs, Lvl, Money } from "@components/ui/kit";
-import { siteBaseUrl } from "@lib/api";
 import { getI18n } from "@lib/i18n/server";
-import { breadcrumbLd, offerLd, organizationLd, orgId } from "@lib/jsonld";
+import { breadcrumbLd, courseLd, organizationLd } from "@lib/jsonld";
 import { serverGetRecord } from "@lib/serverApi";
 import type { PublicCourseDetail } from "@models/index";
 
@@ -20,7 +20,8 @@ async function load(id: string) {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const course = await load(id);
-  return { title: course?.name, description: course?.description ?? undefined, alternates: { canonical: `/courses/${id}` } };
+  if (!course) return { robots: { index: false, follow: true } };
+  return publicMetadata(`/courses/${id}`, { title: course.name, description: course.description || `${course.name} · ${course.code}`, alternates: { canonical: `/courses/${id}` } });
 }
 
 export default async function CoursePage({ params }: { params: Promise<{ id: string }> }) {
@@ -28,20 +29,6 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
   const course = await load(id);
   if (!course) notFound();
   const { t } = await getI18n();
-  const url = `${siteBaseUrl}/courses/${course.id}`;
-  const instances = course.openClasses.map((c) => ({
-    "@type": "CourseInstance",
-    "@id": `${url}#class-${c.id}`,
-    name: c.title,
-    courseMode: c.deliveryMode?.toLowerCase() === "online" ? "Online" : c.deliveryMode,
-    startDate: c.termStartDate,
-    endDate: c.termEndDate,
-    ...(c.durationMinutes ? { courseWorkload: `PT${c.durationMinutes}M` } : {}),
-    ...(c.teacherName ? { instructor: { "@type": "Person", name: c.teacherName } } : {}),
-    ...(offerLd(c.feeAmount, c.feeCurrency, url, c.seatsLeft > 0 ? "https://schema.org/InStock" : "https://schema.org/SoldOut")
-      ? { offers: offerLd(c.feeAmount, c.feeCurrency, url, c.seatsLeft > 0 ? "https://schema.org/InStock" : "https://schema.org/SoldOut") }
-      : {}),
-  }));
 
   return (
     <PublicShell active="courses">
@@ -50,17 +37,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
           "@context": "https://schema.org",
           "@graph": [
             organizationLd(),
-            {
-              "@type": "Course",
-              "@id": `${url}#course`,
-              name: course.name,
-              description: course.description ?? undefined,
-              url,
-              courseCode: course.code,
-              provider: { "@id": orgId },
-              ...(course.feeAmount != null ? { offers: offerLd(course.feeAmount, course.feeCurrency, url) } : {}),
-              ...(instances.length ? { hasCourseInstance: instances } : {}),
-            },
+            courseLd(course),
             breadcrumbLd([
               { name: t("crumbs.home"), path: "/" },
               { name: t("coursesPage.title"), path: "/courses" },

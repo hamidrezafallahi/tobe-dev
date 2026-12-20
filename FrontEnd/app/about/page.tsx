@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -16,11 +17,11 @@ export const revalidate = 600;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return {
+  return publicMetadata("/about", {
     title: t("aboutPage.title"),
     description: "آشنایی با مؤسسه، مأموریت و شیوهٔ کلاس‌های آنلاین زندهٔ زبان در گروه‌های کوچک.",
     alternates: { canonical: "/about" },
-  };
+  });
 }
 
 const WHY: Array<[Parameters<typeof Icon>[0]["name"], MessageKey, MessageKey]> = [

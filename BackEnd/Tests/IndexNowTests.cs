@@ -83,7 +83,6 @@ public sealed class IndexNowTests
             new StubFactory(handler),
             config,
             new StubEnvironment(environment),
-            new MemoryCache(new MemoryCacheOptions()),
             NullLogger<IndexNowService>.Instance);
     }
 

@@ -3903,6 +3903,27 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations.Application
                     b.ToTable("PlacementTests", (string)null);
                 });
 
+            modelBuilder.Entity("LanguageInstitute.Domain.Entities.PublicAnalyticsCounter", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PageKind")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Event")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<long>("Count")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Day", "PageKind", "Event");
+
+                    b.ToTable("PublicAnalyticsCounter");
+                });
+
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.QuestionBankChoice", b =>
                 {
                     b.Property<int>("Id")
@@ -4453,6 +4474,69 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations.Application
                         .IsUnique();
 
                     b.ToTable("Roles");
+                });
+
+            modelBuilder.Entity("LanguageInstitute.Domain.Entities.SeoSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CanonicalPath")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("DescriptionEn")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("DescriptionFa")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("MatchPrefix")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("OgImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("RobotsFollow")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RobotsIndex")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RoutePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("TitleEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("TitleFa")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoutePath", "MatchPrefix")
+                        .IsUnique();
+
+                    b.ToTable("SeoSettings");
                 });
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.SessionFeedback", b =>
@@ -5654,6 +5738,42 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations.Application
                     b.HasIndex("UserId");
 
                     b.ToTable("WebPushSubscriptions", (string)null);
+                });
+
+            modelBuilder.Entity("LanguageInstitute.Infrastructure.Persistence.IndexNowOutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("AvailableAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid?>("LeaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PathsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompletedAtUtc", "AvailableAtUtc");
+
+                    b.ToTable("IndexNowOutbox", (string)null);
                 });
 
             modelBuilder.Entity("LanguageInstitute.Domain.Entities.Article", b =>

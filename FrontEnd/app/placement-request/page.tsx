@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -13,11 +14,11 @@ import PlacementRequestClient from "./PlacementRequestClient";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return {
+  return publicMetadata("/placement-request", {
     title: t("placementPage.title"),
     description: "درخواست تعیین سطح رایگان در سه مرحلهٔ کوتاه؛ همکاران ما برای آزمون شفاهی و کتبی ۲۰ دقیقه‌ای با شما تماس می‌گیرند.",
     alternates: { canonical: "/placement-request" },
-  };
+  });
 }
 
 export const revalidate = 600;

@@ -1,5 +1,7 @@
 "use client";
 
+import { trackPublicEvent } from "@lib/publicAnalytics";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -143,6 +145,7 @@ export default function PlacementRequestClient({ languages, selection, invalidSe
     });
     const failure = failureFromRtk(result);
     if (!failure) {
+      trackPublicEvent("placement-request", "placement_request_completed");
       setDone({ phone });
       return;
     }

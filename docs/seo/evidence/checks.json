@@ -1,0 +1,23 @@
+{
+  "backendBuild": "passed",
+  "frontendBuild": "passed on retry; existing Next security advisory observed",
+  "focusedTests": {
+    "passed": 49,
+    "skippedPostgreSqlOAuth": 2,
+    "failed": 0
+  },
+  "businessRegression": {
+    "passed": 27,
+    "failed": 2,
+    "bothFailuresReproducedOnPristineMaster": true
+  },
+  "helperAndMetadataRegression": "passed",
+  "i18nRegression": "passed",
+  "efModelSnapshot": "no changes",
+  "composeDevelopment": "valid",
+  "composeProduction": "valid",
+  "nginx": "static MCP assertions passed; runtime nginx -t pending",
+  "n8n": "six inactive graphs; execution pending",
+  "localRenderedSsr": "blocked by automatic approval review",
+  "productionDeployment": "not performed"
+}

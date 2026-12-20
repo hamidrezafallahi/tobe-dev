@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -27,12 +28,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { t } = await getI18n();
   if (!tp) return { title: t("teacherPage.notFound") };
   const description = tp.headline || `پروفایل ${tp.fullName}، استاد زبان در ${siteName}.`;
-  return {
+  return publicMetadata(`/teachers/${tp.id}`, {
     title: tp.fullName,
     description,
     alternates: { canonical: `/teachers/${tp.id}` },
     openGraph: { title: tp.fullName, description, images: tp.photoUrl ? [tp.photoUrl] : undefined, type: "profile" },
-  };
+  });
 }
 
 function isEmbeddable(url: string) {

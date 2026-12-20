@@ -8,6 +8,9 @@ public sealed class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
+    public DbSet<IndexNowOutboxMessage> IndexNowOutbox => Set<IndexNowOutboxMessage>();
+
+    public DbSet<SeoSetting> SeoSettings => Set<SeoSetting>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();

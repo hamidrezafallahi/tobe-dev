@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { permanentRedirect } from "next/navigation";
@@ -17,11 +18,11 @@ export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return {
+  return publicMetadata("/courses", {
     title: t("coursesPage.title"),
     description: "دوره‌های فعال ترم با سطح، تعداد جلسه، ظرفیت، استاد و شهریه؛ کلاس زبان آنلاین ترمی در گروه‌های حداکثر ۱۰ نفره.",
     alternates: { canonical: "/courses" },
-  };
+  });
 }
 
 export default async function CoursesPage({ searchParams }: { searchParams: Promise<{ level?: string; lang?: string }> }) {

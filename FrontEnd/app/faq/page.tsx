@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -13,12 +14,12 @@ export async function generateMetadata(): Promise<Metadata> {
   // Until the panel publishes a question the page is only an empty state, so keep it out of search results.
   const faqs = await getPublishedFaqs();
   const { t } = await getI18n();
-  return {
+  return publicMetadata("/faq", {
     title: t("faqPage.title"),
     description: "پاسخ کوتاه پرسش‌های رایج پیش از ثبت‌نام: کلاس آنلاین، تعداد زبان‌آموزان هر کلاس، تعیین سطح، گواهی و پرداخت.",
     alternates: { canonical: "/faq" },
     robots: faqs.length ? undefined : { index: false, follow: true },
-  };
+  });
 }
 
 export const revalidate = 60;

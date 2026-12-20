@@ -22,7 +22,9 @@
         "smoke:a11y": "node scripts/a11y-smoke.mjs",
         "smoke:developer": "node scripts/developer-ui-smoke.mjs",
         "smoke:freeze": "node scripts/freeze-p099-smoke.mjs",
-        "smoke:responsive": "node scripts/responsive-mobile-smoke.mjs"
+        "smoke:responsive": "node scripts/responsive-mobile-smoke.mjs",
+        "test:seo": "node scripts/seo-regression.mjs",
+        "test:mcp": "node scripts/mcp-acceptance.mjs"
     },
     "dependencies": {
         "@microsoft/signalr": "^10.0.11",

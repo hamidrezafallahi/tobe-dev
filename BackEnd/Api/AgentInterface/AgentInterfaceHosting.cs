@@ -48,6 +48,7 @@ public static class AgentInterfaceHosting
                 {
                     await StudioArticleTools.AddAuthorizedTools(http, tools);
                     await ContentAuthoringTools.AddAuthorizedTools(http, tools);
+                    await AdministrativeSeoTools.AddAuthorizedTools(http, tools);
                 }
                 if (http.Request.Path.Value == Path && config.GetValue<bool>("AgentInterface:Enabled"))
                 {

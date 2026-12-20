@@ -36,6 +36,11 @@ public class Program
             foreach (var address in builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [])
                 options.KnownProxies.Add(IPAddress.Parse(address));
         });
+        builder.Services.AddRateLimiter(options => {
+            options.AddPolicy("public-analytics", http => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                http.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions {
+                    PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
+        });
         builder.Services.AddControllers();
         builder.Services.AddApiErrorResponses();
         builder.Services.AddEndpointsApiExplorer();
@@ -183,8 +188,11 @@ public class Program
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseGuestAccessFence();
-        if (mcpTransportEnabled || RateLimitingSetup.IsEnabled(app.Configuration, app.Environment))
+        if (RateLimitingSetup.IsEnabled(app.Configuration, app.Environment))
             app.UseRateLimiter();
+        else
+            app.UseWhen(http => http.Request.Path.StartsWithSegments("/api/PublicAnalytics") ||
+                mcpTransportEnabled && http.Request.Path.StartsWithSegments("/mcp"), branch => branch.UseRateLimiter());
 
         app.MapControllers();
         if (mcpTransportEnabled && app.Configuration.GetValue<bool>("AgentInterface:Enabled"))

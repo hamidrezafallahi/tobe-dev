@@ -1,108 +1,103 @@
-using System.Runtime.CompilerServices;
+using System.Text.Json;
 using LanguageInstitute.Application.Common.IndexNow;
-using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Domain.Entities;
+using LanguageInstitute.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace LanguageInstitute.Infrastructure.Persistence;
 
-public sealed class IndexNowSaveChangesInterceptor(IIndexNowNotifier notifier) : SaveChangesInterceptor
+/// <summary>Outbox rows and content are saved atomically, including explicit transactions.</summary>
+public sealed class IndexNowSaveChangesInterceptor : SaveChangesInterceptor
 {
-    private static readonly ConditionalWeakTable<DbContext, PendingIndexNow> Pending = [];
-
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
-        CaptureOriginals(eventData.Context);
-        return base.SavingChanges(eventData, result);
+        Capture(eventData.Context);
+        return result;
     }
 
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
-        CaptureOriginals(eventData.Context);
-        return base.SavingChangesAsync(eventData, result, cancellationToken);
+        Capture(eventData.Context);
+        return ValueTask.FromResult(result);
     }
 
-    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
-    {
-        QueueAfterSave(eventData.Context);
-        if (eventData.Context?.Database.CurrentTransaction is null)
-            FlushAsync(eventData.Context, CancellationToken.None).GetAwaiter().GetResult();
-        return base.SavedChanges(eventData, result);
-    }
-
-    public override async ValueTask<int> SavedChangesAsync(
-        SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
-    {
-        QueueAfterSave(eventData.Context);
-        await FlushIfNoTransactionAsync(eventData.Context, cancellationToken);
-        return await base.SavedChangesAsync(eventData, result, cancellationToken);
-    }
-
-    internal static PendingIndexNow For(DbContext context) => Pending.GetValue(context, _ => new PendingIndexNow());
-
-    internal async Task FlushAsync(DbContext? context, CancellationToken cancellationToken)
-    {
-        if (context is null || !Pending.TryGetValue(context, out var pending) || pending.Paths.Count == 0)
-            return;
-        var paths = pending.Paths.ToArray();
-        pending.Paths.Clear();
-        pending.Originals.Clear();
-        await IndexNowPaths.NotifyAsync(notifier, cancellationToken, paths);
-    }
-
-    internal static void Discard(DbContext? context)
-    {
-        if (context is null || !Pending.TryGetValue(context, out var pending))
-            return;
-        pending.Paths.Clear();
-        pending.Originals.Clear();
-    }
-
-    private static void CaptureOriginals(DbContext? context)
+    private static void Capture(DbContext? context)
     {
         if (context is null) return;
-        var pending = For(context);
-        pending.Originals.Clear();
-        foreach (var entry in context.ChangeTracker.Entries())
+        context.ChangeTracker.DetectChanges();
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        // Snapshot before SaveChanges accepts states or detaches hard-deleted rows.
+        foreach (var entry in context.ChangeTracker.Entries().ToArray())
         {
-            if (entry.State is not (EntityState.Modified or EntityState.Deleted))
-                continue;
-            pending.Originals[entry.Entity] = Snapshot(entry);
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) continue;
+            var original = entry.State == EntityState.Added ? null : entry.Properties
+                .ToDictionary(p => p.Metadata.Name, p => p.OriginalValue, StringComparer.Ordinal);
+            Collect(context, entry, original, paths);
         }
-    }
-
-    private void QueueAfterSave(DbContext? context)
-    {
-        if (context is null) return;
-        var pending = For(context);
-        foreach (var entry in context.ChangeTracker.Entries())
+        // Public home/teacher cards and the weekly schedule embed the same catalog data.
+        if (paths.Contains(IndexNowPaths.Courses) || paths.Contains(IndexNowPaths.Schedule))
         {
-            pending.Originals.TryGetValue(entry.Entity, out var original);
-            Collect(context, entry, original, pending.Paths);
+            paths.Add(IndexNowPaths.Home);
+            paths.Add(IndexNowPaths.Teachers);
         }
-    }
-
-    private async Task FlushIfNoTransactionAsync(DbContext? context, CancellationToken cancellationToken)
-    {
-        if (context?.Database.CurrentTransaction is null)
-            await FlushAsync(context, cancellationToken);
-    }
-
-    private static Dictionary<string, object?> Snapshot(EntityEntry entry)
-    {
-        var values = new Dictionary<string, object?>(StringComparer.Ordinal);
-        foreach (var property in entry.Properties)
-            values[property.Metadata.Name] = property.OriginalValue;
-        return values;
+        if (paths.Contains(IndexNowPaths.Articles) || paths.Contains(IndexNowPaths.Grammar) ||
+            paths.Contains(IndexNowPaths.Faq) || paths.Contains(IndexNowPaths.Teachers))
+            paths.Add(IndexNowPaths.Home);
+        if (paths.Contains(IndexNowPaths.Teachers)) paths.Add(IndexNowPaths.Schedule);
+        if (paths.Count == 0) return;
+        // A failed SaveChanges leaves this row Added. Merge into it on retry.
+        var pending = context.ChangeTracker.Entries<IndexNowOutboxMessage>()
+            .FirstOrDefault(e => e.State == EntityState.Added)?.Entity;
+        if (pending is null)
+        {
+            pending = new IndexNowOutboxMessage();
+            context.Add(pending);
+        }
+        paths.UnionWith(JsonSerializer.Deserialize<string[]>(pending.PathsJson) ?? []);
+        pending.PathsJson = JsonSerializer.Serialize(paths.Order(StringComparer.Ordinal));
     }
 
     private static void Collect(DbContext context, EntityEntry entry, Dictionary<string, object?>? original, HashSet<string> paths)
     {
         switch (entry.Entity)
         {
+            case SeoSetting setting:
+                paths.Add(setting.RoutePath);
+                if (original?.GetValueOrDefault("RoutePath") is string previousPath) paths.Add(previousPath);
+                break;
+            case User user when context.Set<TeacherProfile>().Any(x => x.UserId == user.Id && x.IsPublished):
+                paths.Add(IndexNowPaths.Teachers);
+                paths.Add(IndexNowPaths.Courses);
+                paths.Add(IndexNowPaths.Home);
+                break;
+            case Review review:
+                if (review.Status == ReviewStatus.Approved || original?.GetValueOrDefault("Status") is ReviewStatus.Approved)
+                {
+                    paths.Add(IndexNowPaths.Home);
+                    paths.Add(IndexNowPaths.About);
+                    paths.Add(IndexNowPaths.Teachers);
+                    paths.Add(IndexNowPaths.Courses);
+                }
+                break;
+            case Tag:
+            case ArticleTag:
+                paths.Add(IndexNowPaths.Articles);
+                break;
+            case TeacherProfileLanguage:
+                // Public teacher names/languages also appear on course and home cards.
+                paths.Add(IndexNowPaths.Teachers);
+                paths.Add(IndexNowPaths.Courses);
+                paths.Add(IndexNowPaths.Home);
+                break;
+            case ClassEnrollment:
+            case WaitlistEntry:
+                // Availability can change without modifying the Class entity.
+                paths.Add(IndexNowPaths.Courses);
+                paths.Add(IndexNowPaths.Schedule);
+                break;
             case Course course:
                 CollectCourse(course, original, paths);
                 break;
@@ -124,8 +119,9 @@ public sealed class IndexNowSaveChangesInterceptor(IIndexNowNotifier notifier) :
             case GrammarLesson lesson:
                 CollectGrammar(lesson, original, paths);
                 break;
-            case VocabularyWord:
-                paths.Add(IndexNowPaths.Vocabulary);
+            case VocabularyWord word:
+                if (word.IsPublished && !word.IsDeleted || original is not null && Flag(original, "IsPublished") && !Flag(original, "IsDeleted"))
+                    paths.Add(IndexNowPaths.Vocabulary);
                 break;
             case ContentLanguage:
                 paths.Add(IndexNowPaths.Vocabulary);
@@ -133,6 +129,8 @@ public sealed class IndexNowSaveChangesInterceptor(IIndexNowNotifier notifier) :
                 break;
             case TeacherProfile profile:
                 CollectTeacher(profile, original, paths);
+                paths.Add(IndexNowPaths.Courses);
+                paths.Add(IndexNowPaths.Home);
                 break;
             case Faq faq:
                 if (WasOrIsPublic(faq, original))
@@ -190,6 +188,10 @@ public sealed class IndexNowSaveChangesInterceptor(IIndexNowNotifier notifier) :
         paths.Add(IndexNowPaths.Schedule);
         var courseId = fee.CourseId ?? Int(original, "CourseId");
         if (courseId > 0) paths.Add(IndexNowPaths.Course(courseId));
+        var previousCourse = Int(original, "CourseId");
+        if (previousCourse > 0) paths.Add(IndexNowPaths.Course(previousCourse));
+        var previousClass = Int(original, "ClassId");
+        if (previousClass > 0) CollectClassId(context, previousClass, paths);
         var classId = fee.ClassId ?? Int(original, "ClassId");
         if (classId > 0) CollectClassId(context, classId, paths);
     }
@@ -247,38 +249,4 @@ public sealed class IndexNowSaveChangesInterceptor(IIndexNowNotifier notifier) :
     private static int Int(Dictionary<string, object?>? values, string name) =>
         values is not null && values.TryGetValue(name, out var value) && value is int number ? number : 0;
 
-    internal sealed class PendingIndexNow
-    {
-        public HashSet<string> Paths { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<object, Dictionary<string, object?>> Originals { get; } = new(ReferenceEqualityComparer.Instance);
-    }
-}
-
-public sealed class IndexNowTransactionInterceptor(IndexNowSaveChangesInterceptor saves) : DbTransactionInterceptor
-{
-    public override void TransactionCommitted(System.Data.Common.DbTransaction transaction, TransactionEndEventData eventData)
-    {
-        saves.FlushAsync(eventData.Context, CancellationToken.None).GetAwaiter().GetResult();
-        base.TransactionCommitted(transaction, eventData);
-    }
-
-    public override async Task TransactionCommittedAsync(
-        System.Data.Common.DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
-    {
-        await saves.FlushAsync(eventData.Context, cancellationToken);
-        await base.TransactionCommittedAsync(transaction, eventData, cancellationToken);
-    }
-
-    public override void TransactionRolledBack(System.Data.Common.DbTransaction transaction, TransactionEndEventData eventData)
-    {
-        IndexNowSaveChangesInterceptor.Discard(eventData.Context);
-        base.TransactionRolledBack(transaction, eventData);
-    }
-
-    public override Task TransactionRolledBackAsync(
-        System.Data.Common.DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
-    {
-        IndexNowSaveChangesInterceptor.Discard(eventData.Context);
-        return base.TransactionRolledBackAsync(transaction, eventData, cancellationToken);
-    }
 }

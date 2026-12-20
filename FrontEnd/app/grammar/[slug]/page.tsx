@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -26,12 +27,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const l = await load(slug);
   const { t } = await getI18n();
   if (!l) return { title: t("lessonPage.notFound") };
-  return {
+  return publicMetadata(`/grammar/${l.slug}`, {
     title: t("lessonPage.metaTitle", { title: l.title, level: l.level }),
     description: l.summary,
     alternates: { canonical: `/grammar/${l.slug}` },
     openGraph: { type: "article", title: l.title, description: l.summary },
-  };
+  });
 }
 
 export default async function GrammarLessonPage({ params }: { params: Promise<{ slug: string }> }) {

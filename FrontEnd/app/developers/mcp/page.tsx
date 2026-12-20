@@ -1,14 +1,17 @@
+import { publicMetadata } from "@lib/seo";
 import PublicShell from "@components/shell/PublicShell";
 import { JsonLd } from "@components/site/blocks";
 import { siteBaseUrl } from "@lib/api";
 import { getI18n } from "@lib/i18n/server";
 import Copy from "./Copy";
 
-export const metadata = {
+export async function generateMetadata() {
+  return publicMetadata("/developers/mcp", {
   title: "TOBE MCP",
   description: "Public remote MCP for published TOBE educational content, plus documented protected resources.",
   alternates: { canonical: "/developers/mcp" },
-};
+  });
+}
 
 export default async function Page() {
   const { locale } = await getI18n();
@@ -47,6 +50,11 @@ export default async function Page() {
             <Copy value={`https://2blanguage.com/mcp${suffix}`} />
           </section>
         ))}
+        <section>
+          <h2 className="h3">{fa ? "گزارش‌های مدیریتی سئو" : "Administrative SEO reports"}</h2>
+          <p>{fa ? "این هفت ابزار فقط در MCP سرویس، با کلاینت OAuth فعال، دامنهٔ articles.read و مجوز مدیریتی جداگانه در دسترس هستند. گزارش سلامت و آمار نیز مجوز مستقل دارند. هیچ ابزار مدیریتی در MCP عمومی یا کاربری ارائه نمی‌شود." : "These seven reports require an active OAuth workload client, articles.read and a separate administrative grant. Health probes and analytics require additional independent grants. They are absent from public and delegated MCP."}</p>
+          <ul className="list-disc ps-6">{["get_admin_seo_inventory", "audit_article_metadata", "list_article_refresh_candidates", "suggest_article_internal_links", "list_admin_seo_settings", "check_admin_seo_health", "get_admin_analytics_summary"].map(name => <li key={name}><code>{name}</code></li>)}</ul>
+        </section>
         <p>
           {fa
             ? "در کلاینت سازگار، Remote MCP با انتقال Streamable HTTP اضافه کنید. initialize را اجرا کنید، سپس tools/list را فراخوانی کنید، nextCursor را دنبال کنید و با tools/call ابزار مجاز را اجرا کنید. فهرست ابزارها همان موجودی مجاز فراخواننده است."

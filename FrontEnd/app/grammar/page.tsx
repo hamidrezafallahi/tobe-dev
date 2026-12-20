@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 
 import PublicShell from "@components/shell/PublicShell";
@@ -15,11 +16,11 @@ export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return {
+  return publicMetadata("/grammar", {
     title: t("grammarPage.title"),
     description: "درس‌های کوتاه گرامر با توضیح فارسی ساده، ساختار، مثال، اشتباه‌های رایج و تمرین با جواب؛ به ترتیب سطح CEFR.",
     alternates: { canonical: "/grammar" },
-  };
+  });
 }
 
 export default async function GrammarListPage() {

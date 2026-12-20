@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -17,11 +18,11 @@ export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return {
+  return publicMetadata("/vocabulary", {
     title: t("vocabPage.title"),
     description: "فهرست واژه‌های پرکاربرد با معنی فارسی، تلفظ و جملهٔ نمونه؛ با جستجو و فیلتر زبان و سطح.",
     alternates: { canonical: "/vocabulary" },
-  };
+  });
 }
 
 export default async function VocabularyPage({ searchParams }: { searchParams: Promise<{ q?: string; level?: string; languageId?: string }> }) {

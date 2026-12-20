@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import ResponsiveList from "@components/ui/ResponsiveList";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,12 +16,12 @@ export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return {
+  return publicMetadata("/articles", {
     title: t("articlesPage.title"),
     description: t("articlesPage.description"),
     alternates: { canonical: "/articles" },
     openGraph: { type: "website", title: t("articlesPage.title"), description: t("articlesPage.description") },
-  };
+  });
 }
 
 export default async function ArticlesPage() {

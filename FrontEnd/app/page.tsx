@@ -1,3 +1,5 @@
+import { organizationLd } from "@lib/jsonld";
+import { publicMetadata } from "@lib/seo";
 import Link from "next/link";
 
 import PublicShell from "@components/shell/PublicShell";
@@ -17,6 +19,10 @@ import type { InstituteReviews, PublicCourseCard, PublicTeacherCard } from "@mod
 import type { GrammarListItem, PublicSchedule, PublicScheduleItem } from "@models/redesign";
 
 export const revalidate = 300;
+
+export async function generateMetadata() {
+  return publicMetadata("/", { title: siteName, description: "کالج زبان tobe؛ دوره‌های زبان، استادان، تعیین سطح و منابع آموزشی." });
+}
 
 const HIGHLIGHTS: Array<[IconName, MessageKey, MessageKey, string]> = [
   ["monitorPlay", "homePage.hl.onlineT", "homePage.hl.onlineS", "/courses"],
@@ -89,10 +95,7 @@ export default async function HomePage() {
           "@context": "https://schema.org",
           "@graph": [
             {
-              "@type": "EducationalOrganization",
-              "@id": `${siteBaseUrl}/#org`,
-              name: siteName,
-              url: siteBaseUrl,
+              ...organizationLd(),
               description: "کلاس‌های آنلاین و زندهٔ زبان در گروه‌های حداکثر ۱۰ نفره",
               ...(rating && rating.count > 0
                 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: rating.average, reviewCount: rating.count, bestRating: 5 } }

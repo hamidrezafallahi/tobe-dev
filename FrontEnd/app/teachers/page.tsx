@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 
 import PublicShell from "@components/shell/PublicShell";
@@ -12,11 +13,11 @@ export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return {
+  return publicMetadata("/teachers", {
     title: t("teachersPage.title"),
     description: "با اساتید مؤسسه، زبان‌ها و سطح‌هایی که تدریس می‌کنند، سابقه و شیوهٔ تدریس آن‌ها آشنا شوید.",
     alternates: { canonical: "/teachers" },
-  };
+  });
 }
 
 export default async function TeachersPage() {

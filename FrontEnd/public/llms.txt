@@ -18,3 +18,16 @@ Workload MCP: https://2blanguage.com/mcp/service (approved OAuth client_credenti
 
 Ordinary visitors and search crawlers read public HTML. A compatible MCP client must discover and connect separately. tools/list returns the current caller-authorized inventory.
 This file is supplementary discovery, not a registration API or an indexing guarantee.
+
+Teachers: https://2blanguage.com/teachers
+Public library: https://2blanguage.com/library
+Sitemap: https://2blanguage.com/sitemap.xml
+OAuth issuer discovery: https://2blanguage.com/.well-known/oauth-authorization-server/api/mcp-identity/
+User resource metadata: https://2blanguage.com/.well-known/oauth-protected-resource/mcp/user
+Service resource metadata: https://2blanguage.com/.well-known/oauth-protected-resource/mcp/service
+
+Protected endpoints and discovery require operator-provisioned OAuth and remain disabled until configured. A 404 is not a request to bypass authentication. User resources retain current roles, scopes, consent and session checks. Service resources require dedicated approved workload clients and current grants.
+
+Administrative SEO tools are service-only: get_admin_seo_inventory, audit_article_metadata, list_article_refresh_candidates, suggest_article_internal_links, list_admin_seo_settings, check_admin_seo_health, get_admin_analytics_summary. They require articles.read and an additional administrative client allowlist; health and analytics require separate extra grants. No drafts, student records, visitor identifiers or arbitrary probe URLs are returned. Reports do not edit or publish content.
+
+Public URLs currently use a Persian-default page with cookie-selected English. There are no separate locale URLs or hreflang alternates. Read the actual public page and current catalog for course availability, fees and teachers; do not infer them from examples or this file.

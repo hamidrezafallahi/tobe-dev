@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -13,11 +14,11 @@ import ContactClient from "./ContactClient";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return {
+  return publicMetadata("/contact", {
     title: t("contactPage.title"),
     description: "سؤال، پیشنهاد یا درخواست مشاوره برای کلاس‌های زبان آنلاین؟ پیام بگذارید تا همکاران ما با شما تماس بگیرند.",
     alternates: { canonical: "/contact" },
-  };
+  });
 }
 
 export default async function ContactPage() {

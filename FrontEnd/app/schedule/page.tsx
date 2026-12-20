@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 
 import PublicShell from "@components/shell/PublicShell";
@@ -15,11 +16,11 @@ export const revalidate = 120;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return {
+  return publicMetadata("/schedule", {
     title: t("schedulePage.title"),
     description: "برنامهٔ هفتگی کلاس‌های زبان آنلاین با سطح، استاد، ساعت و تعداد جای خالی هر کلاس.",
     alternates: { canonical: "/schedule" },
-  };
+  });
 }
 
 export default async function SchedulePage() {

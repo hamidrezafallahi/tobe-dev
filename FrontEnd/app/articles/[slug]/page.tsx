@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -53,7 +54,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { title, description, keywords } = seoOf(a, locale);
   const image = absolute(a.thumbnailFile);
   const url = `${siteBaseUrl}${articleHref(a.slug)}`;
-  return {
+  return publicMetadata(articleHref(a.slug), {
     title,
     description,
     keywords: keywords.length ? keywords : a.blogTags.map((x) => x.name),
@@ -78,7 +79,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       description,
       ...(image ? { images: [image] } : {}),
     },
-  };
+  });
 }
 
 export default async function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {

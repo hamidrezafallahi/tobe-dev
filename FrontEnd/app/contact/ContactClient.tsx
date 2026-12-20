@@ -1,5 +1,7 @@
 "use client";
 
+import { trackPublicEvent } from "@lib/publicAnalytics";
+
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
@@ -93,6 +95,7 @@ export default function ContactClient() {
     });
     const failure = failureFromRtk(result);
     if (!failure) {
+      trackPublicEvent("contact", "contact_request_completed");
       setDone({ phone });
       setF(EMPTY);
       return;

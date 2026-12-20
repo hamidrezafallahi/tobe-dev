@@ -1,0 +1,13 @@
+{
+  "checkedAtUtc": "2026-12-20",
+  "origin": "https://2blanguage.com",
+  "publicMcpInitialize": {
+    "status": 404,
+    "response": "TOBE JSON error envelope: not_found"
+  },
+  "serviceResourceDiscovery": 404,
+  "issuerDiscovery": 404,
+  "existingLocalCandidateKeyEndpoint": 404,
+  "runtimeImageAndEffectiveEnvironment": "not accessible",
+  "deploymentPerformed": false
+}

@@ -1,3 +1,4 @@
+import PublicAnalytics from "@components/site/PublicAnalytics";
 import type { Metadata, Viewport } from "next";
 import { Literata, Vazirmatn } from "next/font/google";
 
@@ -84,6 +85,7 @@ export default async function RootLayout({
           <PwaProvider />
           <SiteChromeProvider announcement={announcement}>{children}</SiteChromeProvider>
           <ScrollToTop />
+          <PublicAnalytics enabled={process.env.PUBLIC_ANALYTICS_ENABLED === "true"} />
         </ReduxProvider>
       </body>
     </html>

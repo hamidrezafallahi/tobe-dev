@@ -1,3 +1,4 @@
+import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 
 import PublicShell from "@components/shell/PublicShell";
@@ -12,11 +13,11 @@ import LibraryClient from "./LibraryClient";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return {
+  return publicMetadata("/library", {
     title: t("libraryPage.title"),
     description: "فایل‌های صوتی، PDF، ویدیو و کاربرگ برای تمرین داخل و بیرون از کلاس؛ منابع کلاس‌ها با ورود باز می‌شوند.",
     alternates: { canonical: "/library" },
-  };
+  });
 }
 
 export default async function LibraryPage() {
