@@ -23,6 +23,7 @@ function strength(pw: string): number {
 const STRENGTH: MessageKey[] = ["passwordPage.strength.weak", "passwordPage.strength.weak", "passwordPage.strength.medium", "passwordPage.strength.good", "passwordPage.strength.strong"];
 
 function PasswordForm() {
+  
   const { t } = useI18n();
   const forced = useSearchParams().get("forced") === "1";
   const toast = useToast();
@@ -79,7 +80,7 @@ function PasswordForm() {
           <span className="sm">{t("passwordPage.forced")}</span>
         </div>
       ) : null}
-      <form method="post" className="card flex flex-col gap-6" style={{ maxWidth: 560 }} onSubmit={onSubmit}>
+      <form method="post" className="flex flex-col gap-6 card" style={{ maxWidth: 560 }} onSubmit={onSubmit}>
         <Field label={t("passwordPage.current")}>
           <input className="inp ltr" type={show ? "text" : "password"} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
         </Field>
@@ -95,7 +96,7 @@ function PasswordForm() {
         <div className="flex flex-col gap-2" aria-live="polite">
           <div className="flex items-center gap-1">
             {[0, 1, 2, 3].map((i) => (
-              <span key={i} className="min-w-0 flex-1" style={{ height: 6, borderRadius: 3, background: i < s ? (s >= 3 ? "var(--teal)" : "var(--warn)") : "var(--line-2)" }} />
+              <span key={i} className="flex-1 min-w-0" style={{ height: 6, borderRadius: 3, background: i < s ? (s >= 3 ? "var(--teal)" : "var(--warn)") : "var(--line-2)" }} />
             ))}
           </div>
           {next ? (
