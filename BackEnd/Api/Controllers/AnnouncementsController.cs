@@ -15,7 +15,6 @@ public class AnnouncementsController(IMediator mediator) : ControllerBase
     public async Task<IActionResult> Mine(CancellationToken ct)
     {
         var userId = User.GetUserId();
-        
         if (userId is null) return Unauthorized();
         return (await mediator.Send(new GetMyAnnouncementsQuery(userId.Value), ct)).ToActionResult();
     }

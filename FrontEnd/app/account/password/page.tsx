@@ -1,16 +1,29 @@
 "use client";
 
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useState } from "react";
+import {
+  FormEvent,
+  Suspense,
+  useState,
+} from 'react';
 
-import DashShell from "@components/shell/DashShell";
-import { leaveChangedSession } from "@lib/identityClient";
-import { Field, Icon, PageHead, cx } from "@components/ui/kit";
-import { useToast } from "@components/ui/overlay";
-import { errorText, failureOf } from "@lib/errors";
-import type { MessageKey } from "@lib/i18n/messages";
-import { useI18n } from "@lib/i18n/useI18n";
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+
+import DashShell from '@components/shell/DashShell';
+import {
+  cx,
+  Field,
+  Icon,
+  PageHead,
+} from '@components/ui/kit';
+import { useToast } from '@components/ui/overlay';
+import {
+  errorText,
+  failureOf,
+} from '@lib/errors';
+import type { MessageKey } from '@lib/i18n/messages';
+import { useI18n } from '@lib/i18n/useI18n';
+import { leaveChangedSession } from '@lib/identityClient';
 
 function strength(pw: string): number {
   let s = 0;
@@ -23,7 +36,6 @@ function strength(pw: string): number {
 const STRENGTH: MessageKey[] = ["passwordPage.strength.weak", "passwordPage.strength.weak", "passwordPage.strength.medium", "passwordPage.strength.good", "passwordPage.strength.strong"];
 
 function PasswordForm() {
-  
   const { t } = useI18n();
   const forced = useSearchParams().get("forced") === "1";
   const toast = useToast();
