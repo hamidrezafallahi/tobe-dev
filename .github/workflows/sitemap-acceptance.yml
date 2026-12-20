@@ -1,0 +1,58 @@
+name: Sync Sitemap Nginx and Verify Production
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/sitemap-acceptance.yml'
+
+# Ops-only acceptance using the existing deployment identity. Never changes image tags.
+jobs:
+  verify-sitemap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fast-forward reviewed ops configuration and verify sitemap
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          script: |
+            set -eu
+            cd /opt/tobe-prod
+            echo "Production ops revision before sync:"
+            git log -1 --format='%H %s'
+            echo "Locally modified tracked files:"
+            git diff --name-only HEAD
+            if ! git diff --quiet HEAD -- docker/nginx/conf.d/production.conf; then
+              echo "Refusing to overwrite locally modified production nginx configuration."
+              exit 1
+            fi
+            # The normal deploy pull warned; use the requested canonical Gitea repo explicitly.
+            # Refuse divergence, unexpected remote revisions and overlapping local edits.
+            expected=db5d5790fc5cb4dbf89264f0ee0bef8d44da6c6e
+            GIT_TERMINAL_PROMPT=0 git -c credential.helper= fetch https://git.rooshakshop.ir/hamidreza/tobe-prod.git master
+            test "$(git rev-parse FETCH_HEAD)" = "$expected"
+            git merge-base --is-ancestor HEAD "$expected"
+            git merge --ff-only "$expected"
+            ./deploy.sh nginx
+            docker compose -p institute -f docker-compose.prod.yml exec -T nginx nginx -t
+            curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 3 --max-time 30 \
+              -D /tmp/tobe-sitemap-acceptance.headers -o /tmp/tobe-sitemap-acceptance.xml \
+              https://2blanguage.com/sitemap.xml
+            python3 - <<'PY'
+            from pathlib import Path
+            import xml.etree.ElementTree as ET
+            headers = Path('/tmp/tobe-sitemap-acceptance.headers').read_text().lower().splitlines()
+            assert 'content-type: application/xml; charset=utf-8' in headers, 'UTF-8 XML header missing'
+            root = ET.parse('/tmp/tobe-sitemap-acceptance.xml').getroot()
+            ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
+            locations = [x.text for x in root.findall('s:url/s:loc', ns)]
+            dates = root.findall('s:url/s:lastmod', ns)
+            assert locations and len(locations) == len(set(locations)), 'Missing/duplicate URLs'
+            assert dates, 'Real modification metadata missing'
+            print('Production sitemap verified:', len(locations), 'URLs;', len(dates), 'lastmod values; UTF-8 XML; no duplicates')
+            PY
