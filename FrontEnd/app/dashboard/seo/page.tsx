@@ -7,6 +7,17 @@ import { useApi, useAction } from "@lib/useApi";
 import { useI18n } from "@lib/i18n/useI18n";
 import type { SeoSetting } from "@lib/seo";
 
+const inventoryLabels: Record<string, [string, string]> = {
+  courses: ["دوره‌های فعال", "Active courses"],
+  teachers: ["مدرسان منتشرشده", "Published teachers"],
+  articles: ["مقالات منتشرشده", "Published articles"],
+  grammar: ["درس‌های گرامر منتشرشده", "Published grammar lessons"],
+  vocabulary: ["واژگان منتشرشده", "Published vocabulary"],
+  pendingIndexNow: ["درخواست‌های تکمیل‌نشده IndexNow", "Uncompleted IndexNow requests"],
+  rejectedIndexNow: ["درخواست‌های رد شده IndexNow", "Rejected IndexNow requests"],
+  retryingIndexNow: ["درخواست‌های در حال تلاش مجدد IndexNow", "Retrying IndexNow requests"],
+};
+
 const empty: SeoSetting = { id: 0, routePath: "/", matchPrefix: false, robotsIndex: true, robotsFollow: true, isActive: true, priority: 0 };
 
 export default function SeoAdminPage() {
@@ -28,7 +39,7 @@ export default function SeoAdminPage() {
     <h1 className="h1">{en ? "Public page metadata" : "فرادادهٔ صفحات عمومی"}</h1>
     {list.error ? <p role="alert">{list.error}</p> : null}
     <div className="grid gap-3 md:grid-cols-3">{Object.entries(inventory.data ?? {}).filter(([, value]) => typeof value === "number").map(([key, value]) =>
-      <div className="card" key={key}><b>{key}</b><p>{value}</p></div>)}</div>
+      <div className="card" key={key}><b>{inventoryLabels[key]?.[en ? 1 : 0] ?? key}</b><p>{typeof value === "number" ? value.toLocaleString(en ? "en" : "fa-IR") : value}</p></div>)}</div>
     <form className="card grid gap-3 mt-5" onSubmit={e => { e.preventDefault(); void save(); }}>
       {([ ["routePath", "مسیر", "Path"], ["titleFa", "عنوان فارسی", "Persian title"], ["titleEn", "عنوان انگلیسی", "English title"],
         ["descriptionFa", "توضیح فارسی", "Persian description"], ["descriptionEn", "توضیح انگلیسی", "English description"],

@@ -71,6 +71,20 @@ public class PlacementAttemptTests : IClassFixture<InstituteApiFactory>
         Assert.DoesNotContain("isCorrect", json, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task Staff_can_preview_but_cannot_record_a_learner_attempt()
+    {
+        var director = await LoginAsync("director@institute.local", "ChangeMe!123");
+        var list = await GetJsonAsync(director, "/api/Placement");
+        var testId = list.GetProperty("data")[0].GetProperty("id").GetInt32();
+        var detail = await GetJsonAsync(director, $"/api/Placement/{testId}");
+        Assert.NotEmpty(detail.GetProperty("data").GetProperty("questions").EnumerateArray());
+
+        using var request = AuthedJson(director, HttpMethod.Post, $"/api/Placement/{testId}/attempts", new { answers = Array.Empty<object>() });
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     private async Task<string> LoginAsync(string email, string password)
     {
         var res = await _client.PostAsJsonAsync("/api/Identity/login", new { email, password });

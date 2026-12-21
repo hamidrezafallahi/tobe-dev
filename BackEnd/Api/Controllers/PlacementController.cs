@@ -120,6 +120,7 @@ public class PlacementController(IMediator mediator) : ControllerBase
     }
 
     [HttpPost("{id:int}/attempts")]
+    [Authorize(Roles = RoleNames.Student)]
     public async Task<IActionResult> Submit(int id, [FromBody] SubmitPlacementAttemptRequest request, CancellationToken ct)
     {
         var userId = User.GetUserId();

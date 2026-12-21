@@ -73,6 +73,8 @@ public static class DatabaseInitializer
         // Public-site content does not depend on the seed users, so it is seeded before any early return below.
         await SiteContentSeed.SeedAsync(db, env, logger);
         await LearningContentSeed.SeedAsync(db, logger);
+        if (env.IsProduction())
+            await ProductionPlacementSeed.SeedAsync(db, logger);
 
         var password = configuration["Seed:AdminPassword"]
             ?? configuration["Seed__AdminPassword"];

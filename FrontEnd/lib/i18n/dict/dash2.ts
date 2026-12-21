@@ -1315,7 +1315,7 @@ export const fa = {
   ptest: {
     yourLevel: "سطح پیشنهادی شما",
     score: "{right} پاسخ درست از {total}",
-    resultNote: "پذیرش نتیجه را می‌بیند و کلاس هم‌سطح با جای خالی را به شما پیشنهاد می‌دهد. نتیجهٔ این آزمون دیگر قابل تغییر نیست.",
+    resultNote: "این سطح پیشنهادی بر پایه درصد پاسخ‌های درست است. پذیرش می‌تواند پس از بررسی سایر مهارت‌های زبانی کلاس مناسب را پیشنهاد دهد. نتیجهٔ ثبت‌شده قابل تغییر نیست.",
     coursesFor: "دوره‌های {level}",
     suitableCourses: "دوره‌های مناسب",
     home: "بازگشت به خانه",
@@ -3052,7 +3052,7 @@ export const en: Shape<typeof fa> = {
   ptest: {
     yourLevel: "Your recommended level",
     score: "{right} of {total} correct",
-    resultNote: "Reception sees the result and offers you a class at your level with a free seat. This test result can no longer be changed.",
+    resultNote: "This preliminary level is based on the percentage of correct answers. Admissions can review other language skills before recommending a class. Your recorded result cannot be changed.",
     coursesFor: "{level} courses",
     suitableCourses: "Suitable courses",
     home: "Back to home",
