@@ -42,12 +42,12 @@ public sealed class IndexNowService(
             ? "https://api.indexnow.org/indexnow"
             : configuration["IndexNow:Endpoint"]!.Trim();
 
-    public async Task SubmitAsync(IReadOnlyList<string> urls, CancellationToken cancellationToken = default)
+    public async Task<IndexNowSubmissionResult> SubmitAsync(IReadOnlyList<string> urls, CancellationToken cancellationToken = default)
     {
         if (!IsConfigured)
         {
-            logger.LogDebug("IndexNow is disabled or not configured; skipping notification.");
-            return;
+            logger.LogWarning("IndexNow submission skipped: {ErrorCode}.", "configuration_invalid");
+            return new(IndexNowSubmissionOutcome.Skipped, "configuration_invalid");
         }
 
         var accepted = new List<string>();
@@ -62,14 +62,30 @@ public sealed class IndexNowService(
             if (!accepted.Contains(normalized, StringComparer.Ordinal)) accepted.Add(normalized);
         }
 
+        logger.LogDebug("IndexNow normalized {InputCount} inputs to {UrlCount} URLs.", urls.Count, accepted.Count);
         if (accepted.Count == 0)
-            return;
+        {
+            logger.LogWarning("IndexNow submission skipped: {ErrorCode}.", "no_valid_urls");
+            return new(IndexNowSubmissionOutcome.Skipped, "no_valid_urls");
+        }
 
         if (!IndexNowUrlPolicy.TryCreateSiteUri(SiteUrl, out var site))
-            return;
+            return new(IndexNowSubmissionOutcome.Skipped, "configuration_invalid");
 
-        foreach (var batch in accepted.Chunk(MaxBatch))
-            await SubmitBatchAsync(site, batch, cancellationToken);
+        try
+        {
+            foreach (var batch in accepted.Chunk(MaxBatch))
+                await SubmitBatchAsync(site, batch, cancellationToken);
+            return new(IndexNowSubmissionOutcome.Accepted);
+        }
+        catch (IndexNowRejectedException ex)
+        {
+            return new(IndexNowSubmissionOutcome.Rejected, "rejected_" + ex.Status, ex.Status);
+        }
+        catch (IndexNowRetryableException)
+        {
+            return new(IndexNowSubmissionOutcome.Retryable, "submission_retryable");
+        }
     }
 
     private async Task SubmitBatchAsync(Uri site, string[] batch, CancellationToken cancellationToken)
@@ -87,8 +103,10 @@ public sealed class IndexNowService(
         HttpResponseMessage response;
         try
         {
+            logger.LogInformation("IndexNow submitting HTTP POST for {UrlCount} URLs.", batch.Length);
             response = await client.PostAsJsonAsync(Endpoint, payload, cancellationToken);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or TimeoutException)
         {
             logger.LogWarning(ex, "IndexNow request failed for {Count} URL(s); the notification will be retried.", batch.Length);
@@ -98,6 +116,7 @@ public sealed class IndexNowService(
         using (response)
         {
             var status = (int)response.StatusCode;
+            logger.LogInformation("IndexNow HTTP response {StatusCode} for {UrlCount} URLs.", status, batch.Length);
             if (IndexNowUrlPolicy.IsAcceptedStatus(status))
             {
 
@@ -141,4 +160,13 @@ public sealed class IndexNowService(
 public sealed class IndexNowRejectedException(int status) : Exception($"IndexNow rejected HTTP {status}.")
 {
     public int Status { get; } = status;
+}
+
+public enum IndexNowSubmissionOutcome { Accepted, Skipped, Rejected, Retryable }
+
+public sealed record IndexNowSubmissionResult(IndexNowSubmissionOutcome Outcome, string? ErrorCode = null, int? StatusCode = null);
+
+internal sealed class IndexNowSkippedException(string code) : Exception("IndexNow submission skipped.")
+{
+    public string ErrorCode { get; } = code;
 }

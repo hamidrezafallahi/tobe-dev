@@ -59,13 +59,18 @@ public static class IndexNowUrlPolicy
         if (!TryCreateSiteUri(siteUrl, out var site) || string.IsNullOrWhiteSpace(url))
             return false;
 
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
+        var input = url.Trim();
+        // Root-relative paths can otherwise be parsed as absolute file URIs on Unix.
+        if (input.StartsWith("//", StringComparison.Ordinal) || input.Contains('\\'))
+            return false;
+        Uri? uri;
+        if (input.StartsWith('/'))
         {
-            var relative = url.Trim();
-            if (!relative.StartsWith('/'))
-                relative = "/" + relative;
-            if (!Uri.TryCreate(site, relative, out uri))
-                return false;
+            if (!Uri.TryCreate(site, input, out uri)) return false;
+        }
+        else if (!Uri.TryCreate(input, UriKind.Absolute, out uri))
+        {
+            if (!Uri.TryCreate(site, "/" + input, out uri)) return false;
         }
 
         if (!string.Equals(uri.Host, site.Host, StringComparison.OrdinalIgnoreCase))

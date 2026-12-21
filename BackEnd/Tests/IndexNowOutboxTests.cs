@@ -125,6 +125,10 @@ public sealed class IndexNowOutboxTests
         await f.Enqueue(["/faq"]); f.Config["IndexNow:Enabled"] = "false";
         Assert.False(await f.Worker().DispatchOnceAsync(default));
         Assert.Equal(0, f.Http.Calls);
+        await using var scope = f.Services.CreateAsyncScope();
+        var row = await scope.ServiceProvider.GetRequiredService<AppDbContext>().IndexNowOutbox.SingleAsync();
+        Assert.Null(row.CompletedAtUtc);
+        Assert.Equal("configuration_invalid", row.ErrorCode);
     }
 
     [Fact]
@@ -170,6 +174,58 @@ public sealed class IndexNowOutboxTests
         Assert.Contains("/articles/second-slug", paths); Assert.DoesNotContain(paths, x => x.Contains("-deleted-"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Invalid_message_stays_pending_even_with_valid_neighbour(bool withValid)
+    {
+        await using var f = await Fixture.Create();
+        await f.Enqueue(["/dashboard"]);
+        if (withValid) await f.Enqueue(["/grammar"]);
+        await f.Worker().DispatchOnceAsync(default);
+        await using var scope = f.Services.CreateAsyncScope();
+        var rows = await scope.ServiceProvider.GetRequiredService<AppDbContext>().IndexNowOutbox.ToListAsync();
+        var invalid = rows.Single(x => x.PathsJson.Contains("dashboard"));
+        Assert.Null(invalid.CompletedAtUtc);
+        Assert.Null(invalid.LeaseId);
+        Assert.Equal("no_valid_urls", invalid.ErrorCode);
+        Assert.Equal(withValid ? 1 : 0, f.Http.Calls);
+        if (withValid)
+        {
+            var valid = rows.Single(x => x.Id != invalid.Id);
+            Assert.NotNull(valid.CompletedAtUtc);
+            Assert.Null(valid.ErrorCode);
+        }
+    }
+
+    [Fact]
+    public async Task Configuration_change_after_first_http_batch_cannot_complete_outbox()
+    {
+        await using var f = await Fixture.Create();
+        await f.Enqueue(Enumerable.Range(1, 101).Select(id => $"/courses/{id}").ToArray());
+        f.Http.OnSend = () => f.Config["IndexNow:Enabled"] = "false";
+        await f.Worker().DispatchOnceAsync(default);
+        Assert.Equal(1, f.Http.Calls);
+        await using var scope = f.Services.CreateAsyncScope();
+        var row = await scope.ServiceProvider.GetRequiredService<AppDbContext>().IndexNowOutbox.SingleAsync();
+        Assert.Null(row.CompletedAtUtc);
+        Assert.Null(row.LeaseId);
+        Assert.Equal("configuration_invalid", row.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Empty_paths_do_not_complete_or_send_http()
+    {
+        await using var f = await Fixture.Create();
+        await f.Enqueue([]);
+        await f.Worker().DispatchOnceAsync(default);
+        Assert.Equal(0, f.Http.Calls);
+        await using var scope = f.Services.CreateAsyncScope();
+        var row = await scope.ServiceProvider.GetRequiredService<AppDbContext>().IndexNowOutbox.SingleAsync();
+        Assert.Null(row.CompletedAtUtc);
+        Assert.Equal("no_valid_urls", row.ErrorCode);
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly string file = Path.Combine(Path.GetTempPath(), $"tobe-indexnow-{Guid.NewGuid():N}.db");
@@ -201,11 +257,12 @@ public sealed class IndexNowOutboxTests
     }
     private sealed class Handler : HttpMessageHandler
     {
+        public Action? OnSend { get; set; }
         public HttpStatusCode Status { get; set; } = HttpStatusCode.Accepted;
         public int Calls { get; private set; }
         public string Body { get; private set; } = "";
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        { Assert.Equal(HttpMethod.Post, request.Method); Assert.Equal("https://api.indexnow.org/indexnow", request.RequestUri!.AbsoluteUri); Calls++; Body = await request.Content!.ReadAsStringAsync(ct); return new(Status); }
+        { Assert.Equal(HttpMethod.Post, request.Method); Assert.Equal("https://api.indexnow.org/indexnow", request.RequestUri!.AbsoluteUri); Calls++; OnSend?.Invoke(); Body = await request.Content!.ReadAsStringAsync(ct); return new(Status); }
     }
     private sealed class Factory(Handler handler) : IHttpClientFactory { public HttpClient CreateClient(string name) => new(handler, false); }
     private sealed class Environment : IHostEnvironment

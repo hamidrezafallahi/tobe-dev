@@ -15,6 +15,42 @@ public sealed class IndexNowTests
     private const string SiteUrl = "https://2blanguage.com";
     private const string Key = "tobe-indexnow-test-key";
 
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/grammar")]
+    [InlineData("/grammar/punctuation-and-clause-boundaries")]
+    [InlineData("/articles/example")]
+    [InlineData("/courses/1")]
+    [InlineData("/teachers/1")]
+    public void Root_relative_paths_are_canonical(string path)
+    {
+        Assert.True(IndexNowUrlPolicy.TryNormalizePublicUrl(SiteUrl, path, out var url));
+        Assert.Equal(SiteUrl + (path == "/" ? "" : path), url);
+    }
+
+    [Theory]
+    [InlineData("//2blanguage.com/grammar")]
+    [InlineData("//example.com/grammar")]
+    [InlineData("http://2blanguage.com/grammar")]
+    [InlineData("file:///grammar")]
+    [InlineData("/dashboard")]
+    [InlineData("/api/courses")]
+    [InlineData("/account")]
+    public void Unsafe_urls_are_rejected(string path) =>
+        Assert.False(IndexNowUrlPolicy.TryNormalizePublicUrl(SiteUrl, path, out _));
+
+    [Fact]
+    public async Task Empty_and_invalid_configuration_return_explicit_skips()
+    {
+        var handler = new StubHandler(HttpStatusCode.OK);
+        var empty = await CreateService(true, "Production", handler).SubmitAsync(["/dashboard"]);
+        Assert.Equal(IndexNowSubmissionOutcome.Skipped, empty.Outcome);
+        Assert.Equal("no_valid_urls", empty.ErrorCode);
+        var disabled = await CreateService(false, "Production", handler).SubmitAsync(["/grammar"]);
+        Assert.Equal("configuration_invalid", disabled.ErrorCode);
+        Assert.Equal(0, handler.Calls);
+    }
+
     [Fact]
     public void Public_education_urls_are_accepted_and_private_urls_are_rejected()
     {
@@ -59,15 +95,16 @@ public sealed class IndexNowTests
         var ok = new StubHandler(HttpStatusCode.Accepted);
         var service = CreateService(true, "Production", ok);
         Assert.True(service.IsConfigured);
-        await service.SubmitAsync(["https://2blanguage.com/courses/1", "https://2blanguage.com/dashboard"]);
+        var accepted = await service.SubmitAsync(["/courses/1", "https://2blanguage.com/dashboard"]);
+        Assert.Equal(IndexNowSubmissionOutcome.Accepted, accepted.Outcome);
         Assert.Equal(1, ok.Calls);
         Assert.Contains("\"host\":\"2blanguage.com\"", ok.LastBody);
         Assert.Contains("/courses/1", ok.LastBody);
         Assert.DoesNotContain("/dashboard", ok.LastBody);
 
         var retry = new StubHandler(HttpStatusCode.TooManyRequests);
-        await Assert.ThrowsAsync<IndexNowRetryableException>(() =>
-            CreateService(true, "Production", retry).SubmitAsync(["https://2blanguage.com/faq"]));
+        var result = await CreateService(true, "Production", retry).SubmitAsync(["https://2blanguage.com/faq"]);
+        Assert.Equal(IndexNowSubmissionOutcome.Retryable, result.Outcome);
     }
 
     private static IndexNowService CreateService(bool enabled, string environment, StubHandler handler)
