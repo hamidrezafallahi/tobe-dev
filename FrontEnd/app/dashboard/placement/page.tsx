@@ -69,20 +69,52 @@ function Result({ attempt, again }: { attempt: PlacementAttemptItem; again?: () 
 
 /** Online placement test: one question per screen, question map, then a CEFR recommendation. */
 export default function DashboardPlacementPage() {
-  const { t, num } = useI18n();
+  const { t } = useI18n();
   const role = useAppSelector((s) => s.auth.role);
   const isStaff = hasStaffAccess(role);
   const list = useApi<PlacementTestSummary[]>("Placement", { id: "placement-list" });
-  const testId = (list.data ?? []).find((x) => x.isPublished)?.id ?? list.data?.[0]?.id;
+  const publishedTests = (list.data ?? []).filter((test) => test.isPublished);
+  const [selectedId, setSelectedId] = useState<number>();
+  const testId = publishedTests.find((test) => test.id === selectedId)?.id ?? publishedTests[0]?.id;
+
+  return (
+    <DashShell title={t("ptest.title")} back="/dashboard">
+      {isStaff ? (
+        <div className="note navy flex items-center gap-3 flex-wrap">
+          <Icon name="info" />
+          <span className="sm min-w-0 flex-1">{t("ptest.staffNote")}</span>
+          <Link className="btn sec sm" href="/dashboard/placement/admit">{t("ptest.admit")}</Link>
+        </div>
+      ) : null}
+      {publishedTests.length > 1 ? (
+        <label className="fld" style={{ maxWidth: 820, width: "100%", marginInline: "auto" }}>
+          <span className="lbl">{t("ptest.chooseTest")}</span>
+          <select className="inp" value={testId ?? ""} onChange={(event) => setSelectedId(Number(event.target.value))}>
+            {publishedTests.map((test) => <option key={test.id} value={test.id}>{test.title}</option>)}
+          </select>
+        </label>
+      ) : null}
+      {list.error ? <div className="note bad" role="alert">{list.error}</div> : list.isLoading ? (
+        <LoadingCards n={2} h={200} />
+      ) : (
+        <PlacementTestSession key={testId ?? "none"} testId={testId} isStaff={isStaff} />
+      )}
+    </DashShell>
+  );
+}
+
+function PlacementTestSession({ testId, isStaff }: { testId?: number; isStaff: boolean }) {
+  const { t, num } = useI18n();
   const detail = useApi<PlacementTestDetail>(testId ? `Placement/${testId}` : null, { id: `placement-${testId}` });
   const mine = useApi<PlacementAttemptItem[]>("Placement/attempts/mine", { id: "placement-mine" });
   const { run, busy } = useAction();
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [i, setI] = useState(0);
   const [preview, setPreview] = useState(false);
+  const [storageLoaded, setStorageLoaded] = useState(false);
 
   const questions = useMemo(() => detail.data?.questions ?? [], [detail.data]);
-  const latest = (mine.data ?? []).find((a) => a.completedAt && a.recommendedLevel) ?? null;
+  const latest = (mine.data ?? []).find((a) => a.completedAt && a.recommendedLevel && (!testId || a.testId === testId)) ?? null;
 
   // Keep answers across reloads until the test is sent.
   useEffect(() => {
@@ -91,15 +123,17 @@ export default function DashboardPlacementPage() {
       if (raw) setAnswers(JSON.parse(raw) as Record<number, number>);
     } catch {
       /* ignore */
+    } finally {
+      setStorageLoaded(true);
     }
   }, [testId]);
   useEffect(() => {
     try {
-      if (testId) window.sessionStorage.setItem(`${KEY}.${testId}`, JSON.stringify(answers));
+      if (testId && storageLoaded && !latest) window.sessionStorage.setItem(`${KEY}.${testId}`, JSON.stringify(answers));
     } catch {
       /* ignore */
     }
-  }, [answers, testId]);
+  }, [answers, testId, storageLoaded, latest]);
 
   async function submit() {
     if (!testId) return;
@@ -124,17 +158,8 @@ export default function DashboardPlacementPage() {
   const answered = questions.filter((x) => answers[x.id]).length;
 
   return (
-    <DashShell title={t("ptest.title")} back="/dashboard">
-      {isStaff ? (
-        <div className="note navy flex items-center gap-3 flex-wrap">
-          <Icon name="info" />
-          <span className="sm min-w-0 flex-1">{t("ptest.staffNote")}</span>
-          <Link className="btn sec sm" href="/dashboard/placement/admit">
-            {t("ptest.admit")}
-          </Link>
-        </div>
-      ) : null}
-      {list.isLoading || mine.isLoading ? (
+    <>
+      {mine.error || detail.error ? <div className="note bad" role="alert">{mine.error || detail.error}</div> : mine.isLoading || !storageLoaded ? (
         <LoadingCards n={2} h={200} />
       ) : latest && !preview && !isStaff ? (
         <Result attempt={latest} />
@@ -209,6 +234,6 @@ export default function DashboardPlacementPage() {
           ) : null}
         </div>
       )}
-    </DashShell>
+    </>
   );
 }

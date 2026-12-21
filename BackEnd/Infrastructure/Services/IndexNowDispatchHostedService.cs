@@ -58,49 +58,48 @@ public sealed class IndexNowDispatchHostedService(
         logger.LogInformation("IndexNow claimed {MessageCount} outbox messages with lease {LeaseId}.", messages.Count, lease);
         try
         {
-            if (!indexNow.IsConfigured) throw new IndexNowSkippedException("configuration_invalid");
-            logger.LogDebug("IndexNow extracted {PathCount} paths from {MessageCount} claimed messages.",
-                messages.Sum(message => (JsonSerializer.Deserialize<string[]>(message.PathsJson) ?? []).Length), messages.Count);
-            // Do not let a valid neighbour turn an empty/invalid notification into success.
-            var invalidIds = messages.Where(message =>
-                IndexNowUrlPolicy.ExpandPublicUrls(indexNow.SiteUrl,
-                    JsonSerializer.Deserialize<string[]>(message.PathsJson) ?? []).Count == 0)
-                .Select(message => message.Id).ToArray();
-            if (invalidIds.Length > 0)
+            var requested = messages.ToDictionary(message => message.Id,
+                message => JsonSerializer.Deserialize<string[]>(message.PathsJson) ?? []);
+            var resolved = await IndexNowCatalogTargets.ResolveAsync(db, requested.Values.SelectMany(x => x), ct);
+            var groups = messages.GroupBy(message =>
             {
-                await db.IndexNowOutbox.Where(x => x.LeaseId == lease && invalidIds.Contains(x.Id))
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.AvailableAtUtc, DateTime.UtcNow.AddHours(1))
-                        .SetProperty(x => x.LeaseId, (Guid?)null).SetProperty(x => x.ErrorCode, "no_valid_urls"), ct);
-                logger.LogWarning("IndexNow skipped {MessageCount} outbox messages with zero normalized URLs; retained pending with {ErrorCode}.", invalidIds.Length, "no_valid_urls");
-                messages.RemoveAll(x => invalidIds.Contains(x.Id));
-                if (messages.Count == 0) return true;
-            }
-            var paths = messages.SelectMany(message => JsonSerializer.Deserialize<string[]>(message.PathsJson) ?? []).ToHashSet(StringComparer.Ordinal);
-            logger.LogDebug("IndexNow extracted {PathCount} distinct paths from {MessageCount} messages.", paths.Count, messages.Count);
-            // Resolve generated identities after commit. Collection pages also depend on these
-            // records, so this covers new IDs and dependent changes without publishing private URLs.
-            if (paths.Contains(IndexNowPaths.Courses))
-                foreach (var courseId in await db.Courses.AsNoTracking().Where(x => x.IsActive).Select(x => x.Id).ToListAsync(ct))
-                    paths.Add(IndexNowPaths.Course(courseId));
-            if (paths.Contains(IndexNowPaths.Teachers))
-                foreach (var teacherId in await db.TeacherProfiles.AsNoTracking().Where(x => x.IsPublished).Select(x => x.Id).ToListAsync(ct))
-                    paths.Add(IndexNowPaths.Teacher(teacherId));
-            if (paths.Contains(IndexNowPaths.Articles))
-                foreach (var slug in await db.Articles.AsNoTracking().Where(x => x.IsPublished).Select(x => x.Slug).ToListAsync(ct))
-                    paths.Add(IndexNowPaths.Article(slug));
-            if (paths.Contains(IndexNowPaths.Grammar))
-                foreach (var slug in await db.GrammarLessons.AsNoTracking().Where(x => x.IsPublished).Select(x => x.Slug).ToListAsync(ct))
-                    paths.Add(IndexNowPaths.GrammarLesson(slug));
-            var urls = IndexNowUrlPolicy.ExpandPublicUrls(indexNow.SiteUrl, paths);
-            logger.LogDebug("IndexNow expanded {PathCount} paths to {UrlCount} normalized URLs.", paths.Count, urls.Count);
-            if (urls.Count == 0) throw new IndexNowSkippedException("no_valid_urls");
+                var targets = requested[message.Id].Select(path => resolved.GetValueOrDefault(path) ?? path);
+                return JsonSerializer.Serialize(IndexNowUrlPolicy.ExpandPublicUrls(indexNow.SiteUrl, targets).Order(StringComparer.Ordinal));
+            });
+            // Coalesce identical notifications while keeping their outcomes independent of other URL sets.
+            foreach (var group in groups)
+                await DispatchGroupAsync(db, lease, group.ToArray(), JsonSerializer.Deserialize<string[]>(group.Key) ?? [], ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            await ScheduleRetryAsync(db.IndexNowOutbox.Where(x => x.LeaseId == lease), messages.Max(x => x.Attempts), ex, ct);
+        }
+        return true;
+    }
+
+    private async Task DispatchGroupAsync(AppDbContext db, Guid lease, IndexNowOutboxMessage[] messages, string[] urls, CancellationToken ct)
+    {
+        var ids = messages.Select(x => x.Id).ToArray();
+        var rows = db.IndexNowOutbox.Where(x => x.LeaseId == lease && ids.Contains(x.Id));
+        var attempted = new List<string>();
+        try
+        {
+            if (!indexNow.IsConfigured) throw new IndexNowSkippedException("configuration_invalid");
+            if (urls.Length == 0) throw new IndexNowSkippedException("no_valid_urls");
             foreach (var batch in urls.Chunk(IndexNowService.MaxBatch))
             {
-                // Renew before each bounded HTTP batch; expired leases may be owned by another worker.
-                var renewed = await db.IndexNowOutbox.Where(x => x.LeaseId == lease)
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.AvailableAtUtc, DateTime.UtcNow.AddMinutes(10)), ct);
-                if (renewed == 0) return true;
+                // Record only the batch being attempted, and renew this group's lease before HTTP.
+                attempted.AddRange(batch);
+                var attemptedJson = JsonSerializer.Serialize(attempted);
+                var renewed = await rows.ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.AvailableAtUtc, DateTime.UtcNow.AddMinutes(10))
+                    .SetProperty(x => x.LastAttemptAtUtc, DateTime.UtcNow)
+                    .SetProperty(x => x.LastHttpStatus, (int?)null)
+                    .SetProperty(x => x.SubmittedUrlsJson, attemptedJson), ct);
+                if (renewed == 0) return;
                 var result = await indexNow.SubmitAsync(batch, ct);
+                await rows.ExecuteUpdateAsync(s => s.SetProperty(x => x.LastHttpStatus, result.StatusCode), ct);
                 switch (result.Outcome)
                 {
                     case IndexNowSubmissionOutcome.Accepted: break;
@@ -109,31 +108,31 @@ public sealed class IndexNowDispatchHostedService(
                     default: throw new IndexNowSkippedException(result.ErrorCode ?? "no_http_submission");
                 }
             }
-            var completed = await db.IndexNowOutbox.Where(x => x.LeaseId == lease)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.CompletedAtUtc, DateTime.UtcNow)
-                    .SetProperty(x => x.LeaseId, (Guid?)null).SetProperty(x => x.ErrorCode, (string?)null), ct);
+            var completed = await rows.ExecuteUpdateAsync(s => s.SetProperty(x => x.CompletedAtUtc, DateTime.UtcNow)
+                .SetProperty(x => x.LeaseId, (Guid?)null).SetProperty(x => x.ErrorCode, (string?)null), ct);
             logger.LogInformation("IndexNow successfully completed {MessageCount} outbox messages after accepted HTTP submissions.", completed);
         }
         catch (IndexNowRejectedException ex)
         {
-            await db.IndexNowOutbox.Where(x => x.LeaseId == lease)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.CompletedAtUtc, DateTime.UtcNow)
-                    .SetProperty(x => x.LeaseId, (Guid?)null).SetProperty(x => x.ErrorCode, "rejected_" + ex.Status), ct);
-            logger.LogError("IndexNow rejected lease {LeaseId} with HTTP {Status}; retained for operator review.", lease, ex.Status);
+            await rows.ExecuteUpdateAsync(s => s.SetProperty(x => x.CompletedAtUtc, DateTime.UtcNow)
+                .SetProperty(x => x.LeaseId, (Guid?)null).SetProperty(x => x.ErrorCode, "rejected_" + ex.Status), ct);
+            logger.LogError("IndexNow rejected lease {LeaseId} group with HTTP {Status}; retained for operator review.", lease, ex.Status);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
-            // Unlimited bounded-backoff retries. A crash leaves a lease that expires automatically.
-            var delay = TimeSpan.FromSeconds(Math.Min(3600, 30 * Math.Pow(2, Math.Min(messages.Max(x => x.Attempts) - 1, 7))));
-            var errorCode = ex is IndexNowSkippedException skipped ? skipped.ErrorCode
-                : ex is IndexNowRetryableException ? "submission_retryable"
-                : ex is JsonException ? "invalid_paths_json" : "submission_failed";
-            await db.IndexNowOutbox.Where(x => x.LeaseId == lease)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.AvailableAtUtc, DateTime.UtcNow.Add(delay))
-                    .SetProperty(x => x.LeaseId, (Guid?)null).SetProperty(x => x.ErrorCode, errorCode), ct);
-            logger.LogWarning(ex, "IndexNow lease {LeaseId} will retry in {DelaySeconds}s with {ErrorCode}.", lease, delay.TotalSeconds, errorCode);
+            await ScheduleRetryAsync(rows, messages.Max(x => x.Attempts), ex, ct);
         }
-        return true;
+    }
+
+    private async Task ScheduleRetryAsync(IQueryable<IndexNowOutboxMessage> rows, int attempts, Exception ex, CancellationToken ct)
+    {
+        var delay = TimeSpan.FromSeconds(Math.Min(3600, 30 * Math.Pow(2, Math.Min(attempts - 1, 7))));
+        var errorCode = ex is IndexNowSkippedException skipped ? skipped.ErrorCode
+            : ex is IndexNowRetryableException ? "submission_retryable"
+            : ex is JsonException ? "invalid_paths_json" : "submission_failed";
+        await rows.ExecuteUpdateAsync(s => s.SetProperty(x => x.AvailableAtUtc, DateTime.UtcNow.Add(delay))
+            .SetProperty(x => x.LeaseId, (Guid?)null).SetProperty(x => x.ErrorCode, errorCode), ct);
+        logger.LogWarning(ex, "IndexNow group will retry in {DelaySeconds}s with {ErrorCode}.", delay.TotalSeconds, errorCode);
     }
 }

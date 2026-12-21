@@ -12,5 +12,6 @@ public sealed class IndexNowOutboxConfiguration : IEntityTypeConfiguration<Index
         builder.Property(x => x.PathsJson).IsRequired();
         builder.Property(x => x.ErrorCode).HasMaxLength(80);
         builder.HasIndex(x => new { x.CompletedAtUtc, x.AvailableAtUtc });
+        builder.HasIndex(x => new { x.CreatedAtUtc, x.Id });
     }
 }

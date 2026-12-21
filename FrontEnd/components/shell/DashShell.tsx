@@ -130,7 +130,6 @@ function navFor(role: ShellRole, badges: Record<string, number>): NavGroup[] {
         { href: "/dashboard/teacher-profiles", label: "shell.nav.teacherProfiles", icon: "user" },
         { href: "/dashboard/articles", label: "shell.nav.articles", icon: "note" },
         { href: "/dashboard/seo", label: "shell.nav.seo", icon: "search", directorOnly: true },
-        { href: "/dashboard/seo", label: "shell.nav.seo", icon: "search", directorOnly: true },
         { href: "/dashboard/theme-settings", label: "shell.nav.theme", icon: "palette", directorOnly: true },
       ],
     },

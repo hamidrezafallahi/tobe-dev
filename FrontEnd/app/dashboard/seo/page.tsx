@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import IndexNowHistory from "./IndexNowHistory";
 import DashShell from "@components/shell/DashShell";
 import { useApi, useAction } from "@lib/useApi";
 import { useI18n } from "@lib/i18n/useI18n";
@@ -23,6 +24,7 @@ export default function SeoAdminPage() {
     if (result.ok) { setDraft(empty); void list.refetch(); }
   }
   return <DashShell title={en ? "SEO administration" : "مدیریت سئو"}>
+    <IndexNowHistory en={en} />
     <h1 className="h1">{en ? "Public page metadata" : "فرادادهٔ صفحات عمومی"}</h1>
     {list.error ? <p role="alert">{list.error}</p> : null}
     <div className="grid gap-3 md:grid-cols-3">{Object.entries(inventory.data ?? {}).filter(([, value]) => typeof value === "number").map(([key, value]) =>

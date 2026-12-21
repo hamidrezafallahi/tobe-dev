@@ -79,6 +79,46 @@ public sealed class IndexNowOutboxTests
     }
 
     [Fact]
+    public async Task Catalog_creations_and_known_id_updates_never_expand_other_public_detail_pages()
+    {
+        await using var f = await Fixture.Create();
+        await using var scope = f.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var role = Role.Create("Teacher"); db.Add(role); await db.SaveChangesAsync();
+        var firstUser = User.Create(null, "synthetic-only-hash", "First", "Teacher", role.Id, "+12025550129");
+        var secondUser = User.Create(null, "synthetic-only-hash", "Second", "Teacher", role.Id, "+12025550130");
+        db.AddRange(firstUser, secondUser); await db.SaveChangesAsync();
+        var firstCourse = Course.Create("Other course", "OTHER");
+        var firstTeacher = TeacherProfile.Create(firstUser.Id, "Other teacher", null, null, null, null, default, true);
+        db.AddRange(firstCourse, firstTeacher); await db.SaveChangesAsync();
+        await db.IndexNowOutbox.ExecuteDeleteAsync();
+
+        var course = Course.Create("Edited course", "EDITED");
+        db.Add(course); await db.SaveChangesAsync();
+        await f.Worker().DispatchOnceAsync(default);
+        AssertOnlyDynamicUrl($"https://2blanguage.com/courses/{course.Id}");
+        course.Update("Edited course title", "EDITED", "New description", true);
+        await db.SaveChangesAsync(); await f.Worker().DispatchOnceAsync(default);
+        AssertOnlyDynamicUrl($"https://2blanguage.com/courses/{course.Id}");
+
+        var teacher = TeacherProfile.Create(secondUser.Id, "Edited teacher", null, null, null, null, default, true);
+        db.Add(teacher); await db.SaveChangesAsync(); await f.Worker().DispatchOnceAsync(default);
+        AssertOnlyDynamicUrl($"https://2blanguage.com/teachers/{teacher.Id}");
+        teacher.Update("Edited teacher title", null, null, null, null, default, true, 0);
+        await db.SaveChangesAsync(); await f.Worker().DispatchOnceAsync(default);
+        AssertOnlyDynamicUrl($"https://2blanguage.com/teachers/{teacher.Id}");
+        Assert.Equal(4, f.Http.Calls);
+
+        void AssertOnlyDynamicUrl(string url)
+        {
+            using var json = JsonDocument.Parse(f.Http.Body);
+            Assert.Equal(new[] { url }, json.RootElement.GetProperty("urlList").EnumerateArray().Select(x => x.GetString())
+                .Where(x => x!.StartsWith("https://2blanguage.com/courses/", StringComparison.Ordinal)
+                    || x.StartsWith("https://2blanguage.com/teachers/", StringComparison.Ordinal)));
+        }
+    }
+
+    [Fact]
     public async Task Transient_failure_is_persisted_and_retried_by_new_worker()
     {
         await using var f = await Fixture.Create();
@@ -174,6 +214,82 @@ public sealed class IndexNowOutboxTests
         Assert.Contains("/articles/second-slug", paths); Assert.DoesNotContain(paths, x => x.Contains("-deleted-"));
     }
 
+    [Fact]
+    public async Task Distinct_url_groups_keep_their_own_submission_results_and_paginate_newest_first()
+    {
+        await using var f = await Fixture.Create();
+        await f.Enqueue(["/articles/first"]);
+        await f.Enqueue(["/grammar/second"]);
+        f.Http.OnSend = () => f.Http.Status = f.Http.Calls == 1 ? HttpStatusCode.Accepted : HttpStatusCode.Forbidden;
+        await f.Worker().DispatchOnceAsync(default);
+        Assert.Equal(2, f.Http.Calls);
+        await using var scope = f.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var rows = await db.IndexNowOutbox.AsNoTracking().ToListAsync();
+        Assert.Contains(rows, row => row.LastHttpStatus == 202 && row.ErrorCode is null && row.CompletedAtUtc.HasValue);
+        Assert.Contains(rows, row => row.LastHttpStatus == 403 && row.ErrorCode == "rejected_403" && row.CompletedAtUtc.HasValue);
+        foreach (var row in rows)
+            Assert.Equal(new[] { "https://2blanguage.com" + JsonSerializer.Deserialize<string[]>(row.PathsJson)!.Single() },
+                JsonSerializer.Deserialize<string[]>(row.SubmittedUrlsJson!));
+        var firstPage = await f.History(db, 1);
+        var secondPage = await f.History(db, 2);
+        Assert.Equal(2, firstPage.Total);
+        Assert.Equal(2, secondPage.Total);
+        Assert.NotEqual(firstPage.Items.Single().Id, secondPage.Items.Single().Id);
+        Assert.True(firstPage.Items.Single().CreatedAtUtc >= secondPage.Items.Single().CreatedAtUtc);
+    }
+
+    [Fact]
+    public async Task Legacy_completion_without_http_status_is_not_reported_as_accepted()
+    {
+        await using var f = await Fixture.Create();
+        await f.Enqueue(["/articles/old"]);
+        await using var scope = f.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.IndexNowOutbox.ExecuteUpdateAsync(s => s.SetProperty(x => x.CompletedAtUtc, DateTime.UtcNow));
+        var page = await f.History(db, 1);
+        var row = page.Items.Single();
+        Assert.Equal("completion_unknown", row.Status);
+        Assert.Null(row.LastHttpStatus);
+    }
+
+    [Fact]
+    public async Task Article_and_grammar_edits_only_submit_the_changed_public_url()
+    {
+        await using var f = await Fixture.Create();
+        await using var scope = f.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var role = Role.Create("Staff"); db.Add(role); await db.SaveChangesAsync();
+        var author = User.Create(null, "synthetic-only-hash", "Test", "Author", role.Id, "+12025550129");
+        db.Add(author); await db.SaveChangesAsync();
+        var content = new ArticleContent("Title", "Intro", "Body", "Conclusion", null, null, null,
+            "Title", "Intro", "Body", "Conclusion", null, null, null, "edited-article", null, author.Id, true);
+        var article = Article.Create(content);
+        db.AddRange(article, Article.Create(content with { Slug = "other-article" }));
+        var lesson = GrammarLesson.Create("Title", "edited-lesson", "Summary", "A1", isPublished: true);
+        db.AddRange(lesson, GrammarLesson.Create("Other", "other-lesson", "Summary", "A1", isPublished: true));
+        await db.SaveChangesAsync();
+        await db.IndexNowOutbox.ExecuteDeleteAsync();
+        article.Update(content with { TitleFa = "Edited" });
+        var tag = Tag.Create("New tag"); db.Add(tag); article.SetTags([tag]);
+        await db.SaveChangesAsync();
+        Assert.True(await f.Worker().DispatchOnceAsync(default));
+        Assert.Equal(1, f.Http.Calls);
+        using (var json = JsonDocument.Parse(f.Http.Body))
+            Assert.Equal(new[] { "https://2blanguage.com/articles/edited-article" }, json.RootElement.GetProperty("urlList").EnumerateArray().Select(x => x.GetString()));
+        var row = await db.IndexNowOutbox.AsNoTracking().SingleAsync();
+        Assert.Equal(202, row.LastHttpStatus);
+        Assert.NotNull(row.LastAttemptAtUtc);
+        Assert.Equal(new[] { "https://2blanguage.com/articles/edited-article" }, JsonSerializer.Deserialize<string[]>(row.SubmittedUrlsJson!));
+        await db.IndexNowOutbox.ExecuteDeleteAsync();
+        lesson.Update("Edited", "edited-lesson", "Summary", "A1", null, null, null, true);
+        await db.SaveChangesAsync();
+        Assert.True(await f.Worker().DispatchOnceAsync(default));
+        Assert.Equal(2, f.Http.Calls);
+        using (var json = JsonDocument.Parse(f.Http.Body))
+            Assert.Equal(new[] { "https://2blanguage.com/grammar/edited-lesson" }, json.RootElement.GetProperty("urlList").EnumerateArray().Select(x => x.GetString()));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -246,6 +362,8 @@ public sealed class IndexNowOutboxTests
             await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreatedAsync();
             return f;
         }
+        public Task<LanguageInstitute.Application.Common.Interfaces.IndexNowHistoryPage> History(AppDbContext db, int page) =>
+            new SeoOpsService(db, new Factory(Http), service).IndexNowHistoryAsync(page, 1, default);
         public IndexNowDispatchHostedService Worker() => new(Services.GetRequiredService<IServiceScopeFactory>(), service, NullLogger<IndexNowDispatchHostedService>.Instance);
         public async Task Enqueue(string[] paths)
         {

@@ -1,3 +1,5 @@
+using System.Text.Json;
+using LanguageInstitute.Application.Common.IndexNow;
 using LanguageInstitute.Application.Common;
 using LanguageInstitute.Application.Common.Interfaces;
 using LanguageInstitute.Domain.Entities;
@@ -6,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LanguageInstitute.Infrastructure.Services;
 
-public sealed class SeoOpsService(AppDbContext db, IHttpClientFactory clients) : ISeoOpsService
+public sealed class SeoOpsService(AppDbContext db, IHttpClientFactory clients, IndexNowService indexNow) : ISeoOpsService
 {
     public async Task<IReadOnlyList<SeoSetting>> SettingsAsync(CancellationToken ct) =>
         await db.Set<SeoSetting>().AsNoTracking().OrderByDescending(x => x.Priority).ThenBy(x => x.Id).Take(1000).ToListAsync(ct);
@@ -52,6 +54,37 @@ public sealed class SeoOpsService(AppDbContext db, IHttpClientFactory clients) :
         var row = await db.Set<SeoSetting>().FindAsync([id], ct);
         if (row is null) return false;
         db.Remove(row); await db.SaveChangesAsync(ct); return true;
+    }
+
+    public async Task<IndexNowHistoryPage> IndexNowHistoryAsync(int page, int pageSize, CancellationToken ct)
+    {
+        var query = db.IndexNowOutbox.AsNoTracking();
+        var total = await query.CountAsync(ct);
+        var rows = await query.OrderByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var requested = rows.ToDictionary(row => row.Id, row => ParsePaths(row.PathsJson));
+        var resolved = await IndexNowCatalogTargets.ResolveAsync(db, rows.Where(row => row.CompletedAtUtc is null)
+            .SelectMany(row => requested[row.Id]), ct);
+        var items = rows.Select(row =>
+        {
+            var paths = requested[row.Id];
+            var targets = row.CompletedAtUtc is null ? paths.Select(path => resolved.GetValueOrDefault(path) ?? path) : paths;
+            var status = row.CompletedAtUtc.HasValue ? row.ErrorCode is not null ? "rejected"
+                : row.LastHttpStatus is 200 or 202 ? "accepted" : "completion_unknown"
+                : row.LeaseId.HasValue && row.AvailableAtUtc > DateTime.UtcNow ? "processing"
+                : row.ErrorCode is null ? "pending" : "retrying";
+            return new IndexNowHistoryRow(row.Id, paths, IndexNowUrlPolicy.ExpandPublicUrls(indexNow.SiteUrl, targets),
+                row.SubmittedUrlsJson is null ? null : ParsePaths(row.SubmittedUrlsJson), row.CreatedAtUtc,
+                row.AvailableAtUtc, row.LastAttemptAtUtc, row.CompletedAtUtc, row.LeaseId, row.Attempts,
+                row.ErrorCode, row.LastHttpStatus, status);
+        }).ToArray();
+        return new(page, pageSize, total, items);
+    }
+
+    private static string[] ParsePaths(string json)
+    {
+        try { return JsonSerializer.Deserialize<string[]>(json) ?? []; }
+        catch (JsonException) { return [json]; }
     }
 
     public async Task<object?> ReportAsync(string kind, int take, int staleDays, int articleId, CancellationToken ct)

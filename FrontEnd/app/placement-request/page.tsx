@@ -1,6 +1,7 @@
 import { publicMetadata } from "@lib/seo";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import Link from "next/link";
 
 import PublicShell from "@components/shell/PublicShell";
 import { Crumbs, Icon } from "@components/ui/kit";
@@ -16,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
   return publicMetadata("/placement-request", {
     title: t("placementPage.title"),
-    description: "درخواست تعیین سطح رایگان در سه مرحلهٔ کوتاه؛ همکاران ما برای آزمون شفاهی و کتبی ۲۰ دقیقه‌ای با شما تماس می‌گیرند.",
+    description: t("placementPage.description"),
     alternates: { canonical: "/placement-request" },
   });
 }
@@ -44,9 +45,27 @@ export default async function PlacementRequestPage({searchParams}:{searchParams:
       </section>
       <section className="py-8 sm:py-12">
         <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-7 desktop:px-10 grid grid-cols-1 items-start gap-5 sm:gap-6 desktop:gap-8 desktop:grid-cols-[minmax(0,1fr)_var(--aside,360px)] sm:grid-cols-[minmax(0,1fr)_var(--aside-t,300px)]" style={{ ["--aside" as string]: "340px", ["--aside-t" as string]: "280px" }}>
-          <Suspense fallback={<div className="card raise" style={{ minHeight: 360 }} />}>
-            <PlacementRequestClient key={String(classId??sp.classId??"general")} languages={languages} selection={selection} invalidSelection={sp.classId!==undefined&&!selection} />
-          </Suspense>
+          <div className="flex flex-col gap-5">
+            <section className="card raise flex flex-col gap-3" aria-labelledby="online-placement-title">
+              <h2 id="online-placement-title" className="h2">{t("placementPage.onlineH")}</h2>
+              <p>{t("placementPage.onlineText")}</p>
+              <div className="flex items-center flex-wrap gap-2">
+                <Link href="/dashboard/placement" className="btn pri" prefetch={false}>
+                  {t("placementPage.startOnline")}
+                </Link>
+                <Link href="/register?next=%2Fdashboard%2Fplacement" className="btn sec">
+                  {t("placementPage.registerOnline")}
+                </Link>
+              </div>
+            </section>
+            <section className="flex flex-col gap-3" aria-labelledby="callback-placement-title">
+              <h2 id="callback-placement-title" className="h2">{t("placementPage.callbackH")}</h2>
+              <p className="mut">{t("placementPage.callbackText")}</p>
+              <Suspense fallback={<div className="card raise" style={{ minHeight: 360 }} />}>
+                <PlacementRequestClient key={String(classId??sp.classId??"general")} languages={languages} selection={selection} invalidSelection={sp.classId!==undefined&&!selection} />
+              </Suspense>
+            </section>
+          </div>
           <aside className="flex flex-col gap-4">
             <div className="card flat flex flex-col gap-4">
               <b className="h3">{t("placementPage.afterH")}</b>

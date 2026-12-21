@@ -12,7 +12,7 @@ import { apiService } from "@services/apiService";
 import { setSession } from "@store/authSlice";
 import { persistor, useAppDispatch } from "@store/index";
 
-export default function RegisterForm() {
+export default function RegisterForm({ placementAfterRegistration = false }: { placementAfterRegistration?: boolean }) {
   const { t, locale } = useI18n();
   const hydrated = useHydrated();
   const dispatch = useAppDispatch();
@@ -61,7 +61,8 @@ export default function RegisterForm() {
           email: String(result.data.email || ""), role: "Student" },
       }));
       await persistor?.flush();
-      window.location.assign(result.data.mustChangePassword ? "/account/password?forced=1" : "/dashboard");
+      const destination = placementAfterRegistration ? "/dashboard/placement" : "/dashboard";
+      window.location.assign(result.data.mustChangePassword ? "/account/password?forced=1" : destination);
     } catch { setError(t("login.network")); }
     finally { setBusy(false); }
   }
@@ -109,7 +110,7 @@ export default function RegisterForm() {
         {error && <div className="note bad" role="alert">{error}</div>}
         <button type="submit" className="btn pri lg block" disabled={!hydrated || busy}>{busy ? t("registration.submitting") : t("registration.submit")}</button>
       </form>
-      <p className="sm mut">{t("registration.existing")} <Link href="/login" className="lnk">{t("registration.signIn")}</Link></p>
+      <p className="sm mut">{t("registration.existing")} <Link href={placementAfterRegistration ? "/login?next=%2Fdashboard%2Fplacement" : "/login"} className="lnk">{t("registration.signIn")}</Link></p>
     </main>
   );
 }

@@ -74,13 +74,18 @@ public sealed class IndexNowService(
 
         try
         {
+            int? status = null;
             foreach (var batch in accepted.Chunk(MaxBatch))
-                await SubmitBatchAsync(site, batch, cancellationToken);
-            return new(IndexNowSubmissionOutcome.Accepted);
+                status = await SubmitBatchAsync(site, batch, cancellationToken);
+            return new(IndexNowSubmissionOutcome.Accepted, StatusCode: status);
         }
         catch (IndexNowRejectedException ex)
         {
             return new(IndexNowSubmissionOutcome.Rejected, "rejected_" + ex.Status, ex.Status);
+        }
+        catch (IndexNowHttpRetryableException ex)
+        {
+            return new(IndexNowSubmissionOutcome.Retryable, "submission_retryable", ex.StatusCode);
         }
         catch (IndexNowRetryableException)
         {
@@ -88,7 +93,7 @@ public sealed class IndexNowService(
         }
     }
 
-    private async Task SubmitBatchAsync(Uri site, string[] batch, CancellationToken cancellationToken)
+    private async Task<int> SubmitBatchAsync(Uri site, string[] batch, CancellationToken cancellationToken)
     {
         var key = configuration["IndexNow:Key"]!.Trim();
         var payload = new IndexNowPayload
@@ -124,13 +129,13 @@ public sealed class IndexNowService(
                     "IndexNow accepted {Count} URL(s) with HTTP {StatusCode}. Acceptance is a receipt, not proof of indexing.",
                     batch.Length,
                     status);
-                return;
+                return status;
             }
 
             if (IndexNowUrlPolicy.IsRetryableStatus(status))
             {
                 logger.LogWarning("IndexNow returned retryable HTTP {StatusCode} for {Count} URL(s).", status, batch.Length);
-                throw new IndexNowRetryableException($"IndexNow returned HTTP {status}.");
+                throw new IndexNowHttpRetryableException(status);
             }
 
             logger.LogError(
@@ -169,4 +174,9 @@ public sealed record IndexNowSubmissionResult(IndexNowSubmissionOutcome Outcome,
 internal sealed class IndexNowSkippedException(string code) : Exception("IndexNow submission skipped.")
 {
     public string ErrorCode { get; } = code;
+}
+
+internal sealed class IndexNowHttpRetryableException(int statusCode) : Exception($"IndexNow returned HTTP {statusCode}.")
+{
+    public int StatusCode { get; } = statusCode;
 }

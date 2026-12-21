@@ -7,6 +7,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("registration.title"), robots: { index: false, follow: true } };
 }
 
-export default function RegisterPage() {
-  return <RegisterForm />;
+export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const { next } = await searchParams;
+  return <RegisterForm placementAfterRegistration={next === "/dashboard/placement"} />;
 }

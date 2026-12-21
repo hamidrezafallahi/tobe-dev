@@ -5762,6 +5762,12 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations.Application
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<DateTime?>("LastAttemptAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int?>("LastHttpStatus")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("LeaseId")
                         .HasColumnType("uuid");
 
@@ -5769,9 +5775,14 @@ namespace LanguageInstitute.Infrastructure.Persistence.Migrations.Application
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("SubmittedUrlsJson")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CompletedAtUtc", "AvailableAtUtc");
+
+                    b.HasIndex("CreatedAtUtc", "Id");
 
                     b.ToTable("IndexNowOutbox", (string)null);
                 });

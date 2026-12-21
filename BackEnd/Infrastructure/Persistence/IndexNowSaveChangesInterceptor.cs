@@ -43,8 +43,7 @@ public sealed class IndexNowSaveChangesInterceptor : SaveChangesInterceptor
             paths.Add(IndexNowPaths.Home);
             paths.Add(IndexNowPaths.Teachers);
         }
-        if (paths.Contains(IndexNowPaths.Articles) || paths.Contains(IndexNowPaths.Grammar) ||
-            paths.Contains(IndexNowPaths.Faq) || paths.Contains(IndexNowPaths.Teachers))
+        if (paths.Contains(IndexNowPaths.Faq) || paths.Contains(IndexNowPaths.Teachers))
             paths.Add(IndexNowPaths.Home);
         if (paths.Contains(IndexNowPaths.Teachers)) paths.Add(IndexNowPaths.Schedule);
         if (paths.Count == 0) return;
@@ -68,10 +67,8 @@ public sealed class IndexNowSaveChangesInterceptor : SaveChangesInterceptor
                 paths.Add(setting.RoutePath);
                 if (original?.GetValueOrDefault("RoutePath") is string previousPath) paths.Add(previousPath);
                 break;
-            case User user when context.Set<TeacherProfile>().Any(x => x.UserId == user.Id && x.IsPublished):
-                paths.Add(IndexNowPaths.Teachers);
-                paths.Add(IndexNowPaths.Courses);
-                paths.Add(IndexNowPaths.Home);
+            case User user:
+                CollectTeacherByUserId(context, user.Id, paths);
                 break;
             case Review review:
                 if (review.Status == ReviewStatus.Approved || original?.GetValueOrDefault("Status") is ReviewStatus.Approved)
@@ -80,23 +77,29 @@ public sealed class IndexNowSaveChangesInterceptor : SaveChangesInterceptor
                     paths.Add(IndexNowPaths.About);
                     paths.Add(IndexNowPaths.Teachers);
                     paths.Add(IndexNowPaths.Courses);
+                    if (review.TeacherUserId is int teacherId)
+                        CollectTeacherByUserId(context, teacherId, paths);
                 }
                 break;
-            case Tag:
-            case ArticleTag:
-                paths.Add(IndexNowPaths.Articles);
+            case Tag tag when entry.State is not EntityState.Added:
+                foreach (var articleSlug in context.Set<ArticleTag>().Where(link => link.TagId == tag.Id &&
+                    link.Article.IsPublished && !link.Article.IsDeleted).Select(link => link.Article.Slug).ToArray())
+                    paths.Add(IndexNowPaths.Article(articleSlug));
                 break;
-            case TeacherProfileLanguage:
-                // Public teacher names/languages also appear on course and home cards.
-                paths.Add(IndexNowPaths.Teachers);
-                paths.Add(IndexNowPaths.Courses);
-                paths.Add(IndexNowPaths.Home);
+            case ArticleTag link:
+                var taggedArticle = link.Article ?? context.Set<Article>().Find(link.ArticleId);
+                if (taggedArticle is { IsPublished: true, IsDeleted: false })
+                    paths.Add(IndexNowPaths.Article(taggedArticle.Slug));
                 break;
-            case ClassEnrollment:
-            case WaitlistEntry:
-                // Availability can change without modifying the Class entity.
-                paths.Add(IndexNowPaths.Courses);
-                paths.Add(IndexNowPaths.Schedule);
+            case TeacherProfileLanguage language:
+                var profile = language.TeacherProfile ?? context.Set<TeacherProfile>().Find(language.TeacherProfileId);
+                if (profile is not null) CollectTeacher(profile, null, paths);
+                break;
+            case ClassEnrollment enrollment:
+                CollectClassId(context, enrollment.ClassId, paths);
+                break;
+            case WaitlistEntry waitlist:
+                CollectClassId(context, waitlist.ClassId, paths);
                 break;
             case Course course:
                 CollectCourse(course, original, paths);
@@ -127,10 +130,8 @@ public sealed class IndexNowSaveChangesInterceptor : SaveChangesInterceptor
                 paths.Add(IndexNowPaths.Vocabulary);
                 paths.Add(IndexNowPaths.Grammar);
                 break;
-            case TeacherProfile profile:
-                CollectTeacher(profile, original, paths);
-                paths.Add(IndexNowPaths.Courses);
-                paths.Add(IndexNowPaths.Home);
+            case TeacherProfile teacherProfile:
+                CollectTeacher(teacherProfile, original, paths);
                 break;
             case Faq faq:
                 if (WasOrIsPublic(faq, original))
@@ -142,9 +143,12 @@ public sealed class IndexNowSaveChangesInterceptor : SaveChangesInterceptor
             case AnnouncementBar:
                 paths.Add(IndexNowPaths.Home);
                 break;
-            case AcademicTerm:
+            case AcademicTerm term:
                 paths.Add(IndexNowPaths.Courses);
                 paths.Add(IndexNowPaths.Schedule);
+                if (term.Id > 0)
+                    foreach (var id in context.Set<Class>().Where(x => x.TermId == term.Id && x.IsActive).Select(x => x.CourseId).Distinct().ToArray())
+                        paths.Add(IndexNowPaths.Course(id));
                 break;
         }
     }
@@ -157,6 +161,7 @@ public sealed class IndexNowSaveChangesInterceptor : SaveChangesInterceptor
         paths.Add(IndexNowPaths.Courses);
         paths.Add(IndexNowPaths.Schedule);
         if (course.Id > 0) paths.Add(IndexNowPaths.Course(course.Id));
+        else if (nowPublic && original is null) paths.Add(IndexNowOutboxMessage.PendingCourseCodePrefix + course.Code);
     }
 
     private static void CollectClass(Class cls, Dictionary<string, object?>? original, HashSet<string> paths)
@@ -201,7 +206,6 @@ public sealed class IndexNowSaveChangesInterceptor : SaveChangesInterceptor
         var nowPublic = article.IsPublished && !article.IsDeleted;
         var wasPublic = original is not null && Flag(original, "IsPublished") && !Flag(original, "IsDeleted");
         if (!nowPublic && !wasPublic) return;
-        paths.Add(IndexNowPaths.Articles);
         var previousSlug = original is null ? null : original.GetValueOrDefault("Slug") as string;
         if (wasPublic && !string.IsNullOrWhiteSpace(previousSlug))
             paths.Add(IndexNowPaths.Article(previousSlug));
@@ -213,7 +217,6 @@ public sealed class IndexNowSaveChangesInterceptor : SaveChangesInterceptor
         var nowPublic = lesson.IsPublished && !lesson.IsDeleted;
         var wasPublic = original is not null && Flag(original, "IsPublished") && !Flag(original, "IsDeleted");
         if (!nowPublic && !wasPublic) return;
-        paths.Add(IndexNowPaths.Grammar);
         var previousSlug = original is null ? null : original.GetValueOrDefault("Slug") as string;
         if (wasPublic && !string.IsNullOrWhiteSpace(previousSlug))
             paths.Add(IndexNowPaths.GrammarLesson(previousSlug));
@@ -226,7 +229,18 @@ public sealed class IndexNowSaveChangesInterceptor : SaveChangesInterceptor
         var wasPublic = original is not null && Flag(original, "IsPublished") && !Flag(original, "IsDeleted");
         if (!nowPublic && !wasPublic) return;
         paths.Add(IndexNowPaths.Teachers);
+        paths.Add(IndexNowPaths.Courses);
+        paths.Add(IndexNowPaths.Home);
         if (profile.Id > 0) paths.Add(IndexNowPaths.Teacher(profile.Id));
+        else if (nowPublic && original is null) paths.Add(IndexNowOutboxMessage.PendingTeacherUserPrefix + profile.UserId);
+    }
+
+    private static void CollectTeacherByUserId(DbContext context, int userId, HashSet<string> paths)
+    {
+        if (userId <= 0) return;
+        var profile = context.Set<TeacherProfile>().Local.FirstOrDefault(x => x.UserId == userId && x.IsPublished)
+            ?? context.Set<TeacherProfile>().FirstOrDefault(x => x.UserId == userId && x.IsPublished);
+        if (profile is not null) CollectTeacher(profile, null, paths);
     }
 
     private static void CollectLibrary(LibraryItem item, Dictionary<string, object?>? original, HashSet<string> paths)

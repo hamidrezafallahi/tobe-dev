@@ -21,7 +21,12 @@ public static class PublicContactPhone
             input = "+98" + compact;
         else if (compact.Length == 12 && compact.StartsWith("989", StringComparison.Ordinal) && compact.All(char.IsAsciiDigit))
             input = "+" + compact;
-        var normalized = IdentityNormalizer.Phone(input);
+        // The anonymous public forms explicitly accept the Iranian local 09xxxxxxxxx format.
+        // Identity normalization otherwise requires an explicit region for national input.
+        var mobileDigits = compact.Replace("(", "").Replace(")", "");
+        var region = mobileDigits.Length == 11 && mobileDigits.StartsWith("09", StringComparison.Ordinal) &&
+                     mobileDigits.All(char.IsAsciiDigit) ? "IR" : null;
+        var normalized = IdentityNormalizer.Phone(input, region);
         if (normalized.State != IdentityValueState.Valid)
             throw new DomainException("Use a valid phone number.");
         var canonical = normalized.Canonical!;

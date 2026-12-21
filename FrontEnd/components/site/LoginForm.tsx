@@ -158,7 +158,7 @@ export default function LoginForm() {
         </main>
         <p className="xs faint">
           {t("login.noAccount")}{" "}
-          <Link className="lnk" href="/register">{t("login.register")}</Link>
+          <Link className="lnk" href={sp.get("next") === "/dashboard/placement" ? "/register?next=%2Fdashboard%2Fplacement" : "/register"}>{t("login.register")}</Link>
           {" · "}
           <Link className="lnk" href="/placement-request">
             {t("login.placement")}
