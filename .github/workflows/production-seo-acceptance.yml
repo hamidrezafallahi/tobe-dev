@@ -1,0 +1,114 @@
+name: Verify production SEO release
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Expected full application image SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check production images, PostgreSQL migration and SEO routes
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          EXPECTED_TAG: ${{ inputs.image_tag }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          envs: EXPECTED_TAG
+          command_timeout: 8m
+          script: |
+            set -eu
+            cd /opt/tobe-prod
+            python3 - <<'PY'
+            import json, os, re, subprocess, urllib.error, urllib.request
+            expected = os.environ['EXPECTED_TAG']
+            assert re.fullmatch(r'[0-9a-f]{40}', expected), 'Invalid application tag'
+            prefix = 'institute'
+            site = 'https://2blanguage.com'
+            migration = '20261221061027_IndexNowSubmissionHistory'
+            table = 'IndexNowOutbox'
+
+            def inspect(container, template):
+                return subprocess.check_output(['docker','inspect','-f',template,container], text=True).strip()
+
+            def environment(container):
+                return dict(item.split('=',1) for item in json.loads(inspect(container,'{{json .Config.Env}}')) if '=' in item)
+
+            for service in ('backend','frontend'):
+                container = f'{prefix}-{service}-prod'
+                image = inspect(container,'{{.Config.Image}}')
+                assert image.endswith(':'+expected), f'{service}: unexpected image tag'
+                assert inspect(container,'{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}') == 'healthy', f'{service}: not healthy'
+                print(f'{service}: exact expected image is healthy')
+
+            postgres = f'{prefix}-postgres-prod'
+            pg = environment(postgres)
+            def sql(query):
+                return subprocess.check_output(['docker','exec',postgres,'psql','-X','-v','ON_ERROR_STOP=1','-U',pg.get('POSTGRES_USER','postgres'),'-d',pg['POSTGRES_DB'],'-Atc',query],text=True).strip()
+            assert sql(f'''SELECT count(*) FROM "__EFMigrationsHistory" WHERE "MigrationId" = '{migration}' ''') == '1', 'Migration absent'
+            assert sql(f'''SELECT to_regclass('"{table}"') IS NOT NULL''') == 't', 'IndexNow table absent'
+            print('PostgreSQL: expected migration applied and IndexNow table exists')
+
+            def request(path, payload=None, token=None):
+                headers={'Accept':'application/json, text/html'}
+                if payload is not None: headers['Content-Type']='application/json'
+                if token: headers['Authorization']='Bearer '+token
+                req=urllib.request.Request(site+path, data=None if payload is None else json.dumps(payload).encode(),headers=headers)
+                try:
+                    with urllib.request.urlopen(req,timeout=40) as response:
+                        return response.status,response.read(),response.geturl()
+                except urllib.error.HTTPError as error:
+                    return error.code,b'',error.geturl()
+
+            for path in ('/health','/robots.txt','/sitemap.xml','/'):
+                code,_,_=request(path)
+                assert code==200,f'{path}: HTTP {code}'
+            print('Public health, home, robots and sitemap passed')
+            route='/api/SeoOps/indexnow-history?page=1&pageSize=20'
+            assert request(route)[0] in (401,403), 'IndexNow history authorization failed'
+            print('IndexNow history requires authorization')
+            code, body, _=request('/placement-request')
+            assert code==200 and b'/dashboard/placement' in body and b'/register?next=' in body, 'Placement choices missing'
+            assert '/login' in request('/dashboard/placement')[2], 'Placement authentication redirect missing'
+            print('Public placement choices and authentication redirect passed')
+            backend=environment(f'{prefix}-backend-prod')
+            key=backend.get('IndexNow__Key','')
+            if backend.get('IndexNow__Enabled','false').lower()=='true' and key:
+                assert re.fullmatch(r'[A-Za-z0-9-]{8,128}',key), 'IndexNow ownership key format invalid'
+                code,key_body,_=request('/'+key+'.txt')
+                assert code==200 and key_body.strip()==key.encode(), 'IndexNow ownership file mismatch'
+                print('IndexNow configuration and public ownership verification passed')
+            else:
+                print('INDEXNOW_CONFIGURATION_UNAVAILABLE: enablement or ownership key absent from effective environment')
+            password=backend.get('Seed__AdminPassword','')
+            if not password or password=='ChangeMe!123':
+                print('ADMIN_LOGIN_UNAVAILABLE: no configured production seed credential; authenticated checks require operator session')
+            else:
+                identity='director'
+                code,body,_=request('/api/Identity/login', {'identifier':identity, 'password':password})
+                try: token=json.loads(body).get('data',{}).get('accessToken') if code==200 else None
+                except (ValueError,TypeError,AttributeError): token=None
+                if not token:
+                    print('ADMIN_LOGIN_UNAVAILABLE: configured seed login was not accepted; authenticated checks require operator session')
+                else:
+                    code,body,_=request(route,token=token)
+                    assert code==200, f'Authenticated history HTTP {code}'
+                    result=json.loads(body)
+                    items=result['data']['items']
+                    assert result['isSuccess'] and len(items)<=20
+                    assert all(items[i]['createdAtUtc'] >= items[i+1]['createdAtUtc'] for i in range(len(items)-1)), 'History is not descending'
+                    assert request('/api/SeoOps/indexnow-history?page=2&pageSize=20',token=token)[0]==200
+                    print('Authenticated IndexNow history: pagination and descending order passed')
+                    for report in ('inventory','metadata','refresh','health'):
+                        assert request('/api/SeoOps/'+report,token=token)[0]==200, f'{report}: failed'
+                    assert request('/api/Placement',token=token)[0]==200
+                    print('Authenticated SEO reports and placement test listing passed')
+            PY
